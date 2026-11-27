@@ -68,7 +68,7 @@ def system():
     reported = {}
     for key in settings:
         m = re.search(rf'^[ \t]*X11 {key.title()}:[ \t]*(\S+)', out, re.MULTILINE)
-        if m and m.group(1) != 'n/a':
+        if m and m.group(1) not in ('n/a', '(unset)'):  # localectl's words for a setting the system does not have
             reported[key] = m.group(1)
     if 'layout' in reported:
         return settings | reported
@@ -163,6 +163,17 @@ def xkb(klids, toggle, base=None):
             'variant': ','.join(variants) if any(variants) else '', 'options': ','.join(options)}
 
 
+def prefix_settings(prefix):
+    """The XKB settings of the prefix's input languages; the system's own while
+    the prefix has none, or only those that seed() could give a system whose
+    layout has no KLID (US English stands for it until the user chooses)."""
+    klids, toggle = preload(prefix)
+    base = system()
+    known = {layout for layout, _ in LAYOUTS.values()}
+    stand_in = klids == klids_for(base) and any(layout not in known for layout in base['layout'].split(','))
+    return xkb(klids, toggle, base) if klids and not stand_in else base
+
+
 def environment(settings):
     return ''.join(f'XKB_DEFAULT_{key.upper()}={settings[key]}\n'
                    for key in ('layout', 'model', 'variant', 'options'))
@@ -228,8 +239,7 @@ if __name__ == '__main__':
     if args.action == 'seed':
         seed(prefix, args.wine)
     else:
-        klids, toggle = preload(prefix)
-        settings = xkb(klids, toggle) if klids else system()
+        settings = prefix_settings(prefix)
         if args.action == 'env':
             print(environment(settings), end='')
         else:
