@@ -25,7 +25,8 @@
 #                                           (tools/bench/udisks-mock.py)
 #   tools/bench/bench.sh smb NAME [stop]    another computer, "laptop", with Samba
 #                                           shares (tools/bench/smb-peer.sh), on a
-#                                           network with NAME
+#                                           network with NAME; before "start", so
+#                                           that NAME finds it over mDNS
 #   tools/bench/bench.sh rm NAME            remove the container (and its laptop)
 #
 # Inside: user tester (password "Secret ^1", for the lock screen), checkout
@@ -64,6 +65,16 @@ udisks() {
         echo \$! > /run/udisks-mock.pid
         for i in \$(seq 50); do grep -q serving /tmp/udisks-mock.log && exit 0; sleep 0.1; done
         cat /tmp/udisks-mock.log; exit 1"
+}
+
+# Avahi in the session's container, for My Network Places: it needs the system
+# bus, which must be there when the session starts.
+mdns() {
+    docker exec "$name" sh -c "command -v avahi-daemon >/dev/null || exit 0
+        sed -i '/rlimit-nproc/d' /etc/avahi/avahi-daemon.conf
+        mkdir -p /run/dbus
+        kill -0 \$(cat /run/dbus/pid 2>/dev/null) 2>/dev/null || { rm -f /run/dbus/pid; dbus-daemon --system --fork; }
+        avahi-daemon --check 2>/dev/null || { rm -f /run/avahi-daemon/pid; avahi-daemon --daemonize --no-drop-root --no-chroot; }"
 }
 
 copy_checkout() {
@@ -209,6 +220,7 @@ smb)
     docker run -d --init --name "$peer" --hostname laptop --network "$network" --network-alias laptop \
         -v "$root/.local/assets:/opt/assets:ro" "$image" sleep infinity >/dev/null
     docker exec -i "$peer" bash -s < "$root/tools/bench/smb-peer.sh"
+    mdns
     ;;
 logs)
     echo 'for f in ~/supervisor.log ~/.local/state/win4wine/*.log; do echo "== $f"; tail -40 "$f"; done' | as_user

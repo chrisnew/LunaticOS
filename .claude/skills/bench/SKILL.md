@@ -111,8 +111,13 @@ A stick's files are in `/tmp/udisks-mock/NAME` in the container (`--dir DIR` for
 
 `bench.sh smb NAME` starts a second computer, `laptop`, with Samba on a network with NAME (`tools/bench/smb-peer.sh`):
 `\\laptop\Public` (guest; pictures, and "Many Pictures" with 500) and `\\laptop\Visitor` (user `visitor`, password
-`Visitor ^1`). The image has gvfs and a keyring, which `start` unlocks. `tests/netdrive.c` checks the Win32 side; run it
-with the session's D-Bus, no drive on those shares and no saved password:
+`Visitor ^1`). It also starts Avahi in both containers, so that `laptop` appears in My Network Places and the workgroup as
+"Visitor's laptop": run it before `start` (images and containers made before 2026-11-28's browsing lack Avahi: `image`, then
+`up` anew, or `apt-get install avahi-daemon avahi-utils` in the container). To try a server that refuses guests, as Windows
+10 does, set `map to guest = Never` and `restrict anonymous = 2` in the laptop's `/etc/samba/smb.conf` and restart its smbd.
+The image has gvfs and a keyring, which `start` unlocks. `tests/netdrive.c` (drive letters) and `tests/netbrowse.c`
+(computers, shares, connections without a letter) check the Win32 side; run them with the session's D-Bus, no drive on those
+shares and no saved password:
 
 ```sh
 tools/bench/bench.sh sh w4w-smb <<'EOF'
