@@ -1,9 +1,10 @@
 # Plan: Windows networking over Samba (network drives, shares, accounts)
 
 Status (2026-11-28): [phases](#phases) 0 and 1 are built and [tested on the bench](#phase-1-as-built): XP's Map Network
-Drive and Disconnect work. Not yet on the EeePC. Browsing, sharing and accounts (phases 2 to 4) are not built. The decisions
-are [taken](#decisions). The Linux packages are installed on the EeePC ([log](../tools/eeepc/LOG.md)) and by
-`scripts/setup.sh`. Pictures: [showcase](../docs/showcase.md#network-drives).
+Drive and Disconnect work. [Installed on the EeePC](../tools/eeepc/LOG.md) the same day, not yet tried in a session there,
+and phase 1's timing of a folder of 500 pictures is still to be taken (`netdrive-test.exe time`). Browsing, sharing and
+accounts (phases 2 to 4) are not built. The decisions are [taken](#decisions). The Linux packages are installed on the
+EeePC and by `scripts/setup.sh`. Pictures: [showcase](../docs/showcase.md#network-drives).
 
 Goal: the networking parts of XP's shell that lead nowhere today work against SMB, with Samba on the Linux side:
 

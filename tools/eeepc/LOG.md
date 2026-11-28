@@ -39,7 +39,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | X driver | `xserver-xorg-video-intel 2:2.99.917+git20210115-1+w4w1`, built by [xorg-intel/build.sh](xorg-intel/build.sh) with `sna-gen3-dri3.patch`; **held** with `apt-mark hold` | DRI3 on the GMA 3150, so OpenGL runs on the GPU instead of llvmpipe | 2026-11-26 |
 | X config | `/etc/X11/xorg.conf.d/20-intel.conf`: `Driver "intel"`, `Option "DRI" "3"` | The patched driver gives gen3 DRI3 only when asked | 2026-11-26 |
 | X config | `/etc/X11/xorg.conf.d/10-nodpms.conf`: blanking, standby, suspend and off times 0; `DPMS` false on LVDS1 | The screen never blanks (see "Not yet explained") | ? |
-| Wine | `.local/wine-install` built with ntsync (repo 0a46acc), patches up to Wine 0170 (repo fdb30a8) | Wine uses `/dev/ntsync` for its synchronization instead of asking the wineserver; 0157 batches immediate mode GL calls; 0158 and 0159 are for the screen savers and the lock screen; 0160 gives the Linux columns each file's mode and owner; 0161 keeps copy and paste working after a folder window is closed; 0162 to 0164 are for mounted disc images; 0165 keeps Explorer from freezing when its windows redraw at once; 0166 keeps the desktop taking clicks after a program ends while it holds the mouse; 0120 keeps the access lists of files in the XP session too, so the Recycle Bin works; 0167 stores whole what XP's picture viewer registers, so image files have their icons; 0168 to 0170 are for USB sticks and memory cards, LUKS-encrypted ones included | 2026-11-28 |
+| Wine | `.local/wine-install` built with ntsync (repo 0a46acc), patches up to Wine 0174 (repo e3262f2) | Wine uses `/dev/ntsync` for its synchronization instead of asking the wineserver; 0157 batches immediate mode GL calls; 0158 and 0159 are for the screen savers and the lock screen; 0160 gives the Linux columns each file's mode and owner; 0161 keeps copy and paste working after a folder window is closed; 0162 to 0164 are for mounted disc images; 0165 keeps Explorer from freezing when its windows redraw at once; 0166 keeps the desktop taking clicks after a program ends while it holds the mouse; 0120 keeps the access lists of files in the XP session too, so the Recycle Bin works; 0167 stores whole what XP's picture viewer registers, so image files have their icons; 0168 to 0170 are for USB sticks and memory cards, LUKS-encrypted ones included; 0171 to 0174 are for network drives | 2026-11-28 |
 | Display manager | LightDM, `/etc/lightdm/lightdm.conf.d/95-xp-greeter.conf`: `greeter-session=xp-greeter`, `user-session=xp-shell`; the greeter's code and XP files in `/usr/local/share/win4wine/greeter` | The XP logon screen and the win4wine session (win4wine's install) | 2026-11-23, reinstalled 2026-11-27 |
 | PAM | `/etc/pam.d/win4wine-lock` (`@include common-auth`, `@include common-account`), installed by `greeter/install.sh` | The session's lock screen checks the password with it | 2026-11-27 |
 | Session config | `~/.config/win4wine/session.json`: wine, prefix, `en_US.UTF-8`. `session.json.before-trace` is the copy kept while a `+server` trace was on | | 2026-11-23 |
@@ -79,6 +79,22 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-11-28: network drives (Wine 0171 to 0174) installed
+
+- **What** (logged off, no wineserver left), in `~/win4wine`:
+  - `git fetch fork && git checkout -B master fork/master` (fdb30a8 to e3262f2), then `bridge-wm/build.sh` (113 s);
+  - `python3 extract/extract.py --only=network` with the XP ISO in `~/Images`, into `.local/assets` (six XP files, 34 s);
+  - from the development machine, `wine/container-build.sh --deploy` (the previous install is `.local/wine-install-old`);
+  - the prefix additions as `scripts/setup.sh` runs them (`extras.py` version 19; 467 s).
+- **Why:** XP's Map Network Drive and Disconnect Network Drive over SMB
+  ([plans/samba.md](../../plans/samba.md), phase 1). No new packages; `smbd` and `nmbd` stay disabled.
+- **Result:** `extras.py --check` passes, the install's patch digest matches the checkout, `tests/smb_connect.py` and
+  `tests/netdrive_watch.py` pass there, and the provider is registered. Not yet tried in a session; listing a share over
+  gvfs is not timed.
+- **Undo** (logged off): `mv .local/wine-install .local/wine-install-net && mv .local/wine-install-old .local/wine-install`,
+  `git checkout -B master fdb30a8`, `bridge-wm/build.sh`, the prefix additions again, and with `WINEPREFIX` set to the
+  prefix `wine reg delete 'HKLM\System\CurrentControlSet\Control\NetworkProvider\Order' /v ProviderOrder /f`.
 
 ### 2026-11-28: Samba and gvfs installed (network drives, shares)
 
