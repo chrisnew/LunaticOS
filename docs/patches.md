@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 176 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 177 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -14,7 +14,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -270,7 +270,7 @@ Matched pixel by pixel against a real Windows 7 SP1 (the reference VM).
 | 0136 | riched20: text in Windows 7's search boxes (Start menu, folder windows; windowless RichEdit). Use the default format the host announces later (Meiryo 9 pt) (whole external shell), measure and draw paragraphs without complex scripts (Arabic and so on) with GDI, and create the font with DEFAULT_CHARSET (Latin in that font, Japanese through font linking; the same glyphs and positions as on real hardware). Japanese showed as boxes or overlapping | partly (`WIN4WINE_SHELL=win7`) |
 | 0137 | comdlg32: give the Windows 7 shell session's item dialogs (IFileDialog) Windows 7's form. The top row (back/forward, the breadcrumb address bar, refresh, search) is drawn by a new part (navbar7.c) with theme parts and explorerframe.dll's images and strings. 640x478, the message font, no details or preview pane, a size grip, "Folder:" and "Select Folder" when choosing a folder. Search filters by name within the folder (Windows 7 searches the index) | yes (`WIN4WINE_SHELL=win7`) |
 
-### Details of the XP shell (0138–0176)
+### Details of the XP shell (0138–0177)
 
 Changes for the XP shell (and upstream's ReactOS shell) that use mechanisms added for the Windows 7 shell (0117's themed menus, 0119's TS_MIN, 0126's
 comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading, 0133's message box layout).
@@ -318,6 +318,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0174 | ntdll, mountmgr: the root of a network drive is looked at only for a path on it, and never when a letter is chosen for a new volume. Before, every conversion of a Unix path looked at every drive letter, and a share whose computer was out of reach made each such look block for 20 seconds: no program started. It belongs with 0001–0011 and has not been renumbered yet | no |
 | 0175 | mpr: XP's shell can browse the network. `WNetGetProviderTypeW`, which XP's shell32 delay-loads, was missing, and opening a computer ended Explorer; `WNetGetResourceParentW` and `WNetFormatNetworkNameW` (stubs) ask the provider; a connection without a drive letter is no longer remembered (it read a NULL pointer). LunaticOS's provider answers (`xp-explorer/helpers/lunaticnp.c`). It belongs with 0001–0011 and has not been renumbered yet | no |
 | 0176 | netapi32: XP's Sharing tab shares folders. In the XP shell's processes the local computer's `NetShareAdd`, `NetShareEnum`, `NetShareGetInfo`, `NetShareSetInfo`, `NetShareDel` and `NetConnectionEnum` call the DLL that `ShareProvider` of `HKLM\Software\win4wine` names (`xp-explorer/helpers/lunaticshare.c`); `I_NetNameValidate` checks a share's name, for all programs. Before, they were stubs, and the network half of the tab stayed greyed. It belongs with 0001–0011 and has not been renumbered yet | yes |
+| 0177 | hnetcfg: a firewall service's `Enabled` and `Scope` answer: allowed, for every address, there being no firewall. XP's Sharing tab greyed all its choices while it could not read them. It belongs with 0001–0011 and has not been renumbered yet | no |
 
 ## Order
 
