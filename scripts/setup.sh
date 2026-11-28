@@ -119,6 +119,9 @@ packages=(
     # "Mount" on .iso files (session/iso_mount.py) and USB sticks (session/removable.py),
     # without a password in the session
     udisks2 polkitd libpam-systemd
+    # Network drives over SMB and sftp (gvfs), XP's Sharing tab (Samba's usershares),
+    # see plans/samba.md
+    gvfs gvfs-backends gvfs-fuse smbclient samba
     locales
 )
 if [[ $wayland == yes ]]; then
@@ -148,6 +151,16 @@ if ((${#missing[@]})); then
     sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${missing[@]}"
 else
     printf 'All installed\n'
+fi
+# Samba runs only while something is shared (plans/samba.md); Debian starts
+# it as soon as it is installed.
+if [[ " ${missing[*]} " == *' samba '* ]]; then
+    sudo systemctl disable --now smbd.service nmbd.service
+fi
+# Sharing a folder is a Samba usershare, which needs this group (from the
+# next logon).
+if ! id -nG "$(id -un)" | tr ' ' '\n' | grep -qx sambashare; then
+    sudo usermod -aG sambashare "$(id -un)"
 fi
 if [[ $greeter == yes && $(cat /etc/X11/default-display-manager 2>/dev/null) != /usr/sbin/lightdm ]]; then
     printf 'Making LightDM the display manager (it was %s)\n' "$(cat /etc/X11/default-display-manager 2>/dev/null || echo none)"

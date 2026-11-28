@@ -41,7 +41,7 @@ If it fails, just run it again: finished steps are skipped. Everything it builds
 
 ## 2. What the script does
 
-1. Installs packages (Wine's build dependencies, Xorg, python3-xlib, fcitx5 + Mozc, UDisks2 for mounting disc images and USB sticks, …), and LightDM if there is no display manager.
+1. Installs packages (Wine's build dependencies, Xorg, python3-xlib, fcitx5 + Mozc, UDisks2 for mounting disc images and USB sticks, gvfs and Samba for network drives and sharing, …), and LightDM if there is no display manager.
 2. Fetches Wine 11.0, applies the patches and builds it (`.local/wine-install`; about 90 minutes on 4 cores; log in `.local/wine-build.log`).
    While it builds, only the step, the number and share of files compiled, an estimate of the time left and the last few lines of output are shown.
 3. Builds the bridge (the WM and the proxy windows).
@@ -179,4 +179,5 @@ sudo rm -f /etc/X11/xorg.conf.d/20-win4wine-shadowfb.conf   # remove the virtual
 ```
 
 The builds, extracted files and prefix go away with `.local/` of this checkout.
-Packages the script installed (LightDM included) and the switch of display manager are not undone.
+Packages the script installed (LightDM included), the switch of display manager, the user's membership of `sambashare`
+(`sudo gpasswd -d $USER sambashare`) and the disabled `smbd` and `nmbd` are not undone.

@@ -54,6 +54,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Build tools | build-essential, MinGW, Xvfb, python3-xlib and the rest of win4wine's build dependencies | Building Wine and the bridge on the machine (Wine is now built in a container on the development machine) | 2026-11-23 |
 | Network | `avahi-daemon` (first installed with `redshift-gtk`), marked as manually installed | mDNS for My Network Places (`session/network_places.py`) | 2026-11-27 |
 | Disc images and USB sticks | `udisks2` | "Mount" on `.iso` files, and `session/removable.py` for sticks and memory cards: it mounts them without root, and Wine makes drives of them | 2026-11-27 |
+| Network drives and shares | `gvfs gvfs-backends gvfs-fuse smbclient samba`; `cr` in group `sambashare`; `smbd` and `nmbd` **disabled** | Mounting SMB (later sftp) shares without root for network drives, Samba usershares for XP's Sharing tab ([plans/samba.md](../../plans/samba.md)); Samba runs only while something is shared | 2026-11-28 |
 
 ## Open
 
@@ -78,6 +79,29 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-11-28: Samba and gvfs installed (network drives, shares)
+
+- **What:**
+
+  ```
+  sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends gvfs gvfs-backends gvfs-fuse smbclient samba
+  sudo usermod -aG sambashare cr
+  sudo systemctl disable --now smbd nmbd
+  ```
+
+  39 new packages, none removed. Debian's `smb.conf` was left as installed (`usershare allow guests = Yes`, `map to guest =
+  Bad User`, `[homes]`, `[printers]`, `[print$]`); `/var/lib/samba/usershares` is `root:sambashare`, mode `1770`.
+- **Why:** [plans/samba.md](../../plans/samba.md): network drives are mounted with gvfs (SMB now, sftp later), the Sharing tab
+  shares through Samba's usershares, which need the group `sambashare`. `smbd` and `nmbd` run only while a share exists
+  (the plan's decision 3), so they are off until phase 3 starts them on demand.
+- **Result:** installed without errors. As installed, `smbd` and `nmbd` were running at once and listening on 139 and 445
+  (RSS 31 MB and 23 MB, `ps -o rss`), now inactive and disabled. `gio mount -l` in the session's D-Bus works:
+  `gvfsd` and `gvfsd-fuse` started on demand, `/run/user/1000/gvfs` exists. It also started five volume monitors (udisks2,
+  MTP, AFC, gphoto2, GOA), together about 52 MB RSS, which stay until the session ends; the plan keeps them away
+  (`GIO_USE_VOLUME_MONITOR=unix`). The new group applies from the next logon. Nothing mounted or shared yet.
+- **Undo:** `sudo gpasswd -d cr sambashare`, then `sudo apt-get purge gvfs-fuse gvfs-backends gvfs smbclient samba
+  samba-common samba-common-bin && sudo apt-get autoremove --purge`.
 
 ### 2026-11-28: encrypted (LUKS) sticks (Wine 0168, 0169) installed
 
