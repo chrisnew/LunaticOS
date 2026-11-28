@@ -14,7 +14,9 @@
 #   tools/bench/bench.sh prefix NAME        run the prefix additions again (extras.py,
 #                                           linux_apps.py, pins.py), as setup.sh does
 #   tools/bench/bench.sh start NAME [DEBUG] Xvfb and the session; waits for the XP shell.
-#                                           DEBUG goes to session.json's "debug"
+#                                           DEBUG goes to session.json's "debug". Samba
+#                                           is set up for XP's folder sharing, with
+#                                           tools/bench/systemctl-mock.py for systemd
 #   tools/bench/bench.sh stop NAME          end the session and the wineserver
 #   tools/bench/bench.sh sh NAME < SCRIPT   run SCRIPT as the user, in the checkout, with
 #                                           DISPLAY, P (prefix) and W (wine) set
@@ -75,6 +77,19 @@ mdns() {
         mkdir -p /run/dbus
         kill -0 \$(cat /run/dbus/pid 2>/dev/null) 2>/dev/null || { rm -f /run/dbus/pid; dbus-daemon --system --fork; }
         avahi-daemon --check 2>/dev/null || { rm -f /run/avahi-daemon/pid; avahi-daemon --daemonize --no-drop-root --no-chroot; }"
+}
+
+# Samba for XP's folder sharing, set up as setup.sh does (session/samba_setup.py),
+# with a stand-in for systemd, which starts and stops it (systemctl-mock.py).
+samba() {
+    docker exec "$name" test -x /usr/sbin/smbd || return 0
+    docker exec "$name" sh -c "install -m 755 $checkout/tools/bench/systemctl-mock.py /usr/local/bin/systemctl
+        kill -0 \$(cat /run/systemctl-mock.pid 2>/dev/null) 2>/dev/null || {
+            python3 -I /usr/local/bin/systemctl serve > /tmp/systemctl-mock.log 2>&1 &
+            echo \$! > /run/systemctl-mock.pid
+            for i in \$(seq 50); do grep -q serving /tmp/systemctl-mock.log && break; sleep 0.1; done; }
+        id -nG tester | grep -qw sambashare || usermod -aG sambashare tester
+        python3 -I $checkout/session/samba_setup.py --user tester >/dev/null"
 }
 
 copy_checkout() {
@@ -149,6 +164,7 @@ EOF
 start)
     debug=${1:-}
     udisks
+    samba
     docker exec "$name" sh -c "[ -d $runtime ] || install -d -m 700 -o tester -g tester $runtime"
     as_user <<EOF
 python3 - '$debug' <<'PY'

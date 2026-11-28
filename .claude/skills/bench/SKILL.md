@@ -128,6 +128,11 @@ python3 session/wine.py 'Z:\tmp\probes\netdrive-test.exe'
 EOF
 ```
 
+**Sharing from XP** needs no `smb`: `start` sets Samba up in the session's container as `setup.sh` does
+(`session/samba_setup.py`: guests act as `tester`) and runs `tools/bench/systemctl-mock.py` for systemd, which the
+container does not have (its log, `/tmp/systemctl-mock.log`, shows Samba started and stopped; polkit is not tested).
+From the laptop: `docker exec NAME-laptop smbclient -N -L //NAME`. `tests/netshare.c` checks the Win32 side.
+
 A computer that goes away: `docker network disconnect NAME-net NAME-laptop`, and back with
 `docker network connect --alias laptop NAME-net NAME-laptop` (the log is `netdrives.log`). `docker pause` is another case:
 its SMB port still answers, so the drive stays connected and every access to it blocks.
