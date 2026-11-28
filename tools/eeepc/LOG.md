@@ -119,10 +119,10 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
   and `wineserver -k` and `-w`.
 - **Why:** a LUKS-encrypted USB drive showed nothing. It now asks for its password and becomes a Removable Disk
-  ([plan](../../plans/usb-drives.md#encrypted-drives-luks-built-not-yet-on-the-eeepc)).
+  ([plan](../../plans/usb-drives.md#encrypted-drives-luks-built-first-tried-on-the-eeepc)).
 - **Result:** additions 428 s, exit status 0, `extras.py --check` passes, the install's patch digest equals the
-  checkout's, only `c:`, `h:`, `z:` and the serial ports in `dosdevices`, nothing left running. Not yet checked in a
-  session.
+  checkout's, only `c:`, `h:`, `z:` and the serial ports in `dosdevices`, nothing left running. In a session the same day
+  an encrypted stick was unlocked and mounted; unlocking took about 40 s ([README](README.md#removable-drives)).
 - **Undo:** logged off, `mv .local/wine-install .local/wine-install-luks && mv .local/wine-install-old
   .local/wine-install`, copy the backup's `*.reg`, `.xp-extras`, `.xp-defaults` and `.xp-registry-version` back into
   `.local/prefix` and `system.ini` into `drive_c/windows`, `git checkout -B master c546766` and `bridge-wm/build.sh`.

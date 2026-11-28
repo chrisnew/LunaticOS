@@ -233,6 +233,10 @@ Measured 2026-11-28 (repo ccaa301), from `udisksctl monitor` while the user plug
 - **Idle session**, 60 s, the desktop only, no stick in: 4.6% of one logical CPU and 148 wakeups/s (xp-explorer 2.7% and
   31/s, wineserver 0.8% and 97/s, xptray 0.8% and 15/s, Xorg 0.2% and 3/s). `removable.py` and its `udisksctl monitor`
   stay under the sample's limit (0.5% and 2/s).
+- **An encrypted stick** (repo fdb30a8, the same day, from `udisksctl monitor` and `removable.log`): 8 GB on USB, LUKS2
+  with ext4 inside. **Unlocking takes 39 to 45 s**, a wrong password as long as the right one (44.8, 39.4 and 39.6 s).
+  Mounting then took 1.7 s. The time is LUKS2's key derivation, whose cost is set where the password is set (not read from
+  this stick: that needs root).
 
 ## Recycle Bin
 

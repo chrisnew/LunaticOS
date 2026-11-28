@@ -2,7 +2,7 @@
 
 Status (2026-11-28): phases 1 to 4 are built, **on the EeePC and confirmed working** there with real media. Some of it is
 still to be tried: read [As built](#as-built-2026-11-28) first, the sections after it are
-the plan as it was made. [Encrypted drives](#encrypted-drives-luks-built-not-yet-on-the-eeepc) are built and not yet there.
+the plan as it was made. [Encrypted drives](#encrypted-drives-luks-built-first-tried-on-the-eeepc) are installed there and partly tried.
 
 Goal: plugging a USB stick (or an SD card into the card reader) into the EeePC goes the way it went on XP:
 
@@ -73,14 +73,14 @@ Debian image and a Raspberry Pi's SD card, both of whose partitions appeared. Fr
    stick with video is not tried, and set aside for now. Without an associated player "Play" starts Windows Media Player, which does not start in the
    bench (BUGS.md); not tried on the EeePC.
 4. EeePC pictures in place of the bench ones.
-5. Encrypted drives are built, not yet deployed: see [Encrypted drives](#encrypted-drives-luks-built-not-yet-on-the-eeepc).
+5. Encrypted drives are installed, partly tried: see [Encrypted drives](#encrypted-drives-luks-built-first-tried-on-the-eeepc).
 
-## Encrypted drives (LUKS): built, not yet on the EeePC
+## Encrypted drives (LUKS): built, first tried on the EeePC
 
 ### As built (2026-11-28)
 
-Phases L1 to L3 are built and tried on the bench; **nothing is deployed to the EeePC**, and phase L0's probes on real
-hardware are still to be done. How it works is in
+Phases L1 to L3 are built, tried on the bench and **installed on the EeePC** (repo fdb30a8, the same day), where a first
+run unlocked a stick ([below](#first-run-on-the-eeepc)). How it works is in
 [docs/architecture.md](../docs/architecture.md#encrypted-drives-luks).
 
 <img src="../docs/images/showcase/usb-unlock-drive.png" alt="The Unlock Drive dialog" width="417" />
@@ -102,11 +102,24 @@ out with the dialog or its error box open and while unlocked, XP's Eject (unmoun
 session ending with a window of the drive open, one "hardware inserted" sound per stick (traced), an unreadable file
 system inside, and the password in no log.
 
-**Open, on the EeePC** (after asking): deploy (a new Wine, the bridge, a new logon), then phase L0 steps 1 to 5 with the
-USB hard disk, above all what UDisks2 says of `dm-N`, the order of messages when it is pulled out (and that no "Safe To
-Remove Hardware" balloon appears then), the error of a wrong password, the time and memory to unlock, Eject (the light
-goes out), logging off while unlocked, a passphrase with umlauts on the German layout, and pictures. A Japanese session's
-texts are untried.
+#### First run on the EeePC
+
+An 8 GB USB stick, LUKS2 with ext4 inside, from `udisksctl monitor` and `removable.log` (nobody's account of the screen
+yet):
+
+- It was asked for, two passwords were refused as wrong, the third unlocked it, and it was mounted 1.7 s later.
+- **Unlocking took 39 to 45 s**, wrong or right ([measurements](../tools/eeepc/README.md#removable-drives)). The
+  dialog's "Unlocking..." is up all that time.
+- `dm-0` is as read in the source: `Drive` `/`, `HintSystem` true, `CryptoBackingDevice` the partition.
+- Later it was unmounted, locked 3.5 s after that, and gone 4.9 s after the lock. The log does not say whether Eject
+  powered it off or it was pulled out.
+- The stick has no model name, and the dialog named it by its vendor's USB ID ("090c"). Fixed after the run (**not yet
+  deployed**): it then says "Removable Disk".
+
+**Open, on the EeePC:** what the screen showed (the dialog, "Logon Failed", the drive, balloons, AutoPlay, one sound),
+that Eject switches the stick off, pulling it out unlocked (no "Safe To Remove Hardware" balloon) and with the dialog
+open, logging off while unlocked, a passphrase with umlauts on the German layout, the memory unlocking takes, and
+pictures. A Japanese session's texts are untried.
 
 ### The plan
 
