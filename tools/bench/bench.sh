@@ -23,7 +23,10 @@
 #   tools/bench/bench.sh logs NAME          the session's logs
 #   tools/bench/bench.sh usb NAME ARGS...   plug and pull out fake USB sticks
 #                                           (tools/bench/udisks-mock.py)
-#   tools/bench/bench.sh rm NAME            remove the container
+#   tools/bench/bench.sh smb NAME [stop]    another computer, "laptop", with Samba
+#                                           shares (tools/bench/smb-peer.sh), on a
+#                                           network with NAME
+#   tools/bench/bench.sh rm NAME            remove the container (and its laptop)
 #
 # Inside: user tester (password "Secret ^1", for the lock screen), checkout
 # /home/tester/win4wine, display :5, logs in ~/.local/state/win4wine/.
@@ -32,6 +35,9 @@ root=$(cd -- "$(dirname -- "$0")/../.." && pwd)
 image=w4w-bench:trixie
 home=/home/tester
 checkout=$home/win4wine
+# Where logind puts it, as on the EeePC (tester is user 1000): xptray.exe and
+# the network provider look for it there.
+runtime=/run/user/1000
 
 usage() { sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit "${1:-2}"; }
 cmd=${1:-}; [[ -n $cmd ]] || usage
@@ -41,7 +47,7 @@ shift
 # A script for the user inside, with the session's environment.
 as_user() {
     { printf '%s\n' "set -e; cd $checkout" \
-        "export HOME=$home USER=tester LANG=en_US.UTF-8 XDG_RUNTIME_DIR=$home/run DISPLAY=:5" \
+        "export HOME=$home USER=tester LANG=en_US.UTF-8 XDG_RUNTIME_DIR=$runtime DISPLAY=:5" \
         "P=$checkout/.local/prefix; W=$checkout/.local/wine-install/bin/wine; S=$checkout/.local/wine-install/bin/wineserver"
       cat; } | docker exec -i -u tester "$name" bash -s
 }
@@ -78,6 +84,9 @@ up)
         { echo 'Needs .local/wine-install (wine/container-build.sh) and .local/assets (extract/extract.py)' >&2; exit 1; }
     docker image inspect "$image" >/dev/null 2>&1 || "$0" image
     device=(); [[ -e /dev/ntsync ]] && device=(--device /dev/ntsync)
+    # FUSE for gvfs, which mounts network shares: fusermount3 needs the capability
+    # (in a rootless container, only over the container's own namespace).
+    [[ -e /dev/fuse ]] && device+=(--device /dev/fuse --cap-add SYS_ADMIN --security-opt apparmor=unconfined)
     # Block device nodes for udisks-mock.py's sticks (dm-N: what its encrypted
     # ones unlock to): loop devices of this computer bound under their names. A rootless container can see them,
     # not open them.
@@ -90,7 +99,7 @@ up)
         -v "$root/.local/wine-install:/opt/wine:ro" -v "$root/.local/assets:/opt/assets:ro" \
         "$image" sleep infinity >/dev/null
     docker exec "$name" sh -c "mkdir -p $checkout/.local && ln -s /opt/wine $checkout/.local/wine-install &&
-        ln -s /opt/assets $checkout/.local/assets && install -d -m 700 -o tester -g tester $home/run"
+        ln -s /opt/assets $checkout/.local/assets && install -d -m 700 -o tester -g tester $runtime"
     copy_checkout
     docker exec "$name" install -m 644 "$checkout/greeter/win4wine-lock.pam" /etc/pam.d/win4wine-lock
     as_user <<'EOF'
@@ -129,6 +138,7 @@ EOF
 start)
     debug=${1:-}
     udisks
+    docker exec "$name" sh -c "[ -d $runtime ] || install -d -m 700 -o tester -g tester $runtime"
     as_user <<EOF
 python3 - '$debug' <<'PY'
 import json, os, sys
@@ -143,8 +153,9 @@ xdpyinfo >/dev/null 2>&1 || { rm -f /tmp/.X5-lock /tmp/.X11-unix/X5; setsid Xvfb
 for i in \$(seq 50); do xdpyinfo >/dev/null 2>&1 && break; sleep 0.1; done
 EOF
     docker exec -d -u tester -w "$checkout" -e HOME=$home -e USER=tester -e LANG=en_US.UTF-8 \
-        -e XDG_RUNTIME_DIR=$home/run -e DISPLAY=:5 "$name" \
-        sh -c 'exec dbus-run-session -- python3 session/supervisor.py > ~/supervisor.log 2>&1'
+        -e XDG_RUNTIME_DIR=$runtime -e DISPLAY=:5 "$name" \
+        sh -c 'exec dbus-run-session -- sh -c "printf %s \"Secret ^1\" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+            exec python3 session/supervisor.py" > ~/supervisor.log 2>&1'
     as_user <<'EOF'
 for i in $(seq 180); do
     grep -q '"state": "xp-shell"' ~/.local/state/win4wine/status.json 2>/dev/null && { echo "XP shell up after ${i} s"; exit 0; }
@@ -182,10 +193,28 @@ usb)
     docker exec "$name" test -b /dev/sdb || { echo "This container has no fake device nodes: make it with 'up' again" >&2; exit 1; }
     docker exec "$name" python3 -I "$checkout/tools/bench/udisks-mock.py" "$@"
     ;;
+smb)
+    peer=$name-laptop network=$name-net
+    if [[ ${1:-} == stop ]]; then
+        docker rm -f "$peer" >/dev/null 2>&1 || true
+        docker network disconnect "$network" "$name" >/dev/null 2>&1 || true
+        docker network rm "$network" >/dev/null 2>&1 || true
+        echo "removed $peer"
+        exit
+    fi
+    docker network inspect "$network" >/dev/null 2>&1 || docker network create "$network" >/dev/null
+    docker network inspect -f '{{range .Containers}}{{.Name}} {{end}}' "$network" | tr ' ' '\n' | grep -qx "$name" ||
+        docker network connect "$network" "$name"
+    docker rm -f "$peer" >/dev/null 2>&1 || true
+    docker run -d --init --name "$peer" --hostname laptop --network "$network" --network-alias laptop \
+        -v "$root/.local/assets:/opt/assets:ro" "$image" sleep infinity >/dev/null
+    docker exec -i "$peer" bash -s < "$root/tools/bench/smb-peer.sh"
+    ;;
 logs)
     echo 'for f in ~/supervisor.log ~/.local/state/win4wine/*.log; do echo "== $f"; tail -40 "$f"; done' | as_user
     ;;
 rm)
+    "$0" smb "$name" stop >/dev/null
     docker rm -f "$name" >/dev/null && echo "removed $name"
     ;;
 -h|--help) usage 0 ;;

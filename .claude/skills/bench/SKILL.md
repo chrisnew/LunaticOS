@@ -27,7 +27,7 @@ earlier sessions: reuse one with `start` rather than making another.
 |---|---|
 | session, bridge, xp-explorer sources, prefix scripts | `stop`, `sync` (copies the checkout, rebuilds the bridge), `start` |
 | prefix additions (`prefix/extras.py`, `linux_apps.py`, `pins.py`) | `stop`, `sync`, `prefix`, `start` |
-| Wine | `stop`, `wine/container-build.sh` (the bench sees the new install at once), `start`; the session stages the prefix |
+| Wine | `stop`, `wine/container-build.sh` (the bench sees the new install at once), `prefix`, `start`. Without `prefix` the new Wine's classes stay registered over XP's (pictures lose their thumbnails) |
 | `prefix/create.py` or a clean state wanted | `rm`, then `up` |
 
 `start NAME '+timestamp,warn+seh'` sets session.json's `"debug"` (Wine channels; `+server` traces the wineserver). `logs NAME`
@@ -106,6 +106,26 @@ A stick's files are in `/tmp/udisks-mock/NAME` in the container (`--dir DIR` for
 `tests/hotplug-probe.c` shows the drives, the `WM_DEVICECHANGE` messages and ejects as a program sees them.
 
 `tools/bench/pe_resources.py` lists the icons, strings and dialog templates of an XP file.
+
+## Network shares
+
+`bench.sh smb NAME` starts a second computer, `laptop`, with Samba on a network with NAME (`tools/bench/smb-peer.sh`):
+`\\laptop\Public` (guest; pictures, and "Many Pictures" with 500) and `\\laptop\Visitor` (user `visitor`, password
+`Visitor ^1`). The image has gvfs and a keyring, which `start` unlocks. `tests/netdrive.c` checks the Win32 side; run it
+with the session's D-Bus, no drive on those shares and no saved password:
+
+```sh
+tools/bench/bench.sh sh w4w-smb <<'EOF'
+export $(tr '\0' '\n' < /proc/$(pgrep -f '^python3 session/supervisor' | head -1)/environ | grep '^DBUS_SESSION_BUS_ADDRESS=')
+secret-tool clear protocol smb
+WIN4WINE_PROBES=/tmp/probes tests/build.sh >/dev/null
+python3 session/wine.py 'Z:\tmp\probes\netdrive-test.exe'
+EOF
+```
+
+A computer that goes away: `docker network disconnect NAME-net NAME-laptop`, and back with
+`docker network connect --alias laptop NAME-net NAME-laptop` (the log is `netdrives.log`). `docker pause` is another case:
+its SMB port still answers, so the drive stays connected and every access to it blocks.
 
 ## Other devices on a network
 
