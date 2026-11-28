@@ -82,6 +82,22 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-11-28: folders open by default again (Directory's open verb, by hand)
+
+- **What** (logged on, the session running, Winamp open; not logged off), in the live prefix `~/win4wine/.local/prefix`, with
+  `WINEPREFIX` set and `.local/wine-install/bin/wine reg add`: `HKCR\Directory\shell` default `open`;
+  `HKCR\Directory\shell\open\command` = `C:\xp\xp-explorer.exe /idlist,%I,%L`; `open\ddeexec` (`[ViewFolder("%l", %I, %S)]`,
+  `NoActivateHandler`), `open\ddeexec\application` (`Folders`) and `open\ddeexec\topic` (`AppProperties`). The same values as
+  [prefix/registry.py](../../prefix/registry.py) (VERSION 28, commit c6f932b). Winamp's verbs stay in the menu. Backup first:
+  `.local/backup-before-folder-open/directory-shell.reg` (the verbs as they were).
+- **Why:** Winamp's installer added "Add to Winamp's Bookmark list" under `Directory\shell`. With no default there, Wine took
+  it as the folder's verb, so double-clicking a folder ran Winamp's bookmark command.
+- **Result:** `wine reg query` reads the default `open` and the new command and DDE entries. The double-click is not yet
+  checked on the machine. The prefix's `.xp-registry-version` still says 27, so the next start's `stage.py` also applies the
+  rest of registry.py (VERSION 28) and sets the same keys.
+- **Undo:** `wine reg import .local/backup-before-folder-open/directory-shell.reg` restores the verbs as they were; to remove the
+  default and the `open` key, `wine reg delete 'HKCR\Directory\shell\open' /f` and `wine reg delete 'HKCR\Directory\shell' /ve /f`.
+
 ### 2026-11-28: browsing and folder sharing (Wine 0175 to 0178, Samba set up) installed
 
 - **What** (logged off, at the greeter), in `~/win4wine`:
