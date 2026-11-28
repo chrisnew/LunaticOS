@@ -69,8 +69,9 @@ Debian image and a Raspberry Pi's SD card, both of whose partitions appeared. Fr
 1. Deploy the 0168 fix (a new Wine).
 2. Reported working by the user: the sounds, disc images (AutoRun and Eject), an NTFS stick and Shift. To try: an exFAT
    stick, and the time to the AutoPlay dialog.
-3. To try: a stick with music or video. Windows Media Player does not start in the bench (BUGS.md), and "Play" depends
-   on it.
+3. A FAT32 stick with music plays in Winamp, installed that day and associated with the files (reported by the user). To
+   try: a stick with video. Without an associated player "Play" starts Windows Media Player, which does not start in the
+   bench (BUGS.md); not tried on the EeePC.
 4. EeePC pictures in place of the bench ones.
 5. Encrypted drives do nothing yet: [Encrypted drives](#encrypted-drives-luks-planned-not-built) is their plan.
 
