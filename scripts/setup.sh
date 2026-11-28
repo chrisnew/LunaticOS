@@ -120,8 +120,8 @@ packages=(
     # without a password in the session
     udisks2 polkitd libpam-systemd
     # Network drives over SMB and sftp (gvfs), XP's Sharing tab (Samba's usershares),
-    # see plans/samba.md
-    gvfs gvfs-backends gvfs-fuse smbclient samba
+    # see plans/samba.md; the keyring holds their saved passwords
+    gvfs gvfs-backends gvfs-fuse smbclient samba gnome-keyring libpam-gnome-keyring
     locales
 )
 if [[ $wayland == yes ]]; then

@@ -1,7 +1,9 @@
 # Plan: Windows networking over Samba (network drives, shares, accounts)
 
-Status (2026-11-28): planned, nothing built. The decisions are [taken](#decisions). The Linux packages are installed on
-the EeePC ([log](../tools/eeepc/LOG.md)) and by `scripts/setup.sh`.
+Status (2026-11-28): [phases](#phases) 0 and 1 are built and [tested on the bench](#phase-1-as-built): XP's Map Network
+Drive and Disconnect work. Not yet on the EeePC. Browsing, sharing and accounts (phases 2 to 4) are not built. The decisions
+are [taken](#decisions). The Linux packages are installed on the EeePC ([log](../tools/eeepc/LOG.md)) and by
+`scripts/setup.sh`. Pictures: [showcase](../docs/showcase.md#network-drives).
 
 Goal: the networking parts of XP's shell that lead nowhere today work against SMB, with Samba on the Linux side:
 
@@ -16,7 +18,7 @@ Goal: the networking parts of XP's shell that lead nowhere today work against SM
    can log on to the EeePC's shares from another computer.
 
 For the demo, a visitor shares a folder on their laptop (or we bring a second machine), the EeePC finds it in My Network
-Places, maps it as `Z:`, and opens a picture from it. The other way round, a folder shared on the EeePC through XP's
+Places, maps it as `Y:` (`Z:` is Wine's drive for the Linux file system), and opens a picture from it. The other way round, a folder shared on the EeePC through XP's
 Sharing tab opens on the visitor's laptop.
 
 Linked from [IDEAS.md](../IDEAS.md) ("Samba Support"). It also covers "Network Drives" there, and "Account Management"
@@ -77,7 +79,7 @@ All XP binaries stay as extracted. Every path above ends in a public API that is
 **one network provider DLL of our own, patches to netapi32 and mpr, and Linux helpers**.
 
 ```
-Map Network Drive ─► mpr WNetAddConnection3W ─► lunaticnp.dll NPAddConnection3 ─► smb-connect.py ─► gio mount smb://…
+Map Network Drive ─► mpr WNetAddConnection3W ─► lunaticnp.dll NPAddConnection3 ─► smb_connect.py ─► gio mount smb://…
 Entire Network, \\HOST ─► mpr WNetOpenEnumW ─► lunaticnp.dll NPOpenEnum ─────► avahi list, smbclient -L
 Sharing tab (ntshrui) ─► netapi32 NetShare* (local, patched) ───────────────► net usershare add/delete/list
 User Accounts (netplwiz) ─► netapi32 NetUser*/NetLocalGroup* (local, patched) ► pdbedit / account helper (polkit)
@@ -90,7 +92,7 @@ User Accounts (netplwiz) ─► netapi32 NetUser*/NetLocalGroup* (local, patched
   so XP's shell shows what it showed, taken from `ntlanman.dll`'s strings loaded as data, as `xptray` does with msgina's.
   We use our own DLL and not XP's `ntlanman.dll`: that one talks to the kernel's LanMan redirector through ntdll, which Wine
   does not have. Phase 0 tries it anyway, since it would bring XP's own browse and "connect as" dialogs.
-- **Connecting** (`NPAddConnection3`): starts `smb-connect.py` with a result file, as `iso_mount.py` does. It mounts the
+- **Connecting** (`NPAddConnection3`): starts `smb_connect.py` with a result file, as `iso_mount.py` does. It mounts the
   share with **gvfs** (`gio mount smb://SERVER/share`, user and password through a pipe, never on a command line). The FUSE
   mount is at `/run/user/1000/gvfs/smb-share:server=…,share=…`. Then it links `dosdevices/unc/server/share` and the letter to
   it, and the letter is defined through `mountmgr` as `DRIVE_REMOTE`, so Explorer is told and shows a network drive. A
@@ -139,6 +141,46 @@ User Accounts (netplwiz) ─► netapi32 NetUser*/NetLocalGroup* (local, patched
   and **Users ↔ `users`**. Changing anything runs `win4wine-account`, a small root helper allowed by a polkit rule for the
   active local session's user. It does only these operations, with checked names, and gets passwords on stdin.
 
+## Phase 0: findings
+
+On the bench, 2026-11-28:
+
+- XP's shell32 calls mpr's `WNetConnectionDialog1W` for Map Network Drive, a stub in Wine.
+- XP's `mprui.dll` runs under Wine, with `netui0`, `netui1`, `netui2`, `netrap` and `netplwiz` (common controls 6), and
+  shows XP's wizard and Disconnect dialog. The dialogs take their lists from `WNetOpenEnumW`. The wizard says nothing about a
+  failed logon: the prompt has to come from the provider.
+- XP's `ntlanman.dll` loads and answers `NPGetCaps`, but ends in netapi32's `I_NetPathType`, which Wine does not have.
+- `\\server\share` resolves through `dosdevices/unc/server/share`, in any case of letters, and a letter defined as
+  `DRIVE_REMOTE` on that path is a network drive to `WNetGetConnection` and My Computer. gvfs's FUSE folder works as its
+  target.
+- XP's shell names a network drive with a string of `xpsp2res.dll`, which has to be in `system32`.
+- `ntshrui` loads for a folder and calls `NetShareEnum` (level 502), a stub, and asks for the `LanmanServer` service. The
+  Sharing tab stayed hidden even with a stand-in service: for phase 3.
+- `control userpasswords2` opens XP's User Accounts dialog, with an empty list (netapi32's stubs): for phase 4.
+
+## Phase 1: as built
+
+How it works: [docs/architecture.md](../docs/architecture.md#network-drives-xp-explorerhelperslunaticnpc-sessionsmb_connectpy).
+Wine patches 0171 to 0174. Differences from the design above:
+
+- The reconnects at logon are started by `xptray.exe`, which also shows XP's balloon, not by the supervisor.
+- The password prompt is Wine's `credui`, and XP's "Connect As" needed the `SysCredential` control there (0173).
+- A computer that goes away needed more than planned: it kept every program from starting (0174), and
+  `session/netdrive_watch.py` takes its drives off line.
+
+Tested against the bench's Samba peer: `tests/netdrive.c` (36 checks, four runs in a row), map from both menus, "different
+user name", a password saved in the keyring, reconnect at logon with and without the server, Disconnect from the drive's menu
+and from XP's dialog with and without open files, and the server leaving the network and coming back.
+
+Known limits:
+
+- A vanished computer is noticed after about 15 s; until then what touches its drive blocks. Opening the drive while it is
+  away takes about 40 s to say that it cannot be reconnected.
+- A computer whose SMB port answers while its server hangs is not noticed.
+- Wine's `net use` cannot map or disconnect.
+- Not tried: a server that only speaks SMB1 (Windows XP and older, as visitors to a retro event might bring), which
+  libsmbclient refuses by default.
+
 ## Decisions
 
 Taken 2026-11-28:
@@ -159,7 +201,7 @@ Taken 2026-11-28:
    `ntlanman` into the bench prefix. Trace (`+loaddll`, `+mpr`, `+netapi32`) what XP's Explorer calls for Map Network
    Drive, Disconnect, the Sharing tab and `control userpasswords2`. Try `dosdevices/unc/…` with a Samba container on the
    bench network, and try whether `ntlanman.dll` or `mprui.dll` get as far as their dialogs.
-1. **Map and disconnect** with `lunaticnp.dll`, `smb-connect.py`, the mpr patch, against a Samba container on the bench
+1. **Map and disconnect** with `lunaticnp.dll`, `smb_connect.py`, the mpr patch, against a Samba container on the bench
    (the bench image needs the same packages). On the EeePC (packages already there), measure listing a folder of 500
    pictures over gvfs and opening one.
 2. **Browsing**: computers and shares under Entire Network and in My Network Places, `\\HOST` in the address bar.

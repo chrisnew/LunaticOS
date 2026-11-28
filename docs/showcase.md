@@ -9,6 +9,31 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Network drives
+
+XP's own **Map Network Drive** (Tools menu, or My Computer's context menu) connects a folder shared by another computer to a
+drive letter, and **Disconnect Network Drive** takes it away ([plans/samba.md](../plans/samba.md)).
+
+<img src="images/showcase/netdrive-map.png" alt="XP's Map Network Drive wizard with drive Y:, folder \\laptop\Public and Reconnect at logon ticked" width="448" />
+
+A share with a password asks in XP's "Connect to" dialog.
+
+<img src="images/showcase/netdrive-password.png" alt="XP's Connect to laptop dialog with a user name, a hidden password and Remember my password" width="616" />
+
+The drive appears under **Network Drives**, and its pictures have thumbnails.
+
+<img src="images/showcase/netdrive-computer.png" alt="My Computer with Public on 'laptop' (Y:) under Network Drives, with XP's network drive icon" width="800" />
+
+<img src="images/showcase/netdrive-share.png" alt="The network drive's folder window with thumbnails of the shared pictures and XP's picture tasks" width="800" />
+
+While the other computer is away the drive shows as disconnected, and opening it says so, as on XP.
+
+<img src="images/showcase/netdrive-offline.png" alt="My Computer with a Disconnected Network Drive and the message that Y: could not be reconnected: bad network path" width="800" />
+
+<img src="images/showcase/netdrive-disconnect.png" alt="XP's Disconnect Network Drives dialog listing Y: on \\laptop\Public" width="456" />
+
+*Bench, with a Samba server in a second container (`tools/bench/bench.sh smb`), 2026-11-28 (repo 8c99399).*
+
 ## Encrypted USB drives
 
 Plugging in a LUKS-encrypted stick asks for its password, in XP's "Unlock Computer" layout. With the right one the stick

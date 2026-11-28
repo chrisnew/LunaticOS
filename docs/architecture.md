@@ -15,6 +15,7 @@ Display manager (LightDM)
       ├─ session/logind-watch.py ...... locks on logind's request and before sleep
       ├─ session/network_places.py .... devices on the local network in My Network Places
       ├─ session/removable.py ......... mounts USB sticks and memory cards
+      ├─ session/netdrive_watch.py .... takes network drives off line while their computer is away
       ├─ proxy.exe (on Wine) .......... stand-ins for Linux windows, and their XP frames
       └─ xp-explorer.exe (on Wine) .... the XP shell (explorer.exe extracted from the ISO)
                     ↑ ↓  files in the IPC directory (WM ⇄ proxy ⇄ tray.py)
@@ -28,7 +29,7 @@ Preparation builds the following:
 | `wine/build.sh` | Fetches Wine 11.0, applies `wine/patches/` and builds it ([patches.md](patches.md)). |
 | `prefix/create.py`, `prefix/stage.py` | Create the Wine prefix for XP and install XP's DLLs, the COM registrations and the registry settings (registry profiles). Settings follow XP's language (Japanese: the MS UI Gothic font profile and MS Gothic for the console; English: classic Tahoma, Microsoft Sans Serif for MS Shell Dlg, Terminal for the console). The language is recorded as `language` in `xp-shell.json`. |
 | `bridge-wm/build.sh` | Builds proxy.exe and the other Win32 helper programs (`.local/bridge`). |
-| `prefix/extras.py` | Installs into the XP session's prefix the additions taken from the XP Explorer of [AshesTom's fork](https://github.com/AshesTom/win4wine) (XP icons in the notification area, Display Properties, sounds, Internet Explorer 6, Windows Media Player 9 and more), XP's `actxprxy.dll` in XP Explorer (the COM proxies that Taskbar Properties' Customize Notifications needs), XP's security zone values for running items (without them XP's shell drops clicks on the desktop's My Documents), the classes, names and icons of file types from the ISO's HIVECLS.INF and XP's shell32.dll (Wine registers `.dll`, `.txt` and others not at all or without an icon; only values the prefix lacks are added) and this fork's [Linux columns](#linux-columns-in-xps-folder-windows-xp-explorerhelperslinuxcolsc), [Open in Linux Terminal](#open-in-linux-terminal-sessionlinux-launchc) and [Mount for disc images](#disc-images-sessioniso_mountpy), with the code in `xp-explorer/scripts/`. The colour schemes of Display Properties (New Schemes), which XP creates at the first logon, are built by `prefix/xp_schemes.py` from the ISO's HIVEDEF.INF and themeui.dll. When they change, bump `VERSION` and setup.sh installs them again. |
+| `prefix/extras.py` | Installs into the XP session's prefix the additions taken from the XP Explorer of [AshesTom's fork](https://github.com/AshesTom/win4wine) (XP icons in the notification area, Display Properties, sounds, Internet Explorer 6, Windows Media Player 9 and more), XP's `actxprxy.dll` in XP Explorer (the COM proxies that Taskbar Properties' Customize Notifications needs), XP's security zone values for running items (without them XP's shell drops clicks on the desktop's My Documents), the classes, names and icons of file types from the ISO's HIVECLS.INF and XP's shell32.dll (Wine registers `.dll`, `.txt` and others not at all or without an icon; only values the prefix lacks are added) and this fork's [Linux columns](#linux-columns-in-xps-folder-windows-xp-explorerhelperslinuxcolsc), [Open in Linux Terminal](#open-in-linux-terminal-sessionlinux-launchc), [Mount for disc images](#disc-images-sessioniso_mountpy) and [network drives](#network-drives-xp-explorerhelperslunaticnpc-sessionsmb_connectpy), with the code in `xp-explorer/scripts/`. The colour schemes of Display Properties (New Schemes), which XP creates at the first logon, are built by `prefix/xp_schemes.py` from the ISO's HIVEDEF.INF and themeui.dll. When they change, bump `VERSION` and setup.sh installs them again. |
 
 ## How the XP shell runs
 
@@ -280,8 +281,9 @@ folder, which the folder shows and follows while it is open. The supervisor star
 - **Settings**: `network_places` in session.json: `false`, or `{"show": ["web", "printer", "ssh", "computer"], "limit": 30,
   "grace": 60}`.
 - **Grouping**: XP puts every shortcut under "Unspecified", and its folder has no Type column (what was tried:
-  [plans/network-places.md](../plans/network-places.md#grouping-and-columns)). Windows shares are not listed as such (Wine has
-  no SMB client).
+  [plans/network-places.md](../plans/network-places.md#grouping-and-columns)). Windows shares are not listed as such: browsing
+  them is not built yet ([plans/samba.md](../plans/samba.md)). A share is reached with [Map Network
+  Drive](#network-drives-xp-explorerhelperslunaticnpc-sessionsmb_connectpy).
 - XP's `HIVESFT.INF` also adds a namespace item whose class nothing here registers, an item without a name; the prefix leaves
   it out (`xp-explorer/scripts/prefix.py`).
 
@@ -475,6 +477,39 @@ would hear nothing. Ours is built to look like it.
   (`HKCU\...\Explorer\AutoplayHandlers\UserChosenExecuteHandlers`, one value per content type). With
   `"removable": {"forget_autoplay": true}` the session forgets it at each logon.
 - `autoplay.exe PATH [--disc]` tries a folder as a stick (or a disc).
+
+## Network drives (`xp-explorer/helpers/lunaticnp.c`, `session/smb_connect.py`)
+
+XP's **Map Network Drive** and **Disconnect Network Drive** connect `\\SERVER\share` to a letter ([plan](../plans/samba.md)).
+The dialogs are XP's own: Wine's `mpr.dll` hands them to XP's `mprui.dll` (patch 0172), which shows `netplwiz.dll`'s.
+
+```text
+XP's dialogs ─► mpr WNetAddConnection3W ─► lunaticnp.dll ─► smb_connect.py ─► gio mount smb://SERVER/share
+                                              │                  └─► dosdevices/unc/SERVER/share ─► gvfs's FUSE folder
+                                              └─► mountmgr: Y: ─► unc/SERVER/share, a network drive
+```
+
+- **The provider** is `C:\xp\bin\lunaticnp.dll`, registered as "Microsoft Windows Network" in
+  `HKLM\System\CurrentControlSet\Control\NetworkProvider\Order`. XP's own, `ntlanman.dll`, talks to the LanMan
+  redirector, which Wine does not have. Every process that loads `mpr.dll` loads it, so it imports only `kernel32`.
+- **The helper** runs on the Linux side, since the shares are mounted with **gvfs** (no root; passwords go to the keyring).
+  Wine gives a Linux program no standard input or exit status, so the request, with the password, is a file in
+  `/run/user/UID`, deleted as soon as it is read, and the answer another. A mounted share is linked into the prefix only once
+  it answers: for about 2 s after a share was unmounted, gvfs's folder gives I/O errors for a new mount of it.
+- **Passwords**: an interactive connection that fails to log on asks with XP's "Connect to SERVER" dialog (Wine's `credui`),
+  and "Connect using a different user name" opens XP's "Connect As" (patch 0173).
+- **At logon** `xptray.exe` drops the drives whose mount is gone and reconnects those of `HKCU\Network` (patch 0171), in a
+  thread of its own. If one fails, XP's "Could not reconnect all network drives" balloon says so. Opening a disconnected
+  drive tries again, and a failure shows "Restoring Network Connections".
+- **A computer that goes away** (switched off, out of the Wi-Fi's reach) would otherwise freeze things: every access to its
+  gvfs mount blocks for 20 s before it fails. Wine looked at every drive whenever it turned a Linux path into a Windows one,
+  so no program started at all (patch 0174). What touches the drive itself still blocked, 40 to 100 s a call, so
+  `session/netdrive_watch.py` asks each server's SMB ports every 5 s and takes the share's link away while they do not
+  answer: calls then fail at once, XP says "Disconnected Network Drive", and the link comes back with the server. It takes
+  about 15 s to notice. A server it has never reached (a name only NetBIOS resolves) is left alone.
+- Linux programs see the same files, at `/run/user/UID/gvfs/smb-share:server=…,share=…`.
+- Not built: browsing computers and shares, sharing folders, and XP's account dialogs (phases 2 to 4 of the plan). Wine's
+  `net use` only lists.
 
 ## The Recycle Bin
 
