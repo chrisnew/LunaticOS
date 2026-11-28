@@ -16,6 +16,7 @@ Display manager (LightDM)
       ├─ session/network_places.py .... devices on the local network in My Network Places
       ├─ session/removable.py ......... mounts USB sticks and memory cards
       ├─ session/netdrive_watch.py .... takes network drives off line while their computer is away
+      ├─ session/smb_share.py --start . starts Samba if folders are shared, then ends
       ├─ proxy.exe (on Wine) .......... stand-ins for Linux windows, and their XP frames
       └─ xp-explorer.exe (on Wine) .... the XP shell (explorer.exe extracted from the ISO)
                     ↑ ↓  files in the IPC directory (WM ⇄ proxy ⇄ tray.py)
@@ -29,7 +30,7 @@ Preparation builds the following:
 | `wine/build.sh` | Fetches Wine 11.0, applies `wine/patches/` and builds it ([patches.md](patches.md)). |
 | `prefix/create.py`, `prefix/stage.py` | Create the Wine prefix for XP and install XP's DLLs, the COM registrations and the registry settings (registry profiles). Settings follow XP's language (Japanese: the MS UI Gothic font profile and MS Gothic for the console; English: classic Tahoma, Microsoft Sans Serif for MS Shell Dlg, Terminal for the console). The language is recorded as `language` in `xp-shell.json`. |
 | `bridge-wm/build.sh` | Builds proxy.exe and the other Win32 helper programs (`.local/bridge`). |
-| `prefix/extras.py` | Installs into the XP session's prefix the additions taken from the XP Explorer of [AshesTom's fork](https://github.com/AshesTom/win4wine) (XP icons in the notification area, Display Properties, sounds, Internet Explorer 6, Windows Media Player 9 and more), XP's `actxprxy.dll` in XP Explorer (the COM proxies that Taskbar Properties' Customize Notifications needs), XP's security zone values for running items (without them XP's shell drops clicks on the desktop's My Documents), the classes, names and icons of file types from the ISO's HIVECLS.INF and XP's shell32.dll (Wine registers `.dll`, `.txt` and others not at all or without an icon; only values the prefix lacks are added) and this fork's [Linux columns](#linux-columns-in-xps-folder-windows-xp-explorerhelperslinuxcolsc), [Open in Linux Terminal](#open-in-linux-terminal-sessionlinux-launchc), [Mount for disc images](#disc-images-sessioniso_mountpy) and [network drives](#network-drives-and-browsing-xp-explorerhelperslunaticnpc-sessionsmb_connectpy), with the code in `xp-explorer/scripts/`. The colour schemes of Display Properties (New Schemes), which XP creates at the first logon, are built by `prefix/xp_schemes.py` from the ISO's HIVEDEF.INF and themeui.dll. When they change, bump `VERSION` and setup.sh installs them again. |
+| `prefix/extras.py` | Installs into the XP session's prefix the additions taken from the XP Explorer of [AshesTom's fork](https://github.com/AshesTom/win4wine) (XP icons in the notification area, Display Properties, sounds, Internet Explorer 6, Windows Media Player 9 and more), XP's `actxprxy.dll` in XP Explorer (the COM proxies that Taskbar Properties' Customize Notifications needs), XP's security zone values for running items (without them XP's shell drops clicks on the desktop's My Documents), the classes, names and icons of file types from the ISO's HIVECLS.INF and XP's shell32.dll (Wine registers `.dll`, `.txt` and others not at all or without an icon; only values the prefix lacks are added) and this fork's [Linux columns](#linux-columns-in-xps-folder-windows-xp-explorerhelperslinuxcolsc), [Open in Linux Terminal](#open-in-linux-terminal-sessionlinux-launchc), [Mount for disc images](#disc-images-sessioniso_mountpy), [network drives](#network-drives-and-browsing-xp-explorerhelperslunaticnpc-sessionsmb_connectpy) and [folder sharing](#sharing-folders-xp-explorerhelperslunaticsharec-sessionsmb_sharepy), with the code in `xp-explorer/scripts/`. The colour schemes of Display Properties (New Schemes), which XP creates at the first logon, are built by `prefix/xp_schemes.py` from the ISO's HIVEDEF.INF and themeui.dll. When they change, bump `VERSION` and setup.sh installs them again. |
 
 ## How the XP shell runs
 
@@ -515,7 +516,7 @@ XP's folders ─► mpr WNetOpenEnumW ─► lunaticnp.dll ─┬─► computer
   answer: calls then fail at once, XP says "Disconnected Network Drive", and the link comes back with the server. It takes
   about 15 s to notice. A server it has never reached (a name only NetBIOS resolves) is left alone.
 - Linux programs see the same files, at `/run/user/UID/gvfs/smb-share:server=…,share=…`.
-- Not built: sharing folders and XP's account dialogs (phases 3 and 4 of the plan). Wine's `net use` only lists.
+- Not built: XP's account dialogs (phase 4 of the plan). Wine's `net use` only lists.
 
 ### Browsing
 
@@ -541,6 +542,42 @@ Map Network Drive wizard. Wine patch 0175 passes the shell's questions to the pr
   once helps. Windows computers announce themselves with WS-Discovery, not mDNS, so they are not in the workgroup list; typed
   as `\\NAME` they open. gvfs lists the shares of a computer that has just left from its memory; opening one then fails after
   about 20 s. Errors show as "Network error (53)" where XP says it in words.
+
+## Sharing folders (`xp-explorer/helpers/lunaticshare.c`, `session/smb_share.py`)
+
+XP's **Sharing** tab of a folder's or drive's Properties, "Sharing and Security..." on its menu and "Share this folder" in
+the task pane share it with the network, and XP's hand marks its icon ([plan](../plans/samba.md)). The tab is XP's own,
+`ntshrui.dll`, as XP Professional shows it with Simple File Sharing: "Share this folder on the network", a share name and
+"Allow network users to change my files".
+
+```text
+ntshrui.dll ─► netapi32 NetShare* ─► lunaticshare.dll ─► reads /var/lib/samba/usershares
+              (Wine patch 0176)             └─► smb_share.py ─► net usershare add/delete
+                                                       └─► systemctl start/stop smbd nmbd
+```
+
+- **A share is a Samba usershare**, a file that Samba reads as it changes; no root is involved. `lunaticshare.dll` lists
+  them by reading the files, since the shell asks for every folder it shows; only a change starts `smb_share.py` (through
+  `linuxhelper.h`, as the network provider starts its helper). A share made on the Linux side (`net usershare add`) shows in
+  XP too.
+- **Paths**: a usershare names a Linux folder. The Windows path it was shared by is kept in
+  `HKLM\Software\win4wine\Shares`, since XP finds a share by its path and several can lead to one folder.
+- **Samba runs only while something is shared**: started with a share, stopped with the last one, and started at logon if
+  there are shares. It keeps running after a log off, as XP's shares stay.
+- **Visitors are guests, and act as the user who shares** (`guest account`), because a home folder is closed to Debian's
+  guest, "nobody". Reading only, unless "Allow network users to change my files" is ticked; the folder's Linux permissions
+  still apply. Names Samba refuses, among them any Linux user's, get XP's error.
+- **The set-up** (`session/samba_setup.py`, run by `scripts/setup.sh` with sudo): Samba's `[homes]`, `[printers]` and
+  `[print$]` off, guests as the user, a polkit rule that lets the active local session start and stop `smbd` and `nmbd`, and
+  neither at boot. `--undo` takes it back.
+- **What the tab needs before it offers anything** (`prefix/extras.py`): the Server service running (Wine's, set to start),
+  `ForceGuest` (Simple File Sharing), a Windows Firewall that allows file sharing (Wine patch 0177), guests allowed
+  (`Shell.LocalMachine`, which `lunaticshare.dll` provides in place of XP's `shgina.dll`), and read access as a new share's
+  default (`LanmanServer\DefaultSecurity`). The box "Allow network users to change my files" reads a share's access with
+  `GetEffectiveRightsFromAclW` (0178).
+- **Limits**: "Make this folder private" and the tab's "View your Windows Firewall settings" do nothing. The tab's links to
+  help open nothing. A folder reached only through a network drive cannot be shared. Windows 10 and later refuse guests
+  unless told otherwise, so their users get in only once accounts exist (phase 4).
 
 ## The Recycle Bin
 

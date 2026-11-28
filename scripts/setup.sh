@@ -162,6 +162,11 @@ fi
 if ! id -nG "$(id -un)" | tr ' ' '\n' | grep -qx sambashare; then
     sudo usermod -aG sambashare "$(id -un)"
 fi
+# Only folders shared from XP, visitors acting as this user, and the session may
+# start and stop Samba (session/samba_setup.py; "--undo" takes it back).
+if ! sudo python3 "$root/session/samba_setup.py" --user "$(id -un)" --check; then
+    sudo python3 "$root/session/samba_setup.py" --user "$(id -un)"
+fi
 if [[ $greeter == yes && $(cat /etc/X11/default-display-manager 2>/dev/null) != /usr/sbin/lightdm ]]; then
     printf 'Making LightDM the display manager (it was %s)\n' "$(cat /etc/X11/default-display-manager 2>/dev/null || echo none)"
     echo /usr/sbin/lightdm | sudo tee /etc/X11/default-display-manager >/dev/null

@@ -1,12 +1,13 @@
 # Plan: Windows networking over Samba (network drives, shares, accounts)
 
-Status (2026-11-28): [phases](#phases) 0 to 2 are built and tested on the bench: XP's Map Network Drive and Disconnect
-work ([phase 1](#phase-1-as-built)), and so does browsing computers and shares ([phase 2](#phase-2-as-built)). Phase 1 is
-[installed on the EeePC](../tools/eeepc/LOG.md), not yet tried in a session there, and its timing of a folder of 500
-pictures is still to be taken (`netdrive-test.exe time`). Phase 2 is not on the EeePC yet. Sharing and accounts (phases 3
-and 4) are not built. The decisions are [taken](#decisions). The Linux packages are installed on the EeePC and by
-`scripts/setup.sh`. Pictures: [network drives](../docs/showcase.md#network-drives),
-[browsing](../docs/showcase.md#browsing-the-network).
+Status (2026-11-28): [phases](#phases) 0 to 3 are built and tested on the bench: XP's Map Network Drive and Disconnect
+work ([phase 1](#phase-1-as-built)), so does browsing computers and shares ([phase 2](#phase-2-as-built)), and XP's
+Sharing tab shares folders ([phase 3](#phase-3-as-built)). Phase 1 is [installed on the EeePC](../tools/eeepc/LOG.md),
+not yet tried in a session there, and its timing of a folder of 500 pictures is still to be taken
+(`netdrive-test.exe time`). Phases 2 and 3 are not on the EeePC yet. Accounts (phase 4) are not built. The decisions are
+[taken](#decisions). The Linux packages are installed on the EeePC and by `scripts/setup.sh`. Pictures:
+[network drives](../docs/showcase.md#network-drives), [browsing](../docs/showcase.md#browsing-the-network),
+[sharing](../docs/showcase.md#sharing-folders).
 
 Goal: the networking parts of XP's shell that lead nowhere today work against SMB, with Samba on the Linux side:
 
@@ -210,6 +211,47 @@ Known limits: [docs/architecture.md](../docs/architecture.md#browsing) ("Limits"
 **Windows laptops do not appear** in the workgroup (they announce with WS-Discovery; `wsdd` and reading it are not built),
 so their name is typed. Not tried: a real Windows computer, and how long a listing takes on the Atom (each starts Python).
 
+## Phase 3: as built
+
+How it works: [docs/architecture.md](../docs/architecture.md#sharing-folders-xp-explorerhelperslunaticsharec-sessionsmb_sharepy).
+Wine patches 0176 to 0178. XP's `ntshrui.dll` was extracted into the `network` group of the assets.
+
+Why the Sharing tab stayed hidden or greyed, found one by one on the bench (relay, `+netapi32`, `+hnetcfg` and `+ole`
+traces; the registry names from XP's `HIVECLS.INF` and from the traces):
+
+| What `ntshrui` wants | Without it | Answered by |
+|---|---|---|
+| the Server service running | no tab, no menu item | Wine's `LanmanServer`, set to start with the session |
+| `Lsa\ForceGuest` | the classic tab of a domain computer | `prefix/extras.py` |
+| `NetShareEnum`, `I_NetNameValidate` | the network half greyed | 0176 and `lunaticshare.dll` |
+| the firewall's File and Printer Sharing, `Enabled` and `Scope` | greyed | 0177 |
+| `Shell.LocalMachine`'s `isGuestEnabled` (`shgina.dll`'s class) | greyed | `lunaticshare.dll`'s own class, laid out as shgina's type library describes it |
+| `GetEffectiveRightsFromAclW` | "Allow network users to change my files" read as unticked, so saving took the right away | 0178 |
+| `LanmanServer\DefaultSecurity` | its own default, "generic read", which it then takes for writable: new shares came ticked | read access, in file rights |
+
+Differences from the design above:
+
+- netapi32 does not run `net usershare` itself: the patch passes the calls to `lunaticshare.dll`, which reads the
+  usershare files and has `smb_share.py` change them. The Wine change stays small and the rest is testable without Wine.
+- **Guests act as the user who shares** (`guest account`), decided 2026-11-28: the EeePC's home folder is mode 0700 and
+  My Documents is that folder, so Samba's usual guest could open nothing shared there.
+- "Windows has disabled remote access" never shows: guests are allowed from the start, and the Network Setup Wizard is
+  not needed.
+
+<img src="../docs/images/showcase/sharing-tab.png" alt="XP's Sharing tab of Holiday Photos with Share this folder on the network ticked and the share name Photos" width="366" />
+
+Tested on the bench: `tests/netshare.c` (25 checks) in the XP session, `tests/netbrowse.c` and `netdrive.c` again;
+sharing from the tab and from a folder's menu, the hand on the icon and its return after a log off, Samba started and
+stopped with the shares, a long name's warning, a name Samba refuses (XP's error), allowing changes and taking that back,
+deleting a shared folder (XP's warning), and a drive's root (XP's warning). From the second computer: reading, writing
+only when allowed, any user name taken as a guest, and no `[homes]` or printer shares.
+
+Not tried: the EeePC (polkit's rule and systemd are not in the bench), a real Windows visitor.
+
+Known limits: [docs/architecture.md](../docs/architecture.md#sharing-folders-xp-explorerhelperslunaticsharec-sessionsmb_sharepy).
+At the event: **anyone on the same network can open a shared folder without a password**, and change it where that was
+allowed. Share only what may be seen, and stop sharing afterwards.
+
 ## Decisions
 
 Taken 2026-11-28:
@@ -219,7 +261,8 @@ Taken 2026-11-28:
    Native user management (XP's own SAM, `lusrmgr.msc`) can come later on top of it.
 2. **Shares are mounted with gvfs**: no root, the user's keyring, and the same mechanism for **sftp** (planned too), ftp and
    WebDAV. Folder listings over gvfs's FUSE on the Atom are measured in phase 1.
-3. **Samba runs on the EeePC, only while at least one share exists**: installed, disabled at boot, started by the share
+3. **Guests act as the session's user** (taken with phase 3, see [phase 3](#phase-3-as-built)).
+4. **Samba runs on the EeePC, only while at least one share exists**: installed, disabled at boot, started by the share
    code when the first share is made and stopped when the last goes. Guest access only to the shares. Starting it needs
    root, so it is one of the root helper's operations (or a polkit rule for `smbd.service` alone) and comes with phase 3.
    `[homes]` from Debian's `smb.conf` is to be turned off then, so accounts do not expose their homes by default.

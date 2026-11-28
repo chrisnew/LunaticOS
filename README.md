@@ -74,6 +74,8 @@ Details, all options and how to change the theme or the text size later:
   letter, with "Reconnect at logon". A computer that goes away leaves a disconnected drive, not a frozen desktop.
 - Entire Network and "View workgroup computers" list the computers that share files, and each one's shares; `\\computer`
   typed into Run opens it.
+- XP's Sharing tab shares a folder with the network through Samba, read-only unless you allow changes, with XP's hand on
+  its icon. Samba runs only while something is shared.
 - My Network Places lists what the local network announces (mDNS and UPnP): web pages open in the Linux browser, SSH servers
   in a terminal.
 - The keyboard layout follows XP's Regional and Language Options, and Left Alt+Shift switches between input languages as on XP.

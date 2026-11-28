@@ -123,6 +123,7 @@ class Session:
             self.env['WIN4WINE_AUTOPLAY_FORGET'] = '1'
         self.mounter = None
         self.drive_watch = None
+        self.shares = None
         self.composite = config.get('composite', True)
         # The WM: bridge-wm/wm.c as bridge-wm/build.sh built it, else wm.py
         # ("wm": "python" picks wm.py; the two behave the same).
@@ -339,6 +340,13 @@ class Session:
             return
         self.drive_watch = self.spawn([sys.executable, str(ROOT / 'session/netdrive_watch.py'), str(self.prefix)],
                                       'netdrives')
+
+    def start_shares(self):
+        """Once the shell is up: Samba, if folders are shared (lunaticshare.dll,
+        session/smb_share.py). It runs on after the session, as XP's shares do."""
+        if self.shares or self.shell['marker'] != 'xp-shell.json':
+            return
+        self.shares = self.spawn([sys.executable, str(ROOT / 'session/smb_share.py'), '--start'], 'shares')
 
     def play_sound(self, event):
         """An event of XP's sound scheme (the XP shell only), as XP plays it."""
@@ -661,6 +669,7 @@ class Session:
                     self.start_network_places()
                     self.start_removable()
                     self.start_drive_watch()
+                    self.start_shares()
                     if attempt == 1:
                         self.play_sound('SystemStart')
                 if ready and has_tray:

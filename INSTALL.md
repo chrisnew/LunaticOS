@@ -42,6 +42,9 @@ If it fails, just run it again: finished steps are skipped. Everything it builds
 ## 2. What the script does
 
 1. Installs packages (Wine's build dependencies, Xorg, python3-xlib, fcitx5 + Mozc, UDisks2 for mounting disc images and USB sticks, gvfs and Samba for network drives and sharing, …), and LightDM if there is no display manager.
+   It sets Samba up for XP's folder sharing (`session/samba_setup.py`): in `/etc/samba/smb.conf` the `[homes]`,
+   `[printers]` and `[print$]` shares are switched off and **guests on the network act as you**, in the folders you share
+   from XP only; a polkit rule lets the XP session start and stop Samba, which no longer starts at boot.
 2. Fetches Wine 11.0, applies the patches and builds it (`.local/wine-install`; about 90 minutes on 4 cores; log in `.local/wine-build.log`).
    While it builds, only the step, the number and share of files compiled, an estimate of the time left and the last few lines of output are shown.
 3. Builds the bridge (the WM and the proxy windows).
@@ -176,6 +179,7 @@ sudo rm /usr/share/xsessions/xp-shell.desktop /usr/local/bin/xp-shell-session   
 sudo rm /usr/share/wayland-sessions/xp-shell-wayland.desktop /usr/local/bin/xp-shell-wayland-session   # and the Wayland one
 python3 session/linux_apps.py .local/prefix --wine .local/wine-install/bin/wine --remove   # remove the Start menu entries it made
 sudo rm -f /etc/X11/xorg.conf.d/20-win4wine-shadowfb.conf   # remove the virtual machine's X setting (from the next start of X)
+sudo python3 session/samba_setup.py --undo       # Samba's smb.conf as it was, without the polkit rule
 ```
 
 The builds, extracted files and prefix go away with `.local/` of this checkout.

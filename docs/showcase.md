@@ -9,6 +9,20 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Sharing folders
+
+A folder's **Properties** has XP's **Sharing** tab, also reached with "Sharing and Security..." on its menu: tick "Share
+this folder on the network" and other computers can open it, and change its files only if you allow that
+([plans/samba.md](../plans/samba.md)).
+
+<img src="images/showcase/sharing-tab.png" alt="XP's Sharing tab of Holiday Photos with Share this folder on the network ticked and the share name Photos" width="366" />
+
+A shared folder carries XP's hand.
+
+<img src="images/showcase/sharing-hand.png" alt="A folder window where Holiday Photos has the hand of a shared folder under its icon" width="798" />
+
+*Bench, with Samba in the session's container and a second computer opening the share, 2026-11-28 (repo b9a7017).*
+
 ## Browsing the network
 
 **View workgroup computers** in My Network Places shows the computers on the network that share files, found as they
