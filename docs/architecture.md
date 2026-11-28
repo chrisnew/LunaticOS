@@ -29,7 +29,7 @@ Preparation builds the following:
 | `wine/build.sh` | Fetches Wine 11.0, applies `wine/patches/` and builds it ([patches.md](patches.md)). |
 | `prefix/create.py`, `prefix/stage.py` | Create the Wine prefix for XP and install XP's DLLs, the COM registrations and the registry settings (registry profiles). Settings follow XP's language (Japanese: the MS UI Gothic font profile and MS Gothic for the console; English: classic Tahoma, Microsoft Sans Serif for MS Shell Dlg, Terminal for the console). The language is recorded as `language` in `xp-shell.json`. |
 | `bridge-wm/build.sh` | Builds proxy.exe and the other Win32 helper programs (`.local/bridge`). |
-| `prefix/extras.py` | Installs into the XP session's prefix the additions taken from the XP Explorer of [AshesTom's fork](https://github.com/AshesTom/win4wine) (XP icons in the notification area, Display Properties, sounds, Internet Explorer 6, Windows Media Player 9 and more), XP's `actxprxy.dll` in XP Explorer (the COM proxies that Taskbar Properties' Customize Notifications needs), XP's security zone values for running items (without them XP's shell drops clicks on the desktop's My Documents), the classes, names and icons of file types from the ISO's HIVECLS.INF and XP's shell32.dll (Wine registers `.dll`, `.txt` and others not at all or without an icon; only values the prefix lacks are added) and this fork's [Linux columns](#linux-columns-in-xps-folder-windows-xp-explorerhelperslinuxcolsc), [Open in Linux Terminal](#open-in-linux-terminal-sessionlinux-launchc), [Mount for disc images](#disc-images-sessioniso_mountpy) and [network drives](#network-drives-xp-explorerhelperslunaticnpc-sessionsmb_connectpy), with the code in `xp-explorer/scripts/`. The colour schemes of Display Properties (New Schemes), which XP creates at the first logon, are built by `prefix/xp_schemes.py` from the ISO's HIVEDEF.INF and themeui.dll. When they change, bump `VERSION` and setup.sh installs them again. |
+| `prefix/extras.py` | Installs into the XP session's prefix the additions taken from the XP Explorer of [AshesTom's fork](https://github.com/AshesTom/win4wine) (XP icons in the notification area, Display Properties, sounds, Internet Explorer 6, Windows Media Player 9 and more), XP's `actxprxy.dll` in XP Explorer (the COM proxies that Taskbar Properties' Customize Notifications needs), XP's security zone values for running items (without them XP's shell drops clicks on the desktop's My Documents), the classes, names and icons of file types from the ISO's HIVECLS.INF and XP's shell32.dll (Wine registers `.dll`, `.txt` and others not at all or without an icon; only values the prefix lacks are added) and this fork's [Linux columns](#linux-columns-in-xps-folder-windows-xp-explorerhelperslinuxcolsc), [Open in Linux Terminal](#open-in-linux-terminal-sessionlinux-launchc), [Mount for disc images](#disc-images-sessioniso_mountpy) and [network drives](#network-drives-and-browsing-xp-explorerhelperslunaticnpc-sessionsmb_connectpy), with the code in `xp-explorer/scripts/`. The colour schemes of Display Properties (New Schemes), which XP creates at the first logon, are built by `prefix/xp_schemes.py` from the ISO's HIVEDEF.INF and themeui.dll. When they change, bump `VERSION` and setup.sh installs them again. |
 
 ## How the XP shell runs
 
@@ -259,7 +259,8 @@ folder, which the folder shows and follows while it is open. The supervisor star
 | `_http._tcp`, `_https._tcp`; a UPnP device with a presentation URL | Web page on NAME | `C:\xp\bin\iexplore.exe` opens the Linux browser |
 | `_ipp._tcp`, `_ipps._tcp`, `_printer._tcp`, `_pdl-datastream._tcp`; a UPnP printer | Printer on NAME | its web page; without one, "not accessible" |
 | `_ssh._tcp`, `_sftp-ssh._tcp` (with `ssh` and a terminal installed) | SSH on NAME | a terminal running `ssh` |
-| `_workstation._tcp`, `_smb._tcp`, a UPnP device without a page, and nothing else | NAME | XP's "\\NAME is not accessible" (`linux-launch.exe --unreachable`) |
+| `_smb._tcp` (beside whatever else it offers) | NAME | XP's folder of `\\HOST`, its [shares](#browsing) |
+| `_workstation._tcp`, a UPnP device without a page, and nothing else | NAME | XP's "\\NAME is not accessible" (`linux-launch.exe --unreachable`) |
 
 - **Sources**: Avahi's D-Bus API for mDNS (needs `avahi-daemon`; without it only UPnP is shown), IPv4, without this machine's
   own services. For UPnP it listens for SSDP `NOTIFY` on 239.255.255.250:1900 and sends an `M-SEARCH` at start, when the
@@ -269,7 +270,11 @@ folder, which the folder shows and follows while it is open. The supervisor star
 - **Departures**: mDNS removals, SSDP `byebye` and an expired `max-age` take effect after a grace period (60 s). After a
   change of addresses, UPnP devices that do not answer again go too.
 - **Writing**: changes are collected for 3 s (at most 10) and written by one `linux-links.exe` run, since each starts Wine.
-  Removing a file needs no Wine; Explorer notices it.
+  Removing a file needs no Wine; Explorer notices it. It runs as `network-links.exe`, a copy whose `shell32` is XP's
+  (`prefix/extras.py`): a shortcut to `\\HOST` that Wine's `shell32` made opens nothing.
+- **Computers with shares** are also listed in `C:\xp\network-places\computers.txt`, a line of name and comment each, for
+  the network provider's workgroup. The name is the announced host name where that is a plain one, else the address; the
+  comment is the name of the service where it says more (a Mac's "Anna's MacBook").
 - **Only its own files** are touched: they are listed in `C:\xp\network-places\state.json` before they are written, and a
   name the user already has gets ` (2)`. All of them are removed at start and at the session's end, so that none stay behind
   from a crash or another network.
@@ -281,9 +286,8 @@ folder, which the folder shows and follows while it is open. The supervisor star
 - **Settings**: `network_places` in session.json: `false`, or `{"show": ["web", "printer", "ssh", "computer"], "limit": 30,
   "grace": 60}`.
 - **Grouping**: XP puts every shortcut under "Unspecified", and its folder has no Type column (what was tried:
-  [plans/network-places.md](../plans/network-places.md#grouping-and-columns)). Windows shares are not listed as such: browsing
-  them is not built yet ([plans/samba.md](../plans/samba.md)). A share is reached with [Map Network
-  Drive](#network-drives-xp-explorerhelperslunaticnpc-sessionsmb_connectpy).
+  [plans/network-places.md](../plans/network-places.md#grouping-and-columns)). Shares are not listed there themselves: a
+  computer's shortcut opens them ([Browsing](#browsing)).
 - XP's `HIVESFT.INF` also adds a namespace item whose class nothing here registers, an item without a name; the prefix leaves
   it out (`xp-explorer/scripts/prefix.py`).
 
@@ -478,7 +482,7 @@ would hear nothing. Ours is built to look like it.
   `"removable": {"forget_autoplay": true}` the session forgets it at each logon.
 - `autoplay.exe PATH [--disc]` tries a folder as a stick (or a disc).
 
-## Network drives (`xp-explorer/helpers/lunaticnp.c`, `session/smb_connect.py`)
+## Network drives and browsing (`xp-explorer/helpers/lunaticnp.c`, `session/smb_connect.py`)
 
 XP's **Map Network Drive** and **Disconnect Network Drive** connect `\\SERVER\share` to a letter ([plan](../plans/samba.md)).
 The dialogs are XP's own: Wine's `mpr.dll` hands them to XP's `mprui.dll` (patch 0172), which shows `netplwiz.dll`'s.
@@ -487,6 +491,9 @@ The dialogs are XP's own: Wine's `mpr.dll` hands them to XP's `mprui.dll` (patch
 XP's dialogs ─► mpr WNetAddConnection3W ─► lunaticnp.dll ─► smb_connect.py ─► gio mount smb://SERVER/share
                                               │                  └─► dosdevices/unc/SERVER/share ─► gvfs's FUSE folder
                                               └─► mountmgr: Y: ─► unc/SERVER/share, a network drive
+
+XP's folders ─► mpr WNetOpenEnumW ─► lunaticnp.dll ─┬─► computers.txt (session/network_places.py): the workgroup
+                                                    └─► smb_connect.py ─► gvfs smb://SERVER/: its shares
 ```
 
 - **The provider** is `C:\xp\bin\lunaticnp.dll`, registered as "Microsoft Windows Network" in
@@ -508,8 +515,32 @@ XP's dialogs ─► mpr WNetAddConnection3W ─► lunaticnp.dll ─► smb_conn
   answer: calls then fail at once, XP says "Disconnected Network Drive", and the link comes back with the server. It takes
   about 15 s to notice. A server it has never reached (a name only NetBIOS resolves) is left alone.
 - Linux programs see the same files, at `/run/user/UID/gvfs/smb-share:server=…,share=…`.
-- Not built: browsing computers and shares, sharing folders, and XP's account dialogs (phases 2 to 4 of the plan). Wine's
-  `net use` only lists.
+- Not built: sharing folders and XP's account dialogs (phases 3 and 4 of the plan). Wine's `net use` only lists.
+
+### Browsing
+
+XP's own network folders show it all: **View workgroup computers** in My Network Places, **Entire Network → Microsoft Windows
+Network → Workgroup** in the Folders tree, `\\SERVER` and `\\SERVER\share` in Run or the address bar, and **Browse** in the
+Map Network Drive wizard. Wine patch 0175 passes the shell's questions to the provider.
+
+- **The lists** are the provider's (`NPOpenEnum`): the network holds one workgroup, "Workgroup" (as Wine's
+  `NetGetJoinInformation` names this computer's). Its computers are those that announce `_smb._tcp`, read from
+  `C:\xp\network-places\computers.txt`, which [My Network Places](#my-network-places-sessionnetwork_placespy) writes: no
+  second scan, and none with it switched off. XP shows each with its comment, "Visitor's laptop (laptop)".
+- **A computer's shares** come from gvfs's own browsing (`smb://SERVER/`), through `smb_connect.py`, with each share's comment
+  and without hidden ones (`$`). gvfs has the keyring and the same logon as the mounts. It offers no anonymous logon there and
+  takes no empty password, so a computer that asks is told a user it does not know, which Samba ("map to guest = Bad User")
+  and Windows with its Guest account take for a guest.
+- **A computer that refuses guests**: XP's shell then connects to `\\SERVER` without a drive letter, and the provider asks
+  with "Connect to SERVER". The password is kept for the session (or in the keyring, with "Remember my password"), so the
+  computer's shares open without asking again.
+- **Opening a share** connects it the same way, without a letter (`WNetUseConnection`, which XP's shell calls), and links
+  `\\SERVER\share`, so every program can use that path from then on. It stays connected until the session ends.
+- **Limits**: a path *into* a share that has not been opened (`\\SERVER\share\folder`, or a shortcut to a file there after a
+  new logon) is not found: Wine answers it with "bad device type", on which XP's shell connects nothing. Opening the share
+  once helps. Windows computers announce themselves with WS-Discovery, not mDNS, so they are not in the workgroup list; typed
+  as `\\NAME` they open. gvfs lists the shares of a computer that has just left from its memory; opening one then fails after
+  about 20 s. Errors show as "Network error (53)" where XP says it in words.
 
 ## The Recycle Bin
 

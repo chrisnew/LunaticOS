@@ -132,9 +132,10 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/iso_mount.py` | Mounting a disc image (`session/iso_mount.py`) with a stand-in for `udisksctl`; no Wine, no loop devices |
 | `tests/removable.py` | Mounting sticks and cards as they come (`session/removable.py`): reading `udisksctl`'s output, which file systems are mounted and when, with a stand-in for `udisksctl` |
 | `tests/hotplug-probe.c` | The removable drives, `WM_DEVICECHANGE` messages and eject as a Windows program sees them; in the bench with `tools/bench/udisks-mock.py` (skill `bench`) |
-| `tests/smb_connect.py` | Mounting a network share (`session/smb_connect.py`): requests, names, error codes, the links in the prefix and waiting for a share to answer, with a stand-in for gvfs |
+| `tests/smb_connect.py` | Mounting a network share and listing a computer's shares (`session/smb_connect.py`): requests, names, error codes, the links in the prefix, waiting for a share to answer and the list's lines, with a stand-in for gvfs |
 | `tests/netdrive_watch.py` | Taking network drives off line and back (`session/netdrive_watch.py`) with made-up servers; no Wine, no network |
 | `tests/netdrive.c` | Network drives as a Windows program sees them (Wine patch 0171 and `lunaticnp.dll`): mapping, universal names, passwords, open files, remembered drives. In the bench with `bench.sh smb` (skill `bench`) |
+| `tests/netbrowse.c` | Browsing as XP's shell does it (Wine patch 0175 and `lunaticnp.dll`): the workgroup, its computers, shares, what a path stands for and what holds it, connections without a drive letter. In the bench with `bench.sh smb` |
 | `tests/network_places.py` | My Network Places: names, URLs, mDNS, SSDP and UPnP descriptions (hostile ones too), the shortcuts per device, and which files are touched; no Wine, no network |
 | `tests/linuxcols.py` | The plain C part of XP Explorer's Linux columns: the permissions as `ls -l` writes them, user and group names, the paths left alone (host gcc; no Wine, no X) |
 | `tests/recovery_integration.py CONFIG.json` | Switching over when the shell crashes |

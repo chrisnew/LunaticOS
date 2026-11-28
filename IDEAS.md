@@ -26,7 +26,8 @@ Linux apps pushing notifications need to be handled somehow.
 
 Maybe it’s possible to not just show Windows shares, but also do a network scan using avahi to show uPnP devices of any kind.
 
-Done and on the EeePC, except Windows shares: [plans/network-places.md](plans/network-places.md).
+Done and on the EeePC: [plans/network-places.md](plans/network-places.md). Browsing computers and their shares is built, not yet
+on the EeePC: [plans/samba.md](plans/samba.md).
 
 ## Make Internet Explorer working again
 

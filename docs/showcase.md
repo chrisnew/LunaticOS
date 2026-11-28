@@ -9,6 +9,24 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Browsing the network
+
+**View workgroup computers** in My Network Places shows the computers on the network that share files, found as they
+announce themselves ([plans/samba.md](../plans/samba.md)).
+
+<img src="images/showcase/network-browse-workgroup.png" alt="XP's Workgroup folder with the computer Visitor's laptop (laptop)" width="798" />
+
+A computer opens to its shared folders, here with the Folders tree from **Entire Network** down. `\\laptop` typed into Run
+goes the same place, and a share that wants a password asks for it in XP's "Connect to" dialog.
+
+<img src="images/showcase/network-browse-shares.png" alt="The folder \\laptop with the shares Public and Visitor, and the Folders tree Entire Network, Microsoft Windows Network, Workgroup, laptop" width="798" />
+
+Each such computer also has a shortcut in My Network Places itself, beside the web pages and printers the network announces.
+
+<img src="images/showcase/network-places-shortcuts.png" alt="My Network Places with a computer laptop, a printer and a web page" width="798" />
+
+*Bench, with a Samba server in a second container (`tools/bench/bench.sh smb`), 2026-11-28 (repo 733dd09).*
+
 ## Network drives
 
 XP's own **Map Network Drive** (Tools menu, or My Computer's context menu) connects a folder shared by another computer to a

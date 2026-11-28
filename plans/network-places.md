@@ -3,7 +3,8 @@
 Status (2026-11-27): built, tested on the development machine (XP session in Docker with Xvfb at 1024x600, with other
 containers announcing over mDNS and UPnP) and **deployed on the EeePC** ([log](../tools/eeepc/LOG.md),
 [numbers](../tools/eeepc/README.md#my-network-places)), where it lists the router and a computer of the home network. Not
-yet checked there: the folder window and what a double click opens. Windows shares are not done. How it works now:
+yet checked there: the folder window and what a double click opens. A computer that offers shares opens them since 2026-11-28
+([plans/samba.md](samba.md#phase-2-as-built), on the bench). How it works now:
 [docs/architecture.md](../docs/architecture.md#my-network-places-sessionnetwork_placespy).
 
 Goal: XP's own My Network Places shows what is on the local network: computers, web interfaces, printers and other devices,
@@ -45,7 +46,8 @@ except bare computers. Real grouping by type needs a namespace extension of our 
 
 ## Decisions taken while building
 
-- Windows shares are left out (Wine has no SMB client). A computer that announces `_smb._tcp` shows as a computer.
+- Windows shares were left out at first (Wine has no SMB client): a computer that announces `_smb._tcp` showed as a
+  computer that is "not accessible". It now opens as `\\HOST` ([plans/samba.md](samba.md#phase-2-as-built)).
 - Grace period 60 s, at most 30 shortcuts; both and the kinds shown are settings (`network_places` in session.json).
 - Only private and link-local IPv4 addresses are listed.
 - A printer without a web page also shows "not accessible".
@@ -60,5 +62,4 @@ except bare computers. Real grouping by type needs a namespace extension of our 
   predictable; best decided early.
 - If the venue network does pass multicast, visitors' devices appear under personal names on a screen in public. `show` and
   `limit` can narrow the list; there is no "only our own network" setting.
-- Windows shares, if wanted; they belong with "Network Drives" in [IDEAS.md](../IDEAS.md).
 - A namespace extension, if grouping by type is worth it.

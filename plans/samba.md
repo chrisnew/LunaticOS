@@ -1,10 +1,12 @@
 # Plan: Windows networking over Samba (network drives, shares, accounts)
 
-Status (2026-11-28): [phases](#phases) 0 and 1 are built and [tested on the bench](#phase-1-as-built): XP's Map Network
-Drive and Disconnect work. [Installed on the EeePC](../tools/eeepc/LOG.md) the same day, not yet tried in a session there,
-and phase 1's timing of a folder of 500 pictures is still to be taken (`netdrive-test.exe time`). Browsing, sharing and
-accounts (phases 2 to 4) are not built. The decisions are [taken](#decisions). The Linux packages are installed on the
-EeePC and by `scripts/setup.sh`. Pictures: [showcase](../docs/showcase.md#network-drives).
+Status (2026-11-28): [phases](#phases) 0 to 2 are built and tested on the bench: XP's Map Network Drive and Disconnect
+work ([phase 1](#phase-1-as-built)), and so does browsing computers and shares ([phase 2](#phase-2-as-built)). Phase 1 is
+[installed on the EeePC](../tools/eeepc/LOG.md), not yet tried in a session there, and its timing of a folder of 500
+pictures is still to be taken (`netdrive-test.exe time`). Phase 2 is not on the EeePC yet. Sharing and accounts (phases 3
+and 4) are not built. The decisions are [taken](#decisions). The Linux packages are installed on the EeePC and by
+`scripts/setup.sh`. Pictures: [network drives](../docs/showcase.md#network-drives),
+[browsing](../docs/showcase.md#browsing-the-network).
 
 Goal: the networking parts of XP's shell that lead nowhere today work against SMB, with Samba on the Linux side:
 
@@ -161,7 +163,7 @@ On the bench, 2026-11-28:
 
 ## Phase 1: as built
 
-How it works: [docs/architecture.md](../docs/architecture.md#network-drives-xp-explorerhelperslunaticnpc-sessionsmb_connectpy).
+How it works: [docs/architecture.md](../docs/architecture.md#network-drives-and-browsing-xp-explorerhelperslunaticnpc-sessionsmb_connectpy).
 Wine patches 0171 to 0174. Differences from the design above:
 
 - The reconnects at logon are started by `xptray.exe`, which also shows XP's balloon, not by the supervisor.
@@ -181,6 +183,32 @@ Known limits:
 - Wine's `net use` cannot map or disconnect.
 - Not tried: a server that only speaks SMB1 (Windows XP and older, as visitors to a retro event might bring), which
   libsmbclient refuses by default.
+
+## Phase 2: as built
+
+How it works: [docs/architecture.md](../docs/architecture.md#browsing). Wine patch 0175. What XP's shell asks for (traced on
+the bench) and the differences from the design above:
+
+- Showing a computer, the shell asks what its name stands for and what holds it, up to the network. It needed three
+  functions of mpr that Wine lacked; the missing one ended Explorer.
+- A computer whose list is refused, and a share that is opened, the shell connects itself, without a drive letter
+  (`WNetUseConnection` with `CONNECT_INTERACTIVE`). So the provider's connect does the logon and the mount, and nothing of
+  ours has to watch for UNC paths.
+- The shares are listed with gvfs (`smb://SERVER/`), not `smbclient -L`: it has the keyring's passwords, keeps one given for
+  the session, and gives each share's comment.
+- A shortcut to `\\HOST` opens only if XP's shell32 wrote it, so `network_places.py` runs its writer with XP's.
+
+<img src="../docs/images/showcase/network-browse-workgroup.png" alt="The Workgroup folder with the computer Visitor's laptop (laptop)" width="798" />
+
+Tested against the bench's Samba peer, found over mDNS: `tests/netbrowse.c` (31 checks) and `tests/netdrive.c` (36) in the
+XP session; View workgroup computers, the Folders tree down to a share, `\\laptop` and `\\laptop\Public` in Run (also with
+a link left from the last session), a share with a password, a computer that refuses guests (one password, then every
+share), the wizard's Browse, the shortcut in My Network Places, a computer that does not exist, and one that left the
+network.
+
+Known limits: [docs/architecture.md](../docs/architecture.md#browsing) ("Limits"). The one most likely to show at the event:
+**Windows laptops do not appear** in the workgroup (they announce with WS-Discovery; `wsdd` and reading it are not built),
+so their name is typed. Not tried: a real Windows computer, and how long a listing takes on the Atom (each starts Python).
 
 ## Decisions
 
