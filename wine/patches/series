@@ -173,3 +173,4 @@
 0173-credui-credential-control.patch
 0174-ntdll-network-drives-no-stat.patch
 0175-mpr-network-browsing.patch
+0176-netapi32-local-shares.patch
