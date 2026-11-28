@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 171 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 172 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -270,7 +270,7 @@ Matched pixel by pixel against a real Windows 7 SP1 (the reference VM).
 | 0136 | riched20: text in Windows 7's search boxes (Start menu, folder windows; windowless RichEdit). Use the default format the host announces later (Meiryo 9 pt) (whole external shell), measure and draw paragraphs without complex scripts (Arabic and so on) with GDI, and create the font with DEFAULT_CHARSET (Latin in that font, Japanese through font linking; the same glyphs and positions as on real hardware). Japanese showed as boxes or overlapping | partly (`WIN4WINE_SHELL=win7`) |
 | 0137 | comdlg32: give the Windows 7 shell session's item dialogs (IFileDialog) Windows 7's form. The top row (back/forward, the breadcrumb address bar, refresh, search) is drawn by a new part (navbar7.c) with theme parts and explorerframe.dll's images and strings. 640x478, the message font, no details or preview pane, a size grip, "Folder:" and "Select Folder" when choosing a folder. Search filters by name within the folder (Windows 7 searches the index) | yes (`WIN4WINE_SHELL=win7`) |
 
-### Details of the XP shell (0138–0171)
+### Details of the XP shell (0138–0172)
 
 Changes for the XP shell (and upstream's ReactOS shell) that use mechanisms added for the Windows 7 shell (0117's themed menus, 0119's TS_MIN, 0126's
 comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading, 0133's message box layout).
@@ -313,6 +313,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0169 | mountmgr: ejecting a USB stick or memory card unmounts its partitions and powers the drive off, with `udisksctl`; a busy one gives `STATUS_DEVICE_BUSY` and stays mounted. An unlocked encrypted drive is locked before the power goes. `IOCTL_STORAGE_MEDIA_REMOVAL`, which XP's Eject sends first, succeeds for it (before it was unsupported, and XP said "An error was encountered trying to eject"). It belongs with 0001–0011 and has not been renumbered yet | no |
 | 0170 | mountmgr: a removed drive's letter is free again (before, the link to its device stayed in `dosdevices` and kept the letter; on the EeePC one stick left three letters taken). At its start it also removes the drives left over from a stick pulled out while Wine was not running. It belongs with 0001–0011 and has not been renumbered yet | no |
 | 0171 | mpr: network drives are connected, remembered and reconnected. `CONNECT_INTERACTIVE`, which XP's Map Network Drive sets, reaches the network providers (before, it failed with `ERROR_BAD_NET_NAME`); `WNetRestoreConnectionA/W` and `WNetRestoreConnection2W` connect what `HKCU\Network` remembers, with its user name, and report a drive that cannot be reconnected to a window; `WNetGetConnection3W`, without which the thread of XP's My Computer window ended at the first network drive, says whether a drive is connected; `WNetGetUniversalNameA/W` give the `\\server\share` path of a file on a network drive. LunaticOS's provider (`xp-explorer/helpers/lunaticnp.c`) does the connecting. It belongs with 0001–0011 and has not been renumbered yet | no |
+| 0172 | mpr: `WNetConnectionDialog1W`, `WNetDisconnectDialog` and `WNetDisconnectDialog1W` call XP's `mprui.dll`, which shows XP's Map Network Drive wizard and Disconnect Network Drives dialog (before, stubs: the menu items did nothing) | yes |
 
 ## Order
 
