@@ -101,16 +101,30 @@ prompt of polkit's. UDisks2 lets the user who unlocked a device mount what is in
   one from Windows. Not supported: key files, TPM or FIDO2 tokens, VeraCrypt (needs options UDisks2 does not guess), and
   LVM or RAID inside the container. For those Cancel is the only way out, and a container whose inside cannot be mounted
   gets XP's "The disk in drive E: is not formatted." as any other file system that fails.
-- **The passphrase dialog is ours**, as XP had nothing for this: a small modal window after XP's password dialogs (the
-  look of "Connect to" and the logon box, Luna's theme through comctl32 v6): the drive's icon (XP's removable drive icon
-  with shell32's padlock; a new icon only if neither fits, drawn after [the icon guide](../XP-Style%20Icon%20Guide.md)), the
-  title "Unlock Drive", the text "This drive is protected with a password. Type the password to unlock *LABEL* (7.4 GB)."
-  (the label, or vendor and model when it has none), a password field, OK and Cancel. No "Remember" box: these are
-  visitors' sticks.
+- **The passphrase dialog is XP's "Unlock Computer" layout**, dialog 1950 of `msgina.dll`, which is already extracted
+  (`C:\xp\native\msgina.dll`, staged for XP's shut down dialog). Only the template and the strings are XP's; the dialog
+  procedure is ours, as XP never asked for a drive's password. This works like `autoplay.c` with shell32's 1120 and 1121:
+  `LoadLibraryExW(..., LOAD_LIBRARY_AS_DATAFILE)`, `FindResourceW(1950, RT_DIALOG)` and `CreateDialogIndirectParamW`, with
+  the file used as extracted. What the template holds (read with `tools/bench/pe_resources.py --dialogs`, resources only):
+  the padlock icon (2404), two text lines (1852, 1952), User name (1858, 1953), Password (1931, 1954), Log on to (1957,
+  1956), the small icon (2406), OK, Cancel and Options >> (2401). In `WM_INITDIALOG` ours:
+  - hides User name, Log on to, the small icon and Options >>, moves the password row and the buttons up to close the gap,
+    and shrinks the dialog by as much. Where they go is computed from the template's own positions (`MapDialogRect`), not
+    fixed numbers;
+  - sets the title "Unlock Drive", the first line to "This drive is protected with a password." and the second to
+    "Type the password to unlock *LABEL* (7.4 GB)." (the label, or vendor and model when it has none);
+  - puts XP's removable drive icon (shell32) in 2404 in place of the padlock only if the padlock reads worse: to compare in
+    a screenshot. A new icon only if neither fits, drawn after [the icon guide](../XP-Style%20Icon%20Guide.md).
+
+  No "Remember" box: these are visitors' sticks. Luna's look comes from comctl32 v6, as for xptray's other windows. If
+  `msgina.dll` is missing (an old extraction), xptray uses a template of its own with the same layout, so the dialog
+  still appears. Not chosen: XP's `credui.dll` (`CredUIPromptForCredentials`), which is not extracted, always shows a
+  User name field and is titled "Connect to"; Wine's builtin one, which does not look like XP's.
 - **It lives in `xptray.exe`** as `xptray.exe --unlock "NAME" SIZE [--wrong]`, a second instance as for `--not-formatted`,
-  so it uses xptray's resources and look. It does not post to the running one: it shows the dialog itself, writes the
-  passphrase to stdout and exits 0, or exits 1 on Cancel. `--wrong` adds "The password is incorrect. Try again." in
-  red above the field, as XP's logon box did.
+  so it shares xptray's code for XP's files. It does not post to the running one: it shows the dialog itself, writes the
+  passphrase to stdout and exits 0, or exits 1 on Cancel. `--wrong` first shows msgina's string 1553 ("The password is
+  incorrect. Please retype your password. Letters in passwords must be typed using the correct case.") in a message box
+  titled as msgina's "Logon Failed" (2507), then the dialog with the field empty, as XP's logon did.
 - **The passphrase never touches the disk, a command line or the log.** `removable.py` reads it from xptray's stdout and
   gives it to `udisksctl unlock --no-user-interaction -b DEVICE --key-file /dev/stdin` on a pipe, without the trailing
   newline (a key file is taken byte for byte). Not `gdbus call ... Unlock`, which would put it in `argv` and `/proc`. Not a
@@ -161,7 +175,9 @@ prompt of polkit's. UDisks2 lets the user who unlocked a device mount what is in
    on a removable drive, with the same hints and size checks. For each new one: ask (xptray `--unlock`), unlock, and then
    the unlocked device is mounted by the usual path. `removable()` follows `CryptoBackingDevice` to find the drive of a
    cleartext device, so it counts as removable. What it unlocked is remembered for the end of the session.
-2. `xptray.exe --unlock`: the dialog, its strings in xptray's resources, the `WM_UNLOCKED` message and the skipped sound.
+2. `xptray.exe --unlock`: msgina's dialog 1950 with the controls hidden and moved, string 1553 for a wrong passphrase,
+   the fallback template, the `WM_UNLOCKED` message and the skipped sound. A bench screenshot of the dialog first, to
+   check the layout after the move and to choose between the padlock and the drive icon.
 3. **Tests**: `tests/removable.py` with the dump of phase L0 (locked, unlocked, pulled out), the filter, the asking once,
    and the passphrase given on stdin, not in `argv` (a fake `run`). The bench's
    [tools/bench/udisks-mock.py](../tools/bench/udisks-mock.py) gets an `Encrypted` object whose `Unlock` takes one
