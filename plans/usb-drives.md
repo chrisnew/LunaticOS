@@ -1,7 +1,7 @@
 # Plan: USB sticks, SD cards and disc images as removable drives, with XP's hotplug UI
 
 Status (2026-11-28): phases 1 to 4 are built, **on the EeePC and confirmed working** there with real media. Some of it is
-still to be tried, and a fix waits to be deployed: read [As built](#as-built-2026-11-28) first, the sections after it are
+still to be tried: read [As built](#as-built-2026-11-28) first, the sections after it are
 the plan as it was made.
 
 Goal: plugging a USB stick (or an SD card into the card reader) into the EeePC goes the way it went on XP:
@@ -62,15 +62,15 @@ Debian image and a Raspberry Pi's SD card, both of whose partitions appeared. Fr
 - A card pulled out sent **no "unmounted" before "removed"**, which is how `xptray.exe` tells it from an eject.
 - **Idle**, no stick in: nothing new in the sample ([tools/eeepc/README.md](../tools/eeepc/README.md#removable-drives)).
 - **The hybrid stick's whole disk** said it held a file system, without a `Filesystem` interface, and got an empty CD
-  drive. Fixed in 0168, **not yet deployed**.
+  drive. Fixed in 0168 and installed the same day (repo c546766); not yet tried again with such a stick.
 
 **Still open, on the EeePC:**
 
-1. Deploy the 0168 fix (a new Wine).
+1. Plug in the hybrid stick again: only its partition's drive should appear.
 2. Reported working by the user: the sounds, disc images (AutoRun and Eject), an NTFS stick and Shift. To try: an exFAT
    stick, and the time to the AutoPlay dialog.
-3. A FAT32 stick with music plays in Winamp, installed that day and associated with the files (reported by the user). To
-   try: a stick with video. Without an associated player "Play" starts Windows Media Player, which does not start in the
+3. A FAT32 stick with music plays in Winamp, installed that day and associated with the files (reported by the user). A
+   stick with video is not tried, and set aside for now. Without an associated player "Play" starts Windows Media Player, which does not start in the
    bench (BUGS.md); not tried on the EeePC.
 4. EeePC pictures in place of the bench ones.
 5. Encrypted drives do nothing yet: [Encrypted drives](#encrypted-drives-luks-planned-not-built) is their plan.
