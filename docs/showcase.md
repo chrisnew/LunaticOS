@@ -9,6 +9,17 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Encrypted USB drives
+
+Plugging in a LUKS-encrypted stick asks for its password, in XP's "Unlock Computer" layout. With the right one the stick
+goes the way any other does: Removable Disk, Found New Hardware, AutoPlay ([plans/usb-drives.md](../plans/usb-drives.md)).
+
+<img src="images/showcase/usb-unlock-drive.png" alt="XP-style Unlock Drive dialog with a key icon: This drive is protected with a password, a password field, OK and Cancel" width="417" />
+
+<img src="images/showcase/usb-unlock-wrong.png" alt="XP's Logon Failed message over the dialog: The password is incorrect. Please retype your password." width="647" />
+
+*Bench with a stand-in stick (`tools/bench/udisks-mock.py --luks`), 2026-11-28.*
+
 ## USB sticks and memory cards
 
 Plugging in a stick gets XP's "Found New Hardware" the first time, a **Removable Disk** in My Computer, and the **Safely

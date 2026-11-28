@@ -78,11 +78,11 @@ up)
         { echo 'Needs .local/wine-install (wine/container-build.sh) and .local/assets (extract/extract.py)' >&2; exit 1; }
     docker image inspect "$image" >/dev/null 2>&1 || "$0" image
     device=(); [[ -e /dev/ntsync ]] && device=(--device /dev/ntsync)
-    # Block device nodes for udisks-mock.py's sticks: loop devices of this
-    # computer bound under a stick's names. A rootless container can see them,
+    # Block device nodes for udisks-mock.py's sticks (dm-N: what its encrypted
+    # ones unlock to): loop devices of this computer bound under their names. A rootless container can see them,
     # not open them.
     loop=20
-    for node in sdb sdb1 sdb2 sdc sdc1 sdc2 sdd sdd1; do
+    for node in sdb sdb1 sdb2 sdc sdc1 sdc2 sdd sdd1 dm-0 dm-1; do
         [[ -b /dev/loop$loop ]] && device+=(-v "/dev/loop$loop:/dev/$node")
         loop=$((loop + 1))
     done

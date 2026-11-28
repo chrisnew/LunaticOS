@@ -10,7 +10,8 @@
 Options of plug: --dir DIR (its files, a folder in the container), --label TEXT, --fs vfat|exfat|ntfs|ext4|none,
 --parts N (partitions, each with a file system), --whole (no partition table), --bus usb|sdio, --vendor TEXT,
 --model TEXT, --serial TEXT, --no-power-off (a drive that cannot be powered off), --iso9660 (a hybrid live
-stick).
+stick), --luks PASSWORD (each partition encrypted: unlocking it shows the file system on /dev/dm-0 or dm-1).
+Unlocking, locking, and the order in which a pulled stick's devices go, are as udisks 2.10 does them.
 
 bench.sh runs "udisks-mock.py serve" as root on the container's system bus, where it owns
 org.freedesktop.UDisks2: Wine's mountmgr.sys, session/removable.py and udisksctl talk to it as to the real
@@ -49,6 +50,9 @@ INTERFACES = {
     'org.freedesktop.UDisks2.Filesystem': (
         {'MountPoints': 'aay', 'Size': 't'},
         {'Mount': ('a{sv}', 's'), 'Unmount': ('a{sv}', '')}),
+    'org.freedesktop.UDisks2.Encrypted': (
+        {'CleartextDevice': 'o', 'HintEncryptionType': 's', 'MetadataSize': 't'},
+        {'Unlock': (('s', 'a{sv}'), 'o'), 'Lock': ('a{sv}', '')}),
     'org.freedesktop.UDisks2.PartitionTable': (
         {'Partitions': 'ao', 'Type': 's'}, {}),
     'org.freedesktop.UDisks2.Partition': (
@@ -76,7 +80,8 @@ def interface_xml(name, properties, methods):
     parts += [f'<property name="{p}" type="{t}" access="read"/>' for p, t in properties.items()]
     for method, (takes, gives) in methods.items():
         parts.append(f'<method name="{method}">')
-        parts.append(f'<arg type="{takes}" direction="in"/>')
+        for argument in (takes,) if isinstance(takes, str) else takes:
+            parts.append(f'<arg type="{argument}" direction="in"/>')
         if gives:
             parts.append(f'<arg type="{gives}" direction="out"/>')
         parts.append('</method>')
@@ -158,6 +163,13 @@ class Mock:
             elif method == 'Unmount':
                 self.unmount(path)
                 result = None
+            elif method == 'Unlock':
+                passphrase, options = parameters.unpack()
+                result = GLib.Variant('(o)', (self.unlock(path, bytes(options.get('keyfile_contents', ())) or
+                                                          passphrase.encode()),))
+            elif method == 'Lock':
+                self.lock(path)
+                result = None
             elif method == 'PowerOff':
                 self.power_off(path)
                 result = None
@@ -227,9 +239,50 @@ class Mock:
         if not stick['can_power_off']:
             raise Failed('The drive cannot be powered off', 'NotSupported')
         for block in stick['blocks']:
-            if self.objects.get(block, {}).get('org.freedesktop.UDisks2.Filesystem', {}).get('MountPoints'):
+            interfaces = self.objects.get(block, {})
+            if interfaces.get('org.freedesktop.UDisks2.Filesystem', {}).get('MountPoints'):
                 raise Failed('The drive is in use', 'DeviceBusy')
+            if interfaces.get('org.freedesktop.UDisks2.Encrypted', {}).get('CleartextDevice', '/') != '/':
+                raise Failed('The drive in use: Encrypted device is unlocked', 'DeviceBusy')
         self.yank(stick['name'])
+
+    def unlock(self, path, passphrase):
+        interfaces = self.objects[path]
+        encrypted = interfaces['org.freedesktop.UDisks2.Encrypted']
+        outer = interfaces['org.freedesktop.UDisks2.Block']
+        device = outer['Device'][:-1].decode()
+        if encrypted['CleartextDevice'] != '/':
+            raise Failed(f'Device {device} is already unlocked')
+        stick = self.stick_of(path)
+        if passphrase != stick['options']['luks'].encode():
+            raise Failed(f'Error unlocking {device}: Failed to activate device: Incorrect passphrase.')
+        used = [p.rsplit('/', 1)[1] for p in self.objects]
+        number = next((n for n in range(2) if f'dm_2d{n}' not in used and os.path.exists(f'/dev/dm-{n}')), None)
+        if number is None:
+            raise Failed('No free /dev/dm-N node: the container was made without them (bench.sh up)')
+        inner = BLOCKS + f'dm_2d{number}'
+        filesystem, label, size, folder = stick['inside'][path]
+        block = self.block(f'dm-{number}', stick, size, filesystem)
+        # What UDisks2 says of a device-mapper device: no drive, and so a system device.
+        block.update(Drive='/', HintSystem=True, HintAuto=False, HintPartitionable=False, CryptoBackingDevice=path)
+        interfaces = {'org.freedesktop.UDisks2.Block': block}
+        if filesystem != 'none':
+            block.update(IdLabel=label, IdUUID='5EC2-E700')
+            interfaces['org.freedesktop.UDisks2.Filesystem'] = {'MountPoints': [], 'Size': size}
+        stick['blocks'][inner] = folder
+        self.add(inner, interfaces)
+        self.change(path, 'org.freedesktop.UDisks2.Encrypted', CleartextDevice=inner)
+        return inner
+
+    def lock(self, path):
+        inner = self.objects[path]['org.freedesktop.UDisks2.Encrypted']['CleartextDevice']
+        if inner == '/':
+            raise Failed('Not unlocked')
+        if self.objects[inner].get('org.freedesktop.UDisks2.Filesystem', {}).get('MountPoints'):
+            raise Failed('Error locking: Device or resource busy', 'DeviceBusy')
+        del self.stick_of(path)['blocks'][inner]
+        self.remove(inner)
+        self.change(path, 'org.freedesktop.UDisks2.Encrypted', CleartextDevice='/')
 
     # ---- the control commands ---------------------------------------------
 
@@ -266,7 +319,7 @@ class Mock:
         vendor, model = options.get('vendor') or 'Generic', options.get('model') or 'Flash Disk'
         serial = options.get('serial') or f'{abs(hash(name)) % 10 ** 8:08d}'
         drive = DRIVES + ''.join(c if c.isalnum() else '_' for c in f'{vendor}_{model}_{serial}')
-        stick = {'name': name, 'drive': drive, 'blocks': {}, 'options': options,
+        stick = {'name': name, 'drive': drive, 'blocks': {}, 'options': options, 'inside': {},
                  'can_power_off': not options.get('no_power_off')}
         self.sticks[name] = stick
         self.add(drive, {'org.freedesktop.UDisks2.Drive': {
@@ -288,7 +341,8 @@ class Mock:
             for path in sorted(stick['blocks'], reverse=True):
                 self.unlink_mount(path)
                 self.remove(path)
-            stick['disk'] = next(iter(sorted(stick['blocks']))).rsplit('/', 1)[1][:3] if stick['blocks'] else None
+            disks = sorted(n[:3] for n in (p.rsplit('/', 1)[1] for p in stick['blocks']) if not n.startswith('dm_'))
+            stick['disk'] = disks[0] if disks else None
             stick['blocks'] = {}
             return
         if stick['blocks']:
@@ -325,8 +379,13 @@ class Mock:
             if options.get('iso9660'):
                 filesystem = 'iso9660'
             interfaces = {'org.freedesktop.UDisks2.Block': self.block(node, stick, size // parts, filesystem)}
-            if filesystem != 'none':
-                this = label if parts == 1 else f'{label}{number}'
+            this = label if parts == 1 else f'{label}{number}'
+            if options.get('luks') is not None:
+                uuid = f'{abs(hash((name, number))) & 0xffffffff:08x}-6c1a-4a57-9a52-2f4f3f0a9d11'
+                interfaces['org.freedesktop.UDisks2.Block'].update(IdUsage='crypto', IdType='crypto_LUKS', IdUUID=uuid)
+                interfaces['org.freedesktop.UDisks2.Encrypted'] = {'CleartextDevice': '/'}
+                stick['inside'][path] = (filesystem, this, size // parts, folder)
+            elif filesystem != 'none':
                 uuid = f'{abs(hash((name, number))) & 0xffffffff:08X}'
                 interfaces['org.freedesktop.UDisks2.Block'].update(
                     IdLabel=this, IdUUID=f'{uuid[:4]}-{uuid[4:]}')
@@ -354,17 +413,24 @@ class Mock:
 
     def yank(self, name):
         stick = self.sticks[name]
+        unlocked = [p for p in stick['blocks'] if p.rsplit('/', 1)[1].startswith('dm_')]
         # The real daemon says the device is gone, and tidies its mount point up afterwards.
         points = []
-        for path in sorted(stick['blocks'], reverse=True):
+        for path in sorted(set(stick['blocks']) - set(unlocked), reverse=True):
             points += self.objects.get(path, {}).get('org.freedesktop.UDisks2.Filesystem', {}).get('MountPoints', [])
+            self.remove(path)
+        self.remove(stick['drive'])
+        for path in unlocked:
+            mounted = self.objects[path].get('org.freedesktop.UDisks2.Filesystem', {}).get('MountPoints')
+            if mounted:
+                points += mounted
+                self.change(path, 'org.freedesktop.UDisks2.Filesystem', MountPoints=[])
             self.remove(path)
         for point in points:
             try:
                 os.unlink(point[:-1].decode())
             except OSError:
                 pass
-        self.remove(stick['drive'])
         del self.sticks[name]
 
 
@@ -386,7 +452,7 @@ def main():
     verbs.add_parser('list')
     plug = verbs.add_parser('plug')
     plug.add_argument('name')
-    for option in ('dir', 'label', 'fs', 'bus', 'vendor', 'model', 'serial'):
+    for option in ('dir', 'label', 'fs', 'bus', 'vendor', 'model', 'serial', 'luks'):
         plug.add_argument('--' + option)
     plug.add_argument('--parts', type=int)
     for flag in ('whole', 'no-power-off', 'iso9660', 'broken'):

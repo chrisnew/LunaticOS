@@ -389,7 +389,7 @@ files too; Wine never reads the block device. Linux and Windows are linked only 
   when it appears (also one that was there at logon). One that was ejected and stays (a card in a reader that cannot be
   powered off) is left alone until it goes and comes back. polkit allows mounting without a password to the active local
   session. A file system that cannot be mounted is told with `xptray.exe --not-formatted E:`. Nothing but a mount is
-  ever asked of a stick.
+  asked of a stick, except of an encrypted one.
 - **The drive** is Wine's: `mountmgr.sys` follows UDisks2 and gives each partition with a file system a letter, the first
   free one from `D:` (0168). It is `DRIVE_REMOVABLE`; its storage descriptor
   (`IOCTL_STORAGE_QUERY_PROPERTY`) has the bus, vendor, product and UDisks2's drive ID as the serial number. A whole disk
@@ -401,6 +401,34 @@ files too; Wine never reads the block device. Linux and Windows are linked only 
 - **A drive that appears before its mount** (for under a second) has no label yet. A folder window opened or refreshed in
   that moment keeps showing "Removable Disk" until it is refreshed again.
 - **Internal disks** are not added, as before: only drives UDisks2 reports as removable.
+
+### Encrypted drives (LUKS)
+
+A LUKS partition (or disk) on a removable drive is asked for with a password dialog, once per appearance; with the right
+password it becomes a Removable Disk like any other, with Found New Hardware the first time, AutoPlay and Safely Remove
+Hardware. Cancel leaves it locked.
+
+- **`removable.py` asks and unlocks.** For each new locked container it runs `xptray.exe --unlock NAME BYTES` (`--quiet`
+  for one that was there at logon), one at a time, and waits on its output beside `udisksctl monitor`'s. They talk in
+  lines: the dialog writes `passphrase:...` for each try and reads `ok`, `wrong`, `failed` or `gone` (pulled out). Closing
+  it without a line (exit code 1) is Cancel. The dialog stays open while unlocking ("Unlocking..."), as LUKS2's key
+  derivation takes seconds on a slow computer, and a wrong password costs no new Wine process.
+- **The password goes through pipes only**: from the dialog's output to `udisksctl unlock --key-file /dev/stdin`, which
+  takes the bytes as they are (UTF-8, no newline). It is never in a command line (readable in `/proc`), a file or the log.
+- **The dialog** is XP's "Unlock Computer" (dialog 1950 of `msgina.dll`, loaded as data from `C:\xp\native`) without the
+  user name, domain and Options, with msgina's key icon; a wrong password gets msgina's "The password is incorrect..."
+  (string 1553) under its title "Logon Failed". Without `msgina.dll`, `xptray.rc` has a template of the same layout.
+- **Sounds**: "hardware inserted" plays as the dialog opens. The dialog tells the running `xptray.exe` (`WM_UNLOCKING`)
+  that the drive about to arrive is the one just unlocked, so it makes no second sound.
+- **UDisks2 gives the unlocked device (`dm-N`) no drive** and so calls it a system device. `removable.py` and `mountmgr`
+  (0168) both follow its `CryptoBackingDevice` and take the drive and the hints from there. Mounting it needs no password
+  for the user who unlocked it. When the encrypted device goes (pulled out), `mountmgr` drops the letter; UDisks2 unmounts
+  and closes the mapping itself.
+- **Eject** (0169) unmounts, locks (`udisksctl lock`), then powers off: UDisks2 refuses to power off an unlocked drive.
+- **At the end of the session** the supervisor stops `removable.py` after Wine, which holds files open; it unmounts and
+  locks what it unlocked, so the next visitor does not find a stick open. What another program unlocked is left alone.
+- **Only LUKS.** `udisksctl` passes a key file to LUKS only, so BitLocker To Go and VeraCrypt are left alone. So is what
+  holds LVM or RAID inside: it unlocks, and nothing can be mounted.
 
 ### XP's hotplug UI (`xp-explorer/helpers/xptray.c`)
 

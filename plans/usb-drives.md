@@ -2,7 +2,7 @@
 
 Status (2026-11-28): phases 1 to 4 are built, **on the EeePC and confirmed working** there with real media. Some of it is
 still to be tried: read [As built](#as-built-2026-11-28) first, the sections after it are
-the plan as it was made.
+the plan as it was made. [Encrypted drives](#encrypted-drives-luks-built-not-yet-on-the-eeepc) are built and not yet there.
 
 Goal: plugging a USB stick (or an SD card into the card reader) into the EeePC goes the way it went on XP:
 
@@ -73,9 +73,45 @@ Debian image and a Raspberry Pi's SD card, both of whose partitions appeared. Fr
    stick with video is not tried, and set aside for now. Without an associated player "Play" starts Windows Media Player, which does not start in the
    bench (BUGS.md); not tried on the EeePC.
 4. EeePC pictures in place of the bench ones.
-5. Encrypted drives do nothing yet: [Encrypted drives](#encrypted-drives-luks-planned-not-built) is their plan.
+5. Encrypted drives are built, not yet deployed: see [Encrypted drives](#encrypted-drives-luks-built-not-yet-on-the-eeepc).
 
-## Encrypted drives (LUKS): planned, not built
+## Encrypted drives (LUKS): built, not yet on the EeePC
+
+### As built (2026-11-28)
+
+Phases L1 to L3 are built and tried on the bench; **nothing is deployed to the EeePC**, and phase L0's probes on real
+hardware are still to be done. How it works is in
+[docs/architecture.md](../docs/architecture.md#encrypted-drives-luks).
+
+<img src="../docs/images/showcase/usb-unlock-drive.png" alt="The Unlock Drive dialog" width="417" />
+
+Different from the plan below, from udisks 2.10.1's and libblockdev 3.3.0's source (the EeePC's versions):
+
+- **An unlocked device is a "system" device** to UDisks2 (`HintSystem`), as it has no drive. Following
+  `CryptoBackingDevice` for the drive alone would still have shown nothing: `removable.py` and 0168 take the hints from
+  the encrypted device too. Mounting needs no password for the user who unlocked it.
+- **LUKS only.** udisks takes a key file for LUKS alone, so BitLocker To Go gets no dialog.
+- **One dialog process for all tries**, talking with `removable.py` over its input and output, so it can show
+  "Unlocking..." and needs no new Wine process after a wrong password. It also waits for the notification area at logon.
+- **Pulled out while unlocked**: 0168 drops the letter when the encrypted device is gone. udisks closes the mapping
+  itself (read in its source).
+- **The icon** is msgina's logon key; msgina has no padlock.
+
+**Tried on the bench** (`udisks-mock.py --luks`): a wrong and the right password, Cancel, a stick there at logon, pulled
+out with the dialog or its error box open and while unlocked, XP's Eject (unmount, lock, power off) and a busy one, the
+session ending with a window of the drive open, one "hardware inserted" sound per stick (traced), an unreadable file
+system inside, and the password in no log.
+
+**Open, on the EeePC** (after asking): deploy (a new Wine, the bridge, a new logon), then phase L0 steps 1 to 5 with the
+USB hard disk, above all what UDisks2 says of `dm-N`, the order of messages when it is pulled out (and that no "Safe To
+Remove Hardware" balloon appears then), the error of a wrong password, the time and memory to unlock, Eject (the light
+goes out), logging off while unlocked, a passphrase with umlauts on the German layout, and pictures. A Japanese session's
+texts are untried.
+
+### The plan
+
+Written before it was built.
+
 
 Plugging in a LUKS drive shows nothing at all. Seen on the EeePC 2026-11-28 with a USB hard disk: its partition is
 `IdUsage` `crypto` with an `Encrypted` interface (`CleartextDevice` `/`) and no `Filesystem`, so mountmgr gives it no
@@ -92,7 +128,7 @@ with `udisks2`, so UDisks2 can unlock LUKS1 and LUKS2 without `cryptsetup-bin`. 
 `org.freedesktop.udisks2.encrypted-unlock` is `yes` for the active session, so `removable.py` can unlock without a password
 prompt of polkit's. UDisks2 lets the user who unlocked a device mount what is in it.
 
-### Decisions
+#### Decisions
 
 - **The same two halves as for any stick.** `removable.py` (Linux) unlocks and mounts. mountmgr makes the unlocked
   device the removable drive. The Windows side (xptray, autoplay) sees an ordinary arrival and needs no change except the
@@ -154,7 +190,7 @@ prompt of polkit's. UDisks2 lets the user who unlocked a device mount what is in
 - **At the end of the session** `removable.py` unmounts and locks what it unlocked (best effort, logged), so the next
   person at the machine does not find a visitor's stick open.
 
-### Phase L0: probes (on the EeePC after asking, nothing installed; and the bench)
+#### Phase L0: probes (on the EeePC after asking, nothing installed; and the bench)
 
 1. With the USB hard disk (or a stick made with `cryptsetup luksFormat` on this machine, in a container): `udisksctl
    dump` before and after `udisksctl unlock` in the session's terminal. What do `dm-N`'s `Drive`, `CryptoBackingDevice`,
@@ -170,7 +206,7 @@ prompt of polkit's. UDisks2 lets the user who unlocked a device mount what is in
 6. On the bench: whether `wine xptray.exe --unlock ...` started from Python gets its stdout to the pipe.
 7. If a BitLocker To Go stick is at hand: what UDisks2 reports and whether it unlocks.
 
-### Phase L1: unlock in `removable.py`, and the dialog
+#### Phase L1: unlock in `removable.py`, and the dialog
 
 1. `removable.py`: a second filter beside `removable()`: locked containers (`Encrypted` interface, `CleartextDevice` `/`)
    on a removable drive, with the same hints and size checks. For each new one: ask (xptray `--unlock`), unlock, and then
@@ -184,7 +220,7 @@ prompt of polkit's. UDisks2 lets the user who unlocked a device mount what is in
    [tools/bench/udisks-mock.py](../tools/bench/udisks-mock.py) gets an `Encrypted` object whose `Unlock` takes one
    passphrase and then exposes a second image as the cleartext device, so the dialog and the whole path can be tried there.
 
-### Phase L2: mountmgr and Eject (Wine, changes to 0168 and 0169)
+#### Phase L2: mountmgr and Eject (Wine, changes to 0168 and 0169)
 
 1. 0168: `CryptoBackingDevice` as in Decisions, and the backing device kept in `hotplug_info`.
 2. 0169: unmount, lock, power off, and undo on busy.
@@ -194,13 +230,13 @@ prompt of polkit's. UDisks2 lets the user who unlocked a device mount what is in
    pulling out unlocked, Cancel, a wrong passphrase, a drive there at logon, logging off with it unlocked, and idle
    wakeups with a locked drive in (none new).
 
-### Phase L3: docs and screenshots
+#### Phase L3: docs and screenshots
 
 [docs/architecture.md](../docs/architecture.md) (the removable drives section: unlocking, and why the passphrase goes
 through a pipe), [docs/showcase.md](../docs/showcase.md) with the dialog from the EeePC (skill `screenshots`), and the
 times of phase L0 into [tools/eeepc/README.md](../tools/eeepc/README.md#removable-drives).
 
-### Risks
+#### Risks
 
 - **argon2 on the Atom**: a LUKS2 container made on a fast machine may take several seconds and up to 1 GB of memory to
   unlock. The dialog shows "Unlocking..." with the busy cursor meanwhile, so it does not look hung. If it is much slower,

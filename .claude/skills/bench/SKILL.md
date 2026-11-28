@@ -96,6 +96,8 @@ the device nodes: `up` a new one):
 B=tools/bench/bench.sh
 $B usb w4w-usb plug holiday --label HOLIDAY      # then mount it, or let session/removable.py do it
 $B usb w4w-usb plug card --whole --bus sdio --fs exfat --no-power-off
+$B usb w4w-usb plug vault --luks 'Secret 1'      # encrypted: the password dialog, then /dev/dm-0 (a container
+                                                 # made before 2026-11-28's encrypted sticks lacks that node)
 $B usb w4w-usb yank holiday                      # also: media card out|in, busy holiday on, list
 ```
 
