@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""A stand-in for polkit's pkexec in the bench, which has no polkit.
+
+  pkexec-mock.py --serve                  (root) run the account helper for the
+                                          clients; bench.sh starts it
+  pkexec [--disable-internal-agent] PROGRAM ARGS...
+                                          a client: bench.sh installs this file as
+                                          /usr/local/bin/pkexec. Its stdin goes to
+                                          PROGRAM, and PROGRAM's output comes back
+
+The server runs only /usr/local/libexec/win4wine-account, as root, with
+PKEXEC_UID set to the caller's uid (from SO_PEERCRED), and only for callers in
+the group sudo. Other programs get exit 126, as pkexec says when it refuses.
+What the polkit rule and action allow is not tested here: the bench has no
+polkit (tests/account_setup.py checks the files). The server's log is
+/tmp/pkexec-mock.log.
+"""
+import grp
+import json
+import os
+import pwd
+import socket
+import struct
+import subprocess
+import sys
+
+SOCKET = '/run/pkexec-mock.sock'
+HELPER = '/usr/local/libexec/win4wine-account'
+NOT_AUTHORIZED, NOT_FOUND = 126, 127
+
+
+def reply(connection, code, stdout='', stderr=''):
+    connection.sendall(json.dumps({'code': code, 'stdout': stdout, 'stderr': stderr}).encode())
+
+
+def in_sudo(uid):
+    try:
+        user = pwd.getpwuid(uid).pw_name
+    except KeyError:
+        return False
+    return user in grp.getgrnam('sudo').gr_mem or pwd.getpwuid(uid).pw_gid == grp.getgrnam('sudo').gr_gid
+
+
+def handle(connection):
+    _, uid, _ = struct.unpack('3i', connection.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED,
+                                                          struct.calcsize('3i')))
+    request = json.loads(connection.makefile('rb').read().decode())
+    argv, stdin = request['argv'], request.get('stdin') or ''
+    print(f'uid {uid}: {argv[:1]} {len(argv) - 1} arguments', file=sys.stderr, flush=True)
+    if not argv or argv[0] != HELPER:
+        return reply(connection, NOT_AUTHORIZED, stderr='Not authorized (the bench stand-in runs only the account helper)')
+    if not in_sudo(uid):
+        return reply(connection, NOT_AUTHORIZED, stderr='Not authorized: the caller is not in sudo')
+    environment = {'PKEXEC_UID': str(uid), 'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C.UTF-8'}
+    try:
+        result = subprocess.run(argv, input=stdin, capture_output=True, text=True, errors='replace',
+                                timeout=60, env=environment)
+    except FileNotFoundError:
+        return reply(connection, NOT_FOUND, stderr=f'{argv[0]} is not installed')
+    reply(connection, result.returncode, result.stdout, result.stderr)
+
+
+def serve():
+    if os.geteuid() != 0:
+        sys.exit('pkexec-mock.py --serve runs as root')
+    if os.path.exists(SOCKET):
+        os.unlink(SOCKET)
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    server.bind(SOCKET)
+    os.chmod(SOCKET, 0o666)
+    server.listen(8)
+    print('serving', flush=True)
+    while True:
+        connection, _ = server.accept()
+        with connection:
+            try:
+                handle(connection)
+            except (OSError, ValueError) as error:
+                print(f'request failed: {error}', file=sys.stderr, flush=True)
+
+
+def client(arguments):
+    while arguments and arguments[0].startswith('--disable-internal-agent'):
+        arguments = arguments[1:]
+    if not arguments:
+        sys.exit(__doc__)
+    stdin = '' if sys.stdin.isatty() else sys.stdin.read()
+    try:
+        connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        connection.connect(SOCKET)
+    except OSError:
+        print('pkexec: the bench stand-in is not running', file=sys.stderr)
+        sys.exit(NOT_FOUND)
+    with connection:
+        connection.sendall(json.dumps({'argv': arguments, 'stdin': stdin}).encode())
+        connection.shutdown(socket.SHUT_WR)
+        answer = json.loads(connection.makefile('rb').read().decode())
+    sys.stdout.write(answer['stdout'])
+    sys.stderr.write(answer['stderr'])
+    sys.exit(answer['code'])
+
+
+if __name__ == '__main__':
+    if sys.argv[1:] == ['--serve']:
+        serve()
+    else:
+        client(sys.argv[1:])

@@ -137,6 +137,8 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/netdrive.c` | Network drives as a Windows program sees them (Wine patch 0171 and `lunaticnp.dll`): mapping, universal names, passwords, open files, remembered drives. In the bench with `bench.sh smb` (skill `bench`) |
 | `tests/smb_share.py` | Sharing a folder (`session/smb_share.py`): names, folders, what `net usershare` refuses, Samba started with a share and stopped with the last, with stand-ins for `net` and `systemctl` |
 | `tests/samba_setup.py` | Samba's set-up for sharing (`session/samba_setup.py`): `smb.conf` changed and restored, the polkit rule; on a made-up root folder |
+| `tests/account_root.py` | The root helper that changes accounts (`session/account_root.py`): which accounts are accounts, every refusal, a half-made account undone, no password in a command line, with a made-up passwd and fake commands; no root |
+| `tests/account_setup.py` | Its set-up (`session/account_setup.py`): the helper's copy, the polkit action and rule, `--check` and `--undo`, on a made-up root folder |
 | `tests/netshare.c` | Folder sharing as XP's Sharing tab does it (Wine patches 0176–0178, `lunaticshare.dll`): shares and their access, the firewall and the guest question it asks. In the bench (`bench.sh start` sets Samba up) |
 | `tests/netbrowse.c` | Browsing as XP's shell does it (Wine patch 0175 and `lunaticnp.dll`): the workgroup, its computers, shares, what a path stands for and what holds it, connections without a drive letter. In the bench with `bench.sh smb` |
 | `tests/network_places.py` | My Network Places: names, URLs, mDNS, SSDP and UPnP descriptions (hostile ones too), the shortcuts per device, and which files are touched; no Wine, no network |

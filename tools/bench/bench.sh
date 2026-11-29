@@ -92,6 +92,20 @@ samba() {
         python3 -I $checkout/session/samba_setup.py --user tester >/dev/null"
 }
 
+# XP's User Accounts: the root helper, installed as session/account_setup.py does, and run
+# through a stand-in for polkit's pkexec (pkexec-mock.py), which has no polkit here. tester is
+# in sudo, as the EeePC's user is.
+accounts() {
+    docker exec "$name" test -x /usr/sbin/useradd || return 0
+    docker exec "$name" sh -c "install -m 755 $checkout/tools/bench/pkexec-mock.py /usr/local/bin/pkexec
+        kill -0 \$(cat /run/pkexec-mock.pid 2>/dev/null) 2>/dev/null || {
+            python3 -I /usr/local/bin/pkexec --serve > /tmp/pkexec-mock.log 2>&1 &
+            echo \$! > /run/pkexec-mock.pid
+            for i in \$(seq 50); do grep -q serving /tmp/pkexec-mock.log && break; sleep 0.1; done; }
+        id -nG tester | grep -qw sudo || usermod -aG sudo,users tester
+        python3 -I $checkout/session/account_setup.py --user tester >/dev/null"
+}
+
 copy_checkout() {
     tar -C "$root" --exclude=./.local --exclude=./localres --exclude=./.git -cf - . |
         docker exec -i "$name" tar -C "$checkout" -xf -
@@ -165,6 +179,7 @@ start)
     debug=${1:-}
     udisks
     samba
+    accounts
     docker exec "$name" sh -c "[ -d $runtime ] || install -d -m 700 -o tester -g tester $runtime"
     as_user <<EOF
 python3 - '$debug' <<'PY'

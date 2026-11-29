@@ -118,7 +118,7 @@ packages=(
     avahi-daemon
     # "Mount" on .iso files (session/iso_mount.py) and USB sticks (session/removable.py),
     # without a password in the session
-    udisks2 polkitd libpam-systemd
+    udisks2 polkitd pkexec libpam-systemd
     # Network drives over SMB and sftp (gvfs), XP's Sharing tab (Samba's usershares),
     # see plans/samba.md; the keyring holds their saved passwords
     gvfs gvfs-backends gvfs-fuse smbclient samba gnome-keyring libpam-gnome-keyring
@@ -166,6 +166,11 @@ fi
 # start and stop Samba (session/samba_setup.py; "--undo" takes it back).
 if ! sudo python3 "$root/session/samba_setup.py" --user "$(id -un)" --check; then
     sudo python3 "$root/session/samba_setup.py" --user "$(id -un)"
+fi
+# XP's User Accounts changes accounts through a root copy of session/account_root.py,
+# which polkit lets the session's user run while they are in sudo (session/account_setup.py).
+if ! sudo python3 "$root/session/account_setup.py" --user "$(id -un)" --check; then
+    sudo python3 "$root/session/account_setup.py" --user "$(id -un)"
 fi
 if [[ $greeter == yes && $(cat /etc/X11/default-display-manager 2>/dev/null) != /usr/sbin/lightdm ]]; then
     printf 'Making LightDM the display manager (it was %s)\n' "$(cat /etc/X11/default-display-manager 2>/dev/null || echo none)"
