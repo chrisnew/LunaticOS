@@ -39,6 +39,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | X driver | `xserver-xorg-video-intel 2:2.99.917+git20210115-1+w4w1`, built by [xorg-intel/build.sh](xorg-intel/build.sh) with `sna-gen3-dri3.patch`; **held** with `apt-mark hold` | DRI3 on the GMA 3150, so OpenGL runs on the GPU instead of llvmpipe | 2026-11-26 |
 | X config | `/etc/X11/xorg.conf.d/20-intel.conf`: `Driver "intel"`, `Option "DRI" "3"` | The patched driver gives gen3 DRI3 only when asked | 2026-11-26 |
 | X config | `/etc/X11/xorg.conf.d/10-nodpms.conf`: blanking, standby, suspend and off times 0; `DPMS` false on LVDS1 | The screen never blanks (see "Not yet explained") | ? |
+| X config | `/etc/X11/xorg.conf.d/50-touchpad.conf`: `NaturalScrolling` true, `Tapping` on for the touchpad | Natural scrolling, and tap to click (a double tap is a double click) | 2026-11-27 |
 | Wine | `.local/wine-install` built with ntsync (repo 0a46acc), patches up to Wine 0178 (repo c2ecb8a) | Wine uses `/dev/ntsync` for its synchronization instead of asking the wineserver; 0157 batches immediate mode GL calls; 0158 and 0159 are for the screen savers and the lock screen; 0160 gives the Linux columns each file's mode and owner; 0161 keeps copy and paste working after a folder window is closed; 0162 to 0164 are for mounted disc images; 0165 keeps Explorer from freezing when its windows redraw at once; 0166 keeps the desktop taking clicks after a program ends while it holds the mouse; 0120 keeps the access lists of files in the XP session too, so the Recycle Bin works; 0167 stores whole what XP's picture viewer registers, so image files have their icons; 0168 to 0170 are for USB sticks and memory cards, LUKS-encrypted ones included; 0171 to 0174 are for network drives; 0175 is for browsing computers and shares, 0176 to 0178 for XP's Sharing tab | 2026-11-28 |
 | Display manager | LightDM, `/etc/lightdm/lightdm.conf.d/95-xp-greeter.conf`: `greeter-session=xp-greeter`, `user-session=xp-shell`; the greeter's code and XP files in `/usr/local/share/win4wine/greeter` | The XP logon screen and the win4wine session (win4wine's install) | 2026-11-23, reinstalled 2026-11-27 |
 | PAM | `/etc/pam.d/win4wine-lock` (`@include common-auth`, `@include common-account`), installed by `greeter/install.sh` | The session's lock screen checks the password with it | 2026-11-27 |
@@ -57,6 +58,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Network drives and shares | `gvfs gvfs-backends gvfs-fuse smbclient samba`; `cr` in group `sambashare`; `smbd` and `nmbd` **disabled** | Mounting SMB (later sftp) shares without root for network drives, Samba usershares for XP's Sharing tab ([plans/samba.md](../../plans/samba.md)); Samba runs only while something is shared | 2026-11-28 |
 | Samba config | `/etc/samba/smb.conf` as `session/samba_setup.py` leaves it: `[homes]`, `[printers]` and `[print$]` commented out (lines marked `#lunaticos#`), and a marked block in `[global]` with `guest account = cr`, `load printers = no`, `disable spoolss = yes`. The original is `smb.conf.lunaticos-orig` | Only folders shared from XP are reachable; guests act as `cr`, as the home folder is closed to "nobody" | 2026-11-28 |
 | polkit | `/etc/polkit-1/rules.d/50-lunaticos-samba.rules`: `cr`, in the active local session, may start and stop `smbd` and `nmbd` | The XP session runs Samba only while something is shared | 2026-11-28 |
+| Show-off | `screenfetch` | Shows people what's running on the machine | 2026-11-27 |
 
 ## Open
 
@@ -519,6 +521,34 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   overrides. The dialog was then confirmed to work on the machine.
 - **Undo:** `wine reg delete 'HKCU\Software\Wine\AppDefaults\xp-explorer.exe\DllOverrides' /v actxprxy /f` with
   `WINEPREFIX` set to the prefix; Explorer then loads Wine's DLL again (until `extras.py` is applied again).
+
+### 2026-11-27: natural scrolling and tap to click on the touchpad
+
+- **What:** the new file `/etc/X11/xorg.conf.d/50-touchpad.conf`:
+
+  ```
+  Section "InputClass"
+      Identifier "win4wine touchpad"
+      MatchIsTouchpad "on"
+      MatchDriver "libinput"
+      Option "NaturalScrolling" "true"
+      Option "Tapping" "on"
+  EndSection
+  ```
+
+  The X server reads it when it starts, so log off (or reboot) afterwards.
+- **Why:** wanted: scrolling that moves the content with the fingers, and a double tap as a double click. libinput leaves
+  both off by default.
+- **Result:** not yet checked on the machine.
+- **Undo:** `sudo rm /etc/X11/xorg.conf.d/50-touchpad.conf`, then log off.
+
+### 2026-11-27: screenfetch installed
+
+- **What:** `sudo apt install screenfetch` (3.9.1+20210523-2, which also brought `bc`, `scrot`, `libimlib2t64`, `libid3tag0`
+  and `libspectre1`).
+- **Why:** to show people what's running on the machine.
+- **Result:** not measured.
+- **Undo:** `sudo apt remove screenfetch && sudo apt autoremove`.
 
 ### 2026-11-27: Wine without the grey square on the tray's chevron button installed
 
