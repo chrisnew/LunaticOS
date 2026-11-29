@@ -27,9 +27,9 @@ In Control Panel it is the **User Accounts** category, and in Classic View the i
 picture in the Start menu, open this dialog in place of XP's HTML panel, which is not built. Opened this way it has no
 Advanced tab, whose buttons do nothing here.
 
-<img src="images/showcase/accounts-control-panel.png" alt="Control Panel in Classic View with the User Accounts icon, and the User Accounts dialog it opened listing tester in Administrators, with the Users tab only" width="800" />
+<img src="images/showcase/accounts-control-panel.png" alt="Control Panel with its User Accounts category, and the User Accounts dialog it opened listing cr in Administrators, with the Users tab only" width="800" />
 
-*Bench, 2026-11-29. Headless, so without a taskbar.*
+*EeePC, 2026-11-29 (repo 5a38e6a).*
 
 ## Sharing folders
 

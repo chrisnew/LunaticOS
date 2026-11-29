@@ -85,6 +85,15 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-11-29: User Accounts without the Advanced tab (our `nusrmgr.cpl` again)
+
+- **What:** with the user logged off, in `~/win4wine`: `git fetch fork && git checkout -B master fork/master` (deaf861 to
+  5a38e6a), `bridge-wm/build.sh`. The next logon copied the new `nusrmgr.cpl` into the prefix's `syswow64`.
+- **Why:** nothing on the dialog's Advanced tab did anything (5a38e6a).
+- **Result:** in the session after, the dialog opened from Control Panel had the Users tab alone, the account's Properties
+  kept General and Group Membership, and the applet's process had ended. No account was changed.
+- **Undo:** `git checkout -B master deaf861`, `bridge-wm/build.sh`, log off and on.
+
 ### 2026-11-29: Control Panel's User Accounts (our `nusrmgr.cpl`, prefix VERSION 23)
 
 - **What:** with the user logged off, in `~/win4wine`: `git fetch fork && git checkout -B master fork/master` (ab47c53 to

@@ -770,9 +770,10 @@ file in its place.
 
 Since later the same day the applet also takes the dialog's Advanced tab away, as nothing on it does anything
 ([docs/architecture.md](../docs/architecture.md#accounts-xp-explorerhelperslunaticaccountsc-sessionaccountpy-sessionaccount_rootpy));
-tried on the bench, where the account's Properties kept both their tabs. `control userpasswords2` in Run still shows it.
+tried on the bench and on the EeePC (repo 5a38e6a): the Users tab alone, and the account's Properties keep both their
+tabs. `control userpasswords2` in Run still shows it.
 
-<img src="../docs/images/showcase/accounts-control-panel.png" alt="Control Panel in Classic View with the User Accounts icon and the dialog it opened" width="800" />
+<img src="../docs/images/showcase/accounts-control-panel.png" alt="Control Panel on the EeePC with its User Accounts category and the dialog it opened" width="800" />
 
 #### Findings (bench, headless, 2026-11-29)
 
