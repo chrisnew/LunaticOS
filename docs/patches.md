@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 182 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 183 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -16,7 +16,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -326,6 +326,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0180 | ntdll: `RtlRunEncodeUnicodeString` and `RtlRunDecodeUnicodeString` work (before, stubs that ended the program). netplwiz's Add wizard keeps a password with them. Undocumented, so the encoding is a XOR with the seed, both ways; the encoded text is never written anywhere. It belongs with 0001–0011 and has not been renumbered yet | no | no |
 | 0181 | advapi32: the accounts of the computer have names. `LookupAccountSidW` and `LookupAccountNameW` ask the provider of accounts (`AccountProviderLookupSid`, `AccountProviderLookupName`) for the SIDs and names that nothing else names, in the XP shell's processes. XP's User Accounts names an account it has just added, and failed without this. It belongs with 0001–0011 and has not been renumbered yet | yes | no |
 | 0182 | control: `control userpasswords2` opens XP's User Accounts, as on XP (before, it ended without a word: Wine's `control.exe` took the word for a Control Panel file). In the XP shell's processes it starts the 32-bit `rundll32 netplwiz.dll,UsersRunDll`, the command line XP's own `control.exe` runs. It belongs with 0001–0011 and has not been renumbered yet | yes | no |
+| 0183 | advapi32: `GetInheritanceSourceW` and `FreeInheritedFromArray`, for files and folders (before, missing: XP's Sharing tab ended Explorer when it opened for a folder that only its owner can reach, which a folder is after it has been shared and unshared). It belongs with 0001–0011 and has not been renumbered yet | no | maybe |
 
 ## Order
 
