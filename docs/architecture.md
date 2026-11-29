@@ -609,9 +609,9 @@ netplwiz ─► netapi32 NetUser*, NetLocalGroup* (0179) ─► lunaticaccounts.
   travel in a file in `/run/user/UID`, deleted as it is read), and refuses to remove the account in use or the last
   administrator who can log on. As on XP with an administrator logged on, whatever runs as that user can change accounts.
 - **Limits**: a user name cannot be changed, and a password cannot be empty. A "Restricted user" shows as Power Users once
-  the dialog is opened again, and Users, Guests and Backup Operators list nobody (the last two refuse changes). Samba's entry
-  keeps the full name the account was made with. An account made on the Linux side gets its Samba entry at its next
-  password change. Control Panel's own User Accounts (`nusrmgr.cpl`) is not built.
+  the dialog is opened again, and Users, Guests and Backup Operators list nobody (the last two refuse changes). An account made on the
+  Linux side gets its Samba entry at its next password change. Control Panel's own User Accounts (`nusrmgr.cpl`) is not
+  built.
 - **Tests**: `tests/account*.py` (the Linux side, with stand-ins), `tests/accounts-provider.c` (the DLL) and
   `tests/accounts.c` (through netapi32 and advapi32); the last two make real accounts, so on the bench only.
 
