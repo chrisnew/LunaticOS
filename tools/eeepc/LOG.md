@@ -97,7 +97,8 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - **Why:** opening the Sharing tab of `share test`, shared and then unshared, ended Explorer
   (`xp-shell.log`: unimplemented `ADVAPI32.dll.GetInheritanceSourceW`). With that fixed, such a folder showed as private
   and could not be shared again. A list stored before 0184 keeps showing that.
-- **Result:** the additions took 459 s, `stage.py` 98 s; `extras.py --check` passes. Not tried in a session yet.
+- **Result:** the additions took 459 s, `stage.py` 98 s; `extras.py --check` passes. In a
+  session afterwards the user found it working.
 - **Undo:** `git checkout -B master 5a38e6a`; `.local/wine-install-old` back in place of `.local/wine-install`, and the
   prefix additions again.
 
