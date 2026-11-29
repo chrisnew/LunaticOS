@@ -23,12 +23,12 @@ screen leaves it out ([plans/samba.md](../plans/samba.md)).
 
 *EeePC, 2026-11-29 (repo 8da5f42).*
 
-In Control Panel it is the **User Accounts** category, and in Classic View the icon of the same name. Both open this dialog
-in place of XP's HTML panel, which is not built.
+In Control Panel it is the **User Accounts** category, and in Classic View the icon of the same name. Both, and the user
+picture in the Start menu, open this dialog in place of XP's HTML panel, which is not built.
 
-<img src="images/showcase/accounts-control-panel.png" alt="Control Panel in Classic View with the User Accounts icon, and the User Accounts dialog it opened listing tester in Administrators" width="800" />
+<img src="images/showcase/accounts-control-panel.png" alt="Control Panel in Classic View with the User Accounts icon, and the User Accounts dialog it opened listing cr in Administrators" width="800" />
 
-*Bench, 2026-11-29. Headless, so without a taskbar.*
+*EeePC, 2026-11-29 (repo deaf861).*
 
 ## Sharing folders
 

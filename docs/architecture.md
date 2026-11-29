@@ -586,10 +586,10 @@ ntshrui.dll ─► netapi32 NetShare* ─► lunaticshare.dll ─► reads /var/
 XP's **User Accounts** (`netplwiz.dll`, `control userpasswords2` in Run) lists the computer's accounts, adds and removes
 them, changes their full name and type, and resets their passwords. They are Linux users with Samba accounts.
 
-Control Panel's **User Accounts** opens the same dialog. XP opens its HTML panel there (`nusrmgr.cpl`), which does not work
+Control Panel's **User Accounts** and the user picture in the Start menu open the same dialog. XP opens its HTML panel there (`nusrmgr.cpl`), which does not work
 here ([plans/samba.md](../plans/samba.md), part C), so `prefix/extras.py` puts a `nusrmgr.cpl` of ours in the system
 directory (`xp-explorer/helpers/lunaticusers.c`): an applet with the name, description and icon of XP's `shell32.dll` that
-starts `rundll32 netplwiz.dll,UsersRunDll`.
+starts `rundll32 netplwiz.dll,UsersRunDll`. What the caller asks for beyond that is ignored.
 
 ```
 netplwiz ─► netapi32 NetUser*, NetLocalGroup* (0179) ─► lunaticaccounts.dll ─┬─ reads Z:\etc\passwd and Z:\etc\group
@@ -615,8 +615,8 @@ netplwiz ─► netapi32 NetUser*, NetLocalGroup* (0179) ─► lunaticaccounts.
   administrator who can log on. As on XP with an administrator logged on, whatever runs as that user can change accounts.
 - **Limits**: a user name cannot be changed, and a password cannot be empty. A "Restricted user" shows as Power Users once
   the dialog is opened again, and Users, Guests and Backup Operators list nobody (the last two refuse changes). An account made on the
-  Linux side gets its Samba entry at its next password change. XP's HTML User Accounts panel is not built, and the Start
-  menu shows no user picture.
+  Linux side gets its Samba entry at its next password change. XP's HTML User Accounts panel is not built, so a user
+  picture cannot be changed.
 - **Tests**: `tests/account*.py` (the Linux side, with stand-ins), `tests/accounts-provider.c` (the DLL) and
   `tests/accounts.c` (through netapi32 and advapi32); the last two make real accounts, so on the bench only.
 

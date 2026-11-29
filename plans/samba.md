@@ -763,17 +763,19 @@ showed on the bench (2026-11-29). It cannot list or make accounts yet.
 #### The stopgap (built)
 
 A `nusrmgr.cpl` of ours (`xp-explorer/helpers/lunaticusers.c`, installed by `prefix/extras.py`, prefix VERSION 23) opens
-`netplwiz`'s dialog from Control Panel's **User Accounts** category and from its icon in Classic View. Tried on the bench,
-headless: both open the dialog, which lists the session's user. Whoever builds the panel removes it and installs XP's file
-in its place.
+`netplwiz`'s dialog from Control Panel's **User Accounts** category, from its icon in Classic View and from the Start
+menu's user picture. Tried on the EeePC (2026-11-29, repo deaf861): all three open the dialog, which lists the session's
+user; from the icon and the category it showed after 3.4 and 3.3 s. Whoever builds the panel removes it and installs XP's
+file in its place.
 
-<img src="../docs/images/showcase/accounts-control-panel.png" alt="Control Panel in Classic View with the User Accounts icon and the dialog it opened" width="800" />
+<img src="../docs/images/showcase/accounts-control-panel.png" alt="Control Panel on the EeePC in Classic View with the User Accounts icon and the dialog it opened" width="800" />
 
 #### Findings (bench, headless, 2026-11-29)
 
 **The way in.** Control Panel's **User Accounts** category was there and did nothing, only because `nusrmgr.cpl` was
 missing. With XP's file in `syswow64`, the click runs `rundll32 shell32.dll,Control_RunDLL …\nusrmgr.cpl`, which starts
-`mshta.exe "res://…\nusrmgr.cpl/nusrmgr.hta"`. The Start menu header shows no user picture (XP's other way in).
+`mshta.exe "res://…\nusrmgr.cpl/nusrmgr.hta"`. The Start menu's user picture, XP's other way in, ends in the same file
+(seen on the EeePC with the stopgap; the bench's Start menu showed no picture).
 
 **What it is.** The pages and scripts are resources of `nusrmgr.cpl` (`tools/bench/pe_resources.py` lists them). It uses
 `Shell.Users`, `Shell.User` and `Shell.LocalMachine` (`shgina.dll`), three classes of its own (the toolbar, two dialogs'
@@ -802,8 +804,8 @@ What does not work yet. The calls were seen with `+netapi32` and a JScript probe
 | pictures show as broken (the page's `.ico` files) | not looked into | |
 
 Setting a full name and a password hint worked. A picture was only tried with a file that does not exist. The accounts'
-default pictures, the password pages, deleting, and the help links are untried. The full session was not run (the bench's
-inotify limit), nor the EeePC.
+default pictures, the password pages, deleting, and the help links are untried. The panel was not tried in a full session
+(the bench's inotify limit) or on the EeePC.
 
 #### The two `Shell.LocalMachine` classes (proposed, ask before building)
 
@@ -828,7 +830,7 @@ registration per prefix.
    `mshta.exe`'s overrides. Find how `system32\mshta.exe` starts XP's with XP's engine.
 2. Wine: the account list, `NetUserModalsGet` level 0, `NetUserChangePassword` and `LogonUserW` for local accounts.
 3. The provider and root helper: Guest, Power Users, passwordless accounts.
-4. Pictures: the broken icons, then the accounts' pictures and the Start menu's.
+4. Pictures: the broken icons, then the accounts' pictures.
 
 ## Open
 

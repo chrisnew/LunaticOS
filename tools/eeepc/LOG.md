@@ -92,8 +92,9 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   `session/linux_apps.py`, `xp-explorer/scripts/pins.py` in `xvfb-run`, `wineserver -k` and `-w`). No Wine build, nothing
   as root.
 - **Why:** Control Panel's User Accounts did nothing (deaf861).
-- **Result:** the additions took 321 s; `extras.py --check` passes, and `syswow64/nusrmgr.cpl` is the bridge's. Not yet
-  tried in a session here.
+- **Result:** the additions took 321 s; `extras.py --check` passes, and `syswow64/nusrmgr.cpl` is the bridge's. In a
+  session the same evening, driven with `eee.sh`: the Classic View icon, the category and the Start menu's user picture
+  each opened the accounts dialog listing `cr`; from the first two it showed after 3.4 and 3.3 s. No account was changed.
 - **Undo:** `git checkout -B master ab47c53`, remove `.local/prefix/drive_c/windows/syswow64/nusrmgr.cpl`,
   `bridge-wm/build.sh`, and the prefix additions again.
 
