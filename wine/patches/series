@@ -176,3 +176,4 @@
 0176-netapi32-local-shares.patch
 0177-hnetcfg-no-firewall-services.patch
 0178-advapi32-effective-rights.patch
+0179-netapi32-local-accounts.patch

@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 178 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 179 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -320,6 +320,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0176 | netapi32: XP's Sharing tab shares folders. In the XP shell's processes the local computer's `NetShareAdd`, `NetShareEnum`, `NetShareGetInfo`, `NetShareSetInfo`, `NetShareDel` and `NetConnectionEnum` call the DLL that `ShareProvider` of `HKLM\Software\win4wine` names (`xp-explorer/helpers/lunaticshare.c`); `I_NetNameValidate` checks a share's name, for all programs. Before, they were stubs, and the network half of the tab stayed greyed. It belongs with 0001–0011 and has not been renumbered yet | yes |
 | 0177 | hnetcfg: a firewall service's `Enabled` and `Scope` answer: allowed, for every address, there being no firewall. XP's Sharing tab greyed all its choices while it could not read them. It belongs with 0001–0011 and has not been renumbered yet | no |
 | 0178 | advapi32: `GetEffectiveRightsFromAclW` says what an access list gives a trustee, from its own entries and Everyone's (before, always an error). XP's Sharing tab ticks "Allow network users to change my files" from it. It belongs with 0001–0011 and has not been renumbered yet | no |
+| 0179 | netapi32: XP's User Accounts lists and changes the computer's accounts. In the XP shell's processes the local computer's `NetUserAdd`, `NetUserDel`, `NetUserGetInfo`, `NetUserEnum`, `NetUserGetLocalGroups`, `NetUserSetInfo` (new), the `NetLocalGroup*` calls and their members call the DLL that `AccountProvider` of `HKLM\Software\win4wine` names (`xp-explorer/helpers/lunaticaccounts.c`, which reads the Linux users and changes them through `session/account.py`). Before, the lists stayed empty and every name was taken. It belongs with 0001–0011 and has not been renumbered yet | yes |
 
 ## Order
 
