@@ -9,6 +9,16 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+
+## Lunatic Update
+
+The XP Start menu opens [Lunatic Update](../update/README.md). The updater shows the selected channel and whether
+an update needs another Wine download.
+
+<img src="images/showcase/lunatic-update.png" alt="Lunatic Update lists an available Pilot build and says it reuses installed Wine" width="506" />
+
+*QEMU PXE session, 2026-11-29, with a signed Pilot catalog.*
+
 ## Sharing folders
 
 A folder's **Properties** has XP's **Sharing** tab, also reached with "Sharing and Security..." on its menu: tick "Share
