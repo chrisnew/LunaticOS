@@ -3,7 +3,7 @@
 Status (2026-11-30): analysed and measured on the bench. **Built, not yet on the EeePC**: the home folder cannot be shared or
 opened up (`smb_share.py`, Wine 0185), and visitors get no dot files ([picture](../docs/showcase.md#sharing-folders)). The rest
 is planned. Decisions 1, 2, 3 and 6 are [taken](#decisions). The EeePC could not be reached, so
-[its own checks](#phase-0-what-is-still-to-check) are open.
+[its own checks](#phase-0-what-is-still-to-check) are open. To go on: [Where to continue](#where-to-continue).
 
 Goal: each sentence on XP's Sharing tab is true here, for Windows programs, Linux programs and visitors from the network:
 
@@ -17,6 +17,27 @@ is not there. In a Linux terminal, `ls -l` shows `drwx------`.
 
 Comes from [samba.md](samba.md#open) (private folders) and replaces its notes on them. This plan changes samba.md's decisions 3
 and 12 (who visitors act as).
+
+## Where to continue
+
+| Part | Status (2026-11-30) |
+|---|---|
+| Home folder block and hidden dot files | **built and tested on the bench, pushed** (Wine 0185 in 69d39c1, the rest in 04d4a28). **Not on the EeePC**: the user was asked whether to install it, with no answer yet |
+| Phase 0: checks | open, on the EeePC and on the bench |
+| Phase 1: nothing opens up by accident | only step 5 (Samba and the home folder) is done. Steps 1 to 4 are open |
+| Phase 2: private folders on this computer | not started |
+| Phase 3: private folders on the network | not started. Design B was tried by hand, but `lunatic-net` is not built |
+| Phase 4: rights for named accounts | optional, not started |
+| Phase 5: on the EeePC | not started. The home folder block does not wait for it |
+
+1. **First, [the home folder block on the EeePC](#the-home-folder-block-on-the-eeepc)**, once the user agrees. Until then,
+   nobody should try to share My Documents or H: there.
+2. **Then phase 1, step 1**: `tests/file-acl.c`, with the cases listed there, and after it the Recycle Bin test (step 2). Both
+   come before the Wine change. The probes and Samba scripts behind this plan's measurements were not kept, and their bench
+   container (`w4w-acl`) is removed. Their results are in this plan, and B's settings are
+   [here](#the-samba-design-tried).
+3. Phase 0's bench checks can be done at any time. Decisions 4 and 5 are only proposals: ask the user about 4 before phase 1's
+   mapping, and about 5 before phase 3.
 
 ## In short
 
@@ -34,8 +55,8 @@ and 12 (who visitors act as).
 
 Both can be fixed on their own, without the rest of this plan. The first is fixed, but **not yet on the EeePC**.
 
-1. **Sharing My Documents gives away `~/.ssh`** (fixed 2026-11-30; this is what happened before). My Documents is the home folder (`H:\`). Visitors act as the user, and no
-   password is needed. On the bench, `smbclient -N` read a 0600 key in a 0700 `.ssh` through a share of the folder above.
+1. **Sharing My Documents gives away `~/.ssh`** (fixed 2026-11-30; this is what happened before). My Documents is the home
+   folder (`H:\`). Visitors act as the user, and no password is needed. On the bench, `smbclient -N` read a 0600 key in a 0700 `.ssh` through a share of the folder above.
    `.gnupg`, browser profiles, keyrings and `.local` (with the prefix) are exposed the same way. "Allow network users to change
    my files" also lets visitors write there, for example to `.ssh/authorized_keys`.
    **Until the fix is on the EeePC, do not share My Documents or drive H: there.** Now `smb_share.py` refuses the home folder
@@ -293,7 +314,8 @@ Rejected:
 
 ## Phases
 
-Each phase works on its own. Phase 1 closes the two problems of [Do first](#do-first-two-problems-that-are-there-today).
+Each phase works on its own. What is done is under [Where to continue](#where-to-continue). Of the two problems of
+[Do first](#do-first-two-problems-that-are-there-today), the first is fixed, and the rest of phase 1 fixes the second.
 **Phase 2 alone only protects against other local accounts**: until phase 3, a ticked "private" box does not keep out
 visitors of a share above it.
 
@@ -316,6 +338,24 @@ On the bench, with the current Wine:
   for NTFS. gvfs shares, which keep none, must not offer the box.
 - What XP's shell does to rights when it copies or moves a file, with `+advapi` (on XP, `MoveSecurityAttributes` in the
   policies decides this).
+
+### The home folder block on the EeePC
+
+With the user, separately from phase 5. Ask first, and **keep one ssh session open until a new key login has worked**.
+
+1. Before changing anything, look at the home folder's mode and at `net usershare info --long`. If the group or others can
+   write to the home folder, ask the user, then take that away (`chmod go-w ~`): Wine 0185 does not. If the home folder or a
+   folder above it is shared, have the user unshare it, then check the mode again: today, unsharing can leave it at 775.
+2. With the user logged off, install the new Wine (`wine/container-build.sh --deploy`, skill `eeepc`), update the checkout,
+   then run the prefix additions. The install in `.local/wine-install` was built with 0185.
+3. Apply the Samba settings: `sudo python3 session/samba_setup.py --user cr`. `setup.sh` would do it too. Updating the
+   checkout alone does not hide dot files. Check with `testparm -s --parameter-name="veto files"`.
+4. After logging in: share and unshare a test folder in the home folder. In between, check from another computer that a
+   normal file opens and a dot file does not. Read `shares.log`.
+5. Check that the home folder's mode is unchanged and open a **new** ssh login with the key. Only then may the user try to
+   share My Documents. After closing the error message, check the mode again, and test another new login.
+6. Add the [LOG.md](../tools/eeepc/LOG.md) entry, and update this plan's status and `BUGS.md`. To undo it, go back to the
+   earlier Wine, checkout and Samba settings **together**, and do not share the home folder after that.
 
 ### Phase 1: nothing opens up by accident
 
@@ -403,7 +443,7 @@ Ask first. **Keep a second way in, the keyboard or an ssh session that stays ope
 1. Record the modes and ACLs of the home folder and each shared folder (`getfacl -R -p`, without crossing file systems), their
    `user.wine.dacl`, `smb.conf`, `net usershare info` and the Recycle Bin's lists. Back up the prefix. `getfacl` does not
    record `user.wine.dacl`, so save that separately.
-2. Install `acl` and deploy phases 1 to 3 together. Log out and in. First check that **the Recycle Bin opens with its files
+2. Install `acl` and deploy what is left of phases 1 to 3 together (the home folder block is already there). Log out and in. First check that **the Recycle Bin opens with its files
    and without a message**, then open a **new** ssh login.
 3. Repair folders that sharing left at 775 or 777, from phase 0's list, with the user choosing each one.
 4. Repeat the tests of phases 2 and 3 in the session, with a real laptop as the visitor. Time making a folder with 500 pictures
@@ -452,7 +492,7 @@ copied cannot be taken back, and files they already have open may stay open unti
   Administrators in the lists of folders that are not private.
 - [samba.md](samba.md): link here from decisions 3 and 12 and from "Make this folder private" under Open.
 - [INSTALL.md](../INSTALL.md) (`acl`, and the account `lunatic-net`) and the text at the head of `samba_setup.py`.
-- [IDEAS.md](../IDEAS.md): point Private folders here. [BUGS.md](../BUGS.md): update the private folder entry, and add the two
-  problems of [Do first](#do-first-two-problems-that-are-there-today) until they are fixed.
+- [IDEAS.md](../IDEAS.md): point Private folders here (not done yet). `BUGS.md` (local, not in Git) has the private folder
+  entry and both problems of [Do first](#do-first-two-problems-that-are-there-today): update them as they are fixed.
 - [docs/showcase.md](../docs/showcase.md) and a link from here: the ticked tab, a greyed subfolder, `ls -l` in the Linux
   terminal, and the share on the visitor's computer without the private folder.
