@@ -46,7 +46,7 @@ MARKER = '.xp-extras'
 # What goes from .local/bridge to C:\xp\bin.
 HELPERS = ('xptray.exe', 'autoplay.exe', 'startmenu.exe', 'iexplore.exe', 'linux-links.exe', 'linux-launch.exe',
            'linuxcols.dll', 'iso_mount.py', 'iso-disc.ico', 'lunaticnp.dll', 'smb_connect.py', 'lunaticshare.dll',
-           'smb_share.py')
+           'smb_share.py', 'smb_extra.py')
 # linuxcols.dll's column handler (xp-explorer/helpers/linuxcols.c), and the
 # property set of its columns.
 LINUX_COLUMNS = '{48E91554-B8E3-45CE-A5C9-E7E65E654FF0}'

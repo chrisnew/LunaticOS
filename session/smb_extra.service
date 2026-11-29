@@ -1,0 +1,12 @@
+[Unit]
+Description=LunaticOS multiprotocol file sharing
+
+[Service]
+Type=exec
+RuntimeDirectory=win4wine-files
+RuntimeDirectoryMode=0700
+UMask=0077
+Environment=RCLONE_LOCAL_SKIP_LINKS=true
+ExecStart=%h/.local/libexec/win4wine-rclone rcd --rc-addr unix://%t/win4wine-files/control.sock --rc-no-auth --config /dev/null --cache-dir /var/lib/win4wine-shares/%U/cache
+SuccessExitStatus=143
+TimeoutStopSec=15

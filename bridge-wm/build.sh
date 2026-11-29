@@ -94,3 +94,4 @@ compile "$root/.local/bridge/lunaticshare.dll" -std=gnu11 -shared "$helpers/luna
     -Wl,--kill-at -static-libgcc -lnetapi32 -ladvapi32 \
     -loleaut32 -luuid
 install -m 644 "$root/session/smb_share.py" "$root/.local/bridge/smb_share.py"
+install -m 644 "$root/session/smb_extra.py" "$root/.local/bridge/smb_extra.py"

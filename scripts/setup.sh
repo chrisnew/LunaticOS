@@ -3,7 +3,7 @@
 #
 #   scripts/setup.sh --media PATH [--greeter | --no-greeter] [--theme luna|classic]
 #                    [--dpi N] [--font-smoothing standard|cleartype] [--wayland]
-#                    [--wine-install DIR | --jobs N]
+#                    [--wine-install DIR | --jobs N] [--share-address IPv4]
 #
 #   --media PATH   the user's Windows XP SP3 (x86) ISO or Windows directory
 #   --greeter      also make LightDM show XP's Welcome screen (greeter/), with XP's
@@ -29,6 +29,9 @@
 #                  use a Wine built elsewhere with this repository's patches (the
 #                  .local/wine-install of another Debian 13 machine, copied anywhere)
 #                  instead of building it here
+#   --share-address IPv4
+#                  also serve folders shared in XP over FTP, SFTP, WebDAV and NFSv3
+#                  on this private or loopback IPv4 address
 #   --jobs N       parallel jobs for the Wine build (default: the number of CPUs)
 #   --no-shadowfb  on a virtual machine whose graphics card X draws into directly
 #                  (QEMU's standard VGA, Hyper-V, VirtualBox's VBoxVGA/VBoxSVGA),
@@ -53,6 +56,7 @@ smoothing=
 wayland=no
 prebuilt=
 shadowfb=yes
+share_address=
 while (($#)); do
     case $1 in
         --media) media=${2:?--media needs a path}; shift 2 ;;
@@ -64,6 +68,7 @@ while (($#)); do
         --font-smoothing) smoothing=${2:?--font-smoothing needs standard or cleartype}; shift 2 ;;
         --wayland) wayland=yes; shift ;;
         --no-shadowfb) shadowfb=no; shift ;;
+        --share-address) share_address=${2:?--share-address needs an IPv4 address}; shift 2 ;;
         --wine-install) prebuilt=$(realpath -e -- "${2:?--wine-install needs a directory}"); shift 2 ;;
         -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
         *) printf 'Unknown option %s (see --help)\n' "$1" >&2; exit 2 ;;
@@ -124,6 +129,9 @@ packages=(
     gvfs gvfs-backends gvfs-fuse smbclient samba gnome-keyring libpam-gnome-keyring
     locales
 )
+if [[ -n $share_address ]]; then
+    packages+=(curl unzip openssl openssh-client)
+fi
 if [[ $wayland == yes ]]; then
     packages+=(
         # labwc and wlroots (wayland/build.sh), Xwayland, the outputs' settings
@@ -166,6 +174,9 @@ fi
 # start and stop Samba (session/samba_setup.py; "--undo" takes it back).
 if ! sudo python3 "$root/session/samba_setup.py" --user "$(id -un)" --check; then
     sudo python3 "$root/session/samba_setup.py" --user "$(id -un)"
+fi
+if [[ -n $share_address ]]; then
+    bash "$root/scripts/setup-extra-sharing.sh" "$share_address"
 fi
 if [[ $greeter == yes && $(cat /etc/X11/default-display-manager 2>/dev/null) != /usr/sbin/lightdm ]]; then
     printf 'Making LightDM the display manager (it was %s)\n' "$(cat /etc/X11/default-display-manager 2>/dev/null || echo none)"
