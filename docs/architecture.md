@@ -564,11 +564,13 @@ ntshrui.dll ─► netapi32 NetShare* ─► lunaticshare.dll ─► reads /var/
   `HKLM\Software\win4wine\Shares`, since XP finds a share by its path and several can lead to one folder.
 - **Samba runs only while something is shared**: started with a share, stopped with the last one, and started at logon if
   there are shares. It keeps running after a log off, as XP's shares stay.
-- **Visitors are guests, and act as the user who shares** (`guest account`), because a home folder is closed to Debian's
-  guest, "nobody". Reading only, unless "Allow network users to change my files" is ticked; the folder's Linux permissions
+- **Every visitor acts as the user who shares** (`force user`), a guest and one who logs on with an account's password
+  alike, because a home folder is closed to Debian's guest, "nobody", and to the other accounts. XP's Simple File Sharing
+  also treats every visitor alike. The user is never Samba's `guest account` as well: Samba would then take their files
+  for the guest's, which the forced user is not, and nobody could overwrite a file. Reading only, unless "Allow network users to change my files" is ticked; the folder's Linux permissions
   still apply. Names Samba refuses, among them any Linux user's, get XP's error.
 - **The set-up** (`session/samba_setup.py`, run by `scripts/setup.sh` with sudo): Samba's `[homes]`, `[printers]` and
-  `[print$]` off, guests as the user, a polkit rule that lets the active local session start and stop `smbd` and `nmbd`, and
+  `[print$]` off, every visitor as the user, a polkit rule that lets the active local session start and stop `smbd` and `nmbd`, and
   neither at boot. `--undo` takes it back.
 - **What the tab needs before it offers anything** (`prefix/extras.py`): the Server service running (Wine's, set to start),
   `ForceGuest` (Simple File Sharing), a Windows Firewall that allows file sharing (Wine patch 0177), guests allowed

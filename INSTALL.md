@@ -43,7 +43,7 @@ If it fails, just run it again: finished steps are skipped. Everything it builds
 
 1. Installs packages (Wine's build dependencies, Xorg, python3-xlib, fcitx5 + Mozc, UDisks2 for mounting disc images and USB sticks, gvfs and Samba for network drives and sharing, …), and LightDM if there is no display manager.
    It sets Samba up for XP's folder sharing (`session/samba_setup.py`): in `/etc/samba/smb.conf` the `[homes]`,
-   `[printers]` and `[print$]` shares are switched off and **guests on the network act as you**, in the folders you share
+   `[printers]` and `[print$]` shares are switched off and **visitors from the network, guests or with an account, act as you**, in the folders you share
    from XP only; a polkit rule lets the XP session start and stop Samba, which no longer starts at boot.
    It also lets XP's User Accounts change accounts (`session/account_setup.py`): a root-owned copy of `session/account_root.py`
    at `/usr/local/libexec/win4wine-account`, which polkit runs for you while you are in `sudo`, and nothing else.
