@@ -1,11 +1,13 @@
 # Plan: Windows networking over Samba (network drives, shares, accounts)
 
-Status (2026-11-28): [phases](#phases) 0 to 3 are built and tested on the bench: XP's Map Network Drive and Disconnect
+Status (2026-11-29): [phases](#phases) 0 to 3 are built and tested on the bench: XP's Map Network Drive and Disconnect
 work ([phase 1](#phase-1-as-built)), so does browsing computers and shares ([phase 2](#phase-2-as-built)), and XP's
-Sharing tab shares folders ([phase 3](#phase-3-as-built)). Phase 1 is [installed on the EeePC](../tools/eeepc/LOG.md),
-not yet tried in a session there, and its timing of a folder of 500 pictures is still to be taken
-(`netdrive-test.exe time`). Phases 2 and 3 are not on the EeePC yet. Accounts (phase 4) are not built. The decisions are
-[taken](#decisions). The Linux packages are installed on the EeePC and by `scripts/setup.sh`. Pictures:
+Sharing tab shares folders ([phase 3](#phase-3-as-built)). All three are [installed on the EeePC](../tools/eeepc/LOG.md)
+(Wine up to 0178, prefix VERSION 21, Samba set up), but **not yet tried in a session there**, and the timing of a folder
+of 500 pictures is still to be taken (`netdrive-test.exe time`). Accounts (phase 4) are not built. What is left is written
+out [step by step](#what-is-left-step-by-step), detailed enough to be carried out without this plan's author. The
+decisions are [taken](#decisions). The Linux packages are
+installed on the EeePC and by `scripts/setup.sh`. Pictures:
 [network drives](../docs/showcase.md#network-drives), [browsing](../docs/showcase.md#browsing-the-network),
 [sharing](../docs/showcase.md#sharing-folders).
 
@@ -144,6 +146,7 @@ User Accounts (netplwiz) ─► netapi32 NetUser*/NetLocalGroup* (local, patched
   read Samba's account list (`pdbedit -L`) and the Linux users (uid 1000 to 59999). Groups map **Administrators ↔ `sudo`**
   and **Users ↔ `users`**. Changing anything runs `win4wine-account`, a small root helper allowed by a polkit rule for the
   active local session's user. It does only these operations, with checked names, and gets passwords on stdin.
+- How exactly, file by file: [phase 4, step by step](#b-phase-4-accounts-step-by-step).
 
 ## Phase 0: findings
 
@@ -267,6 +270,27 @@ Taken 2026-11-28:
    root, so it is one of the root helper's operations (or a polkit rule for `smbd.service` alone) and comes with phase 3.
    `[homes]` from Debian's `smb.conf` is to be turned off then, so accounts do not expose their homes by default.
 
+Taken 2026-11-29 for phase 4, where decision 1 left a choice open; [phase 4](#b-phase-4-accounts-step-by-step) is
+written to them:
+
+5. **Which Linux users are accounts**: uid 1000 to 59999 with a login shell (not ending in `nologin` or `false`). XP's
+   built-in Administrator and Guest are not listed (Samba's guest is the session's user, decision 3).
+6. **A user's SID** is Wine's computer SID `S-1-5-21-0-0-0` with the Linux uid as its last part. The session's user is always
+   `…-1000`, since Wine's token says so (`server/token.c`); if their uid is not 1000, a Linux user with uid 1000 is left out.
+7. **Names**: an XP name is taken in lower case and must then be a Linux user name (`[a-z_][a-z0-9_-]{0,31}`), else XP's
+   "The user name is not valid" (`NERR_BadUsername`). Names are compared without case, as on Windows. Renaming is refused.
+   The full name is the first field of the passwd entry's comment (GECOS).
+8. **Groups**: Administrators ↔ `sudo`; Users **and Power Users** ↔ `users` (netplwiz's "Standard user" is Power Users, and
+   it has to keep working); Guests and the other built-in groups are listed, have no members, and refuse changes
+   (`ERROR_ACCESS_DENIED`). The last member of `sudo` cannot be removed or deleted (`NERR_LastAdmin`), nor can the
+   session's own user be deleted.
+9. **Passwords**: an empty one is refused (`NERR_PasswordTooShort`); the greeter could not log such an account on. A new or
+   changed password is set for Linux (`chpasswd`) and for Samba (`smbpasswd -a -s`) together. Linux users that exist
+   already get a Samba password at their next change, not before.
+10. **Deleting** an account keeps its home folder (`userdel` without `-r`) and removes its Samba entry.
+11. **Who may change accounts**: the user `setup.sh` was run for, in the active local session, and only while they are in
+    `sudo`, as only an XP administrator may. Nobody is asked for a password.
+
 ## Phases
 
 0. **Checks on the bench, nothing installed on the EeePC.** Extract `ntshrui`, `netplwiz`, `mprui`, `netui0/1/2`,
@@ -284,6 +308,359 @@ Taken 2026-11-28:
 
 Each phase gets its showcase pictures ([docs/showcase.md](../docs/showcase.md)) and its section in
 [docs/architecture.md](../docs/architecture.md).
+
+## What is left, step by step
+
+Written so that a model with less background than the author (Haiku, say) can carry it out. Do the parts in this order:
+A needs the user; B runs alone on the bench up to its step 9, which needs the user again; C is research, not building.
+
+### Rules for whoever carries this out
+
+- Read [CLAUDE.md](../CLAUDE.md) first, and load the skill each step names (`bench`, `eeepc`, `wine-patch`, `screenshots`)
+  before that step. Their commands are not repeated here.
+- **The EeePC is the user's live machine.** Ask before every change there, before logging the session off and before
+  killing anything. Every change outside the checkout gets a [LOG.md](../tools/eeepc/LOG.md) entry in the same session
+  (`tools/stage-edit.py` to commit only your own lines of it, as the user keeps notes there too).
+- XP's files are never changed or disassembled. What XP calls is found with `WINEDEBUG` traces (`+relay`, `+netapi32`,
+  `+advapi`, `+loaddll`) and probes in `tests/`.
+- Wine changes only through `wine/patch-edit.py` (skill `wine-patch`), never by hand in `.local/wine-upstream` alone.
+- **Copy the phase 3 code, don't invent a new shape.** Each new file below names its model; read the model whole first.
+  Keep its comment style: a header that says what the file is for and where it is called from.
+- One commit per step marked **Commit**, message as CLAUDE.md says (`area: what changes now`, a body with cause, fix and
+  what was tested). Push to `origin` after each.
+- **Stop and report** (to the user, with the trace or output) instead of guessing when: a step's check fails twice after a
+  fix; a trace shows XP calling something this plan does not name; a change would need root on this machine; or a design
+  decision below turns out not to fit. Write what was found into this plan's "Phase 4: as built" section (make it), as
+  phases 1 to 3 have theirs.
+
+### A. Phases 1 to 3 on the EeePC (with the user)
+
+Everything is installed there ([LOG.md](../tools/eeepc/LOG.md), 2026-11-28); nothing was tried in a session. Skill
+`eeepc`. Ask the user first: it needs a logon, and a second computer on the same network that shares a folder (ask which;
+the bench's `laptop` is not on the EeePC's network).
+
+1. **Map a drive.** In the session: My Computer → Tools → Map Network Drive, `\\SECOND\share`, letter `Y:`, "Reconnect at
+   logon" ticked. Check that Y: shows under "Network Drives" and opens. Screenshot with `tools/eeepc/eee.sh` (it has the
+   taskbar). Log off and on; Y: must come back, with xptray's balloon.
+2. **Time it.** Put 500 pictures in a folder of that share. Build the probes for the EeePC (skill `eeepc`), then run
+   `netdrive-test.exe time \\SECOND\share FOLDER` in the session. Write the numbers into
+   [tools/eeepc/README.md](../tools/eeepc/README.md)'s measurements and into [phase 1](#phase-1-as-built) here.
+3. **Browse.** My Network Places → View workgroup computers: SECOND must be there if it announces `_smb._tcp` (a Linux or
+   macOS machine; a Windows one does not, see [phase 2](#phase-2-as-built)). Open it and one of its shares.
+4. **Share.** On the EeePC, Properties → Sharing of a folder in My Documents, "Share this folder on the network". Check
+   `systemctl is-active smbd` is `active` (polkit's rule is what the bench could not test), and that SECOND opens
+   `\\CR-EEEPC\name` (the computer's name: `hostname` there). Stop sharing; `smbd` must stop.
+5. **Pictures.** Replace the bench pictures in [docs/showcase.md](../docs/showcase.md) for network drives, browsing and
+   sharing with EeePC ones (skill `screenshots`).
+6. Update the status at the top of this plan and the "Current state" table of LOG.md. **Commit** (`tools/eeepc: network
+   drives, browsing and sharing tried in a session`), with the pictures and numbers.
+
+A failure here is a bug: put it in [BUGS.md](../BUGS.md) with what was seen, and fix it on the bench first (part B's
+rules apply).
+
+### B. Phase 4: accounts, step by step
+
+Goal of this part: `control userpasswords2` (XP's User Accounts dialog, `netplwiz.dll`) lists the EeePC's accounts with
+their groups, and its Add, Remove, Properties (group) and Reset Password buttons work, making real Linux and Samba
+accounts. XP's HTML User Accounts panel is part C, later.
+
+How it fits together, as in phase 3:
+
+```
+netplwiz ─► netapi32 NetUser*/NetLocalGroup* (Wine 0179) ─► lunaticaccounts.dll ─┬─ reads Z:\etc\passwd, Z:\etc\group
+          └► advapi32 LookupAccountSid/Name (Wine 0180) ─────────┘                └─ changes: account.py ─► pkexec ─►
+                                                                                      /usr/local/libexec/win4wine-account (root)
+```
+
+What netplwiz imports (read from its import table): from netapi32 `NetLocalGroupEnum`, `NetUserGetLocalGroups`,
+`NetLocalGroupGetMembers`, `NetLocalGroupAddMembers`, `NetLocalGroupDelMembers`, `NetUserGetInfo`, `NetUserSetInfo`,
+`NetUserAdd`, `NetUserDel`, `NetValidateName`, `DsRoleGetPrimaryDomainInformation`, `NetApiBufferFree`; from advapi32
+`LookupAccountSidW`, `LookupAccountNameW`, `CreateProcessWithLogonW` and SID functions. **Not `NetUserEnum`**: the list is
+probably built from the groups' members, which come as SIDs and are named with `LookupAccountSidW`.
+
+What Wine 11 does with them today (`.local/wine-upstream/dlls/netapi32/netapi32.c`, `dlls/advapi32/security.c`):
+
+| Function | Wine now |
+|---|---|
+| `NetUserAdd`, `NetUserDel` | a list in memory, gone when the process ends |
+| `NetUserEnum`, `NetUserGetInfo` | the user who runs Wine only |
+| `NetUserSetInfo`, `NetValidateName` | not there (a spec stub; not in the spec at all) |
+| `NetLocalGroupEnum`, `…GetMembers`, `…AddMembers`, `…DelMembers`, `NetUserGetLocalGroups` | stubs or semi-stubs that return success and nothing |
+| `LookupAccountSidW` | well-known SIDs, and `S-1-5-21-0-0-0-1000` as the user who runs Wine; any other RID fails |
+| `LookupAccountNameW` | well-known names and the user who runs Wine |
+
+#### Step 1: trace what netplwiz calls (bench, nothing built)
+
+Skill `bench`. Start a session with traces: `tools/bench/bench.sh start NAME '+netapi32,+advapi,+loaddll'` (DEBUG goes to
+session.json's `debug`). Then in `bench.sh sh NAME`: `python3 session/wine.py 'C:\windows\system32\control.exe' userpasswords2`.
+Take a screenshot. In the dialog, try Add… (a name, a password), Properties → Group Membership, Reset Password, Remove.
+Close it; `bench.sh logs NAME` and keep the lines of `netapi32` and `LookupAccount` in a scratch file.
+
+Write down, into a new "Phase 4: findings" section here: which functions are called, **at which levels** (the `level`
+argument), with which names or group names, and in what order for each button. In particular: does the list come from
+`NetLocalGroupGetMembers` (level 1, 2 or 3?), and is `LookupAccountSidW` called on its SIDs? Does Add call `NetUserAdd`
+(level 1 or 2?) and then `NetLocalGroupAddMembers` (which group names, level 0 or 3)? What does "Standard user" add to?
+Does anything end in an "unimplemented function" message (`NetValidateName` is the likely one)?
+
+The steps below assume levels 0, 1, 2, 3, 10, 20 and 23 of users and 0, 1, 2, 3 of members. If the trace shows another,
+add it in steps 4 and 5. If it shows netplwiz calling something not in the table above, **stop and report**.
+
+#### Step 2: the root helper and its set-up
+
+New files, modelled on [session/samba_setup.py](../session/samba_setup.py) and its test
+[tests/samba_setup.py](../tests/samba_setup.py):
+
+- **`session/account_root.py`**, the root helper. It is installed (copied) to `/usr/local/libexec/win4wine-account`,
+  `root:root`, mode 0755, and runs only from there: **pkexec must never run a file the user can write**, or any program
+  of theirs becomes root. At start it refuses to run unless `os.geteuid() == 0`, `__file__` is that path, and
+  `PKEXEC_UID` is set. Usage, one operation per run, the password (when there is one) as the only line of stdin:
+
+  ```
+  win4wine-account add NAME FULLNAME          password on stdin
+  win4wine-account delete NAME
+  win4wine-account password NAME              password on stdin
+  win4wine-account fullname NAME FULLNAME
+  win4wine-account group add|remove sudo|users NAME
+  ```
+
+  It prints `ok`, or `error`, a Windows error code and a message on three lines (as smb_share.py's results), and exits 0
+  either way. What each does, with its checks (decisions 5 to 11), every command with a list of arguments, never a shell:
+
+  | Operation | Refused when | Runs |
+  |---|---|---|
+  | all | NAME not `[a-z_][a-z0-9_-]{0,31}` → 2202 `NERR_BadUsername`; FULLNAME longer than 256 or holds `:`, `,`, `\n` or `\r` → 87; the caller (`PKEXEC_UID`) not in `sudo` → 5 | |
+  | `add` | NAME exists in passwd → 2224 `NERR_UserExists`; empty password → 2245 `NERR_PasswordTooShort` | `useradd -m -s /bin/bash -G users -c FULLNAME NAME`; `chpasswd` (stdin `NAME:password`); `smbpasswd -a -s NAME` (stdin the password twice, each on a line). If a later command fails, `userdel -r NAME` again, so nothing is left half made |
+  | `delete` | not an account (decision 5) → 2221 `NERR_UserNotFound`; NAME is the caller → 5; NAME is the last member of `sudo` → 2452 `NERR_LastAdmin` | `smbpasswd -x NAME` (its failure for "no such Samba user" is ignored); `userdel NAME` (home kept). `userdel`'s "currently used by process" → 170 `ERROR_BUSY` |
+  | `password` | not an account → 2221; empty → 2245 | `chpasswd`, then `smbpasswd -a -s NAME` (adds or changes) |
+  | `fullname` | not an account → 2221 | `usermod -c FULLNAME NAME` |
+  | `group add` | not an account → 2221; already in it → 1378 `ERROR_MEMBER_IN_ALIAS` | `gpasswd -a NAME GROUP` |
+  | `group remove` | not an account → 2221; not in it → 1377 `ERROR_MEMBER_NOT_IN_ALIAS`; the last of `sudo` → 2452 | `gpasswd -d NAME GROUP` |
+
+  Commands run with `LC_ALL=C.UTF-8` and a 30 s timeout. Passwords never go on a command line or into a log or an error
+  message. Read passwd and group with Python's `pwd` and `grp`. Put the checks in functions that take a "runner" and the
+  passwd/group data as arguments, so the test can call them without root (as `smb_share.Samba` takes `run`).
+
+- **`session/account_setup.py`**, run as root by setup.sh, with `--user USER`, `--check` and `--undo` exactly as
+  samba_setup.py (and its `--root` for tests). It writes:
+  - `/usr/local/libexec/win4wine-account`: a copy of `session/account_root.py`, mode 0755. `--check` compares the
+    contents, so a changed helper is installed again.
+  - `/usr/share/polkit-1/actions/org.lunaticos.account.policy`:
+
+    ```xml
+    <?xml version="1.0" encoding="UTF-8"?>
+    <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+     "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+    <policyconfig>
+      <action id="org.lunaticos.account">
+        <description>Change user accounts from XP's User Accounts</description>
+        <message>Authentication is required to change user accounts</message>
+        <defaults>
+          <allow_any>no</allow_any>
+          <allow_inactive>no</allow_inactive>
+          <allow_active>auth_admin</allow_active>
+        </defaults>
+        <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/win4wine-account</annotate>
+      </action>
+    </policyconfig>
+    ```
+  - `/etc/polkit-1/rules.d/50-lunaticos-accounts.rules`, after samba_setup.py's `polkit_rule()`:
+    `action.id == "org.lunaticos.account" && subject.user == "USER" && subject.local && subject.active &&
+    subject.isInGroup("sudo")` → `polkit.Result.YES`.
+
+  `--undo` removes all three.
+- **`tests/account_root.py`** and **`tests/account_setup.py`**: unit tests in the style of `tests/smb_share.py` and
+  `tests/samba_setup.py` (look at how those are run in [docs/development.md](../docs/development.md#tests) and add rows to
+  its table). Cover every refusal of the table above, the undo of a half-made `add`, that no password appears in any
+  argument list the fake runner saw, and that `--check` sees a changed helper.
+- **`scripts/setup.sh`**: add `pkexec` to the package list next to `polkitd` (Debian 13 ships pkexec separately), and after
+  the samba_setup.py lines the same two lines for `account_setup.py`. Mention it in [INSTALL.md](../INSTALL.md) where
+  samba_setup.py is.
+- **The bench** has no polkit. Add **`tools/bench/pkexec-mock.py`**, modelled on `tools/bench/systemctl-mock.py`: `serve`
+  (run as root) listens on `/run/pkexec-mock.sock`; the client, installed as `/usr/local/bin/pkexec`, sends its argv and
+  stdin and prints the answer. The server runs **only** `/usr/local/libexec/win4wine-account`, with `PKEXEC_UID` set to
+  the client's uid from `SO_PEERCRED`. In `tools/bench/bench.sh`, next to `samba()`, start it, add `tester` to `sudo` and
+  `users`, and run `account_setup.py --user tester`. Note it in the `bench` skill under "Network shares".
+
+Check: the unit tests pass; in `bench.sh sh NAME`, `printf 'pw1\n' | pkexec /usr/local/libexec/win4wine-account add anna
+"Anna"` prints `ok` and `getent passwd anna` shows her; `delete anna` removes her.
+
+**Commit** (`accounts: a root helper that makes Linux and Samba accounts, allowed by polkit`).
+
+#### Step 3: the user-side helper
+
+**`session/account.py`**, modelled on [session/smb_share.py](../session/smb_share.py) (same `smb_connect.serve()`, same
+request file of `key=value` lines and result file). Requests from the DLL:
+
+```
+op=add       name=, fullname=, password=
+op=delete    name=
+op=password  name=, password=
+op=fullname  name=, fullname=
+op=group     action=add|remove, group=sudo|users, name=
+```
+
+It checks the name and full name as the root helper does (to answer early with the same codes), runs
+`pkexec --disable-internal-agent /usr/local/libexec/win4wine-account …` with the password on stdin, and passes on its
+`ok` or `error` lines. pkexec's own failures: exit 126 (not allowed) → 5 `ERROR_ACCESS_DENIED` with the message "polkit
+refused (session/account_setup.py)"; exit 127 or no pkexec → 50 `ERROR_NOT_SUPPORTED`. Test it as `tests/smb_share.py`
+tests smb_share.py (**`tests/account.py`**, a fake runner).
+
+Install it beside the DLL: in [bridge-wm/build.sh](../bridge-wm/build.sh), an `install -m 644` line as for smb_share.py;
+in [prefix/extras.py](../prefix/extras.py), add `'lunaticaccounts.dll'` and `'account.py'` to `HELPERS`.
+
+#### Step 4: the account provider DLL
+
+**`xp-explorer/helpers/lunaticaccounts.c`** and **`.def`**, modelled on
+[lunaticshare.c](../xp-explorer/helpers/lunaticshare.c): the same includes, `linuxhelper.h` for `run_helper()` and
+`add_line()`, buffers from `NetApiBufferAllocate` (one block per answer, strings after the structures, as its `give()`
+and `fill()`), and Win32 only. Built in `bridge-wm/build.sh` like lunaticshare.dll (`-lnetapi32 -ladvapi32`).
+
+Reading (no helper, no root): parse `Z:\etc\passwd` and `Z:\etc\group` on every call (they are small) into a list of
+accounts (decision 5): name, uid, full name (GECOS up to the first `,`), member of `sudo`, member of `users` (by the
+group's member list, or the user's primary gid). SID of an account: decision 6. Group table:
+
+| Local group | SID | Linux | Comment (XP's) |
+|---|---|---|---|
+| Administrators | `S-1-5-32-544` | `sudo` | Administrators have complete and unrestricted access to the computer/domain |
+| Power Users | `S-1-5-32-547` | `users` | Power Users possess most administrative powers with some restrictions. Thus, Power Users can run legacy applications in addition to certified applications |
+| Users | `S-1-5-32-545` | `users` | Users are prevented from making accidental or intentional system-wide changes. Thus, Users can run certified applications, but not most legacy applications |
+| Guests | `S-1-5-32-546` | none | Guests have the same access as members of the Users group by default, except for the Guest account which is further restricted |
+| Backup Operators | `S-1-5-32-551` | none | Backup Operators can override security restrictions for the sole purpose of backing up or restoring files |
+
+Exports (stdcall, `@N` in the .def as lunaticshare.def has them), each the netapi32 function of the same name without
+`servername`:
+
+| Export | Answers |
+|---|---|
+| `AccountProviderUserEnum(level, filter, buf, prefmax, read, total, resume)` | levels 0, 1, 10, 20 |
+| `AccountProviderUserGetInfo(name, level, buf)` | levels 0, 1, 2, 3, 10, 20, 23 (23 has the SID); `usri*_priv` is `USER_PRIV_ADMIN` for `sudo` members, else `USER_PRIV_USER`; flags `UF_SCRIPT \| UF_NORMAL_ACCOUNT \| UF_DONT_EXPIRE_PASSWD`; password fields NULL |
+| `AccountProviderUserAdd(level, buf, parm_err)` | levels 1 to 4: name, password, full name (level 2+, else empty); `op=add` |
+| `AccountProviderUserDel(name)` | `op=delete` |
+| `AccountProviderUserSetInfo(name, level, buf, parm_err)` | 1003 (password) → `op=password`; 1011 (full name) → `op=fullname`; 0 (rename) → `ERROR_NOT_SUPPORTED`; 1, 2, 3, 4: compare with the account and do the password and full name parts, refuse a changed name; other levels → `ERROR_INVALID_LEVEL` |
+| `AccountProviderUserGetLocalGroups(name, level, flags, buf, prefmax, read, total)` | level 0 |
+| `AccountProviderLocalGroupEnum(level, buf, prefmax, read, total, resume)` | levels 0, 1 |
+| `AccountProviderLocalGroupGetInfo(name, level, buf)` | levels 0, 1 |
+| `AccountProviderLocalGroupGetMembers(name, level, buf, prefmax, read, total, resume)` | levels 0 (SID), 1 (SID, use, name), 2 and 3 (`COMPUTER\name`, the computer's name from `GetComputerNameW`) |
+| `AccountProviderLocalGroupAddMembers(name, level, buf, count)` / `…DelMembers` | levels 0 (SID) and 3 (name, with or without `COMPUTER\`); each member → `op=group`; a group without a Linux group → 5; Power Users and Users both mean `users`; adding to Users or Power Users what is in `users` already succeeds (netplwiz may add to both) |
+| `AccountProviderLookupSid(sid, name, name_chars, domain, domain_chars, use)` | for step 6: an account's SID → its name, the computer's name, `SidTypeUser`; returns `FALSE` with `ERROR_NONE_MAPPED` for others |
+| `AccountProviderLookupName(name, sid, sid_bytes, domain, domain_chars, use)` | the other way; accepts `name` and `COMPUTER\name` |
+
+Names are compared with `_wcsicmp`. An unknown user → `NERR_UserNotFound`, an unknown group → `NERR_GroupNotFound` (2220).
+`prefmax` and `resume` may be ignored (return everything at once, `*resume = 0`) as lunaticshare's enum does. After a
+change, nothing is cached, so the next read sees it.
+
+Registered in `prefix/extras.py`'s `sharing_registry()` (or a new `accounts_registry()` called beside it): value
+`AccountProvider` = `C:\xp\bin\lunaticaccounts.dll` under `HKLM\Software\win4wine`. Bump `VERSION` to `'22'`.
+
+Check: it builds (`bridge-wm/build.sh`) with no warnings. It does nothing until step 5's patch calls it.
+
+**Commit** (`accounts: a provider of local accounts for netapi32, from Linux's users`), together with step 3.
+
+#### Step 5: Wine 0179, netapi32's local accounts
+
+Skill `wine-patch`, then `wine/patch-edit.py new 0179-netapi32-local-accounts.patch --after 0178`. Model:
+[0176](../wine/patches/0176-netapi32-local-shares.patch); read it whole. In `dlls/netapi32/netapi32.c`:
+
+- A `get_account_provider_proc(name)`, the twin of 0176's `get_share_provider_proc` but with the value
+  `AccountProvider` and its own static module (or turn 0176's into `get_provider_proc(value, name)`: that change then goes
+  into 0176 with `patch-edit.py fold 0176`, and 0179 uses it).
+- In each of `NetUserEnum`, `NetUserGetInfo`, `NetUserAdd`, `NetUserDel`, `NetUserGetLocalGroups`, `NetLocalGroupEnum`,
+  `NetLocalGroupGetInfo`, `NetLocalGroupGetMembers`, `NetLocalGroupAddMembers`, `NetLocalGroupDelMembers`: at the top,
+  if the server is the local computer (`NETAPI_IsLocalComputer`) and the provider has the export, `TRACE` and return what
+  it returns. Otherwise the old code runs, unchanged.
+- `NetUserSetInfo`: a new function (`@ stdcall NetUserSetInfo(wstr wstr long ptr ptr)` in the spec instead of the stub),
+  the provider's for the local computer, else `FIXME` and `ERROR_NOT_SUPPORTED`.
+- `NetValidateName`, only if step 1 showed it called: `@ stdcall NetValidateName(wstr wstr wstr wstr long)`, and for
+  `NetSetupMachine` (1) and `NetSetupWorkgroup` (2) check a NetBIOS name (1 to 15 characters, none of
+  `\/:*?"<>|`) → `NERR_Success` or `ERROR_INVALID_NAME`; other types `NERR_Success` with a `FIXME`.
+
+Header: Purpose (XP's User Accounts lists and changes the computer's accounts), XP behavior (step 1's findings), Wine
+before (the table above), Change, Evidence (`tests/accounts.c`), Scope (opt-in `WIN4WINE_EXTERNAL_SHELL`, only with a
+provider). Its row in [docs/patches.md](../docs/patches.md) after 0178's, with "It belongs with 0001–0011 and has not
+been renumbered yet" as 0176's has, and the count at the top.
+
+**`tests/accounts.c`**, a probe in the style of [tests/netshare.c](../tests/netshare.c) (and added to `tests/build.sh` as
+it is). It **creates real accounts**, so it refuses to run unless `WIN4WINE_ACCOUNT_TEST=1` is set, and it is only run in
+the bench. Checks: `NetUserEnum` lists the session's user; `NetUserAdd` level 1 of `lunatictest` succeeds and a second
+time gives `NERR_UserExists`; `NetUserGetInfo` level 23 gives its SID, and `LookupAccountSidW` on it gives `lunatictest`
+(after step 6); `NetLocalGroupAddMembers` to Administrators (level 3) makes `NetUserGetLocalGroups` list it, and Del takes
+it back; `NetUserSetInfo` 1003 succeeds; `NetUserAdd` of `Bad Name` gives `NERR_BadUsername`; deleting the session's user
+gives `ERROR_ACCESS_DENIED`; `NetUserDel` removes `lunatictest` and a second time gives `NERR_UserNotFound`. Add a row to
+docs/development.md's table of tests.
+
+Check: `wine/container-build.sh`, then in the bench `WIN4WINE_ACCOUNT_TEST=1 python3 session/wine.py
+'Z:\tmp\probes\accounts-test.exe'`: all PASS except the `LookupAccountSidW` line, which step 6 fixes. Then
+`tests/netshare.c` still passes (0176 must not have changed).
+
+**Commit** (`Wine 0179: XP's User Accounts dialog lists and changes the computer's accounts`).
+
+#### Step 6: Wine 0180, the accounts' names (approved 2026-11-29; built if step 1 or 5 needs it)
+
+If netplwiz shows SIDs or empty names instead of accounts, or the probe's `LookupAccountSidW` line fails:
+`patch-edit.py new 0180-advapi32-local-account-names.patch --after 0179`. In `dlls/advapi32/security.c`, in
+`LookupAccountSidW` where the RID is not one it knows (the `default: dm = NULL;` of the `switch` on `SubAuthority[4]`), and
+in `LookupAccountNameW` before its final `ERROR_NONE_MAPPED`, ask the provider's `AccountProviderLookupSid` /
+`AccountProviderLookupName` (the DLL that `AccountProvider` names, loaded as in 0176, opt-in). advapi32 must not load the
+DLL for the well-known SIDs and RID 1000, which are asked for constantly: only on the paths that fail today.
+
+Header and docs/patches.md row as in step 5. Check: the probe passes whole.
+
+**Commit** (`Wine 0180: accounts other than the session's user have names`).
+
+#### Step 7: the dialog, by hand on the bench
+
+`bench.sh stop`, `sync`, `prefix`, `start`. `control userpasswords2`, and try, with a screenshot of each:
+
+1. The list shows `tester` in Administrators, and nothing else.
+2. Add… → `anna`, full name "Anna", a password, "Standard user": the list shows her in Power Users; `getent passwd anna`
+   and `pdbedit -L` show her; she is not in `sudo`.
+3. Properties → Group Membership → Administrator: she is in `sudo` (`id anna`); back to Standard: she is not.
+4. Reset Password: `su anna -c true` with the new password works (in `bench.sh sh`, as root: `docker exec NAME su …`), and
+   `smbclient -U anna //NAME/SHARE` with it from the laptop, if one is shared.
+5. Remove `anna`: gone from `getent`, home `/home/anna` still there.
+6. Remove `tester` (the session's user) is refused with an XP error message, and so is taking `tester` out of
+   Administrators while it is the only one.
+
+Anything that does not work: back to step 1's trace for that button. Fix it in the step it belongs to (`patch-edit.py
+fold` for a patch), not with a new layer.
+
+#### Step 8: docs, pictures, status
+
+- [docs/architecture.md](../docs/architecture.md): a section "Accounts (xp-explorer/helpers/lunaticaccounts.c,
+  session/account.py)" after the sharing one, in its style: what calls what, the SIDs, the groups, the root helper and why
+  it is safe (root-owned copy, checked arguments, polkit), and "Limits" (decisions 5 to 11 as limits: no rename, no empty
+  password, Guests empty, Power Users = Users).
+- Skill `screenshots`: a section "User accounts" in [docs/showcase.md](../docs/showcase.md) with the list and the Add
+  wizard, linked from here.
+- This plan: a "Phase 4: as built" section like phase 3's (how it works, differences from the design, what was tested,
+  known limits); the status at the top.
+- [IDEAS.md](../IDEAS.md) "Account Management": add a line that it is done as far as `userpasswords2` goes (with
+  `tools/stage-edit.py`, the user has notes there).
+
+**Commit** (`accounts: XP's User Accounts dialog changes Linux and Samba accounts`).
+
+#### Step 9: on the EeePC (with the user)
+
+Ask first: it needs a Wine install (`container-build.sh --deploy`, with the user logged off), `bridge-wm/build.sh`,
+`setup.sh` (installs `pkexec`, writes the polkit files and the helper as root, asks for sudo's password: **the user runs
+it**, or gives leave), and a relogin. Then step 7's checks there, with real logons: log `anna` on at the greeter, and open
+an EeePC share as `anna` from another computer. LOG.md entry (packages, polkit files, the helper, the test account and
+its removal) and "Current state" rows. Remove the test account afterwards, with XP's dialog. **Commit** (`tools/eeepc:
+user accounts installed`).
+
+### C. XP's HTML User Accounts panel (later, research first)
+
+XP Pro's Control Panel opens `nusrmgr.cpl`, an HTML application with `shgina.dll`'s scripting classes, on top of the same
+netapi32 functions. Not for unattended work: it needs IE6's engine native outside `iexplore.exe`, and **`shgina.dll`'s
+`Shell.LocalMachine` class is now `lunaticshare.dll`'s** (phase 3), so making shgina native would take that class from the
+Sharing tab, or ours would hide shgina's. First steps, each reported before going on:
+
+1. Extract `nusrmgr.cpl` and `shgina.dll` into a new `accounts` group of the assets (as `ntshrui.dll` went into
+   `network`), and list their imports and the classes shgina registers (XP's `HIVECLS.INF`).
+2. On the bench, run it with `rundll32 shell32.dll,Control_RunDLL nusrmgr.cpl` with `mshtml` native for `rundll32.exe`
+   only, and trace what fails first.
+3. Propose, in this plan, how both classes can live together (shgina native and ours only for the Sharing tab's
+   `isGuestEnabled`, or ours forwarding to shgina), and ask the user before building it.
 
 ## Open
 
