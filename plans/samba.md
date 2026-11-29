@@ -4,7 +4,7 @@ Status (2026-11-29): [phases](#phases) 0 to 4 are built, and [installed on the E
 0182, prefix VERSION 22). Tried in a session there: a network drive and its reconnect after a reboot, browsing computers
 and shares, sharing a folder and opening it from another computer, and XP's User Accounts (add, full name, account type,
 Reset Password, Remove). Open: timing a folder of 500 pictures (`netdrive-test.exe time`), pictures from the EeePC for
-network drives, browsing and sharing, and the Add wizard's, and [the rest](#open). XP's Map Network Drive and Disconnect
+network drives, browsing and sharing, and [the rest](#open). XP's Map Network Drive and Disconnect
 are [phase 1](#phase-1-as-built), browsing [phase 2](#phase-2-as-built), the Sharing tab [phase 3](#phase-3-as-built), User
 Accounts [phase 4](#phase-4-as-built). What is left is written out [step by step](#what-is-left-step-by-step). The
 decisions are [taken](#decisions). The Linux packages are installed on the EeePC and by `scripts/setup.sh`. Pictures:
@@ -332,6 +332,8 @@ on `:5`). Raising `fs.inotify.max_user_instances` needs root on the development 
 
 <img src="../docs/images/showcase/accounts-list.png" alt="XP's User Accounts dialog on the EeePC listing anna and cr" width="404" />
 
+<img src="../docs/images/showcase/accounts-add.png" alt="XP's Add New User wizard on the EeePC" width="468" />
+
 ## Decisions
 
 Taken 2026-11-28:
@@ -449,7 +451,7 @@ rules apply).
 ### B. Phase 4: accounts, step by step
 
 **Status (2026-11-29)**: steps 1 to 6 are done (as the [phase 4 sections](#phase-4-findings) say: 0180 was added, 0181 is step 6);
-step 7 is done (items 1 to 5 on the bench); step 8 is done but for the Add wizard's picture and IDEAS.md's line; step 9 is done.
+step 7 is done (items 1 to 5 on the bench); step 8 is done but for IDEAS.md's line; step 9 is done.
 
 Goal of this part: `control userpasswords2` (XP's User Accounts dialog, `netplwiz.dll`) lists the EeePC's accounts with
 their groups, and its Add, Remove, Properties (group) and Reset Password buttons work, making real Linux and Samba

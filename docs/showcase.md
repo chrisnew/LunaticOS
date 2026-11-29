@@ -17,6 +17,10 @@ screen leaves it out ([plans/samba.md](../plans/samba.md)).
 
 <img src="images/showcase/accounts-list.png" alt="XP's User Accounts dialog listing anna in Users and cr in Administrators, with Add, Remove, Properties and Reset Password" width="404" />
 
+**Add...** is XP's wizard: a name, a password and the level of access.
+
+<img src="images/showcase/accounts-add.png" alt="XP's Add New User wizard with the user name jdoe and the full name John Doe" width="468" />
+
 *EeePC, 2026-11-29 (repo 8da5f42).*
 
 ## Sharing folders
