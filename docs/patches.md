@@ -355,3 +355,22 @@ ones (e.g. 0070–0072 build on 0069's frame drawing). New patches also go where
   sizes (0034). Floating point results on the Unix side must round the same in 32-bit and 64-bit (0033).
 - After adding new files, or after reordering, build from configure in a fresh source and build directory to check. A reused build directory
   hides missing Makefile entries and stale objects.
+
+## Worth sending to Wine upstream?
+
+Not sent anywhere ([CLAUDE.md](../CLAUDE.md): nothing goes upstream). This is the sorting for later, judged from each patch's
+row above, not from its diff: before sending one, read the diff and its evidence again.
+
+- **Good candidates:** a fix to a documented Win32 behaviour, with no LunaticOS mechanism in it (no provider DLL, registry
+  value, UDisks or XP shell name): 0011, 0018, 0155, 0167, 0178, 0008, 0009, 0010, 0161, 0165, 0166.
+- **Maybe, after a check:** a general fix that depends on something of ours or on an undocumented detail: 0002, 0004, 0006 (small
+  uxtheme fixes, if they hold for the Windows theme too), 0017 (PlaySound's environment variables: not documented), 0156 (a cache,
+  so its invalidation must be exact), 0160 (Windows 10 API, to be checked against upstream's own), 0162 (UDisks2's signals, Linux only),
+  0163, 0168, 0174 (mountmgr and drive letters: their Linux side is UDisks2), 0173 (`SysCredential`: undocumented control name).
+- **Not for upstream:** what exists for XP's shell or for LunaticOS's own mechanisms: 0012, 0013, 0014 (XP's explorer and its
+  waits), 0015 and 0016 (XP's Display Properties), 0144 (allows every program: a workaround), 0145 (XP's ordinals), 0157 (a batching
+  hack for the Atom), 0177 (greys the sharing tab's firewall answer), 0164 and 0169 and 0170 (LunaticOS's UDisks path), 0171, 0175
+  (the network provider is ours), and everything with the opt-in.
+- **The new ones of 0179 to 0181:** not as they are. 0179 and 0181 call LunaticOS's provider DLL, found through a registry value,
+  which upstream would not take. 0180 implements two undocumented functions with a XOR that is not XP's method; upstream would want
+  the real algorithm or nothing.
