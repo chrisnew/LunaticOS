@@ -29,7 +29,7 @@ machine (a new Wine install, a relogin).
 
 ## Current state
 
-The machine against a fresh Debian 13 (trixie) install. Last checked on the machine: 2026-11-28.
+The machine against a fresh Debian 13 (trixie) install. Last checked on the machine: 2026-11-29.
 
 | Area | Setting | Why | Since |
 |---|---|---|---|
@@ -40,11 +40,11 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | X config | `/etc/X11/xorg.conf.d/20-intel.conf`: `Driver "intel"`, `Option "DRI" "3"` | The patched driver gives gen3 DRI3 only when asked | 2026-11-26 |
 | X config | `/etc/X11/xorg.conf.d/10-nodpms.conf`: blanking, standby, suspend and off times 0; `DPMS` false on LVDS1 | The screen never blanks (see "Not yet explained") | ? |
 | X config | `/etc/X11/xorg.conf.d/50-touchpad.conf`: `NaturalScrolling` true, `Tapping` on for the touchpad | Natural scrolling, and tap to click (a double tap is a double click) | 2026-11-27 |
-| Wine | `.local/wine-install` built with ntsync (repo 0a46acc), patches up to Wine 0178 (repo c2ecb8a) | Wine uses `/dev/ntsync` for its synchronization instead of asking the wineserver; 0157 batches immediate mode GL calls; 0158 and 0159 are for the screen savers and the lock screen; 0160 gives the Linux columns each file's mode and owner; 0161 keeps copy and paste working after a folder window is closed; 0162 to 0164 are for mounted disc images; 0165 keeps Explorer from freezing when its windows redraw at once; 0166 keeps the desktop taking clicks after a program ends while it holds the mouse; 0120 keeps the access lists of files in the XP session too, so the Recycle Bin works; 0167 stores whole what XP's picture viewer registers, so image files have their icons; 0168 to 0170 are for USB sticks and memory cards, LUKS-encrypted ones included; 0171 to 0174 are for network drives; 0175 is for browsing computers and shares, 0176 to 0178 for XP's Sharing tab | 2026-11-28 |
+| Wine | `.local/wine-install` built with ntsync (repo 0a46acc), patches up to Wine 0181 (repo 4161ec3, deployed 2026-11-29) | Wine uses `/dev/ntsync` for its synchronization instead of asking the wineserver; 0157 batches immediate mode GL calls; 0158 and 0159 are for the screen savers and the lock screen; 0160 gives the Linux columns each file's mode and owner; 0161 keeps copy and paste working after a folder window is closed; 0162 to 0164 are for mounted disc images; 0165 keeps Explorer from freezing when its windows redraw at once; 0166 keeps the desktop taking clicks after a program ends while it holds the mouse; 0120 keeps the access lists of files in the XP session too, so the Recycle Bin works; 0167 stores whole what XP's picture viewer registers, so image files have their icons; 0168 to 0170 are for USB sticks and memory cards, LUKS-encrypted ones included; 0171 to 0174 are for network drives; 0175 is for browsing computers and shares, 0176 to 0178 for XP's Sharing tab | 2026-11-28 |
 | Display manager | LightDM, `/etc/lightdm/lightdm.conf.d/95-xp-greeter.conf`: `greeter-session=xp-greeter`, `user-session=xp-shell`; the greeter's code and XP files in `/usr/local/share/win4wine/greeter` | The XP logon screen and the win4wine session (win4wine's install) | 2026-11-23, reinstalled 2026-11-27 |
 | PAM | `/etc/pam.d/win4wine-lock` (`@include common-auth`, `@include common-account`), installed by `greeter/install.sh` | The session's lock screen checks the password with it | 2026-11-27 |
 | Session config | `~/.config/win4wine/session.json`: wine, prefix, `en_US.UTF-8`. `session.json.before-trace` is the copy kept while a `+server` trace was on | | 2026-11-23 |
-| Prefix | `prefix/extras.py` VERSION 21. Since VERSION 21: XP's Sharing tab (`ntshrui.dll` from `.local/assets/network`, `C:\xp\bin\lunaticshare.dll`; `LanmanServer` set to start, `ForceGuest`, a new share's default access). Since VERSION 20: XP's `shell32` for the writer of My Network Places' shortcuts. Since VERSION 17 (XP's icons for file types, from the ISO's HIVECLS.INF in `.local/assets/inf`). Since VERSION 16: the security zones' values for the URL actions 1806 to 1808, without which My Documents on the desktop does not open. Since VERSION 15: the icon of `.iso` files. Since VERSION 14: "Mount" on `.iso` files. Since VERSION 13: IE's `NoUpdateCheck`. Since VERSION 12: "Open in Linux Terminal" (`C:\xp\bin\linux-launch.exe` and the context menu handler in `linuxcols.dll`). Since VERSION 9: XP's `actxprxy.dll`, native in XP Explorer only. Since VERSION 8: the Linux columns (`C:\xp\bin\linuxcols.dll`, registered as a column handler, and the `Details` property list on `HKCR\*` and `HKCR\Directory`). Since VERSION 7: XP's screen savers in `drive_c/windows/syswow64`, and the `IniFileMapping` entry for `SCRNSAVE.EXE`. In Display Properties (the user's choice, changes freely): 3D Flying Objects, 5 minutes, password protect | [Screen savers and the lock screen](../../plans/screensaver-and-lock.md) | 2026-11-27 |
+| Prefix | `prefix/extras.py` VERSION 22 (since 2026-11-29: `HKLM\Software\win4wine\AccountProvider` = `C:\xp\bin\lunaticaccounts.dll`, `account.py` in `C:\xp\bin`). VERSION 21: Since VERSION 21: XP's Sharing tab (`ntshrui.dll` from `.local/assets/network`, `C:\xp\bin\lunaticshare.dll`; `LanmanServer` set to start, `ForceGuest`, a new share's default access). Since VERSION 20: XP's `shell32` for the writer of My Network Places' shortcuts. Since VERSION 17 (XP's icons for file types, from the ISO's HIVECLS.INF in `.local/assets/inf`). Since VERSION 16: the security zones' values for the URL actions 1806 to 1808, without which My Documents on the desktop does not open. Since VERSION 15: the icon of `.iso` files. Since VERSION 14: "Mount" on `.iso` files. Since VERSION 13: IE's `NoUpdateCheck`. Since VERSION 12: "Open in Linux Terminal" (`C:\xp\bin\linux-launch.exe` and the context menu handler in `linuxcols.dll`). Since VERSION 9: XP's `actxprxy.dll`, native in XP Explorer only. Since VERSION 8: the Linux columns (`C:\xp\bin\linuxcols.dll`, registered as a column handler, and the `Details` property list on `HKCR\*` and `HKCR\Directory`). Since VERSION 7: XP's screen savers in `drive_c/windows/syswow64`, and the `IniFileMapping` entry for `SCRNSAVE.EXE`. In Display Properties (the user's choice, changes freely): 3D Flying Objects, 5 minutes, password protect | [Screen savers and the lock screen](../../plans/screensaver-and-lock.md) | 2026-11-27 |
 | Prefix | Office's `MDM` and `MOSEARCH` services `Start=3` (manual) instead of automatic | MOSEARCH failed at every login (missing `TQUERY.DLL`); neither is needed by the session | 2026-11-26 |
 | Boot | `GRUB_CMDLINE_LINUX_DEFAULT="zswap.enabled=1 zswap.compressor=zstd"` | Compressed swap cache, for 2 GB of RAM. **zstd is not actually used**, see "Open" | ? |
 | Disk | `/` mounted `noatime,nodiratime`; 9.5 GB swap partition `/dev/sda2` | ? (the disk is a spinning HDD, Toshiba MK2552GSX) | ? |
@@ -58,6 +58,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Network drives and shares | `gvfs gvfs-backends gvfs-fuse smbclient samba`; `cr` in group `sambashare`; `smbd` and `nmbd` **disabled** | Mounting SMB (later sftp) shares without root for network drives, Samba usershares for XP's Sharing tab ([plans/samba.md](../../plans/samba.md)); Samba runs only while something is shared | 2026-11-28 |
 | Samba config | `/etc/samba/smb.conf` as `session/samba_setup.py` leaves it: `[homes]`, `[printers]` and `[print$]` commented out (lines marked `#lunaticos#`), and a marked block in `[global]` with `guest account = cr`, `load printers = no`, `disable spoolss = yes`. The original is `smb.conf.lunaticos-orig` | Only folders shared from XP are reachable; guests act as `cr`, as the home folder is closed to "nobody" | 2026-11-28 |
 | polkit | `/etc/polkit-1/rules.d/50-lunaticos-samba.rules`: `cr`, in the active local session, may start and stop `smbd` and `nmbd` | The XP session runs Samba only while something is shared | 2026-11-28 |
+| Accounts | `pkexec` (Debian's polkit front end); `/usr/local/libexec/win4wine-account` (root, 0755, a copy of `session/account_root.py`); `/usr/share/polkit-1/actions/org.lunaticos.account.policy`; `/etc/polkit-1/rules.d/50-lunaticos-accounts.rules`: `cr`, in the active local session and in `sudo`, may run the helper | XP's User Accounts changes Linux and Samba accounts (plan phase 4, [plans/samba.md](../../plans/samba.md)). Installed by `scripts/setup.sh` (`pkexec`) and `session/account_setup.py` | 2026-11-29 |
 | Show-off | `screenfetch` | Shows people what's running on the machine | 2026-11-27 |
 
 ## Open
@@ -83,6 +84,31 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-11-29: XP's User Accounts installed (pkexec, the account helper, polkit; Wine 0179 to 0181)
+
+- **What:**
+  - `sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends pkexec` (`pkexec 126-2`; also in
+    `scripts/setup.sh`'s package list, so a fresh install gets it).
+  - Checkout at `ab967a8` (`git fetch fork && git checkout -B master fork/master`), then `bridge-wm/build.sh`: the bridge has
+    `lunaticaccounts.dll` and `account.py`.
+  - The Wine install from `wine/container-build.sh --deploy 192.168.1.9` (patches up to 0181, repo 4161ec3). The one before is
+    kept as `.local/wine-install-old`.
+  - The prefix additions, as `setup.sh` runs them when `extras.py --check` fails: `extras.py`, `linux_apps.py` and `pins.py`
+    under `xvfb-run`, then `wineserver -k` and `-w`. Then `cp .local/bridge/account.py` into the prefix's `C:\xp\bin`
+    (the file was fixed afterwards, see the commit `accounts: pkexec's 127 ...`).
+  - `sudo python3 session/account_setup.py --user cr`: writes the three files of the "Accounts" row above.
+- **Why:** XP's User Accounts (`control userpasswords2`) has to list and change the EeePC's accounts; the Add wizard, Remove
+  and the group changes go through `account.py` and `pkexec`. Plan phase 4 in [plans/samba.md](../../plans/samba.md).
+- **Result:** On the bench (`tests/accounts.c`, 19 checks, and `tests/accounts-provider.c`) the reads and the changes pass.
+  On the EeePC, `pkexec` was tried over ssh, which is not the active local session, so polkit refused it (exit 127, its
+  message "Not authorized", and "This incident has been reported" in the journal). That is the rule working as designed. The
+  real test (log on, the wizard, Remove, the group) is still to be done in the XP session. Exit 127 from `pkexec` also means
+  "program not found" (checked: `pkexec /nonexistent` gives 127), which exposed a wrong mapping in `account.py`, fixed in
+  `ab967a8`.
+- **Undo:** `sudo python3 session/account_setup.py --undo` (the helper, the action and the rule). `sudo apt-get remove pkexec`
+  if it is not wanted (`setup.sh` installs it again). The old Wine: `mv .local/wine-install .local/wine-install-0181 &&
+  mv .local/wine-install-old .local/wine-install`, then a logout. The prefix's accounts entries stay harmless without the DLL.
 
 ### 2026-11-28: folders open by default again (Directory's open verb, by hand)
 
