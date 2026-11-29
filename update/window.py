@@ -1,115 +1,130 @@
 #!/usr/bin/env python3
-"""Lunatic Update's lightweight GTK window."""
+"""Connect the Win32 update window to the local Lunatic Update client."""
 
-import threading
-
-import gi
-gi.require_version('Gtk', '3.0')
-from gi.repository import GLib, Gtk
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
 
 import client
 
 
-class Window(Gtk.Window):
-    def __init__(self):
-        super().__init__(title='Lunatic Update')
-        self.set_default_size(500, 320)
-        self.set_border_width(16)
-        self.connect('destroy', Gtk.main_quit)
-        layout = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        self.add(layout)
-        banner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        banner.set_name('lunatic-banner')
-        heading = Gtk.Label(xalign=0)
-        heading.set_markup('<span size="x-large" weight="bold">Lunatic Update</span>')
-        banner.pack_start(heading, False, False, 0)
-        banner.pack_start(Gtk.Label(label='Desktop updates', xalign=0), False, False, 0)
-        layout.pack_start(banner, False, False, 0)
-        style = Gtk.CssProvider()
-        style.load_from_data(b'#lunatic-banner { background: #263e70; color: #ffffff; padding: 16px; }')
-        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-        self.details = Gtk.Label(xalign=0, yalign=0)
-        self.details.set_line_wrap(True)
-        self.details.set_selectable(True)
-        layout.pack_start(self.details, True, True, 0)
-        buttons = Gtk.Box(spacing=8)
-        layout.pack_start(buttons, False, False, 0)
-        self.actions = [
-            Gtk.Button(label='Check for updates'),
-            Gtk.Button(label='Prepare update'),
-            Gtk.Button(label='Previous version'),
-        ]
-        for button, action in zip(self.actions, (self.check, self.prepare, self.rollback), strict=True):
-            buttons.pack_start(button, False, False, 0)
-            button.connect('clicked', lambda _button, operation: self.work(operation), action)
-        self.found = None
-        self.refresh()
+def windows_path(path):
+    return 'Z:' + str(path).replace('/', '\\')
 
-    def refresh(self):
+
+class Window:
+    commands = ('check', 'prepare', 'rollback')
+
+    def __init__(self, directory):
+        self.directory = directory
+        self.german = client.session().get('locale', '').startswith('de')
+        self.release = None
+
+    def text(self, english, german):
+        return german if self.german else english
+
+    def view(self, message='', busy=False):
         state = client.read_json(client.DATA / 'state.json', {})
-        current = state.get('active', {}).get('commit', 'local installation')
-        lines = [f"Channel: {client.settings()['channel'].title()}", f"Running: {current[:12] if current != 'local installation' else current}"]
-        if self.found:
-            commit, title, size = self.found
-            lines += [f'Available: {commit[:12]}', title, size]
-        if state.get('pending'):
-            lines += ['An update is ready for the next login.']
-        if state.get('rollback'):
-            lines += ['The previous version will start at the next login.']
-        if history := state.get('history'):
-            lines += ['', 'Recent updates']
-            lines.extend(f"{entry['commit'][:12]}  {entry['result']}" for entry in history[:3])
-        self.details.set_text('\n'.join(lines))
-        self.actions[0].set_sensitive(True)
-        self.actions[1].set_sensitive(self.found is not None)
-        self.actions[2].set_sensitive(bool(state.get('previous')))
+        release = self.release
+        current = state.get('active', {}).get('commit', 'local')
+        version = current[:12] if current != 'local' else self.text('Local installation', 'Lokale Installation')
+        available = self.text('Select “Check for updates”.', 'Wähle „Nach Updates suchen“.')
+        title = size = ''
+        if release:
+            available = 'Revision ' + release['commit'][:12]
+            title = release['title']
+            total = release['desktop']['size']
+            if client.wine_reusable(client.active(state), release):
+                note = self.text('Uses installed Wine.', 'Verwendet das installierte Wine.')
+            else:
+                total += release['wine']['size']
+                note = self.text('Includes a Wine update.', 'Enthält ein Wine-Update.')
+            size = f'{total / 1024**2:.1f} MiB · {note}'
+        if not message:
+            if state.get('rollback'):
+                message = self.text('The previous version will start at the next logon.',
+                                    'Beim nächsten Anmelden startet die vorherige Version.')
+            elif state.get('pending'):
+                message = self.text('The update is ready for the next logon.',
+                                    'Das Update ist für die nächste Anmeldung vorbereitet.')
+        translations = {
+            'activated': 'Aktiviert',
+            'rolled back': 'Vorherige Version gestartet',
+            'failed; previous desktop restored': 'Start fehlgeschlagen. Vorherige Version gestartet.',
+            'interrupted; previous desktop restored': 'Unterbrochen. Vorherige Version wiederhergestellt.',
+            'discarded; catalog changed': 'Verworfen. Der Katalog hat sich geändert.',
+        }
+        history = [
+            f"{entry['commit'][:12]}   "
+            + (translations.get(entry['result'], entry['result']) if self.german else entry['result'])
+            for entry in state.get('history', [])[:10]
+        ]
+        flags = int(release is not None) | (2 if state.get('previous') else 0) | (4 if busy else 0)
+        channel = client.settings()['channel'].title()
+        if self.german and channel == 'Stable':
+            channel = 'Stabil'
+        labels = [str(flags), self.text('Channel: ', 'Kanal: ') + channel,
+                  self.text('Installed: ', 'Installiert: ') + version, available, title, size, message, *history]
+        payload = '\n'.join(' '.join(text.splitlines())[:500] for text in labels) + '\n'
+        target = self.directory / 'view'
+        temporary = target.with_suffix('.tmp')
+        temporary.write_bytes(payload.encode('utf-16-le'))
+        temporary.replace(target)
 
     def check(self):
         release = client.check()
         current = client.active(client.read_json(client.DATA / 'state.json', {}))
         if current.get('desktop') == release['desktop']['sha256']:
-            self.found = None
-            return 'This channel is up to date.'
-        size = release['desktop']['size']
-        reused = client.wine_reusable(current, release)
-        if not reused:
-            size += release['wine']['size']
-        note = 'Reuses installed Wine.' if reused else 'Includes a Wine update.'
-        self.found = (release['commit'], release['title'], f'{size / 1024**2:.1f} MiB. {note}')
-        return ''
+            self.release = None
+            return self.text('This channel is up to date.', 'Dieser Kanal ist auf dem neuesten Stand.')
+        self.release = release
+        return self.text('Review the update, then choose Prepare.', 'Prüfe das Update und wähle „Vorbereiten“.')
 
     def prepare(self):
-        client.prepare()
-        self.found = None
-        return 'Log out and back in to apply the update.'
+        if not self.release:
+            return self.text('Check for updates first.', 'Suche zuerst nach Updates.')
+        try:
+            client.prepare(expected_desktop=self.release['desktop']['sha256'])
+        finally:
+            self.release = None
+        return self.text('Log off and log on again to apply it.', 'Zum Anwenden ab- und wieder anmelden.')
 
-    @staticmethod
-    def rollback():
+    def rollback(self):
         client.rollback()
-        return 'The previous version is queued for the next login.'
+        self.release = None
+        return self.text('The previous version is queued for the next logon.',
+                         'Die vorherige Version ist für die nächste Anmeldung vorgemerkt.')
 
-    def work(self, operation):
-        for button in self.actions:
-            button.set_sensitive(False)
-        self.details.set_text('Please wait…')
+    def run(self):
+        window = Path(__file__).with_name('lunatic-update-ui.exe')
+        launcher = Path.home() / '.local/bin/win4wine-wine'
+        self.view()
+        with subprocess.Popen([launcher, windows_path(window), windows_path(self.directory),
+                               'de' if self.german else 'en']) as process:
+            while process.poll() is None:
+                for name in self.commands:
+                    request = self.directory / name
+                    if not request.exists():
+                        continue
+                    request.unlink()
+                    self.view(self.text('Please wait…', 'Bitte warten…'), busy=True)
+                    try:
+                        message = getattr(self, name)()
+                    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+                        message = str(error)
+                    self.view(message)
+                    break
+                time.sleep(.12)
+            return process.returncode
 
-        def run():
-            try:
-                result = operation()
-            except Exception as error:
-                result = str(error)
-            GLib.idle_add(self.finish, result)
 
-        threading.Thread(target=run, daemon=True).start()
-
-    def finish(self, message):
-        self.refresh()
-        if message:
-            self.details.set_text(self.details.get_text() + '\n\n' + message)
-        return False
+def main():
+    with tempfile.TemporaryDirectory(prefix='lunatic-update-', dir=os.environ.get('XDG_RUNTIME_DIR')) as directory:
+        return Window(Path(directory)).run()
 
 
 if __name__ == '__main__':
-    window = Window()
-    window.show_all()
-    Gtk.main()
+    sys.exit(main())

@@ -7,11 +7,11 @@ Lunatic Update checks a signed catalog for a LunaticOS revision. It reuses match
 Install the following packages on Debian 13 amd64.
 
 ```sh
-sudo apt-get install openssl python3-gi gir1.2-gtk-3.0
+sudo apt-get install openssl gcc-mingw-w64-i686 binutils-mingw-w64-i686
 bash update/install.sh https://updates.example.org/lunatic catalog-public.pem pilot
 ```
 
-Choose **XP Shell (Lunatic Update)** at LightDM. In an installation that uses autologin, set the LightDM user session to `xp-shell-update`. **Lunatic Update** is in the Linux applications of the XP Start menu. The tool can also be run from a terminal.
+The setup compiles the Win32 update window if the bridge has no prebuilt copy. Choose **XP Shell (Lunatic Update)** at LightDM. In an installation that uses autologin, set the LightDM user session to `xp-shell-update`. **Lunatic Update** is in the Linux applications of the XP Start menu. The tool can also be run from a terminal.
 
 ```sh
 python3 ~/.local/libexec/lunatic-update/client.py check

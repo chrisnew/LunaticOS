@@ -1,0 +1,16 @@
+#define IDD_UPDATE       100
+#define IDC_MOON         101
+#define IDC_HEADING      102
+#define IDC_CHANNEL      103
+#define IDC_ACTIVE       104
+#define IDC_RELEASE      105
+#define IDC_SUBJECT      106
+#define IDC_DOWNLOAD_SIZE         107
+#define IDC_HISTORY      108
+#define IDC_MESSAGE      109
+#define IDC_PROGRESS     110
+#define IDC_CHECK        111
+#define IDC_PREPARE      112
+#define IDC_ROLLBACK     113
+#define IDC_RELEASE_BOX  114
+#define IDC_HISTORY_BOX  115

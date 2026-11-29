@@ -176,10 +176,12 @@ def wine_reusable(current, manifest):
     return current['wine_build'] == manifest['wine_build']
 
 
-def prepare():
+def prepare(expected_desktop=None):
     config = settings()
     identity = catalog_identity(config)
     manifest = check(config)
+    if expected_desktop and manifest['desktop']['sha256'] != expected_desktop:
+        raise ValueError('The available update changed. Check for updates again.')
     path = DATA / 'state.json'
     with lock():
         state = read_json(path, {})

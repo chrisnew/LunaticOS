@@ -16,6 +16,11 @@ PY
 config="${XDG_CONFIG_HOME:-$HOME/.config}/win4wine"
 applications="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 test -s "$config/session.json"
+ui="$root/.local/bridge/lunatic-update-ui.exe"
+if [[ ! -f $ui ]]; then
+    bash "$root/update/build-window.sh" "$ui"
+fi
+install -Dm755 "$ui" "$HOME/.local/libexec/lunatic-update/lunatic-update-ui.exe"
 install -Dm755 "$root/update/client.py" "$HOME/.local/libexec/lunatic-update/client.py"
 install -Dm644 "$root/update/window.py" "$HOME/.local/libexec/lunatic-update/window.py"
 install -Dm644 "$key" "$config/update-key.pem"

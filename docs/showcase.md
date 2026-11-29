@@ -12,10 +12,10 @@ Microsoft.
 
 ## Lunatic Update
 
-The XP Start menu opens [Lunatic Update](../update/README.md). The updater shows the selected channel and whether
+The XP Start menu opens [Lunatic Update](../update/README.md). The Win32 dialog shows the selected channel, the update history and whether
 an update needs another Wine download.
 
-<img src="images/showcase/lunatic-update.png" alt="Lunatic Update lists an available Pilot build and says it reuses installed Wine" width="506" />
+<img src="images/showcase/lunatic-update.png" alt="Lunatic Update lists an available Pilot build and says it reuses installed Wine" width="507" />
 
 *QEMU PXE session, 2026-11-29, with a signed Pilot catalog.*
 

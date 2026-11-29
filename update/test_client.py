@@ -74,6 +74,13 @@ class PackageTests(unittest.TestCase):
         update['wine_source'] = 'other source'
         self.assertFalse(client.wine_reusable(current, update))
 
+    def test_prepare_rejects_release_changed_since_preview(self):
+        with (patch.object(client, 'settings', return_value={}),
+              patch.object(client, 'catalog_identity', return_value=[]),
+              patch.object(client, 'check', return_value={'desktop': {'sha256': 'new'}})):
+            with self.assertRaisesRegex(ValueError, 'available update changed'):
+                client.prepare(expected_desktop='previewed')
+
     def test_catalog_transport(self):
         self.assertTrue(client.allowed('https://updates.example/pilot'))
         self.assertTrue(client.allowed('http://127.0.0.1:8000'))
