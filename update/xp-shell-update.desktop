@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=XP Shell (Lunatic Update)
+Comment=Windows XP shell with staged LunaticOS updates
+Exec=/usr/local/bin/lunatic-update-session
+Type=Application
+DesktopNames=XP-Shell

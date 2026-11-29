@@ -173,6 +173,8 @@ The launcher scripts that `session/install.sh` installs point at this checkout, 
 
 ## Updating an existing setup
 
+For signed desktop packages with Pilot and Stable channels, see [Lunatic Update](../update/README.md).
+
 1. Stop the session and make sure wineserver has exited.
 2. Replace the Wine install.
 3. Run `./prefix/stage.py --wine "$WINE" "$WINEPREFIX"`. It checks whether wine.inf changed and runs wineboot, re-registers

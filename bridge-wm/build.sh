@@ -99,3 +99,6 @@ install -m 644 "$root/session/smb_share.py" "$root/.local/bridge/smb_share.py"
 compile "$root/.local/bridge/lunaticaccounts.dll" -std=gnu11 -shared "$helpers/lunaticaccounts.c" \
     "$helpers/lunaticaccounts.def" -Wl,--kill-at -static-libgcc -lnetapi32 -ladvapi32
 install -m 644 "$root/session/account.py" "$root/.local/bridge/account.py"
+
+# The standalone update dialog uses native Windows controls.
+bash "$root/update/build-window.sh" "$root/.local/bridge/lunatic-update-ui.exe"

@@ -392,6 +392,9 @@ class Session:
         tmp = self.state / 'status.tmp'
         tmp.write_text(json.dumps(record, indent=2) + '\n')
         tmp.replace(target)
+        notification = {'xp-shell': 'LUNATIC_UPDATE_READY', 'fallback': 'LUNATIC_UPDATE_FAILED'}.get(state)
+        if notification and os.environ.get(notification):
+            Path(os.environ[notification]).touch()
 
     def spawn(self, args, name, env=None):
         log = (self.state / f'{name}.log').open('ab', buffering=0)
@@ -635,6 +638,11 @@ class Session:
         # Install only the shell family in this dedicated prefix. Runtime overrides select them.
         script, *command = self.shell['stage']
         subprocess.run(['python3', str(ROOT / script), *command, str(self.prefix), '--wine', self.wine], check=True)
+        if os.environ.get('LUNATIC_UPDATE_MIGRATE') == '1':
+            extras = [sys.executable, str(ROOT / 'prefix/extras.py'), str(self.prefix)]
+            if subprocess.run([*extras, '--check', self.wine]).returncode:
+                subprocess.run(['xvfb-run', '-a', *extras, '--wine', self.wine], check=True)
+                self.stop_wine()
         self.keyboard()
         if self.linux_menu:
             self.start_linux_menu()
