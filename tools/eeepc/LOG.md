@@ -85,6 +85,17 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-11-29: User Accounts' fixes for names with capitals deployed
+
+- **What:** with the user logged off, in `~/win4wine`: `git fetch fork && git checkout -B master fork/master` (ab967a8 to
+  3b9cfc9), then `bridge-wm/build.sh`. No Wine build, nothing as root. The next logon copies the new `lunaticaccounts.dll`
+  and `account.py` into the prefix.
+- **Why:** XP's Add wizard refused a name typed with capitals, and a change of only a full name's capitals was not saved
+  (ce74598, 3b9cfc9).
+- **Result:** built without warnings; the installed root helper still matches `session/account_root.py`. Not yet tried in a
+  session here.
+- **Undo:** `git checkout -B master ab967a8`, `bridge-wm/build.sh`, log off and on.
+
 ### 2026-11-29: XP's User Accounts installed (pkexec, the account helper, polkit; Wine 0179 to 0181)
 
 - **What:**
