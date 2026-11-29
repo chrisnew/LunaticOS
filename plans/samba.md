@@ -795,7 +795,8 @@ What it took to show the home page, all by hand in a bench prefix:
 | XP's `mshta` calls `shlwapi.SHCreatePropertyBagOnProfileSelection`, which Wine lacks | `AppDefaults\mshta.exe`: XP's shell DLLs native, as for `iexplore.exe` |
 | the classes | `shgina.dll` and `nusrmgr.cpl` in `syswow64`, registered, native |
 
-What does not work yet. The calls were seen with `+netapi32` and a JScript probe that drove `shgina`'s objects in `cscript`:
+What does not work yet. The calls were seen with `+netapi32` and a JScript probe that drove `shgina`'s objects in `cscript`
+([tests/shgina-probe.js](../tests/shgina-probe.js)):
 
 | Seen | Cause | Fix |
 |---|---|---|
