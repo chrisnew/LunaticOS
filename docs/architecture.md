@@ -569,8 +569,13 @@ ntshrui.dll ─► netapi32 NetShare* ─► lunaticshare.dll ─► reads /var/
   also treats every visitor alike. The user is never Samba's `guest account` as well: Samba would then take their files
   for the guest's, which the forced user is not, and nobody could overwrite a file. Reading only, unless "Allow network users to change my files" is ticked; the folder's Linux permissions
   still apply. Names Samba refuses, among them any Linux user's, get XP's error.
+- **The home folder is never shared**, nor a folder it is in (`smb_share.py`): keys and passwords are in it. My Documents is
+  that folder, so XP says "Access denied" there; folders in it can be shared. A share of it made before is named in
+  `shares.log` at each logon, and can still be removed. The tab gives Everyone rights on a folder even when its share is
+  refused; Wine patch 0185 keeps it from doing that to the home folder. **Names that start with a dot are out of visitors'
+  reach** in every share (`veto files`), and a folder with such files in it cannot be deleted by a visitor.
 - **The set-up** (`session/samba_setup.py`, run by `scripts/setup.sh` with sudo): Samba's `[homes]`, `[printers]` and
-  `[print$]` off, every visitor as the user, a polkit rule that lets the active local session start and stop `smbd` and `nmbd`, and
+  `[print$]` off, every visitor as the user, dot files hidden, a polkit rule that lets the active local session start and stop `smbd` and `nmbd`, and
   neither at boot. `--undo` takes it back.
 - **What the tab needs before it offers anything** (`prefix/extras.py`): the Server service running (Wine's, set to start),
   `ForceGuest` (Simple File Sharing), a Windows Firewall that allows file sharing (Wine patch 0177), guests allowed

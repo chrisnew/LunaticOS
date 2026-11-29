@@ -845,6 +845,8 @@ registration per prefix.
   every user can read it, and a prefix made at an account's first logon (long on the Atom, and large). Until then accounts
   are for sharing only (decision 12).
 
+- **Access rights as a whole**, with private folders: now planned in [acl-overhaul.md](acl-overhaul.md). It changes who
+  visitors act as (decisions 3 and 12 here). The home folder can no longer be shared, and visitors get no dot files.
 - **"Make this folder private"** (found 2026-11-29, not built): ticking it changes nothing, without a message. (Found with it
   and fixed: the tab ended Explorer for a folder that had been shared and unshared, and then showed it as private; patches
   0183 and 0184.) A folder whose access list was stored before 0184 still reads as private:

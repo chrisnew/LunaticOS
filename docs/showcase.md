@@ -45,6 +45,13 @@ A shared folder carries XP's hand.
 
 *Bench, with Samba in the session's container and a second computer opening the share, 2026-11-28 (repo b9a7017).*
 
+The home folder, which is My Documents, cannot be shared: it holds keys and passwords. The folders in it can
+([plans/acl-overhaul.md](../plans/acl-overhaul.md)).
+
+<img src="images/showcase/sharing-home-refused.png" alt="XP's Sharing error: An error occurred while trying to share tester. Access denied. The shared resource was not created at this time." width="378" />
+
+*Bench, sharing the home folder of the user `tester`, 2026-11-30 (repo 2759b20 with this change).*
+
 ## Browsing the network
 
 **View workgroup computers** in My Network Places shows the computers on the network that share files, found as they
