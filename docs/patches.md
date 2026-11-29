@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 183 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 184 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -327,6 +327,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0181 | advapi32: the accounts of the computer have names. `LookupAccountSidW` and `LookupAccountNameW` ask the provider of accounts (`AccountProviderLookupSid`, `AccountProviderLookupName`) for the SIDs and names that nothing else names, in the XP shell's processes. XP's User Accounts names an account it has just added, and failed without this. It belongs with 0001–0011 and has not been renumbered yet | yes | no |
 | 0182 | control: `control userpasswords2` opens XP's User Accounts, as on XP (before, it ended without a word: Wine's `control.exe` took the word for a Control Panel file). In the XP shell's processes it starts the 32-bit `rundll32 netplwiz.dll,UsersRunDll`, the command line XP's own `control.exe` runs. It belongs with 0001–0011 and has not been renumbered yet | yes | no |
 | 0183 | advapi32: `GetInheritanceSourceW` and `FreeInheritedFromArray`, for files and folders (before, missing: XP's Sharing tab ended Explorer when it opened for a folder that only its owner can reach, which a folder is after it has been shared and unshared). It belongs with 0001–0011 and has not been renumbered yet | no | maybe |
+| 0184 | server: the access list made from a Unix mode for a directory of the user's own also gives Administrators the owner's rights, as XP's folders do. XP's Sharing tab takes a folder that only the owner and SYSTEM may use for a private one, so a folder that had been shared and unshared could not be shared again. It belongs with 0120 and has not been renumbered yet | yes | no |
 
 ## Order
 
