@@ -579,10 +579,41 @@ ntshrui.dll ─► netapi32 NetShare* ─► lunaticshare.dll ─► reads /var/
   `GetEffectiveRightsFromAclW` (0178).
 - **Limits**: "Make this folder private" and the tab's "View your Windows Firewall settings" do nothing. The tab's links to
   help open nothing. A folder reached only through a network drive cannot be shared. Windows 10 and later refuse guests
-  unless told otherwise: their users log on with an account made in XP's User Accounts.
-- **Accounts are for sharing only.** One made in User Accounts is a Linux user with the shell `nologin` and a Samba account:
-  it opens the shares with its password, but cannot log on at the logon screen (which leaves it out), over SSH or on a
-  console, as it has no XP desktop yet.
+  unless told otherwise: their users log on with an account made in XP's User Accounts ([below](#accounts-xp-explorerhelperslunaticaccountsc-sessionaccountpy-sessionaccount_rootpy)).
+
+## Accounts (`xp-explorer/helpers/lunaticaccounts.c`, `session/account.py`, `session/account_root.py`)
+
+XP's **User Accounts** (`netplwiz.dll`, `control userpasswords2` in Run) lists the computer's accounts, adds and removes
+them, changes their full name and type, and resets their passwords. They are Linux users with Samba accounts.
+
+```
+netplwiz ─► netapi32 NetUser*, NetLocalGroup* (0179) ─► lunaticaccounts.dll ─┬─ reads Z:\etc\passwd and Z:\etc\group
+         └► advapi32 LookupAccountSid, Name (0181) ───────────┘              └─ changes: account.py ─► pkexec ─►
+                                                                                /usr/local/libexec/win4wine-account (root)
+```
+
+- **Wine**: `control.exe` knows `userpasswords2` (0182). In the XP shell's processes netapi32 passes the local computer's
+  account calls to the DLL that `HKLM\Software\win4wine\AccountProvider` names (0179), and advapi32 asks it for the names
+  of accounts (0181). The wizard's password page needed two ntdll functions (0180).
+- **An account** is a Linux user with a uid from 1000 to 59999 and a login shell, or `nologin`'s. Its SID is Wine's
+  computer SID with the uid; the session's user is always `-1000`, as Wine's token says. Names have no case in XP, so one
+  typed into the wizard becomes the Linux user in lower case.
+- **Groups**: Administrators are the members of `sudo`. XP's "Standard user" (Power Users) and "Restricted user" (Users) are
+  both `users`. netplwiz takes an account out of every group before it adds it to one, so the shared group does no harm.
+- **New accounts are for sharing only**: their shell is `nologin`. They open the shared folders with their password, but
+  cannot log on at the logon screen (which leaves them out), over SSH or on a console, since an account of its own has no XP
+  desktop yet ([plans/samba.md](../plans/samba.md), decision 12).
+- **The root helper**: pkexec runs only a root-owned copy of `session/account_root.py` (`session/account_setup.py` installs
+  it, with its polkit action and rule). The rule lets the installing user, in the active local session and while in `sudo`,
+  run it without a password. It checks every name and argument, runs no shell, takes passwords on stdin (from the DLL they
+  travel in a file in `/run/user/UID`, deleted as it is read), and refuses to remove the account in use or the last
+  administrator who can log on. As on XP with an administrator logged on, whatever runs as that user can change accounts.
+- **Limits**: a user name cannot be changed, and a password cannot be empty. A "Restricted user" shows as Power Users once
+  the dialog is opened again, and Users, Guests and Backup Operators list nobody (the last two refuse changes). Samba's entry
+  keeps the full name the account was made with. An account made on the Linux side gets its Samba entry at its next
+  password change. Control Panel's own User Accounts (`nusrmgr.cpl`) is not built.
+- **Tests**: `tests/account*.py` (the Linux side, with stand-ins), `tests/accounts-provider.c` (the DLL) and
+  `tests/accounts.c` (through netapi32 and advapi32); the last two make real accounts, so on the bench only.
 
 ## The Recycle Bin
 

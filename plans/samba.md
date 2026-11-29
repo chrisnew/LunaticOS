@@ -1,17 +1,15 @@
 # Plan: Windows networking over Samba (network drives, shares, accounts)
 
-Status (2026-11-29): [phases](#phases) 0 to 4 are built and tested on the bench. XP's Map Network Drive and Disconnect
-work ([phase 1](#phase-1-as-built)), so does browsing computers and shares ([phase 2](#phase-2-as-built)), and XP's
-Sharing tab shares folders ([phase 3](#phase-3-as-built)). XP's User Accounts lists, adds, removes and changes the EeePC's
-accounts, Linux and Samba together ([phase 4](#phase-4-as-built)). Phases 1 to 3 and 4 are [installed on the EeePC](../tools/eeepc/LOG.md)
-(Wine 0182, prefix VERSION 22, Samba set up, `pkexec` and the account helper in place). Tried in a session there on
-2026-11-29: a network drive, a shared folder opened from another computer, and accounts. Still to try: browsing, and the
-timing of a folder of 500 pictures (`netdrive-test.exe time`). On the EeePC, XP's User Accounts adds and removes accounts, and an account opens a share from another computer
-([step 9](#step-9-on-the-eeepc-with-the-user--partly-done-2026-11-29)). Properties' group change and Reset Password work on
-the bench and are not tried there. What is left is written out [step by step](#what-is-left-step-by-step).
-The decisions are [taken](#decisions). The Linux packages are installed on the EeePC and by `scripts/setup.sh`. Pictures:
+Status (2026-11-29): [phases](#phases) 0 to 4 are built, and [installed on the EeePC](../tools/eeepc/LOG.md) (Wine
+0182, prefix VERSION 22). Tried in a session there: a network drive and its reconnect after a reboot, browsing computers
+and shares, sharing a folder and opening it from another computer, and XP's User Accounts (add, full name, account type,
+Reset Password, Remove). Open: timing a folder of 500 pictures (`netdrive-test.exe time`), pictures from the EeePC for
+network drives, browsing and sharing, and the Add wizard's, and [the rest](#open). XP's Map Network Drive and Disconnect
+are [phase 1](#phase-1-as-built), browsing [phase 2](#phase-2-as-built), the Sharing tab [phase 3](#phase-3-as-built), User
+Accounts [phase 4](#phase-4-as-built). What is left is written out [step by step](#what-is-left-step-by-step). The
+decisions are [taken](#decisions). The Linux packages are installed on the EeePC and by `scripts/setup.sh`. Pictures:
 [network drives](../docs/showcase.md#network-drives), [browsing](../docs/showcase.md#browsing-the-network),
-[sharing](../docs/showcase.md#sharing-folders).
+[sharing](../docs/showcase.md#sharing-folders), [user accounts](../docs/showcase.md#user-accounts).
 
 Goal: the networking parts of XP's shell that lead nowhere today work against SMB, with Samba on the Linux side:
 
@@ -283,8 +281,7 @@ On the bench, 2026-11-29, with the traces of [step 1](#step-1-trace-what-netplwi
 
 ## Phase 4: as built
 
-How it works: [docs/architecture.md](../docs/architecture.md) (its "Accounts" section is part of [step 8](#step-8-docs-pictures-status),
-still to be written). Wine patches **0179** (netapi32: the local accounts' calls go to the provider, `NetUserSetInfo` is new),
+How it works: [docs/architecture.md](../docs/architecture.md#accounts-xp-explorerhelperslunaticaccountsc-sessionaccountpy-sessionaccount_rootpy). Wine patches **0179** (netapi32: the local accounts' calls go to the provider, `NetUserSetInfo` is new),
 **0180** (ntdll: the run-encoding pair), **0181** (advapi32: the names of accounts the provider has). Our parts:
 `xp-explorer/helpers/lunaticaccounts.c` (the provider, with `AccountProvider` in `HKLM\Software\win4wine`),
 `session/account.py` (the user side, `pkexec`), `session/account_root.py` (the root helper, a copy in
@@ -332,6 +329,8 @@ password must be non-empty; Samba entries of accounts made by hand are not creat
 Bench limit found: the session's supervisor cannot start, because the host's per-user inotify limit (128) is used up by the
 user's VS Code and Claude processes. The bench's Phase 4 work ran headless (`rundll32` with the bench's prefix, and the Xvfb
 on `:5`). Raising `fs.inotify.max_user_instances` needs root on the development machine, so it was not done.
+
+<img src="../docs/images/showcase/accounts-list.png" alt="XP's User Accounts dialog on the EeePC listing anna and cr" width="404" />
 
 ## Decisions
 
@@ -423,8 +422,8 @@ A needs the user; B runs alone on the bench up to its step 9, which needs the us
 
 ### A. Phases 1 to 3 on the EeePC (with the user)
 
-Everything is installed there ([LOG.md](../tools/eeepc/LOG.md)). On 2026-11-29 items 1 and 4 were done (see
-[step 9](#step-9-on-the-eeepc-with-the-user--partly-done-2026-11-29)); items 2, 3, 5 and 6 are open. Skill
+Everything is installed there ([LOG.md](../tools/eeepc/LOG.md)). On 2026-11-29 items 1, 3 and 4 were done (see
+[step 9](#step-9-on-the-eeepc-with-the-user--done-2026-11-29)); items 2, 5 and 6 are open. Skill
 `eeepc`. Ask the user first: it needs a logon, and a second computer on the same network that shares a folder (ask which;
 the bench's `laptop` is not on the EeePC's network).
 
@@ -450,7 +449,7 @@ rules apply).
 ### B. Phase 4: accounts, step by step
 
 **Status (2026-11-29)**: steps 1 to 6 are done (as the [phase 4 sections](#phase-4-findings) say: 0180 was added, 0181 is step 6);
-step 7 is done (items 1 to 5 on the bench); step 8 is open (docs, pictures); step 9 is open as far as it says there.
+step 7 is done (items 1 to 5 on the bench); step 8 is done but for the Add wizard's picture and IDEAS.md's line; step 9 is done.
 
 Goal of this part: `control userpasswords2` (XP's User Accounts dialog, `netplwiz.dll`) lists the EeePC's accounts with
 their groups, and its Add, Remove, Properties (group) and Reset Password buttons work, making real Linux and Samba
@@ -735,7 +734,7 @@ fold` for a patch), not with a new layer.
 
 **Commit** (`accounts: XP's User Accounts dialog changes Linux and Samba accounts`).
 
-#### Step 9: on the EeePC (with the user) — **partly done**, 2026-11-29
+#### Step 9: on the EeePC (with the user) — **done**, 2026-11-29
 
 Done without the user: `pkexec` installed, the checkout at `6ccce56`, the bridge built, Wine 0181 deployed, the prefix additions
 applied, `account_setup.py` run (sudo worked without a password prompt on the machine), LOG.md entries.
@@ -747,7 +746,7 @@ account away and keeps the home folder; the greeter shows the installing user al
 stopped when it was removed (the journal, so polkit's rule works). `Y:`, with its password in the login keyring,
 reconnected after a reboot without asking.
 
-Open there: the account types and Reset Password. A log off with an SSH session open keeps the user's services, and with
+The account types, a full name and Reset Password worked there the same evening. A log off with an SSH session open keeps the user's services, and with
 them a drive's gvfs mount, so a reconnect is only tested after a reboot or without one.
 
 ### C. XP's HTML User Accounts panel (later, research first)

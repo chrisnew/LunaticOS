@@ -9,6 +9,16 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## User accounts
+
+`control userpasswords2` in Run opens XP's **User Accounts**: add and remove accounts, change their full name and type, and
+reset their passwords. A new account is for sharing only: another computer opens the shared folders with it, and the logon
+screen leaves it out ([plans/samba.md](../plans/samba.md)).
+
+<img src="images/showcase/accounts-list.png" alt="XP's User Accounts dialog listing anna in Users and cr in Administrators, with Add, Remove, Properties and Reset Password" width="404" />
+
+*EeePC, 2026-11-29 (repo 8da5f42).*
+
 ## Sharing folders
 
 A folder's **Properties** has XP's **Sharing** tab, also reached with "Sharing and Security..." on its menu: tick "Share

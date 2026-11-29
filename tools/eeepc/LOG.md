@@ -103,7 +103,8 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   shell; `control userpasswords2` opens User Accounts; a folder shared with changes allowed let `anna` create and overwrite
   a file from another computer; `anna` removed with XP's dialog (passwd and Samba entry gone, `/home/anna` stays); the
   logon screen shows `cr` alone. Removing the share stopped `smbd` and `nmbd` (journal), and after a reboot the network
-  drive `Y:` reconnected without asking.
+  drive `Y:` reconnected without asking. Browsing computers and shares, changing an account's type and full name, and Reset
+  Password worked too.
 - **Undo:** `git checkout -B master 3b9cfc9`, `bridge-wm/build.sh`; `.local/wine-install-old` back in place of
   `wine-install`, and the prefix additions again; the two set-up scripts again from that checkout (then
   `sudo net cache flush`); `sudo usermod -s /bin/bash anna`.
