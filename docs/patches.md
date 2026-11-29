@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 179 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 180 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -14,7 +14,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -321,6 +321,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0177 | hnetcfg: a firewall service's `Enabled` and `Scope` answer: allowed, for every address, there being no firewall. XP's Sharing tab greyed all its choices while it could not read them. It belongs with 0001–0011 and has not been renumbered yet | no |
 | 0178 | advapi32: `GetEffectiveRightsFromAclW` says what an access list gives a trustee, from its own entries and Everyone's (before, always an error). XP's Sharing tab ticks "Allow network users to change my files" from it. It belongs with 0001–0011 and has not been renumbered yet | no |
 | 0179 | netapi32: XP's User Accounts lists and changes the computer's accounts. In the XP shell's processes the local computer's `NetUserAdd`, `NetUserDel`, `NetUserGetInfo`, `NetUserEnum`, `NetUserGetLocalGroups`, `NetUserSetInfo` (new), the `NetLocalGroup*` calls and their members call the DLL that `AccountProvider` of `HKLM\Software\win4wine` names (`xp-explorer/helpers/lunaticaccounts.c`, which reads the Linux users and changes them through `session/account.py`). Before, the lists stayed empty and every name was taken. It belongs with 0001–0011 and has not been renumbered yet | yes |
+| 0180 | ntdll: `RtlRunEncodeUnicodeString` and `RtlRunDecodeUnicodeString` work (before, stubs that ended the program). netplwiz's Add wizard keeps a password with them. Undocumented, so the encoding is a XOR with the seed, both ways; the encoded text is never written anywhere. It belongs with 0001–0011 and has not been renumbered yet | no |
 
 ## Order
 
