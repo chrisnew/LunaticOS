@@ -11,8 +11,8 @@ Microsoft.
 
 ## User accounts
 
-`control userpasswords2` in Run opens XP's **User Accounts**: add and remove accounts, change their full name and type, and
-reset their passwords. A new account is for sharing only: another computer opens the shared folders with it, and the logon
+**User Accounts** in Control Panel, or `control userpasswords2` in Run, opens XP's accounts dialog: add and remove
+accounts, change their full name and type, and reset their passwords. A new account is for sharing only: another computer opens the shared folders with it, and the logon
 screen leaves it out ([plans/samba.md](../plans/samba.md)).
 
 <img src="images/showcase/accounts-list.png" alt="XP's User Accounts dialog listing anna in Users and cr in Administrators, with Add, Remove, Properties and Reset Password" width="404" />
@@ -22,6 +22,13 @@ screen leaves it out ([plans/samba.md](../plans/samba.md)).
 <img src="images/showcase/accounts-add.png" alt="XP's Add New User wizard with the user name jdoe and the full name John Doe" width="468" />
 
 *EeePC, 2026-11-29 (repo 8da5f42).*
+
+In Control Panel it is the **User Accounts** category, and in Classic View the icon of the same name. Both open this dialog
+in place of XP's HTML panel, which is not built.
+
+<img src="images/showcase/accounts-control-panel.png" alt="Control Panel in Classic View with the User Accounts icon, and the User Accounts dialog it opened listing tester in Administrators" width="800" />
+
+*Bench, 2026-11-29. Headless, so without a taskbar.*
 
 ## Sharing folders
 

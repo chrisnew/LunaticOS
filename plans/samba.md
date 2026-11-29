@@ -752,19 +752,83 @@ reconnected after a reboot without asking.
 The account types, a full name and Reset Password worked there the same evening. A log off with an SSH session open keeps the user's services, and with
 them a drive's gvfs mount, so a reconnect is only tested after a reboot or without one.
 
-### C. XP's HTML User Accounts panel (later, research first)
+### C. XP's HTML User Accounts panel (researched, parked)
 
-XP Pro's Control Panel opens `nusrmgr.cpl`, an HTML application with `shgina.dll`'s scripting classes, on top of the same
-netapi32 functions. Not for unattended work: it needs IE6's engine native outside `iexplore.exe`, and **`shgina.dll`'s
-`Shell.LocalMachine` class is now `lunaticshare.dll`'s** (phase 3), so making shgina native would take that class from the
-Sharing tab, or ours would hide shgina's. First steps, each reported before going on:
+XP Pro's Control Panel opens `nusrmgr.cpl`, an HTML application on `shgina.dll`'s scripting classes, which end in the same
+netapi32 calls as `netplwiz`. **It runs under our Wine**: its home page and the first two pages of "Create a new account"
+showed on the bench (2026-11-29). It cannot list or make accounts yet.
 
-1. Extract `nusrmgr.cpl` and `shgina.dll` into a new `accounts` group of the assets (as `ntshrui.dll` went into
-   `network`), and list their imports and the classes shgina registers (XP's `HIVECLS.INF`).
-2. On the bench, run it with `rundll32 shell32.dll,Control_RunDLL nusrmgr.cpl` with `mshtml` native for `rundll32.exe`
-   only, and trace what fails first.
-3. Propose, in this plan, how both classes can live together (shgina native and ours only for the Sharing tab's
-   `isGuestEnabled`, or ours forwarding to shgina), and ask the user before building it.
+**Parked** (decided 2026-11-29): a [stopgap](#the-stopgap-built) takes its place. Nothing of XP's panel is in the repo.
+
+#### The stopgap (built)
+
+A `nusrmgr.cpl` of ours (`xp-explorer/helpers/lunaticusers.c`, installed by `prefix/extras.py`, prefix VERSION 23) opens
+`netplwiz`'s dialog from Control Panel's **User Accounts** category and from its icon in Classic View. Tried on the bench,
+headless: both open the dialog, which lists the session's user. Whoever builds the panel removes it and installs XP's file
+in its place.
+
+<img src="../docs/images/showcase/accounts-control-panel.png" alt="Control Panel in Classic View with the User Accounts icon and the dialog it opened" width="800" />
+
+#### Findings (bench, headless, 2026-11-29)
+
+**The way in.** Control Panel's **User Accounts** category was there and did nothing, only because `nusrmgr.cpl` was
+missing. With XP's file in `syswow64`, the click runs `rundll32 shell32.dll,Control_RunDLL …\nusrmgr.cpl`, which starts
+`mshta.exe "res://…\nusrmgr.cpl/nusrmgr.hta"`. The Start menu header shows no user picture (XP's other way in).
+
+**What it is.** The pages and scripts are resources of `nusrmgr.cpl` (`tools/bench/pe_resources.py` lists them). It uses
+`Shell.Users`, `Shell.User` and `Shell.LocalMachine` (`shgina.dll`), three classes of its own (the toolbar, two dialogs'
+helpers), `Shell.Application` and `WScript.Shell`. Both files register themselves with `regsvr32`; both are on the CD
+(`NUSRMGR.CP_`, `SHGINA.DL_`), as are `MSHTA.EX_` and the help file `NUSRMGRW.CH_`.
+
+What it took to show the home page, all by hand in a bench prefix:
+
+| Blocker | What worked |
+|---|---|
+| Wine's `mshta.exe` is a stub ("mshta.exe is a stub!") | XP's `mshta.exe`, run from IE6's folder with its engine native (the panel's own start uses `system32`: not tried) |
+| XP's `mshta` calls `shlwapi.SHCreatePropertyBagOnProfileSelection`, which Wine lacks | `AppDefaults\mshta.exe`: XP's shell DLLs native, as for `iexplore.exe` |
+| the classes | `shgina.dll` and `nusrmgr.cpl` in `syswow64`, registered, native |
+
+What does not work yet. The calls were seen with `+netapi32` and a JScript probe that drove `shgina`'s objects in `cscript`:
+
+| Seen | Cause | Fix |
+|---|---|---|
+| the list of accounts is empty | `NetQueryDisplayInformation` level 1 is Wine's own: the session's user, "Administrator" and "Guest". The page asks for Administrator's groups, our provider does not know it, and the script seems to stop there (the last call). `item()` and `remove()` of other accounts fail too | Wine: ask the provider |
+| "Create Account" does nothing | `NetUserAdd` level 1 reaches `account.py` with an empty password, which is refused (decision 9): XP makes the account first and offers a password later | a decision, below |
+| the account type "Limited" would drop the account from the list | `shgina` adds to Users, then removes from Power Users and Administrators; both groups are Linux `users` (netplwiz removes first) | provider: removing from Power Users succeeds and does nothing |
+| a password change fails (error 2140) | `NetUserModalsGet` level 0 is not implemented; `shgina` also imports `NetUserChangePassword`, which Wine does only for other computers (not reached) | Wine, and the provider |
+| every account "has no password" | `LogonUserW` is a stub that succeeds, and `passwordRequired` tries an empty password | Wine: ask the provider |
+| `isProfilePrivate` ends the process | builtin `ntshrui` lacks `IsFolderPrivateForUser` | `ntshrui` native for `mshta.exe` |
+| `isGuestEnabled` fails (2221) | `NetUserGetInfo("Guest", 1)` | provider: answer for Guest |
+| pictures show as broken (the page's `.ico` files) | not looked into | |
+
+Setting a full name and a password hint worked. A picture was only tried with a file that does not exist. The accounts'
+default pictures, the password pages, deleting, and the help links are untried. The full session was not run (the bench's
+inotify limit), nor the EeePC.
+
+#### The two `Shell.LocalMachine` classes (proposed, ask before building)
+
+`lunaticshare.dll` provides `Shell.LocalMachine` for the Sharing tab, and `shgina.dll` has the real one; a class has one
+registration per prefix.
+
+- **Proposed**: register `shgina`'s, drop ours, and have the provider answer for a Guest account, so that `isGuestEnabled`
+  says what the Sharing tab needs. To check first: whether `shgina` asks for more than `NetUserGetInfo` (it imports the
+  account rights calls), whether the tab works with `shgina` in XP Explorer, and that the panel's Guest tile, which then
+  shows, refuses to turn it off.
+- **Else**: keep ours as the registered class and have it pass every other member to `shgina`'s.
+
+#### To decide, when the panel is taken up again
+
+- **Accounts without a password.** Proposed: allow it for an account made by the panel, with the Linux password locked and
+  no Samba entry until one is set. It is for sharing only (decision 12), so it can do nothing until then. This changes
+  decision 9.
+
+#### Steps
+
+1. Assets: an `accounts` group (`nusrmgr.cpl`, `shgina.dll`, `mshta.exe`); `prefix/extras.py` registers them and sets
+   `mshta.exe`'s overrides. Find how `system32\mshta.exe` starts XP's with XP's engine.
+2. Wine: the account list, `NetUserModalsGet` level 0, `NetUserChangePassword` and `LogonUserW` for local accounts.
+3. The provider and root helper: Guest, Power Users, passwordless accounts.
+4. Pictures: the broken icons, then the accounts' pictures and the Start menu's.
 
 ## Open
 
