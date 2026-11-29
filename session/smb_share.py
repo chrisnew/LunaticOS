@@ -31,6 +31,7 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import smb_connect  # noqa: E402
 from smb_connect import Refused  # noqa: E402
+import smb_extra  # noqa: E402
 
 USERSHARES = '/var/lib/samba/usershares'
 
@@ -158,6 +159,14 @@ def lock():
         yield
 
 
+def extra_sharing(*arguments):
+    try:
+        return subprocess.run([sys.executable, str(Path(smb_extra.__file__)), *arguments], timeout=55).returncode == 0
+    except (OSError, subprocess.TimeoutExpired) as error:
+        print(f'Additional shares: {error}', file=sys.stderr)
+        return False
+
+
 def answer(request, samba=None):
     """The text of the result file."""
     try:
@@ -165,7 +174,27 @@ def answer(request, samba=None):
         if not operation:
             raise Refused(INVALID_PARAMETER, f'Unknown request: {request.get("op")!r}')
         with lock():
-            reply = operation(request, samba or Samba())
+            name = check_name(request.get('name', ''))
+            backend = samba or Samba()
+            multiprotocol = samba is None and smb_extra.CONFIG.is_file()
+            stopped = False
+            if multiprotocol and not extra_sharing('suspend', name):
+                raise Refused(UNEXP_NET_ERR, 'Could not safely suspend additional sharing.')
+            try:
+                if multiprotocol and name.casefold() in backend.shares():
+                    # Revoke existing SMB tree connections before changing the share.
+                    failure = backend.services('stop', 'smbd.service')
+                    if failure:
+                        raise Refused(SERVER_NOT_STARTED, failure)
+                    stopped = True
+                reply = operation(request, backend)
+            finally:
+                try:
+                    if stopped and backend.shares():
+                        backend.start()
+                finally:
+                    if multiprotocol:
+                        extra_sharing('sync')
         return f'ok\n{reply or ""}\n'
     except Refused as error:
         return f'error\n{error.code}\n{error}\n'
@@ -189,6 +218,9 @@ def start(samba=None):
 def main(argument):
     if argument == '--start':
         start()
+        if smb_extra.CONFIG.is_file():
+            with lock():
+                extra_sharing('sync')
     else:
         smb_connect.serve(argument, answer, lambda request: repr(request.get('name')))
 

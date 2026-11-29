@@ -9,6 +9,15 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Sharing folders over more protocols
+
+With [additional sharing enabled](../INSTALL.md#additional-sharing-protocols), Explorer shares the same folder over
+SMB, FTP, SFTP, HTTPS WebDAV and NFSv3. **Shared Folders** in the Internet group shows the addresses and passwords.
+
+<img src="images/showcase/sharing-protocols-menu.png" alt="The Shared Folders entry in the XP Start menu's Internet group" width="415" />
+
+*QEMU PXE session, 2026-11-29. A second client read and wrote the same NFS-backed folder over all five protocols.*
+
 ## Sharing folders
 
 A folder's **Properties** has XP's **Sharing** tab, also reached with "Sharing and Security..." on its menu: tick "Share

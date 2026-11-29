@@ -34,6 +34,7 @@ scripts/setup.sh --media /path/to/WindowsXPSP3.iso --greeter
 | `--dpi N` | the screen's DPI (XP's "DPI setting"): 96 (normal), 120 (large) or any value from 19 to 480; for the XP shell, the Linux applications in its session and the Welcome screen |
 | `--wayland` | also install the Wayland session "XP Shell (Wine, Wayland)" (builds labwc and wlroots): a scale per monitor, scales such as 125% or 150%, XP frames for Wayland applications; with `--greeter` it becomes the Welcome screen's default session. **Even more experimental than the X11 session** (tested less, with known limits; [docs/wayland.md](docs/wayland.md)) |
 | `--wine-install DIR` | use a Wine built on another Debian 13 machine (a copy of its `.local/wine-install`) instead of building it here |
+| `--share-address IPv4` | also serve eligible XP shares over FTP, SFTP, HTTPS WebDAV and NFSv3 on a private or loopback address |
 | `--jobs N` | parallel jobs for the Wine build (default: the number of CPUs) |
 | `--no-shadowfb` | on a virtual machine, leave the way X draws as it is (step 8 of "2. What the script does") |
 
@@ -162,6 +163,39 @@ session's Wine is not running: log off first.
 
 In the Wayland session Linux applications draw at each output's scale (`scale` in `outputs`) and the XP shell at its DPI,
 crisp on every output; set the DPI to the scale of the output you mostly use (144 for 1.5). See [docs/wayland.md](docs/wayland.md).
+
+## Additional sharing protocols
+
+Add `--share-address PRIVATE_IPV4` to your usual setup command and log in again. The address must already belong to this
+computer when the XP session starts. Use `127.0.0.1` to try the additional services locally. The option installs a
+checksum-pinned rclone binary and registers an unprivileged user service. Samba sharing is available by default.
+
+Use **Sharing and Security** in Explorer to share a folder you own inside your home directory. The same checkbox controls
+write access through all five protocols. **Start → All Programs → Internet → Shared Folders** shows the addresses, ports and
+passwords. FTP, SFTP and HTTPS WebDAV use the username `share` and a separate password for each share and protocol. Trust the
+SFTP host key and the self-signed WebDAV certificate using the public files `host_ed25519.pub` and `webdav.pem` in
+`/var/lib/win4wine-shares/$(id -u)/`.
+
+FTP sends passwords and data in cleartext. NFSv3 and XP's simple SMB sharing allow guests. Enable these protocols only on
+an interface available to a trusted LAN. The additional listeners use one IPv4 address. To give individual protocols a different
+address, set `ftp`, `sftp`, `webdav` or `nfs` in `~/.config/win4wine/shares.json` and log in again. For example, setting
+`"nfs": "127.0.0.1"` confines NFS to the computer itself.
+
+Each share has its own ports. Use the NFS port shown in **Shared Folders** for both the NFS and mount services. For example:
+
+```sh
+mount -t nfs -o vers=3,proto=tcp,mountproto=tcp,port=21300,mountport=21300,nolock HOST:/ /mnt/shared
+```
+
+On a permission change or unshare, the service closes existing connections so old write permissions expire. Reconnect
+clients and remount NFS after such a change. NFSv3 is for file transfers and uses no network lock manager.
+
+To return to Samba-only sharing, stop the optional service and remove the configuration and launcher, then log in again.
+
+```sh
+systemctl --user stop win4wine-files.service
+rm ~/.config/win4wine/shares.json ~/.local/share/applications/win4wine-shares.desktop
+```
 
 ## Troubleshooting
 

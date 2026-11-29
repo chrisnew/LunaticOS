@@ -293,3 +293,14 @@ Each phase gets its showcase pictures ([docs/showcase.md](../docs/showcase.md)) 
   password. Linux and macOS work as they are.
 - Whether XP's "Shared Documents" (the All Users documents) should be shared from the start, as XP did with the Network
   Setup Wizard.
+
+
+## Optional FTP, SFTP, HTTPS WebDAV and NFSv3 servers
+
+The [installation option](../INSTALL.md#additional-sharing-protocols) uses one unprivileged rclone process for the four
+extra protocols. `smb_extra.py` reads the session user's Samba usershares and serves each owned subdirectory of the home
+with the same read or write policy. The control socket is private to the desktop user. Keys, passwords and the NFS cache
+stay outside the directories that can be shared. The Samba helper stops the processes before changing an existing share
+so that old connections lose their permissions, then brings back the remaining shares.
+
+[The Shared Folders menu entry](../docs/showcase.md#sharing-folders-over-more-protocols) shows where to connect.
