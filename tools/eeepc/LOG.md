@@ -59,7 +59,6 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Samba config | `/etc/samba/smb.conf` as `session/samba_setup.py` leaves it: `[homes]`, `[printers]` and `[print$]` commented out (lines marked `#lunaticos#`), and a marked block in `[global]` with `force user = cr` (until 2026-11-29: `guest account = cr`), `load printers = no`, `disable spoolss = yes`. The original is `smb.conf.lunaticos-orig` | Only folders shared from XP are reachable; every visitor, guest or account, acts as `cr`, as the home folder is closed to others | 2026-11-29 |
 | polkit | `/etc/polkit-1/rules.d/50-lunaticos-samba.rules`: `cr`, in the active local session, may start and stop `smbd` and `nmbd` | The XP session runs Samba only while something is shared | 2026-11-28 |
 | Accounts | `pkexec` (Debian's polkit front end); `/usr/local/libexec/win4wine-account` (root, 0755, a copy of `session/account_root.py`); `/usr/share/polkit-1/actions/org.lunaticos.account.policy`; `/etc/polkit-1/rules.d/50-lunaticos-accounts.rules`: `cr`, in the active local session and in `sudo`, may run the helper | XP's User Accounts changes Linux and Samba accounts (plan phase 4, [plans/samba.md](../../plans/samba.md)). Installed by `scripts/setup.sh` (`pkexec`) and `session/account_setup.py`. Accounts made there are for sharing only (shell `nologin`) | 2026-11-29 |
-| Test account | `anna` (uid 1001, in `users`, shell `nologin`, home `/home/anna`, a Samba entry), made in XP's User Accounts; its password is a weak test one | Trying User Accounts and sharing. Remove it with XP's dialog when done (the home folder stays) | 2026-11-29 |
 | Show-off | `screenfetch` | Shows people what's running on the machine | 2026-11-27 |
 
 ## Open
@@ -100,7 +99,10 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   are now for sharing only (8da5f42), and an account could not open a share in `cr`'s home (5bcdb0d).
 - **Result:** the additions took 455 s, `stage.py` 98 s. `smb.conf` differs in one line, `force user = cr` for
   `guest account = cr`; `smbd` and `nmbd` stay disabled and stopped. LightDM's user list is `cr` alone, and `su anna` says
-  "This account is currently not available". Not yet tried: a session, a share opened from another computer.
+  "This account is currently not available". Tried the same evening: the next logon took 21 s from the WM's start to the
+  shell; `control userpasswords2` opens User Accounts; a folder shared with changes allowed let `anna` create and overwrite
+  a file from another computer; `anna` removed with XP's dialog (passwd and Samba entry gone, `/home/anna` stays); the
+  logon screen shows `cr` alone.
 - **Undo:** `git checkout -B master 3b9cfc9`, `bridge-wm/build.sh`; `.local/wine-install-old` back in place of
   `wine-install`, and the prefix additions again; the two set-up scripts again from that checkout (then
   `sudo net cache flush`); `sudo usermod -s /bin/bash anna`.

@@ -4,10 +4,11 @@ Status (2026-11-29): [phases](#phases) 0 to 4 are built and tested on the bench.
 work ([phase 1](#phase-1-as-built)), so does browsing computers and shares ([phase 2](#phase-2-as-built)), and XP's
 Sharing tab shares folders ([phase 3](#phase-3-as-built)). XP's User Accounts lists, adds, removes and changes the EeePC's
 accounts, Linux and Samba together ([phase 4](#phase-4-as-built)). Phases 1 to 3 and 4 are [installed on the EeePC](../tools/eeepc/LOG.md)
-(Wine 0181, prefix VERSION 22, Samba set up, `pkexec` and the account helper in place), but **none is tried in a session
-there yet**: the logon-based checks and the timing of a folder of 500 pictures (`netdrive-test.exe time`) wait for the user.
-On the EeePC, XP's User Accounts has added an account. Properties' group change and Reset Password work on the bench
-([step 7](#step-7-the-dialog-by-hand-on-the-bench)) and are not tried there. What is left is written out [step by step](#what-is-left-step-by-step).
+(Wine 0182, prefix VERSION 22, Samba set up, `pkexec` and the account helper in place). Tried in a session there on
+2026-11-29: a network drive, a shared folder opened from another computer, and accounts. Still to try: browsing, and the
+timing of a folder of 500 pictures (`netdrive-test.exe time`). On the EeePC, XP's User Accounts adds and removes accounts, and an account opens a share from another computer
+([step 9](#step-9-on-the-eeepc-with-the-user--partly-done-2026-11-29)). Properties' group change and Reset Password work on
+the bench and are not tried there. What is left is written out [step by step](#what-is-left-step-by-step).
 The decisions are [taken](#decisions). The Linux packages are installed on the EeePC and by `scripts/setup.sh`. Pictures:
 [network drives](../docs/showcase.md#network-drives), [browsing](../docs/showcase.md#browsing-the-network),
 [sharing](../docs/showcase.md#sharing-folders).
@@ -422,7 +423,9 @@ A needs the user; B runs alone on the bench up to its step 9, which needs the us
 
 ### A. Phases 1 to 3 on the EeePC (with the user)
 
-Everything is installed there ([LOG.md](../tools/eeepc/LOG.md), 2026-11-28); nothing was tried in a session. Skill
+Everything is installed there ([LOG.md](../tools/eeepc/LOG.md)). On 2026-11-29 item 1 was done but for the reconnect (see
+[step 9](#step-9-on-the-eeepc-with-the-user--partly-done-2026-11-29)), and item 4's sharing and opening from another
+computer, not its check of Samba stopping; items 2, 3, 5 and 6 are open. Skill
 `eeepc`. Ask the user first: it needs a logon, and a second computer on the same network that shares a folder (ask which;
 the bench's `laptop` is not on the EeePC's network).
 
@@ -738,9 +741,14 @@ fold` for a patch), not with a new layer.
 Done without the user: `pkexec` installed, the checkout at `6ccce56`, the bridge built, Wine 0181 deployed, the prefix additions
 applied, `account_setup.py` run (sudo worked without a password prompt on the machine), LOG.md entries.
 
-The wizard has added an account in a session there, and the greeter logon showed what decision 12 answers. Open there: the
-account types, Reset Password and Remove; an EeePC share opened as the account from another computer; that the greeter
-leaves it out; and removing the test account afterwards, with XP's dialog. Each deployment gets its LOG.md entry.
+The wizard added an account in a session there, and the greeter logon showed what decision 12 answers. With that deployed
+(2026-11-29, the user's checks, the logs read after): `control userpasswords2` opens the dialog; a folder shared with
+changes allowed lets the account create and overwrite a file from another computer; Remove takes the Linux and the Samba
+account away and keeps the home folder; the greeter shows the installing user alone.
+
+Open there: the account types and Reset Password. Phase 1's network drive `Y:` was mapped and connects there; its password
+is in the login keyring, but **the reconnect after a log off is not proven**: the gvfs mount was still there at the next
+logon, since an open SSH session kept the user's services running. Check it after a reboot.
 
 ### C. XP's HTML User Accounts panel (later, research first)
 
