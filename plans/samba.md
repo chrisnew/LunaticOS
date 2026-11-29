@@ -845,10 +845,20 @@ registration per prefix.
   every user can read it, and a prefix made at an account's first logon (long on the Atom, and large). Until then accounts
   are for sharing only (decision 12).
 
-- **"Make this folder private"** (found 2026-11-29): it calls `TreeResetNamedSecurityInfoW`, a stub in Wine, so it changes
-  nothing. (Found with it and fixed: the tab ended Explorer for a folder that had been shared and unshared, and then showed
-  it as private; patches 0183 and 0184.) A folder whose access list was stored before 0184 still reads as private:
+- **"Make this folder private"** (found 2026-11-29, not built): ticking it changes nothing, without a message. (Found with it
+  and fixed: the tab ended Explorer for a folder that had been shared and unshared, and then showed it as private; patches
+  0183 and 0184.) A folder whose access list was stored before 0184 still reads as private:
   `setfattr -x user.wine.dacl FOLDER; chmod 775 FOLDER` removes the stored list.
+  - **On XP** (from knowledge of XP, not measured on one): the folder and everything in it give only the user and SYSTEM
+    access and inherit nothing; subfolders show the box ticked and greyed; sharing is greyed; it is offered only inside the
+    user's profile on NTFS; an account without a password is offered one; unticking inherits from the parent again.
+  - **What it takes:** `TreeResetNamedSecurityInfoW`, a stub that reports success (`ntshrui` calls it with a protected DACL
+    for the whole tree, +advapi trace on the bench), and `SetSecurityInfo` honouring
+    `PROTECTED_DACL_SECURITY_INFORMATION`, or the parent's entries, Administrators included, come back and the box does not
+    stay ticked.
+  - **Where it would still differ:** Samba acts as the sharing user, so a private folder inside a shared one stays readable
+    over the network; Wine gives the group the owner's rights, so the mode would likely be 770, not 700; `sudo` reads it
+    anyway.
 - **Phase 4 in the session**: the checks of step 9 need the user's logon on the EeePC; the bench session needs the inotify limit
   raised (or the user's idle VS Code and Claude processes closed) to be run as a session.
 - **Upstream**: which Wine patches are worth sending is sorted in [docs/patches.md](../docs/patches.md#worth-sending-to-wine-upstream).

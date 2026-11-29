@@ -44,3 +44,8 @@ the removed Windows 7 taskbar read: drop it with the next change to that patch, 
 Right now, nothing happens when you connect a USB stick etc.
 
 Built, with Safely Remove Hardware, Found New Hardware and AutoPlay (also for disc images), not yet on the EeePC: [plans/usb-drives.md](plans/usb-drives.md).
+
+## Private folders
+
+"Make this folder private" on XP's Sharing tab does nothing yet. What XP does, what it takes and where it would still differ
+here: [plans/samba.md](plans/samba.md).
