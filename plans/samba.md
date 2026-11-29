@@ -3,8 +3,8 @@
 Status (2026-11-29): [phases](#phases) 0 to 4 are built, and [installed on the EeePC](../tools/eeepc/LOG.md) (Wine
 0182, prefix VERSION 22). Tried in a session there: a network drive and its reconnect after a reboot, browsing computers
 and shares, sharing a folder and opening it from another computer, and XP's User Accounts (add, full name, account type,
-Reset Password, Remove). Open: timing a folder of 500 pictures (`netdrive-test.exe time`), pictures from the EeePC for
-network drives, browsing and sharing, and [the rest](#open). XP's Map Network Drive and Disconnect
+Reset Password, Remove). Open: timing a folder of 500 pictures (`netdrive-test.exe time`) and [the rest](#open). The
+pictures of network drives, browsing and sharing stay the bench's. XP's Map Network Drive and Disconnect
 are [phase 1](#phase-1-as-built), browsing [phase 2](#phase-2-as-built), the Sharing tab [phase 3](#phase-3-as-built), User
 Accounts [phase 4](#phase-4-as-built). What is left is written out [step by step](#what-is-left-step-by-step). The
 decisions are [taken](#decisions). The Linux packages are installed on the EeePC and by `scripts/setup.sh`. Pictures:
@@ -425,7 +425,8 @@ A needs the user; B runs alone on the bench up to its step 9, which needs the us
 ### A. Phases 1 to 3 on the EeePC (with the user)
 
 Everything is installed there ([LOG.md](../tools/eeepc/LOG.md)). On 2026-11-29 items 1, 3 and 4 were done (see
-[step 9](#step-9-on-the-eeepc-with-the-user--done-2026-11-29)); items 2, 5 and 6 are open. Skill
+[step 9](#step-9-on-the-eeepc-with-the-user--done-2026-11-29)); item 2 is open, and the pictures of item 5 stay the bench's
+(decided 2026-11-29). Skill
 `eeepc`. Ask the user first: it needs a logon, and a second computer on the same network that shares a folder (ask which;
 the bench's `laptop` is not on the EeePC's network).
 

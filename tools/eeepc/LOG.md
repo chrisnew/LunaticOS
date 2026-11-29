@@ -85,6 +85,16 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-11-29: a new full name reaches Samba (the account helper again)
+
+- **What:** with the user logged on: in `~/win4wine`, `git fetch fork && git checkout -B master fork/master` (8da5f42 to
+  ab47c53), `sudo python3 session/account_setup.py --user cr`, and for the test account, whose name had already changed,
+  `sudo pdbedit -r -u anna --fullname="Anna Lena"`.
+- **Why:** Samba kept an account's old full name after User Accounts changed it (902be3a).
+- **Result:** the installed helper matches the checkout; Samba's entry says "Anna Lena", its password unchanged
+  ("Password last set" the same). No new change through the dialog tried since.
+- **Undo:** the same two commands from a checkout of 8da5f42.
+
 ### 2026-11-29: accounts for sharing only, shares open to accounts, Wine 0182
 
 - **What:** with the user logged off:
