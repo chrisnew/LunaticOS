@@ -43,10 +43,11 @@ If it fails, just run it again: finished steps are skipped. Everything it builds
 
 1. Installs packages (Wine's build dependencies, Xorg, python3-xlib, fcitx5 + Mozc, UDisks2 for mounting disc images and USB sticks, gvfs and Samba for network drives and sharing, …), and LightDM if there is no display manager.
    It sets Samba up for XP's folder sharing (`session/samba_setup.py`): in `/etc/samba/smb.conf` the `[homes]`,
-   `[printers]` and `[print$]` shares are switched off and **visitors from the network, guests or with an account, act as you**, in the folders you share
-   from XP only; a polkit rule lets the XP session start and stop Samba, which no longer starts at boot.
+   `[printers]` and `[print$]` shares are switched off and **visitors from the network, guests or with an account, act as you**,
+   in the folders you share from XP only; a polkit rule lets the XP session start and stop Samba, which no longer starts at boot.
    It also lets XP's User Accounts change accounts (`session/account_setup.py`): a root-owned copy of `session/account_root.py`
-   at `/usr/local/libexec/win4wine-account`, which polkit runs for you while you are in `sudo`, and nothing else.
+   at `/usr/local/libexec/win4wine-account`, which polkit runs for you while you are in `sudo`, and nothing else. Accounts made there are for sharing only: they open
+   your shared folders with their password, but cannot log on to the computer.
 2. Fetches Wine 11.0, applies the patches and builds it (`.local/wine-install`; about 90 minutes on 4 cores; log in `.local/wine-build.log`).
    While it builds, only the step, the number and share of files compiled, an estimate of the time left and the last few lines of output are shown.
 3. Builds the bridge (the WM and the proxy windows).

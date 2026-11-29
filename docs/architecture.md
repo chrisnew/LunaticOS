@@ -516,7 +516,7 @@ XP's folders ─► mpr WNetOpenEnumW ─► lunaticnp.dll ─┬─► computer
   answer: calls then fail at once, XP says "Disconnected Network Drive", and the link comes back with the server. It takes
   about 15 s to notice. A server it has never reached (a name only NetBIOS resolves) is left alone.
 - Linux programs see the same files, at `/run/user/UID/gvfs/smb-share:server=…,share=…`.
-- Not built: XP's account dialogs (phase 4 of the plan). Wine's `net use` only lists.
+- Wine's `net use` only lists.
 
 ### Browsing
 
@@ -579,7 +579,10 @@ ntshrui.dll ─► netapi32 NetShare* ─► lunaticshare.dll ─► reads /var/
   `GetEffectiveRightsFromAclW` (0178).
 - **Limits**: "Make this folder private" and the tab's "View your Windows Firewall settings" do nothing. The tab's links to
   help open nothing. A folder reached only through a network drive cannot be shared. Windows 10 and later refuse guests
-  unless told otherwise, so their users get in only once accounts exist (phase 4).
+  unless told otherwise: their users log on with an account made in XP's User Accounts.
+- **Accounts are for sharing only.** One made in User Accounts is a Linux user with the shell `nologin` and a Samba account:
+  it opens the shares with its password, but cannot log on at the logon screen (which leaves it out), over SSH or on a
+  console, as it has no XP desktop yet.
 
 ## The Recycle Bin
 

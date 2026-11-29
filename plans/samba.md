@@ -6,8 +6,8 @@ Sharing tab shares folders ([phase 3](#phase-3-as-built)). XP's User Accounts li
 accounts, Linux and Samba together ([phase 4](#phase-4-as-built)). Phases 1 to 3 and 4 are [installed on the EeePC](../tools/eeepc/LOG.md)
 (Wine 0181, prefix VERSION 22, Samba set up, `pkexec` and the account helper in place), but **none is tried in a session
 there yet**: the logon-based checks and the timing of a folder of 500 pictures (`netdrive-test.exe time`) wait for the user.
-Phase 4 has no in-session test on the EeePC yet, and two of its checks on the bench are open (Properties' group change and
-Reset Password, [step 7](#step-7-the-dialog-by-hand-on-the-bench)). What is left is written out [step by step](#what-is-left-step-by-step).
+On the EeePC, XP's User Accounts has added an account. Properties' group change and Reset Password work on the bench
+([step 7](#step-7-the-dialog-by-hand-on-the-bench)) and are not tried there. What is left is written out [step by step](#what-is-left-step-by-step).
 The decisions are [taken](#decisions). The Linux packages are installed on the EeePC and by `scripts/setup.sh`. Pictures:
 [network drives](../docs/showcase.md#network-drives), [browsing](../docs/showcase.md#browsing-the-network),
 [sharing](../docs/showcase.md#sharing-folders).
@@ -30,6 +30,9 @@ Sharing tab opens on the visitor's laptop.
 
 Linked from [IDEAS.md](../IDEAS.md) ("Samba Support"). It also covers "Network Drives" there, and "Account Management"
 as far as XP's account dialogs go.
+
+**New accounts are for sharing only** (decided 2026-11-29, [decision 12](#decisions)): an account of its own has no XP
+desktop, so a logon as it went straight back to the greeter on the EeePC ([Open](#open)).
 
 ## What exists (read 2026-11-28)
 
@@ -310,12 +313,16 @@ Differences from the design and steps above:
 Tested on the bench: the probes, `tests/account*.py` (32 checks in total) and, with `control userpasswords2` headless
 (`rundll32 C:\xp\native\netplwiz.dll,UsersRunDll`), the Add wizard from Add to Finish, the new account in the list
 (after a reopen; the first list kept a stale row), Remove (passwd, Samba, home kept), and a second Add with the same name
-refused as "already has permission". **Not tried**: Properties' group change, Reset Password, a Windows-style restriction of
-the session's own user.
+refused as "already has permission". Later the same day: a name typed with capitals was refused, and a change of only a full
+name's capitals was lost (both fixed); then the wizard with "Anna", Properties' three account types, Reset Password and
+Remove worked (netplwiz takes an account out of every group before it adds the new one, so the shared Linux group `users`
+does no harm). `control userpasswords2` did nothing, since Wine's `control.exe` does not know it (Wine patch 0182).
+**Not tried**: a Windows-style restriction of the session's own user.
 
 On the EeePC (2026-11-29, [LOG.md](../tools/eeepc/LOG.md)): `pkexec` installed, the bridge built, Wine 0181 deployed, the
 prefix additions applied, `account_setup.py` run. `pkexec` over ssh is refused (the rule needs the active local session), as
-designed. **Not tried**: the wizard and Remove in a session there, log on at the greeter as `anna` (the plan's step 9).
+designed. In a session there the wizard added `anna` through polkit. A logon as `anna` at the greeter went straight back to it:
+the session cannot open its program in the installing user's home (see decision 12).
 
 Known limits: the Users group and "Restricted user" as above; an account not in `users` and not in `sudo` is not listed (our
 helper always adds `users`); the first Add's list needs a reopen (netplwiz keeps a stale row); the rename is refused; the
@@ -360,6 +367,16 @@ written to them:
 10. **Deleting** an account keeps its home folder (`userdel` without `-r`) and removes its Samba entry.
 11. **Who may change accounts**: the user `setup.sh` was run for, in the active local session, and only while they are in
     `sudo`, as only an XP administrator may. Nobody is asked for a password.
+
+Taken 2026-11-29 after the first try on the EeePC; it replaces decision 1's "can log on at the greeter":
+
+12. **New accounts are for sharing only**, for the time being: their shell is `/usr/sbin/nologin`, so LightDM leaves them
+    off the greeter and neither SSH nor a console lets them in. They are accounts all the same (decision 5 counts nologin's
+    shell), and do not count as the last administrator. Samba has every visitor act as the user who shares (`force user`,
+    which also replaces the `guest account` of decision 3's making): found on the bench, an account got "access denied" on
+    every folder shared from that user's private home. Both settings together would stop anyone overwriting a file (Samba
+    takes that user's files for the guest's), so the guest account stays Debian's. A desktop for each account is
+    [open](#open).
 
 ## Phases
 
@@ -431,8 +448,7 @@ rules apply).
 ### B. Phase 4: accounts, step by step
 
 **Status (2026-11-29)**: steps 1 to 6 are done (as the [phase 4 sections](#phase-4-findings) say: 0180 was added, 0181 is step 6);
-step 7 is done except for Properties and Reset Password, which are open; step 8 is open (docs, pictures); step 9 is done except
-the user's logon checks on the EeePC.
+step 7 is done (items 1 to 5 on the bench); step 8 is open (docs, pictures); step 9 is open as far as it says there.
 
 Goal of this part: `control userpasswords2` (XP's User Accounts dialog, `netplwiz.dll`) lists the EeePC's accounts with
 their groups, and its Add, Remove, Properties (group) and Reset Password buttons work, making real Linux and Samba
@@ -683,8 +699,8 @@ Header and docs/patches.md row as in step 5. Check: the probe passes whole.
 
 #### Step 7: the dialog, by hand on the bench
 
-Done on the bench through the headless `rundll32` (the list, Add with its group page, the name check and Finish, Remove), see
-[phase 4 as built](#phase-4-as-built). Items 3 and 4 below are open; item 6 is the refusal of the session's own user, which the
+Done on the bench through the headless `rundll32`, see [phase 4 as built](#phase-4-as-built) (since decision 12, item 4's
+password is checked with `smbclient` only: `su` refuses an account for sharing only). Item 6 is the refusal of the session's own user, which the
 probes cover (`tests/accounts-provider.c`).
 
 `bench.sh stop`, `sync`, `prefix`, `start`. `control userpasswords2`, and try, with a screenshot of each:
@@ -720,15 +736,11 @@ fold` for a patch), not with a new layer.
 #### Step 9: on the EeePC (with the user) — **partly done**, 2026-11-29
 
 Done without the user: `pkexec` installed, the checkout at `6ccce56`, the bridge built, Wine 0181 deployed, the prefix additions
-applied, `account_setup.py` run (sudo worked without a password prompt on the machine), LOG.md entries. Still to do with the
-user logged on: the wizard and Remove in the session, the `anna` logon at the greeter, and removing the test accounts afterwards.
+applied, `account_setup.py` run (sudo worked without a password prompt on the machine), LOG.md entries.
 
-Ask first: it needs a Wine install (`container-build.sh --deploy`, with the user logged off), `bridge-wm/build.sh`,
-`setup.sh` (installs `pkexec`, writes the polkit files and the helper as root, asks for sudo's password: **the user runs
-it**, or gives leave), and a relogin. Then step 7's checks there, with real logons: log `anna` on at the greeter, and open
-an EeePC share as `anna` from another computer. LOG.md entry (packages, polkit files, the helper, the test account and
-its removal) and "Current state" rows. Remove the test account afterwards, with XP's dialog. **Commit** (`tools/eeepc:
-user accounts installed`).
+The wizard has added an account in a session there, and the greeter logon showed what decision 12 answers. Open there: the
+account types, Reset Password and Remove; an EeePC share opened as the account from another computer; that the greeter
+leaves it out; and removing the test account afterwards, with XP's dialog. Each deployment gets its LOG.md entry.
 
 ### C. XP's HTML User Accounts panel (later, research first)
 
@@ -745,6 +757,11 @@ Sharing tab, or ours would hide shgina's. First steps, each reported before goin
    `isGuestEnabled`, or ours forwarding to shgina), and ask the user before building it.
 
 ## Open
+
+- **A desktop for each account**: an account of its own cannot run the XP session. The session's program lies in the
+  installing user's private home, and the account has no prefix and no `session.json`. It would need the installation where
+  every user can read it, and a prefix made at an account's first logon (long on the Atom, and large). Until then accounts
+  are for sharing only (decision 12).
 
 - **Phase 4 in the session**: the checks of step 9 need the user's logon on the EeePC; the bench session needs the inotify limit
   raised (or the user's idle VS Code and Claude processes closed) to be run as a session.
