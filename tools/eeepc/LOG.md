@@ -40,7 +40,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | X config | `/etc/X11/xorg.conf.d/20-intel.conf`: `Driver "intel"`, `Option "DRI" "3"` | The patched driver gives gen3 DRI3 only when asked | 2026-11-26 |
 | X config | `/etc/X11/xorg.conf.d/10-nodpms.conf`: blanking, standby, suspend and off times 0; `DPMS` false on LVDS1 | The screen never blanks (see "Not yet explained") | ? |
 | X config | `/etc/X11/xorg.conf.d/50-touchpad.conf`: `NaturalScrolling` true, `Tapping` on for the touchpad | Natural scrolling, and tap to click (a double tap is a double click) | 2026-11-27 |
-| Wine | `.local/wine-install` built with ntsync (repo 0a46acc), patches up to Wine 0181 (repo 4161ec3, deployed 2026-11-29) | Wine uses `/dev/ntsync` for its synchronization instead of asking the wineserver; 0157 batches immediate mode GL calls; 0158 and 0159 are for the screen savers and the lock screen; 0160 gives the Linux columns each file's mode and owner; 0161 keeps copy and paste working after a folder window is closed; 0162 to 0164 are for mounted disc images; 0165 keeps Explorer from freezing when its windows redraw at once; 0166 keeps the desktop taking clicks after a program ends while it holds the mouse; 0120 keeps the access lists of files in the XP session too, so the Recycle Bin works; 0167 stores whole what XP's picture viewer registers, so image files have their icons; 0168 to 0170 are for USB sticks and memory cards, LUKS-encrypted ones included; 0171 to 0174 are for network drives; 0175 is for browsing computers and shares, 0176 to 0178 for XP's Sharing tab | 2026-11-28 |
+| Wine | `.local/wine-install` built with ntsync (repo 0a46acc), patches up to Wine 0182 (repo 328dddc, deployed 2026-11-29) | Wine uses `/dev/ntsync` for its synchronization instead of asking the wineserver; 0157 batches immediate mode GL calls; 0158 and 0159 are for the screen savers and the lock screen; 0160 gives the Linux columns each file's mode and owner; 0161 keeps copy and paste working after a folder window is closed; 0162 to 0164 are for mounted disc images; 0165 keeps Explorer from freezing when its windows redraw at once; 0166 keeps the desktop taking clicks after a program ends while it holds the mouse; 0120 keeps the access lists of files in the XP session too, so the Recycle Bin works; 0167 stores whole what XP's picture viewer registers, so image files have their icons; 0168 to 0170 are for USB sticks and memory cards, LUKS-encrypted ones included; 0171 to 0174 are for network drives; 0175 is for browsing computers and shares, 0176 to 0178 for XP's Sharing tab, 0179 to 0182 for XP's User Accounts | 2026-11-28 |
 | Display manager | LightDM, `/etc/lightdm/lightdm.conf.d/95-xp-greeter.conf`: `greeter-session=xp-greeter`, `user-session=xp-shell`; the greeter's code and XP files in `/usr/local/share/win4wine/greeter` | The XP logon screen and the win4wine session (win4wine's install) | 2026-11-23, reinstalled 2026-11-27 |
 | PAM | `/etc/pam.d/win4wine-lock` (`@include common-auth`, `@include common-account`), installed by `greeter/install.sh` | The session's lock screen checks the password with it | 2026-11-27 |
 | Session config | `~/.config/win4wine/session.json`: wine, prefix, `en_US.UTF-8`. `session.json.before-trace` is the copy kept while a `+server` trace was on | | 2026-11-23 |
@@ -56,9 +56,10 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Network | `avahi-daemon` (first installed with `redshift-gtk`), marked as manually installed | mDNS for My Network Places (`session/network_places.py`) | 2026-11-27 |
 | Disc images and USB sticks | `udisks2` | "Mount" on `.iso` files, and `session/removable.py` for sticks and memory cards: it mounts them without root, and Wine makes drives of them | 2026-11-27 |
 | Network drives and shares | `gvfs gvfs-backends gvfs-fuse smbclient samba`; `cr` in group `sambashare`; `smbd` and `nmbd` **disabled** | Mounting SMB (later sftp) shares without root for network drives, Samba usershares for XP's Sharing tab ([plans/samba.md](../../plans/samba.md)); Samba runs only while something is shared | 2026-11-28 |
-| Samba config | `/etc/samba/smb.conf` as `session/samba_setup.py` leaves it: `[homes]`, `[printers]` and `[print$]` commented out (lines marked `#lunaticos#`), and a marked block in `[global]` with `guest account = cr`, `load printers = no`, `disable spoolss = yes`. The original is `smb.conf.lunaticos-orig` | Only folders shared from XP are reachable; guests act as `cr`, as the home folder is closed to "nobody" | 2026-11-28 |
+| Samba config | `/etc/samba/smb.conf` as `session/samba_setup.py` leaves it: `[homes]`, `[printers]` and `[print$]` commented out (lines marked `#lunaticos#`), and a marked block in `[global]` with `force user = cr` (until 2026-11-29: `guest account = cr`), `load printers = no`, `disable spoolss = yes`. The original is `smb.conf.lunaticos-orig` | Only folders shared from XP are reachable; every visitor, guest or account, acts as `cr`, as the home folder is closed to others | 2026-11-29 |
 | polkit | `/etc/polkit-1/rules.d/50-lunaticos-samba.rules`: `cr`, in the active local session, may start and stop `smbd` and `nmbd` | The XP session runs Samba only while something is shared | 2026-11-28 |
-| Accounts | `pkexec` (Debian's polkit front end); `/usr/local/libexec/win4wine-account` (root, 0755, a copy of `session/account_root.py`); `/usr/share/polkit-1/actions/org.lunaticos.account.policy`; `/etc/polkit-1/rules.d/50-lunaticos-accounts.rules`: `cr`, in the active local session and in `sudo`, may run the helper | XP's User Accounts changes Linux and Samba accounts (plan phase 4, [plans/samba.md](../../plans/samba.md)). Installed by `scripts/setup.sh` (`pkexec`) and `session/account_setup.py` | 2026-11-29 |
+| Accounts | `pkexec` (Debian's polkit front end); `/usr/local/libexec/win4wine-account` (root, 0755, a copy of `session/account_root.py`); `/usr/share/polkit-1/actions/org.lunaticos.account.policy`; `/etc/polkit-1/rules.d/50-lunaticos-accounts.rules`: `cr`, in the active local session and in `sudo`, may run the helper | XP's User Accounts changes Linux and Samba accounts (plan phase 4, [plans/samba.md](../../plans/samba.md)). Installed by `scripts/setup.sh` (`pkexec`) and `session/account_setup.py`. Accounts made there are for sharing only (shell `nologin`) | 2026-11-29 |
+| Test account | `anna` (uid 1001, in `users`, shell `nologin`, home `/home/anna`, a Samba entry), made in XP's User Accounts; its password is a weak test one | Trying User Accounts and sharing. Remove it with XP's dialog when done (the home folder stays) | 2026-11-29 |
 | Show-off | `screenfetch` | Shows people what's running on the machine | 2026-11-27 |
 
 ## Open
@@ -84,6 +85,25 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-11-29: accounts for sharing only, shares open to accounts, Wine 0182
+
+- **What:** with the user logged off:
+  - in `~/win4wine`: `git fetch fork && git checkout -B master fork/master` (3b9cfc9 to 8da5f42), `bridge-wm/build.sh`;
+  - from the development machine: `wine/container-build.sh --deploy` (Wine 0182);
+  - the prefix additions as `scripts/setup.sh` runs them (`prefix/extras.py`, `session/linux_apps.py`,
+    `xp-explorer/scripts/pins.py` in `xvfb-run`, `wineserver -k` and `-w`), then `prefix/stage.py` in `xvfb-run`, which the
+    session would otherwise run at the next logon;
+  - `sudo python3 session/account_setup.py --user cr` and `sudo python3 session/samba_setup.py --user cr`;
+  - `sudo usermod -s /usr/sbin/nologin anna`.
+- **Why:** `control userpasswords2` did nothing (328dddc). A logon as a new account went back to the greeter, so accounts
+  are now for sharing only (8da5f42), and an account could not open a share in `cr`'s home (5bcdb0d).
+- **Result:** the additions took 455 s, `stage.py` 98 s. `smb.conf` differs in one line, `force user = cr` for
+  `guest account = cr`; `smbd` and `nmbd` stay disabled and stopped. LightDM's user list is `cr` alone, and `su anna` says
+  "This account is currently not available". Not yet tried: a session, a share opened from another computer.
+- **Undo:** `git checkout -B master 3b9cfc9`, `bridge-wm/build.sh`; `.local/wine-install-old` back in place of
+  `wine-install`, and the prefix additions again; the two set-up scripts again from that checkout (then
+  `sudo net cache flush`); `sudo usermod -s /bin/bash anna`.
 
 ### 2026-11-29: User Accounts' fixes for names with capitals deployed
 
