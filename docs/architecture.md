@@ -589,7 +589,10 @@ them, changes their full name and type, and resets their passwords. They are Lin
 Control Panel's **User Accounts** and the user picture in the Start menu open the same dialog. XP opens its HTML panel there (`nusrmgr.cpl`), which does not work
 here ([plans/samba.md](../plans/samba.md), part C), so `prefix/extras.py` puts a `nusrmgr.cpl` of ours in the system
 directory (`xp-explorer/helpers/lunaticusers.c`): an applet with the name, description and icon of XP's `shell32.dll` that
-starts `rundll32 netplwiz.dll,UsersRunDll`. What the caller asks for beyond that is ignored.
+starts `rundll32 netplwiz.dll,UsersRunDll`. What the caller asks for beyond that is ignored. The applet then takes the
+dialog's **Advanced** tab away (stored passwords, the .NET Passport wizard, Local Users and Groups, Ctrl+Alt+Delete at
+logon: none of them does anything here): it waits for the dialog's window and posts it `PSM_REMOVEPAGE`, since the dialog
+has no setting for its tabs. `control userpasswords2` in Run starts the dialog without the applet, so it keeps the tab.
 
 ```
 netplwiz ─► netapi32 NetUser*, NetLocalGroup* (0179) ─► lunaticaccounts.dll ─┬─ reads Z:\etc\passwd and Z:\etc\group

@@ -768,7 +768,11 @@ menu's user picture. Tried on the EeePC (2026-11-29, repo deaf861): all three op
 user; from the icon and the category it showed after 3.4 and 3.3 s. Whoever builds the panel removes it and installs XP's
 file in its place.
 
-<img src="../docs/images/showcase/accounts-control-panel.png" alt="Control Panel on the EeePC in Classic View with the User Accounts icon and the dialog it opened" width="800" />
+Since later the same day the applet also takes the dialog's Advanced tab away, as nothing on it does anything
+([docs/architecture.md](../docs/architecture.md#accounts-xp-explorerhelperslunaticaccountsc-sessionaccountpy-sessionaccount_rootpy));
+tried on the bench, where the account's Properties kept both their tabs. `control userpasswords2` in Run still shows it.
+
+<img src="../docs/images/showcase/accounts-control-panel.png" alt="Control Panel in Classic View with the User Accounts icon and the dialog it opened" width="800" />
 
 #### Findings (bench, headless, 2026-11-29)
 
