@@ -1,0 +1,21 @@
+pipeline {
+    agent { label 'debian13-amd64' }
+    options { disableConcurrentBuilds() }
+    parameters {
+        string(name: 'ARTIFACT_STORE', defaultValue: '/srv/lunatic-update/builds',
+               description: 'Build agent directory for release artifacts')
+        string(name: 'BUILD_ENVIRONMENT', defaultValue: 'debian13-amd64-v1',
+               description: 'Bump when compiler, container, flags or Wine build dependencies change')
+    }
+    stages {
+        stage('Build and verify') {
+            steps {
+                sh 'bash update/build.sh "$ARTIFACT_STORE" "$BUILD_ENVIRONMENT"'
+                sh 'python3 -m unittest discover -s update -p "test_*.py"'
+            }
+        }
+        stage('Record build') {
+            steps { archiveArtifacts artifacts: '.local/lunatic-update-build.json', fingerprint: true }
+        }
+    }
+}
