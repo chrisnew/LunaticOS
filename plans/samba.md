@@ -423,9 +423,8 @@ A needs the user; B runs alone on the bench up to its step 9, which needs the us
 
 ### A. Phases 1 to 3 on the EeePC (with the user)
 
-Everything is installed there ([LOG.md](../tools/eeepc/LOG.md)). On 2026-11-29 item 1 was done but for the reconnect (see
-[step 9](#step-9-on-the-eeepc-with-the-user--partly-done-2026-11-29)), and item 4's sharing and opening from another
-computer, not its check of Samba stopping; items 2, 3, 5 and 6 are open. Skill
+Everything is installed there ([LOG.md](../tools/eeepc/LOG.md)). On 2026-11-29 items 1 and 4 were done (see
+[step 9](#step-9-on-the-eeepc-with-the-user--partly-done-2026-11-29)); items 2, 3, 5 and 6 are open. Skill
 `eeepc`. Ask the user first: it needs a logon, and a second computer on the same network that shares a folder (ask which;
 the bench's `laptop` is not on the EeePC's network).
 
@@ -744,11 +743,12 @@ applied, `account_setup.py` run (sudo worked without a password prompt on the ma
 The wizard added an account in a session there, and the greeter logon showed what decision 12 answers. With that deployed
 (2026-11-29, the user's checks, the logs read after): `control userpasswords2` opens the dialog; a folder shared with
 changes allowed lets the account create and overwrite a file from another computer; Remove takes the Linux and the Samba
-account away and keeps the home folder; the greeter shows the installing user alone.
+account away and keeps the home folder; the greeter shows the installing user alone. Samba started with the share and
+stopped when it was removed (the journal, so polkit's rule works). `Y:`, with its password in the login keyring,
+reconnected after a reboot without asking.
 
-Open there: the account types and Reset Password. Phase 1's network drive `Y:` was mapped and connects there; its password
-is in the login keyring, but **the reconnect after a log off is not proven**: the gvfs mount was still there at the next
-logon, since an open SSH session kept the user's services running. Check it after a reboot.
+Open there: the account types and Reset Password. A log off with an SSH session open keeps the user's services, and with
+them a drive's gvfs mount, so a reconnect is only tested after a reboot or without one.
 
 ### C. XP's HTML User Accounts panel (later, research first)
 
