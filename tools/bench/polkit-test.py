@@ -636,6 +636,17 @@ def real_right_password(b):
     b.screen.gone(window)
 
 
+def real_typed_at_once(b):
+    """Typed as soon as it holds the keyboard, while it may still be loading
+    what it needs to read the keys."""
+    process = b.pkexec()
+    window = wait_for(b.screen.window, 'the prompt')
+    wait_for(b.screen.grabbed, 'the prompt to hold the keyboard')
+    b.screen.enter(PASSWORD)
+    b.approved(process)
+    b.screen.gone(window)
+
+
 def real_wrong_then_right(b):
     process = b.pkexec()
     window = b.screen.prompt()
@@ -733,6 +744,7 @@ CHECKS = [
     ("the agent's log has no password and no cookie", log_has_no_secrets),
     ('accounts without the rule: one prompt for a wizard, one more later', one_permission_for_a_wizard),
     ('real prompt: the right password', real_right_password),
+    ('real prompt: typed as soon as it holds the keyboard', real_typed_at_once),
     ('real prompt: a wrong password, then the right one', real_wrong_then_right),
     ('real prompt: three wrong passwords (127)', real_three_wrong),
     ('real prompt: Escape (126)', real_escape),
