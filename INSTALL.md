@@ -53,7 +53,8 @@ If it fails, just run it again: finished steps are skipped. Everything it builds
    It sets Samba up for XP's folder sharing (`session/samba_setup.py`): in `/etc/samba/smb.conf` the `[homes]`,
    `[printers]` and `[print$]` shares are switched off and **visitors from the network, guests or with an account, act as `lunatic-net`**, a system account made for them (no login, no home folder). It gets only what others may read or change, so what is private to you stays closed. Visitors reach only the folders you share from XP (never your home folder itself, and no files whose names start with a dot); a polkit rule lets the XP session start and stop Samba, which no longer starts at boot.
    It also lets XP's User Accounts change accounts (`session/account_setup.py`): a root-owned copy of `session/account_root.py`
-   at `/usr/local/libexec/win4wine-account`, which polkit runs for you while you are in `sudo`, and nothing else. Accounts made there are for sharing only: they open
+   at `/usr/local/libexec/win4wine-account`, which polkit runs only after an administrator's password, asked for by the
+   session's permission prompt, and nothing else. Accounts made there are for sharing only: they open
    your shared folders with their password, but cannot log on to the computer.
 2. Fetches Wine 11.0, applies the patches and builds it (`.local/wine-install`; about 90 minutes on 4 cores; log in `.local/wine-build.log`).
    While it builds, only the step, the number and share of files compiled, an estimate of the time left and the last few lines of output are shown.
@@ -135,7 +136,7 @@ Restart the display manager (or reboot).
 | `screen_saver` | `true` | start the screen saver chosen in XP's Display Properties after its wait time (XP shell, X11) |
 | `lock_screen` | `true` | lock the screen on Win+L, `LockWorkStation` and "On resume, password protect", behind XP's Welcome screen (XP shell, X11; needs `/etc/pam.d/win4wine-lock`, which `greeter/install.sh` and so `setup.sh --greeter` install) |
 | `lock_on_suspend` | `true` | with the lock screen: lock before the machine sleeps and when logind asks (`loginctl lock-session`) |
-| `permission_prompt` | `true` | when Linux wants an administrator's password (`pkexec`, `systemctl` and other users of polkit; XP's User Accounts does not ask yet, as its polkit rule still lets it through, [plans/uac.md](plans/uac.md) task 6), fade the desktop to grey and ask for it in a dialog of XP's look (XP shell, X11; needs `polkitd`). `false`: no prompt, and what needs a password is refused |
+| `permission_prompt` | `true` | when Linux wants an administrator's password (XP's User Accounts, `pkexec`, `systemctl` and other users of polkit), fade the desktop to grey and ask for it in a dialog of XP's look (XP shell, X11; needs `polkitd`). `false`: no prompt, and what needs a password is refused, so XP's User Accounts can then change nothing |
 | `dpms` | `0` | seconds idle after which the monitor goes off (the X server's power saving); `0` never. XP's Power Options do not set it |
 | `cursor_theme` | `win4wine-xp` | cursor theme; `null` for none |
 | `shutdown_command`, `reboot_command` | `systemctl --no-ask-password poweroff` / `reboot` | commands run by Turn Off Computer. The session ends as they run, so they must not ask for a password |
@@ -183,7 +184,7 @@ crisp on every output; set the DPI to the scale of the output you mostly use (14
 - The password prompt ("Administrator permission") ends by itself after 120 s without input, and Escape cancels it. Should
   it not close, press Ctrl+Alt+F2 for a text console (or use a shell already open over ssh), log in and run
   `pkill -f xp-permission.py`; Ctrl+Alt+F7 goes back. What it did is in `polkit.log`. To switch it off, set
-  `"permission_prompt": false` and log on again.
+  `"permission_prompt": false` and log on again; until it is set back, XP's User Accounts cannot change anything.
 - If the Welcome screen does not appear: `/var/log/lightdm/seat0-greeter.log`. When something it needs is missing, it falls back to LightDM's usual greeter.
 
 ## Uninstall
@@ -197,7 +198,7 @@ sudo rm -f /etc/X11/xorg.conf.d/20-win4wine-shadowfb.conf   # remove the virtual
 sudo python3 session/samba_setup.py --undo       # Samba's smb.conf as it was, without the polkit rule
 python3 session/smb_share.py --clear             # the entries on the folders above shares (as the user)
 sudo userdel lunatic-net                         # the account visitors act as, made by samba_setup.py
-sudo python3 session/account_setup.py --undo      # the account helper and its polkit action and rule
+sudo python3 session/account_setup.py --undo      # the account helper and its polkit action
 ```
 
 The builds, extracted files and prefix go away with `.local/` of this checkout.

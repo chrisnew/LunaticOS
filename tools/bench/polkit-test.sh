@@ -17,6 +17,7 @@ root=$(cd -- "$(dirname -- "$0")/../.." && pwd)
 image=w4w-bench:trixie
 checkout=/home/tester/win4wine
 name=w4w-polkit-$$
+old_setup=f2658e8   # the last commit whose account_setup.py writes the rule
 
 [[ $# -le 1 && ${1:-} != -* ]] || { sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 2; }
 shots=${1:-}
@@ -27,6 +28,9 @@ docker image inspect "$image" >/dev/null 2>&1 || "$root/tools/bench/bench.sh" im
 docker run -d --init --name "$name" -v "$root/.local/assets:/opt/assets:ro" "$image" sleep infinity >/dev/null
 docker exec "$name" mkdir -p "$checkout"
 tar -C "$root" --exclude=__pycache__ -cf - session greeter tools/bench tools/eeepc/drive.py | docker exec -i "$name" tar -C "$checkout" -xf -
+# The account set-up as it was while it wrote a rule, for the upgrade from it.
+git -C "$root" show "$old_setup:session/account_setup.py" |
+    docker exec -i "$name" sh -c "cat > $checkout/session/account_setup_old.py"
 echo "container $name: installing polkit"
 docker exec "$name" sh -c 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -yq \
     --no-install-recommends polkitd pkexec' >/tmp/polkit-test-apt.$$ 2>&1 ||

@@ -243,10 +243,9 @@ everything else: nothing polls, so an idle machine is not woken up.
 
 ## Administrator permission (`session/polkit_agent.py`, `greeter/xp-permission.py`)
 
-When a Linux program needs administrator rights through polkit (`pkexec`, `systemctl` and other D-Bus services), the
-desktop fades to XP's grey and a dialog in XP's look says which program wants to do what, and asks for an administrator's
-password ([plans/uac.md](../plans/uac.md)). Only in the XP shell's X11 session. **XP's User Accounts does not ask yet**: its
-polkit rule still lets it through ([plans/uac.md](../plans/uac.md), task 6).
+When something on the Linux side needs administrator rights through polkit (XP's User Accounts, `pkexec`, `systemctl` and
+other D-Bus services), the desktop fades to XP's grey and a dialog in XP's look says which program wants to do what, and
+asks for an administrator's password ([plans/uac.md](../plans/uac.md)). Only in the XP shell's X11 session.
 
 ```text
 program ─► polkitd ─► session/polkit_agent.py ─► greeter/xp-permission.py ─► polkit-agent-helper-1 ─► PAM
@@ -274,7 +273,7 @@ supervisor (session/screen.py) ─► the agent: "hide" before the lock screen o
 - **What it protects against**: people at the machine who do not know a password. **Not** programs that already run as the
   user: on X11 they can read the keyboard, send keys and draw a dialog that looks like this one. Vista's secure desktop has
   no counterpart here, and `sudo` in a terminal has the same limits.
-- **One prompt for a wizard**: once XP's User Accounts asks, it shares one permission among its changes ([below](#accounts-xp-explorerhelperslunaticaccountsc-sessionaccountpy-sessionaccount_rootpy)).
+- **One prompt for a wizard**: XP's User Accounts shares one permission among its changes ([below](#accounts-xp-explorerhelperslunaticaccountsc-sessionaccountpy-sessionaccount_rootpy)).
 - **What must not ask**: what the session does by itself, with nobody to answer, tells polkit so (`--no-ask-password` for
   `systemctl`, `--no-user-interaction` for `udisksctl`), including the power commands that run as the session ends.
 
@@ -714,10 +713,10 @@ netplwiz ─► netapi32 NetUser*, NetLocalGroup* (0179) ─► lunaticaccounts.
   cannot log on at the logon screen (which leaves them out), over SSH or on a console, since an account of its own has no XP
   desktop yet ([plans/samba.md](../plans/samba.md), decision 12).
 - **The root helper**: pkexec runs only a root-owned copy of `session/account_root.py` (`session/account_setup.py` installs
-  it, with its polkit action and rule). The rule lets the installing user, in the active local session and while in `sudo`,
-  run it without a password. It checks every name and argument, runs no shell, takes passwords on stdin (from the DLL they
+  it, with its polkit action). polkit runs it only for the active local session and only after an administrator's password,
+  which the [permission prompt](#administrator-permission-sessionpolkit_agentpy-greeterxp-permissionpy) asks for. It checks every name and argument, runs no shell, takes passwords on stdin (from the DLL they
   travel in a file in `/run/user/UID`, deleted as it is read), and refuses to remove the account in use or the last
-  administrator who can log on. As on XP with an administrator logged on, whatever runs as that user can change accounts.
+  administrator who can log on.
 - **One password for a wizard**: every change is an `account.py` of its own, and polkit asks each new parent of pkexec
   again, while XP's Add wizard makes five calls at Finish. So the first `account.py` forks a **keeper**, which runs pkexec for
   all of them, one at a time; the action is `auth_admin_keep`, which polkit remembers for one parent for a while. The

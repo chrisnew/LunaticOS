@@ -13,8 +13,8 @@ PKEXEC_UID set to the caller's uid (from SO_PEERCRED), and only for callers in
 the group sudo. Others get exit 127, as pkexec says when it refuses. While the
 file /tmp/pkexec-mock.cancel exists, every request gets 126, as when the
 permission prompt is cancelled.
-What the polkit rule and action allow is not tested here: the bench has no
-polkit (tests/account_setup.py checks the files). The server's log is
+What the polkit action asks for is not tested here: the bench has no polkit
+(tools/bench/polkit-test.sh tries it with the real one). The server's log is
 /tmp/pkexec-mock.log.
 """
 import grp

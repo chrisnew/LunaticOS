@@ -149,6 +149,8 @@ User Accounts (netplwiz) ─► netapi32 NetUser*/NetLocalGroup* (local, patched
   read Samba's account list (`pdbedit -L`) and the Linux users (uid 1000 to 59999). Groups map **Administrators ↔ `sudo`**
   and **Users ↔ `users`**. Changing anything runs `win4wine-account`, a small root helper allowed by a polkit rule for the
   active local session's user. It does only these operations, with checked names, and gets passwords on stdin.
+  *(2026-12-01: the rule is gone; polkit asks for an administrator's password before the changes,
+  [uac.md](uac.md#task-6-user-accounts-asks).)*
 - How exactly, file by file: [phase 4, step by step](#b-phase-4-accounts-step-by-step).
 
 ## Phase 0: findings
@@ -568,6 +570,9 @@ New files, modelled on [session/samba_setup.py](../session/samba_setup.py) and i
     subject.isInGroup("sudo")` → `polkit.Result.YES`.
 
   `--undo` removes all three.
+
+  *(2026-12-01: `account_setup.py` no longer writes the rule and removes it where it is; the action asks for an
+  administrator's password (`auth_admin_keep`), [uac.md](uac.md#task-6-user-accounts-asks).)*
 - **`tests/account_root.py`** and **`tests/account_setup.py`**: unit tests in the style of `tests/smb_share.py` and
   `tests/samba_setup.py` (look at how those are run in [docs/development.md](../docs/development.md#tests) and add rows to
   its table). Cover every refusal of the table above, the undo of a half-made `add`, that no password appears in any

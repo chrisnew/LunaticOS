@@ -29,6 +29,7 @@ WRONG = 'Wrong ^3'
 RUN = '/usr/local/bin/polkit-test-run'
 ACCOUNT_ACTION = Path('/usr/share/polkit-1/actions/org.lunaticos.account.policy')
 ACCOUNT_RULE = Path('/etc/polkit-1/rules.d/50-lunaticos-accounts.rules')
+ACCOUNT_HELPER = '/usr/local/libexec/win4wine-account'
 SHOTS = Path('/tmp/polkit-shots')
 DISPLAY = ':7'
 
@@ -56,6 +57,11 @@ def start_polkitd():
     return subprocess.Popen([POLKITD, '--no-debug'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def account_setup(name):
+    subprocess.run([sys.executable, '-B', str(ROOT / 'session' / name), '--user', USER], check=True,
+                   stdout=subprocess.DEVNULL)
+
+
 def system():
     run = subprocess.run
     run(['useradd', '-m', '-G', 'sudo', '-c', 'Second Admin', SECOND], check=True)
@@ -64,15 +70,13 @@ def system():
     Path(RUN).write_text('#!/bin/sh\nexec /usr/bin/id -u\n')
     os.chmod(RUN, 0o755)
     Path('/usr/share/polkit-1/actions/org.lunaticos.test.policy').write_text(POLICY)
-    # XP's User Accounts' helper and action, as setup.sh installs them, without
-    # the rule. The action allows only a local active session, which a container
-    # has none of: this copy of it asks anyone what it asks such a session.
-    run([sys.executable, '-B', str(ROOT / 'session/account_setup.py'), '--user', USER], check=True,
-        stdout=subprocess.DEVNULL)
-    ACCOUNT_RULE.unlink(missing_ok=True)    # the user cannot look: rules.d is root's
-    action = ACCOUNT_ACTION.read_text()
-    assert '<allow_active>auth_admin_keep</allow_active>' in action, action
-    ACCOUNT_ACTION.write_text(action.replace('<allow_any>no</allow_any>', '<allow_any>auth_admin_keep</allow_any>'))
+    # XP's User Accounts' helper, action and rule as the earlier set-up made
+    # them. The rule holds for a local active session only, which a container
+    # has none of: this copy of it leaves that out.
+    account_setup('account_setup_old.py')
+    rule = ACCOUNT_RULE.read_text()
+    assert 'polkit.Result.YES' in rule and 'subject.local && subject.active &&' in rule, rule
+    ACCOUNT_RULE.write_text(rule.replace('subject.local && subject.active &&', ''))
     Path('/run/dbus').mkdir(exist_ok=True)
     Path('/run/dbus/pid').unlink(missing_ok=True)
     run(['dbus-daemon', '--system', '--fork'], check=True)
@@ -85,7 +89,18 @@ def system():
                              env={'PATH': '/usr/bin:/bin', 'HOME': entry.pw_dir, 'USER': USER,
                                   'LANG': 'en_US.UTF-8'})
     for line in tests.stdout:
-        if line == 'RESTART\n':
+        if line == 'UPGRADE\n':
+            account_setup('account_setup.py')
+            assert not ACCOUNT_RULE.exists(), 'the set-up left the rule'
+            # The action allows only a local active session: this copy of it
+            # asks anyone what it asks such a session.
+            action = ACCOUNT_ACTION.read_text()
+            assert '<allow_active>auth_admin_keep</allow_active>' in action, action
+            ACCOUNT_ACTION.write_text(action.replace('<allow_any>no</allow_any>',
+                                                     '<allow_any>auth_admin_keep</allow_any>'))
+            tests.stdin.write('done\n')
+            tests.stdin.flush()
+        elif line == 'RESTART\n':
             polkitd.terminate()
             polkitd.wait()
             polkitd = start_polkitd()
@@ -228,6 +243,25 @@ class Bench:
                 self.agent.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 self.agent.kill()
+
+
+def account_change(b):
+    """A change that finds no account, through the root helper: (status, answer)."""
+    status, out, errors = b.result(b.pkexec(ACCOUNT_HELPER, 'group', 'remove', 'users', 'no-such-user'))
+    return status, out.split('\n')[:2]
+
+
+def old_rule_asks_nothing(b):
+    """Without this, the check that follows the new set-up would show nothing."""
+    wait_for(lambda: account_change(b) == (0, ['error', '2221']), 'the rule to let the change through')
+    equal(b.prompts(), 0, 'prompts')
+
+
+def new_setup_removes_the_rule(b):
+    print('UPGRADE', flush=True)
+    equal(sys.stdin.readline(), 'done\n', 'the upgrade')
+    # polkit reads its rules again by itself, a moment later. No agent yet.
+    wait_for(lambda: account_change(b) == (127, ['']), 'pkexec to be refused without an agent')
 
 
 def no_agent(b):
@@ -449,8 +483,8 @@ def agent_ends(b):
 
 
 def one_permission_for_a_wizard(b):
-    """The four changes of XP's Add wizard through session/account.py, polkit and
-    the root helper: one prompt, and another one after the keeper has ended."""
+    """The changes of XP's Add wizard through session/account.py, polkit and the
+    root helper: one prompt, and another one after the keeper has ended."""
     directory = b.directory / 'accounts'
     (directory / 'bin').mkdir(parents=True)
     (directory / 'run').mkdir(mode=0o700)
@@ -721,6 +755,8 @@ def real_log_has_no_secrets(b):
 
 
 CHECKS = [
+    ('the old rule: an account change needs no password', old_rule_asks_nothing),
+    ('the new set-up removes it: refused without an agent (127)', new_setup_removes_the_rule),
     ('without an agent, pkexec is refused (127)', no_agent),
     ('the agent registers', registers),
     ('a second agent ends with 2', second_agent),
@@ -742,7 +778,7 @@ CHECKS = [
     ('the agent ends: its prompt ends', agent_ends),
     ('an agent started hidden asks only after show', started_hidden),
     ("the agent's log has no password and no cookie", log_has_no_secrets),
-    ('accounts without the rule: one prompt for a wizard, one more later', one_permission_for_a_wizard),
+    ('accounts ask: one prompt for a wizard, one more later', one_permission_for_a_wizard),
     ('real prompt: the right password', real_right_password),
     ('real prompt: typed as soon as it holds the keyboard', real_typed_at_once),
     ('real prompt: a wrong password, then the right one', real_wrong_then_right),

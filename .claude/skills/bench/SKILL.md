@@ -144,7 +144,7 @@ From the laptop: `docker exec NAME-laptop smbclient -N -L //NAME`. `tests/netsha
 
 **Accounts** (XP's User Accounts, `control userpasswords2`) are set up by `start` too: `account_setup.py` installs the root
 helper as `setup.sh` does, and `tools/bench/pkexec-mock.py` stands in for polkit's `pkexec` (it runs only the helper, and only
-for callers in `sudo`; `tester` is added to `sudo` and `users`). What the polkit rule allows is not tested here. A command that
+for callers in `sudo`; `tester` is added to `sudo` and `users`). What the polkit action asks for is not tested here (`polkit-test.sh` does that with polkit). A command that
 takes no password needs `</dev/null`: the stand-in reads its whole stdin, as a script's rest would be eaten otherwise.
 
 A computer that goes away: `docker network disconnect NAME-net NAME-laptop`, and back with
