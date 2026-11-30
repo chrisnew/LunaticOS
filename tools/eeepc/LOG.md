@@ -749,7 +749,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   (`tools/eeepc/dacl-backup.py save`, 7 lists), `~/acl-backup-prep/` (`smb.conf` as it was, `usershares.txt`, `prefix/`
   of 2.9 GB, and copies of the two ACL files).
 - **Result:** `testparm` says `force user = lunatic-net`; `smbd` and `nmbd` stay off until a share is made. The session's
-  logon checks are still to do (the Recycle Bin, then a new ssh login).
+  logon checks: a new ssh login works; the Recycle Bin probe (task 4's `startmenu.exe`) exits 0 on C: and H:, and each bin lists the earlier files (1 and 2 items, 2026-11-30 after the logon). The probe does not show message boxes, so the screen was not looked at.
 - **Undo:** `python3 session/smb_share.py --clear` (as `cr`), then `sudo python3 session/samba_setup.py --undo` (and
   `sudo userdel lunatic-net`), then `setfacl --restore ~/acl-backup.txt` and
   `python3 tools/eeepc/dacl-backup.py restore ~/acl-backup-dacl.txt`; the Wine install is `.local/wine-install-old`; the prefix
