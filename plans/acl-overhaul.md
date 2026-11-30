@@ -685,7 +685,22 @@ the group's rights, with a `+`.
 
 ## Measured on the EeePC
 
-Not yet (task 1).
+Read-only, 2026-11-30 (no change made; checkout at `5447fc5`, which is before 0185 and the Samba settings of this plan):
+
+- Home: ext4 (`/dev/sda3`, `rw,noatime`, ACLs on by default). `~` is **700 cr**, `/home` 755 root. Session umask 0002.
+  The home folder is not group- or other-writable, so `chmod go-w ~` is not needed.
+- Shares: `net usershare info --long` is empty. Nothing is shared now.
+- Samba: `force user = cr` (not yet `lunatic-net`), **no `veto files`** (dot files are visible to visitors once something
+  is shared). Samba's pid directory is missing when `testparm` runs as cr (a warning only).
+- Folders with a stored list (`user.wine.dacl`) in the home folder: `~/share test` (770, a leftover test folder, with a
+  464-byte list), `~/RECYCLER` (775), `~/RECYCLER/S-1-5-21-0-0-0-1000` (770, 172 bytes), and the prefix's own folders
+  (`drive_c/RECYCLER/...`, `Templates/Normal.dot`, `Users/Public/DRM`, Adobe's). The Recycle Bin's list is the one task 4 needs.
+- `~/.ssh/authorized_keys` is **664** (`.ssh` is 700). OpenSSH's StrictModes refuses a group-writable key file, but a
+  key login worked during these checks, so it needs checking in `/var/log/auth.log` before anything is changed.
+- `/media/cr` is **750 root**, with an access ACL that gives user cr `r-x` (`USER 1000 5`) and mask 5. Decision 7 applies.
+- `~/.local/state/win4wine/shares.log` has only a start line. `ext4` features (`ea_inode`) were not read: `dumpe2fs` needs root
+  and was left for the user's OK.
+- Wine: `.local/wine-install` is from 2026-11-24, before 0185; it needs `--deploy` from a 0185 build (step 2).
 
 ## In short
 
