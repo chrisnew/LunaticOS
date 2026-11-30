@@ -4,7 +4,7 @@ Status (2026-11-30): analysed and measured on the bench, reviewed against the co
 [tasks](#tasks) that can be carried out one by one. **Built and on the EeePC** (since 2026-11-30, task 1): the home folder cannot be shared or
 opened up (`smb_share.py`, Wine 0185), and visitors get no dot files ([picture](../docs/showcase.md#sharing-folders)).
 On the bench (2026-11-30): tasks 2 to 9 and 11 are done and pushed (Wine 0186 to 0188, the Samba account, `share-rights.py`).
-Open: task 7's test C16 (a question for the user, see its row), task 10 (the demo in the bench session, which the plan gives to
+Open: task 10 (the demo in the bench session, which the plan gives to
 the `bench-driver` agent) and task 12 (the EeePC, with the user). Decisions 1 to 7 are [taken](#decisions). To go on:
 [Where things stand](#where-things-stand).
 
@@ -129,7 +129,7 @@ checkout): `$B stop w4w-acl`, `$B sync w4w-acl`, `$B start w4w-acl`.
 | 4. The Recycle Bin, before | **done** (2026-11-30, bench, today's Wine): both runs exit 0; the baseline is below |
 | 5. Wine 0120: stored lists checked and marked | **partly done** (2026-11-30, bench): lists of any size are read, broken ones ignored, the mark is stored. C19 passes; C17 and C20 pass since task 7.  The Recycle Bin, `inherit-source` and `netshare` pass |
 | 6. Wine 0187: Linux permissions from lists | **done** (2026-11-30, bench, Wine 0187): `file_acl.py --task 6` has 0 failures; the Recycle Bin on C: and H: exits 0 and lists the earlier files; `netshare`, `inherit-source` and `home-rights` pass; the home folder is 0700. Two choices the task did not give: a named entry or the group that gets less than Everyone gives has a deny for the rest (without it Everyone adds to it), and a named entry's x on a file comes from the group's x bit |
-| 7. Wine 0186: `SetSecurityInfo`'s protection | **done, with one open question** (2026-11-30, bench, Wine 0186): C14, C15, C17 and C20 pass, C19 too. C16 fails in its second round: an unprotected set of `D:(A;OICI;FA;;;U)` on a folder whose parent is 0755 gives mode 0755, not the 0700 the case expects. The parent's inheritable Everyone entry comes in, as C14 (same set-up, 0755) expects and as Windows does. Waiting for the user: keep the expectation and change the case, or make the parent private. `inherit-source` and `netshare` pass (netshare with `WIN4WINE_EXTERNAL_SHELL` set). So `--task 7` cannot pass until that is settled |
+| 7. Wine 0186: `SetSecurityInfo`'s protection | **done** (2026-11-30, bench, Wine 0186): `file_acl.py --task 7` and `--task 8` have 0 failures. C16 now has a private parent (0700, owner-only list), as its expectation needs; its first version had a 0755 parent, which passed on the inherited Everyone entry. `inherit-source` and `netshare` pass |
 | 8. Wine 0188: `TreeResetNamedSecurityInfoW` | **done** (2026-11-30, bench, Wine 0188): C24 and C25 pass. Not yet: the tab itself (Properties, Sharing, Make this folder private on the bench, then `stat`), which needs the bench driven by hand (task 10) |
 | 9. Samba as `lunatic-net` | **done** (2026-11-30, bench): `tests/smb_share.py` (24 cases, in the bench, as this plan asks) and `tests/samba_setup.py` (12) pass. On the bench, `id lunatic-net` shows its own group only, and `testparm` says `force user = lunatic-net`. Not yet on the EeePC (task 12) |
 | 10. The demo on the bench | open |
