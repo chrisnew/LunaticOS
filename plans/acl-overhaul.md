@@ -159,7 +159,7 @@ Easy to get wrong (all found 2026-11-30):
 | 7. Wine 0186: `SetSecurityInfo`'s protection | **done** (2026-11-30, bench, Wine 0186): `file_acl.py --task 7` and `--task 8` have 0 failures. C16 now has a private parent (0700, owner-only list), as its expectation needs; its first version had a 0755 parent, which passed on the inherited Everyone entry. `inherit-source` and `netshare` pass |
 | 8. Wine 0188: `TreeResetNamedSecurityInfoW` | **partly done** (2026-11-30, bench): C24 and C25 pass, and the patch is on the EeePC. Missing: the tab itself (task 10, step 4) |
 | 9. Samba as `lunatic-net` | **done** (2026-11-30, bench): `tests/smb_share.py` (24 cases, in the bench, as this plan asks) and `tests/samba_setup.py` (12) pass. On the bench, `id lunatic-net` shows its own group only, and `testparm` says `force user = lunatic-net`. On the EeePC since the deploy of task 12. Its docs are incomplete: task 17 |
-| 10. The demo on the bench | **partly done, stopped at step 4** (2026-11-30): steps 1 to 3 pass (step 1 is `aa7e62b`). Step 4 fails: the share helper cannot import `posix_acl`, so the tab never shares. Its record: [Results of task 10](#results-of-task-10) |
+| 10. The demo on the bench | **partly done, stopped at step 4** (2026-11-30): steps 1 to 3 pass (step 1 is `af2830d`). Step 4 fails: the share helper cannot import `posix_acl`, so the tab never shares. Its record: [Results of task 10](#results-of-task-10) |
 | 11. `tools/share-rights.py` | **done** (2026-11-30, bench): `tests/share_rights.py` (8 cases) passes; the tool asks once per share and changes nothing without a y. Its use on the EeePC is task 12 |
 | 12. On the EeePC | **partly done** (2026-11-30, [LOG](../tools/eeepc/LOG.md)): the backups, the deploy of `490c2fc` with its Wine, `lunatic-net`, a new ssh login and the Recycle Bin probe. Missing: [the steps listed in the task](#task-12-on-the-eeepc-with-the-user) |
 | 13–16. After the event | open (14 may come before it: [decision 8](#decisions)) |
@@ -899,7 +899,7 @@ For each step, the date, what was seen, the exact error texts, and where it diff
 [Where things stand](#what-is-left-in-this-order)). Steps 1 to 3 were done in the bench `w4w-acl`, with the bench's patch
 digest `09fe988b…` (equal to the install's).
 
-- **Step 1** (`tools/show-rights.py`): done, commit `aa7e62b`. Tried on a scratch folder: `access: u::rwx u:nobody:--x
+- **Step 1** (`tools/show-rights.py`): done, commit `af2830d`. Tried on a scratch folder: `access: u::rwx u:nobody:--x
   g::--- m::--x o::---` with mode 0710; a stored list parsed; a stored list with a cut-off header shows `list: broken`.
 - **Step 2** (set-up): the digests are equal. `show-rights.py` gave 0700 for the home folder, 0755 for `Holiday Photos` and
   `Private`, 0644 for the three pictures and `diary.txt`. No `access:`, `default:` or `list:` line. `id lunatic-net` gives
