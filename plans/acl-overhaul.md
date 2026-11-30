@@ -163,13 +163,13 @@ Easy to get wrong (all found 2026-11-30):
 | 11. `tools/share-rights.py` | **done** (2026-11-30, bench): `tests/share_rights.py` (8 cases) passes; the tool asks once per share and changes nothing without a y. Its use on the EeePC is task 12 |
 | 12. On the EeePC | **partly done** (2026-11-30, [LOG](../tools/eeepc/LOG.md)): the backups, the deploy of `490c2fc` with its Wine, `lunatic-net`, a new ssh login and the Recycle Bin probe. Missing: [the steps listed in the task](#task-12-on-the-eeepc-with-the-user) |
 | 13–16. After the event | open (14 may come before it: [decision 8](#decisions)) |
-| 17. The docs | open |
+| 17. The docs | **done** (2026-11-30, bench): all 17 rows and the error text are done. `tests/smb_share.py` (24) and `tests/samba_setup.py` (12) pass in `w4w-acl`; the grep for old wording finds nothing. Row 4's section is in [architecture.md](../docs/architecture.md#access-lists-and-linux-permissions-wine-0120-0185-to-0188); its claims were checked against patches 0185, 0187 and 0188 |
 | 18. Visitors cannot set extended attributes | open. Tried in a throwaway container: `ea support = no` works |
 | 19. Office XP and Visual Studio 6 on the bench | open, needs the user's media and product keys |
 
 ### What is left, in this order
 
-1. **[Task 17](#task-17-the-docs)**, the docs. It needs only a short test run on the bench.
+1. ~~**[Task 17](#task-17-the-docs)**, the docs.~~ Done 2026-11-30.
 2. **[Task 18](#task-18-visitors-cannot-set-extended-attributes)**, one Samba setting with its test.
 3. **[Task 10](#task-10-the-demo-on-the-bench)**, the demo. The code it tests is already on the EeePC, so **if step 3 (ssh) or
    step 4 (the tab) fails, stop and tell the user at once**.

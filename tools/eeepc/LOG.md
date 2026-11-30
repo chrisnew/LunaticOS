@@ -52,6 +52,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Colour temperature | `redshift-gtk` (brings `redshift`, `geoclue-2.0` and `avahi-daemon`, which is enabled); `~/.config/redshift.conf` with `location-provider=manual`; autostart switched off in `~/.config/autostart/redshift-gtk.desktop` | Trying whether it works as installed | 2026-11-27 |
 | Remote access | `openssh-server`; `~/.ssh/authorized_keys` mode 600 (was 664) | Driving and measuring the machine from the development machine; sshd's StrictModes | 2026-11-23, mode 2026-11-30 |
 | Profiling | `linux-perf` 7.3.4 (trixie-backports, matches the kernel) and `strace` | Profiling Wine programs on the machine itself; `perf_event_paranoid` stays 3, so perf runs with sudo | 2026-11-26 |
+| Package | `acl` (`getfacl`, `setfacl`), for the backups only: `~/acl-backup.txt` and `~/acl-backup-prep/` | The backups before the access-rights deploy; `dacl-backup.py` covers Wine's stored lists | 2026-11-30 |
 | Build tools | build-essential, MinGW, Xvfb, python3-xlib and the rest of win4wine's build dependencies | Building Wine and the bridge on the machine (Wine is now built in a container on the development machine) | 2026-11-23 |
 | Network | `avahi-daemon` (first installed with `redshift-gtk`), marked as manually installed | mDNS for My Network Places (`session/network_places.py`) | 2026-11-27 |
 | Disc images and USB sticks | `udisks2` | "Mount" on `.iso` files, and `session/removable.py` for sticks and memory cards: it mounts them without root, and Wine makes drives of them | 2026-11-27 |
@@ -113,12 +114,15 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - **Undo:** log out; `mv ~/win4wine/.local/wine-install ~/win4wine/.local/wine-install.0185 && mv
   ~/win4wine/.local/wine-install-old ~/win4wine/.local/wine-install`; `git checkout 5447fc5` in the checkout; the prefix
   additions have no undo of their own (they are re-run by `scripts/setup.sh` for any Wine).
+  **Corrected 2026-11-30:** since the access-rights deploy the same day (see "access rights deployed"), `wine-install-old` is
+  the 0185 build, not the Wine of 2026-11-24, so this undo no longer goes back to before 0185.
 
 ### 2026-11-30: authorized_keys is mode 600 (task 1, step 3)
 
 - **What:** `chmod 600 ~/.ssh/authorized_keys` (it was 664, in a 700 `~/.ssh`). Its one key is unchanged.
 - **Why:** group-writable key files are refused by sshd with StrictModes; the file was 664 and key logins had worked until
-  then, so this is a tightening, not a repair. The plan's task 1, step 5, asks for the key login to be checked in a new login.
+  then, so this is a tightening, not a repair. Debian's `sshd` accepts such a file when only the owner is in the group
+  (measured on the bench on 2026-11-30), which fits that the logins worked before. The plan's task 1, step 5, asks for the key login to be checked in a new login.
 - **Result:** new ssh logins with the key worked after the change.
 - **Undo:** `chmod 664 ~/.ssh/authorized_keys`.
 

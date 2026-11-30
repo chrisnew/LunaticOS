@@ -92,6 +92,7 @@ What is left: `set_context_attribute` and `replay_batch` 2.3% each, and `read_hp
 | `miniwm.c` | `wm.py`'s drag path in C with libxcb, to measure what a compiled WM would cost per step |
 | `servertrace.py` | Summarise a wineserver `+server` trace: requests per thread in the last N lines, with each thread's process |
 | `slice.py` | Requests per second of one process's threads in a slice of a `+server` trace |
+| `dacl-backup.py save FILE [FOLDER]`, `dacl-backup.py restore FILE` | Saves Wine's stored access lists (`user.wine.dacl`) under a folder (default: the home folder) and puts them back. `getfacl` does not save these lists, so the backups before the access-rights deploy need this tool |
 
 For a `+server` trace, add `+server` to `"debug"` in `session.json`. The wineserver traces every process.
 

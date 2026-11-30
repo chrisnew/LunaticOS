@@ -583,7 +583,7 @@ ntshrui.dll ─► netapi32 NetShare* ─► lunaticshare.dll ─► reads /var/
   refused; Wine patch 0185 keeps it from doing that to the home folder. **Names that start with a dot are out of visitors'
   reach** in every share (`veto files`), and a folder with such files in it cannot be deleted by a visitor.
 - **The set-up** (`session/samba_setup.py`, run by `scripts/setup.sh` with sudo): Samba's `[homes]`, `[printers]` and
-  `[print$]` off, every visitor as the user, dot files hidden, a polkit rule that lets the active local session start and stop `smbd` and `nmbd`, and
+  `[print$]` off, every visitor as `lunatic-net` (the script makes that account if it is missing), dot files hidden, a polkit rule that lets the active local session start and stop `smbd` and `nmbd`, and
   neither at boot. `--undo` takes it back.
 - **What the tab needs before it offers anything** (`prefix/extras.py`): the Server service running (Wine's, set to start),
   `ForceGuest` (Simple File Sharing), a Windows Firewall that allows file sharing (Wine patch 0177), guests allowed
@@ -593,6 +593,44 @@ ntshrui.dll ─► netapi32 NetShare* ─► lunaticshare.dll ─► reads /var/
 - **Limits**: "Make this folder private" and the tab's "View your Windows Firewall settings" do nothing. The tab's links to
   help open nothing. A folder reached only through a network drive cannot be shared. Windows 10 and later refuse guests
   unless told otherwise: their users log on with an account made in XP's User Accounts ([below](#accounts-xp-explorerhelperslunaticaccountsc-sessionaccountpy-sessionaccount_rootpy)).
+  A folder on a stick or disc cannot be shared if udisks2 mounted it below `/media/USER`: that folder belongs to root, and
+  visitors cannot pass through it. Copy the folder into My Documents and share the copy.
+
+## Access lists and Linux permissions (Wine 0120, 0185 to 0188)
+
+XP's access lists (DACLs) reach Linux in two parts. The **Linux permissions** (the mode and POSIX ACLs) are what the kernel
+checks, for Windows programs, Linux programs and Samba alike. The XP list itself is kept in the extended attribute
+`user.wine.dacl` (patch 0120), so that XP shows the list it wrote.
+
+- **The Linux permissions decide.** When a Windows program sets a list, Wine works out the mode and the POSIX ACLs from it
+  (patch 0187) and stores the list. Nothing checks the stored list when a file is opened: it is for showing.
+- **Writing a list back unchanged changes nothing**: not the mode, the POSIX ACLs or the stored list (0187).
+- **Names.** How XP's names map to Linux (patch 0187; the rows for other accounts and for `users` come later):
+
+  | In XP's list | On Linux |
+  |---|---|
+  | the owner | `user::`, not the group's bits |
+  | Everyone | `other::`, and at least as much for the owner and the group |
+  | the file's Linux group | `S-1-22-2-<gid>`, shown when its rights differ from Everyone's, so writing the list back keeps them |
+  | SYSTEM | nothing: root always gets in |
+  | Administrators | nothing: members of `sudo` can become root, so the group gets no Linux rights |
+  | other Linux users and groups | `S-1-22-1-<uid>` and `S-1-22-2-<gid>`, shown and kept |
+  | CREATOR OWNER | the owner, in the default ACL only |
+  | Deny | taken off what is allowed, where Linux can express it. Otherwise the result gives less, never more |
+
+  Folders get `x` with `r`. On files a list never adds `x`: a file keeps the `x` it has, for the classes that may read it.
+- **Inheritance.** A list set on a folder writes its inheritable entries as the folder's **default ACL**. The kernel applies
+  that to every new file and folder, whichever program makes it. Folders without a list keep following the umask.
+- **"Make this folder private"** (0188): the folder gets its list first, then everything in it, with the same rules. The
+  walk does not follow links and skips mount points. It skips dot files and files with several hard links when the list
+  opens them up, and other users' files, which it reports as an error. Any failure is returned to the tab: the tab never
+  reports success for a tree that was only partly changed.
+- **The home folder** (0185): a list that would open it up to the group or others is refused, and neither its mode nor its
+  stored list changes. A share below it makes it 0710, which lets visitors pass through and keeps the group out
+  (`sshd` accepts that, see [the set-up](#sharing-folders-xp-explorerhelperslunaticsharec-sessionsmb_sharepy)).
+- **Limits**: until a later change, a stored list is shown even after a `chmod` on Linux. Setting a folder's list does not
+  change what is already inside it, so "Allow network users to change my files" may not cover files that were there before.
+  On ext4 without `ea_inode`, a stored list over about 4 KB cannot be kept, and the rights are set without it.
 
 ## Accounts (`xp-explorer/helpers/lunaticaccounts.c`, `session/account.py`, `session/account_root.py`)
 
