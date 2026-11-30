@@ -40,7 +40,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | X config | `/etc/X11/xorg.conf.d/20-intel.conf`: `Driver "intel"`, `Option "DRI" "3"` | The patched driver gives gen3 DRI3 only when asked | 2026-11-26 |
 | X config | `/etc/X11/xorg.conf.d/10-nodpms.conf`: blanking, standby, suspend and off times 0; `DPMS` false on LVDS1 | The screen never blanks (see "Not yet explained") | ? |
 | X config | `/etc/X11/xorg.conf.d/50-touchpad.conf`: `NaturalScrolling` true, `Tapping` on for the touchpad | Natural scrolling, and tap to click (a double tap is a double click) | 2026-11-27 |
-| Wine | `.local/wine-install` built with ntsync (repo 0a46acc), patches up to Wine 0191 (repo 9d2fa0a, deployed 2026-11-30; the build of repo 5f29807, up to 0190, is in `wine-install-old`, and the one up to 0185 in `wine-install-before-0186`) | Wine uses `/dev/ntsync` for its synchronization instead of asking the wineserver; 0157 batches immediate mode GL calls; 0158 and 0159 are for the screen savers and the lock screen; 0160 gives the Linux columns each file's mode and owner; 0161 keeps copy and paste working after a folder window is closed; 0162 to 0164 are for mounted disc images; 0165 keeps Explorer from freezing when its windows redraw at once; 0166 keeps the desktop taking clicks after a program ends while it holds the mouse; 0120 keeps the access lists of files in the XP session too, so the Recycle Bin works; 0167 stores whole what XP's picture viewer registers, so image files have their icons; 0168 to 0170 are for USB sticks and memory cards, LUKS-encrypted ones included; 0171 to 0174 are for network drives; 0175 is for browsing computers and shares, 0176 to 0178 for XP's Sharing tab, 0179 to 0182 for XP's User Accounts; 0183 and 0184 let the Sharing tab open and share a folder again after it was unshared; 0185 keeps XP from opening the home folder to others (the home folder cannot be shared); 0186 to 0190 make the Linux permissions follow XP's access lists, so that "Make this folder private" and a share's rights hold, also for the files already in a folder; 0191 opens Office's documents from Explorer and Start, Run | 2026-11-30 |
+| Wine | `.local/wine-install` built with ntsync (repo 0a46acc), patches up to Wine 0191, 0149 and 0150 as of repo f40a954 (deployed 2026-11-30; the build of repo 9d2fa0a is in `wine-install-old`, and the one up to 0185 in `wine-install-before-0186`) | Wine uses `/dev/ntsync` for its synchronization instead of asking the wineserver; 0157 batches immediate mode GL calls; 0158 and 0159 are for the screen savers and the lock screen; 0160 gives the Linux columns each file's mode and owner; 0161 keeps copy and paste working after a folder window is closed; 0162 to 0164 are for mounted disc images; 0165 keeps Explorer from freezing when its windows redraw at once; 0166 keeps the desktop taking clicks after a program ends while it holds the mouse; 0120 keeps the access lists of files in the XP session too, so the Recycle Bin works; 0167 stores whole what XP's picture viewer registers, so image files have their icons; 0168 to 0170 are for USB sticks and memory cards, LUKS-encrypted ones included; 0171 to 0174 are for network drives; 0175 is for browsing computers and shares, 0176 to 0178 for XP's Sharing tab, 0179 to 0182 for XP's User Accounts; 0183 and 0184 let the Sharing tab open and share a folder again after it was unshared; 0185 keeps XP from opening the home folder to others (the home folder cannot be shared); 0186 to 0190 make the Linux permissions follow XP's access lists, so that "Make this folder private" and a share's rights hold, also for the files already in a folder; 0191 opens Office's documents from Explorer and Start, Run | 2026-11-30 |
 | Display manager | LightDM, `/etc/lightdm/lightdm.conf.d/95-xp-greeter.conf`: `greeter-session=xp-greeter`, `user-session=xp-shell`; the greeter's code and XP files in `/usr/local/share/win4wine/greeter` | The XP logon screen and the win4wine session (win4wine's install) | 2026-11-23, reinstalled 2026-11-27 |
 | PAM | `/etc/pam.d/win4wine-lock` (`@include common-auth`, `@include common-account`), installed by `greeter/install.sh` | The session's lock screen checks the password with it | 2026-11-27 |
 | Session config | `~/.config/win4wine/session.json`: wine, prefix, `en_US.UTF-8`. `session.json.before-trace` is the copy kept while a `+server` trace was on | | 2026-11-23 |
@@ -85,6 +85,24 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-11-30: Notepad run from the Windows folder has its controls (Wine 0149 and 0150)
+
+- **What:** with the user logged off:
+  - in `~/win4wine`: `git fetch fork && git checkout -B master fork/master` (9d2fa0a to f40a954);
+  - from the development machine: `wine/container-build.sh --deploy` (the build of 5f29807, up to 0190, is gone);
+  - the prefix additions as `scripts/setup.sh` runs them (`prefix/extras.py`, `session/linux_apps.py`,
+    `xp-explorer/scripts/pins.py` in `xvfb-run`, `wineserver -k` and `-w`);
+  - headless, `tests/windows-folder-comctl32.c` (32-bit and 64-bit) from temporary copies in the prefix's `C:\windows` and
+    `C:\w4w-wfc`, removed afterwards.
+- **Why:** `C:\windows\notepad.exe` had no edit field and no status bar (`BUGS.md`); `C:\windows\regedit.exe` likewise
+  had only its menu bar on the bench.
+- **Result:** the additions took 471 s and `extras.py --check` passes. The probe passes in all four cases. In the session,
+  `C:\windows\notepad.exe` and `C:\windows\regedit.exe` from Start, Run have all their controls (screenshots).
+  Start, Run `regedit` runs the copy in the system folders, not the one in `C:\windows`, so f40a954's message is wrong
+  there: the fault was only in opening the file in `C:\windows`.
+- **Undo:** `git checkout -B master 9d2fa0a`; `.local/wine-install-old` back in place of `.local/wine-install`; the prefix
+  additions again.
 
 ### 2026-11-30: Office documents open from Explorer (Wine 0191)
 
