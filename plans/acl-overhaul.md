@@ -2,8 +2,11 @@
 
 Status (2026-11-30): analysed and measured on the bench, reviewed against the code, and written as
 [tasks](#tasks) that can be carried out one by one. **Built and on the EeePC** (since 2026-11-30, task 1): the home folder cannot be shared or
-opened up (`smb_share.py`, Wine 0185), and visitors get no dot files ([picture](../docs/showcase.md#sharing-folders)). The rest
-is planned. Decisions 1, 2, 3 and 6 are [taken](#decisions). To go on: [Where things stand](#where-things-stand).
+opened up (`smb_share.py`, Wine 0185), and visitors get no dot files ([picture](../docs/showcase.md#sharing-folders)).
+On the bench (2026-11-30): tasks 2 to 9 and 11 are done and pushed (Wine 0186 to 0188, the Samba account, `share-rights.py`).
+Open: task 7's test C16 (a question for the user, see its row), task 10 (the demo in the bench session, which the plan gives to
+the `bench-driver` agent) and task 12 (the EeePC, with the user). Decisions 1 to 7 are [taken](#decisions). To go on:
+[Where things stand](#where-things-stand).
 
 Goal: each sentence on XP's Sharing tab is true here, for Windows programs, Linux programs and visitors from the network:
 
