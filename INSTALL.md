@@ -14,6 +14,14 @@
   detected from the ISO.
 - Network access (packages and the Wine source) and **about 40 GB of free space** (Wine's source and build).
 - A user who can use sudo.
+- **Recommended: an ext4 file system with the `ea_inode` feature** for the home folder (where the user's files and the
+  shares are). Windows' access lists of a folder can be longer than an extended attribute holds without it (about 4 KB),
+  and then the lists that the Sharing tab's "private" and the shares' rights need are not kept. `scripts/setup.sh` warns when
+  the feature is missing. Check it with `sudo dumpe2fs -h /dev/DEVICE | grep ea_inode` (the device of `findmnt -T ~`). Make
+  the file system with `mkfs.ext4 -O ea_inode`, or add it to an existing one with `sudo tune2fs -O ea_inode /dev/DEVICE`,
+  then run `sudo e2fsck -f /dev/DEVICE`, both with the file system unmounted (the root file system from a live system), and
+  after a backup. Without it everything else still
+  works, with shorter lists.
 
 ## 1. Set everything up
 
