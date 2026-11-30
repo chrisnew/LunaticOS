@@ -591,14 +591,14 @@ ntshrui.dll ─► netapi32 NetShare* ─► lunaticshare.dll ─► reads /var/
   default (`LanmanServer\DefaultSecurity`). The box "Allow network users to change my files" reads a share's access with
   `GetEffectiveRightsFromAclW` (0178).
 - **Limits**: the tab's "View your Windows Firewall settings" does nothing, and its links to help open nothing. "Allow
-  network users to change my files" lets visitors add files and delete them, but not overwrite the files that were there
-  before. In a writable share, visitors can rename a private folder, although they cannot open it, which XP does not allow.
+  network users to change my files" does not reach files that were closed on Linux, dot files and files with several hard
+  links. In a writable share, visitors can rename a private folder, although they cannot open it, which XP does not allow.
   A folder reached only through a network drive cannot be shared. Windows 10 and later refuse guests
   unless told otherwise: their users log on with an account made in XP's User Accounts ([below](#accounts-xp-explorerhelperslunaticaccountsc-sessionaccountpy-sessionaccount_rootpy)).
   A folder on a stick or disc cannot be shared if udisks2 mounted it below `/media/USER`: that folder belongs to root, and
   visitors cannot pass through it. Copy the folder into My Documents and share the copy.
 
-## Access lists and Linux permissions (Wine 0120, 0185 to 0188)
+## Access lists and Linux permissions (Wine 0120, 0185 to 0190)
 
 XP's access lists (DACLs) reach Linux in two parts. The **Linux permissions** (the mode and POSIX ACLs) are what the kernel
 checks, for Windows programs, Linux programs and Samba alike. The XP list itself is kept in the extended attribute
@@ -625,6 +625,15 @@ checks, for Windows programs, Linux programs and Samba alike. The XP list itself
   Folders get `x` with `r`. On files a list never adds `x`: a file keeps the `x` it has, for the classes that may read it.
 - **Inheritance.** A list set on a folder writes its inheritable entries as the folder's **default ACL**. The kernel applies
   that to every new file and folder, whichever program makes it. Folders without a list keep following the umask.
+- **What XP shows** (0189). A stored list is shown only while it still gives the rights the file has; an entry that only
+  lets the visitors pass through does not count. Otherwise a file or folder that has just what its folder passes on shows
+  that, as inherited. Otherwise XP gets a list made from the Linux permissions, protected: after a `chmod` that closes a
+  file, say.
+- **A change to a folder reaches what is in it** (0190), as on Windows: when `SetNamedSecurityInfo` changes what a folder
+  hands down, the files and folders in it whose lists are not protected get it. So "Allow network users to change my
+  files" covers the files that are there, taking it back closes them, and unticking "private" opens them. A file that was
+  closed on Linux stays closed, also after the folder was closed and shared again. Dot files and files with several hard
+  links are never opened up, links are not followed, and the first failure is returned.
 - **"Make this folder private"** (0188): the folder gets its list first, then everything in it, with the same rules. The
   walk does not follow links and skips mount points. It skips dot files and files with several hard links when the list
   opens them up, and other users' files, which it reports as an error. Any failure is returned to the tab: the tab never
@@ -633,10 +642,9 @@ checks, for Windows programs, Linux programs and Samba alike. The XP list itself
 - **The home folder** (0185): a list that would open it up to the group or others is refused, and neither its mode nor its
   stored list changes. A share below it makes it 0710, which lets visitors pass through and keeps the group out
   (`sshd` accepts that, see [the set-up](#sharing-folders-xp-explorerhelperslunaticsharec-sessionsmb_sharepy)).
-- **Limits**: until a later change, a stored list is shown even after a `chmod` on Linux. Setting a folder's list does not
-  change what is already inside it: "Allow network users to change my files" does not cover the files that were there before,
-  and unticking "Make this folder private" opens the folder but leaves what is in it closed.
-  On ext4 without `ea_inode`, a stored list over about 4 KB cannot be kept, and the rights are set without it.
+- **Limits**: a file closed on Linux inside a folder that is already closed looks like any other file in it, so sharing
+  the folder opens it, as XP would. Passing rights on takes a moment in a big folder. On ext4 without `ea_inode`, a stored
+  list over about 4 KB cannot be kept, and the rights are set without it.
 
 ## Accounts (`xp-explorer/helpers/lunaticaccounts.c`, `session/account.py`, `session/account_root.py`)
 
