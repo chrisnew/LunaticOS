@@ -52,7 +52,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Colour temperature | `redshift-gtk` (brings `redshift`, `geoclue-2.0` and `avahi-daemon`, which is enabled); `~/.config/redshift.conf` with `location-provider=manual`; autostart switched off in `~/.config/autostart/redshift-gtk.desktop` | Trying whether it works as installed | 2026-11-27 |
 | Remote access | `openssh-server`; `~/.ssh/authorized_keys` mode 600 (was 664) | Driving and measuring the machine from the development machine; sshd's StrictModes | 2026-11-23, mode 2026-11-30 |
 | Profiling | `linux-perf` 7.3.4 (trixie-backports, matches the kernel) and `strace` | Profiling Wine programs on the machine itself; `perf_event_paranoid` stays 3, so perf runs with sudo | 2026-11-26 |
-| Package | `acl` (`getfacl`, `setfacl`), for the backups only: `~/acl-backup.txt` and `~/acl-backup-prep/` | The backups before the access-rights deploy; `dacl-backup.py` covers Wine's stored lists | 2026-11-30 |
+| Package | `acl` (`getfacl`, `setfacl`), installed for the access-rights backups, which are deleted since | The backups before the access-rights deploy (`dacl-backup.py` covered Wine's stored lists); `sudo apt-get remove acl` takes it away | 2026-11-30 |
 | Build tools | build-essential, MinGW, Xvfb, python3-xlib and the rest of win4wine's build dependencies | Building Wine and the bridge on the machine (Wine is now built in a container on the development machine) | 2026-11-23 |
 | Network | `avahi-daemon` (first installed with `redshift-gtk`), marked as manually installed | mDNS for My Network Places (`session/network_places.py`) | 2026-11-27 |
 | Disc images and USB sticks | `udisks2` | "Mount" on `.iso` files, and `session/removable.py` for sticks and memory cards: it mounts them without root, and Wine makes drives of them | 2026-11-27 |
@@ -85,6 +85,15 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-11-30: the access-rights backups are deleted
+
+- **What:** in `~`, at the user's word: `rm -rf acl-backup-prep` and `rm -f acl-backup.txt acl-backup-dacl.txt
+  acl-backup-dacl-2.txt acl-backup.err`.
+- **Why:** the deploys of the access rights are in; the backups (mostly a copy of the prefix) took about 3 GB.
+- **Result:** 188 GB free (185 GB before). The live prefix and the Wine installs are as they were.
+- **Undo:** none. The undo of "access rights deployed" can no longer restore the saved rights (`setfacl --restore`,
+  `dacl-backup.py restore`) or the saved prefix and `smb.conf`.
 
 ### 2026-11-30: private folders and the writable share (Wine 0187, 0189 and 0190, prefix VERSION 24)
 
@@ -778,7 +787,8 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   `sudo userdel lunatic-net`), then `setfacl --restore ~/acl-backup.txt` and
   `python3 tools/eeepc/dacl-backup.py restore ~/acl-backup-dacl.txt`; the Wine install before it is `.local/wine-install-before-0186` (since the second deploy of 2026-11-30; `wine-install-old` is
   then this deploy's Wine); the prefix
-  is `~/acl-backup-prep/prefix`. `sudo apt-get remove acl` takes the package away.
+  is `~/acl-backup-prep/prefix`. `sudo apt-get remove acl` takes the package away. **Since 2026-11-30 the backups are
+  deleted** (see "the access-rights backups are deleted"): the steps that need them no longer work.
 
 ### 2026-11-27: redshift-gtk installed
 

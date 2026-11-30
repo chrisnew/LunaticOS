@@ -1040,8 +1040,8 @@ What is left, with the user at the machine:
 9. **Record it**: a LOG entry with what was measured and the undo (this takes the place of part of the earlier entry's undo,
    so link it). Replace the bench pictures with the EeePC's (skill `screenshots`). In `BUGS.md`, write for each fixed entry that
    it was checked on the EeePC, with the date.
-10. **Ask whether the backups can go** (2.9 GB), once the user is happy with the result. If they go, write in the LOG that
-    its undo needs them and no longer works.
+10. ~~Ask whether the backups can go.~~ Deleted on 2026-11-30 at the user's word (before steps 3 to 9), so the undo below
+    can no longer restore the saved rights, prefix or `smb.conf`.
 
 The undo, in this order: `python3 session/smb_share.py --clear` (as `cr`), `sudo python3 session/samba_setup.py --undo`,
 `sudo userdel lunatic-net`, `setfacl --restore ~/acl-backup.txt`, `python3 tools/eeepc/dacl-backup.py restore
