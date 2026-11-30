@@ -243,9 +243,10 @@ everything else: nothing polls, so an idle machine is not woken up.
 
 ## Administrator permission (`session/polkit_agent.py`, `greeter/xp-permission.py`)
 
-When a Linux program needs administrator rights through polkit (`pkexec`, `systemctl` and other D-Bus services, XP's User
-Accounts), the desktop fades to XP's grey and a dialog in XP's look says which program wants to do what, and asks for an
-administrator's password ([plans/uac.md](../plans/uac.md)). Only in the XP shell's X11 session.
+When a Linux program needs administrator rights through polkit (`pkexec`, `systemctl` and other D-Bus services), the
+desktop fades to XP's grey and a dialog in XP's look says which program wants to do what, and asks for an administrator's
+password ([plans/uac.md](../plans/uac.md)). Only in the XP shell's X11 session. **XP's User Accounts does not ask yet**: its
+polkit rule still lets it through ([plans/uac.md](../plans/uac.md), task 6).
 
 ```text
 program ─► polkitd ─► session/polkit_agent.py ─► greeter/xp-permission.py ─► polkit-agent-helper-1 ─► PAM
@@ -273,7 +274,7 @@ supervisor (session/screen.py) ─► the agent: "hide" before the lock screen o
 - **What it protects against**: people at the machine who do not know a password. **Not** programs that already run as the
   user: on X11 they can read the keyboard, send keys and draw a dialog that looks like this one. Vista's secure desktop has
   no counterpart here, and `sudo` in a terminal has the same limits.
-- **One prompt for a wizard**: XP's User Accounts shares one permission among its changes ([below](#accounts-xp-explorerhelperslunaticaccountsc-sessionaccountpy-sessionaccount_rootpy)).
+- **One prompt for a wizard**: once XP's User Accounts asks, it shares one permission among its changes ([below](#accounts-xp-explorerhelperslunaticaccountsc-sessionaccountpy-sessionaccount_rootpy)).
 - **What must not ask**: what the session does by itself, with nobody to answer, tells polkit so (`--no-ask-password` for
   `systemctl`, `--no-user-interaction` for `udisksctl`), including the power commands that run as the session ends.
 
