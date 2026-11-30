@@ -1,10 +1,10 @@
 # Plan: access rights that hold (XP's access lists, Linux permissions and Samba)
 
-Status (2026-11-30, after tasks 13 and 14): **tasks 1 to 11, 13, 14, 17 and 18 are built and pass on the bench**: XP's tab
-makes a folder private ([pictures](../docs/showcase.md#private-folders)), and "Allow network users to change my files"
-covers the files that are there (decision 8). The EeePC has the code of 2026-11-30's first deploy, **without Wine 0187's fix,
-0189 and 0190**, the share helper's modules or task 18's setting. Open: the rest of task 12, and Office XP and Visual
-Studio 6 (task 19, checked with task 12). To go on: [What is left, in this order](#what-is-left-in-this-order).
+Status (2026-11-30, after the second deploy): **tasks 1 to 11, 13, 14, 17 and 18 are done**: on the bench XP's tab makes a
+folder private ([pictures](../docs/showcase.md#private-folders)) and "Allow network users to change my files" covers the
+files that are there (decision 8). **The EeePC has all of it** (repo `5f29807`), but no session has run since. Open: the
+parts of task 12 that need the user at the machine, which include Office XP (task 19). To go on:
+[What is left, in this order](#what-is-left-in-this-order).
 
 Goal: each sentence on XP's Sharing tab is true here, for Windows programs, Linux programs and visitors from the network:
 
@@ -159,9 +159,9 @@ Easy to get wrong (all found 2026-11-30):
 | 9. Samba as `lunatic-net` | **done** (2026-11-30, bench): `tests/smb_share.py` (24 cases, in the bench, as this plan asks) and `tests/samba_setup.py` (12) pass. On the bench, `id lunatic-net` shows its own group only, and `testparm` says `force user = lunatic-net`. On the EeePC since the deploy of task 12 |
 | 10. The demo on the bench | **done** (2026-11-30, bench, Wine 0187 as of `027a4ce`): steps 1 to 10. Finding 1 is confirmed with the tab, so [decision 8](#decisions) was asked, and tasks 13 and 14 were built. Record: [Results of task 10](#results-of-task-10) |
 | 11. `tools/share-rights.py` | **done** (2026-11-30, bench): `tests/share_rights.py` (8 cases) passes; the tool asks once per share and changes nothing without a y. Its use on the EeePC is task 12 |
-| 12. On the EeePC | **partly done** (2026-11-30, [LOG](../tools/eeepc/LOG.md)): the backups, the deploy of `490c2fc` with its Wine, `lunatic-net`, a new ssh login and the Recycle Bin probe. Missing: [the steps listed in the task](#task-12-on-the-eeepc-with-the-user) |
+| 12. On the EeePC | **partly done** (2026-11-30, [LOG](../tools/eeepc/LOG.md)): the backups, both deploys (the second of `5f29807`: Wine, prefix, Samba), `lunatic-net`, steps 1 and 2, the walk's time; after the first deploy a new ssh login and the Recycle Bin probe. Missing: [steps 3 to 10](#task-12-on-the-eeepc-with-the-user) (step 5 has no share to look at) |
 | 13. Wine 0189: lists shown while they fit, and inherited ones | **done** (2026-11-30, bench; before the event, as task 14 needs it): `file_acl.py` C26, C27 and C29 to C31 pass, and the Recycle Bin probe ends with 0 on C: and H: |
-| 14. Wine 0190: a folder's change reaches what is in it | **partly done** (2026-11-30, bench): `file_acl.py` C32 and C33 pass (34 cases, 0 failures), and with the tab a visitor overwrites a file that was there. 5000 files take about 1 s on the bench. Missing: the time on the EeePC (task 12) |
+| 14. Wine 0190: a folder's change reaches what is in it | **done** (2026-11-30): `file_acl.py` C32 and C33 pass (34 cases, 0 failures), and with the tab a visitor overwrites a file that was there. 5000 files take about 1 s on the bench and about 25 s on the EeePC ([README](../tools/eeepc/README.md#access-rights)) |
 | 15, 16. After the event | open |
 | 17. The docs | **done** (2026-11-30, bench): all 17 rows and the error text are done. `tests/smb_share.py` (24) and `tests/samba_setup.py` (12) pass in `w4w-acl`; the grep for old wording finds nothing. Row 4's section is in [architecture.md](../docs/architecture.md#access-lists-and-linux-permissions-wine-0120-0185-to-0188); its claims were checked against patches 0185, 0187 and 0188 |
 | 18. Visitors cannot set extended attributes | **done** (2026-11-30, bench): `ea support = no` is in `samba_setup.py` and tested (`tests/samba_setup.py`, 12 pass), and with a share made by the tab (task 10, step 7). The EeePC gets it with task 12, step 1 |
@@ -1009,21 +1009,16 @@ Done on 2026-11-30 (entry "access rights deployed" in the [LOG](../tools/eeepc/L
 - after logging in: a new ssh login works (nothing was shared then), and the Recycle Bin probe ends with 0 on C: and H:. The
   probe does not show messages, so **nobody has looked at the screen yet**
 
-What is left, after tasks 10 and 17 to 19 and 13 and 14. **Time the walk** (task 14) after step 1:
-`tools/eeepc/acl-walk-time.py` with the probe built here. If allowing changes to 5000 files takes more than a few seconds,
-tell the user the number before going on.
+Done in the second deploy of 2026-11-30 (LOG entry "private folders and the writable share"):
 
-1. **Update the checkout, the Wine and the prefix** (the user is logged off, as the skill says; ask first). Task 10 needs a
-   **new Wine** (0187, `027a4ce`; 0189 and 0190). **Before** the `--deploy` run
-   `mv ~/win4wine/.local/wine-install-old ~/win4wine/.local/wine-install-before-0186`, otherwise the deploy deletes it. Put
-   the new path into the undo of the LOG entry. After the checkout, run `bridge-wm/build.sh` and the prefix additions: they
-   bring the share helper's two modules (`91cd1b4`), without which sharing from the tab fails. Run
-   `sudo python3 session/samba_setup.py --user cr` for task 18, and check that `testparm -s --parameter-name='ea support'`
-   says `No`. Changes to the session take effect at the next login.
-2. **Look, without changing anything:** `getent group cr`, `stat -c '%a %n' ~ ~/.ssh ~/.ssh/authorized_keys`,
-   `dpkg-query -W openssh-server`, `net usershare info --long`, and `python3 tools/show-rights.py ~ ~/"share test"`. Write the
-   results under [Measured on the EeePC](#measured-on-the-eeepc). If the group `cr` has other members, tell the user:
-   [`sshd` is then stricter](#what-sshd-accepts). If something is already shared, tell the user before going on.
+1. ~~Update the checkout, the Wine, the prefix and Samba~~ (`5f29807`; `wine-install-before-0186` keeps the older Wine).
+2. ~~Look, without changing anything.~~ Results under [Measured on the EeePC](#measured-on-the-eeepc). No share exists, so
+   step 5 has nothing to do, and `~/share test` is gone.
+
+Also done: **the walk's time** (task 14), about 25 s for 5000 files ([README](../tools/eeepc/README.md#access-rights)).
+
+What is left, with the user at the machine:
+
 3. **The Recycle Bin on screen**: it opens, shows its files, and gives no message. If XP says that it is corrupted, **click
    No** and stop. Yes empties it.
 4. **ssh while something is shared**, with the second way in open. The user shares a new test folder in the home folder with
@@ -1269,6 +1264,11 @@ account provider, patch 0181). Nothing in the Sharing tab needs it. It is useful
 the group's rights, with a `+`.
 
 ## Measured on the EeePC
+
+Task 12, step 2, read-only, 2026-11-30, logged off (checkout `f97780a`, before the second deploy): the group `cr` has no other
+member; `~` and `~/.ssh` are 700, `authorized_keys` 600; `openssh-server` 1:10.0p1-7+deb13u4; nothing is shared
+(`net usershare info --long` is empty, and `shares.log` has only a start line); `~/share test` is gone; `lunatic-net` (uid 997)
+is only in its own group; `testparm` says `force user = lunatic-net` and, until the deploy, `ea support = Yes`.
 
 **Changed since these checks** (2026-11-30, from the [LOG](../tools/eeepc/LOG.md)): Wine 0120 and 0185 to 0188, the
 checkout `490c2fc` (as deployed), `force user = lunatic-net`, `veto files = /.*/`, and `authorized_keys` at mode 600. Task 12,

@@ -254,3 +254,19 @@ governor `schedutil`, with [tests/security-time.c](../../tests/security-time.c):
 
 About 19 µs (3%) more per read, near the spread between runs. How often Explorer reads security while it lists a folder was
 not measured.
+
+## Access rights
+
+Measured 2026-11-30 (repo 5f29807), logged off, with `acl-walk-time.py` under `xvfb-run`: 5000 files in 50 folders in
+the home folder, passing a folder's new rights on to them (Wine patch 0190), as XP's Sharing tab does when "Allow network
+users to change my files" is ticked or unticked. The tab waits for it.
+
+| What the tab does | Time |
+|---|---|
+| allow changes | 25.2 s |
+| write the list back unchanged | 0.1 s |
+| take the rights back | 22.3 s |
+| allow changes again | 24.8 s |
+
+About 5 ms a file (the bench: 0.2 ms), so a folder of 500 pictures takes under 3 s.
+
