@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """How long the permission prompt takes to show: for each one that appears, the
 seconds from the start of the program that asks (pkexec, systemctl) to the
-dialog on the screen. It only reads, and ends after SECONDS (1800).
+dialog on the screen. It only reads, goes on over a log off and a new logon,
+and ends after SECONDS (1800).
 
 Run it from the development machine while the user tries things on the EeePC:
 
@@ -23,8 +24,15 @@ HZ = os.sysconf('SC_CLK_TCK')
 ASKERS = ('pkexec', 'systemctl', 'nmcli', 'pkcheck')
 BODY, CAPTION = (355, 337), (600, 147)  # points of the dialog on 1024x600
 
-d = display.Display()
-root = d.screen().root
+root = None
+
+
+def connect():
+    """The root window, or None while no session of the user's has the display."""
+    try:
+        return display.Display().screen().root
+    except Exception:
+        return None
 
 
 def pixel(window, point):
@@ -78,7 +86,18 @@ end = time.monotonic() + float(sys.argv[1] if len(sys.argv) > 1 else 1800)
 current, timed = None, set()
 print('watching', flush=True)
 while time.monotonic() < end:
-    window = shown()
+    if root is None:
+        root = connect()
+        if root is None:
+            time.sleep(1)
+            continue
+        print(f'{time.strftime("%H:%M:%S")} on the display', flush=True)
+    try:
+        window = shown()
+    except (error.ConnectionClosedError, OSError):
+        print(f'{time.strftime("%H:%M:%S")} the display is gone (log off)', flush=True)
+        root = current = None
+        continue
     if window != current:
         stamp = time.strftime('%H:%M:%S')
         if window:
