@@ -48,3 +48,9 @@ Built, with Safely Remove Hardware, Found New Hardware and AutoPlay (also for di
 ## Private folders
 
 Built, and checked on the EeePC: [plans/acl-overhaul.md](plans/acl-overhaul.md). What is left is there.
+
+## Administrator permission
+
+Asking for an administrator's password in XP's look when Linux wants one, in the manner of Vista's UAC.
+
+Built and tried on the bench, not yet on the EeePC: [plans/uac.md](plans/uac.md).
