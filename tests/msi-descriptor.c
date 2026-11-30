@@ -8,6 +8,9 @@
  *                                        EXE as the component's file, and print
  *                                        its descriptor (for trying a double-click)
  *   msi-descriptor-test.exe clean        remove it again
+ *   msi-descriptor-test.exe show TYPE... print the command line that each file
+ *                                        type's open verb stands for, e.g.
+ *                                        Word.Document.8 (reads only)
  *
  * It writes a made-up product to HKLM, so it needs an administrator, and
  * removes it when done. To see what XP's own msi.dll says under Wine, put that
@@ -167,6 +170,20 @@ static void command(const WCHAR *what, const WCHAR *desc)
     check("CommandLineFromMsiDescriptor gives the command", !error && text[0] == '"' && length == wcslen(text));
 }
 
+/* The command line of an installed file type, as the shell gets it. */
+static void show(const WCHAR *type)
+{
+    WCHAR key[512], value[600] = L"", text[600];
+    DWORD size = sizeof(value) - 2 * sizeof(WCHAR), length = 600, error;
+
+    swprintf(key, 512, L"%ls\\shell\\open\\command", type);
+    error = RegGetValueW(HKEY_CLASSES_ROOT, key, L"command", RRF_RT_REG_MULTI_SZ, NULL, value, &size);
+    if (!error) error = command_line(value, text, &length);
+    if (error) failures++;
+    if (error) wprintf(L"%ls: error %lu\n", type, error);
+    else wprintf(L"%ls: %ls\n", type, text);
+}
+
 int wmain(int argc, WCHAR **argv)
 {
     WCHAR directory[MAX_PATH], exe[MAX_PATH], missing[MAX_PATH], desc[512], withargs[512], other[512];
@@ -185,6 +202,12 @@ int wmain(int argc, WCHAR **argv)
         product_keys(1, argv[2], L"C:\\msi-probe\\missing.exe");
         descriptor(desc, PRODUCT, FEATURE, COMPONENT, L"");
         wprintf(L"%ls\n", desc);
+        return failures != 0;
+    }
+    if (argc > 2 && !wcscmp(argv[1], L"show")) {
+        int i;
+        command_line = (void *)GetProcAddress(LoadLibraryW(L"advapi32.dll"), "CommandLineFromMsiDescriptor");
+        for (i = 2; i < argc; i++) show(argv[i]);
         return failures != 0;
     }
     verbose = argc > 1 && !wcscmp(argv[1], L"-v");
