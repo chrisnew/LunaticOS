@@ -1,0 +1,500 @@
+# Plan: Linux Services, a snap-in for XP's Management Console
+
+Status (2026-11-30): planned, nothing built. A throwaway prototype works on the bench
+([what was tried](#what-was-tried)). No decision is open. Task 6 (Start, Stop and Restart) needs the password prompt of
+[uac.md](uac.md) on the EeePC first. Tasks 1 to 5, and task 7 without it, do not.
+
+Goal: XP's own Management Console (`mmc.exe`) opens a **Linux Services** console that lists the systemd services with their
+state, and starts, stops and restarts them with an administrator's password. For the demo, a visitor opens it from the
+Start menu and finds `bluetooth` among the services of the Debian underneath. Start turns the desktop grey, and XP's keys ask
+for the password, which the user types.
+
+## Decisions
+
+1. **Linux services are separate from Windows services** (the user, 2026-11-30). They are in a console of their own, and
+   nothing of them is in Wine's service manager. Why: [How Windows services work today](#how-windows-services-work-today).
+2. **A native snap-in in C**, built with MinGW as our other DLLs. No .NET: its snap-ins need .NET 2.0 or Wine Mono, too heavy
+   for the Atom.
+3. **Only MMC itself comes from the CD**: `mmc.exe`, `mmcbase.dll`, `mmcndmgr.dll` and `mfc42u.dll`, and `duser.dll`, which we
+   already extract. None of XP's administrative snap-ins ([Later](#later)).
+4. **They go into a folder of their own, `C:\xp\mmc`**, never over Wine's system DLLs, as IE6 and Media Player do.
+5. **The console file is written by hand** and is in Git. One saved by MMC must not be: see [Traps](#traps).
+6. **Start, Stop and Restart ask for an administrator's password** (the user, 2026-11-30), through polkit and the prompt of
+   [uac.md](uac.md), each time. LunaticOS adds **no polkit rule** for services. Before, the plan was to allow a few services
+   without a password. Some services [cannot be changed here](#services-that-cannot-be-changed-here) at all.
+   Enabling and disabling at boot is not part of this plan.
+
+## Services that cannot be changed here
+
+The password decides who may change a service. This list is only there so that an administrator does not end the session, or
+break what LunaticOS manages itself, with one click. Their commands are greyed, and the helper refuses them:
+
+| Services | Why |
+|---|---|
+| `lightdm`, `display-manager`, `dbus*`, `polkit`, `rtkit-daemon` | the session, and the prompt itself |
+| `systemd-*`, `initrd-*`, `user@*`, `user-runtime-dir@*`, `emergency`, `rescue` | the system. Some of them shut it down or change its mode |
+| `getty@*` | the text console, a way back when the desktop hangs |
+| `debug-shell` | starting it opens a root shell without a password |
+| `smbd`, `nmbd` | `smb_share.py` starts and stops them with XP's shares. A Stop would cut off shares that XP still shows |
+
+The others can be changed with the password, also those that LunaticOS uses. Without `NetworkManager` there is no network,
+without `udisks2` no USB sticks, and without `ssh` no new remote logins. `avahi-daemon` is started again by its socket.
+
+## How Windows services work today
+
+Wine has a service manager of its own, which knows nothing of systemd:
+
+- `services.exe` reads `HKLM\System\CurrentControlSet\Services` in the prefix. Wine's services come from `wine.inf`, and
+  installed programs add theirs. Office added `MDM` and `MOSEARCH`, which are set to manual on the EeePC
+  ([LOG.md](../tools/eeepc/LOG.md), 2026-11-26).
+- They are ordinary processes of the user, not root. On the EeePC on 2026-11-30: `services.exe`, two `winedevice.exe`,
+  `plugplay.exe`, `svchost.exe` (Event Log) and `rpcss.exe`, all as `cr`. `stop_wine()` in
+  [supervisor.py](../session/supervisor.py) (`wineserver -k`) ends what is left of them. systemd's services are not touched.
+- Our only change to the service manager is Wine patch 0012, the event XP's explorer waits for.
+
+What would clash if both were in one list, and does not with decision 1:
+
+- **Programs would see Linux services.** Every Windows program can list, stop or change what is in the service manager, and
+  installers do.
+- **Names look alike but mean different things.** "Lanman Server" is Wine's service, but Samba (`smbd`) is what serves the
+  shares. "Event Log" is not journald.
+- **XP's own Services console could stop what the session needs**, such as `RpcSs` (COM), `PlugPlay` or `Winedevice` (drivers,
+  among them the drives'). On the bench it lists them, and its Start button worked on Print Spooler. So it is not installed.
+
+So the snap-in calls **no** service manager function and writes nothing under `...\CurrentControlSet\Services` (checked in
+task 5). What is left to clash is on the Linux side, and the table above keeps those services out of reach.
+
+**`LanmanServer` does not need to run for sharing** (bench, 2026-11-30, Wine 0191). Until that day `extras.py` set it to start
+automatically, and the `wineboot -u` in `install_ie()` set it back to manual each time. Sharing works with it manual and
+stopped, so the setting was taken out (27acb11, with the details in [samba.md](samba.md)).
+
+## What was tried
+
+On the bench on 2026-11-30 with Wine 0191 and the files of the XP SP3 CD. Nothing was installed on the EeePC. Everything is
+in `.local/mmc-research/` on the development machine, which is not in Git: the packed files from the CD (`xp/`), our prototype
+(`proto/`) and the pictures. **If that folder is gone, stop and ask.** The container `w4w-mmc` (stopped) has XP's other
+snap-ins too. Do not use it to check the installation: they register things that hide missing steps.
+
+| Tried | Result |
+|---|---|
+| The prototype in XP's MMC (`own-snapin.png`) | Three columns and three made-up rows show |
+| `proto/handmade.msc` from Start, Run, in a **new** prefix with only the five files, the prototype and `assoc.reg` (`own-snapin-msc.png`) | Opens as "Linux Services", **on today's Wine, without a patch** |
+| Without the `.msc` keys of `assoc.reg` | "This file does not have a program associated with it": registering `mmcndmgr.dll` does not add them |
+| `mmc.exe` without `/32` | MMC first says that it cannot start the 64-bit one, then goes on |
+| A console saved by MMC, opened again | Fails: `comctl32_v6` lacks `ImageList_ReadEx`. Only its image lists need it, and our file has none |
+| Labels in the left tree | Cut off after the first letter. Cause found: task 1 |
+
+How long systemd's answers take on the EeePC (2026-11-30, over ssh, two runs each, bash's `time`):
+
+| Command | Time |
+|---|---|
+| `systemctl list-units --type=service --all --output=json` (115 services, 11 of them `not-found`, 15 KB) | 0.06 to 0.07 s |
+| `systemctl show --property=... ` of three named services | 0.14 s |
+| `systemctl list-unit-files --type=service --output=json` (startup types) | **3.2 to 3.3 s** |
+| starting `python3 -I` with `json` and `subprocess` (one run) | 0.33 s |
+
+So the list uses `list-units`, and startup types are for [later](#later). `list-units` has **only services systemd has
+loaded**: `cron` is in it, `bluetooth` and `smbd` are not. The demo needs `bluetooth`, so it is also asked for by name.
+
+**Not tried:** the label patch and its probe, anything with polkit, Start/Stop, icons, Refresh and menu commands in our
+snap-in, the Start menu shortcut, closing the console, and speed and memory on the EeePC.
+
+## Traps
+
+- **Never commit a console saved by MMC.** It holds Microsoft's folder icons as base64 text, which the pre-commit hook
+  **does not notice**. Start from `handmade.msc`: no `Bitmaps`, no `Icon`, and the only `Binary` is
+  `AQAAABQAAAAAAAAAAwAAAP////8=` (20 bytes of numbers).
+- **No polkit rule for services.** From knowledge of systemd, not tried here: allowing
+  `org.freedesktop.systemd1.manage-units` as a whole also allows transient units, which run any command as root, and
+  `manage-unit-files` can enable a unit file that the user wrote.
+- **`systemctl` asks only without `--no-ask-password`.** Only the three commands of task 6 leave it out. The lists must never
+  ask.
+- **Build the DLL with `-Wl,--kill-at`**, as the others. Without it the export is `DllGetClassObject@12`, and COM does not find
+  it (it happened with the prototype).
+- **Write the registry with the 32-bit tools** (`C:\windows\syswow64\regedit.exe` and `regsvr32.exe`), as extras.py does. MMC
+  reads the 32-bit view. A plain `reg query` may show the 64-bit one, so check with `C:\windows\syswow64\reg.exe`.
+- **Register after `install_ie()`.** Its `wineboot -u` can undo what was written before it, as it did with `LanmanServer`
+  (above). Wine also has a `mmcndmgr.dll`, only a version stub, so `mmc.exe` needs `mmcndmgr=native`, and so does the
+  `regsvr32` call.
+- **MMC passes special values as data objects** (`IS_SPECIAL_DATAOBJECT(d)`), and NULL. Check both before using one.
+- **A selected row is in the cookie** given to `QueryDataObject`. The prototype ignores it; task 6 must not.
+- **`python3 -I` does not look in the script's folder.** The helper needs the `sys.path.insert` line that `smb_share.py` has.
+- **`.local/wine-upstream` and `.local/wine-build` are shared.** If `wine/patch-edit.py sync` fails at the start of task 1,
+  another change may be in progress: stop and ask.
+
+## Tasks
+
+Do them in order. Each ends with a commit on `master` with the subject given. Push as CLAUDE.md says. Use the skills
+`wine-patch`, `bench`, `screenshots` and `eeepc`. Do not use the containers of other work (`w4w-acl`, `w4w-acl-laptop` and
+`w4w-bench`). Make one for this: `tools/bench/bench.sh up w4w-svc`.
+
+`IDEAS.md`, `.claude/skills/bench/SKILL.md` and `.claude/skills/screenshots/SKILL.md` had the user's uncommitted changes, and
+`plans/xdg-folders.md` and `.claude/agents/` were not in Git, on 2026-11-30. Commit only your own lines
+(`tools/stage-edit.py`), and never `git add -A`.
+
+**Stop and ask** when a check gives something other than what is written here and the cause is not clear, when MMC needs
+another DLL or another missing Wine function, and before anything on the EeePC (task 7).
+
+### Task 1: Wine, the labels in the tree
+
+**Cause** (from a `+treeview` trace): `TREEVIEW_DrawItem` measures the label, then asks the program about custom drawing. MMC
+answers by asking for the same item's text (`TVM_GETITEMW`). Its text comes from a callback, so `TREEVIEW_UpdateDispInfo` sets
+`textWidth` to 0, and nothing measures it again. The trace shows `drawing text L"Console Root" at ((16,0)-(20,15))`, a box
+4 pixels wide.
+
+1. Write the probe **first**: `tests/treeview-draw-text.c`, added to [tests/build.sh](../tests/build.sh) with `-lcomctl32`.
+   It makes a tree view of 300x60 with one item whose text is `LPSTR_TEXTCALLBACKW`. Its parent:
+   - answers `TVN_GETDISPINFOW` with `Linux Services`;
+   - answers `NM_CUSTOMDRAW` with `CDRF_NOTIFYITEMDRAW` at `CDDS_PREPAINT`. At `CDDS_ITEMPREPAINT` it sends `TVM_GETITEMW`
+     (`TVIF_TEXT`, with a buffer) for that item, and returns `CDRF_DODEFAULT`.
+
+   It has the tree view draw into a white memory bitmap with `WM_PRINTCLIENT` (`PRF_CLIENT`) and counts the pixels that are
+   not white and lie more than 12 pixels right of the label's left edge (`TVM_GETITEMRECT` with `TRUE`, taken before drawing).
+   It prints the count, and PASS with exit code 0 if it is above 0, otherwise FAIL with exit code 1. Without the custom draw
+   reply (argument `plain`) it must print PASS on any Wine, which shows that the probe itself works.
+2. Run both on today's Wine, headless and in a prefix of their own (`WINEPREFIX=/tmp/pfx xvfb-run -a $W ...` in
+   `bench.sh sh w4w-svc`), so that the tree view is Wine's and not XP's: `plain` gives **PASS**, the other **FAIL**. If not,
+   the probe is wrong: fix it, not Wine.
+3. `wine/patch-edit.py sync`, then `mark`. In `dlls/comctl32/treeview.c`, `TREEVIEW_DrawItem` (line 2585 on 2026-11-30), change
+
+   ```c
+       if (cditem & CDRF_NEWFONT)
+   ```
+
+   to
+
+   ```c
+       /* The custom draw handler may have asked for the item's text, which resets the width. */
+       if ((cditem & CDRF_NEWFONT) || !item->textWidth)
+   ```
+
+4. `wine/patch-edit.py make dlls/comctl32/all dlls/comctl32_v6/all` (both are built from this file; MMC uses v6).
+   Then `wine/patch-edit.py new 0192-comctl32-treeview-custom-draw-text-width.patch --after 0191` (or the next free number), its
+   header, and `sync`. No opt-in: this is a general fix.
+5. [docs/patches.md](../docs/patches.md): the count at the top, the list of patches without the opt-in, its row, and "good"
+   under the last section. [docs/development.md](../docs/development.md): the probe.
+6. `wine/container-build.sh`, then both runs of the probe again.
+
+**Done when** both runs give PASS. Tasks 3 and 5 look at the labels in MMC itself.
+
+**Commit:** `Wine 0192: labels in the tree of XP's Management Console are whole`
+
+### Task 2: MMC's files from the CD
+
+1. [extract/extract.py](../extract/extract.py): in `FILES`, with a comment, `('mmc.exe', 'mmcbase.dll', 'mmcndmgr.dll',
+   'mfc42u.dll')` in the group `'mmc'`. Add `'mmc'` to `ADDED_GROUPS`, and `'mmc': 'mmc/mmcndmgr.dll'` to the checks in
+   `missing_groups()`. The CD has a second `MFC42U.DLL` under `ASMS`, and the existing sort already prefers the one in `I386`.
+2. `python3 extract/extract.py --missing .local/assets` now prints `mmc` (and nothing else that it did not print before).
+3. The XP CD is not on the development machine, so unpack the files fetched before:
+
+   ```sh
+   mkdir -p .local/assets/mmc
+   docker run --rm -i -v "$PWD/.local:/l" w4w-bench:trixie sh -ec '
+       for f in MMC.EX_ MMCBASE.DL_ MMCNDMGR.DL_ MFC42U.DL_; do
+           cabextract -q -L -d /l/assets/mmc /l/mmc-research/xp/$f; done'
+   ls -ln .local/assets/mmc
+   ```
+
+   Expected, owned by your user: `mfc42u.dll` 981760 bytes, `mmc.exe` 1414656, `mmcbase.dll` 163328, `mmcndmgr.dll` 1872896.
+   (This command was run into another folder on 2026-11-30.)
+
+**Done when** `--missing` no longer prints `mmc`, and `git status` shows no new file. The new code in `extract()` itself has
+not run then: say so in the commit message.
+
+**Commit:** `extract: XP's Management Console`
+
+### Task 3: MMC in the prefix
+
+All of it in [prefix/extras.py](../prefix/extras.py), and only if `assets/mmc/mmcndmgr.dll` exists. The keys are those of
+`.local/mmc-research/proto/assoc.reg`.
+
+1. `copy_files()`: the four files and `assets/system32/duser.dll` go to `C:\xp\mmc`.
+2. A function `mmc_registry(xpx)`, in the style of `sharing_registry()`:
+
+   | Key | Value |
+   |---|---|
+   | `HKCU\Software\Wine\AppDefaults\mmc.exe\DllOverrides` | `mmcndmgr` = `native` |
+   | `HKCR\.msc` | default `MSCFile` |
+   | `HKCR\MSCFile` | default `Microsoft Common Console Document` |
+   | `HKCR\MSCFile\DefaultIcon` | default `C:\xp\mmc\mmc.exe,1` |
+   | `HKCR\MSCFile\shell` | default `open` |
+   | `HKCR\MSCFile\shell\open\command` | default `"C:\xp\mmc\mmc.exe" /32 "%1" %*` |
+   | `HKLM\Software\Microsoft\Windows\CurrentVersion\App Paths\mmc.exe` | default `C:\xp\mmc\mmc.exe` |
+
+3. In `apply()`, **after** `xpx.install_ie(...)` and after `add_file_types()`, but before the last `stop()` and `stage()`: run
+   `C:\windows\syswow64\regsvr32.exe /s C:\xp\mmc\mmcndmgr.dll` with `WINEDLLOVERRIDES='mscoree,mshtml=;mmcndmgr=n'`, then
+   `regedit()` with `mmc_registry()`. Keep this order, since the registration may write some of these keys.
+4. Raise `VERSION` by one (it was `'24'`).
+
+**Check** in a **new** container (`tools/bench/bench.sh up w4w-svc`, then `start`):
+
+- `python3 session/wine.py 'C:\windows\syswow64\reg.exe' query 'HKCR\MSCFile\shell\open\command'` (in `bench.sh sh w4w-svc`,
+  with the heredoc quoted) prints the command with `/32`.
+- Start, Run, `C:\xp\mmc\mmc.exe /32` opens "Console1", and **"Console Root" in its tree is whole** (task 1).
+- Its Add/Remove Snap-in (Ctrl+M, Add) offers no Services, Computer Management or Device Manager.
+- `tools/bench/bench.sh stop`, `prefix`, `start`: the first two checks give the same again.
+
+**Done when** all four hold. If "Console Root" is cut off although task 1's probe passes, stop and ask: MMC then uses another
+`comctl32` than the one patched.
+
+**Commit:** `prefix: XP's Management Console opens .msc files`
+
+### Task 4: the Linux side
+
+**`session/linux_services.py`**, modelled on [smb_share.py](../session/smb_share.py) (`smb_connect.serve()`, `Refused`, the
+`sys.path.insert` line, `LC_ALL=C.UTF-8`, a list of arguments and never a shell). Its docstring describes the requests.
+
+- `ALSO = ('bluetooth.service', 'ModemManager.service')`: services that are listed even when systemd has not loaded them, if
+  they are installed.
+- `PROTECTED`: the patterns of [the table above](#services-that-cannot-be-changed-here), each with `.service`, for
+  `fnmatch.fnmatchcase`. `may_change(names)` is false if **any** of a unit's names matches.
+- `op=list`: run `systemctl --no-ask-password --no-pager list-units --type=service --all --output=json` and leave out those
+  with `load` `not-found` or `masked`. For those of `ALSO` that are then missing, run
+  `systemctl --no-ask-password --no-pager show --property=Id,LoadState,ActiveState,SubState,Description -- UNIT...` (blocks of
+  `Key=value` lines, with an empty line between services) and add them unless they are `not-found` or `masked`. Sort by name,
+  ignoring case. The answer is `ok` and one line per service:
+
+  ```text
+  unit<TAB>active<TAB>sub<TAB>1 or 0: it may be changed<TAB>description
+  ```
+
+  Control characters in a description become spaces. The DLL reads at most 65535 bytes (`ANSWER_BYTES` in `linuxhelper.h`):
+  stop adding lines before the answer passes 60000 bytes, never within one, and say so on stderr.
+- Start, Stop and Restart come with task 6. Until then, every other `op` is refused with 87.
+- Errors, as Windows error codes: 87 for an unknown `op`, 50 without `systemctl`, and 1053 for a timeout (30 s). Any other
+  failure is 1066, and systemctl's message goes in the answer's third line.
+
+**The bench** has no systemd. Extend [systemctl-mock.py](../tools/bench/systemctl-mock.py) without changing what it does for
+Samba. Its client drops every word that starts with `-` and sends the verb and the rest:
+
+- `list-units` (no units) answers JSON shaped like systemd's:
+  `[{"unit":"cron.service","load":"loaded","active":"active","sub":"running","description":"..."}]`. Give it 20 or more services,
+  one with `load` `not-found`, one `failed` and one `active`/`exited`, but **not** `bluetooth.service`.
+- `show` answers in the format above for `bluetooth.service` and `cron.service`.
+- `start`, `stop` and `restart` of those two change a state kept in the server, which the next answers show. Task 5 uses
+  this to check Refresh, and task 6 to check the commands.
+- `start`, `stop` and `restart` of anything else but Samba's: status 1 and `Access denied`.
+
+**`tests/linux_services.py`**, with a fake runner and no systemd, modelled on `tests/smb_share.py`:
+
+- `bluetooth` comes from `show`, a service that is in both is listed once, and `not-found` and `masked` are gone.
+- Tabs and line breaks in a description, the 60000 bytes, and every error code.
+- The fourth field is `0` for one service of each pattern, for `user@1000.service` and for `systemd-poweroff.service`. It is `1`
+  for `bluetooth`, `cron`, `ssh` and `NetworkManager`.
+- `may_change()` is false when only a second name of a unit is protected (an alias).
+- `start`, `stop` and `restart` run no command yet.
+
+**Check:** the tests pass. They can fail: make `may_change()` always true, see two of them fail, and put it back. In the
+bench, after `sync` and `start`, `systemctl list-units --type=service --all --output=json` prints the mock's JSON, and sharing
+a folder from XP still starts Samba (`/tmp/systemctl-mock.log`).
+
+**Commit:** `session: linux_services.py lists systemd's services` (with the mock, the test and
+its line in docs/development.md)
+
+### Task 5: the snap-in, read-only
+
+**`xp-explorer/helpers/lunaticsvc.c`** and **`lunaticsvc.def`**, from `.local/mmc-research/proto/proto.c` and `proto.def`.
+Remove the log and the made-up rows. Keep to public APIs.
+
+MinGW's `mmc.h` declares the interface IDs without their values. MMC asked for the first five with exactly these values, and
+the prototype got the last two from MMC with them:
+
+| Interface | ID |
+|---|---|
+| `IComponentData` | `955AB28A-5218-11D0-A985-00C04FD8D565` |
+| `IComponent` | `43136EB2-D36C-11CF-ADBC-00AA00A80033` |
+| `IExtendContextMenu` (task 6) | `4F3B7A4F-CFAC-11CF-B8E3-00C04FD8D5B0` |
+| `IExtendControlbar` (later) | `49506520-6F40-11D0-A98B-00C04FD8D565` |
+| `IExtendPropertySheet` (later) | `85DE64DC-EF21-11CF-A285-00C04FD8DBE6` |
+| `IHeaderCtrl` | `43136EB3-D36C-11CF-ADBC-00AA00A80033` |
+| `IResultData` | `31DA5FA0-E0EB-11CF-9F21-00AA003CA9F6` |
+
+The snap-in's class is `{6D2A7F10-3C0E-4B7E-9D55-1F0E528A7701}`, its node type `{6D2A7F11-3C0E-4B7E-9D55-1F0E528A7701}` and
+the console file's ID `{6D2A7F12-3C0E-4B7E-9D55-1F0E528A7701}`. All three are ours, made up for the prototype.
+
+1. **The list.** At `MMCN_SHOW` with a nonzero `arg`, insert the columns Name (180), Description (320) and Status (90) again
+   each time, as the prototype does, and load the rows with `run_helper()` (`linuxhelper.h`, `linux_services.py`, `op=list`).
+   Use a 64 KB buffer from the heap, not the stack, and show the hourglass meanwhile. Each component owns its rows. Call
+   `IResultData_DeleteAllRsltItems` **before** freeing them. `lParam` is the row's index plus one; check it every time.
+2. **Texts.** The name is without `.service`. Status is as in XP, where a stopped service has none:
+
+   | `active` (and `sub`) | Status |
+   |---|---|
+   | `active` (`exited`) | Completed |
+   | `active` (anything else), `reloading` | Started |
+   | `activating`, `deactivating` | Starting, Stopping |
+   | `failed` | Failed |
+   | `inactive`, anything else | (empty) |
+
+3. **Refresh.** At `MMCN_SELECT`, get `IConsoleVerb` with `IConsole_QueryConsoleVerb` and enable `MMC_VERB_REFRESH`.
+   `MMCN_REFRESH` loads the list again. It may come to the component or to the component data (with a NULL data object, for
+   example), so handle both without crashing.
+4. **An error** of the helper shows with `IConsole_MessageBox` (title "Linux Services", the text from `FormatMessageW`) and
+   leaves an empty list. `run_helper()` returns `ERROR_NO_NETWORK` when it cannot start the helper, and its text would
+   mislead here: say "Linux Services could not start its helper." instead.
+5. **Icon.** Draw `resources/linux-services.svg` and `.ico` after the [icon guide](../XP-Style%20Icon%20Guide.md), in the style
+   of `iso-disc`. `build.sh` installs the `.ico` in `.local/bridge`, for the shortcut. The same icon goes into the DLL as a
+   resource, for the rows (`MMCN_ADD_IMAGES`, where `arg` is an `IImageList`).
+6. **The console**, `xp-explorer/helpers/linux-services.msc`: a copy of `.local/mmc-research/proto/handmade.msc`, whose IDs are
+   the ones above. Change nothing that is not needed, and see [Traps](#traps).
+7. **[bridge-wm/build.sh](../bridge-wm/build.sh)**: compile with
+   `-std=gnu11 -shared ... -Wl,--kill-at -static-libgcc -lole32 -luuid -luser32` (and `windres` for the icon, as for
+   `xptray.exe`). Install `linux_services.py`, the `.msc` and the `.ico` beside the DLL.
+8. **[prefix/extras.py](../prefix/extras.py)**: add `lunaticsvc.dll`, `linux_services.py`, `linux-services.msc` and
+   `linux-services.ico` to `HELPERS`, and raise `VERSION`. Add to `mmc_registry()`:
+
+   | Key | Value |
+   |---|---|
+   | `HKCR\CLSID\{class}` | default `Linux Services` |
+   | `HKCR\CLSID\{class}\InprocServer32` | default `C:\xp\bin\lunaticsvc.dll`, `ThreadingModel` = `Apartment` |
+   | `HKLM\Software\Microsoft\MMC\SnapIns\{class}` | `NameString` = `Linux Services`, `Provider` = `LunaticOS`, `Version` = `1.0` |
+   | `HKLM\Software\Microsoft\MMC\SnapIns\{class}\StandAlone` | an empty key |
+   | `HKLM\Software\Microsoft\MMC\SnapIns\{class}\NodeTypes\{node type}` | an empty key |
+   | `HKLM\Software\Microsoft\MMC\NodeTypes\{node type}` | an empty key |
+
+   `r.add()` always writes a value. For an empty key use `r.keys.setdefault(key, [])`, which `text()` writes as one.
+9. **The shortcut**, after the registration in `apply()`, with `xpx.save_shortcut()` as `install_wmp()` does it:
+   `C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Accessories\System Tools\Linux Services.lnk`, which starts
+   `C:\xp\mmc\mmc.exe` with `/32 "C:\xp\bin\linux-services.msc"` and the icon `C:\xp\bin\linux-services.ico`. Not in
+   Administrative Tools: XP leaves that folder out of All Programs by default.
+
+**Check**, in a new container (`rm`, `up`, `start`):
+
+- `i686-w64-mingw32-objdump -p .local/bridge/lunaticsvc.dll` (in the container) lists `DllGetClassObject` without `@12`.
+- `grep -nE 'OpenSCManager|OpenService|CreateService|StartService|ControlService|CurrentControlSet' xp-explorer/helpers/lunaticsvc.c`
+  prints nothing (decision 1).
+- `grep -cE '<Bitmaps|<Icon' xp-explorer/helpers/linux-services.msc` prints 0, and `grep -c '<Binary>'` on it prints 1.
+- Start, All Programs, Accessories, System Tools, Linux Services shows the mock's services. `bluetooth` is there with an empty
+  status, the failed one says Failed, and the `not-found` one is missing. The label in the tree is whole.
+- `docker exec w4w-svc systemctl start bluetooth.service`, then F5: bluetooth says Started. `stop` and F5: empty again.
+- With `C:\xp\bin\linux_services.py` renamed in the prefix, F5 shows an error (at once, or after 90 s, `HELPER_MS`: not
+  tried) and MMC still works. Rename it back, and F5 shows the list again.
+- Closing the console asks nothing (not tried before). If it asks to save the console, stop and ask.
+- Open and close it ten times: no crash, and no `mmc.exe` is left running.
+- At 1024x600 the whole window is on the screen, above the taskbar.
+
+**Commit:** `xp-explorer: Linux Services lists systemd's services in XP's Management Console`, with a picture in
+`docs/showcase.md` and here, and the [docs](#docs-to-update).
+
+### Task 6: Start, Stop and Restart
+
+**Needs [uac.md](uac.md) on the EeePC, with its task 7 done.** Without its prompt, systemd refuses every command.
+
+1. **`session/linux_services.py`**: `op=start`, `op=stop` and `op=restart`, with `unit=`.
+   - The name must match `[A-Za-z0-9:_.@\\-]+\.service` and must not begin with `-`, otherwise 87, before anything runs.
+   - `systemctl --no-ask-password --no-pager show --property=Id,Names,LoadState -- UNIT` gives all its names. If `may_change()`
+     is false for them, or they cannot be read, it is refused with 5. If it is `not-found` or `masked`, with 1060
+     (`ERROR_SERVICE_DOES_NOT_EXIST`).
+   - Then `systemctl --no-pager VERB -- UNIT`, **without** `--no-ask-password` and with stdin closed, so that polkit asks
+     through the prompt. `PATH` and the session's variables stay as they are. The timeout is 400 s, as for `account.py`
+     (uac.md, task 5). If it runs out, the error must say that the change may still happen.
+   - Errors: 5 if stderr has `authentication required` or `Access denied` (any case). What systemctl says after Cancel is
+     not known yet: task 7 finds it out, and then it becomes 1223 (`ERROR_CANCELLED`).
+2. **`tests/linux_services.py`**:
+   - The exact commands. **Only these three verbs run without `--no-ask-password`.**
+   - **No change runs** for each protected pattern, an alias of `lightdm` with a harmless name, `--help`, `-H host`, an empty
+     name, `a.service b.service`, `../x.service`, a name with a line break, and when `show` fails.
+3. **The snap-in:** `IExtendContextMenu` on the component, with Start, Stop and Restart at the top of a row's menu (only if
+   `*pInsertionAllowed & CCM_INSERTIONALLOWED_TOP`). To know the row, the data object keeps its cookie and type, and hands them
+   out in a private clipboard format that MMC never asks for. Check the row again in `Command`, as the list may have been
+   loaded again since the menu opened.
+
+   | Command | Can be chosen if the service may be changed (fourth field `1`) and is |
+   |---|---|
+   | Start | neither `active`, `reloading`, `activating` nor `deactivating` |
+   | Stop, Restart | `active` |
+
+   All others are greyed (`MF_GRAYED`). A command shows the hourglass, runs the helper with the longer wait of 420 s (uac.md,
+   task 5), shows any error as in task 5, and loads the list again. 1223 shows nothing, because the user cancelled. MMC does
+   not answer while the prompt is open, which the faded screen hides.
+
+**Check** on the bench. It has no polkit, so nothing asks there. Task 7 checks that:
+
+- The tests pass. They can fail: add `--no-ask-password` to the three verbs, see a test fail, and take it out again.
+- bluetooth: Start gives Started, Restart keeps it, and Stop empties it. `/tmp/systemctl-mock.log` has exactly these three
+  changes, each for `bluetooth.service`. The mock answers `show` with `Names` for this.
+- All three are greyed for `lightdm` and `smbd`, which the mock's list needs for this.
+- An error shows and MMC goes on: choose Start for a service that the mock lists but refuses. XP's "Access is denied." appears.
+
+**Commits:** `session: linux_services.py starts, stops and restarts services with the user's permission` (1 and 2), then
+`xp-explorer: Linux Services starts and stops services` (3, with its picture)
+
+### Task 7: on the EeePC
+
+**Ask first**, and agree on a time: it needs the user logged off for Wine, and their password to log on. Use the skill
+`eeepc`. It can be done after task 5, without step 4 and without the changes in step 5, and again after task 6. The user types
+their password into the prompt at the machine. **Never ask for it, and never put it into `eee.sh`.**
+**Never redirect output into a file there** for a check that only reads (`2>/tmp/null` left a file on 2026-11-30).
+
+1. Before: save the output of `systemctl is-active` and `systemctl is-enabled` for `bluetooth.service` here, to put its
+   state back at the end.
+2. Copy `.local/assets/mmc` over:
+   `scp -r .local/assets/mmc HOST:win4wine/.local/assets/` (`HOST`: see `CLAUDE.local.md`). `setup.sh` would unpack the
+   whole XP CD for these four files. Then check the sizes against task 2.
+3. Update the checkout there, run `bridge-wm/build.sh`, deploy Wine with `wine/container-build.sh --deploy HOST`, and
+   run the prefix additions, all as the skill says.
+4. With the user at the machine, in Linux Services:
+
+   | Do | Expected |
+   |---|---|
+   | Start `bluetooth`, with the right password | the prompt, then Started. `systemctl is-active bluetooth.service` says `active` |
+   | Restart it right after that | the prompt **again** (if not, write that down, then stop and ask) |
+   | Stop it, with Escape in the prompt | nothing changes, and no error shows. Write down what systemctl says (in the helper's log), map it to 1223, and try again |
+   | Stop it, with three wrong passwords | "Access is denied.", and it still runs |
+   | Stop it, with the right password | stopped |
+   | the menus of `lightdm`, `smbd` and `user@1000` | all three commands are greyed |
+
+   Over ssh, where nothing can ask, `systemctl --no-ask-password start bluetooth.service` must be **refused**. **If any service
+   starts or stops without a password**, stop and ask. Never test with `debug-shell.service`: if it worked, it would open a root
+   shell.
+5. In the session: open Linux Services from the Start menu. The state of five services in it must match `systemctl is-active`,
+   after task 6 also after each change.
+6. Measure, three times each, the time from Enter to the filled list: first after a logon, then after closing it. Use
+   `eee.sh drive` with `wait` for the window, and a screenshot for the list. Also note `mmc.exe`'s memory (PSS in
+   `/proc/PID/smaps_rollup`). Write them here with the date and the commit. If the console takes more than 5 s the second time,
+   stop and ask whether it is good enough for the demo.
+7. XP's own parts still work: a folder window, the notification area and a USB stick.
+8. Put `bluetooth` back as in step 1, take the pictures there in place of the bench's, and add the entry to
+   [LOG.md](../tools/eeepc/LOG.md) (and its "Current state" table).
+
+**Undo:** delete `C:\xp\mmc` and the shortcut in the prefix. There is no polkit rule to remove, and the Wine patch can stay.
+Going back to an older commit and running its prefix additions does not remove the registry keys. Without the files they do
+nothing, except that opening an `.msc` file fails.
+
+**Commit:** `tools/eeepc: Linux Services is on the EeePC`
+
+## Later
+
+Not part of this plan. Each needs a decision of its own:
+
+- **Startup Type column.** It needs `list-unit-files` (3.2 s on the EeePC), so it must load in the background after the list
+  is shown. It would also add the installed services that systemd has not loaded.
+- **Start and Stop buttons on the toolbar** (`IExtendControlbar`) and a **Properties** window with the journal's last lines
+  (`IExtendPropertySheet`). On the EeePC `cr` is in neither `adm` nor `systemd-journal`, so reading the system's journal
+  would need a new right. It can hold private data, so decide first what visitors may see.
+- **XP's own Services console** for Wine's services (`filemgmt.dll`). It worked on the bench, except:
+  - Its Properties crash: `cfgmgr32!CM_Get_Hardware_Profile_Info_ExW` is a stub. After it, `filemgmt.dll` also imports
+    `CM_Get_HW_Prof_Flags_ExW` and `CM_Set_HW_Prof_Flags_ExW`, both stubs too.
+  - XP's `services.msc` needs `ImageList_ReadEx` in `comctl32_v6`. Wine has `ImageList_Read` to build it on, and
+    `ImageList_WriteEx` as a model. Other consoles may need more.
+  - Its Extended tab is blank (cause unknown; it is an HTML page).
+  - It must not be able to stop what the session needs ([above](#how-windows-services-work-today)).
+- **Shared Folders** (also in `filemgmt.dll`). It opened on the bench, but the list was only seen empty, so whether it shows
+  our shares is not known.
+- **Event Viewer with the journal.** Wine's `ReadEventLogW` is a stub. The same question of private data applies.
+- **Device Manager, Local Users and Groups and Disk Management** lack functions or DLLs in Wine. `pe-imports.py` in
+  `.local/mmc-research/` lists missing imports, but not stubs.
+- **`mmc` typed into Run** should first show the message about the 64-bit MMC, as any start without `/32` does: `App Paths`
+  cannot add it. Typing it was not tried.
+
+## Docs to update
+
+With the task that changes them:
+
+- [docs/architecture.md](../docs/architecture.md): a section "Linux Services", in the style of "Sharing folders": what calls
+  what, why it is separate from Windows services, who may change services and which cannot be changed here, and its limits.
+- [docs/development.md](../docs/development.md): the new tests and the probe.
+- [docs/patches.md](../docs/patches.md): task 1.
+- [docs/showcase.md](../docs/showcase.md): tasks 5 and 6, and the EeePC's pictures in task 7.
+- [IDEAS.md](../IDEAS.md): a link to this plan. It has the user's uncommitted changes, so commit only that entry.
+- This plan: the status line and what turned out differently.
