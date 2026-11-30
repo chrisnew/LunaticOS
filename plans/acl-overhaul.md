@@ -165,7 +165,7 @@ Easy to get wrong (all found 2026-11-30):
 | 13–16. After the event | open (14 may come before it: [decision 8](#decisions)) |
 | 17. The docs | **done** (2026-11-30, bench): all 17 rows and the error text are done. `tests/smb_share.py` (24) and `tests/samba_setup.py` (12) pass in `w4w-acl`; the grep for old wording finds nothing. Row 4's section is in [architecture.md](../docs/architecture.md#access-lists-and-linux-permissions-wine-0120-0185-to-0188); its claims were checked against patches 0185, 0187 and 0188 |
 | 18. Visitors cannot set extended attributes | **partly done** (2026-11-30, bench): `ea support = no` is in `samba_setup.py` and tested (`tests/samba_setup.py`, 12 pass). Its check with a share made by the tab is task 10, step 7; the EeePC gets it with task 12, step 1 |
-| 19. Office XP and Visual Studio 6 on the bench | open, needs the user's media and product keys |
+| 19. Office XP and Visual Studio 6 on the bench | **partly done, stopped** (2026-11-30): the media are copied (in `.local/media/`). Office's setup stops at the product key, which the user types. Visual Studio 6 not started. Record: [Results of task 19](#results-of-task-19) |
 
 ### What is left, in this order
 
@@ -1161,7 +1161,20 @@ Commit: `plans: Office XP and Visual Studio 6 with the access rights, on the ben
 
 #### Results of task 19
 
-Nothing yet.
+2026-11-30, container `w4w-programs` (new, the bench image). The user said yes to copying the media from the EeePC.
+
+- **Media**: `.local/media/` (git-ignored) has the Office XP ISO (331,366,400 bytes; its SHA-256 matches the EeePC's) and the
+  folder `Visual Studio 6.0 Professional` (1.5 GB on the EeePC). In the container, `~/media/` has them, owned by `tester`.
+- **Office XP**: unpacked with `7z x` to `~/media/office`. `SETUP.EXE` was started from Start, Run, with `Z:\home\tester\media\office\SETUP.EXE`.
+  It stopped at **"User information"**: user name, initials, organization and the **product key** are empty. The plan says a
+  setup that asks for a key stops there, and the user types it. Nothing was typed or filled in. Picture: `t10/office1.png` in the
+  scratchpad. Office's own Setup is therefore not done: nothing installed.
+- **Visual Studio 6**: not started. The three discs are not unpacked yet.
+- **Not yet done**: the closed-files list after setup (`/tmp/closed-before.txt` is empty, which is the baseline of this new prefix).
+
+Next, with the user: type the Office key into the setup (on the EeePC, or in the bench by the user), or skip Office on the bench
+and leave it to task 12, step 6. The same for Visual Studio 6.
+
 
 ### After the event
 
