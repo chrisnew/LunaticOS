@@ -80,6 +80,8 @@ What is left: `set_context_attribute` and `replay_batch` 2.3% each, and `read_hp
 | `stackwatch.py` | Watch the X stacking order |
 | `focuswatch.py [SECONDS]` | Who gets the keyboard: the X focus, `_NET_ACTIVE_WINDOW`, and the activation requests and map, unmap and destroy events on the root, with times (copy it over; also on the bench) |
 | `timeline.py IPC COMMAND...` | Timeline of a Linux window getting its XP frame |
+| `prompt-time.py [SECONDS]` | While the user tries things: how long each permission prompt took to show, from the program that asks (piped to the EeePC's Python over ssh, see its head; numbers in [plans/uac.md](../../plans/uac.md#on-the-eeepc)) |
+| `prompt-profile.py` | The steps of the permission prompt's start, timed on an Xvfb there (see its head) |
 
 ## Measuring CPU
 

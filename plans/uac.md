@@ -1,7 +1,7 @@
 # Plan: a password prompt for administrator rights, in the manner of Vista's UAC
 
-Status (2026-11-30): **tasks 1 to 5 are built and tried on the bench** ([as built](#as-built-tasks-1-to-5)). Next is
-[task 7](#task-7-on-the-eeepc) on the EeePC, which needs the user; [task 6](#task-6-user-accounts-asks) comes within it.
+Status (2026-12-01): **tasks 1 to 7 are done and on the EeePC** ([as built](#as-built-tasks-1-to-5),
+[on the EeePC](#on-the-eeepc)). Left: the pictures taken there (task 7, step 8).
 
 Goal: when something on the Linux side needs administrator rights, the desktop fades to grey and a dialog in XP's look says
 what wants to do what, and asks for an administrator's password. This works for everything that uses polkit: XP's User
@@ -485,6 +485,41 @@ What turned out differently:
 
 For task 7: the bridge's build and a new logon bring `account.py` and `lunaticaccounts.dll` into the prefix. Also check there
 that Win+L over an open prompt locks, and that the first unlock works.
+
+## On the EeePC
+
+2026-11-30 and 12-01, with the user at the machine. Entries in [LOG.md](../tools/eeepc/LOG.md).
+
+**Passed:** every row of task 7's tables but as noted below; the lock screen over an open prompt by `loginctl lock-session`,
+Win+L, the screen saver and the lid (the machine slept), each unlocking at the first try; the faded screen with no black
+areas; typing at once, before the prompt reads keys, with nothing in the terminal behind. Not tried: a password with an umlaut
+or an AltGr character, and the ssh `pkill` of step 3 (a cancel by polkit was seen with `systemctl`, below).
+
+| Measured | 06f07c8 | 424bdb2 |
+|---|---|---|
+| From `pkexec` to the prompt on the screen, first after a logon | 3.08 s | 1.86 s |
+| Later | 2.07 to 2.42 s | 1.32 to 1.85 s |
+| Of that until the prompt's process runs | not taken | 0.02 to 0.06 s |
+| The prompt's own steps, warm (`prompt-profile.py`, on an Xvfb there) | 2.2 s | 1.4 to 1.5 s |
+
+The agent: 16.3 MB at logon, 16.8 MB later (PSS); no context switch and no CPU time in 30 s idle, and it is not among the
+processes of `eee.sh sample 60`. The first prompt of 424bdb2 probably found its files in memory still: after a reboot it may
+take longer.
+
+What turned out differently:
+
+- **The first prompt was over 3 s**, and the user chose to shorten the start rather than keep a prompt waiting: Gdk is loaded
+  after the dialog shows (the keyboard grabbed before that), the pictures of 256 colors are decoded without a loop over their
+  pixels, and the agent fetches polkit's descriptions at logon. Left: about 0.35 s of loading Pango is Python's `asyncio`,
+  which PyGObject imports.
+- **`systemctl` gives up after 25 s**, its wait for a reply: a prompt open longer is cancelled and the command fails. The user
+  chose to leave it so. (`SYSTEMD_BUS_TIMEOUT` would lengthen it.)
+- **One password holds for the same terminal** for a few minutes (`auth_admin_keep`): the second row of step 7's table, Escape
+  right after a password, does not ask again there, but does in a new terminal. XP's wizard is not affected so long, as the
+  keeper ends within 60 s.
+- **The dialog names `python3`** as the program for XP's User Accounts: the keeper is what runs `pkexec`.
+- **`sudo` asked for no password** (`NOPASSWD`), which let anyone with a terminal pass by the prompt. The user removed that
+  for the time being.
 
 ## Later
 

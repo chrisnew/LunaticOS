@@ -59,7 +59,9 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Network drives and shares | `gvfs gvfs-backends gvfs-fuse smbclient samba`; `cr` in group `sambashare`; `smbd` and `nmbd` **disabled** | Mounting SMB (later sftp) shares without root for network drives, Samba usershares for XP's Sharing tab ([plans/samba.md](../../plans/samba.md)); Samba runs only while something is shared | 2026-11-28 |
 | Samba config | `/etc/samba/smb.conf` as `session/samba_setup.py` leaves it: `[homes]`, `[printers]` and `[print$]` commented out (lines marked `#lunaticos#`), and a marked block in `[global]` with `force user = lunatic-net` since 2026-11-30 (before: `force user = cr`; until 2026-11-29: `guest account = cr`), `load printers = no`, `disable spoolss = yes`, and since 2026-11-30 `veto files = /.*/` (dot files are hidden from visitors) and `ea support = no` (visitors cannot store extended attributes). The original is `smb.conf.lunaticos-orig` | Only folders shared from XP are reachable; every visitor, guest or account, acts as `lunatic-net`, an account of its own (2026-11-30); before, `cr` | 2026-11-29; `veto files` 2026-11-30 |
 | polkit | `/etc/polkit-1/rules.d/50-lunaticos-samba.rules`: `cr`, in the active local session, may start and stop `smbd` and `nmbd` | The XP session runs Samba only while something is shared | 2026-11-28 |
-| Accounts | `pkexec` (Debian's polkit front end); `/usr/local/libexec/win4wine-account` (root, 0755, a copy of `session/account_root.py`); `/usr/share/polkit-1/actions/org.lunaticos.account.policy`; `/etc/polkit-1/rules.d/50-lunaticos-accounts.rules`: `cr`, in the active local session and in `sudo`, may run the helper | XP's User Accounts changes Linux and Samba accounts (plan phase 4, [plans/samba.md](../../plans/samba.md)). Installed by `scripts/setup.sh` (`pkexec`) and `session/account_setup.py`. Accounts made there are for sharing only (shell `nologin`) | 2026-11-29 |
+| Accounts | `pkexec` (Debian's polkit front end); `/usr/local/libexec/win4wine-account` (root, 0755, a copy of `session/account_root.py`); `/usr/share/polkit-1/actions/org.lunaticos.account.policy` (`auth_admin_keep`). **No rule** for it since 2026-12-01 (before: `/etc/polkit-1/rules.d/50-lunaticos-accounts.rules`) | XP's User Accounts changes Linux and Samba accounts (plan phase 4, [plans/samba.md](../../plans/samba.md)) after an administrator's password in the permission prompt ([plans/uac.md](../../plans/uac.md)). Installed by `scripts/setup.sh` (`pkexec`) and `session/account_setup.py`. Accounts made there are for sharing only (shell `nologin`) | 2026-11-29; asks since 2026-12-01 |
+| Permission prompt | The XP session runs `session/polkit_agent.py`; `credui.dll` in `~/win4wine/.local/assets/credui` (not in Git). Switch: `"permission_prompt": false` in `session.json` | Asks for an administrator's password when Linux wants one ([plans/uac.md](../../plans/uac.md)) | 2026-11-30 |
+| sudo | `cr` needs a password. Until 2026-11-30: `(ALL : ALL) NOPASSWD: ALL`, removed by the user "for the time being" | With `NOPASSWD`, anyone with a terminal in the session was root without seeing the prompt | 2026-11-30 |
 | Show-off | `screenfetch` | Shows people what's running on the machine | 2026-11-27 |
 
 ## Open
@@ -85,6 +87,40 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-12-01: XP's User Accounts asks for a password (permission prompt, task 6)
+
+- **What:** in the running session:
+  - in `~/win4wine`: `git fetch fork && git checkout -B master fork/master` (424bdb2 to 870f4a8);
+  - by the user: `sudo python3 session/account_setup.py --user cr`, which removed
+    `/etc/polkit-1/rules.d/50-lunaticos-accounts.rules`;
+  - by the user, tests: a test account `testuser` made and removed in User Accounts, then `sudo rm -r /home/testuser`.
+- **Why:** [plans/uac.md](../../plans/uac.md), task 6 and task 7, step 7.
+- **Result:** `pkexec` on the account helper asks for a password (it did not before), and is refused over ssh, where there is
+  no agent. The Add wizard asked once for its five changes; a change cancelled in the prompt changed nothing, and XP said
+  that it could not update; removing the account asked once.
+- **Undo:** `"permission_prompt": false` in `~/.config/win4wine/session.json` and log on again; User Accounts then cannot
+  change anything. **Do not bring the old rule back**, and do not run `account_setup.py` or `setup.sh` of a checkout older than
+  870f4a8, which writes it.
+
+### 2026-11-30: the permission prompt (plans/uac.md, tasks 1 to 5)
+
+- **What:**
+  - from the development machine: `scp -r .local/assets/credui` into `~/win4wine/.local/assets/`;
+  - in `~/win4wine`, logged off: `git fetch fork && git checkout -B master fork/master` (f40a954 to 06f07c8),
+    `bridge-wm/build.sh`;
+  - by the user: `sudo python3 session/account_setup.py --user cr` (the account action is `auth_admin_keep` now; the rule
+    stayed until the next entry), removed `NOPASSWD` from `cr`'s sudo rules (the edit was not recorded), and logged on;
+  - later, with the session running: the checkout to 424bdb2 (the prompt shows sooner), and a new log on;
+  - by the user, for the tests: `systemctl restart polkit`, the screen saver at 1 minute and back to 5.
+- **Why:** the session had no polkit agent: everything that wanted an administrator's password was refused.
+- **Result:** passed: right, wrong and cancelled passwords, `systemctl`, two requests one after the other, the lock screen
+  over an open prompt (`loginctl lock-session`, Win+L, the screen saver, the lid, which slept) with the first unlock each
+  time, a restarted polkit, and `.iso` files, an encrypted stick and a share without a prompt. The prompt showed 3.08 s after
+  `pkexec` the first time and 2.07 to 2.42 s later (06f07c8), and 1.32 to 1.86 s with 424bdb2. The agent takes 16.3 to
+  16.8 MB (PSS) and did not wake once in 30 s idle.
+- **Undo:** `"permission_prompt": false` and a new log on; or `git checkout -B master f40a954`, `bridge-wm/build.sh` and
+  `account_setup.py --user cr` of that checkout, which is without the prompt. `NOPASSWD`: add it back with `visudo`.
 
 ### 2026-11-30: Notepad run from the Windows folder has its controls (Wine 0149 and 0150)
 
