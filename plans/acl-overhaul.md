@@ -1,19 +1,19 @@
 # Plan: access rights that hold (XP's access lists, Linux permissions and Samba)
 
-Status (2026-11-30): analysed and measured on the bench, reviewed against the code, and written as
-[tasks](#tasks) that can be carried out one by one. **Built and on the EeePC** (since 2026-11-30, task 1): the home folder cannot be shared or
-opened up (`smb_share.py`, Wine 0185), and visitors get no dot files ([picture](../docs/showcase.md#sharing-folders)).
-On the bench (2026-11-30): tasks 2 to 9 and 11 are done and pushed (Wine 0186 to 0188, the Samba account, `share-rights.py`).
-Open: task 10 (the demo in the bench session, which the plan gives to
-the `bench-driver` agent) and task 12 (the EeePC, with the user). Decisions 1 to 7 are [taken](#decisions). To go on:
-[Where things stand](#where-things-stand).
+Status (2026-11-30, after the deploy): **tasks 1 to 7, 9 and 11 are built and on the EeePC**, and so is task 8's code: Wine
+0120 and 0185 to 0188, visitors as `lunatic-net`, no sharing of the home folder, no dot files for visitors
+([picture](../docs/showcase.md#sharing-folders)). Their tests pass on the bench. **There is no record yet of XP's tab making a
+folder private, on either machine.** Open: the docs (task 17), a Samba setting (18), the demo on the bench (10), Office XP
+and Visual Studio 6 (19), and the rest of task 12 on the EeePC. Decisions 1 to 7 are taken, and
+[decision 8](#decisions) is open. To go on: [What is left, in this order](#what-is-left-in-this-order).
 
 Goal: each sentence on XP's Sharing tab is true here, for Windows programs, Linux programs and visitors from the network:
 
 1. **"Make this folder private"**: only the user gets in, also into what is added later, and also when a folder above is shared.
 2. **"Share this folder on the network"** and **"Allow network users to change my files"** give visitors exactly those rights,
    and unsharing takes them back.
-3. **No Windows program makes a file more open by accident.** Today one can, by only writing a list back unchanged.
+3. **No Windows program makes a file more open by accident.** Before tasks 5 to 7 one could, by only writing a list back
+   unchanged.
 
 For the demo: share Holiday Photos, make the folder Private in it private, and open the share on a visitor's laptop. Private
 is not there. In a Linux terminal, `ls -l` shows `drwx------`.
@@ -23,25 +23,39 @@ and 12 (who visitors act as).
 
 ## For whoever carries this out
 
-Read this section, then do [the tasks](#tasks) in order. Each task names its files, says what to change, how to test it and
-when it is done. The sections after the tasks give the reasons: read them when a task points there, or when something does
-not fit.
+Read this section and [Where things stand](#where-things-stand), then do the open tasks **in the order given
+[there](#what-is-left-in-this-order)**, which is not the order of their numbers. Each task names its files, says what to
+change, how to test it and when it is done. Tasks 1 to 9 and 11 are kept as a record: do not do them again. The sections after
+the tasks give the reasons: read them when a task points there, or when something does not fit.
 
 ### Stop and ask the user
 
 Do nothing more on that point until they answer, when:
 
-- a task needs the EeePC (tasks 1 and 12). It is the user's live machine: **ask before every change there**, and before
-  killing a process.
+- a task needs the EeePC (task 12, and the media of task 19). It is the user's live machine: **ask before every change
+  there**, and before killing a process.
 - a test gives another result than the task expects, and the task does not say what to do then. Report the case, the
   expected and the actual result. Do not change the expected value to make it pass.
-- a task needs an open [decision](#decisions). All of 1 to 7 are taken (2026-11-30); a new question on any of them is new.
+- a command in a task fails. Correct it yourself only if the mistake is in the command itself (a path, quoting, an
+  option), and put the working command into this plan in the task's commit. If the program gives a wrong result, stop.
+- a task needs an open [decision](#decisions). 1 to 7 are taken (2026-11-30), and a new question on any of them is new. 8 is
+  open: ask it after task 10, step 6. The other steps do not wait for the answer.
 - a change would touch a file the task does not name, or a Wine file outside `server/` and `dlls/advapi32/`.
 
 ### Always
 
 - Follow [CLAUDE.md](../CLAUDE.md): work on `master`, one commit per task (the subject is given in each task), push to
-  `origin`, never to `upstream`. In the same commit, set the task's row in [Where things stand](#where-things-stand) to done.
+  `origin`, never to `upstream`. In the same commit, update the task's row in [Where things stand](#where-things-stand).
+- A row is **done** only when everything under the task's "Done when" was seen. Otherwise it is **partly done**, followed by
+  what is missing. Write down what you saw, not what should be there.
+- **Some files have the user's own uncommitted changes**: `IDEAS.md`, `.claude/skills/bench/SKILL.md` and
+  `.claude/skills/screenshots/SKILL.md`. `.claude/agents/` and `plans/xdg-folders.md` are the user's too, and not in Git. Never
+  use `git add -A`, `git add .` or `git commit -a`. Change the first three only with `tools/stage-edit.py FILE OLD NEW` (text
+  of several lines: `@FILE`), which stages that one edit. Before each commit, read `git diff --cached`.
+- `BUGS.md` is not in Git: edit it, but do not commit it.
+- Where a task says "the driver", give that part to the `bench-driver` agent (skill `bench`). If you cannot start agents, for
+  example because you are one, do it yourself with that skill. Either way, **look at each picture before you write that
+  something was seen**.
 - Use the skills: `wine-patch` for every Wine change (never ship an edit of `.local/wine-upstream`; `wine/patch-edit.py`
   makes the patch), `bench` for everything that runs Windows code, `eeepc` for the EeePC, `screenshots` for pictures.
 - Run tests that change folders' rights (`tests/home-rights.c`, `tests/file_acl.py`) **only in the bench container**, never
@@ -118,6 +132,19 @@ Linux path `/a/b` is `Z:\a\b` for Windows programs. After a Wine change: `$B sto
 `$B prefix w4w-acl`, `$B start w4w-acl`. After a change to `session/` or `tests/` (the container has its own copy of the
 checkout): `$B stop w4w-acl`, `$B sync w4w-acl`, `$B start w4w-acl`.
 
+Easy to get wrong (all found 2026-11-30):
+
+- **The umask in the container is 0000**, in its shells and in the session. New files are 0666 and new folders 0777, unless
+  the folder has a default ACL. Start every script that makes files with `umask 022`, or the modes in these tasks will not
+  fit. The EeePC's session has 0002, which gives 0664 and 0775.
+- **A program that reads its input ends a `$B sh` script early, without an error**, because it reads the rest of the script.
+  `ssh`, `smbclient` and `apt-get` do this. Use `ssh -n`, and `</dev/null` for the others. End each script with `echo end`,
+  and check that `end` was printed.
+- **After any Wine build, run `$B prefix` before `$B start`**, even if the patches are the same. The prefix follows the date of
+  `wine.inf`, and without this step Wine's classes are registered over XP's.
+- The image has no `getfacl`, `setfacl`, `getfattr` or `sshd`. Use `tools/show-rights.py` (made in task 10, step 1) to see
+  rights.
+
 ## Where things stand
 
 | Task | Status |
@@ -127,17 +154,63 @@ checkout): `$B stop w4w-acl`, `$B sync w4w-acl`, `$B start w4w-acl`.
 | 2. `posix_acl.py` and `wine_dacl.py` | **done** (`tests/posix_acl.py`, `tests/wine_dacl.py` pass here) |
 | 3. The test `file-acl` | **done**: run on today's Wine, 27 of 28 cases fail (list in the commit); C26 passes without testing what it should |
 | 4. The Recycle Bin, before | **done** (2026-11-30, bench, today's Wine): both runs exit 0; the baseline is below |
-| 5. Wine 0120: stored lists checked and marked | **partly done** (2026-11-30, bench): lists of any size are read, broken ones ignored, the mark is stored. C19 passes; C17 and C20 pass since task 7.  The Recycle Bin, `inherit-source` and `netshare` pass |
+| 5. Wine 0120: stored lists checked and marked | **done** (2026-11-30, bench): lists of any size are read, broken ones ignored, the mark is stored. C17, C19 and C20 pass (C17 and C20 since task 7). The Recycle Bin, `inherit-source` and `netshare` pass |
 | 6. Wine 0187: Linux permissions from lists | **done** (2026-11-30, bench, Wine 0187): `file_acl.py --task 6` has 0 failures; the Recycle Bin on C: and H: exits 0 and lists the earlier files; `netshare`, `inherit-source` and `home-rights` pass; the home folder is 0700. Two choices the task did not give: a named entry or the group that gets less than Everyone gives has a deny for the rest (without it Everyone adds to it), and a named entry's x on a file comes from the group's x bit |
 | 7. Wine 0186: `SetSecurityInfo`'s protection | **done** (2026-11-30, bench, Wine 0186): `file_acl.py --task 7` and `--task 8` have 0 failures. C16 now has a private parent (0700, owner-only list), as its expectation needs; its first version had a 0755 parent, which passed on the inherited Everyone entry. `inherit-source` and `netshare` pass |
-| 8. Wine 0188: `TreeResetNamedSecurityInfoW` | **done** (2026-11-30, bench, Wine 0188): C24 and C25 pass. Not yet: the tab itself (Properties, Sharing, Make this folder private on the bench, then `stat`), which needs the bench driven by hand (task 10) |
-| 9. Samba as `lunatic-net` | **done** (2026-11-30, bench): `tests/smb_share.py` (24 cases, in the bench, as this plan asks) and `tests/samba_setup.py` (12) pass. On the bench, `id lunatic-net` shows its own group only, and `testparm` says `force user = lunatic-net`. Not yet on the EeePC (task 12) |
-| 10. The demo on the bench | open |
+| 8. Wine 0188: `TreeResetNamedSecurityInfoW` | **partly done** (2026-11-30, bench): C24 and C25 pass, and the patch is on the EeePC. Missing: the tab itself (task 10, step 4) |
+| 9. Samba as `lunatic-net` | **done** (2026-11-30, bench): `tests/smb_share.py` (24 cases, in the bench, as this plan asks) and `tests/samba_setup.py` (12) pass. On the bench, `id lunatic-net` shows its own group only, and `testparm` says `force user = lunatic-net`. On the EeePC since the deploy of task 12. Its docs are incomplete: task 17 |
+| 10. The demo on the bench | **open**, nothing of it is done |
 | 11. `tools/share-rights.py` | **done** (2026-11-30, bench): `tests/share_rights.py` (8 cases) passes; the tool asks once per share and changes nothing without a y. Its use on the EeePC is task 12 |
-| 12. On the EeePC | open |
-| 13–16. After the event | open |
+| 12. On the EeePC | **partly done** (2026-11-30, [LOG](../tools/eeepc/LOG.md)): the backups, the deploy of `490c2fc` with its Wine, `lunatic-net`, a new ssh login and the Recycle Bin probe. Missing: [the steps listed in the task](#task-12-on-the-eeepc-with-the-user) |
+| 13–16. After the event | open (14 may come before it: [decision 8](#decisions)) |
+| 17. The docs | open |
+| 18. Visitors cannot set extended attributes | open. Tried in a throwaway container: `ea support = no` works |
+| 19. Office XP and Visual Studio 6 on the bench | open, needs the user's media and product keys |
 
-Tasks 2 to 12 are the **demo path, for the event** (by the end of 2026). Tasks 13 to 16 come after it. Until task 13, a
+### What is left, in this order
+
+1. **[Task 17](#task-17-the-docs)**, the docs. It needs only a short test run on the bench.
+2. **[Task 18](#task-18-visitors-cannot-set-extended-attributes)**, one Samba setting with its test.
+3. **[Task 10](#task-10-the-demo-on-the-bench)**, the demo. The code it tests is already on the EeePC, so **if step 3 (ssh) or
+   step 4 (the tab) fails, stop and tell the user at once**.
+4. **[Task 19](#task-19-office-xp-and-visual-studio-6-on-the-bench)**. Ask for the media and keys when you start task 17, so
+   that they can arrive in the meantime. If the user has none, write that in the row and go on.
+5. **The rest of [task 12](#task-12-on-the-eeepc-with-the-user)**, with the user.
+
+Do not start tasks 13 to 16, unless the user's answer to [decision 8](#decisions) is to do task 14 now. Until task 12, step 4
+has been done, nothing in the EeePC's home folder should be shared. No share is recorded there (last checked before the
+deploy).
+
+### Found after the deploy (2026-11-30)
+
+Task 12's deploy was done before task 10, although the plan had them the other way round. This was then found by comparing
+the plan with the repo, the log and the bench, and by trying things in throwaway containers of the bench image (removed
+since). The EeePC itself was not looked at. It has the same code, so findings 1 and 2 are expected to be true there too.
+
+1. **"Allow network users to change my files" does not cover the files that are already there.** Measured with Samba and
+   the settings of `samba_setup.py`, in a writable share with a 0777 folder: a guest can make files and overwrite a 0666 one,
+   but overwriting the user's 0644 file gives `NT_STATUS_ACCESS_DENIED`. Before task 9, visitors acted as the user, so they
+   could. Nothing gives existing files new rights when a folder is shared: only 0188 walks the tree, and only for "private"
+   (*read*). So promise 2 does not hold yet. Task 10, step 6 checks this with the tab, and [decision 8](#decisions) asks
+   whether task 14 comes before the event.
+2. **W16 happens with a real client.** In a writable share, a guest's `setea FILE wine.dacl junk` (`smbclient`) stored
+   `user.wine.dacl` on the file. Task 5 makes Wine ignore *broken* lists, but a valid planted one would be shown until task 13.
+   The Linux permissions stay as they are. Task 18 stops it.
+3. **Debian's `sshd` accepts more than this plan said**: a home folder of 0770 or 0775, if only its owner is in the group.
+   So 0770 cannot be used to check that `sshd` is strict. The 0710 that a share gives the home folder is accepted.
+   Details: [What sshd accepts](#what-sshd-accepts).
+4. **A `--deploy` deletes the Wine that the undo needs.** `container-build.sh --deploy` removes `.local/wine-install-old`
+   before it moves the current install there. So the undo in the log for task 1's Wine no longer works (that folder now has
+   the 0185 build), and one more deploy would also break the undo of task 12. See task 12, step 1.
+5. **`w4w-acl` is not ready for task 10.** It has no laptop container, its session started before the last Wine build (same
+   patches: the digests match), and its prefix additions have not run since. Task 10, step 2 sets it up.
+6. **Some docs are wrong or missing**, among them what decision 7 asked for: task 17.
+7. **The Office XP and Visual Studio 6 check** in [Risks](#risks) had no task. It is now task 19.
+
+### The plan and the event
+
+Tasks 2 to 12 and 17 to 19 are the **demo path, for the event** (by the end of 2026). Tasks 13 to 16 come after it, unless
+decision 8 moves task 14 forward. Until task 13, a
 stored list always wins over the mode, as today: W9 stays open. Folders made later inside a private folder are private on
 Linux (by the default ACL), but their tab is not greyed, and sharing opens the folder, not files inside it that a program made
 0600.
@@ -595,37 +668,231 @@ Commit: `samba: visitors act as lunatic-net, and pass only through folders that 
 
 ### Task 10: the demo on the bench
 
-After tasks 5 to 9, with a new build (`$B stop`, `wine/container-build.sh`, `$B sync`, `$B prefix`, `$B start`):
+Do tasks 17 and 18 first. This task also has task 8's missing check, the tab itself. Do the steps in order, since each one
+uses what the one before it left behind. After each step, write what you saw under
+[Results of task 10](#results-of-task-10). The `sshd` commands in step 3 were run in a throwaway container. The other commands
+were written from the scripts and have not been run.
 
-1. Folders: `/home/tester/Holiday Photos` with three pictures, and `Holiday Photos/Private` with one file.
-2. In the session (hand it to the `bench-driver` agent, as the skill says): Properties of Holiday Photos, Sharing, "Share
-   this folder on the network", OK. Properties of Private, Sharing, "Make this folder private", OK. Open Private's
-   Properties again: the box is ticked. Holiday Photos' tab still shows it shared.
-3. In the container: `stat -c '%a %n'` gives 755 for Holiday Photos and its pictures 644, 700 for Private, 600 for its file,
-   **710** for `/home/tester`.
-4. From the laptop: `docker exec w4w-acl-laptop smbclient -N '//w4w-acl/Holiday Photos' -c ls` lists the pictures and not
-   Private. `-c 'ls Private\*'` and `-c 'get Private\file'` are refused.
-5. Tick "Allow network users to change my files". From the laptop, `put` a file: in the container it belongs to `tester`,
-   mode 666. Delete it from the laptop: allowed. `rename Private Other` from the laptop: write the result under
-   [Limits](#limits-that-stay), and rename it back.
-6. Untick sharing: Holiday Photos goes to 700 (it inherits from the 0700 home), `/home/tester` back to 700 and its access ACL
-   has no `lunatic-net` entry.
-7. ssh with the 0710 home folder: if the container has no `sshd`, install `openssh-server` in the container (not in the
-   image), give `tester` a key, run `/usr/sbin/sshd -p 2222 -o StrictModes=yes`, share a folder again, and
-   `ssh -p 2222 -i KEY tester@localhost true` must work.
-8. `ea support` (W16): add `ea support = no` to `samba_setup.py`'s settings and set it up again. `put` a file from the laptop
-   again: it must still get `user.DOSATTRIB` (`python3 -c "import os; print(os.listxattr(FILE))"`), and copying in both
-   directions must work. If both hold, keep the line (with its test in `tests/samba_setup.py`); if not, leave it out and
-   write why here.
-9. Checks that were open (old phase 0), written into this plan: where the tab's Shared Documents link leads; where the
-   private box is offered (a `Z:\` folder outside the home, the Desktop, a stick from `$B usb`, a network drive: it must not
-   be offered on gvfs shares); what XP's shell does to rights when it copies or moves a file (`'+advapi'` in `$B start`,
-   then copy and move a file into and out of Private).
-10. Pictures (skill `screenshots`): the ticked tab, `ls -l` in the session's Linux terminal, and the laptop's `smbclient`
-    listing. A section in [docs/showcase.md](../docs/showcase.md), linked from here.
+Use your scratchpad for the pictures. In each shell, first set `B=tools/bench/bench.sh`.
 
-Commit: `docs: private folders, shown on the bench` (and `samba: visitors cannot set extended attributes` for step 8 on its
-own, if it stays).
+**Step 1: `tools/show-rights.py PATH...`**, which only reads. For each path it prints:
+
+- one line with the mode (four octal digits), `owner:group` and the path
+- `access:` and `default:`, each only if the path **has that attribute**, with entries such as `u::rwx u:lunatic-net:--x g::---
+  m::--x o::---`. Check with `os.listxattr`, since `posix_acl.read` makes up entries from the mode when there is no access ACL
+- `list:`, only if there is a `user.wine.dacl`: the control flags in hex, then each entry's type, flags, mask and SID, from
+  `wine_dacl.read`. For `wine_dacl.Malformed`, print `list: broken:` and the reason
+
+It imports both modules from `session/`, which it finds from its own path. Put a usage line at its head, and mention the tool in
+the skills `bench` (with `stage-edit.py`) and `eeepc`.
+
+Commit: `tools: show-rights.py prints a path's mode, POSIX ACLs and stored list`.
+
+**Step 2: set up the bench.** The two digests must be equal. If they are not, run `$B stop w4w-acl` and
+`wine/container-build.sh` first.
+
+```sh
+cat .local/wine-install/win4wine-patches; python3 wine/patch-state.py --digest wine/patches
+$B stop w4w-acl && $B sync w4w-acl && $B prefix w4w-acl && $B smb w4w-acl && $B start w4w-acl
+$B sh w4w-acl <<'EOF'
+umask 022
+rm -rf ~/c17-* ~/dump-* ~/recycle-probe              # left by the earlier tests; keep RECYCLER
+mkdir -p ~/'Holiday Photos/Private' ~/Plain ~/ssh-test
+cp /opt/assets/pictures/{beach,palmtree,airplane}.bmp ~/'Holiday Photos/'
+echo 'Only for me.' > ~/'Holiday Photos/Private/diary.txt'
+echo copy > ~/Plain/copy.txt; echo move > ~/Plain/move.txt
+find ~/'Holiday Photos' ~/Plain -type d -exec chmod 755 {} + -o -type f -exec chmod 644 {} +
+python3 tools/show-rights.py ~ ~/'Holiday Photos' ~/'Holiday Photos'/* ~/'Holiday Photos/Private/diary.txt'
+id lunatic-net; testparm -s --parameter-name='force user' 2>/dev/null; testparm -s --parameter-name='ea support' 2>/dev/null
+echo end
+EOF
+```
+
+Expected: 0700 for the home folder, 0755 for the two folders and 0644 for the files. There is no `access:`, `default:` or
+`list:` line. `lunatic-net` is only in its own group, and the settings are `lunatic-net` and `No` (task 18).
+
+**Step 3: ssh while something is shared.** `openssh-server` goes into the container, not into the image. The share is made
+with `smb_share.py`, without the tab.
+
+```sh
+docker exec w4w-acl sh -c 'apt-get update -qq </dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+    --no-install-recommends openssh-server </dev/null >/dev/null && mkdir -p /run/sshd'
+$B sh w4w-acl <<'EOF'
+umask 077; mkdir -p ~/.ssh
+[ -f ~/.ssh/probe ] || ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/probe </dev/null
+cat ~/.ssh/probe.pub > ~/.ssh/authorized_keys; echo end
+EOF
+docker exec w4w-acl /usr/sbin/sshd -p 2222 -o StrictModes=yes -o UsePAM=no -o PerSourcePenalties=no \
+    -o PidFile=/run/sshd-probe.pid -E /tmp/sshd.log
+$B sh w4w-acl <<'EOF'
+login() {
+    if ssh -n -p 2222 -i ~/.ssh/probe -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+        tester@localhost true >/dev/null 2>&1; then r=accepted; else r=refused; fi
+    echo "$1: home $(stat -c %a ~), $r"
+}
+share() {
+    printf 'op=%s\nname=sshtest\npath=/home/tester/ssh-test\nresult=/tmp/share.result\n' "$1" > /tmp/share.req
+    python3 session/smb_share.py /tmp/share.req </dev/null; cat /tmp/share.result; echo
+}
+login 'nothing shared'
+share add; login 'shared'; python3 tools/show-rights.py ~
+chmod 777 ~; login 'control'; chmod 710 ~; login 'after the control'
+share delete; login 'unshared'; python3 tools/show-rights.py ~
+rmdir ~/ssh-test; echo end
+EOF
+docker exec w4w-acl sh -c 'kill $(cat /run/sshd-probe.pid)'
+```
+
+| Login | Home folder | Expected |
+|---|---|---|
+| nothing shared | 700 | accepted |
+| shared | 710 | accepted. `access:` has `u:lunatic-net:--x` and the mask `--x` |
+| control | 777 | **refused**. Otherwise this check proves nothing: stop. Do not use 770, which [`sshd` can accept](#what-sshd-accepts) |
+| after the control | 710 | accepted |
+| unshared | 700 | accepted, with no `access:` line |
+
+`PerSourcePenalties=no` is needed: without it, a few refused logins make `sshd` drop all new connections from that address
+for a while, and correct logins fail too. **If "shared" is refused, stop and tell the user at once**: on the EeePC, sharing
+anything in the home folder could then end ssh access.
+
+**Step 4: the tab** (the check missing from task 8). For the driver, in `w4w-acl`:
+
+1. Open My Documents. Right-click Holiday Photos and choose "Sharing and Security...". Tick "Share this folder on the
+   network". Leave the share name XP suggests, and report it. Take `share.png`, then click OK. If there is a message (about
+   the length of the name, for example), take a picture, click Yes, and report it.
+2. Open Holiday Photos. Right-click Private, choose "Sharing and Security...", tick "Make this folder private", and click OK. If
+   XP asks about a password, take a picture, click No, and report it.
+3. Open Private's Sharing tab again. **Expected: the box is ticked.** Take `private-ticked.png`, then click Cancel.
+4. Open Holiday Photos' Sharing tab again. **Expected: it is still shared.** Take `still-shared.png`, then click Cancel.
+5. In the Holiday Photos window, right-click the background, choose "Open in Linux Terminal", and type `ls -l`. Take `ls.png`,
+   and close the terminal.
+
+Then run:
+
+```sh
+$B sh w4w-acl <<'EOF'
+python3 tools/show-rights.py ~ ~/'Holiday Photos' ~/'Holiday Photos'/* ~/'Holiday Photos/Private/diary.txt'; echo end
+EOF
+```
+
+Expected: home folder 0710, Holiday Photos 0755, its pictures 0644, Private 0700 with `default: u::rwx g::--- o::---`, and
+diary.txt 0600. `ls.png` shows `drwx------` for Private. If any of this is different, **stop and tell the user at once**.
+
+**Step 5: a visitor reads.** Put the share's name from the first command into `SHARE`:
+
+```sh
+docker exec w4w-acl-laptop smbclient -N -g -L //w4w-acl
+SHARE='Holiday Photos'
+V() { docker exec w4w-acl-laptop smbclient -N "//w4w-acl/$SHARE" -c "$1"; }      # define it again in each new shell
+V 'ls'
+V 'get beach.bmp /tmp/beach.bmp'
+V 'ls Private\*'
+V 'get Private\diary.txt /tmp/diary.txt'
+```
+
+Expected: `ls` shows the three pictures and not Private. `beach.bmp` is copied. The last two commands fail: write down the
+exact error. Keep the output of `ls` for step 10.
+
+**Step 6: a visitor changes files.** The driver opens Holiday Photos' Sharing tab, ticks "Allow network users to change my
+files", and clicks OK. It opens the tab again, checks that both boxes are ticked, takes `writable.png`, and clicks Cancel. Then:
+
+```sh
+rights() { printf 'python3 tools/show-rights.py ~/"Holiday Photos" ~/"Holiday Photos"/*; echo end\n' | $B sh w4w-acl; }
+rights
+V 'lcd /srv/smb/public; put Welcome.txt'; rights
+V 'lcd /srv/smb/public; put Welcome.txt beach.bmp'
+V 'del Welcome.txt'
+V 'rename Private Other'; rights
+V 'rename Other Private'; rights
+```
+
+| Action | Expected |
+|---|---|
+| after the tick | Holiday Photos 0777, the pictures still 0644 |
+| make Welcome.txt | allowed: owner `tester`, mode 0666 |
+| overwrite beach.bmp, which was there before | **refused** (finding 1). If it is allowed, write that down: finding 1 is then wrong for the tab |
+| delete Welcome.txt | allowed |
+| rename Private | not known: write the result here and under [Limits](#limits-that-stay). At the end its name must be Private again. If the visitor cannot rename it back, use `mv` in the container |
+
+If the overwrite was refused, **ask the user [decision 8](#decisions)**. Go on with step 7 without waiting for the answer.
+
+**Step 7: a visitor cannot plant a list** (task 18, now with a share made by the tab):
+
+```sh
+V 'lcd /srv/smb/public; put Welcome.txt ea.txt; setea ea.txt wine.dacl junk'
+$B sh w4w-acl <<'EOF'
+python3 -c "import os; print(os.listxattr(os.path.expanduser('~/Holiday Photos/ea.txt')))"; echo end
+EOF
+V 'del ea.txt'
+```
+
+Expected: `NT_STATUS_EAS_NOT_SUPPORTED`. The list of attributes has `user.DOSATTRIB` and not `user.wine.dacl`. It may also have
+`system.posix_acl_access`.
+
+**Step 8: unshare.** The driver unticks "Share this folder on the network" for Holiday Photos and clicks OK. Then:
+
+```sh
+$B sh w4w-acl <<'EOF'
+python3 tools/show-rights.py ~ ~/'Holiday Photos' ~/'Holiday Photos'/* ~/'Holiday Photos/Private/diary.txt'
+cat ~/.local/state/win4wine/share-entries.json; echo; net usershare list </dev/null; echo end
+EOF
+```
+
+Expected: Holiday Photos 0700, because it inherits from the 0700 home folder. The home folder is 0700 again and has no `access:`
+line. Private is still 0700 and diary.txt 0600. `share-entries.json` names no folder, and no share is listed.
+
+**Step 9: open questions.** These have no expected result, except where one is given. Write down what happens. A surprise here
+is not a reason to stop, unless **a file or folder becomes more open than it was**, or a program crashes.
+
+1. Where does the tab's "Shared Documents" link lead? Write down the path.
+2. Where is "Make this folder private" offered, and can it be ticked? Only look, and click Cancel each time:
+   - a folder outside the home folder: `docker exec w4w-acl install -d -o tester -g tester /srv/outside`, then
+     `Z:\srv\outside`
+   - a new folder on the Desktop
+   - a folder on a stick: `$B usb w4w-acl plug holiday --label HOLIDAY`, and afterwards `$B usb w4w-acl yank holiday`
+   - a folder on a drive mapped to `\\laptop\Public`. **Expected: not offered.** Disconnect the drive afterwards.
+3. What happens to a file's rights in Explorer? Run `show-rights.py` on the file, and on Private, before and after each step:
+   copy `Plain\copy.txt` into Private, move `Plain\move.txt` into Private, then move `move.txt` back to Plain. Private must stay
+   0700 the whole time. If a moved file keeps its old rights, that is how Linux does it: add it to [Limits](#limits-that-stay).
+4. What does unticking "private" call? Run `$B stop w4w-acl` and `$B start w4w-acl '+advapi'`. The driver unticks "Make this
+   folder private" on Private and clicks OK. Run `show-rights.py` on Private and diary.txt. Search all the logs in the
+   container, since `$B logs` shows only their ends:
+
+   ```sh
+   $B sh w4w-acl <<'EOF'
+   grep -h -E 'TreeReset|TreeSet|SetNamedSecurityInfo' ~/supervisor.log ~/.local/state/win4wine/*.log | tail -20; echo end
+   EOF
+   ```
+
+   Afterwards, run `$B stop w4w-acl` and `$B start w4w-acl` to turn the trace off.
+
+**Step 10: pictures and docs** (skill `screenshots`). In one commit:
+
+- Pictures, cropped, in `docs/images/showcase/`: `private-tab.png` (from `private-ticked.png`) and `private-ls.png` (from
+  `ls.png`).
+- A new section **Private folders** at the top of [docs/showcase.md](../docs/showcase.md), above User accounts. It says what the
+  box does and shows both pictures. The visitor's `ls` from step 5 goes in as a code block, not a picture. Then the line
+  in italics: bench, date and commit. Link the section from this plan's status.
+- [docs/architecture.md](../docs/architecture.md), Sharing folders, **Limits**: take out that "Make this folder private" does
+  nothing, but keep the firewall link. Add the limits found in steps 6 and 9.
+- [plans/samba.md](samba.md#open): the entry `"Make this folder private" (found 2026-11-29, not built)` becomes: built, see
+  this plan. Remove its "What it takes" and "Where it would still differ", and keep "On XP".
+- [README.md](../README.md), the feature list: add "Make this folder private" to the line on XP's Sharing tab.
+- `IDEAS.md`, Private folders (with `stage-edit.py`): replace the two lines of text with
+  `Built, and on the EeePC: [plans/acl-overhaul.md](plans/acl-overhaul.md). What is left is there.`
+- `BUGS.md` (not committed): the status of `"Make this folder private" does nothing` becomes **fixed** (Wine 0186 to 0188,
+  checked on the bench, with the date; not yet checked on the EeePC). Add finding 1 as a new open bug, if step 6 confirmed it.
+- In this plan: row 8 becomes done, and row 10 too if all steps were done.
+
+Done when: steps 1 to 10 were done, all results are written below, and both pictures were looked at. If finding 1 was
+confirmed, decision 8 has been asked (the answer is not needed for this task). Afterwards run `$B stop w4w-acl`, but keep the
+container.
+
+Commit: `docs: private folders, shown on the bench`.
+
+#### Results of task 10
+
+Nothing yet. For each step, write the date, what you saw, the exact error texts, and where it differed from the expected result.
 
 ### Task 11: `tools/share-rights.py`, for shares made before task 9
 
@@ -645,25 +912,204 @@ Commit: `tools: share-rights.py lets visitors read shares made before, after ask
 
 ### Task 12: on the EeePC (with the user)
 
-Ask first. **Keep a second way in, the keyboard or an ssh session that stays open, until a new key login has worked.**
+**Ask before every step that changes something**, and use the skill `eeepc`. **Keep a second way in**, the keyboard or an ssh
+session that stays open, until a new key login has worked while something is shared (step 4).
 
-1. Back up: install `acl` (ask first; it brings `getfacl` and `setfacl`, and add it to `scripts/setup.sh`), then
-   `getfacl -R -p --one-file-system ~ > ~/acl-backup.txt`. `getfacl` does not save `user.wine.dacl`: write
-   `tools/eeepc/dacl-backup.py save FILE | restore FILE` (all `user.wine.dacl` under the home folder, as hex, with paths),
-   and save them. Save `smb.conf`, `net usershare info --long`, and a copy of the prefix.
-2. With the user logged off: deploy tasks 5 to 11 together (`wine/container-build.sh --deploy`, the checkout, the prefix
-   additions, `sudo python3 session/samba_setup.py --user cr`). Log in. First check that **the Recycle Bin opens with its
-   files and without a message**, then open a **new** ssh login.
-3. Shares made before: run `tools/share-rights.py`, and with the user `--fix` for each share they choose. Folders that
-   sharing left at 775 or 777 (task 1's list): ask the user about each.
-4. The demo of task 10 with a real laptop. Time making a folder of 500 pictures private, opening its Properties, and copying
-   500 small files in and out (`$E sample` while doing it; skill `eeepc`).
-5. [LOG.md](../tools/eeepc/LOG.md) entry with the measurements and the undo: `smb_share.py --clear`, then
-   `sudo samba_setup.py --undo`, then `setfacl --restore ~/acl-backup.txt` and `dacl-backup.py restore`, then the previous
-   Wine and checkout.
-6. Replace the bench pictures with the EeePC's (skill `screenshots`).
+Done on 2026-11-30 (entry "access rights deployed" in the [LOG](../tools/eeepc/LOG.md)). Do not do it again:
+
+- the backups: `~/acl-backup.txt`, `~/acl-backup-dacl.txt`, and `~/acl-backup-prep/` with `smb.conf`, the shares, and the
+  prefix (2.9 GB). `tools/eeepc/dacl-backup.py` was written for this. The package `acl` was installed, but not added to
+  `scripts/setup.sh`, since only the backups need it
+- the deploy of `490c2fc`: the checkout, its Wine, the prefix additions, and `samba_setup.py` (which made `lunatic-net`)
+- after logging in: a new ssh login works (nothing was shared then), and the Recycle Bin probe ends with 0 on C: and H:. The
+  probe does not show messages, so **nobody has looked at the screen yet**
+
+What is left, after tasks 10 and 17 to 19:
+
+1. **Update the checkout** (the user is logged off, as the skill says). Run `sudo python3 session/samba_setup.py --user cr`
+   for task 18, and check that `testparm -s --parameter-name='ea support'` says `No`. Changes to the session take effect at the
+   next login. Tasks 17 and 18 need **no new Wine**. If a fix does, ask first, and **before** any `--deploy` run
+   `mv ~/win4wine/.local/wine-install-old ~/win4wine/.local/wine-install-before-0186`. Otherwise the deploy deletes it. Put the
+   new path into the undo of the LOG entry.
+2. **Look, without changing anything:** `getent group cr`, `stat -c '%a %n' ~ ~/.ssh ~/.ssh/authorized_keys`,
+   `dpkg-query -W openssh-server`, `net usershare info --long`, and `python3 tools/show-rights.py ~ ~/"share test"`. Write the
+   results under [Measured on the EeePC](#measured-on-the-eeepc). If the group `cr` has other members, tell the user:
+   [`sshd` is then stricter](#what-sshd-accepts). If something is already shared, tell the user before going on.
+3. **The Recycle Bin on screen**: it opens, shows its files, and gives no message. If XP says that it is corrupted, **click
+   No** and stop. Yes empties it.
+4. **ssh while something is shared**, with the second way in open. The user shares a new test folder in the home folder with
+   the tab. Check that the home folder is 0710, then open a **new** ssh login with the key. The user unshares the folder: the
+   home folder is 0700 again, and another new login works. If a login fails, **do not keep trying**: `sshd` would then block
+   this computer for a while. Use the second way in: unshare the folder, check the home folder's mode, and read
+   `sudo journalctl -u ssh`. Then tell the user.
+5. **Old shares and folders that are still open.** If step 2 found shares, run `tools/share-rights.py`, and use `--fix` only
+   for the shares the user chooses. `~/share test` was 770 when last checked: ask the user whether to delete it, set it to
+   700, or leave it.
+6. **A program that is already installed**: in Word or Excel (Office XP), save a new file in My Documents, close it, open it
+   again, change it and save it. No error may appear. Run `show-rights.py` on the file and write down the result.
+7. **A share on a stick** (decision 7), if one is at hand: sharing a folder on it fails with XP's error, and
+   `show-rights.py` shows that its folder is unchanged. Write down the message. If the folder's rights did change, that is
+   W15: add it to task 15, and do not fix it here.
+8. **Task 10's steps 4 to 8, with a real laptop** as the visitor: share, make private, read, change files and unshare. Skip
+   `setea` if the laptop has no `smbclient`. Use new folders made for this, not the user's own. Use `eee.sh sample` to
+   measure making a folder of 500 pictures private, opening its Properties, and copying 500 small files in and out.
+9. **Record it**: a LOG entry with what was measured and the undo (this takes the place of part of the earlier entry's undo,
+   so link it). Replace the bench pictures with the EeePC's (skill `screenshots`). In `BUGS.md`, write for each fixed entry that
+   it was checked on the EeePC, with the date.
+10. **Ask whether the backups can go** (2.9 GB), once the user is happy with the result. If they go, write in the LOG that
+    its undo needs them and no longer works.
+
+The undo, in this order: `python3 session/smb_share.py --clear` (as `cr`), `sudo python3 session/samba_setup.py --undo`,
+`sudo userdel lunatic-net`, `setfacl --restore ~/acl-backup.txt`, `python3 tools/eeepc/dacl-backup.py restore
+~/acl-backup-dacl.txt`, and then the old Wine, checkout and prefix together. `setfacl --restore` and `dacl-backup.py restore`
+also undo changes to rights that the user made after the backup: ask first.
+
+Done when: steps 1 to 6, 8 and 9 were done, and step 10 was asked. Step 7 may be skipped, with the reason in the row.
 
 Commit: `tools/eeepc: private folders are on the EeePC`.
+
+### Task 17: the docs
+
+These files are wrong or incomplete today, whatever task 10 finds. What depends on task 10 is in its step 10: leave that for
+later. Find each place by its text, as line numbers move.
+
+| # | File | Today | Change |
+|---|---|---|---|
+| 1 | [INSTALL.md](../INSTALL.md), what `setup.sh` does | visitors "act as you" | They act as `lunatic-net`, a system account made for them, with no login and no home folder. It gets only what others may read or change, so what is private to you stays closed |
+| 2 | [docs/architecture.md](../docs/architecture.md), Sharing folders, **The set-up** | "every visitor as the user" | every visitor as `lunatic-net`, and the script makes that account if it is missing |
+| 3 | docs/architecture.md, Sharing folders, **Limits** | nothing on sticks and discs (decision 7) | A folder on a stick or disc cannot be shared if udisks2 mounted it below `/media/USER`: that folder belongs to root, and visitors cannot pass through it. What to do: copy the folder into My Documents and share the copy. Do not change the sentence on "Make this folder private" yet |
+| 4 | docs/architecture.md, a new section before Accounts | missing, although task 9 asked for it | **Access lists and Linux permissions (Wine 0120, 0185 to 0188)**. See below |
+| 5 | `docs/patches.md`, row 0185; the comment at the head of `tests/home-rights.c` | `sshd` takes no keys from a home folder its group may write to | it takes none if others may write to the home folder, or if its group may and has other members ([measured](#what-sshd-accepts)). **Leave the same sentence in the Wine patches 0185 and 0187**: any change to a patch file changes the build's digest, and the EeePC would then need a new Wine. Correct it there only when the patch changes for another reason |
+| 6 | `session/samba_setup.py`, the comment above `inherit owner` in `settings()` | "Visitors' files are the visitor's": wrong | a file that a visitor makes belongs to the owner of the folder it is in, so the user can change and delete it. `hide unreadable`: what visitors cannot read is not listed |
+| 7 | `xp-explorer/helpers/lunaticshare.c`, the comment at its head | visitors "act as the user who shares" | they act as `lunatic-net` (`session/samba_setup.py`). Only the comment changes |
+| 8 | `.claude/skills/bench/SKILL.md`, Sharing from XP (with `stage-edit.py`) | "guests act as `tester`" | every visitor acts as `lunatic-net` |
+| 9 | [docs/development.md](../docs/development.md), the table of tests, after `tests/share_rights.py` | `tests/dacl_backup.py` is missing | a row for it: what `tools/eeepc/dacl-backup.py` saves and restores, in a temporary folder |
+| 10 | [tools/eeepc/README.md](../tools/eeepc/README.md), the table of tools, and `.claude/skills/eeepc/SKILL.md` after the part on `share-rights.py` | `dacl-backup.py` is missing | its two commands, and why it is needed: `getfacl` does not save Wine's stored lists |
+| 11 | [tools/eeepc/LOG.md](../tools/eeepc/LOG.md), Current state | no row for the package `acl` | a row: `acl`, for the backups only (`getfacl`, `setfacl`), since 2026-11-30. Use `stage-edit.py` if `git diff` shows changes by the user |
+| 12 | LOG.md, "Wine 0185 and the prefix additions", **Undo** | `wine-install-old` is said to be the Wine before 0185 | add: since the deploy of the access rights on the same day, `wine-install-old` is the 0185 build, so this undo no longer works |
+| 13 | LOG.md, "authorized_keys is mode 600", **Why** | `sshd` refuses key files that the group may write to | add: Debian's `sshd` accepts them if only the owner is in the group (measured on the bench on 2026-11-30), which fits that the logins worked before |
+| 14 | [plans/samba.md](samba.md#open), "Access rights as a whole" | "now planned" | built and on the EeePC, with what is left in this plan. Leave the next entry ("Make this folder private") for task 10 |
+| 15 | `BUGS.md` (not committed), "Sharing the home folder exposes keys..." | "not yet on the EeePC"; `sshd` takes no keys from 0775 | **fixed**, on the EeePC since 2026-11-30 (task 1). For `sshd`, write the same as in row 5. "Visitors act as the user" in its Cause becomes "visitors acted as the user then" |
+| 16 | `BUGS.md`, "Writing an access list back unchanged..." | open | **fixed** (Wine 0186 and 0187, `file_acl.py` case A, checked on the bench). It is on the EeePC since 2026-11-30, but was not checked there, because that test must not run on it |
+| 17 | `BUGS.md` | finding 2 is missing | a new open bug: a visitor can store `user.wine.dacl` on a file in a writable share. Task 18 sets its status |
+
+**Row 4, the new section.** Describe only what is built. Leave out rule 2 and everything that says task 13, 14 or 16. Check each
+statement against the patch or the file it describes, and stop if they differ. It has:
+
+- what decides: the Linux permissions. The stored list (`user.wine.dacl`) is for showing, and the kernel checks nothing else
+  ([rule 1](#rules)). Writing a list back unchanged changes nothing (rule 3)
+- the table [Which XP name is which on Linux](#which-xp-name-is-which-on-linux), without the rows and parts for task 16
+- inheritance: the default ACL that Wine writes when a list is set on a folder, and that the kernel applies to new files,
+  whichever program makes them
+- "Make this folder private" (0188): the folder first, then its contents; what the walk skips, and that a failure is reported
+- the home folder: Wine 0185 does not let a list open it up, and a share below it makes it 0710
+- limits: until task 13, a stored list is shown even after a `chmod` on Linux. Until task 14, setting a folder's list does not
+  change what is already in it, so "Allow network users to change my files" may not cover existing files (finding 1).
+  ext4 without `ea_inode` keeps only lists up to about 4 KB
+
+**Row 3 also changes one error text**, as decision 7 asks, in a commit of its own. In `add()` in `session/smb_share.py`, the
+message for a folder of another user becomes:
+
+```python
+raise Refused(ACCESS_DENIED, f'{folder} belongs to another user: visitors cannot pass through it to {path}. '
+                             f'Share a copy in the home folder instead')
+```
+
+In `tests/smb_share.py`, `test_folder_of_another_user_refused` then also checks for `Share a copy in the home folder` in
+`reply[2]`. XP shows only its own "Access denied". This text goes to the helper's result and, shortened, to its log line.
+
+Run both tests in the bench container. The session has to be stopped for `sync`, and task 10, step 2 starts it again:
+
+```sh
+B=tools/bench/bench.sh
+$B stop w4w-acl && $B sync w4w-acl
+$B sh w4w-acl <<'EOF'
+python3 tests/smb_share.py </dev/null; python3 tests/samba_setup.py </dev/null; echo end
+EOF
+```
+
+Done when: all 17 rows and the error text are done, both tests pass and `end` was printed. This must find nothing except
+text about the past (read each line it finds):
+
+```sh
+grep -rn -E "act as you\b|every visitor as the user|act as the user who shares|guests act as .tester" \
+    INSTALL.md docs/architecture.md xp-explorer/helpers .claude/skills
+```
+
+Commits: `sharing: the error for a folder of another user says what to do`, then `docs: the access rights as they are built`.
+
+### Task 18: visitors cannot set extended attributes
+
+This closes finding 2 (W16). It was tried on 2026-11-30 in a throwaway container of the bench image, with Samba 4.22.11, the
+settings of `samba_setup.py`, and a guest in a writable share:
+
+| | `ea support = yes` (the default, used today) | `ea support = no` |
+|---|---|---|
+| `setea FILE wine.dacl junk` | stored as `user.wine.dacl` | `NT_STATUS_EAS_NOT_SUPPORTED`, nothing stored |
+| `user.DOSATTRIB` on a new file | yes | yes |
+| set the Hidden attribute and read it back | works | works |
+| copy a file there and back | the same | the same |
+
+1. In `settings()` in `session/samba_setup.py`, after the line for `wide links`, add `'    ea support = no',`. Put a comment
+   above it: visitors cannot store extended attributes, and so no access list for Wine (`user.wine.dacl`). Samba keeps DOS
+   attributes without this setting. Mention the setting in the docstring too.
+2. In `tests/samba_setup.py`, `test_sections`, add `'ea support = no'` to the lines it checks.
+3. Run both tests with the commands at the end of [task 17](#task-17-the-docs).
+4. `BUGS.md` (not committed): the entry from task 17, row 17 becomes **fixed, not yet on the EeePC**.
+   `docs/architecture.md`, **The set-up**: add that visitors cannot set extended attributes.
+
+Done when: both tests pass and `end` was printed. Task 10 checks the setting with a share made by the tab, and task 12, step 1
+puts it on the EeePC.
+
+Commit: `samba: visitors cannot set extended attributes`.
+
+### Task 19: Office XP and Visual Studio 6 on the bench
+
+[Risks](#risks) asks for this: big old installers set access lists, and those now change Linux permissions. **Neither program
+is on this machine. Ask the user for both of these:**
+
+- permission to copy `en_office_xp_professional_cd_x10-29102.iso` and the folder `Visual Studio 6.0 Professional` from
+  `~/Images` on the EeePC into `.local/media/` here (not in Git). The EeePC is only read, but the copy keeps it busy
+- how to enter the product keys. **Never put a key into a file, a command, a log, a commit or a picture**, and never look for
+  one yourself. If a setup needs a key, stop there and let the user type it
+
+If the user says no to one program, do the other. If they say no to both, set the row to "not done", give the reason, and go
+on to task 12.
+
+1. Use a new container, so that `w4w-acl` stays as it is: `$B up w4w-programs && $B start w4w-programs`.
+2. Copy the media in (`docker cp`), make it readable for `tester`, and unpack the ISO in the container with `7z x`. Save the
+   list of files that their owner cannot read or write, to compare with later:
+
+   ```sh
+   $B sh w4w-programs <<'EOF'
+   find "$P/drive_c" -user tester ! -type l ! -perm -u+rw | sort > /tmp/closed-before.txt
+   wc -l < /tmp/closed-before.txt; echo end
+   EOF
+   ```
+
+3. For each program, the driver runs its setup from `Z:\` with the default choices. It takes a picture of every message and of
+   the last page. Then:
+   - Office: in Word and in Excel, save a file in My Documents, close it, open it again, change it and save it
+   - Visual Studio 6: make a new Win32 console project ("Hello, World"), build it and run it
+4. Make the list again as `/tmp/closed-after.txt` and compare the two with `diff`. Run `show-rights.py` on the saved files.
+   Search `~/supervisor.log` and `~/.local/state/win4wine/*.log` for `TreeSetNamedSecurityInfo` and
+   `TreeResetNamedSecurityInfo`, which now return errors where they used to report success.
+
+Expected: both setups finish without an error, the programs work, and `diff` finds nothing new. **Anything else: stop and
+report it** with the picture and the log lines. Do not change Wine, and do not call the access rights the cause until it has
+been shown: the cause may be something else that Wine does not do.
+
+The container's umask of 0000 makes new files more open than on the EeePC, so this does not show everything. Task 12, step 6
+checks Office on the EeePC.
+
+Done when: the results are written below, for each program that was tried. Then ask the user whether the container and
+`.local/media/` can be deleted.
+
+Commit: `plans: Office XP and Visual Studio 6 with the access rights, on the bench`.
+
+#### Results of task 19
+
+Nothing yet.
 
 ### After the event
 
@@ -678,8 +1124,9 @@ Recycle Bin still opens without a message.
 
 **Task 14: the walk for `SetNamedSecurityInfoW`.** When a folder's inheritable entries change, pass them on to what is
 already inside, as Windows does: task 8's walk with `keep_explicit` TRUE, skipping folders whose list is protected. Rule 4
-applies. **Time it on the EeePC before turning it on**, with a tree of 5000 files: a program that changes the rights of `C:\`
-or the home folder would start a long walk.
+applies. This is also what finding 1 needs: without it, "Allow network users to change my files" does not cover files that
+are already there ([decision 8](#decisions)). **Time it on the EeePC before turning it on**, with a tree of 5000 files: a
+program that changes the rights of `C:\` or the home folder would start a long walk.
 
 **Task 15: a refused share must not open the folder** (W15): trace the tab after a refused `NetShareAdd` (for example an
 invalid name) to find out whether what `NetShareAdd` returns can stop it. Keep 0185 whatever the result: it also covers other
@@ -693,7 +1140,12 @@ the group's rights, with a `+`.
 
 ## Measured on the EeePC
 
-Read-only, 2026-11-30 (no change made; checkout at `5447fc5`, which is before 0185 and the Samba settings of this plan):
+**Changed since these checks** (2026-11-30, from the [LOG](../tools/eeepc/LOG.md)): Wine 0120 and 0185 to 0188, the
+checkout `490c2fc` (as deployed), `force user = lunatic-net`, `veto files = /.*/`, and `authorized_keys` at mode 600. Task 12,
+step 2 checks the machine again: write its results here, with the date.
+
+Before task 1, read-only, 2026-11-30 (no change made; checkout at `5447fc5`, which is before 0185 and the Samba settings of
+this plan):
 
 - Home: ext4 (`/dev/sda3`, `rw,noatime`, ACLs on by default). `~` is **700 cr**, `/home` 755 root. Session umask 0002.
   The home folder is not group- or other-writable, so `chmod go-w ~` is not needed.
@@ -703,14 +1155,18 @@ Read-only, 2026-11-30 (no change made; checkout at `5447fc5`, which is before 01
 - Folders with a stored list (`user.wine.dacl`) in the home folder: `~/share test` (770, a leftover test folder, with a
   464-byte list), `~/RECYCLER` (775), `~/RECYCLER/S-1-5-21-0-0-0-1000` (770, 172 bytes), and the prefix's own folders
   (`drive_c/RECYCLER/...`, `Templates/Normal.dot`, `Users/Public/DRM`, Adobe's). The Recycle Bin's list is the one task 4 needs.
-- `~/.ssh/authorized_keys` is **664** (`.ssh` is 700). OpenSSH's StrictModes refuses a group-writable key file, but a
-  key login worked during these checks, so it needs checking in `/var/log/auth.log` before anything is changed.
+- `~/.ssh/authorized_keys` is **664** (`.ssh` is 700). A key login worked all the same.
+  [What sshd accepts](#what-sshd-accepts) explains that if only `cr` is in the group `cr`, which was not checked (task 12,
+  step 2).
 - `/media/cr` is **750 root**, with an access ACL that gives user cr `r-x` (`USER 1000 5`) and mask 5. Decision 7 applies.
 - `~/.local/state/win4wine/shares.log` has only a start line. `ea_inode` is **not** on the root file system (`sudo dumpe2fs -h /dev/sda3`, with the user's OK): the
   probe in `setup.sh` refuses an 8 KB attribute there, so long lists cannot be kept (C17). Recommended in INSTALL.md.
 - Wine: `.local/wine-install` is from 2026-11-24, before 0185; it needs `--deploy` from a 0185 build (step 2).
 
 ## In short
+
+This section, and those after it up to [Design](#design), describe the state **before tasks 1 to 9**, and "today" there means
+that state. What is true now is in [Where things stand](#where-things-stand).
 
 - **Linux permissions are what counts.** Wine keeps XP's access list in the attribute `user.wine.dacl` (patch 0120), but only
   to show it. Nothing checks it when a file is opened. Only the mode Wine makes from the list protects anything.
@@ -724,7 +1180,8 @@ Read-only, 2026-11-30 (no change made; checkout at `5447fc5`, which is before 01
 
 ## Do first: two problems that are there today
 
-Both can be fixed on their own, without the rest of this plan. The first is fixed and **on the EeePC** since 2026-11-30 (task 1).
+Both are fixed, and the fixes are **on the EeePC** since 2026-11-30: the first with task 1, the second with task 12's deploy.
+The second was checked only on the bench, because its test must not run on the EeePC.
 
 1. **Sharing My Documents gives away `~/.ssh`** (fixed 2026-11-30; this is what happened before). My Documents is the home
    folder (`H:\`). Visitors act as the user, and no password is needed. On the bench, `smbclient -N` read a 0600 key in a
@@ -736,13 +1193,14 @@ Both can be fixed on their own, without the rest of this plan. The first is fixe
    before is not removed: `shares.log` names it at each logon. Until it is removed, files that are not dot files stay exposed.
 
    **Refusing the share was not enough.** After its error message is closed, the tab still gives Everyone rights on the
-   folder. The home folder went from 0700 to **0775**, and `sshd` then takes no keys (`StrictModes`). Wine 0185 refuses any
-   list that would open the home folder up (`tests/home-rights.c`). Without it, even a refused try could end ssh access to the
-   EeePC, so **Wine 0185 and the new `smb_share.py` go there together**. Until then, do not even try it. If the home folder is
-   already open, 0185 does not close it: check its mode.
+   folder. The home folder went from 0700 to **0775**, and depending on the group, `sshd` may then take no keys
+   ([what it accepts](#what-sshd-accepts)). Wine 0185 refuses any list that would open the home folder up
+   (`tests/home-rights.c`). Without it, even a refused try could end ssh access to the EeePC, so **Wine 0185 and the new
+   `smb_share.py` went there together**. If the home folder is already open, 0185 does not close it: check its mode.
 2. **Writing a list back unchanged opens files up.** `GetNamedSecurityInfo` followed by `SetNamedSecurityInfo`, as installers
    and backup programs do, turned a 0600 file in a 0755 folder into **0775**. In a 0700 folder it became 0770. The home folder
-   is 0700, which hides this from other accounts today, but not from anything shared. Tasks 5 to 7 fix it.
+   is 0700, which hides this from other accounts today, but not from anything shared. Fixed by tasks 5 to 7
+   (`file_acl.py`, case A).
 
 ## The Sharing tab's promises
 
@@ -796,7 +1254,7 @@ Measured with patches 0120 and 0184 on. The container's umask was 0000 except wh
 | W13 | Other Linux users' files belong to "Anonymous", not to the accounts XP's User Accounts shows | *read*: `security_unix_uid_to_sid` knows only the current user | task 16 |
 | W14 | Wine never checks access lists on opening. A file with a stored list that denies access, but mode 644, would open | *read*: `create_file` makes the file object without a list, and `check_object_access` then allows everything. The kernel alone decides | stays so |
 | W15 | When a share is refused, the folder is opened up all the same | `ntshrui` sets the folder's rights after `NetShareAdd` fails. Wine 0185 stops it for the home folder only. Other folders, for example after an invalid share name, still need a fix | task 15 |
-| W16 | A stored list is used without checking its entries. Anyone who may write the file may write the list: Linux programs, and visitors in a writable share. Samba stores a client's extended attribute `wine.dacl` as `user.wine.dacl` (`ea support` is on by default). Not tried with a client | *read*: `get_stored_dacl_sd` (0120) compares only the total length, and does not check the entries as `sd_is_valid` in `server/token.c` does | tasks 5, 10 |
+| W16 | A stored list is used without checking its entries. Anyone who may write the file may write the list: Linux programs, and visitors in a writable share. Samba stores a client's extended attribute `wine.dacl` as `user.wine.dacl` (`ea support` is on by default). **Seen with a client** on 2026-11-30: a guest stored one with `smbclient`'s `setea` | *read*: `get_stored_dacl_sd` (0120) compares only the total length, and does not check the entries as `sd_is_valid` in `server/token.c` does | task 5 (broken lists), task 18 (visitors) |
 | W17 | A change to the group bits or to the POSIX ACL on Linux goes unnoticed while a handle to the file is open | *read*: `file_get_sd` and `dir_get_sd` keep the list they made while the owner's and others' bits and the owner stay the same | task 6 |
 
 W14 is how Wine works, and should stay that way. Checks in Wine would not apply to Linux programs or Samba, so they would only
@@ -961,9 +1419,32 @@ the shares below it, as the tab says. Without the test, the logon run would open
 `smb_share.py` runs as the user, and may change ACLs on the user's own folders. If the visitor cannot pass through another
 user's folder above the share, it refuses the share with an error, rather than making one nobody can open.
 
-**The mask on the home folder must be exactly `--x` (0710).** The trial's 0770 mask would have been **group-writable as far as
-`sshd` can tell. It then refuses key logins (`StrictModes`), and the EeePC could no longer be reached by ssh.** The code works
-out the mask from the entries and never writes a fixed one, and the tests check for 0710.
+**The mask on the home folder must be exactly `--x` (0710).** With the trial's 0770 mask, the group could write to the home
+folder. Whether `sshd` still accepts keys then depends on who is in the group (see below), and ssh access to the EeePC must not
+depend on that. The code works out the mask from the entries and never writes a fixed one, and the tests check for 0710.
+
+### What sshd accepts
+
+Measured on 2026-11-30 in throwaway containers of the bench image: Debian 13, `openssh-server` 1:10.0p1-7+deb13u4,
+`StrictModes yes`, and a key login as `tester`, whose own group is `tester`.
+
+| Home folder | Only `tester` in the group | Another member too |
+|---|---|---|
+| 0700 | accepted | accepted |
+| **0710, with the entry for `lunatic-net`** | **accepted** | **accepted** |
+| 0770 | accepted, with or without the entry | **refused** (tried with the entry) |
+| 0775 | accepted (tried without the entry) | not tried |
+| 0777 | **refused**, with or without the entry | **refused** (tried without the entry) |
+| 0702 | **refused** (tried without the entry) | not tried |
+| 0700, with `authorized_keys` at 0664 | accepted | not tried |
+
+- As we know Debian's `sshd`, Debian changed it to let the group write if only the owner is in that group, and the results
+  fit this. The log of a refused login says `bad ownership or modes for directory`.
+- **To check that `sshd` is strict, use 0777, not 0770.** A check that cannot fail proves nothing.
+- **After several refused logins, `sshd` drops all connections from that address for a while** (`PerSourcePenalties`, on by
+  default). Four refused logins were enough for correct logins to fail too, and the log says `penalty: failed
+  authentication`. It looks as if ssh access is gone. On the bench, turn it off (task 10, step 3). On the EeePC, do not keep
+  trying.
 
 ### The Recycle Bin and the mark
 
@@ -983,9 +1464,8 @@ For lists without it, rule 2 uses the old rules.
 
 ## Decisions
 
-**1, 2, 3, 4, 5, 6 and 7 are taken** (2026-11-30, by the user; 3 and 6 are built; 4, 5 and 7 are yes as recommended, and 7 must be
-documented: the refusal, and what to do instead, with task 9). Ask before the task that
-needs them.
+**1 to 7 are taken** (2026-11-30, by the user) and built. 4, 5 and 7 are yes, as recommended. 7 must also be documented: the
+refusal, and what to do instead. Task 9 did not do that, so task 17 does. **8 is open**: ask it after task 10, step 6.
 
 1. **Visitors act as their own account, `lunatic-net`, not as the user** (replaces samba.md's decision 3 and the `force user`
    of 12). Without it, "private" cannot hold on the network. Visitors with a password and guests are still
@@ -1009,8 +1489,18 @@ needs them.
    with an ACL entry for the user only (task 1 checks it). `lunatic-net` could not pass through it, and `smb_share.py`
    cannot add an entry to a folder of root's, so after task 9 such shares are refused, where today they work. Either that is
    accepted (the error says why), or the root helper (`session/account_root.py`) gives `lunatic-net` `--x` on `/media/cr`.
-   **Taken: accept it** (the user, 2026-11-30). The refusal says why, and it is documented with task 9 (in
-   [architecture.md](../docs/architecture.md) and the share's error text).
+   **Taken: accept it** (the user, 2026-11-30). The refusal says why. Task 17 adds what to do instead, in
+   [architecture.md](../docs/architecture.md) and in the error text.
+8. **Open: files that are already in a folder when "Allow network users to change my files" is ticked** (finding 1). Visitors
+   can make new files and change those, but cannot overwrite the user's 0644 files. Before task 9 they could. Ask this only if
+   task 10, step 6 shows the same with the tab. The choices:
+   - **Do task 14 before the event.** The box then does what it says, as on Windows. But it is another Wine patch, with a new
+     build and deploy, and it must be timed on the Atom first. A program that changes the rights of a big folder would start
+     a long walk.
+   - **Leave it until after the event.** It is then a known limit: add it to [Limits](#limits-that-stay) and to
+     architecture.md, and for the demo have visitors change only files that they made themselves.
+
+   Running `tools/share-rights.py --fix` does not help, because it only gives read access.
 
 Rejected:
 
@@ -1028,16 +1518,18 @@ Rejected:
 
 | Risk | Guard |
 |---|---|
-| **No ssh to the EeePC** after a wrong mask on the home folder | the 0710 checks in tasks 2 and 9, a key login on the bench (task 10), and a second way in during task 12 |
-| **XP offers to empty the Recycle Bin** because its stored list no longer counts | the mark from task 5 on, tasks 4 and 6 on the bench, and the check in task 12 |
+| **No ssh to the EeePC** after a wrong mask on the home folder | the 0710 checks in tasks 2 and 9. `sshd` accepts 0710 with the entry ([measured](#what-sshd-accepts)). Still to do: a key login with a real share on the bench (task 10, step 3), then on the EeePC with a second way in (task 12, step 4) |
+| **ssh seems to be gone** after several failed logins, although nothing is wrong | `sshd` blocks the address for a while ([details](#what-sshd-accepts)): do not keep trying, use the second way in |
+| **A further deploy deletes the old Wine that the undo needs** | task 12, step 1 moves it first |
+| **XP offers to empty the Recycle Bin** because its stored list no longer counts | the mark from task 5 on, tasks 4 and 6 on the bench, and looking at the screen on the EeePC (task 12, step 3) |
 | **Sharing opens more than it should**, such as keys or the checkout | rule 4, no sharing of the home folder, and `veto files` |
 | **A share below a private folder keeps working**, because the logon run puts the `lunatic-net` entry back | [the private test](#how-smb_sharepy-tells-a-private-folder), never by mode alone, and its cases in task 9 |
 | **The `lunatic-net` entry spreads** from the home folder into the folders unshared in it | named entries are never inheritable (task 6, 6.3) |
-| **A visitor plants an access list** in a writable share, and a broken one ends Explorer or wineserver | every stored list's entries are checked (task 5), and `ea support = no` if nothing needs it (task 10) |
+| **A visitor plants an access list** in a writable share, and a broken one ends Explorer or wineserver | every stored list's entries are checked (task 5), and `ea support = no` (task 18, tried with a client) |
 | **"Private" only looks private**, because the walk stopped half-way | chosen folder first, an error to the tab (rule 5), and tests that check the modes, not only the box |
 | A file moved into a shared folder cannot be read by visitors, or one moved out of a private folder stays private | as on Linux, unless XP's shell sets the rights again (task 10 checks). Document it, rather than watching every folder |
 | Walking a large tree is slow on the Atom | no walk when nothing inheritable changed, and the timings in tasks 12 and 14 |
-| Programs fail when their lists start to count | the test covers writing back unchanged. Then install Office XP and Visual Studio 6 on the bench, in a copy of the prefix |
+| Programs fail when their lists start to count | the test covers writing back unchanged. Office XP and Visual Studio 6 on the bench, in a container of their own (task 19), and the installed Office on the EeePC (task 12, step 6) |
 | `git`, `rsync` and backups lose ACLs (`rsync` needs `-AX`) | a restored file falls back to its mode, and rule 2 rejects a list that no longer fits. **Check a restored file's mode: it can be too open** |
 
 ### Limits that stay
@@ -1046,8 +1538,8 @@ Also on XP where marked: root, and so members of `sudo`, can read everything (XP
 ownership). The disk is not encrypted, so another system can read it (as on XP). Every program of the same user gets in,
 including the Linux ones (as on XP). FAT sticks and network drives keep no Linux rights. Files that visitors already copied
 cannot be taken back, and files they already have open may stay open until they disconnect. In a writable share, visitors
-can probably rename a private folder in place, and delete it once it is empty (task 10, step 5), which XP does not allow.
-What is inside stays out of their reach.
+can probably rename a private folder in place, and delete it once it is empty (task 10, step 6, checks the renaming), which
+XP does not allow. What is inside stays out of their reach.
 
 ## Later
 
@@ -1063,15 +1555,15 @@ What is inside stays out of their reach.
 
 ## Docs to update
 
-Each task names its own. Beside them:
+Every change to the docs that is still missing belongs to a task:
 
-- [docs/architecture.md](../docs/architecture.md#sharing-folders-xp-explorerhelperslunaticsharec-sessionsmb_sharepy): a short
-  section on access lists, with the names table (task 9).
-- [docs/patches.md](../docs/patches.md): 0120's row (task 5), and the rows of 0186 to 0188. 0184 stays: the tab still needs
-  Administrators in the lists of folders that are not private. 0186 and 0188 need no opt-in: add them to that list.
-- [IDEAS.md](../IDEAS.md): point Private folders here (not done yet; commit only that line, with `tools/stage-edit.py`).
-  `BUGS.md` (local, not in Git) has the private folder entry and both problems of
-  [Do first](#do-first-two-problems-that-are-there-today): update them as they are fixed. Add W16 there once a client has
-  shown it.
-- [docs/showcase.md](../docs/showcase.md) and a link from here: the ticked tab, `ls -l` in the Linux terminal, and the share
-  on the visitor's computer without the private folder (task 10).
+- **[Task 17](#task-17-the-docs)**: everything that is wrong or missing today, including `BUGS.md` and the comments in the code.
+- **[Task 18](#task-18-visitors-cannot-set-extended-attributes)**, step 4: the Samba setting.
+- **[Task 10](#task-10-the-demo-on-the-bench)**, step 10: what must wait until the tab has been seen working. That is the
+  pictures and their section in [docs/showcase.md](../docs/showcase.md), architecture.md's limits, README.md, samba.md,
+  [IDEAS.md](../IDEAS.md) and the private folder entry in `BUGS.md`.
+- **[Task 12](#task-12-on-the-eeepc-with-the-user)**, step 9: the LOG, the EeePC's pictures, and `BUGS.md`.
+
+Done and checked against the files on 2026-11-30: in [docs/patches.md](../docs/patches.md), the number of patches (188), the
+rows of 0184 to 0188 (the reason in 0185's row changes in task 17, row 5), and the list of patches without the opt-in, which
+has 0186 and 0188. Patch 0184 stays: the tab still needs Administrators in the lists of folders that are not private.
