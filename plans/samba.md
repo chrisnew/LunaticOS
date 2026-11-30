@@ -227,13 +227,17 @@ traces; the registry names from XP's `HIVECLS.INF` and from the traces):
 
 | What `ntshrui` wants | Without it | Answered by |
 |---|---|---|
-| the Server service running | no tab, no menu item | Wine's `LanmanServer`, set to start with the session |
 | `Lsa\ForceGuest` | the classic tab of a domain computer | `prefix/extras.py` |
 | `NetShareEnum`, `I_NetNameValidate` | the network half greyed | 0176 and `lunaticshare.dll` |
 | the firewall's File and Printer Sharing, `Enabled` and `Scope` | greyed | 0177 |
 | `Shell.LocalMachine`'s `isGuestEnabled` (`shgina.dll`'s class) | greyed | `lunaticshare.dll`'s own class, laid out as shgina's type library describes it |
 | `GetEffectiveRightsFromAclW` | "Allow network users to change my files" read as unticked, so saving took the right away | 0178 |
 | `LanmanServer\DefaultSecurity` | its own default, "generic read", which it then takes for writable: new shares came ticked | read access, in file rights |
+
+The Server service (Wine's `LanmanServer`) was in this table until 2026-11-30, as "no tab, no menu item" without it. `ntshrui`
+asks for it, but that day, on the bench with Wine 0191, "Sharing and Security..." was there with the service automatic
+(running), manual and disabled, and the tab shared a folder with it manual and stopped. `extras.py` had set it to automatic,
+but the `wineboot -u` in `install_ie()` set it back to manual each time, so the setting was taken out.
 
 Differences from the design above:
 

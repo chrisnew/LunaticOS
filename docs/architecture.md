@@ -585,11 +585,11 @@ ntshrui.dll ─► netapi32 NetShare* ─► lunaticshare.dll ─► reads /var/
 - **The set-up** (`session/samba_setup.py`, run by `scripts/setup.sh` with sudo): Samba's `[homes]`, `[printers]` and
   `[print$]` off, every visitor as `lunatic-net` (the script makes that account if it is missing), visitors cannot set extended attributes (so none can store an access list for Wine), dot files hidden, a polkit rule that lets the active local session start and stop `smbd` and `nmbd`, and
   neither at boot. `--undo` takes it back.
-- **What the tab needs before it offers anything** (`prefix/extras.py`): the Server service running (Wine's, set to start),
-  `ForceGuest` (Simple File Sharing), a Windows Firewall that allows file sharing (Wine patch 0177), guests allowed
-  (`Shell.LocalMachine`, which `lunaticshare.dll` provides in place of XP's `shgina.dll`), and read access as a new share's
-  default (`LanmanServer\DefaultSecurity`). The box "Allow network users to change my files" reads a share's access with
-  `GetEffectiveRightsFromAclW` (0178).
+- **What the tab needs before it offers anything** (`prefix/extras.py`): `ForceGuest` (Simple File Sharing), a Windows
+  Firewall that allows file sharing (Wine patch 0177), guests allowed (`Shell.LocalMachine`, which `lunaticshare.dll`
+  provides in place of XP's `shgina.dll`), and read access as a new share's default (`LanmanServer\DefaultSecurity`). The
+  box "Allow network users to change my files" reads a share's access with `GetEffectiveRightsFromAclW` (0178). The tab
+  also asks for the Server service (Wine's `LanmanServer`), but works whether it runs or not.
 - **Limits**: the tab's "View your Windows Firewall settings" does nothing, and its links to help open nothing. "Allow
   network users to change my files" does not reach files that were closed on Linux, dot files and files with several hard
   links. In a writable share, visitors can rename a private folder, although they cannot open it, which XP does not allow.
