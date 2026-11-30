@@ -86,6 +86,11 @@ WINEPREFIX=$P WIN4WINE_EXTERNAL_SHELL=1 xvfb-run -a $W 'Z:\tmp\probes\startmenu.
 EOF
 ```
 
+`tests/msi-descriptor.c` checks how an MSI descriptor, the form of Office's open commands, becomes a command line; `setup EXE`
+registers a made-up product for trying a double-click without Office. To see what XP itself answers where there is no real XP,
+put XP's own DLL (here `I386/MSI.DL_` from the XP media, `cabextract`ed into `.local/`) next to a probe and run it with
+`WINEDLLOVERRIDES=msi=n`: only its public functions are called. It does not work for every DLL (many need XP's kernel).
+
 ## USB sticks and memory cards
 
 The container has no block devices of its own, so `tools/bench/udisks-mock.py` stands in for UDisks2 on its system bus, and

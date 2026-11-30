@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 190 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 191 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -16,7 +16,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -334,6 +334,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0188 | advapi32: `TreeResetNamedSecurityInfoW` sets a folder, then what is in it (before, a stub that returned success, so "Make this folder private" left the files their rights). Children are looked at without following links, skipped as rule 4 says when a list opens a folder up, and the first error is returned. `TreeSetNamedSecurityInfoW` returns `ERROR_CALL_NOT_IMPLEMENTED` instead of success | no | maybe |
 | 0189 | server: in the XP session, a stored list is shown only while it still gives the rights the file has, and a file or folder that has what its folder passes on shows that list as inherited. Before, a stored list outlived a `chmod`, and a file without one showed as protected, so nothing could be passed on to it. It belongs with 0120 and has not been renumbered yet | yes | no |
 | 0190 | advapi32: in the XP session, `SetNamedSecurityInfoW` on a folder passes a change of what its list hands down on to the files and folders in it whose lists are not protected. Before, only the folder changed, so `Allow network users to change my files` did not cover the files that were already there | yes | no |
+| 0191 | msi: `MsiProvideComponentFromDescriptorA` and `W` give the command an MSI descriptor stands for: the component's file in quotes, then the arguments that follow the descriptor (as XP SP3's `msi.dll` answers). Before, stubs: with Office XP a double-click on a document did nothing and Start, Run said "Call not implemented". Installing a missing component on demand is not implemented. It belongs with 0001–0011 and has not been renumbered yet | no | good |
 
 ## Order
 
@@ -373,7 +374,7 @@ Not sent anywhere ([CLAUDE.md](../CLAUDE.md): nothing goes upstream). This is th
 row above, not from its diff: before sending one, read the diff and its evidence again.
 
 - **Good candidates:** a fix to a documented Win32 behaviour, with no LunaticOS mechanism in it (no provider DLL, registry
-  value, UDisks or XP shell name): 0011, 0018, 0155, 0167, 0178, 0008, 0009, 0010, 0161, 0165, 0166.
+  value, UDisks or XP shell name): 0011, 0018, 0155, 0167, 0178, 0008, 0009, 0010, 0161, 0165, 0166, 0191.
 - **Maybe, after a check:** a general fix that depends on something of ours or on an undocumented detail: 0002, 0004, 0006 (small
   uxtheme fixes, if they hold for the Windows theme too), 0017 (PlaySound's environment variables: not documented), 0156 (a cache,
   so its invalidation must be exact), 0160 (Windows 10 API, to be checked against upstream's own), 0162 (UDisks2's signals, Linux only),
