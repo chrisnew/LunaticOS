@@ -27,6 +27,8 @@ USER, PASSWORD = 'tester', 'Secret ^1'
 SECOND, SECOND_PASSWORD = 'second', 'Other ^2'
 WRONG = 'Wrong ^3'
 RUN = '/usr/local/bin/polkit-test-run'
+ACCOUNT_ACTION = Path('/usr/share/polkit-1/actions/org.lunaticos.account.policy')
+ACCOUNT_RULE = Path('/etc/polkit-1/rules.d/50-lunaticos-accounts.rules')
 SHOTS = Path('/tmp/polkit-shots')
 DISPLAY = ':7'
 
@@ -62,6 +64,15 @@ def system():
     Path(RUN).write_text('#!/bin/sh\nexec /usr/bin/id -u\n')
     os.chmod(RUN, 0o755)
     Path('/usr/share/polkit-1/actions/org.lunaticos.test.policy').write_text(POLICY)
+    # XP's User Accounts' helper and action, as setup.sh installs them, without
+    # the rule. The action allows only a local active session, which a container
+    # has none of: this copy of it asks anyone what it asks such a session.
+    run([sys.executable, '-B', str(ROOT / 'session/account_setup.py'), '--user', USER], check=True,
+        stdout=subprocess.DEVNULL)
+    ACCOUNT_RULE.unlink(missing_ok=True)    # the user cannot look: rules.d is root's
+    action = ACCOUNT_ACTION.read_text()
+    assert '<allow_active>auth_admin_keep</allow_active>' in action, action
+    ACCOUNT_ACTION.write_text(action.replace('<allow_any>no</allow_any>', '<allow_any>auth_admin_keep</allow_any>'))
     Path('/run/dbus').mkdir(exist_ok=True)
     Path('/run/dbus/pid').unlink(missing_ok=True)
     run(['dbus-daemon', '--system', '--fork'], check=True)
@@ -437,6 +448,78 @@ def agent_ends(b):
     assert b.result(process)[0] != 0
 
 
+def one_permission_for_a_wizard(b):
+    """The four changes of XP's Add wizard through session/account.py, polkit and
+    the root helper: one prompt, and another one after the keeper has ended."""
+    directory = b.directory / 'accounts'
+    (directory / 'bin').mkdir(parents=True)
+    (directory / 'run').mkdir(mode=0o700)
+    # In pkexec's place until the agent serves the keeper (here an agent serves
+    # one process): it says who its parent is and waits, then becomes pkexec.
+    shim = directory / 'bin/pkexec'
+    shim.write_text(f'#!/bin/sh\necho $PPID > {directory}/parent\n'
+                    f'while [ ! -e {directory}/go ]; do sleep 0.05; done\nexec /usr/bin/pkexec "$@"\n')
+    shim.chmod(0o755)
+    environment = dict(os.environ, PATH=f'{directory}/bin:{os.environ["PATH"]}', XDG_RUNTIME_DIR=f'{directory}/run')
+    if b.agent and b.agent.poll() is None:
+        b.agent.stdin.close()
+        b.agent.wait(timeout=10)
+    count = []
+
+    def change(**request):
+        count.append(1)
+        path, result = directory / f'request{len(count)}', directory / f'result{len(count)}'
+        path.write_text(''.join(f'{k}={v}\n' for k, v in {**request, 'result': result}.items()))
+        with open(directory / 'account.log', 'ab') as log:
+            return subprocess.Popen([sys.executable, '-I', str(ROOT / 'session/account.py'), str(path)],
+                                    env=environment, stdin=subprocess.DEVNULL, stdout=log, stderr=log), result
+
+    def answer(started):
+        process, result = started
+        equal(process.wait(timeout=60), 0, 'account.py')
+        return result.read_text().split('\n')[:2]
+
+    def serve_keeper():
+        parent = int(wait_for(lambda: (directory / 'parent').is_file() and (directory / 'parent').read_text().strip(),
+                              'pkexec'))
+        before = b.agent_log().count('registered for the process')
+        with open(b.log, 'ab') as log:
+            b.agent = subprocess.Popen([sys.executable, '-B', str(AGENT), '--process', str(parent), '--prompt',
+                                        f'{sys.executable} -B {PROMPT} {b.directory}'], stdin=subprocess.PIPE,
+                                       stdout=subprocess.PIPE, stderr=log)
+        b.registrations(before + 1)
+        (directory / 'go').touch()
+        return parent
+
+    def keeper_ends(parent):
+        wait_for(lambda: not alive(parent), 'the keeper to end', 30)
+        b.agent.stdin.close()
+        b.agent.wait(timeout=10)
+        (directory / 'go').unlink()
+        (directory / 'parent').unlink()
+
+    b.answers(PASSWORD)
+    first = change(op='add', name='wizard', fullname='Wizard Test', password='Wizard ^4')
+    keeper = serve_keeper()
+    equal(answer(first), ['ok', ''], 'add')
+    equal(answer(change(op='group', action='remove', group='sudo', name='wizard')), ['error', '1377'], 'not in sudo')
+    equal(answer(change(op='group', action='remove', group='users', name='wizard')), ['ok', ''], 'leaves users')
+    equal(answer(change(op='group', action='add', group='users', name='wizard')), ['ok', ''], 'joins users')
+    equal(b.prompts(), 1, 'prompts for the four changes')
+    equal(int((directory / 'parent').read_text()), keeper, "pkexec's parent")
+    assert 'users' in subprocess.run(['id', '-nG', 'wizard'], capture_output=True, text=True).stdout.split()
+    keeper_ends(keeper)
+    b.answers(PASSWORD)
+    last = change(op='delete', name='wizard')
+    second = serve_keeper()
+    equal(answer(last), ['ok', ''], 'delete')
+    equal(b.prompts(), 1, 'prompts after the keeper has ended')
+    assert second != keeper
+    keeper_ends(second)
+    for secret in ('Wizard ^4',):
+        assert secret not in b.agent_log() + (directory / 'account.log').read_text(), 'the password is in a log'
+
+
 def log_has_no_secrets(b):
     log = b.agent_log()
     cookies = (b.directory / 'cookies').read_text().split()
@@ -648,6 +731,7 @@ CHECKS = [
     ('the agent ends: its prompt ends', agent_ends),
     ('an agent started hidden asks only after show', started_hidden),
     ("the agent's log has no password and no cookie", log_has_no_secrets),
+    ('accounts without the rule: one prompt for a wizard, one more later', one_permission_for_a_wizard),
     ('real prompt: the right password', real_right_password),
     ('real prompt: a wrong password, then the right one', real_wrong_then_right),
     ('real prompt: three wrong passwords (127)', real_three_wrong),

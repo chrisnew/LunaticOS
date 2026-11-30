@@ -1,7 +1,7 @@
 # Plan: a password prompt for administrator rights, in the manner of Vista's UAC
 
-Status (2026-11-30): planned, nothing built. polkit, the agent's protocol, the drawing and the screen capture were tried in
-throwaway containers ([what was tried](#what-was-tried)). No decision is open.
+Status (2026-11-30): **tasks 1 to 5 are built and tried on the bench** ([as built](#as-built-tasks-1-to-5)). Next is
+[task 7](#task-7-on-the-eeepc) on the EeePC, which needs the user; [task 6](#task-6-user-accounts-asks) comes within it.
 
 Goal: when something on the Linux side needs administrator rights, the desktop fades to grey and a dialog in XP's look says
 what wants to do what, and asks for an administrator's password. This works for everything that uses polkit: XP's User
@@ -455,6 +455,36 @@ longer protect anything. An older checkout must not run `account_setup.py` (or `
 back.
 
 **Commit:** `tools/eeepc: the permission prompt is on the EeePC`
+
+## As built (tasks 1 to 5)
+
+On the bench, 2026-11-30. `tools/bench/polkit-test.sh` passes 30 checks against polkit 126-2, among them the real prompt with
+polkit's helper, and finds no password in `/tmp` or `/var/log`. Not yet seen: anything on the EeePC, a real logind session,
+and what systemd sends.
+
+What turned out differently:
+
+- **Win+L** (task 4's check could not work as written): the prompt holds the keyboard, so the WM never sees the key. The
+  prompt handles it: it cancels and writes the session's `lock-request` itself (`--lock-request`, which the supervisor gives
+  the agent). The agent also got `--hidden`, for one started while the screen is not free.
+- **Files**: `greeter/permission.py` holds all of the prompt that needs no X, `greeter/xp-permission.py` the window. The
+  stand-ins for the bench are `tools/bench/prompt.py`, `helper-mock.py` and `agent-mock.py`.
+- **Keys with Alt, Ctrl or the Windows key do nothing**, Ctrl+Esc included, which at first cancelled the prompt.
+- **The text rows** are 15 pixels high (13 clipped the third line of a message), the dialog 325.
+- **The grey**: behind "Turn Off Computer" the bench's framebuffer is black, so the two were not compared side by side. Every
+  pixel around the dialog was within 2 of 255 of `welcome.dim()`, which was measured on XP.
+- **`setup.sh`** installs what the prompt draws with (cairo, Pango and Gdk's introspection), which came only with the greeter.
+- **The keeper** is a fork of the first `account.py`, so that all of them are alike: each hands its request over and waits for
+  it, and thus can say that a change may have been made when the keeper dies. The keeper says "taken" before it runs one.
+- **The keeper goes on after 1377 and 1378** ("not in the group", "in the group already"). XP's wizard makes **five** calls
+  at Finish, two of which answer 1377 and count as success: ending on any error would have asked up to three times.
+- **After Cancel** XP's wizard says "The user could not be created because ... Operation canceled by user." and makes no
+  further call (bench, with `pkexec-mock.py` giving 126).
+- **`polkit-test.sh`'s account check** changes its own copy of the action, which allows only a local active session, and holds
+  pkexec back until an agent serves the keeper's process, as there is no session.
+
+For task 7: the bridge's build and a new logon bring `account.py` and `lunaticaccounts.dll` into the prefix. Also check there
+that Win+L over an open prompt locks, and that the first unlock works.
 
 ## Later
 

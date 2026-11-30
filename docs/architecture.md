@@ -273,6 +273,7 @@ supervisor (session/screen.py) ─► the agent: "hide" before the lock screen o
 - **What it protects against**: people at the machine who do not know a password. **Not** programs that already run as the
   user: on X11 they can read the keyboard, send keys and draw a dialog that looks like this one. Vista's secure desktop has
   no counterpart here, and `sudo` in a terminal has the same limits.
+- **One prompt for a wizard**: XP's User Accounts shares one permission among its changes ([below](#accounts-xp-explorerhelperslunaticaccountsc-sessionaccountpy-sessionaccount_rootpy)).
 - **What must not ask**: what the session does by itself, with nobody to answer, tells polkit so (`--no-ask-password` for
   `systemctl`, `--no-user-interaction` for `udisksctl`), including the power commands that run as the session ends.
 
@@ -716,6 +717,17 @@ netplwiz ─► netapi32 NetUser*, NetLocalGroup* (0179) ─► lunaticaccounts.
   run it without a password. It checks every name and argument, runs no shell, takes passwords on stdin (from the DLL they
   travel in a file in `/run/user/UID`, deleted as it is read), and refuses to remove the account in use or the last
   administrator who can log on. As on XP with an administrator logged on, whatever runs as that user can change accounts.
+- **One password for a wizard**: every change is an `account.py` of its own, and polkit asks each new parent of pkexec
+  again, while XP's Add wizard makes five calls at Finish. So the first `account.py` forks a **keeper**, which runs pkexec for
+  all of them, one at a time; the action is `auth_admin_keep`, which polkit remembers for one parent for a while. The
+  others hand their request over on a socket in `/run/user/UID` (mode 0600, made under a lock file; the keeper checks the
+  caller's uid and the request itself) and wait, so that one can say that the change may have been made if the keeper dies.
+  A request that was taken is never sent again, and one that was not taken has not been run. The keeper ends 10 s after its
+  last request, at most 60 s after its first (that one's own time not counted), and at once after a refusal, a cancelled
+  prompt or an error ("in the group already" and "not in the group" are none, as XP counts them as success). **While it runs,
+  any program of the user can make account changes through it without another prompt, for at most those 60 s**: the price of
+  one prompt for a wizard. A cancelled prompt is XP's "Operation canceled by user" (`pkexec` exit status 126), and XP then
+  makes no further calls. The provider waits 420 s for a change, as a prompt may be open meanwhile.
 - **Limits**: a user name cannot be changed, and a password cannot be empty. A "Restricted user" shows as Power Users once
   the dialog is opened again, and Users, Guests and Backup Operators list nobody (the last two refuse changes). An account made on the
   Linux side gets its Samba entry at its next password change. XP's HTML User Accounts panel is not built, so a user

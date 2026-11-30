@@ -10,7 +10,9 @@
 
 The server runs only /usr/local/libexec/win4wine-account, as root, with
 PKEXEC_UID set to the caller's uid (from SO_PEERCRED), and only for callers in
-the group sudo. Other programs get exit 126, as pkexec says when it refuses.
+the group sudo. Others get exit 127, as pkexec says when it refuses. While the
+file /tmp/pkexec-mock.cancel exists, every request gets 126, as when the
+permission prompt is cancelled.
 What the polkit rule and action allow is not tested here: the bench has no
 polkit (tests/account_setup.py checks the files). The server's log is
 /tmp/pkexec-mock.log.
@@ -26,7 +28,8 @@ import sys
 
 SOCKET = '/run/pkexec-mock.sock'
 HELPER = '/usr/local/libexec/win4wine-account'
-NOT_AUTHORIZED, NOT_FOUND = 126, 127
+CANCEL = '/tmp/pkexec-mock.cancel'
+DISMISSED, NOT_AUTHORIZED, NOT_FOUND = 126, 127, 127
 
 
 def reply(connection, code, stdout='', stderr=''):
@@ -47,6 +50,8 @@ def handle(connection):
     request = json.loads(connection.makefile('rb').read().decode())
     argv, stdin = request['argv'], request.get('stdin') or ''
     print(f'uid {uid}: {argv[:1]} {len(argv) - 1} arguments', file=sys.stderr, flush=True)
+    if os.path.exists(CANCEL):
+        return reply(connection, DISMISSED, stderr='Request dismissed')
     if not argv or argv[0] != HELPER:
         return reply(connection, NOT_AUTHORIZED, stderr='Not authorized (the bench stand-in runs only the account helper)')
     if not in_sudo(uid):
