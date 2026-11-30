@@ -3,7 +3,10 @@
 Status (2026-11-30): analysed and measured on the bench. **Built, not yet on the EeePC**: the home folder cannot be shared or
 opened up (`smb_share.py`, Wine 0185), and visitors get no dot files ([picture](../docs/showcase.md#sharing-folders)). The rest
 is planned. Decisions 1, 2, 3 and 6 are [taken](#decisions). The EeePC could not be reached, so
-[its own checks](#phase-0-what-is-still-to-check) are open. To go on: [Where to continue](#where-to-continue).
+[its own checks](#phase-0-what-is-still-to-check) are open. A review against the code on the same day added W16 and W17, the
+rule for [inheritable entries](#what-inheritance-becomes),
+[how `smb_share.py` tells a private folder](#how-smb_sharepy-tells-a-private-folder) and an order for the event. To go on:
+[Where to continue](#where-to-continue).
 
 Goal: each sentence on XP's Sharing tab is true here, for Windows programs, Linux programs and visitors from the network:
 
@@ -36,8 +39,20 @@ and 12 (who visitors act as).
    come before the Wine change. The probes and Samba scripts behind this plan's measurements were not kept, and their bench
    container (`w4w-acl`) is removed. Their results are in this plan, and B's settings are
    [here](#the-samba-design-tried).
-3. Phase 0's bench checks can be done at any time. Decisions 4 and 5 are only proposals: ask the user about 4 before phase 1's
-   mapping, and about 5 before phase 3.
+3. **Then the demo path, for the event** (by the end of 2026): only what the demo at the top needs, in this order:
+   - phase 1, steps 3 and 4, **without rule 2**: the new mapping, the two flags, no duplicates, lists of any
+     size, and stored lists checked before use (W16)
+   - phase 2, step 1, with the default ACLs of the chosen folder and its subfolders (the first part of step 3)
+   - phase 3, steps 1 to 4 and 6
+   - phase 5
+4. **After the event**: rule 2 with the Recycle Bin's mark, phase 2's walk for `SetNamedSecurityInfoW` (step 2) and its
+   inherited lists (the rest of step 3), phase 3's step 5, and phase 4. Until then a stored list always wins, as today. W9
+   stays open, but the Recycle Bin's list cannot become invalid, so the mark is not needed yet. Other things wait too:
+   - Folders made later inside a private folder are private on Linux (its default ACL), but their tab is not greyed. Sharing
+     them is refused, since they are inside a private folder.
+   - Sharing opens the folder, not files inside it that a program made 0600.
+5. Phase 0's bench checks can be done at any time. Decisions 4 and 5 are only proposals: ask the user about 4 before phase 1's
+   mapping, and about 5 and [shares on sticks and discs](#phase-0-what-is-still-to-check) before phase 3.
 
 ## In short
 
@@ -124,12 +139,16 @@ Measured with patches 0120 and 0184 on. The container's umask was 0000 except wh
 | W13 | Other Linux users' files belong to "Anonymous", not to the accounts XP's User Accounts shows | *read*: `security_unix_uid_to_sid` knows only the current user |
 | W14 | Wine never checks access lists on opening. A file with a stored list that denies access, but mode 644, would open | *read*: `create_file` makes the file object without a list, and `check_object_access` then allows everything. The kernel alone decides |
 | W15 | When a share is refused, the folder is opened up all the same | `ntshrui` sets the folder's rights after `NetShareAdd` fails. Wine 0185 stops it for the home folder only. Other folders, for example after an invalid share name, still need a fix (phase 3) |
+| W16 | A stored list is used without checking its entries. Anyone who may write the file may write the list: Linux programs, and visitors in a writable share. Samba stores a client's extended attribute `wine.dacl` as `user.wine.dacl` (`ea support` is on by default). Not tried with a client | *read*: `get_stored_dacl_sd` (0120) compares only the total length, and does not check the entries as `acl_is_valid` in `server/token.c` does |
+| W17 | A change to the group bits or to the POSIX ACL on Linux goes unnoticed while a handle to the file is open | *read*: `file_get_sd` and `dir_get_sd` keep the list they made while the owner's and others' bits and the owner stay the same |
 
 W14 is how Wine works, and should stay that way. Checks in Wine would not apply to Linux programs or Samba, so they would only
 look like protection. The plan puts the rights where the kernel checks them.
 
 W1 to W7 and W9 to W11 are in the way of the Sharing tab. W12 becomes one as soon as there are POSIX ACLs. W8 and W13
-matter only for lists that name other accounts.
+matter only for lists that name other accounts. W16 already reaches every program that reads a list, Explorer's Sharing tab
+included. With rule 2, wineserver itself reads stored lists, and a bad one could end it, and with it the session. W17 is in
+rule 2's way.
 
 ### Linux
 
@@ -203,7 +222,9 @@ both a private folder and its default ACL.
    Linux, and Wine makes the list from the Linux permissions. Nothing else has to be kept in step, and no hash is needed. The
    same goes for inheritance: if an object has no valid stored list, Wine works out what it would inherit from its parent's
    valid list. If that gives exactly its present permissions, Wine shows it, marked as inherited. So Linux-made subfolders of a
-   private folder show the box ticked and greyed. This happens only when a list is asked for, never on opening a file.
+   private folder show the box ticked and greyed. This happens only when a list is asked for, never on opening a file. A
+   stored list is used only after its entries are checked (W16), and it is checked again whenever the mode, the owner or the
+   POSIX ACL has changed (W17).
 3. **Writing a list back unchanged changes nothing**: not the mode, the POSIX ACL or the list's length.
 4. **Opening up is careful, closing is complete.** Setting a private list covers everything inside, dot files included. Giving
    *more* rights skips anything whose name starts with a dot. Both skip other users' files and other file systems, never follow
@@ -222,7 +243,7 @@ both a private folder and its default ACL.
 | Administrators | kept in the list, no Linux rights | members of `sudo` can become root. Giving the group `sudo` access would end "only you" on folders that XP calls private only because Administrators is *missing* from them |
 | Users, Power Users, Authenticated Users, INTERACTIVE | phase 4: the group `users` (named entry) | the mapping of samba.md's decision 8. Only for lists that name them |
 | another account, `S-1-5-21-0-0-0-<uid>` (uid from 1000) | phase 4: `user:<uid>` (named entry) | the SIDs of samba.md's decision 6 |
-| other Linux users and groups | `S-1-22-1-<uid>` and `S-1-22-2-<gid>`, shown and kept | this is how the `lunatic-net` entry on the folders above a share survives a write |
+| other Linux users and groups | `S-1-22-1-<uid>` and `S-1-22-2-<gid>`, shown and kept, but **inheritable only if the default ACL has them** ([inheritance](#what-inheritance-becomes)) | this is how the `lunatic-net` entry on the folders above a share survives a write |
 | CREATOR OWNER | `user::` in the default ACL | it is for new entries only |
 | Deny | see [the table of rights](#linux). If Linux cannot express it, the result must allow **less**, never more | |
 
@@ -234,6 +255,7 @@ read it. The setuid, setgid and sticky bits stay as they are, as now.
 | XP | Linux |
 |---|---|
 | inheritable entries of a folder | its **default ACL**, set only when a list really changes. A normal 755 folder gets none and keeps following the umask |
+| the inheritable entries of a list made from the mode | the default ACL's entries, if there is one. Without one, only the owner, the group and Everyone (and Administrators from 0184). **Never** a named entry of the access ACL: today `mode_to_sd` makes every entry of a folder's list inheritable, so the `lunatic-net` entry on the home folder would reach every folder unshared in it, and the walk would spread it further (W12) |
 | new file or folder | done by the kernel, whoever makes it |
 | inheriting into what is already there | a walk through the tree, in advapi32, as Windows does it |
 | protected | `SE_DACL_PROTECTED` in the stored list, and the parent's entries are not added |
@@ -260,14 +282,33 @@ which is one reason to keep storing lists. Files that were executable keep their
 |---|---|
 | **server**: 0120, 0184, perhaps a new patch | one function that works out Linux permissions from a list, used for setting a list, for creating with one and for rule 2, and its reverse. It reads and writes `system.posix_acl_access` and `_default` directly (a small, fixed format, so no `libacl`). Where there is an ACL, it changes the group entry and works out the mask again, rather than calling `fchmod`. Only in the XP session |
 | **advapi32**: new patches | `SetSecurityInfo`: the two flags, and the old inherited entries left out before the parent's are added. `TreeResetNamedSecurityInfoW` for files, and the walk |
-| **`session/samba_setup.py`** | creates the account `lunatic-net` (system account, `nologin`, no home, **in no other group**), the settings of B, and `--undo` for both |
-| **`session/smb_share.py`** | gives `lunatic-net` `--x` on the folders above a share and takes it back when no share needs it. Refuses the home folder, folders above it, private folders and folders inside one |
+| **`session/samba_setup.py`** | creates the account `lunatic-net` (system account, `nologin`, no home, **in no other group**), the settings of B, and `--undo` for both. Also `ea support = no` (W16), if the bench shows that nothing needs it: check that DOS attributes still work |
+| **`session/smb_share.py`** | gives `lunatic-net` `--x` on the folders above a share and takes it back when no share needs it. Refuses the home folder, folders above it, private folders and folders inside one, by [the test below](#how-smb_sharepy-tells-a-private-folder) |
 | **`scripts/setup.sh`** | installs Debian's `acl` for `setfacl` and `getfacl` (not on the bench) |
 
 `smb_share.py` runs as the user, and may change ACLs on the user's own folders. If the visitor cannot pass through another
 user's folder above the share, it refuses the share with an error, rather than making one nobody can open. A file in
 `~/.local/state/win4wine/` lists the entries it made. Only those are ever removed. The logon run (`--start`) puts missing ones
 back, since a `chmod 700 ~` switches them off.
+
+#### How `smb_share.py` tells a private folder
+
+**Never by the mode alone.** A 0700 folder may be private, or only unshared in a 0700 home, and
+[Linux cannot tell them apart](#what-the-three-states-look-like). A folder that is shared again is also still 0700 when the tab
+calls `NetShareAdd`, because the tab sets the rights afterwards (W15). So a folder is private when both hold:
+
+- its stored list gives rights to nobody but the owner and SYSTEM, which is `ntshrui`'s own test (BUGS.md, the folder that
+  could not be shared again). The list is in 0120's format: four bytes of control flags, then the ACL
+- its mode still gives the group and others nothing. This is rule 2 in small, which `smb_share.py` needs even before Wine has it
+
+With that test, `smb_share.py`:
+
+- adds `--x` only on folders above a share that are not private, and refuses the share if one of them is
+- at logon (`--start`), puts back no entry on a folder that has become private since. It drops that entry from its file and
+  names the shares below the folder in `shares.log`, as it does for a share of the home folder
+
+Making a folder private removes the entries on it, because its new access ACL has no named entries. Visitors then cannot reach
+the shares below it, as the tab says. Without the test, the logon run would open the way to them again.
 
 **The mask on the home folder must be exactly `--x` (0710).** The trial's 0770 mask would have been **group-writable as far as
 `sshd` can tell. It then refuses key logins (`StrictModes`), and the EeePC could no longer be reached by ssh.** Let `setfacl -m`
@@ -278,6 +319,10 @@ SYSTEM and Administrators, and the old rules gave them 0770. The new rules give 
 then say that the Recycle Bin is corrupted and **offer to empty it**. A new bit in the stored control flags marks lists written
 under the new rules. For lists without it, rule 2 uses the old rules. Test this before anything else, with a prefix that has
 deleted files in its bin.
+
+The mark fits: 0120 stores the control flags in 32 bits, and a security descriptor's are 16, so a bit above 0xFFFF is free.
+An older Wine drops it on reading. The mark, and this risk, come only with rule 2: while a stored list always wins, the bin's
+list stays valid whatever the new rules make of it.
 
 ## Decisions
 
@@ -309,6 +354,8 @@ Rejected:
 - **Named ACL entries on every shared file** (A): more to keep in step, and a `chmod` can break it.
 - **Only marking private folders, and keeping Samba out with `veto files` by name**: that goes by name, not by folder, and
   fails as soon as a folder is renamed.
+- **The sticky bit on writable shared folders**, to stop visitors renaming or deleting a private folder: with `inherit owner`
+  every file in the share is the user's, so visitors could delete nothing, not even what they made themselves.
 - **Encrypting private folders** (fscrypt, gocryptfs): XP's private folders are not encrypted. XP's separate "Encrypt contents
   to secure data" would be the place for it.
 
@@ -329,6 +376,11 @@ On the EeePC (reading only, but ask first):
   did not close them.
 - Which files have a stored list, their sizes, and whether the Recycle Bin is sound (`user.wine.dacl`, read with Python's
   `os.getxattr`).
+- **Shares on sticks and discs**: udisks2 mounts them under `/media/cr`, which is expected to be root's, with an ACL entry for
+  the user only. `lunatic-net` could not pass through it, and `smb_share.py` cannot add an entry to a folder of root's. So
+  after phase 3 such shares would be refused, where today they work. Check the mode and ACL there (and where `iso_mount.py`
+  mounts discs). Then ask the user whether that is acceptable, or whether the root helper (`session/account_root.py`) should
+  give `lunatic-net` `--x` on `/media/cr`.
 
 On the bench, with the current Wine:
 
@@ -366,12 +418,17 @@ With the user, separately from phase 5. Ask first, and **keep one ssh session op
      parents; then 50 times in a row, with the same entries at the end
    - each row of the names table, deny entries, protected and unprotected lists, execute bits, and the special bits
    - lists of over 4096 bytes, lists that leave the owner without write access, and a `chmod` after the list is set
+   - stored lists with broken entries (a wrong count or entry size, written by the driver): read as if there were none (W16)
+   - a `chmod g+w` and a `setfacl` while a handle stays open (W17)
    - folders with access and default ACLs, including named entries
 2. **The Recycle Bin case** from [Parts](#parts), with a stored list from before the change, next to `tests/recycle.c`.
-3. **server**: the new mapping in both directions, rule 2 for stored lists, and the mark on new ones. Read stored lists of any
-   size. If a list cannot be stored, remove the older one, so that it is never shown. Store the list **before** the mode takes
+3. **server**: the new mapping in both directions, rule 2 for stored lists, and the mark on new ones (rule 2 and the mark
+   after the event: [Where to continue](#where-to-continue)). Read stored lists of any size, and check their entries before
+   using them (W16). Make the list again when the group bits or the POSIX ACL change, not only the owner's and others' bits
+   (W17). If a list cannot be stored, remove the older one, so that it is never shown. Store the list **before** the mode takes
    write access away (W10); for a file that is already read-only, give the owner write access for that moment. If that fails,
-   restore the mode and report the error.
+   restore the mode and report the error. 0185 compares the new mode with `st_mode`, whose group bits are the ACL's mask once
+   there is one: compare with the ACL's group entry instead.
 4. **advapi32**: `SetSecurityInfo` with the two flags and without duplicates. It must not change the parent's list in memory,
    as `combine_dacls` does now, and must clear the inheritance flags on files.
 5. **Samba**: refuse to share the home folder, or a folder above it, and add `veto files = /.*/`. **Done**, with Wine 0185.
@@ -411,17 +468,22 @@ when the folders above let it pass through. Test that on a folder outside the 07
    the script does today.
 2. **`smb_share.py`**: the `--x` entries on the folders above, and the refusals, with tests in `tests/smb_share.py`. Cover two
    shares with a common parent, removing them in either order, nested shares, a symlinked path, a share removed with
-   `net usershare delete` (its entries go at the next logon), and a restored home folder. Add the entries **before** making the
-   share, and take back new ones if that fails. The existing lock covers both.
+   `net usershare delete` (its entries go at the next logon), and a restored home folder. Cover
+   [the private test](#how-smb_sharepy-tells-a-private-folder) too: an unshared 0700 folder above a share gets the entry and a
+   private one is refused, a folder that was unshared can be shared again (it is 0700 when `NetShareAdd` runs), and a folder
+   made private after a share below it gets no entry back at the next logon. Add the entries **before** making the share, and
+   take back new ones if that fails. The existing lock covers both.
 3. **Existing shares, once**: their contents have the modes they had when everyone acted as the user, and visitors would lose
    access to some files. For each share, show what would change and ask, then set its rights again. **Never do this
    automatically**: a 0600 file may be meant to stay closed.
 4. **On the bench**, repeat [the table above](#the-samba-design-tried) with usershares made in the tab, from the laptop
    container. Try a guest, `anna` with a password, and a visitor deleting and renaming. Check that the user can edit and delete
-   visitors' files, and that a private folder in a writable share can be neither listed nor opened. Visitors must not be able
-   to delete or rename it either, although Linux allows that with `w` on the parent. **This is not tested yet.** If Samba
-   allows it, set the sticky bit on writable shared folders and check that visitors can still delete their own files: with
-   `inherit owner` these belong to the user, so it may stop them.
+   visitors' files, and that a private folder in a writable share can be neither listed nor opened. Then see what visitors can
+   do to the private folder itself. With `w` on the parent, Linux lets them rename it in place, and delete it once it is
+   empty. It does not let them move it to another folder, which needs `w` on the folder itself, nor delete it while it has
+   contents. **This is not tested yet**, and Samba may refuse more. Whatever is left goes into the limits under
+   [Risks](#risks). The sticky bit is [no way out](#decisions).
+   Also try a client that sets the extended attribute `wine.dacl` on a file, with `ea support` on and off (W16).
 5. **A refused share must not open the folder** (W15): find out with a trace whether the tab can be stopped, for example by
    what `NetShareAdd` returns. Keep 0185 whatever the result: it also covers other programs.
 6. **Check that ssh still works** with the 0710 home folder (`sshd`'s `StrictModes`), with a key login on the bench before
@@ -461,6 +523,9 @@ Ask first. **Keep a second way in, the keyboard or an ssh session that stays ope
 | **No ssh to the EeePC** after a wrong mask on the home folder | the 0710 test, a key login on the bench, and a second way in during phase 5 |
 | **XP offers to empty the Recycle Bin** because its stored list no longer counts | the mark on new lists, the test in phase 1, and the check in phase 5 |
 | **Sharing opens more than it should**, such as keys or the checkout | rule 4, no sharing of the home folder, and `veto files` |
+| **A share below a private folder keeps working**, because the logon run puts the `lunatic-net` entry back | [the private test](#how-smb_sharepy-tells-a-private-folder), never by mode alone, and its cases in phase 3 |
+| **The `lunatic-net` entry spreads** from the home folder into the folders unshared in it | named entries are never inheritable ([inheritance](#what-inheritance-becomes)) |
+| **A visitor plants an access list** in a writable share, and a broken one ends Explorer or wineserver | every stored list's entries are checked (W16), and `ea support = no` if nothing needs it |
 | **"Private" only looks private**, because the walk stopped half-way | chosen folder first, an error to the tab (rule 5), and tests that check the modes, not only the box |
 | A file moved into a shared folder cannot be read by visitors, or one moved out of a private folder stays private | as on Linux, unless XP's shell sets the rights again (phase 0). Document it, rather than watching every folder |
 | Walking a large tree is slow on the Atom | no walk when nothing inheritable changed, and the phase 5 timing |
@@ -470,7 +535,9 @@ Ask first. **Keep a second way in, the keyboard or an ssh session that stays ope
 Limits that stay, also on XP where marked: root, and so members of `sudo`, can read everything (XP's administrators can too,
 after taking ownership). The disk is not encrypted, so another system can read it (as on XP). Every program of the same user
 gets in, including the Linux ones (as on XP). FAT sticks and network drives keep no Linux rights. Files that visitors already
-copied cannot be taken back, and files they already have open may stay open until they disconnect.
+copied cannot be taken back, and files they already have open may stay open until they disconnect. In a writable share,
+visitors can probably rename a private folder in place, and delete it once it is empty (phase 3, step 4), which XP does not
+allow. What is inside stays out of their reach.
 
 ## Later
 
@@ -493,6 +560,7 @@ copied cannot be taken back, and files they already have open may stay open unti
 - [samba.md](samba.md): link here from decisions 3 and 12 and from "Make this folder private" under Open.
 - [INSTALL.md](../INSTALL.md) (`acl`, and the account `lunatic-net`) and the text at the head of `samba_setup.py`.
 - [IDEAS.md](../IDEAS.md): point Private folders here (not done yet). `BUGS.md` (local, not in Git) has the private folder
-  entry and both problems of [Do first](#do-first-two-problems-that-are-there-today): update them as they are fixed.
+  entry and both problems of [Do first](#do-first-two-problems-that-are-there-today): update them as they are fixed. Add W16
+  there once a client has shown it.
 - [docs/showcase.md](../docs/showcase.md) and a link from here: the ticked tab, a greyed subfolder, `ls -l` in the Linux
   terminal, and the share on the visitor's computer without the private folder.
