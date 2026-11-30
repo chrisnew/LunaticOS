@@ -56,7 +56,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Network | `avahi-daemon` (first installed with `redshift-gtk`), marked as manually installed | mDNS for My Network Places (`session/network_places.py`) | 2026-11-27 |
 | Disc images and USB sticks | `udisks2` | "Mount" on `.iso` files, and `session/removable.py` for sticks and memory cards: it mounts them without root, and Wine makes drives of them | 2026-11-27 |
 | Network drives and shares | `gvfs gvfs-backends gvfs-fuse smbclient samba`; `cr` in group `sambashare`; `smbd` and `nmbd` **disabled** | Mounting SMB (later sftp) shares without root for network drives, Samba usershares for XP's Sharing tab ([plans/samba.md](../../plans/samba.md)); Samba runs only while something is shared | 2026-11-28 |
-| Samba config | `/etc/samba/smb.conf` as `session/samba_setup.py` leaves it: `[homes]`, `[printers]` and `[print$]` commented out (lines marked `#lunaticos#`), and a marked block in `[global]` with `force user = cr` (until 2026-11-29: `guest account = cr`), `load printers = no`, `disable spoolss = yes`, and since 2026-11-30 `veto files = /.*/` (dot files are hidden from visitors). The original is `smb.conf.lunaticos-orig` | Only folders shared from XP are reachable; every visitor, guest or account, acts as `cr`, as the home folder is closed to others | 2026-11-29; `veto files` 2026-11-30 |
+| Samba config | `/etc/samba/smb.conf` as `session/samba_setup.py` leaves it: `[homes]`, `[printers]` and `[print$]` commented out (lines marked `#lunaticos#`), and a marked block in `[global]` with `force user = lunatic-net` since 2026-11-30 (before: `force user = cr`; until 2026-11-29: `guest account = cr`), `load printers = no`, `disable spoolss = yes`, and since 2026-11-30 `veto files = /.*/` (dot files are hidden from visitors). The original is `smb.conf.lunaticos-orig` | Only folders shared from XP are reachable; every visitor, guest or account, acts as `lunatic-net`, an account of its own (2026-11-30); before, `cr` | 2026-11-29; `veto files` 2026-11-30 |
 | polkit | `/etc/polkit-1/rules.d/50-lunaticos-samba.rules`: `cr`, in the active local session, may start and stop `smbd` and `nmbd` | The XP session runs Samba only while something is shared | 2026-11-28 |
 | Accounts | `pkexec` (Debian's polkit front end); `/usr/local/libexec/win4wine-account` (root, 0755, a copy of `session/account_root.py`); `/usr/share/polkit-1/actions/org.lunaticos.account.policy`; `/etc/polkit-1/rules.d/50-lunaticos-accounts.rules`: `cr`, in the active local session and in `sudo`, may run the helper | XP's User Accounts changes Linux and Samba accounts (plan phase 4, [plans/samba.md](../../plans/samba.md)). Installed by `scripts/setup.sh` (`pkexec`) and `session/account_setup.py`. Accounts made there are for sharing only (shell `nologin`) | 2026-11-29 |
 | Show-off | `screenfetch` | Shows people what's running on the machine | 2026-11-27 |
@@ -735,6 +735,25 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   waits after each unlock (numbers in the [README](README.md#screen-savers-and-the-lock-screen)). `tests/screen_guard.py`
   passes.
 - **Undo:** `git checkout -B eeepc 5e20db8`, then log off and in.
+
+### 2026-11-30: access rights deployed (plans/acl-overhaul.md, task 12)
+
+- **What:** `acl` installed (`getfacl`, `setfacl`; for the backups only, not needed by the session, so not in `scripts/setup.sh`).
+  Checkout to `490c2fc` (`git checkout -B master fork/master`). Wine built and deployed with `container-build.sh --deploy`
+  (Wine 0120 changed, 0186 to 0188 added), the old install kept as `.local/wine-install-old`. Prefix additions as `setup.sh`
+  runs them after a Wine build (`extras.py`, `linux_apps.py`, `pins.py`): 8 minutes. `sudo samba_setup.py --user cr`: the
+  account `lunatic-net` (uid 997, its own group only, no home, nologin) is made, and `force user = lunatic-net`.
+- **Why:** visitors act as their own account, so that a private folder is private on the network, and folder sharing
+  sets the rights the tab asks for (Wine 0186 to 0188).
+- **Backups, before any change:** `~/acl-backup.txt` (`getfacl -R -p --one-file-system ~`), `~/acl-backup-dacl.txt`
+  (`tools/eeepc/dacl-backup.py save`, 7 lists), `~/acl-backup-prep/` (`smb.conf` as it was, `usershares.txt`, `prefix/`
+  of 2.9 GB, and copies of the two ACL files).
+- **Result:** `testparm` says `force user = lunatic-net`; `smbd` and `nmbd` stay off until a share is made. The session's
+  logon checks are still to do (the Recycle Bin, then a new ssh login).
+- **Undo:** `python3 session/smb_share.py --clear` (as `cr`), then `sudo python3 session/samba_setup.py --undo` (and
+  `sudo userdel lunatic-net`), then `setfacl --restore ~/acl-backup.txt` and
+  `python3 tools/eeepc/dacl-backup.py restore ~/acl-backup-dacl.txt`; the Wine install is `.local/wine-install-old`; the prefix
+  is `~/acl-backup-prep/prefix`. `sudo apt-get remove acl` takes the package away.
 
 ### 2026-11-27: redshift-gtk installed
 
