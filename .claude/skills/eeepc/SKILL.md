@@ -66,6 +66,10 @@ Before any change to rights on the EeePC, save them: `getfacl` does not save Win
 their paths still exist (`tools/eeepc/README.md`). The backups of 2026-11-30 are in `~/acl-backup-dacl.txt`.
 To see what a path's Linux permissions and XP's list say, `python3 tools/show-rights.py PATH...` (it changes nothing).
 
+`tools/eeepc/acl-walk-time.py PROBE [--files 5000]` times what the Sharing tab does to a big folder (rights passed on,
+Wine patch 0190). `PROBE` is `file-acl-test.exe`, built here (`tests/build.sh`) and copied over. It changes only the
+folder `~/acl-walk-time`, which it makes and removes.
+
 To run `wine` there with a session process's environment (from `/proc/PID/environ`), drop `WINESERVERSOCKET`,
 `WINELOADERNOEXEC` and `WINEPRELOADRESERVE`, or it exits 1 without a word.
 
