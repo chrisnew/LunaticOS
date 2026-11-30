@@ -120,7 +120,7 @@ checkout): `$B stop w4w-acl`, `$B sync w4w-acl`, `$B start w4w-acl`.
 | Task | Status |
 |---|---|
 | Home folder block and hidden dot files | **done, pushed** (Wine 0185 in 69d39c1, the rest in 04d4a28) |
-| 1. The home folder block on the EeePC | open: the user was asked whether to install it, with no answer yet. Until then, nobody shares My Documents or H: there |
+| 1. The home folder block on the EeePC | **mostly done** (2026-11-30): Wine 0185, the checkout, the prefix, `veto files` and the key file's mode are on the EeePC ([LOG](../tools/eeepc/LOG.md)). Open: step 4, a share test after the user's next login, and `~/share test` (the user removes it: the tool refused the deletion). The home folder stays 0700 |
 | 2. `posix_acl.py` and `wine_dacl.py` | **done** (`tests/posix_acl.py`, `tests/wine_dacl.py` pass here) |
 | 3. The test `file-acl` | **done**: run on today's Wine, 27 of 28 cases fail (list in the commit); C26 passes without testing what it should |
 | 4. The Recycle Bin, before | open |
@@ -698,8 +698,8 @@ Read-only, 2026-11-30 (no change made; checkout at `5447fc5`, which is before 01
 - `~/.ssh/authorized_keys` is **664** (`.ssh` is 700). OpenSSH's StrictModes refuses a group-writable key file, but a
   key login worked during these checks, so it needs checking in `/var/log/auth.log` before anything is changed.
 - `/media/cr` is **750 root**, with an access ACL that gives user cr `r-x` (`USER 1000 5`) and mask 5. Decision 7 applies.
-- `~/.local/state/win4wine/shares.log` has only a start line. `ext4` features (`ea_inode`) were not read: `dumpe2fs` needs root
-  and was left for the user's OK.
+- `~/.local/state/win4wine/shares.log` has only a start line. `ea_inode` is **not** on the root file system (`sudo dumpe2fs -h /dev/sda3`, with the user's OK): the
+  probe in `setup.sh` refuses an 8 KB attribute there, so long lists cannot be kept (C17). Recommended in INSTALL.md.
 - Wine: `.local/wine-install` is from 2026-11-24, before 0185; it needs `--deploy` from a 0185 build (step 2).
 
 ## In short
