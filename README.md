@@ -75,7 +75,8 @@ Details, all options and how to change the theme or the text size later:
 - Entire Network and "View workgroup computers" list the computers that share files, and each one's shares; `\\computer`
   typed into Run opens it.
 - XP's Sharing tab shares a folder with the network through Samba, read-only unless you allow changes, with XP's hand on
-  its icon. Samba runs only while something is shared.
+  its icon. Samba runs only while something is shared. "Make this folder private" closes a folder to everyone else, for
+  Linux programs and visitors too.
 - My Network Places lists what the local network announces (mDNS and UPnP): web pages open in the Linux browser, SSH servers
   in a terminal.
 - The keyboard layout follows XP's Regional and Language Options, and Left Alt+Shift switches between input languages as on XP.

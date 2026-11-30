@@ -47,5 +47,5 @@ Built, with Safely Remove Hardware, Found New Hardware and AutoPlay (also for di
 
 ## Private folders
 
-"Make this folder private" on XP's Sharing tab does nothing yet. What XP does, what it takes and where it would still differ
-here: [plans/samba.md](plans/samba.md).
+Built and seen on the bench; the EeePC still needs the new Wine: [plans/acl-overhaul.md](plans/acl-overhaul.md). What is
+left is there.

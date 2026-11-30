@@ -1,11 +1,10 @@
 # Plan: access rights that hold (XP's access lists, Linux permissions and Samba)
 
-Status (2026-11-30, after the deploy): **tasks 1 to 7, 9 and 11 are built and on the EeePC**, and so is task 8's code: Wine
-0120 and 0185 to 0188, visitors as `lunatic-net`, no sharing of the home folder, no dot files for visitors
-([picture](../docs/showcase.md#sharing-folders)). Their tests pass on the bench. **There is no record yet of XP's tab making a
-folder private, on either machine.** Open: the docs (task 17), a Samba setting (18), the demo on the bench (10), Office XP
-and Visual Studio 6 (19), and the rest of task 12 on the EeePC. Decisions 1 to 7 are taken, and
-[decision 8](#decisions) is open. To go on: [What is left, in this order](#what-is-left-in-this-order).
+Status (2026-11-30, after task 10): **tasks 1 to 11, 17 and 18 are built and pass on the bench**, and XP's tab makes a folder
+private there ([pictures](../docs/showcase.md#private-folders)). The EeePC has the code of 2026-11-30's deploy, **not yet the
+fix that keeps the box ticked** (Wine 0187), the share helper's modules or task 18's setting: until task 12, step 1, sharing
+from the tab is expected to fail there. Open: [decision 8](#decisions), the rest of task 12, and Office XP and Visual Studio 6
+(task 19, checked with task 12). To go on: [What is left, in this order](#what-is-left-in-this-order).
 
 Goal: each sentence on XP's Sharing tab is true here, for Windows programs, Linux programs and visitors from the network:
 
@@ -157,25 +156,22 @@ Easy to get wrong (all found 2026-11-30):
 | 5. Wine 0120: stored lists checked and marked | **done** (2026-11-30, bench): lists of any size are read, broken ones ignored, the mark is stored. C17, C19 and C20 pass (C17 and C20 since task 7). The Recycle Bin, `inherit-source` and `netshare` pass |
 | 6. Wine 0187: Linux permissions from lists | **done** (2026-11-30, bench, Wine 0187): `file_acl.py --task 6` has 0 failures; the Recycle Bin on C: and H: exits 0 and lists the earlier files; `netshare`, `inherit-source` and `home-rights` pass; the home folder is 0700. Two choices the task did not give: a named entry or the group that gets less than Everyone gives has a deny for the rest (without it Everyone adds to it), and a named entry's x on a file comes from the group's x bit. **Fixed during task 10** (2026-11-30): generic rights in a list are mapped to the file rights (W18, C28) |
 | 7. Wine 0186: `SetSecurityInfo`'s protection | **done** (2026-11-30, bench, Wine 0186): `file_acl.py --task 7` and `--task 8` have 0 failures. C16 now has a private parent (0700, owner-only list), as its expectation needs; its first version had a 0755 parent, which passed on the inherited Everyone entry. `inherit-source` and `netshare` pass |
-| 8. Wine 0188: `TreeResetNamedSecurityInfoW` | **partly done** (2026-11-30, bench): C24 and C25 pass, and the patch is on the EeePC. Missing: the tab itself (task 10, step 4) |
-| 9. Samba as `lunatic-net` | **done** (2026-11-30, bench): `tests/smb_share.py` (24 cases, in the bench, as this plan asks) and `tests/samba_setup.py` (12) pass. On the bench, `id lunatic-net` shows its own group only, and `testparm` says `force user = lunatic-net`. On the EeePC since the deploy of task 12. Its docs are incomplete: task 17 |
-| 10. The demo on the bench | **partly done, stopped at step 4 (the box)** (2026-11-30): steps 1 to 3 pass (step 1 is `af2830d`). The share helper's import bug is fixed (`91cd1b4`); the tab now makes the share, and Private is 0700 and 0600 inside. But after "Make this folder private" the tab shows the box **unticked**, where the plan expects it ticked. Waiting for the user. Record: [Results of task 10](#results-of-task-10) |
+| 8. Wine 0188: `TreeResetNamedSecurityInfoW` | **done** (2026-11-30, bench): C24 and C25 pass, and the tab makes a folder private (task 10, step 4). The patch is on the EeePC |
+| 9. Samba as `lunatic-net` | **done** (2026-11-30, bench): `tests/smb_share.py` (24 cases, in the bench, as this plan asks) and `tests/samba_setup.py` (12) pass. On the bench, `id lunatic-net` shows its own group only, and `testparm` says `force user = lunatic-net`. On the EeePC since the deploy of task 12 |
+| 10. The demo on the bench | **done** (2026-11-30, bench, Wine 0187 as of `027a4ce`): steps 1 to 10. Finding 1 is confirmed with the tab, so [decision 8](#decisions) is to be answered. Record: [Results of task 10](#results-of-task-10) |
 | 11. `tools/share-rights.py` | **done** (2026-11-30, bench): `tests/share_rights.py` (8 cases) passes; the tool asks once per share and changes nothing without a y. Its use on the EeePC is task 12 |
 | 12. On the EeePC | **partly done** (2026-11-30, [LOG](../tools/eeepc/LOG.md)): the backups, the deploy of `490c2fc` with its Wine, `lunatic-net`, a new ssh login and the Recycle Bin probe. Missing: [the steps listed in the task](#task-12-on-the-eeepc-with-the-user) |
 | 13–16. After the event | open (14 may come before it: [decision 8](#decisions)) |
 | 17. The docs | **done** (2026-11-30, bench): all 17 rows and the error text are done. `tests/smb_share.py` (24) and `tests/samba_setup.py` (12) pass in `w4w-acl`; the grep for old wording finds nothing. Row 4's section is in [architecture.md](../docs/architecture.md#access-lists-and-linux-permissions-wine-0120-0185-to-0188); its claims were checked against patches 0185, 0187 and 0188 |
-| 18. Visitors cannot set extended attributes | **partly done** (2026-11-30, bench): `ea support = no` is in `samba_setup.py` and tested (`tests/samba_setup.py`, 12 pass). Its check with a share made by the tab is task 10, step 7; the EeePC gets it with task 12, step 1 |
+| 18. Visitors cannot set extended attributes | **done** (2026-11-30, bench): `ea support = no` is in `samba_setup.py` and tested (`tests/samba_setup.py`, 12 pass), and with a share made by the tab (task 10, step 7). The EeePC gets it with task 12, step 1 |
 | 19. Office XP and Visual Studio 6 on the bench | **not done on the bench, by the user's choice** (2026-11-30): Office's key was refused and Visual Studio's setup stopped at its Java update. Both programs are installed on the EeePC, so their check is [task 12, step 6](#task-12-on-the-eeepc-with-the-user). The bench's session was stopped. Record: [Results of task 19](#results-of-task-19) |
 
 ### What is left, in this order
 
 1. ~~**[Task 17](#task-17-the-docs)**, the docs.~~ Done 2026-11-30.
-2. ~~**[Task 18](#task-18-visitors-cannot-set-extended-attributes)**, one Samba setting with its test.~~ Done 2026-11-30 (the bench test; step 7 of task 10 is still to be seen).
-3. **[Task 10](#task-10-the-demo-on-the-bench)**, the demo. The code it tests is already on the EeePC, so **if step 3 (ssh) or
-   step 4 (the tab) fails, stop and tell the user at once**. **Stopped on 2026-11-30 at step 4**, see
-   [its results](#results-of-task-10).
-4. **[Task 19](#task-19-office-xp-and-visual-studio-6-on-the-bench)**. Ask for the media and keys when you start task 17, so
-   that they can arrive in the meantime. If the user has none, write that in the row and go on.
+2. ~~**[Task 18](#task-18-visitors-cannot-set-extended-attributes)**, one Samba setting with its test.~~ Done 2026-11-30.
+3. ~~**[Task 10](#task-10-the-demo-on-the-bench)**, the demo.~~ Done 2026-11-30, see [its results](#results-of-task-10).
+4. ~~**[Task 19](#task-19-office-xp-and-visual-studio-6-on-the-bench)**.~~ Not done on the bench, by the user's choice.
 5. **The rest of [task 12](#task-12-on-the-eeepc-with-the-user)**, with the user.
 
 Do not start tasks 13 to 16, unless the user's answer to [decision 8](#decisions) is to do task 14 now. Until task 12, step 4
@@ -947,6 +943,42 @@ is 24. Then the bench was re-run from step 4:
 
 The step rule applies: the task waits for the user's answer about the box.
 
+**The box: cause and fix** (2026-11-30, commit `027a4ce`). The tab writes the list with `GENERIC_ALL` (`0x10000000`) and Wine
+stored it so. Reopened, the tab asked `GetEffectiveRightsFromAclW` once, for the user, found no file rights and left the box
+unticked (`+advapi`). With only the mask changed by hand to `0x1f01ff` the box was ticked. Wine 0187 now maps generic rights
+(W18, `file_acl.py` C28, which failed on the build before). After the new build: `file_acl.py --task 10` 0 failures (27
+cases, C16 included), `netshare` (25), `inherit-source` (12) and `home-rights` (4) pass, the Recycle Bin probe ends with 0 on
+C: and H:, and the home folder is 0700.
+
+**Run again from step 2** (2026-11-30, with that build; step 3 was not repeated, as nothing it uses changed):
+
+- **Step 2**: as expected.
+- **Step 4**: as expected on every point. The name `Holiday Photos`, Yes to the long-name warning; one click on OK. No
+  password prompt for Private. Reopened, **the box is ticked** and enabled, and network sharing is greyed. Holiday Photos is
+  still shared. Home 0710, Holiday Photos 0755, pictures 0644, Private 0700 with `default: u::rwx g::--- o::---`, diary.txt
+  0600. `ls -l`: `drwx------+ ... Private`.
+- **Step 5**: as expected. The listing has the three pictures and not Private; `beach.bmp` is copied;
+  `ls Private\*` gives `NT_STATUS_ACCESS_DENIED listing \Private\*`, `get` gives
+  `NT_STATUS_ACCESS_DENIED opening remote file \Private\diary.txt`.
+- **Step 6**: both boxes ticked. Holiday Photos 0777, pictures still 0644, Private still 0700. `Welcome.txt` was made
+  (owner `tester`, group `lunatic-net`, 0666) and deleted. **Overwriting `beach.bmp` was refused**
+  (`NT_STATUS_ACCESS_DENIED opening remote file \beach.bmp`): finding 1 holds with the tab. **Renaming Private to Other and
+  back was allowed**; it stayed 0700.
+- **Step 7**: `set_ea \ea.txt: NT_STATUS_EAS_NOT_SUPPORTED`; the file has `user.DOSATTRIB` only.
+- **Step 8**: as expected. Holiday Photos 0700, home 0700 without `access:`, Private 0700, diary.txt 0600, no folder in
+  `share-entries.json`, no share. The tab then offers both boxes again, unticked.
+- **Step 9.1**: "Shared Documents" opens `C:\users\Public\Documents`.
+- **Step 9.2**: the private box is greyed for `Z:\srv\outside` and for a folder on a stick, and offered for a new folder on
+  the Desktop. A folder on a drive mapped to `\\laptop\Public` has no "Sharing and Security..." and no Sharing tab.
+  (`net use` did not map the drive and said nothing; the Map Network Drive dialog did. Not looked into.)
+- **Step 9.3**: a copy into Private is 0600. A file moved into Private became 0600, and moved back to Plain 0644 again, each
+  time with the inherited list of the target: Explorer sets the rights again, as XP does. Private stayed 0700.
+- **Step 9.4**: unticking calls only `SetNamedSecurityInfoW` on the folder, flags `0x20000004` (DACL, unprotected). Private
+  took what Holiday Photos passes on (0700, as that folder was unshared). What was in it kept its lists and modes.
+- **More than the plan asked**: ticked again, a folder inside Private shows the box ticked and greyed, with "The options on
+  this tab are disabled because this folder is in another folder that is private"
+  ([picture](../docs/showcase.md#private-folders)).
+
 ### Task 11: `tools/share-rights.py`, for shares made before task 9
 
 Files shared before task 9 were reachable because every visitor acted as the user. Now visitors need `r` for others on
@@ -979,11 +1011,13 @@ Done on 2026-11-30 (entry "access rights deployed" in the [LOG](../tools/eeepc/L
 
 What is left, after tasks 10 and 17 to 19:
 
-1. **Update the checkout** (the user is logged off, as the skill says). Run `sudo python3 session/samba_setup.py --user cr`
-   for task 18, and check that `testparm -s --parameter-name='ea support'` says `No`. Changes to the session take effect at the
-   next login. Tasks 17 and 18 need **no new Wine**. If a fix does, ask first, and **before** any `--deploy` run
-   `mv ~/win4wine/.local/wine-install-old ~/win4wine/.local/wine-install-before-0186`. Otherwise the deploy deletes it. Put the
-   new path into the undo of the LOG entry.
+1. **Update the checkout, the Wine and the prefix** (the user is logged off, as the skill says; ask first). Task 10 needs a
+   **new Wine** (0187, `027a4ce`). **Before** the `--deploy` run
+   `mv ~/win4wine/.local/wine-install-old ~/win4wine/.local/wine-install-before-0186`, otherwise the deploy deletes it. Put
+   the new path into the undo of the LOG entry. After the checkout, run `bridge-wm/build.sh` and the prefix additions: they
+   bring the share helper's two modules (`91cd1b4`), without which sharing from the tab fails. Run
+   `sudo python3 session/samba_setup.py --user cr` for task 18, and check that `testparm -s --parameter-name='ea support'`
+   says `No`. Changes to the session take effect at the next login.
 2. **Look, without changing anything:** `getent group cr`, `stat -c '%a %n' ~ ~/.ssh ~/.ssh/authorized_keys`,
    `dpkg-query -W openssh-server`, `net usershare info --long`, and `python3 tools/show-rights.py ~ ~/"share test"`. Write the
    results under [Measured on the EeePC](#measured-on-the-eeepc). If the group `cr` has other members, tell the user:
@@ -1568,8 +1602,8 @@ refusal, and what to do instead. Task 9 did not do that, so task 17 does. **8 is
    **Taken: accept it** (the user, 2026-11-30). The refusal says why. Task 17 adds what to do instead, in
    [architecture.md](../docs/architecture.md) and in the error text.
 8. **Open: files that are already in a folder when "Allow network users to change my files" is ticked** (finding 1). Visitors
-   can make new files and change those, but cannot overwrite the user's 0644 files. Before task 9 they could. Ask this only if
-   task 10, step 6 shows the same with the tab. The choices:
+   can make new files and change those, but cannot overwrite the user's 0644 files. Before task 9 they could. Task 10, step 6
+   showed the same with the tab (2026-11-30). The choices:
    - **Do task 14 before the event.** The box then does what it says, as on Windows. But it is another Wine patch, with a new
      build and deploy, and it must be timed on the Atom first. A program that changes the rights of a big folder would start
      a long walk.
@@ -1614,8 +1648,8 @@ Also on XP where marked: root, and so members of `sudo`, can read everything (XP
 ownership). The disk is not encrypted, so another system can read it (as on XP). Every program of the same user gets in,
 including the Linux ones (as on XP). FAT sticks and network drives keep no Linux rights. Files that visitors already copied
 cannot be taken back, and files they already have open may stay open until they disconnect. In a writable share, visitors
-can probably rename a private folder in place, and delete it once it is empty (task 10, step 6, checks the renaming), which
-XP does not allow. What is inside stays out of their reach.
+can rename a private folder in place (seen in task 10, step 6), and probably delete it once it is empty, which XP does not
+allow. What is inside stays out of their reach. Until task 14, unticking "private" leaves what is in the folder closed.
 
 ## Later
 

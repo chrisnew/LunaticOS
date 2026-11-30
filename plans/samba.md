@@ -849,20 +849,13 @@ registration per prefix.
 
 - **Access rights as a whole**, with private folders: built and on the EeePC; what is left is in [acl-overhaul.md](acl-overhaul.md). It changes who
   visitors act as (decisions 3 and 12 here). The home folder can no longer be shared, and visitors get no dot files.
-- **"Make this folder private"** (found 2026-11-29, not built): ticking it changes nothing, without a message. (Found with it
-  and fixed: the tab ended Explorer for a folder that had been shared and unshared, and then showed it as private; patches
-  0183 and 0184.) A folder whose access list was stored before 0184 still reads as private:
-  `setfattr -x user.wine.dacl FOLDER; chmod 775 FOLDER` removes the stored list.
+- **"Make this folder private"**: built (Wine 0186 to 0188), see [acl-overhaul.md](acl-overhaul.md). (Found with the first
+  report of it and fixed: the tab ended Explorer for a folder that had been shared and unshared, and then showed it as
+  private; patches 0183 and 0184. A folder whose access list was stored before 0184 still reads as private:
+  `setfattr -x user.wine.dacl FOLDER; chmod 775 FOLDER` removes the stored list.)
   - **On XP** (from knowledge of XP, not measured on one): the folder and everything in it give only the user and SYSTEM
     access and inherit nothing; subfolders show the box ticked and greyed; sharing is greyed; it is offered only inside the
     user's profile on NTFS; an account without a password is offered one; unticking inherits from the parent again.
-  - **What it takes:** `TreeResetNamedSecurityInfoW`, a stub that reports success (`ntshrui` calls it with a protected DACL
-    for the whole tree, +advapi trace on the bench), and `SetSecurityInfo` honouring
-    `PROTECTED_DACL_SECURITY_INFORMATION`, or the parent's entries, Administrators included, come back and the box does not
-    stay ticked.
-  - **Where it would still differ:** Samba acts as the sharing user, so a private folder inside a shared one stays readable
-    over the network; Wine gives the group the owner's rights, so the mode would likely be 770, not 700; `sudo` reads it
-    anyway.
 - **Phase 4 in the session**: the checks of step 9 need the user's logon on the EeePC; the bench session needs the inotify limit
   raised (or the user's idle VS Code and Claude processes closed) to be run as a session.
 - **Upstream**: which Wine patches are worth sending is sorted in [docs/patches.md](../docs/patches.md#worth-sending-to-wine-upstream).

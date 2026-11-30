@@ -590,8 +590,10 @@ ntshrui.dll ─► netapi32 NetShare* ─► lunaticshare.dll ─► reads /var/
   (`Shell.LocalMachine`, which `lunaticshare.dll` provides in place of XP's `shgina.dll`), and read access as a new share's
   default (`LanmanServer\DefaultSecurity`). The box "Allow network users to change my files" reads a share's access with
   `GetEffectiveRightsFromAclW` (0178).
-- **Limits**: "Make this folder private" and the tab's "View your Windows Firewall settings" do nothing. The tab's links to
-  help open nothing. A folder reached only through a network drive cannot be shared. Windows 10 and later refuse guests
+- **Limits**: the tab's "View your Windows Firewall settings" does nothing, and its links to help open nothing. "Allow
+  network users to change my files" lets visitors add files and delete them, but not overwrite the files that were there
+  before. In a writable share, visitors can rename a private folder, although they cannot open it, which XP does not allow.
+  A folder reached only through a network drive cannot be shared. Windows 10 and later refuse guests
   unless told otherwise: their users log on with an account made in XP's User Accounts ([below](#accounts-xp-explorerhelperslunaticaccountsc-sessionaccountpy-sessionaccount_rootpy)).
   A folder on a stick or disc cannot be shared if udisks2 mounted it below `/media/USER`: that folder belongs to root, and
   visitors cannot pass through it. Copy the folder into My Documents and share the copy.
@@ -605,6 +607,8 @@ checks, for Windows programs, Linux programs and Samba alike. The XP list itself
 - **The Linux permissions decide.** When a Windows program sets a list, Wine works out the mode and the POSIX ACLs from it
   (patch 0187) and stores the list. Nothing checks the stored list when a file is opened: it is for showing.
 - **Writing a list back unchanged changes nothing**: not the mode, the POSIX ACLs or the stored list (0187).
+- **Generic rights** (`GENERIC_ALL` and the others) are stored as the file rights they stand for, as on NTFS, except in
+  entries that are only passed on (0187). XP's tab needs it: it writes `GENERIC_ALL` and reads the list back.
 - **Names.** How XP's names map to Linux (patch 0187; the rows for other accounts and for `users` come later):
 
   | In XP's list | On Linux |
@@ -624,12 +628,14 @@ checks, for Windows programs, Linux programs and Samba alike. The XP list itself
 - **"Make this folder private"** (0188): the folder gets its list first, then everything in it, with the same rules. The
   walk does not follow links and skips mount points. It skips dot files and files with several hard links when the list
   opens them up, and other users' files, which it reports as an error. Any failure is returned to the tab: the tab never
-  reports success for a tree that was only partly changed.
+  reports success for a tree that was only partly changed. Explorer gives a file that is moved or copied the rights the
+  target folder passes on, so a file moved out of a private folder is no longer private, as on XP.
 - **The home folder** (0185): a list that would open it up to the group or others is refused, and neither its mode nor its
   stored list changes. A share below it makes it 0710, which lets visitors pass through and keeps the group out
   (`sshd` accepts that, see [the set-up](#sharing-folders-xp-explorerhelperslunaticsharec-sessionsmb_sharepy)).
 - **Limits**: until a later change, a stored list is shown even after a `chmod` on Linux. Setting a folder's list does not
-  change what is already inside it, so "Allow network users to change my files" may not cover files that were there before.
+  change what is already inside it: "Allow network users to change my files" does not cover the files that were there before,
+  and unticking "Make this folder private" opens the folder but leaves what is in it closed.
   On ext4 without `ea_inode`, a stored list over about 4 KB cannot be kept, and the rights are set without it.
 
 ## Accounts (`xp-explorer/helpers/lunaticaccounts.c`, `session/account.py`, `session/account_root.py`)

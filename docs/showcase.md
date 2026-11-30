@@ -9,6 +9,35 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Private folders
+
+**Make this folder private** on a folder's Sharing tab leaves only you with access, to the folder, to everything in it and
+to what is added later. It holds for Linux programs and for visitors from the network, not only for Windows programs
+([plans/acl-overhaul.md](../plans/acl-overhaul.md)).
+
+<img src="images/showcase/private-tab.png" alt="XP's Sharing tab of the folder Private with Make this folder private ticked and the network sharing greyed" width="367" />
+
+A folder inside a private one shows it as XP does, ticked and greyed.
+
+<img src="images/showcase/private-inside.png" alt="The Sharing tab of Inner, a folder inside Private: the box ticked and greyed, because the folder is in another folder that is private" width="367" />
+
+In a Linux terminal the folder is closed to everyone else:
+
+<img src="images/showcase/private-ls.png" alt="ls -l in Holiday Photos: the pictures are readable by all, the folder Private is drwx------+" width="492" />
+
+A visitor who opens the shared folder above it from a second computer sees the pictures and no Private, and opening it by
+name is refused (`NT_STATUS_ACCESS_DENIED`):
+
+```
+  .                                   D        0  Mon Nov 30 13:52:08 2026
+  ..                                  D        0  Mon Nov 30 13:52:08 2026
+  beach.bmp                           N     6968  Mon Nov 30 13:52:08 2026
+  palmtree.bmp                        N     6968  Mon Nov 30 13:52:08 2026
+  airplane.bmp                        N     6968  Mon Nov 30 13:52:08 2026
+```
+
+*Bench, with Samba in the session's container and a second computer as the visitor, 2026-11-30 (repo 027a4ce).*
+
 ## User accounts
 
 **User Accounts** in Control Panel, or `control userpasswords2` in Run, opens XP's accounts dialog: add and remove
