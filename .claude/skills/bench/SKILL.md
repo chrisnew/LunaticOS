@@ -130,7 +130,7 @@ EOF
 
 **Sharing from XP** needs no `smb`: `start` sets Samba up in the session's container as `setup.sh` does
 (`session/samba_setup.py`: every visitor acts as `lunatic-net`) and runs `tools/bench/systemctl-mock.py` for systemd, which the
-container does not have (its log, `/tmp/systemctl-mock.log`, shows Samba started and stopped; polkit is not tested).
+container does not have (its log, `/tmp/systemctl-mock.log`, shows Samba started and stopped; polkit is not tested). To see the rights a share left, `python3 tools/show-rights.py PATH...` prints each path's mode, POSIX ACLs and stored list, and changes nothing.
 From the laptop: `docker exec NAME-laptop smbclient -N -L //NAME`. `tests/netshare.c` checks the Win32 side.
 
 **Accounts** (XP's User Accounts, `control userpasswords2`) are set up by `start` too: `account_setup.py` installs the root

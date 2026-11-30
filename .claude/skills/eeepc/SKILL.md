@@ -64,6 +64,7 @@ an answer of y). Run it with the user: a 0600 file may be meant to stay closed.
 Before any change to rights on the EeePC, save them: `getfacl` does not save Wine's stored lists, so
 `tools/eeepc/dacl-backup.py save FILE [FOLDER]` (default: the home folder) saves them, and `restore FILE` puts them back where
 their paths still exist (`tools/eeepc/README.md`). The backups of 2026-11-30 are in `~/acl-backup-dacl.txt`.
+To see what a path's Linux permissions and XP's list say, `python3 tools/show-rights.py PATH...` (it changes nothing).
 
 To run `wine` there with a session process's environment (from `/proc/PID/environ`), drop `WINESERVERSOCKET`,
 `WINELOADERNOEXEC` and `WINEPRELOADRESERVE`, or it exits 1 without a word.
