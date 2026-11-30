@@ -15,7 +15,7 @@ Taken by the user on 2026-11-30:
 
 1. **It always asks for a password**, as Linux does. There is no click-only "Continue". polkit takes an approval only from its
    own setuid helper, which checks the password, and on X11 any program could click such a button.
-2. **User Accounts asks too.** Its polkit rule goes (task 6): see [User Accounts today](#user-accounts-today). Samba's rule
+2. **User Accounts asks too.** Its polkit rule goes (task 6): see [User Accounts before task 6](#user-accounts-before-task-6). Samba's rule
    stays. It only starts and stops `smbd` and `nmbd`.
 3. **The desktop fades to XP's grey** behind the dialog (`mock-fade.png`), because it matches XP's log off. The dark version, as
    in Vista (`mock-dark.png`), was the other choice.
@@ -34,15 +34,22 @@ Following from those:
 9. **The agent is a process of its own**, not part of `logind-watch.py`. That one runs only with the lock on suspend, and a
    fault in the agent must not keep the machine from locking.
 
-## User Accounts today
+## User Accounts before task 6
 
-`account_setup.py` writes a polkit rule that lets User Accounts through without a prompt. **Until task 6 is done, the new prompt
-does not really protect anything.** The reasons are in `.local/uac-research/user-accounts.md` on the development machine, and
-not in Git, as the repository is public. Read that file before task 6. Nothing from it goes into Git, commit messages or the
-docs before task 6 is on the EeePC, and then only if the user agrees.
+Written here on 2026-12-01, with the user's agreement, once the fix was on the EeePC. From the code, not tried.
 
-Until then, and at an event before that, `sudo python3 session/account_setup.py --undo` takes the rule away. XP's User Accounts
-still shows the accounts but cannot change them. Running `account_setup.py --user cr` or `scripts/setup.sh` puts the rule back.
+Until task 6, `account_setup.py` wrote a polkit rule that let User Accounts through without a prompt:
+
+- The rule let the session's user run `/usr/local/libexec/win4wine-account` **without a password**, while they were in `sudo`
+  and in the active local session.
+- `account_root.py` checks only that the caller is in `sudo`, and then changes **any** account: `password NAME` sets a new
+  password, also for the caller, and `group add sudo NAME` makes an administrator.
+- So any program that ran as the user, and anyone at the unlocked desktop, could become root. They could also set a new
+  password and give it to the prompt, so with the rule the prompt would have protected nothing.
+
+**An installation set up before 2026-12-01 has the rule until it is updated.** Run
+`sudo python3 session/account_setup.py --user USER` from a current checkout (or `scripts/setup.sh`), which removes it;
+`--undo` removes it too, together with the helper. An older checkout must not run `account_setup.py` or `setup.sh` again.
 
 ## What it protects, and what not
 
@@ -394,7 +401,7 @@ prompt again for each.
    docs/architecture.md, INSTALL.md and samba.md (add a note with the date there, and keep the history).
 
 **Commit:** `accounts: XP's User Accounts asks for an administrator's password`. The body says that the rule is gone and that
-the prompt asks instead, and no more than that: see [User Accounts today](#user-accounts-today).
+the prompt asks instead, and no more than that: see [User Accounts before task 6](#user-accounts-before-task-6).
 
 ### Task 7: on the EeePC
 
