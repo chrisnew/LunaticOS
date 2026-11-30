@@ -97,6 +97,12 @@ compile "$out/transparent-shrink-test.exe" -municode "$root/tests/transparent-sh
 
 compile "$out/nonclient-theme-test.exe" -municode "$root/tests/nonclient-theme.c" -luxtheme -lgdi32
 
+# Its manifest names no architecture, so it serves the 64-bit build too.
+"${MINGW_WINDRES:-i686-w64-mingw32-windres}" -I "$root/tests" \
+    "$root/tests/windows-folder-comctl32.rc" "$out/windows-folder-comctl32-res.o"
+compile "$out/windows-folder-comctl32-test.exe" -municode \
+    "$root/tests/windows-folder-comctl32.c" "$out/windows-folder-comctl32-res.o" -lcomctl32 -luser32
+
 # Synthetic strings exercise the source parser without reading theme assets.
 python3 "$root/tests/font_parser.py"
 

@@ -75,6 +75,10 @@ file type: look for `blank`.
 `tests/desktop-items.c` (run it as `startmenu.exe`, with a file for its output) shows each desktop icon of the running
 shell: its item ID, attributes and context menu. For an icon that does nothing, compare with a working one.
 
+`tests/windows-folder-comctl32.c` prints which `comctl32.dll` a program with a Common Controls 6 manifest gets and whether
+its controls are created (PASS). Copy both builds (32-bit, and 64-bit with `MINGW_CC`/`MINGW_WINDRES`) to `C:\windows` and
+another folder of the session's prefix and run them there.
+
 `tests/recycle.c` is such a probe: it deletes a file to the Recycle Bin, checks the bin's index (`INFO2`) and counts what the
 bin lists (exit code 0 when both are right). Headless it needs `WIN4WINE_EXTERNAL_SHELL=1` and no wineserver running yet, as
 Wine 0120 decides from the environment the wineserver was started with:
