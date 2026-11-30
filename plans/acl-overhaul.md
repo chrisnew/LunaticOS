@@ -159,7 +159,7 @@ Easy to get wrong (all found 2026-11-30):
 | 7. Wine 0186: `SetSecurityInfo`'s protection | **done** (2026-11-30, bench, Wine 0186): `file_acl.py --task 7` and `--task 8` have 0 failures. C16 now has a private parent (0700, owner-only list), as its expectation needs; its first version had a 0755 parent, which passed on the inherited Everyone entry. `inherit-source` and `netshare` pass |
 | 8. Wine 0188: `TreeResetNamedSecurityInfoW` | **partly done** (2026-11-30, bench): C24 and C25 pass, and the patch is on the EeePC. Missing: the tab itself (task 10, step 4) |
 | 9. Samba as `lunatic-net` | **done** (2026-11-30, bench): `tests/smb_share.py` (24 cases, in the bench, as this plan asks) and `tests/samba_setup.py` (12) pass. On the bench, `id lunatic-net` shows its own group only, and `testparm` says `force user = lunatic-net`. On the EeePC since the deploy of task 12. Its docs are incomplete: task 17 |
-| 10. The demo on the bench | **partly done, stopped at step 4** (2026-11-30): steps 1 to 3 pass (step 1 is `af2830d`). Step 4 fails: the share helper cannot import `posix_acl`, so the tab never shares. Its record: [Results of task 10](#results-of-task-10) |
+| 10. The demo on the bench | **partly done, stopped at step 4 (the box)** (2026-11-30): steps 1 to 3 pass (step 1 is `af2830d`). The share helper's import bug is fixed (`91cd1b4`); the tab now makes the share, and Private is 0700 and 0600 inside. But after "Make this folder private" the tab shows the box **unticked**, where the plan expects it ticked. Waiting for the user. Record: [Results of task 10](#results-of-task-10) |
 | 11. `tools/share-rights.py` | **done** (2026-11-30, bench): `tests/share_rights.py` (8 cases) passes; the tool asks once per share and changes nothing without a y. Its use on the EeePC is task 12 |
 | 12. On the EeePC | **partly done** (2026-11-30, [LOG](../tools/eeepc/LOG.md)): the backups, the deploy of `490c2fc` with its Wine, `lunatic-net`, a new ssh login and the Recycle Bin probe. Missing: [the steps listed in the task](#task-12-on-the-eeepc-with-the-user) |
 | 13–16. After the event | open (14 may come before it: [decision 8](#decisions)) |
@@ -928,9 +928,23 @@ digest `09fe988b…` (equal to the install's).
 - The bench is back in the state of step 2 (no share, folders 0755 and 0644, home 0700). A `Holiday Photos Properties`
   window may still be listed by the session: it is not a share.
 
-Decision asked (see the final message of the session): whether the two missing files may be added to `prefix/extras.py`
-(`HELPERS`, with `VERSION` raised to 24 so `setup.sh` applies it again) and to `bridge-wm/build.sh`. Both files are not named
-by task 10, so the plan asks first.
+**The fix** (approved by the user, 2026-11-30, commit `91cd1b4`): the two modules go into the bridge and `HELPERS`, `VERSION`
+is 24. Then the bench was re-run from step 4:
+
+- **Step 4, part 1** (share): OK, Yes to the long-name warning, and the tab made the share. `net usershare` lists `Holiday
+  Photos`. The home folder is 0710 with `access: u:lunatic-net:--x` (mask `--x`); Holiday Photos is 0755. As expected.
+  Two clicks on OK were needed the first time; the dialog closed after Yes in this run.
+- **Step 4, part 2** (private): Private's Sharing tab, "Make this folder private" ticked and OK. No password prompt. The
+  rights are as expected: Private **0700**, `default: u::rwx g::--- o::---`, diary.txt **0600**, Holiday Photos 0755 and
+  the home folder still 0710.
+- **Step 3 (the box), DIFFERENT, stopped here**: after OK, the tab reopened on Private shows **"Make this folder private"
+  unticked** and enabled. The plan expects it ticked. The stored list of Private (control `0x80001000`) has SYSTEM and the
+  user only, with `OBJECT_INHERIT|CONTAINER_INHERIT`. Picture: `t10/private-ticked.png` in the scratchpad. The cause is not
+  known: the tab decides "private" by the rights it reads (BUGS.md, the folder that could not be shared again), and that
+  reading is not yet checked against this list.
+- **Not done**: the tab's view of Holiday Photos after the private step, unsharing, the visitor's reads and writes (steps 5 to 10).
+
+The step rule applies: the task waits for the user's answer about the box.
 
 ### Task 11: `tools/share-rights.py`, for shares made before task 9
 
