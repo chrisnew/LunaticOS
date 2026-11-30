@@ -19,6 +19,7 @@ import subprocess, sys, time
 from Xlib import X, XK, display, error
 from Xlib.ext import xtest
 XK.load_keysym_group('xf86')
+XK.load_keysym_group('xkb')  # ISO_Level3_Shift: AltGr, for \ on the German layout
 d = display.Display()
 root = d.screen().root
 utf8, net_name = d.intern_atom('UTF8_STRING'), d.intern_atom('_NET_WM_NAME')
