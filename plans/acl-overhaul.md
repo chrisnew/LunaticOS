@@ -122,7 +122,7 @@ checkout): `$B stop w4w-acl`, `$B sync w4w-acl`, `$B start w4w-acl`.
 | Home folder block and hidden dot files | **done, pushed** (Wine 0185 in 69d39c1, the rest in 04d4a28) |
 | 1. The home folder block on the EeePC | open: the user was asked whether to install it, with no answer yet. Until then, nobody shares My Documents or H: there |
 | 2. `posix_acl.py` and `wine_dacl.py` | **done** (`tests/posix_acl.py`, `tests/wine_dacl.py` pass here) |
-| 3. The test `file-acl` | open |
+| 3. The test `file-acl` | **done**: run on today's Wine, 27 of 28 cases fail (list in the commit); C26 passes without testing what it should |
 | 4. The Recycle Bin, before | open |
 | 5. Wine 0120: stored lists checked and marked | open |
 | 6. Wine 0186: Linux permissions from lists | open. Ask about decision 4 first |
