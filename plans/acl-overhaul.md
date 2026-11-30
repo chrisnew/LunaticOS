@@ -123,7 +123,7 @@ checkout): `$B stop w4w-acl`, `$B sync w4w-acl`, `$B start w4w-acl`.
 | 1. The home folder block on the EeePC | **done** (2026-11-30): Wine 0185, the checkout, the prefix, `veto files` and the key file's mode are on the EeePC ([LOG](../tools/eeepc/LOG.md)). The visitor test passed (a normal file opens from another computer, a dot file does not); the test share was unshared, and unsharing left its folder at 770 (task 9 handles that). The home folder stays 0700 |
 | 2. `posix_acl.py` and `wine_dacl.py` | **done** (`tests/posix_acl.py`, `tests/wine_dacl.py` pass here) |
 | 3. The test `file-acl` | **done**: run on today's Wine, 27 of 28 cases fail (list in the commit); C26 passes without testing what it should |
-| 4. The Recycle Bin, before | open |
+| 4. The Recycle Bin, before | **done** (2026-11-30, bench, today's Wine): both runs exit 0; the baseline is below |
 | 5. Wine 0120: stored lists checked and marked | open |
 | 6. Wine 0186: Linux permissions from lists | open. Ask about decision 4 first |
 | 7. Wine 0187: `SetSecurityInfo`'s protection | open |
@@ -320,6 +320,11 @@ EOF
 With the session running, this uses its wineserver, which has the opt-in. Both must end with exit 0 (if the prefix has no
 `H:`, leave that line out and note it). Note in this plan which `RECYCLER\<SID>` folders now have a `user.wine.dacl`. Do not
 remove the container or its prefix before task 6. No commit of its own: task 6's commit names it.
+
+**Result, 2026-11-30** (bench `w4w-acl`, Wine 0185 as built; `startmenu.exe` = `recycle-test.exe`): `C:\recycle-probe` exit 0,
+the bin lists 1 item; `H:\recycle-probe` exit 0, the bin lists 2 items (the C: one too). Stored lists before task 5/6:
+`drive_c/RECYCLER/S-1-5-21-0-0-0-1000` (mode 770, 172 bytes) and `/home/tester/RECYCLER/S-1-5-21-0-0-0-1000` (mode 770, 172 bytes);
+the `RECYCLER` folders themselves (777) have none. Task 6 must keep the bin opening with its files and without a message.
 
 ### Task 5: Wine 0120: stored lists of any size, checked, and marked
 
