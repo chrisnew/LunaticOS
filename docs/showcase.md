@@ -9,6 +9,16 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Administrator permission
+
+When something on the Linux side needs administrator rights, the desktop fades to XP's grey and a dialog in XP's look says
+which program wants to do what, and asks for an administrator's password: XP's keys, Luna's frame and our own night-blue
+shield ([plans/uac.md](../plans/uac.md)).
+
+<img src="images/showcase/permission-prompt.png" alt="The desktop faded to grey behind the dialog Administrator permission: Linux needs your permission to continue, with the program systemctl, the action, a user name and a password box" width="800" />
+
+*Bench, 2026-11-30 (repo a55b377 and the commit that adds this), with a made-up request: the session does not start it yet.*
+
 ## Private folders
 
 **Make this folder private** on a folder's Sharing tab leaves only you with access, to the folder, to everything in it and

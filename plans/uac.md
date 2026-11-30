@@ -68,6 +68,10 @@ The prompt is our own layout with credui's banner (bitmap 1101, 320x60), Luna's 
 to bottom: the title, the banner, the shield with "Linux needs your permission to continue" and polkit's message, Program,
 Action, User name, Password, a line for errors, then OK and Cancel. `mock-fade.png` shows it without the error line.
 
+As built, on the bench ([showcase](../docs/showcase.md#administrator-permission)):
+
+<img src="../docs/images/showcase/permission-prompt.png" alt="The permission prompt over the faded desktop" width="800" />
+
 ## What was tried
 
 On 2026-11-30. The files are in `.local/uac-research/` on the development machine, **which is not in Git**: `agent-spike.py`

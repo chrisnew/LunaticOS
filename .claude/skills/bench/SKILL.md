@@ -158,6 +158,11 @@ The session's container has no polkit. `tools/bench/polkit-test.sh` runs the age
 removes itself (it installs `polkitd` and `pkexec`, so it needs the network). Its prompt is `tools/bench/polkit-prompt.py`,
 which types what a file says. It prints PASS or FAIL for each check; `KEEP=1` leaves the container.
 
+The prompt itself (`greeter/xp-permission.py`) shows in the session with `python3 tools/bench/prompt.py` (from `bench.sh sh`,
+in the background: `> /tmp/answer 2>&1 &`): a made-up request, and `tools/bench/helper-mock.py` for polkit's helper, whose
+password is "Secret ^1". `--users a,b`, `--password` and `--lock-request` change that; its output is the prompt's answer.
+Only the screenshot of `shot` is needed to see it; type with `drive`.
+
 ## Other devices on a network
 
 Extra containers on a user-defined Docker network see each other's multicast (rootless too): `docker network create w4w-net`,
