@@ -165,7 +165,7 @@ Easy to get wrong (all found 2026-11-30):
 | 13–16. After the event | open (14 may come before it: [decision 8](#decisions)) |
 | 17. The docs | **done** (2026-11-30, bench): all 17 rows and the error text are done. `tests/smb_share.py` (24) and `tests/samba_setup.py` (12) pass in `w4w-acl`; the grep for old wording finds nothing. Row 4's section is in [architecture.md](../docs/architecture.md#access-lists-and-linux-permissions-wine-0120-0185-to-0188); its claims were checked against patches 0185, 0187 and 0188 |
 | 18. Visitors cannot set extended attributes | **partly done** (2026-11-30, bench): `ea support = no` is in `samba_setup.py` and tested (`tests/samba_setup.py`, 12 pass). Its check with a share made by the tab is task 10, step 7; the EeePC gets it with task 12, step 1 |
-| 19. Office XP and Visual Studio 6 on the bench | **partly done, stopped** (2026-11-30): the media are copied (in `.local/media/`). Office's setup stops at the product key, which the user types. Visual Studio 6 not started. Record: [Results of task 19](#results-of-task-19) |
+| 19. Office XP and Visual Studio 6 on the bench | **not done on the bench, by the user's choice** (2026-11-30): Office's key was refused and Visual Studio's setup stopped at its Java update. Both programs are installed on the EeePC, so their check is [task 12, step 6](#task-12-on-the-eeepc-with-the-user). The bench's session was stopped. Record: [Results of task 19](#results-of-task-19) |
 
 ### What is left, in this order
 
