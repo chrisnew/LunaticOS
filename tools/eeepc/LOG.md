@@ -40,7 +40,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | X config | `/etc/X11/xorg.conf.d/20-intel.conf`: `Driver "intel"`, `Option "DRI" "3"` | The patched driver gives gen3 DRI3 only when asked | 2026-11-26 |
 | X config | `/etc/X11/xorg.conf.d/10-nodpms.conf`: blanking, standby, suspend and off times 0; `DPMS` false on LVDS1 | The screen never blanks (see "Not yet explained") | ? |
 | X config | `/etc/X11/xorg.conf.d/50-touchpad.conf`: `NaturalScrolling` true, `Tapping` on for the touchpad | Natural scrolling, and tap to click (a double tap is a double click) | 2026-11-27 |
-| Wine | `.local/wine-install` built with ntsync (repo 0a46acc), patches up to Wine 0184 (repo e2357f3, deployed 2026-11-30) | Wine uses `/dev/ntsync` for its synchronization instead of asking the wineserver; 0157 batches immediate mode GL calls; 0158 and 0159 are for the screen savers and the lock screen; 0160 gives the Linux columns each file's mode and owner; 0161 keeps copy and paste working after a folder window is closed; 0162 to 0164 are for mounted disc images; 0165 keeps Explorer from freezing when its windows redraw at once; 0166 keeps the desktop taking clicks after a program ends while it holds the mouse; 0120 keeps the access lists of files in the XP session too, so the Recycle Bin works; 0167 stores whole what XP's picture viewer registers, so image files have their icons; 0168 to 0170 are for USB sticks and memory cards, LUKS-encrypted ones included; 0171 to 0174 are for network drives; 0175 is for browsing computers and shares, 0176 to 0178 for XP's Sharing tab, 0179 to 0182 for XP's User Accounts; 0183 and 0184 let the Sharing tab open and share a folder again after it was unshared | 2026-11-28 |
+| Wine | `.local/wine-install` built with ntsync (repo 0a46acc), patches up to Wine 0185 (repo 69d39c1, deployed 2026-11-30; 0184 is in `wine-install-old`) | Wine uses `/dev/ntsync` for its synchronization instead of asking the wineserver; 0157 batches immediate mode GL calls; 0158 and 0159 are for the screen savers and the lock screen; 0160 gives the Linux columns each file's mode and owner; 0161 keeps copy and paste working after a folder window is closed; 0162 to 0164 are for mounted disc images; 0165 keeps Explorer from freezing when its windows redraw at once; 0166 keeps the desktop taking clicks after a program ends while it holds the mouse; 0120 keeps the access lists of files in the XP session too, so the Recycle Bin works; 0167 stores whole what XP's picture viewer registers, so image files have their icons; 0168 to 0170 are for USB sticks and memory cards, LUKS-encrypted ones included; 0171 to 0174 are for network drives; 0175 is for browsing computers and shares, 0176 to 0178 for XP's Sharing tab, 0179 to 0182 for XP's User Accounts; 0183 and 0184 let the Sharing tab open and share a folder again after it was unshared; 0185 keeps XP from opening the home folder to others (the home folder cannot be shared) | 2026-11-30 |
 | Display manager | LightDM, `/etc/lightdm/lightdm.conf.d/95-xp-greeter.conf`: `greeter-session=xp-greeter`, `user-session=xp-shell`; the greeter's code and XP files in `/usr/local/share/win4wine/greeter` | The XP logon screen and the win4wine session (win4wine's install) | 2026-11-23, reinstalled 2026-11-27 |
 | PAM | `/etc/pam.d/win4wine-lock` (`@include common-auth`, `@include common-account`), installed by `greeter/install.sh` | The session's lock screen checks the password with it | 2026-11-27 |
 | Session config | `~/.config/win4wine/session.json`: wine, prefix, `en_US.UTF-8`. `session.json.before-trace` is the copy kept while a `+server` trace was on | | 2026-11-23 |
@@ -50,13 +50,13 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Disk | `/` mounted `noatime,nodiratime`; 9.5 GB swap partition `/dev/sda2` | ? (the disk is a spinning HDD, Toshiba MK2552GSX) | ? |
 | Power | `tlp` installed, configuration untouched | | 2026-11-23 |
 | Colour temperature | `redshift-gtk` (brings `redshift`, `geoclue-2.0` and `avahi-daemon`, which is enabled); `~/.config/redshift.conf` with `location-provider=manual`; autostart switched off in `~/.config/autostart/redshift-gtk.desktop` | Trying whether it works as installed | 2026-11-27 |
-| Remote access | `openssh-server` | Driving and measuring the machine from the development machine | 2026-11-23 |
+| Remote access | `openssh-server`; `~/.ssh/authorized_keys` mode 600 (was 664) | Driving and measuring the machine from the development machine; sshd's StrictModes | 2026-11-23, mode 2026-11-30 |
 | Profiling | `linux-perf` 7.3.4 (trixie-backports, matches the kernel) and `strace` | Profiling Wine programs on the machine itself; `perf_event_paranoid` stays 3, so perf runs with sudo | 2026-11-26 |
 | Build tools | build-essential, MinGW, Xvfb, python3-xlib and the rest of win4wine's build dependencies | Building Wine and the bridge on the machine (Wine is now built in a container on the development machine) | 2026-11-23 |
 | Network | `avahi-daemon` (first installed with `redshift-gtk`), marked as manually installed | mDNS for My Network Places (`session/network_places.py`) | 2026-11-27 |
 | Disc images and USB sticks | `udisks2` | "Mount" on `.iso` files, and `session/removable.py` for sticks and memory cards: it mounts them without root, and Wine makes drives of them | 2026-11-27 |
 | Network drives and shares | `gvfs gvfs-backends gvfs-fuse smbclient samba`; `cr` in group `sambashare`; `smbd` and `nmbd` **disabled** | Mounting SMB (later sftp) shares without root for network drives, Samba usershares for XP's Sharing tab ([plans/samba.md](../../plans/samba.md)); Samba runs only while something is shared | 2026-11-28 |
-| Samba config | `/etc/samba/smb.conf` as `session/samba_setup.py` leaves it: `[homes]`, `[printers]` and `[print$]` commented out (lines marked `#lunaticos#`), and a marked block in `[global]` with `force user = cr` (until 2026-11-29: `guest account = cr`), `load printers = no`, `disable spoolss = yes`. The original is `smb.conf.lunaticos-orig` | Only folders shared from XP are reachable; every visitor, guest or account, acts as `cr`, as the home folder is closed to others | 2026-11-29 |
+| Samba config | `/etc/samba/smb.conf` as `session/samba_setup.py` leaves it: `[homes]`, `[printers]` and `[print$]` commented out (lines marked `#lunaticos#`), and a marked block in `[global]` with `force user = cr` (until 2026-11-29: `guest account = cr`), `load printers = no`, `disable spoolss = yes`, and since 2026-11-30 `veto files = /.*/` (dot files are hidden from visitors). The original is `smb.conf.lunaticos-orig` | Only folders shared from XP are reachable; every visitor, guest or account, acts as `cr`, as the home folder is closed to others | 2026-11-29; `veto files` 2026-11-30 |
 | polkit | `/etc/polkit-1/rules.d/50-lunaticos-samba.rules`: `cr`, in the active local session, may start and stop `smbd` and `nmbd` | The XP session runs Samba only while something is shared | 2026-11-28 |
 | Accounts | `pkexec` (Debian's polkit front end); `/usr/local/libexec/win4wine-account` (root, 0755, a copy of `session/account_root.py`); `/usr/share/polkit-1/actions/org.lunaticos.account.policy`; `/etc/polkit-1/rules.d/50-lunaticos-accounts.rules`: `cr`, in the active local session and in `sudo`, may run the helper | XP's User Accounts changes Linux and Samba accounts (plan phase 4, [plans/samba.md](../../plans/samba.md)). Installed by `scripts/setup.sh` (`pkexec`) and `session/account_setup.py`. Accounts made there are for sharing only (shell `nologin`) | 2026-11-29 |
 | Show-off | `screenfetch` | Shows people what's running on the machine | 2026-11-27 |
@@ -84,6 +84,43 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-11-30: Samba hides dot files from visitors (task 1 of the access rights plan)
+
+- **What:** with the user logged off, `sudo python3 session/samba_setup.py --user cr` in `~/win4wine` (checkout
+  `67a24fe`). It reported "every visitor acts as cr" and changed `/etc/samba/smb.conf` (the `veto files` line, in the marked
+  block). `testparm -s --parameter-name="veto files"` now gives `/.*/`. `force user` stays `cr` until task 9.
+- **Why:** the plan's task 1: a visitor who opens a share must not see dot files (`.ssh`, `.gnupg`, the prefix). Before this,
+  `veto files` was not set; no share existed at the time, so nothing was exposed.
+- **Result:** `samba_setup.py --check` exits 0 afterwards. No share was made. The Samba set-up's locale warnings (`perl:
+  warning: Setting locale failed`, `de_DE.UTF-8` in `LC_TIME` is not generated) come from the perl locale of the
+  SysV compatibility scripts that `systemctl` calls, and were left alone.
+- **Undo:** `sudo python3 session/samba_setup.py --undo` (restores `smb.conf.lunaticos-orig`; it leaves the `cr` account as it was).
+
+### 2026-11-30: Wine 0185 and the prefix additions (task 1, step 2)
+
+- **What:** with the user logged off: `wine/container-build.sh --deploy 192.168.1.9` from the development machine (the
+  install's patch digest `bb452418…`, Wine 0185, repo 69d39c1). It moved `.local/wine-install` to `wine-install-old` (the
+  Wine of 2026-11-24, before 0185) and put the new one in place. Then the checkout: `git fetch fork && git checkout -B master
+  fork/master` (`67a24fe`). Then the prefix additions as `scripts/setup.sh` runs them: `prefix/extras.py --check` (it said out
+  of date), `wineserver -k`, then `xvfb-run` with `prefix/extras.py`, `session/linux_apps.py` and `xp-explorer/scripts/pins.py`
+  (output in `.local/prefix.log`, exit 0), `wineserver -k` and `-w`. A small script for those steps was made in
+  `.local/` and removed afterwards.
+- **Why:** the plan's task 1 needs Wine 0185 on the machine before the home folder rules are used (`smb_share.py` and
+  Wine 0185 go together). The prefix additions were out of date after the new Wine (`extras.py` VERSION 23 unchanged).
+- **Result:** the install's file list and digest are the ones built on the development machine. The session has not run from
+  it yet: it starts with the user's next login.
+- **Undo:** log out; `mv ~/win4wine/.local/wine-install ~/win4wine/.local/wine-install.0185 && mv
+  ~/win4wine/.local/wine-install-old ~/win4wine/.local/wine-install`; `git checkout 5447fc5` in the checkout; the prefix
+  additions have no undo of their own (they are re-run by `scripts/setup.sh` for any Wine).
+
+### 2026-11-30: authorized_keys is mode 600 (task 1, step 3)
+
+- **What:** `chmod 600 ~/.ssh/authorized_keys` (it was 664, in a 700 `~/.ssh`). Its one key is unchanged.
+- **Why:** group-writable key files are refused by sshd with StrictModes; the file was 664 and key logins had worked until
+  then, so this is a tightening, not a repair. The plan's task 1, step 5, asks for the key login to be checked in a new login.
+- **Result:** new ssh logins with the key worked after the change.
+- **Undo:** `chmod 664 ~/.ssh/authorized_keys`.
 
 ### 2026-11-30: the Sharing tab after unsharing (Wine 0183 and 0184)
 
