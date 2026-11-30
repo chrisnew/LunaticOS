@@ -96,7 +96,8 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - **Why:** with Office XP a double-click on a document did nothing, and Start, Run said "Call not implemented".
 - **Result:** the additions took 478 s and `extras.py --check` passes. Headless, before any session,
   `tests/msi-descriptor.c show` gives the command lines of Office's open verbs, e.g. `WINWORD.EXE" /n /dde` for
-  `Word.Document.8` and `EXCEL.EXE" /e` for `Excel.Sheet.8`. No session since: opening a document is not checked yet.
+  `Word.Document.8` and `EXCEL.EXE" /e` for `Excel.Sheet.8`. The user then logged on and reported that opening
+  documents works (2026-11-30).
 - **Undo:** `git checkout -B master 5f29807`; `.local/wine-install-old` back in place of `.local/wine-install`; the prefix
   additions again.
 
