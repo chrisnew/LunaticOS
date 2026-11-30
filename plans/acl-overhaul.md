@@ -1,9 +1,9 @@
 # Plan: access rights that hold (XP's access lists, Linux permissions and Samba)
 
-Status (2026-11-30, after the second deploy): **tasks 1 to 11, 13, 14, 17 and 18 are done**: on the bench XP's tab makes a
-folder private ([pictures](../docs/showcase.md#private-folders)) and "Allow network users to change my files" covers the
-files that are there (decision 8). **The EeePC has all of it** (repo `5f29807`), but no session has run since. Open: the
-parts of task 12 that need the user at the machine, which include Office XP (task 19). To go on:
+Status (2026-11-30, after the checks on the EeePC): **tasks 1 to 11, 13, 14, 17 and 18 are done, and seen on the EeePC**:
+XP's tab makes a folder private ([pictures](../docs/showcase.md#private-folders)), a visitor can change the files that were
+there once the owner allows it, and unsharing closes them. Open in task 12: a real laptop as the visitor with the timings
+(step 8), and a share on a stick (step 7, if one is at hand). To go on:
 [What is left, in this order](#what-is-left-in-this-order).
 
 Goal: each sentence on XP's Sharing tab is true here, for Windows programs, Linux programs and visitors from the network:
@@ -159,13 +159,13 @@ Easy to get wrong (all found 2026-11-30):
 | 9. Samba as `lunatic-net` | **done** (2026-11-30, bench): `tests/smb_share.py` (24 cases, in the bench, as this plan asks) and `tests/samba_setup.py` (12) pass. On the bench, `id lunatic-net` shows its own group only, and `testparm` says `force user = lunatic-net`. On the EeePC since the deploy of task 12 |
 | 10. The demo on the bench | **done** (2026-11-30, bench, Wine 0187 as of `027a4ce`): steps 1 to 10. Finding 1 is confirmed with the tab, so [decision 8](#decisions) was asked, and tasks 13 and 14 were built. Record: [Results of task 10](#results-of-task-10) |
 | 11. `tools/share-rights.py` | **done** (2026-11-30, bench): `tests/share_rights.py` (8 cases) passes; the tool asks once per share and changes nothing without a y. Its use on the EeePC is task 12 |
-| 12. On the EeePC | **partly done** (2026-11-30, [LOG](../tools/eeepc/LOG.md)): the backups, both deploys (the second of `5f29807`: Wine, prefix, Samba), `lunatic-net`, steps 1 and 2, the walk's time; after the first deploy a new ssh login and the Recycle Bin probe. Missing: [steps 3 to 10](#task-12-on-the-eeepc-with-the-user) (step 5 has no share to look at) |
+| 12. On the EeePC | **partly done** (2026-11-30, [LOG](../tools/eeepc/LOG.md)): the backups (deleted since), both deploys, steps 1 to 6, 9 and 10, and the walk's time. Missing: step 7 (a stick), and of step 8 a real laptop and the timings of 500 pictures (the visitor was this development machine). Record: [Results of task 12](#results-of-task-12) |
 | 13. Wine 0189: lists shown while they fit, and inherited ones | **done** (2026-11-30, bench; before the event, as task 14 needs it): `file_acl.py` C26, C27 and C29 to C31 pass, and the Recycle Bin probe ends with 0 on C: and H: |
 | 14. Wine 0190: a folder's change reaches what is in it | **done** (2026-11-30): `file_acl.py` C32 and C33 pass (34 cases, 0 failures), and with the tab a visitor overwrites a file that was there. 5000 files take about 1 s on the bench and about 25 s on the EeePC ([README](../tools/eeepc/README.md#access-rights)) |
 | 15, 16. After the event | open |
 | 17. The docs | **done** (2026-11-30, bench): all 17 rows and the error text are done. `tests/smb_share.py` (24) and `tests/samba_setup.py` (12) pass in `w4w-acl`; the grep for old wording finds nothing. Row 4's section is in [architecture.md](../docs/architecture.md#access-lists-and-linux-permissions-wine-0120-0185-to-0188); its claims were checked against patches 0185, 0187 and 0188 |
 | 18. Visitors cannot set extended attributes | **done** (2026-11-30, bench): `ea support = no` is in `samba_setup.py` and tested (`tests/samba_setup.py`, 12 pass), and with a share made by the tab (task 10, step 7). The EeePC gets it with task 12, step 1 |
-| 19. Office XP and Visual Studio 6 on the bench | **not done on the bench, by the user's choice** (2026-11-30): Office's key was refused and Visual Studio's setup stopped at its Java update. Both programs are installed on the EeePC, so their check is [task 12, step 6](#task-12-on-the-eeepc-with-the-user). The bench's session was stopped. Record: [Results of task 19](#results-of-task-19) |
+| 19. Office XP and Visual Studio 6 on the bench | **not done on the bench, by the user's choice**. On the EeePC, Word saved, reopened and saved again without an error (task 12, step 6). Opening a document from Explorer fails for a reason outside this plan. Visual Studio 6 was not tried. Record: [Results of task 19](#results-of-task-19) |
 
 ### What is left, in this order
 
@@ -176,9 +176,7 @@ Easy to get wrong (all found 2026-11-30):
 5. ~~**Tasks 13 and 14**~~, moved before the event by decision 8. Built 2026-11-30.
 6. **The rest of [task 12](#task-12-on-the-eeepc-with-the-user)**, with the user.
 
-Do not start tasks 15 and 16. Until task 12, step 4
-has been done, nothing in the EeePC's home folder should be shared. No share is recorded there (last checked before the
-deploy).
+Do not start tasks 15 and 16. Task 12, step 4 passed, so folders in the EeePC's home folder may be shared.
 
 ### Found after the deploy (2026-11-30)
 
@@ -1017,40 +1015,49 @@ Done in the second deploy of 2026-11-30 (LOG entry "private folders and the writ
 
 Also done: **the walk's time** (task 14), about 25 s for 5000 files ([README](../tools/eeepc/README.md#access-rights)).
 
-What is left, with the user at the machine:
+**What is left** (steps 3 to 6, 9 and 10 are done, see [Results of task 12](#results-of-task-12)):
 
-3. **The Recycle Bin on screen**: it opens, shows its files, and gives no message. If XP says that it is corrupted, **click
-   No** and stop. Yes empties it.
-4. **ssh while something is shared**, with the second way in open. The user shares a new test folder in the home folder with
-   the tab. Check that the home folder is 0710, then open a **new** ssh login with the key. The user unshares the folder: the
-   home folder is 0700 again, and another new login works. If a login fails, **do not keep trying**: `sshd` would then block
-   this computer for a while. Use the second way in: unshare the folder, check the home folder's mode, and read
-   `sudo journalctl -u ssh`. Then tell the user.
-5. **Old shares and folders that are still open.** If step 2 found shares, run `tools/share-rights.py`, and use `--fix` only
-   for the shares the user chooses. `~/share test` was 770 when last checked: ask the user whether to delete it, set it to
-   700, or leave it.
-6. **A program that is already installed**: in Word or Excel (Office XP), save a new file in My Documents, close it, open it
-   again, change it and save it. No error may appear. Run `show-rights.py` on the file and write down the result.
 7. **A share on a stick** (decision 7), if one is at hand: sharing a folder on it fails with XP's error, and
    `show-rights.py` shows that its folder is unchanged. Write down the message. If the folder's rights did change, that is
    W15: add it to task 15, and do not fix it here.
-8. **Task 10's steps 4 to 8, with a real laptop** as the visitor: share, make private, read, change files and unshare. Skip
-   `setea` if the laptop has no `smbclient`. Use new folders made for this, not the user's own. Use `eee.sh sample` to
-   measure making a folder of 500 pictures private, opening its Properties, and copying 500 small files in and out.
-9. **Record it**: a LOG entry with what was measured and the undo (this takes the place of part of the earlier entry's undo,
-   so link it). Replace the bench pictures with the EeePC's (skill `screenshots`). In `BUGS.md`, write for each fixed entry that
-   it was checked on the EeePC, with the date.
-10. ~~Ask whether the backups can go.~~ Deleted on 2026-11-30 at the user's word (before steps 3 to 9), so the undo below
-    can no longer restore the saved rights, prefix or `smb.conf`.
+8. **A real laptop** as the visitor: share, read, change files and unshare, with new folders made for this. Use
+   `eee.sh sample` to measure making a folder of 500 pictures private, opening its Properties, and copying 500 small files in
+   and out.
 
 The undo, in this order: `python3 session/smb_share.py --clear` (as `cr`), `sudo python3 session/samba_setup.py --undo`,
 `sudo userdel lunatic-net`, `setfacl --restore ~/acl-backup.txt`, `python3 tools/eeepc/dacl-backup.py restore
 ~/acl-backup-dacl.txt`, and then the old Wine, checkout and prefix together. `setfacl --restore` and `dacl-backup.py restore`
 also undo changes to rights that the user made after the backup: ask first.
 
-Done when: steps 1 to 6, 8 and 9 were done, and step 10 was asked. Step 7 may be skipped, with the reason in the row.
+Done when: step 8 was done. Step 7 may be skipped, with the reason in the row.
 
 Commit: `tools/eeepc: private folders are on the EeePC`.
+
+#### Results of task 12
+
+2026-11-30, EeePC (repo `5f29807`), driven from the development machine with the user's OK. A second ssh connection was kept
+open while something was shared.
+
+- **Step 3, the Recycle Bin**: opened from the desktop, it listed the two probe files and gave no message.
+- **Step 4, ssh**: `~/ShareTest` shared from the tab: home 0710 with `u:lunatic-net:--x`, and a **new** key login was
+  accepted. After unsharing: home 0700, no `access:` line, another new login accepted, `smbd` inactive.
+- **Step 5**: nothing to do (no share was there).
+- **Step 6, Office XP**: Word saved `acl-office-test.doc` in My Documents (0664, no stored list), closed, opened it again from
+  its Open dialog, changed and saved it. No error, and no temporary file stayed behind. **Opening the document from Start, Run
+  said "Call not implemented", and a double-click did nothing**: Office registers its command as an installer descriptor, and
+  Wine's `MsiProvideComponentFromDescriptor` is a stub (`dlls/msi/msi.c`). Not from the access rights; in `BUGS.md`.
+- **Step 8, in part**, with `smbclient` on the development machine as the visitor:
+  - shared: it listed and copied the files, and overwriting one was refused;
+  - Private made private: the box stayed ticked, 0700 and 0600; the listing no longer showed it, and listing it or getting
+    `diary.txt` gave `NT_STATUS_ACCESS_DENIED`;
+  - "Allow network users to change my files": folder 0777, the pictures 0666; it **overwrote a picture that was there**,
+    added and deleted a file, Private stayed refused, and `setea` gave `NT_STATUS_EAS_NOT_SUPPORTED`;
+  - unshared: **the folder ended 0770 and the pictures 0660**, not 0700 as on the bench. Folders here are made with umask 002,
+    so the list made from their mode names the group `cr`, and the tab keeps that entry. Private stayed 0700. The group has
+    only `cr`, and the home folder is 0700.
+- **Step 9**: the three pictures in [showcase](../docs/showcase.md#private-folders) are now the EeePC's. A folder made on Linux
+  inside Private showed the box ticked and greyed (0189).
+- The test folder and document were removed afterwards.
 
 ### Task 17: the docs
 

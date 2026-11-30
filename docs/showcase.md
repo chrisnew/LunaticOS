@@ -36,7 +36,7 @@ name is refused (`NT_STATUS_ACCESS_DENIED`):
   airplane.bmp                        N     6968  Mon Nov 30 13:52:08 2026
 ```
 
-*Bench, with Samba in the session's container and a second computer as the visitor, 2026-11-30 (repo 027a4ce).*
+*Pictures: EeePC, 2026-11-30 (repo 5f29807). The visitor's listing: bench, 2026-11-30 (repo 027a4ce).*
 
 ## User accounts
 

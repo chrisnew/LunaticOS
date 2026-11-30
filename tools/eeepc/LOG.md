@@ -86,6 +86,16 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-11-30: the access rights checked in a session (no lasting change)
+
+- **What:** in the running session, driven with the user's OK: opened the Recycle Bin; made `~/ShareTest`, shared it from
+  XP's tab, made a folder in it private, allowed changes and unshared; saved a test document with Word. The test folder and
+  document were removed.
+- **Why:** [plans/acl-overhaul.md](../../plans/acl-overhaul.md), task 12, steps 3 to 6 and 9.
+- **Result:** as planned, with a new ssh login accepted while the folder was shared and after. Details in the plan.
+  Office documents cannot be opened from Explorer (`BUGS.md`).
+- **Undo:** nothing to undo.
+
 ### 2026-11-30: the access-rights backups are deleted
 
 - **What:** in `~`, at the user's word: `rm -rf acl-backup-prep` and `rm -f acl-backup.txt acl-backup-dacl.txt

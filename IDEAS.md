@@ -47,4 +47,4 @@ Built, with Safely Remove Hardware, Found New Hardware and AutoPlay (also for di
 
 ## Private folders
 
-Built, and on the EeePC (not yet checked there): [plans/acl-overhaul.md](plans/acl-overhaul.md). What is left is there.
+Built, and checked on the EeePC: [plans/acl-overhaul.md](plans/acl-overhaul.md). What is left is there.
