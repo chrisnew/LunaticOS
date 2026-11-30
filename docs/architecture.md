@@ -724,7 +724,8 @@ netplwiz ─► netapi32 NetUser*, NetLocalGroup* (0179) ─► lunaticaccounts.
   caller's uid and the request itself) and wait, so that one can say that the change may have been made if the keeper dies.
   A request that was taken is never sent again, and one that was not taken has not been run. The keeper ends 10 s after its
   last request, at most 60 s after its first (that one's own time not counted), and at once after a refusal, a cancelled
-  prompt or an error ("in the group already" and "not in the group" are none, as XP counts them as success). **While it runs,
+  prompt or an error ("in the group already" and "not in the group" are none, as XP counts them as success). The keeper calls its process "User Accounts", which the prompt
+  shows as the program. **While it runs,
   any program of the user can make account changes through it without another prompt, for at most those 60 s**: the price of
   one prompt for a wizard. A cancelled prompt is XP's "Operation canceled by user" (`pkexec` exit status 126), and XP then
   makes no further calls. The provider waits 420 s for a change, as a prompt may be open meanwhile.

@@ -540,6 +540,7 @@ def one_permission_for_a_wizard(b):
     equal(answer(change(op='group', action='remove', group='users', name='wizard')), ['ok', ''], 'leaves users')
     equal(answer(change(op='group', action='add', group='users', name='wizard')), ['ok', ''], 'joins users')
     equal(b.prompts(), 1, 'prompts for the four changes')
+    equal(b.events('start')[0]['program'], 'User Accounts', 'the program the prompt names')
     equal(int((directory / 'parent').read_text()), keeper, "pkexec's parent")
     assert 'users' in subprocess.run(['id', '-nG', 'wizard'], capture_output=True, text=True).stdout.split()
     keeper_ends(keeper)
