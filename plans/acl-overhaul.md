@@ -120,7 +120,7 @@ checkout): `$B stop w4w-acl`, `$B sync w4w-acl`, `$B start w4w-acl`.
 | Task | Status |
 |---|---|
 | Home folder block and hidden dot files | **done, pushed** (Wine 0185 in 69d39c1, the rest in 04d4a28) |
-| 1. The home folder block on the EeePC | **mostly done** (2026-11-30): Wine 0185, the checkout, the prefix, `veto files` and the key file's mode are on the EeePC ([LOG](../tools/eeepc/LOG.md)). Open: step 4, a share test after the user's next login, and `~/share test` (the user removes it: the tool refused the deletion). The home folder stays 0700 |
+| 1. The home folder block on the EeePC | **done** (2026-11-30): Wine 0185, the checkout, the prefix, `veto files` and the key file's mode are on the EeePC ([LOG](../tools/eeepc/LOG.md)). The visitor test passed (a normal file opens from another computer, a dot file does not); the test share was unshared, and unsharing left its folder at 770 (task 9 handles that). The home folder stays 0700 |
 | 2. `posix_acl.py` and `wine_dacl.py` | **done** (`tests/posix_acl.py`, `tests/wine_dacl.py` pass here) |
 | 3. The test `file-acl` | **done**: run on today's Wine, 27 of 28 cases fail (list in the commit); C26 passes without testing what it should |
 | 4. The Recycle Bin, before | open |
@@ -975,7 +975,8 @@ For lists without it, rule 2 uses the old rules.
 
 ## Decisions
 
-**1, 2, 3 and 6 are taken** (2026-11-30, by the user; 3 and 6 are built). 4, 5 and 7 are proposals: ask before the task that
+**1, 2, 3, 4, 5, 6 and 7 are taken** (2026-11-30, by the user; 3 and 6 are built; 4, 5 and 7 are yes as recommended, and 7 must be
+documented: the refusal, and what to do instead, with task 9). Ask before the task that
 needs them.
 
 1. **Visitors act as their own account, `lunatic-net`, not as the user** (replaces samba.md's decision 3 and the `force user`
@@ -1000,7 +1001,8 @@ needs them.
    with an ACL entry for the user only (task 1 checks it). `lunatic-net` could not pass through it, and `smb_share.py`
    cannot add an entry to a folder of root's, so after task 9 such shares are refused, where today they work. Either that is
    accepted (the error says why), or the root helper (`session/account_root.py`) gives `lunatic-net` `--x` on `/media/cr`.
-   *Recommended*: accept it for the event; sharing sticks is not part of the demo.
+   **Taken: accept it** (the user, 2026-11-30). The refusal says why, and it is documented with task 9 (in
+   [architecture.md](../docs/architecture.md) and the share's error text).
 
 Rejected:
 
