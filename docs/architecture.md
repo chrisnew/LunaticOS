@@ -241,6 +241,41 @@ everything else: nothing polls, so an idle machine is not woken up.
 - A lock screen that dies without unlocking (exit status 0) is started again. One that fails three times without ever locking is
   given up, so that a broken one does not restart for ever.
 
+## Administrator permission (`session/polkit_agent.py`, `greeter/xp-permission.py`)
+
+When a Linux program needs administrator rights through polkit (`pkexec`, `systemctl` and other D-Bus services, XP's User
+Accounts), the desktop fades to XP's grey and a dialog in XP's look says which program wants to do what, and asks for an
+administrator's password ([plans/uac.md](../plans/uac.md)). Only in the XP shell's X11 session.
+
+```text
+program ─► polkitd ─► session/polkit_agent.py ─► greeter/xp-permission.py ─► polkit-agent-helper-1 ─► PAM
+             ▲         (Gio, one at a time)        (fades, draws, asks)          (setuid root)         │
+             └───────────────────────── "this user has proven who they are" ◄──────────────────────────┘
+supervisor (session/screen.py) ─► the agent: "hide" before the lock screen or a screen saver, "show" after it
+```
+
+- **Who decides**: polkit takes an approval only from its own setuid helper, which has PAM check the password. Our agent and
+  prompt only pass on text: nothing of ours decides that somebody is an administrator. So it always asks for a password; there
+  is no click-only "Continue". Windows programs get no rights from it, as Wine runs them as the user.
+- **The agent** registers for the login session, takes calls from polkitd's own bus name only, shows one prompt at a time
+  (further requests wait, for 120 s at most) and ends one that polkit cancels. Its log (`polkit.log`) names the action, the
+  program and the outcome, never polkit's cookie or message.
+- **The prompt** is a process per request, drawn with cairo from the user's XP files (credui's banner of keys, Luna's frame,
+  buttons and fields, Tahoma; the title and the shield are ours). Its window is above everything (`_WIN4WINE_LOCK`) and it
+  holds the keyboard and the pointer; the password box takes input only while it has both. The password goes into the
+  helper's stdin and nowhere else. polkit's texts may come from any program: they are drawn as plain text, without control
+  and bidirectional characters, cut to fit. It ends by itself after 120 s without input, on a change of the screen's size and
+  when a lock screen shows.
+- **The lock screen and the screen saver come first.** Two windows must never read a password at once: the supervisor has the
+  agent end its prompt before either shows, and kills the agent's process group if that takes more than 2 s, so a fault there
+  never keeps the screen from locking. The agent that is started again stays hidden until the screen is free. As the prompt
+  holds the keyboard, the WM does not see Win+L: the prompt handles it, cancels and writes `lock-request` itself.
+- **What it protects against**: people at the machine who do not know a password. **Not** programs that already run as the
+  user: on X11 they can read the keyboard, send keys and draw a dialog that looks like this one. Vista's secure desktop has
+  no counterpart here, and `sudo` in a terminal has the same limits.
+- **What must not ask**: what the session does by itself, with nobody to answer, tells polkit so (`--no-ask-password` for
+  `systemctl`, `--no-user-interaction` for `udisksctl`), including the power commands that run as the session ends.
+
 ## The Start menu of Linux apps (`session/linux_apps.py`)
 
 - Reads the XDG `applications` desktop entries and puts a shortcut for each app to show into the prefix's common Programs folder.

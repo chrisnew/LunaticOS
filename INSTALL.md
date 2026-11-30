@@ -135,9 +135,10 @@ Restart the display manager (or reboot).
 | `screen_saver` | `true` | start the screen saver chosen in XP's Display Properties after its wait time (XP shell, X11) |
 | `lock_screen` | `true` | lock the screen on Win+L, `LockWorkStation` and "On resume, password protect", behind XP's Welcome screen (XP shell, X11; needs `/etc/pam.d/win4wine-lock`, which `greeter/install.sh` and so `setup.sh --greeter` install) |
 | `lock_on_suspend` | `true` | with the lock screen: lock before the machine sleeps and when logind asks (`loginctl lock-session`) |
+| `permission_prompt` | `true` | when Linux wants an administrator's password (`pkexec`, `systemctl`, XP's User Accounts and other users of polkit), fade the desktop to grey and ask for it in a dialog of XP's look (XP shell, X11; needs `polkitd`). `false`: no prompt, and what needs a password is refused |
 | `dpms` | `0` | seconds idle after which the monitor goes off (the X server's power saving); `0` never. XP's Power Options do not set it |
 | `cursor_theme` | `win4wine-xp` | cursor theme; `null` for none |
-| `shutdown_command`, `reboot_command` | `systemctl poweroff` / `reboot` | commands run by Turn Off Computer |
+| `shutdown_command`, `reboot_command` | `systemctl --no-ask-password poweroff` / `reboot` | commands run by Turn Off Computer. The session ends as they run, so they must not ask for a password |
 | `outputs` | (none) | the Wayland session's settings per output, e.g. `{"HDMI-A-1": {"scale": 1.5}, "DP-1": {"scale": 1, "position": "2560,0"}}` (`mode` too; `wlr-randr` lists the names) |
 | `primary` | the leftmost output | the output the Wayland session makes Win32's primary monitor; XP's desktop and taskbar are on it |
 | `composite` | `true` | the X server keeps the contents of Wine's windows (Composite's automatic redirection): moving or closing a window no longer shows the Wine windows below black until they repaint. `false` turns it off |
@@ -179,6 +180,10 @@ crisp on every output; set the DPI to the scale of the output you mostly use (14
 - If the XP shell keeps crashing, the session switches to Wine's own explorer and an xterm.
 - Before 2026-10-13, `setup.sh` could fail while setting a new prefix's look (`Setting the theme failed`).
   Update, then run `scripts/setup.sh --media ISO --theme luna` (or `classic`) again.
+- The password prompt ("Administrator permission") ends by itself after 120 s without input, and Escape cancels it. Should
+  it not close, press Ctrl+Alt+F2 for a text console (or use a shell already open over ssh), log in and run
+  `pkill -f xp-permission.py`; Ctrl+Alt+F7 goes back. What it did is in `polkit.log`. To switch it off, set
+  `"permission_prompt": false` and log on again.
 - If the Welcome screen does not appear: `/var/log/lightdm/seat0-greeter.log`. When something it needs is missing, it falls back to LightDM's usual greeter.
 
 ## Uninstall

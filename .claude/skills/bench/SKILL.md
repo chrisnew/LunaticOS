@@ -165,6 +165,11 @@ in the background: `> /tmp/answer 2>&1 &`): a made-up request, and `tools/bench/
 password is "Secret ^1". `--users a,b`, `--password` and `--lock-request` change that; its output is the prompt's answer.
 Only the screenshot of `shot` is needed to see it; type with `drive`.
 
+To try it as the session runs it (hiding before the lock screen and the screen saver), `tools/bench/agent-mock.py` takes
+polkitd's place: install `polkitd` in the container (`docker exec NAME apt-get update`, then `apt-get install polkitd`), run
+`python3 tools/bench/agent-mock.py install` with the session stopped, `start`, and then
+`python3 tools/bench/agent-mock.py ask` for a request. `sync` puts the real agent back; the log is `polkit.log`.
+
 ## Other devices on a network
 
 Extra containers on a user-defined Docker network see each other's multicast (rootless too): `docker network create w4w-net`,

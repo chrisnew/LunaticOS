@@ -411,6 +411,22 @@ def polkitd_restarted(b):
     equal(b.prompts(), 1, 'prompts')
 
 
+def started_hidden(b):
+    """As the supervisor starts one while the screen is locked."""
+    before = b.agent_log().count('registered for the process')
+    with open(b.log, 'ab') as log:
+        b.agent = subprocess.Popen([*b.agent_command(), '--hidden'], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                   stderr=log)
+    b.registrations(before + 1)
+    b.answers(PASSWORD)
+    b.refused(b.pkexec(), 126)
+    equal(b.prompts(), 0, 'prompts')
+    b.tell('show')
+    b.approved(b.pkexec())
+    b.agent.stdin.close()
+    b.agent.wait(timeout=10)
+
+
 def agent_ends(b):
     b.answers('WAIT')
     process = b.pkexec()
@@ -630,6 +646,7 @@ CHECKS = [
     ('hide with a prompt open, then show', hide_with_a_prompt_open),
     ('polkitd restarted: the agent registers again', polkitd_restarted),
     ('the agent ends: its prompt ends', agent_ends),
+    ('an agent started hidden asks only after show', started_hidden),
     ("the agent's log has no password and no cookie", log_has_no_secrets),
     ('real prompt: the right password', real_right_password),
     ('real prompt: a wrong password, then the right one', real_wrong_then_right),

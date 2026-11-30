@@ -125,7 +125,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/xterm_redraw.py`, `tests/wm_latency.py` | Redrawing and latency |
 | `tests/wayland_compositor.py` | The Wayland session's labwc without Wine (nested, scale 1.5): X space, work area, IPC, frame mapping, stacking order, maximizing, always on top. Pass `DISPLAY` (Xvfb) and `LABWC` |
 | `tests/tray_host.py` | The tray broker (StatusNotifierItem and XEmbed) |
-| `tests/screen_guard.py` | When the supervisor starts the screen saver and the lock screen (`session/screen.py`), with stand-ins; no X, no Wine |
+| `tests/screen_guard.py` | When the supervisor starts the screen saver and the lock screen (`session/screen.py`), and how the polkit agent gives way to them, with stand-ins; no X, no Wine. In the bench, `tools/bench/agent-mock.py` stands in for polkitd (skill `bench`) |
 | `tests/idle_watch.py IDLE_WATCH` | `session/idle-watch.c` on an Xvfb: idle and active, `XResetScreenSaver`, DPMS, no wakeups while idle |
 | `tests/logind_watch.py` | `session/logind-watch.py` with a stand-in for logind on a private bus: `Lock` and the delayed sleep |
 | `tests/polkit_agent.py` | The permission prompt's polkit agent (`session/polkit_agent.py`, [plans/uac.md](../plans/uac.md)): the queue, every way a request ends, `hide`, the users, the prompt's input and the log, with a made-up prompt; no D-Bus, no X |

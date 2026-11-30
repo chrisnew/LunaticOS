@@ -128,6 +128,9 @@ packages=(
     python3-gi gir1.2-glib-2.0 gir1.2-gdkpixbuf-2.0 librsvg2-common
     # My Network Places: mDNS (session/network_places.py)
     avahi-daemon
+    # the password prompt for administrator rights (greeter/xp-permission.py),
+    # which polkit's agent (session/polkit_agent.py) shows; packages polkitd below
+    python3-cairo python3-gi-cairo gir1.2-pango-1.0 gir1.2-gtk-3.0
     # "Mount" on .iso files (session/iso_mount.py) and USB sticks (session/removable.py),
     # without a password in the session
     udisks2 polkitd pkexec libpam-systemd
