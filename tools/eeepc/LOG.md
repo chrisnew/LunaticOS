@@ -88,6 +88,16 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-01: the permission prompt names User Accounts
+
+- **What:** in the running session: `git fetch fork && git checkout -B master fork/master` (870f4a8 to 02efa4c), and
+  `session/account.py` copied to `.local/bridge/` and to the prefix's `drive_c/xp/bin/`, as `bridge-wm/build.sh` and the next
+  logon would have.
+- **Why:** for XP's User Accounts the prompt said "Program: python3".
+- **Result:** it says "User Accounts" (screenshot, [showcase](../../docs/showcase.md#administrator-permission); the change was
+  cancelled).
+- **Undo:** the checkout and the two copies of an earlier commit.
+
 ### 2026-12-01: XP's User Accounts asks for a password (permission prompt, task 6)
 
 - **What:** in the running session:

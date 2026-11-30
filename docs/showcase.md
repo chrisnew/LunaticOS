@@ -13,11 +13,12 @@ Microsoft.
 
 When something on the Linux side needs administrator rights, the desktop fades to XP's grey and a dialog in XP's look says
 which program wants to do what, and asks for an administrator's password: XP's keys, Luna's frame and our own night-blue
-shield ([plans/uac.md](../plans/uac.md)).
+shield. It holds for XP's User Accounts, which asks once for its whole Add wizard, and for Linux programs that use polkit,
+such as `systemctl` and `pkexec` ([plans/uac.md](../plans/uac.md)).
 
-<img src="images/showcase/permission-prompt.png" alt="The desktop faded to grey behind the dialog Administrator permission: Linux needs your permission to continue, with the program systemctl, the action, a user name and a password box" width="800" />
+<img src="images/showcase/permission-prompt.png" alt="At the end of XP's Add New User wizard the desktop is grey behind the dialog Administrator permission: Linux needs your permission to continue, program User Accounts, a user name and an empty password box" width="800" />
 
-*Bench, 2026-11-30 (repo a55b377 and the commit that adds this), with a made-up request.*
+*EeePC, 2026-12-01 (repo 02efa4c).*
 
 ## Private folders
 

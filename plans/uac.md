@@ -1,7 +1,7 @@
 # Plan: a password prompt for administrator rights, in the manner of Vista's UAC
 
-Status (2026-12-01): **tasks 1 to 7 are done and on the EeePC** ([as built](#as-built-tasks-1-to-5),
-[on the EeePC](#on-the-eeepc)). Left: the pictures taken there (task 7, step 8).
+Status (2026-12-01): **done, and on the EeePC** ([as built](#as-built-tasks-1-to-5), [on the EeePC](#on-the-eeepc)). The
+ideas under [later](#later) are not built.
 
 Goal: when something on the Linux side needs administrator rights, the desktop fades to grey and a dialog in XP's look says
 what wants to do what, and asks for an administrator's password. This works for everything that uses polkit: XP's User
@@ -75,9 +75,9 @@ The prompt is our own layout with credui's banner (bitmap 1101, 320x60), Luna's 
 to bottom: the title, the banner, the shield with "Linux needs your permission to continue" and polkit's message, Program,
 Action, User name, Password, a line for errors, then OK and Cancel. `mock-fade.png` shows it without the error line.
 
-As built, on the bench ([showcase](../docs/showcase.md#administrator-permission)):
+As built, on the EeePC at the end of XP's Add wizard ([showcase](../docs/showcase.md#administrator-permission)):
 
-<img src="../docs/images/showcase/permission-prompt.png" alt="The permission prompt over the faded desktop" width="800" />
+<img src="../docs/images/showcase/permission-prompt.png" alt="The permission prompt over the faded desktop of the EeePC" width="800" />
 
 ## What was tried
 
@@ -524,7 +524,8 @@ What turned out differently:
 - **One password holds for the same terminal** for a few minutes (`auth_admin_keep`): the second row of step 7's table, Escape
   right after a password, does not ask again there, but does in a new terminal. XP's wizard is not affected so long, as the
   keeper ends within 60 s.
-- **The dialog names `python3`** as the program for XP's User Accounts: the keeper is what runs `pkexec`.
+- **The dialog named `python3`** as the program for XP's User Accounts, as the keeper is what runs `pkexec`: it calls itself
+  "User Accounts" now (94d6965).
 - **`sudo` asked for no password** (`NOPASSWD`), which let anyone with a terminal pass by the prompt. The user removed that
   for the time being.
 
