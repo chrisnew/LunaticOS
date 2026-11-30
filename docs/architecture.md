@@ -564,11 +564,19 @@ ntshrui.dll ─► netapi32 NetShare* ─► lunaticshare.dll ─► reads /var/
   `HKLM\Software\win4wine\Shares`, since XP finds a share by its path and several can lead to one folder.
 - **Samba runs only while something is shared**: started with a share, stopped with the last one, and started at logon if
   there are shares. It keeps running after a log off, as XP's shares stay.
-- **Every visitor acts as the user who shares** (`force user`), a guest and one who logs on with an account's password
-  alike, because a home folder is closed to Debian's guest, "nobody", and to the other accounts. XP's Simple File Sharing
-  also treats every visitor alike. The user is never Samba's `guest account` as well: Samba would then take their files
-  for the guest's, which the forced user is not, and nobody could overwrite a file. Reading only, unless "Allow network users to change my files" is ticked; the folder's Linux permissions
-  still apply. Names Samba refuses, among them any Linux user's, get XP's error.
+- **Every visitor acts as the account `lunatic-net`** (`force user`), a guest and one who logs on with an account's password
+  alike, so that a folder that is private on the user's side is closed to the visitors too (plans/acl-overhaul.md,
+  decision 1). `samba_setup.py` makes the account, a system account with its own group only. XP's Simple File Sharing also
+  treats every visitor alike. The forced user is never Samba's `guest account` as well: Samba would then take the guest's
+  files for the forced user's, and nobody could overwrite a file. Reading only, unless "Allow network users to change my
+  files" is ticked; the folder's Linux permissions still apply. Names Samba refuses, among them any Linux user's, get XP's
+  error.
+- **Visitors pass through the folders above a share by an entry for `lunatic-net`** (`smb_share.py`, task 9 of
+  plans/acl-overhaul.md): execute only, on each folder above the share that they cannot pass already. A folder that is private,
+  or belongs to another user, is refused instead (`ACCESS_DENIED`). The entries are kept in
+  `~/.local/state/win4wine/share-entries.json` with the shares that need them: a delete takes away what nothing needs, and logon
+  puts back what is missing (after a `chmod 700` of the home folder, say) and takes away the entries of folders that have become
+  private, with a line in `shares.log`.
 - **The home folder is never shared**, nor a folder it is in (`smb_share.py`): keys and passwords are in it. My Documents is
   that folder, so XP says "Access denied" there; folders in it can be shared. A share of it made before is named in
   `shares.log` at each logon, and can still be removed. The tab gives Everyone rights on a folder even when its share is

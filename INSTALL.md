@@ -191,6 +191,8 @@ sudo rm /usr/share/wayland-sessions/xp-shell-wayland.desktop /usr/local/bin/xp-s
 python3 session/linux_apps.py .local/prefix --wine .local/wine-install/bin/wine --remove   # remove the Start menu entries it made
 sudo rm -f /etc/X11/xorg.conf.d/20-win4wine-shadowfb.conf   # remove the virtual machine's X setting (from the next start of X)
 sudo python3 session/samba_setup.py --undo       # Samba's smb.conf as it was, without the polkit rule
+python3 session/smb_share.py --clear             # the entries on the folders above shares (as the user)
+sudo userdel lunatic-net                         # the account visitors act as, made by samba_setup.py
 sudo python3 session/account_setup.py --undo      # the account helper and its polkit action and rule
 ```
 

@@ -343,7 +343,8 @@ Taken 2026-11-28:
    Native user management (XP's own SAM, `lusrmgr.msc`) can come later on top of it.
 2. **Shares are mounted with gvfs**: no root, the user's keyring, and the same mechanism for **sftp** (planned too), ftp and
    WebDAV. Folder listings over gvfs's FUSE on the Atom are measured in phase 1.
-3. **Guests act as the session's user** (taken with phase 3, see [phase 3](#phase-3-as-built)).
+3. **Guests act as the session's user** (taken with phase 3, see [phase 3](#phase-3-as-built)). Replaced by task 9 of
+   [acl-overhaul](acl-overhaul.md): visitors act as `lunatic-net`, so that "private" holds on the network.
 4. **Samba runs on the EeePC, only while at least one share exists**: installed, disabled at boot, started by the share
    code when the first share is made and stopped when the last goes. Guest access only to the shares. Starting it needs
    root, so it is one of the root helper's operations (or a polkit rule for `smbd.service` alone) and comes with phase 3.
@@ -374,7 +375,8 @@ Taken 2026-11-29 after the first try on the EeePC; it replaces decision 1's "can
 
 12. **New accounts are for sharing only**, for the time being: their shell is `/usr/sbin/nologin`, so LightDM leaves them
     off the greeter and neither SSH nor a console lets them in. They are accounts all the same (decision 5 counts nologin's
-    shell), and do not count as the last administrator. Samba has every visitor act as the user who shares (`force user`,
+    shell), and do not count as the last administrator. Samba has every visitor act as `lunatic-net` since task 9 of
+    [acl-overhaul](acl-overhaul.md) (before, the user who shares: `force user`,
     which also replaces the `guest account` of decision 3's making): found on the bench, an account got "access denied" on
     every folder shared from that user's private home. Both settings together would stop anyone overwriting a file (Samba
     takes that user's files for the guest's), so the guest account stays Debian's. A desktop for each account is
