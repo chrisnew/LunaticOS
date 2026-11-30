@@ -128,6 +128,8 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/screen_guard.py` | When the supervisor starts the screen saver and the lock screen (`session/screen.py`), with stand-ins; no X, no Wine |
 | `tests/idle_watch.py IDLE_WATCH` | `session/idle-watch.c` on an Xvfb: idle and active, `XResetScreenSaver`, DPMS, no wakeups while idle |
 | `tests/logind_watch.py` | `session/logind-watch.py` with a stand-in for logind on a private bus: `Lock` and the delayed sleep |
+| `tests/polkit_agent.py` | The permission prompt's polkit agent (`session/polkit_agent.py`, [plans/uac.md](../plans/uac.md)): the queue, every way a request ends, `hide`, the users, the prompt's input and the log, with a made-up prompt; no D-Bus, no X |
+| `tools/bench/polkit-test.sh` | The same agent against the real polkit in a throwaway container: passwords right and wrong, who may call it, two requests at once, polkitd restarted, and that a prompt's word alone approves nothing (skill `bench`) |
 | `tests/linux_apps.py` | The Start menu of Linux apps |
 | `tests/iso_mount.py` | Mounting a disc image (`session/iso_mount.py`) with a stand-in for `udisksctl`; no Wine, no loop devices |
 | `tests/removable.py` | Mounting sticks and cards as they come (`session/removable.py`): reading `udisksctl`'s output, which file systems are mounted and when, with a stand-in for `udisksctl` |

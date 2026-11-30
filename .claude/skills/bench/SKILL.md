@@ -151,6 +151,13 @@ A computer that goes away: `docker network disconnect NAME-net NAME-laptop`, and
 `docker network connect --alias laptop NAME-net NAME-laptop` (the log is `netdrives.log`). `docker pause` is another case:
 its SMB port still answers, so the drive stays connected and every access to it blocks.
 
+## The permission prompt and polkit
+
+The session's container has no polkit. `tools/bench/polkit-test.sh` runs the agent (`session/polkit_agent.py`,
+[plans/uac.md](../../../plans/uac.md)) against the real one in a throwaway container of the bench's image, which it makes and
+removes itself (it installs `polkitd` and `pkexec`, so it needs the network). Its prompt is `tools/bench/polkit-prompt.py`,
+which types what a file says. It prints PASS or FAIL for each check; `KEEP=1` leaves the container.
+
 ## Other devices on a network
 
 Extra containers on a user-defined Docker network see each other's multicast (rootless too): `docker network create w4w-net`,
