@@ -3,6 +3,10 @@
 container. It starts the system bus and polkitd, and runs the checks as the
 user tester: their process is the one the agent registers for, since there is
 no logind session, and thus the parent of every pkexec that gets a prompt.
+
+The first checks use tools/bench/polkit-prompt.py, the others the real prompt
+on Xvfb, driven with tools/eeepc/drive.py, with polkit's setuid helper. At the
+end, no password may be in /tmp or /var/log.
 """
 import json
 import os
@@ -23,6 +27,8 @@ USER, PASSWORD = 'tester', 'Secret ^1'
 SECOND, SECOND_PASSWORD = 'second', 'Other ^2'
 WRONG = 'Wrong ^3'
 RUN = '/usr/local/bin/polkit-test-run'
+SHOTS = Path('/tmp/polkit-shots')
+DISPLAY = ':7'
 
 # An action asked with pkcheck, and one pkexec runs, both kept for a while after a password.
 POLICY = f'''<?xml version="1.0" encoding="UTF-8"?>
@@ -78,7 +84,28 @@ def system():
             print(line, end='', flush=True)
     status = tests.wait()
     polkitd.terminate()
-    return status
+    return status | passwords_left_behind()
+
+
+def passwords_left_behind():
+    """Nothing that ran wrote a password to /tmp or /var/log. The test's own
+    files with one (the made-up prompt's answers) are removed first, and one
+    made here shows that the search finds what is there."""
+    def found():
+        patterns = [argument for secret in (PASSWORD, SECOND_PASSWORD, WRONG) for argument in ('-e', secret)]
+        result = subprocess.run(['grep', '-rlaF', *patterns, '/tmp', '/var/log'], capture_output=True, text=True)
+        return result.stdout.split()
+    control = Path('/tmp/polkit-test-control')
+    control.write_text(f'{PASSWORD}\n')
+    seen = found()
+    for path in (control, *Path('/tmp').glob('polkit-test-*/answers')):
+        path.unlink()
+    left = found()
+    if str(control) in seen and not left:
+        print('PASS no password is left in /tmp or /var/log', flush=True)
+        return 0
+    print(f'FAIL no password is left in /tmp or /var/log: found {left}, the search saw {seen}', flush=True)
+    return 1
 
 
 # The checks, as the user ------------------------------------------------
@@ -402,6 +429,187 @@ def log_has_no_secrets(b):
         assert secret not in log, 'a password or a cookie is in the log'
 
 
+# The real prompt ---------------------------------------------------------
+
+class Screen:
+    """Xvfb with a plain blue screen, the prompt's window and the keyboard."""
+
+    def __init__(self, b):
+        from Xlib import X, display, error
+        self.X, self.error, self.b = X, error, b
+        os.environ['DISPLAY'] = DISPLAY
+        self.server = subprocess.Popen(['Xvfb', DISPLAY, '-screen', '0', '1024x600x24', '-nolisten', 'tcp'],
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        b.processes.append(self.server)
+
+        def connect():
+            try:
+                return display.Display(DISPLAY)
+            except Exception:
+                return None
+        self.d = wait_for(connect, 'Xvfb')
+        self.root = self.d.screen().root
+        subprocess.run(['xsetroot', '-solid', '#3a6ea5'], check=True)
+        SHOTS.mkdir(exist_ok=True)
+
+    def window(self):
+        for window in self.root.query_tree().children:
+            try:
+                if window.get_wm_name() == 'xp-permission' and window.get_attributes().map_state == self.X.IsViewable:
+                    return window.id
+            except self.error.XError:
+                pass
+        return None
+
+    def grabbed(self):
+        """Whether somebody holds the keyboard: the prompt, which takes input then."""
+        status = self.root.grab_keyboard(False, self.X.GrabModeAsync, self.X.GrabModeAsync, self.X.CurrentTime)
+        self.d.ungrab_keyboard(self.X.CurrentTime)
+        self.d.sync()
+        return status == self.X.AlreadyGrabbed
+
+    def prompt(self):
+        """Wait for the prompt to take input; its window."""
+        window = wait_for(self.window, 'the prompt')
+        wait_for(self.grabbed, 'the prompt to hold the keyboard')
+        time.sleep(0.5)
+        return window
+
+    def gone(self, window):
+        wait_for(lambda: self.window() != window, 'the prompt to close')
+
+    def drive(self, *actions):
+        subprocess.run([sys.executable, '-B', str(ROOT / 'tools/eeepc/drive.py'), *actions], check=True,
+                       stdout=subprocess.DEVNULL)
+
+    def enter(self, password):
+        self.drive('type', password, 'key', 'Return')
+
+    def checked(self):
+        """Wait for the attempt to end."""
+        time.sleep(0.3)
+        wait_for(lambda: not helpers(), 'the helper to end')
+        time.sleep(0.5)
+
+    def shot(self, name):
+        data = self.root.get_image(0, 0, 1024, 600, self.X.ZPixmap, 0xffffffff).data
+        out = bytearray(1024 * 600 * 3)
+        out[0::3], out[1::3], out[2::3] = data[2::4], data[1::4], data[0::4]
+        (SHOTS / f'{name}.ppm').write_bytes(b'P6 1024 600 255\n' + out)
+
+
+def processes(word):
+    """The processes whose command line has WORD."""
+    found = []
+    for path in Path('/proc').glob('[0-9]*/cmdline'):
+        try:
+            if word.encode() in path.read_bytes() and alive(path.parent.name):
+                found.append(int(path.parent.name))
+        except OSError:
+            pass
+    return found
+
+
+def helpers():
+    return processes('polkit-agent-helper-1')
+
+
+def real_agent(b):
+    before = b.agent_log().count('registered for the process')
+    with open(b.log, 'ab') as log:
+        b.agent = subprocess.Popen([sys.executable, '-B', str(AGENT), '--process', str(os.getpid()), '--assets',
+                                    '/opt/assets'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
+                                   env=dict(os.environ, DISPLAY=DISPLAY))
+    b.registrations(before + 1)
+
+
+def real_right_password(b):
+    b.screen = Screen(b)
+    real_agent(b)
+    process = b.pkexec()
+    window = b.screen.prompt()
+    b.screen.shot('1-asks')
+    b.screen.drive('type', PASSWORD)
+    time.sleep(0.3)
+    b.screen.shot('2-typed')
+    b.screen.drive('key', 'Return')
+    b.approved(process)
+    b.screen.gone(window)
+
+
+def real_wrong_then_right(b):
+    process = b.pkexec()
+    window = b.screen.prompt()
+    b.screen.enter(WRONG)
+    time.sleep(0.3)
+    b.screen.shot('3-checking')
+    b.screen.checked()
+    b.screen.shot('4-wrong')
+    equal((process.poll(), b.screen.window()), (None, window), 'the prompt stays')
+    b.screen.enter(PASSWORD)
+    b.approved(process)
+
+
+def real_three_wrong(b):
+    process = b.pkexec()
+    b.screen.prompt()
+    for _ in range(3):
+        equal(process.poll(), None, 'pkexec waits')
+        b.screen.enter(WRONG)
+        b.screen.checked()
+    b.refused(process, 127)
+    equal(b.screen.window(), None, 'the prompt')
+
+
+def real_escape(b):
+    process = b.pkexec()
+    window = b.screen.prompt()
+    b.screen.drive('type', 'abc', 'key', 'Escape')
+    errors = b.refused(process, 126)
+    assert 'dismissed' in errors, errors
+    b.screen.gone(window)
+
+
+def real_escape_while_checking(b):
+    process = b.pkexec()
+    window = b.screen.prompt()
+    b.screen.drive('type', WRONG, 'key', 'Return', 'sleep', '0.3', 'key', 'Escape')
+    b.refused(process, 126)
+    b.screen.gone(window)
+    wait_for(lambda: not helpers(), 'the helper to end', 10)
+
+
+def real_second_administrator(b):
+    process = b.pkexec()
+    b.screen.prompt()
+    b.screen.drive('type', 'abc', 'key', 'Down')
+    time.sleep(0.3)
+    b.screen.shot('5-second-administrator')
+    b.screen.enter(SECOND_PASSWORD)
+    b.approved(process)
+
+
+def real_two_requests(b):
+    first, second = b.pkexec(), b.pkexec()
+    window = b.screen.prompt()
+    equal(len(processes('xp-permission.py')), 1, 'prompts at once')
+    b.screen.enter(PASSWORD)
+    b.screen.gone(window)
+    b.screen.prompt()
+    equal(len(processes('xp-permission.py')), 1, 'prompts at once')
+    equal(sum(p.poll() is None for p in (first, second)), 1, 'one request still waits')
+    b.screen.enter(PASSWORD)
+    b.approved(first)
+    b.approved(second)
+
+
+def real_log_has_no_secrets(b):
+    log = b.agent_log()
+    assert 'the prompt says ok' in log
+    for secret in (PASSWORD, SECOND_PASSWORD, WRONG):
+        assert secret not in log, 'a password is in the log'
+
+
 CHECKS = [
     ('without an agent, pkexec is refused (127)', no_agent),
     ('the agent registers', registers),
@@ -423,6 +631,14 @@ CHECKS = [
     ('polkitd restarted: the agent registers again', polkitd_restarted),
     ('the agent ends: its prompt ends', agent_ends),
     ("the agent's log has no password and no cookie", log_has_no_secrets),
+    ('real prompt: the right password', real_right_password),
+    ('real prompt: a wrong password, then the right one', real_wrong_then_right),
+    ('real prompt: three wrong passwords (127)', real_three_wrong),
+    ('real prompt: Escape (126)', real_escape),
+    ('real prompt: Escape while it checks (126), the helper ends', real_escape_while_checking),
+    ('real prompt: the second administrator', real_second_administrator),
+    ('real prompt: two requests, one after the other', real_two_requests),
+    ('real prompt: no password in its log', real_log_has_no_secrets),
 ]
 
 

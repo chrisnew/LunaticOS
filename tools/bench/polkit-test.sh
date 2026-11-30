@@ -1,10 +1,15 @@
 #!/bin/bash
 # The permission prompt's agent (session/polkit_agent.py) against the real
-# polkit, in a throwaway container of the bench's image with polkitd and
-# pkexec installed. Prints PASS or FAIL for each check and exits with 1 on any
-# FAIL. The container is removed at the end, also after a failure.
+# polkit, first with a made-up prompt, then with the real one
+# (greeter/xp-permission.py) on Xvfb and polkit's own helper. It runs in a
+# throwaway container of the bench's image with polkitd and pkexec installed,
+# prints PASS or FAIL for each check and exits with 1 on any FAIL. The
+# container is removed at the end, also after a failure.
 #
-#   tools/bench/polkit-test.sh            (needs the network, for apt)
+#   tools/bench/polkit-test.sh [SHOTS]    SHOTS: a folder for screenshots of
+#                                         the real prompt's states
+#
+# It needs the network, for apt, and the XP files (.local/assets, with credui).
 #
 # KEEP=1 leaves the container for looking into it; remove it yourself.
 set -euo pipefail
@@ -13,15 +18,27 @@ image=w4w-bench:trixie
 checkout=/home/tester/win4wine
 name=w4w-polkit-$$
 
-[[ $# == 0 ]] || { sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 2; }
+[[ $# -le 1 && ${1:-} != -* ]] || { sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 2; }
+shots=${1:-}
+[[ -f $root/.local/assets/credui/credui.dll ]] ||
+    { echo 'Needs .local/assets with credui/credui.dll (extract/extract.py --only credui)' >&2; exit 1; }
 docker image inspect "$image" >/dev/null 2>&1 || "$root/tools/bench/bench.sh" image
 [[ -n ${KEEP:-} ]] || trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
-docker run -d --init --name "$name" "$image" sleep infinity >/dev/null
+docker run -d --init --name "$name" -v "$root/.local/assets:/opt/assets:ro" "$image" sleep infinity >/dev/null
 docker exec "$name" mkdir -p "$checkout"
-tar -C "$root" --exclude=__pycache__ -cf - session greeter tools/bench | docker exec -i "$name" tar -C "$checkout" -xf -
+tar -C "$root" --exclude=__pycache__ -cf - session greeter tools/bench tools/eeepc/drive.py | docker exec -i "$name" tar -C "$checkout" -xf -
 echo "container $name: installing polkit"
 docker exec "$name" sh -c 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -yq \
     --no-install-recommends polkitd pkexec' >/tmp/polkit-test-apt.$$ 2>&1 ||
     { tail -20 /tmp/polkit-test-apt.$$; rm -f /tmp/polkit-test-apt.$$; exit 1; }
 rm -f /tmp/polkit-test-apt.$$
-docker exec -w "$checkout" "$name" python3 -B tools/bench/polkit-test.py
+status=0
+docker exec -w "$checkout" "$name" python3 -B tools/bench/polkit-test.py || status=$?
+if [[ -n $shots ]]; then
+    mkdir -p "$shots"
+    for file in $(docker exec "$name" sh -c 'ls /tmp/polkit-shots/*.ppm 2>/dev/null'); do
+        docker exec "$name" cat "$file" | magick ppm:- -strip "$shots/$(basename "${file%.ppm}").png"
+    done
+    echo "screenshots in $shots"
+fi
+exit $status

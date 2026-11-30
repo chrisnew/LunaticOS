@@ -155,8 +155,10 @@ its SMB port still answers, so the drive stays connected and every access to it 
 
 The session's container has no polkit. `tools/bench/polkit-test.sh` runs the agent (`session/polkit_agent.py`,
 [plans/uac.md](../../../plans/uac.md)) against the real one in a throwaway container of the bench's image, which it makes and
-removes itself (it installs `polkitd` and `pkexec`, so it needs the network). Its prompt is `tools/bench/polkit-prompt.py`,
-which types what a file says. It prints PASS or FAIL for each check; `KEEP=1` leaves the container.
+removes itself (it installs `polkitd` and `pkexec`, so it needs the network). Most checks use a made-up prompt,
+`tools/bench/polkit-prompt.py`, which types what a file says; the last ones the real prompt on an Xvfb, with polkit's helper
+(they need `.local/assets` with `credui`). It prints PASS or FAIL for each check. `polkit-test.sh DIR` saves screenshots of
+the prompt's states there; `KEEP=1` leaves the container.
 
 The prompt itself (`greeter/xp-permission.py`) shows in the session with `python3 tools/bench/prompt.py` (from `bench.sh sh`,
 in the background: `> /tmp/answer 2>&1 &`): a made-up request, and `tools/bench/helper-mock.py` for polkit's helper, whose
