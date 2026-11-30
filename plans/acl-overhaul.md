@@ -1169,7 +1169,17 @@ Commit: `plans: Office XP and Visual Studio 6 with the access rights, on the ben
   It stopped at **"User information"**: user name, initials, organization and the **product key** are empty. The plan says a
   setup that asks for a key stops there, and the user types it. Nothing was typed or filled in. Picture: `t10/office1.png` in the
   scratchpad. Office's own Setup is therefore not done: nothing installed.
-- **Visual Studio 6**: not started. The three discs are not unpacked yet.
+- **Office XP, with the key** (the user gave it in the chat and asked for it to be typed, 2026-11-30): the name `LunaticOS`
+  was typed (the user gave no name; this is a placeholder), and the key was typed into the five boxes, once with dashes and
+  once without, after the boxes were cleared. Each time Next gave **"You have not entered a valid Product Key"**. The
+  setup stays on that page. Not known: whether the key is wrong, or the boxes did not take it. A picture of the boxes would
+  show the key, so none was taken. The user should check the key against the sticker, or type it on the EeePC.
+- **Visual Studio 6**: disc 1 unpacked to `~/media/vs6-disc1`, and its setup started from Run. Welcome, licence (accepted),
+  and then **Product Number and User ID**: the user's ID (typed in two boxes, `123` and `0000007`, the name `LunaticOS`) was
+  **accepted**: Next went on. Then **Microsoft Virtual Machine for Java**, with "Update Microsoft Virtual Machine for Java"
+  checked by default. That update says the system will **reboot** and then continue. Not pressed: a reboot inside the
+  session is not part of the plan. Stopped here.
+- The keys are not in any file, commit or picture of this repository.
 - **Not yet done**: the closed-files list after setup (`/tmp/closed-before.txt` is empty, which is the baseline of this new prefix).
 
 Next, with the user: type the Office key into the setup (on the EeePC, or in the bench by the user), or skip Office on the bench
