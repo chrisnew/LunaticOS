@@ -1175,8 +1175,7 @@ Commit: `plans: Office XP and Visual Studio 6 with the access rights, on the ben
   setup stays on that page. Not known: whether the key is wrong, or the boxes did not take it. A picture of the boxes would
   show the key, so none was taken. The user should check the key against the sticker, or type it on the EeePC.
 - **Visual Studio 6**: disc 1 unpacked to `~/media/vs6-disc1`, and its setup started from Run. Welcome, licence (accepted),
-  and then **Product Number and User ID**: the user's ID (typed in two boxes, `123` and `0000007`, the name `LunaticOS`) was
-  **accepted**: Next went on. Then **Microsoft Virtual Machine for Java**, with "Update Microsoft Virtual Machine for Java"
+  and then **Product Number and User ID**: the user's ID (typed in the two boxes, the name `LunaticOS`) was **accepted**: Next went on. Then **Microsoft Virtual Machine for Java**, with "Update Microsoft Virtual Machine for Java"
   checked by default. That update says the system will **reboot** and then continue. Not pressed: a reboot inside the
   session is not part of the plan. Stopped here.
 - The keys are not in any file, commit or picture of this repository.
