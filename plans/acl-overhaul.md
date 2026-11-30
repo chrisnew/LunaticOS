@@ -159,7 +159,7 @@ Easy to get wrong (all found 2026-11-30):
 | 7. Wine 0186: `SetSecurityInfo`'s protection | **done** (2026-11-30, bench, Wine 0186): `file_acl.py --task 7` and `--task 8` have 0 failures. C16 now has a private parent (0700, owner-only list), as its expectation needs; its first version had a 0755 parent, which passed on the inherited Everyone entry. `inherit-source` and `netshare` pass |
 | 8. Wine 0188: `TreeResetNamedSecurityInfoW` | **partly done** (2026-11-30, bench): C24 and C25 pass, and the patch is on the EeePC. Missing: the tab itself (task 10, step 4) |
 | 9. Samba as `lunatic-net` | **done** (2026-11-30, bench): `tests/smb_share.py` (24 cases, in the bench, as this plan asks) and `tests/samba_setup.py` (12) pass. On the bench, `id lunatic-net` shows its own group only, and `testparm` says `force user = lunatic-net`. On the EeePC since the deploy of task 12. Its docs are incomplete: task 17 |
-| 10. The demo on the bench | **open**, nothing of it is done |
+| 10. The demo on the bench | **partly done, stopped at step 4** (2026-11-30): steps 1 to 3 pass (step 1 is `aa7e62b`). Step 4 fails: the share helper cannot import `posix_acl`, so the tab never shares. Its record: [Results of task 10](#results-of-task-10) |
 | 11. `tools/share-rights.py` | **done** (2026-11-30, bench): `tests/share_rights.py` (8 cases) passes; the tool asks once per share and changes nothing without a y. Its use on the EeePC is task 12 |
 | 12. On the EeePC | **partly done** (2026-11-30, [LOG](../tools/eeepc/LOG.md)): the backups, the deploy of `490c2fc` with its Wine, `lunatic-net`, a new ssh login and the Recycle Bin probe. Missing: [the steps listed in the task](#task-12-on-the-eeepc-with-the-user) |
 | 13–16. After the event | open (14 may come before it: [decision 8](#decisions)) |
@@ -172,7 +172,8 @@ Easy to get wrong (all found 2026-11-30):
 1. ~~**[Task 17](#task-17-the-docs)**, the docs.~~ Done 2026-11-30.
 2. ~~**[Task 18](#task-18-visitors-cannot-set-extended-attributes)**, one Samba setting with its test.~~ Done 2026-11-30 (the bench test; step 7 of task 10 is still to be seen).
 3. **[Task 10](#task-10-the-demo-on-the-bench)**, the demo. The code it tests is already on the EeePC, so **if step 3 (ssh) or
-   step 4 (the tab) fails, stop and tell the user at once**.
+   step 4 (the tab) fails, stop and tell the user at once**. **Stopped on 2026-11-30 at step 4**, see
+   [its results](#results-of-task-10).
 4. **[Task 19](#task-19-office-xp-and-visual-studio-6-on-the-bench)**. Ask for the media and keys when you start task 17, so
    that they can arrive in the meantime. If the user has none, write that in the row and go on.
 5. **The rest of [task 12](#task-12-on-the-eeepc-with-the-user)**, with the user.
@@ -892,7 +893,44 @@ Commit: `docs: private folders, shown on the bench`.
 
 #### Results of task 10
 
-Nothing yet. For each step, write the date, what you saw, the exact error texts, and where it differed from the expected result.
+For each step, the date, what was seen, the exact error texts, and where it differed from the expected result.
+
+**Stopped at step 4 (2026-11-30).** Step 4 failed, so the rest of the task waits for the user (the rule in
+[Where things stand](#what-is-left-in-this-order)). Steps 1 to 3 were done in the bench `w4w-acl`, with the bench's patch
+digest `09fe988b…` (equal to the install's).
+
+- **Step 1** (`tools/show-rights.py`): done, commit `aa7e62b`. Tried on a scratch folder: `access: u::rwx u:nobody:--x
+  g::--- m::--x o::---` with mode 0710; a stored list parsed; a stored list with a cut-off header shows `list: broken`.
+- **Step 2** (set-up): the digests are equal. `show-rights.py` gave 0700 for the home folder, 0755 for `Holiday Photos` and
+  `Private`, 0644 for the three pictures and `diary.txt`. No `access:`, `default:` or `list:` line. `id lunatic-net` gives
+  its own group only; `testparm` says `force user = lunatic-net` and `ea support = No`. As expected.
+- **Step 3** (ssh with a share): as expected on every row. Nothing shared: home 700, accepted. Shared: home 710, accepted,
+  `access: u:lunatic-net:--x` with mask `--x`. Control (`chmod 777`): **refused**. After the control (710): accepted.
+  Unshared: 700, accepted, no `access:` line. `PerSourcePenalties=no` was used; no login was refused by penalty.
+- **Step 4** (the tab), **failed**. "Share this folder on the network" ticked, the name `Holiday Photos` suggested. OK gave
+  XP's warning "If the share name is longer than 12 characters, this folder cannot be accessed by computers running Windows
+  985E ... Do you want to use the share name "Holiday Photos" anyway?"; Yes was clicked. Then the dialog stayed open, and no
+  share was made: `net usershare list` is empty and no line was written to `shares.log`. A later OK did nothing either. The
+  tab then showed **"An error occurred while trying to share Holiday Photos. Semaphore timeout. The shared resource was
+  not created at this time."** (picture of the tab's dialog: `t10/err1.png` in the scratchpad, not in Git). The rights did not change.
+  - **Cause, found in the log**: `~/.local/state/win4wine/xp-shell.log` (the session's log) has
+    `ModuleNotFoundError: No module named 'posix_acl'` from `drive_c/xp/bin/smb_share.py`, line 47. The helper now imports
+    `posix_acl` and `wine_dacl` (task 9), but `bridge-wm/build.sh` copies only `session/smb_share.py` to `.local/bridge`,
+    and `prefix/extras.py` (`HELPERS`) copies only `smb_share.py`. The two modules never reach `C:\xp\bin`. The bench's
+    helper ran from the prefix, so every share from the tab fails the same way.
+  - **Test of that cause** (bench only, removed afterwards): copying `session/posix_acl.py` and `session/wine_dacl.py` into
+    `drive_c/xp/bin` of the bench prefix let the helper run on a request: `add 'Holiday Photos': ok`, and `net usershare`
+    listed it. Then `op=delete`: `ok`. A GUI retry after that did not finish cleanly (the window stayed in the screenshot
+    with no share), so it is not counted as a result.
+  - **Not known**: whether the EeePC has the same missing files. Its prefix was made by the same `extras.py`, so it is
+    likely. Looking there needs the user's OK.
+- **Steps 5 to 10**: not done. Step 6 (writable share) and step 10 (pictures) also need the tab.
+- The bench is back in the state of step 2 (no share, folders 0755 and 0644, home 0700). A `Holiday Photos Properties`
+  window may still be listed by the session: it is not a share.
+
+Decision asked (see the final message of the session): whether the two missing files may be added to `prefix/extras.py`
+(`HELPERS`, with `VERSION` raised to 24 so `setup.sh` applies it again) and to `bridge-wm/build.sh`. Both files are not named
+by task 10, so the plan asks first.
 
 ### Task 11: `tools/share-rights.py`, for shares made before task 9
 
