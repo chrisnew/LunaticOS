@@ -583,7 +583,7 @@ ntshrui.dll ─► netapi32 NetShare* ─► lunaticshare.dll ─► reads /var/
   refused; Wine patch 0185 keeps it from doing that to the home folder. **Names that start with a dot are out of visitors'
   reach** in every share (`veto files`), and a folder with such files in it cannot be deleted by a visitor.
 - **The set-up** (`session/samba_setup.py`, run by `scripts/setup.sh` with sudo): Samba's `[homes]`, `[printers]` and
-  `[print$]` off, every visitor as `lunatic-net` (the script makes that account if it is missing), dot files hidden, a polkit rule that lets the active local session start and stop `smbd` and `nmbd`, and
+  `[print$]` off, every visitor as `lunatic-net` (the script makes that account if it is missing), visitors cannot set extended attributes (so none can store an access list for Wine), dot files hidden, a polkit rule that lets the active local session start and stop `smbd` and `nmbd`, and
   neither at boot. `--undo` takes it back.
 - **What the tab needs before it offers anything** (`prefix/extras.py`): the Server service running (Wine's, set to start),
   `ForceGuest` (Simple File Sharing), a Windows Firewall that allows file sharing (Wine patch 0177), guests allowed
