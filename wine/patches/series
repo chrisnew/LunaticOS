@@ -187,3 +187,4 @@
 0187-server-external-unix-rights.patch
 0188-advapi32-tree-reset-security.patch
 0189-server-external-shown-lists.patch
+0190-advapi32-external-inherit-walk.patch

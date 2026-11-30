@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 189 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 190 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -333,6 +333,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0187 | server: in the XP session, the Linux permissions follow a list's POSIX ACLs (access, and default on folders), and a list follows them. Before, a list became the mode and was shown from it, so `Make this folder private` read back as 0775 and a list's named users had no Linux form. Generic rights in a list are stored as the file rights they stand for, as on NTFS: without that, XP's tab shows a folder it has just made private as not private. Only the XP shell session: other programs run the old code. | yes | no |
 | 0188 | advapi32: `TreeResetNamedSecurityInfoW` sets a folder, then what is in it (before, a stub that returned success, so "Make this folder private" left the files their rights). Children are looked at without following links, skipped as rule 4 says when a list opens a folder up, and the first error is returned. `TreeSetNamedSecurityInfoW` returns `ERROR_CALL_NOT_IMPLEMENTED` instead of success | no | maybe |
 | 0189 | server: in the XP session, a stored list is shown only while it still gives the rights the file has, and a file or folder that has what its folder passes on shows that list as inherited. Before, a stored list outlived a `chmod`, and a file without one showed as protected, so nothing could be passed on to it. It belongs with 0120 and has not been renumbered yet | yes | no |
+| 0190 | advapi32: in the XP session, `SetNamedSecurityInfoW` on a folder passes a change of what its list hands down on to the files and folders in it whose lists are not protected. Before, only the folder changed, so `Allow network users to change my files` did not cover the files that were already there | yes | no |
 
 ## Order
 
