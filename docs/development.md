@@ -137,6 +137,8 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/netdrive.c` | Network drives as a Windows program sees them (Wine patch 0171 and `lunaticnp.dll`): mapping, universal names, passwords, open files, remembered drives. In the bench with `bench.sh smb` (skill `bench`) |
 | `tests/smb_share.py` | Sharing a folder (`session/smb_share.py`): names, folders, what `net usershare` refuses, Samba started with a share and stopped with the last, with stand-ins for `net` and `systemctl` |
 | `tests/samba_setup.py` | Samba's set-up for sharing (`session/samba_setup.py`): `smb.conf` changed and restored, the polkit rule; on a made-up root folder |
+| `tests/posix_acl.py` | Linux's POSIX ACLs (`session/posix_acl.py`) on temporary folders: the mask, named users, `can_pass`, default ACLs and the umask; no root, skipped without ACL support |
+| `tests/wine_dacl.py` | Wine's stored access list (`session/wine_dacl.py`): built and read back, broken lists refused, the attribute on a file; no Wine |
 | `tests/account_root.py` | The root helper that changes accounts (`session/account_root.py`): which accounts are accounts, every refusal, a half-made account undone, no password in a command line, with a made-up passwd and fake commands; no root |
 | `tests/account_setup.py` | Its set-up (`session/account_setup.py`): the helper's copy, the polkit action and rule, `--check` and `--undo`, on a made-up root folder |
 | `tests/accounts.c` | XP's User Accounts' calls through netapi32 and advapi32 (Wine patches 0179 and 0181) into the account provider: the lists, the groups, the SIDs and names, the changes with `WIN4WINE_ACCOUNT_TEST=1` (real accounts: bench only). In the bench, headless is enough |
