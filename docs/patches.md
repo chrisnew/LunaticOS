@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 185 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 186 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -16,7 +16,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -329,6 +329,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0183 | advapi32: `GetInheritanceSourceW` and `FreeInheritedFromArray`, for files and folders (before, missing: XP's Sharing tab ended Explorer when it opened for a folder that only its owner can reach, which a folder is after it has been shared and unshared). It belongs with 0001–0011 and has not been renumbered yet | no | maybe |
 | 0184 | server: the access list made from a Unix mode for a directory of the user's own also gives Administrators the owner's rights, as XP's folders do. XP's Sharing tab takes a folder that only the owner and SYSTEM may use for a private one, so a folder that had been shared and unshared could not be shared again. It belongs with 0120 and has not been renumbered yet | yes | no |
 | 0185 | server: an access list that would give the group or others more rights on the user's own home folder is refused (`STATUS_ACCESS_DENIED`). XP's Sharing tab gives Everyone rights on a folder even when the share has been refused: a home folder went from 0700 to 0775, and sshd takes no keys from one its group may write to. It belongs with 0120 and 0184 and has not been renumbered yet | yes | no |
+| 0186 | advapi32: `SetSecurityInfo` keeps a list protected when it is set so (`PROTECTED_DACL_SECURITY_INFORMATION`, or as the object is now), and an unprotected list takes the parent's entries once, not again at every set. Before, the protection was lost and each set added the parent's entries again: a list of 202 became 206. | no | maybe |
 
 ## Order
 

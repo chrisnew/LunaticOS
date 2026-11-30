@@ -124,9 +124,9 @@ checkout): `$B stop w4w-acl`, `$B sync w4w-acl`, `$B start w4w-acl`.
 | 2. `posix_acl.py` and `wine_dacl.py` | **done** (`tests/posix_acl.py`, `tests/wine_dacl.py` pass here) |
 | 3. The test `file-acl` | **done**: run on today's Wine, 27 of 28 cases fail (list in the commit); C26 passes without testing what it should |
 | 4. The Recycle Bin, before | **done** (2026-11-30, bench, today's Wine): both runs exit 0; the baseline is below |
-| 5. Wine 0120: stored lists checked and marked | **partly done** (2026-11-30, bench): lists of any size are read, broken ones ignored, the mark is stored. C19 passes. C17 (count 205 to 206, not 202) and C20 (not protected) wait for task 7, which keeps a list protected. The Recycle Bin, `inherit-source` and `netshare` pass |
-| 6. Wine 0186: Linux permissions from lists | open. Decision 4 is taken; needs task 5 (partly done) and task 7 |
-| 7. Wine 0187: `SetSecurityInfo`'s protection | open |
+| 5. Wine 0120: stored lists checked and marked | **partly done** (2026-11-30, bench): lists of any size are read, broken ones ignored, the mark is stored. C19 passes; C17 and C20 pass since task 7.  The Recycle Bin, `inherit-source` and `netshare` pass |
+| 6. Wine 0187: Linux permissions from lists | open. Decision 4 is taken; needs task 5 (partly done) and task 7 (done). It is 0187 now: task 7 took 0186 |
+| 7. Wine 0186: `SetSecurityInfo`'s protection | **done** (2026-11-30, bench, Wine 0186): C15, C17 and C20 pass; C14 passes except its mode, and C16 its mode and default ACL, which task 6 changes. `inherit-source` and `netshare` pass (netshare with `WIN4WINE_EXTERNAL_SHELL` set). So `--task 7` cannot pass before task 6: its cases 1 to 13 are task 6's and earlier |
 | 8. Wine 0188: `TreeResetNamedSecurityInfoW` | open |
 | 9. Samba as `lunatic-net` | open. Decisions 5 and 7 are taken; document decision 7 with it |
 | 10. The demo on the bench | open |
@@ -349,10 +349,10 @@ Done when: `file_acl.py --task 5` passes (C17, C19, C20); task 4's first command
 
 Commit: `Wine 0120: stored access lists of any size are read, broken ones are ignored`.
 
-### Task 6: Wine 0186: Linux permissions follow XP's access lists
+### Task 6: Wine 0187: Linux permissions follow XP's access lists
 
-**Decision 4 is taken** (Administrators get no Linux rights from a list). A new patch after 0185: `wine/patch-edit.py new
-0186-server-external-unix-rights.patch --after 0185` (take the next free number if others came first). Everything in it
+**Decision 4 is taken** (Administrators get no Linux rights from a list). A new patch after 0186: `wine/patch-edit.py new
+0187-server-external-unix-rights.patch --after 0186` (task 7 took 0186; take the next free number if others came first). Everything in it
 acts only in the XP session; elsewhere the old code runs unchanged. Files: `server/fd.c` (POSIX ACL helpers beside the
 `xattr_*` helpers), `server/file.c`, `server/change.c`, `server/file.h`.
 
@@ -443,11 +443,11 @@ Done when, on the bench after a new build:
 - `tests/netshare.c`, `tests/inherit-source.c` and `tests/home-rights.c` pass
 - the home folder is still 0700
 
-Commit: `Wine 0186: Linux permissions follow XP's access lists`.
+Commit: `Wine 0187: Linux permissions follow XP's access lists`.
 
-### Task 7: Wine 0187: `SetSecurityInfo` keeps a list protected, and inherits without duplicates
+### Task 7: Wine 0186: `SetSecurityInfo` keeps a list protected, and inherits without duplicates
 
-A new patch after 0186, `0187-advapi32-dacl-protection.patch`, **without** the opt-in: it is documented Win32 behaviour. In
+A new patch after 0185, `0186-advapi32-dacl-protection.patch` (done 2026-11-30; task 6 became 0187), **without** the opt-in: it is documented Win32 behaviour. In
 `SetSecurityInfo` (`dlls/advapi32/security.c`), for `SE_FILE_OBJECT` with `DACL_SECURITY_INFORMATION` and a list:
 
 1. Protected: from `PROTECTED_DACL_SECURITY_INFORMATION`, else not if `UNPROTECTED_DACL_SECURITY_INFORMATION`, else as the
@@ -468,7 +468,7 @@ A new patch after 0186, `0187-advapi32-dacl-protection.patch`, **without** the o
 
 Done when: `file_acl.py --task 7` passes, and `tests/inherit-source.c` and `tests/netshare.c` still pass.
 
-Commit: `Wine 0187: SetSecurityInfo keeps a list protected, and inherits without duplicates`.
+Commit: `Wine 0186: SetSecurityInfo keeps a list protected, and inherits without duplicates`.
 
 ### Task 8: Wine 0188: `TreeResetNamedSecurityInfoW`
 
@@ -664,7 +664,7 @@ Commit: `tools/eeepc: private folders are on the EeePC`.
 
 ### After the event
 
-**Task 13: rule 2.** In the server (a new patch after 0188, or into 0186 if it is still the last server patch): a stored
+**Task 13: rule 2.** In the server (a new patch after 0188, or into 0187 if it is still the last server patch): a stored
 list is shown only if it still fits. Marked lists (0x80000000): the access ACL that 6.2 makes from the list equals the
 current one. Lists without the mark: the old `sd_to_mode` (keep it as `old_sd_to_mode`) gives the mode's `0777` bits. A list
 that does not fit is not shown, and the list made from the mode is. Without a stored list that fits: take the folder above
@@ -1065,7 +1065,7 @@ Each task names its own. Beside them:
 - [docs/architecture.md](../docs/architecture.md#sharing-folders-xp-explorerhelperslunaticsharec-sessionsmb_sharepy): a short
   section on access lists, with the names table (task 9).
 - [docs/patches.md](../docs/patches.md): 0120's row (task 5), and the rows of 0186 to 0188. 0184 stays: the tab still needs
-  Administrators in the lists of folders that are not private. 0187 and 0188 need no opt-in: add them to that list.
+  Administrators in the lists of folders that are not private. 0186 and 0188 need no opt-in: add them to that list.
 - [IDEAS.md](../IDEAS.md): point Private folders here (not done yet; commit only that line, with `tools/stage-edit.py`).
   `BUGS.md` (local, not in Git) has the private folder entry and both problems of
   [Do first](#do-first-two-problems-that-are-there-today): update them as they are fixed. Add W16 there once a client has
