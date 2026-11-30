@@ -1,7 +1,7 @@
 # Plan: access rights that hold (XP's access lists, Linux permissions and Samba)
 
 Status (2026-11-30): analysed and measured on the bench, reviewed against the code, and written as
-[tasks](#tasks) that can be carried out one by one. **Built, not yet on the EeePC**: the home folder cannot be shared or
+[tasks](#tasks) that can be carried out one by one. **Built and on the EeePC** (since 2026-11-30, task 1): the home folder cannot be shared or
 opened up (`smb_share.py`, Wine 0185), and visitors get no dot files ([picture](../docs/showcase.md#sharing-folders)). The rest
 is planned. Decisions 1, 2, 3 and 6 are [taken](#decisions). To go on: [Where things stand](#where-things-stand).
 
@@ -32,7 +32,7 @@ Do nothing more on that point until they answer, when:
   killing a process.
 - a test gives another result than the task expects, and the task does not say what to do then. Report the case, the
   expected and the actual result. Do not change the expected value to make it pass.
-- a task needs an open [decision](#decisions): decision 4 before task 6, decisions 5 and 7 before task 9.
+- a task needs an open [decision](#decisions). All of 1 to 7 are taken (2026-11-30); a new question on any of them is new.
 - a change would touch a file the task does not name, or a Wine file outside `server/` and `dlls/advapi32/`.
 
 ### Always
@@ -125,10 +125,10 @@ checkout): `$B stop w4w-acl`, `$B sync w4w-acl`, `$B start w4w-acl`.
 | 3. The test `file-acl` | **done**: run on today's Wine, 27 of 28 cases fail (list in the commit); C26 passes without testing what it should |
 | 4. The Recycle Bin, before | **done** (2026-11-30, bench, today's Wine): both runs exit 0; the baseline is below |
 | 5. Wine 0120: stored lists checked and marked | **partly done** (2026-11-30, bench): lists of any size are read, broken ones ignored, the mark is stored. C19 passes. C17 (count 205 to 206, not 202) and C20 (not protected) wait for task 7, which keeps a list protected. The Recycle Bin, `inherit-source` and `netshare` pass |
-| 6. Wine 0186: Linux permissions from lists | open. Ask about decision 4 first |
+| 6. Wine 0186: Linux permissions from lists | open. Decision 4 is taken; needs task 5 (partly done) and task 7 |
 | 7. Wine 0187: `SetSecurityInfo`'s protection | open |
 | 8. Wine 0188: `TreeResetNamedSecurityInfoW` | open |
-| 9. Samba as `lunatic-net` | open. Ask about decisions 5 and 7 first |
+| 9. Samba as `lunatic-net` | open. Decisions 5 and 7 are taken; document decision 7 with it |
 | 10. The demo on the bench | open |
 | 11. `tools/share-rights.py` | open |
 | 12. On the EeePC | open |
@@ -351,7 +351,7 @@ Commit: `Wine 0120: stored access lists of any size are read, broken ones are ig
 
 ### Task 6: Wine 0186: Linux permissions follow XP's access lists
 
-**Ask the user about decision 4 first.** A new patch after 0185: `wine/patch-edit.py new
+**Decision 4 is taken** (Administrators get no Linux rights from a list). A new patch after 0185: `wine/patch-edit.py new
 0186-server-external-unix-rights.patch --after 0185` (take the next free number if others came first). Everything in it
 acts only in the XP session; elsewhere the old code runs unchanged. Files: `server/fd.c` (POSIX ACL helpers beside the
 `xattr_*` helpers), `server/file.c`, `server/change.c`, `server/file.h`.
@@ -512,7 +512,7 @@ Commit: `Wine 0188: Make this folder private sets the rights on the folder and e
 
 ### Task 9: Samba as `lunatic-net`
 
-**Ask the user about decision 5 and decision 7 first.** `samba_setup.py` and `smb_share.py` go into **one commit**: the first
+**Decisions 5 and 7 are taken** (other local accounts may not pass through the home folder; sticks under `/media/cr` are refused as shares, and that is documented). `samba_setup.py` and `smb_share.py` go into **one commit**: the first
 alone would make every share in the home folder unreachable.
 
 **`session/samba_setup.py`**:
@@ -721,14 +721,14 @@ Read-only, 2026-11-30 (no change made; checkout at `5447fc5`, which is before 01
 
 ## Do first: two problems that are there today
 
-Both can be fixed on their own, without the rest of this plan. The first is fixed, but **not yet on the EeePC** (task 1).
+Both can be fixed on their own, without the rest of this plan. The first is fixed and **on the EeePC** since 2026-11-30 (task 1).
 
 1. **Sharing My Documents gives away `~/.ssh`** (fixed 2026-11-30; this is what happened before). My Documents is the home
    folder (`H:\`). Visitors act as the user, and no password is needed. On the bench, `smbclient -N` read a 0600 key in a
    0700 `.ssh` through a share of the folder above. `.gnupg`, browser profiles, keyrings and `.local` (with the prefix) are
    exposed the same way. "Allow network users to change my files" also lets visitors write there, for example to
    `.ssh/authorized_keys`.
-   **Until the fix is on the EeePC, do not share My Documents or drive H: there.** Now `smb_share.py` refuses the home folder
+   The fix is on the EeePC. `smb_share.py` refuses the home folder
    and the folders above it, by any name, and Samba hides dot files (`veto files = /.*/`). A share of the home folder made
    before is not removed: `shares.log` names it at each logon. Until it is removed, files that are not dot files stay exposed.
 
