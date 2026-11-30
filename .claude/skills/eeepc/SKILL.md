@@ -57,6 +57,10 @@ Per-process Wine channels: `"debug": "+timestamp,fixme-all,xp-explorer.exe:+file
 `~/.config/win4wine/session.json`. That needs a relogin, so remove it afterwards. `+server` traces the wineserver for every
 process. Summarise it with `tools/eeepc/servertrace.py` and `slice.py`.
 
+Shares made before task 9 of plans/acl-overhaul.md: visitors act as `lunatic-net` now, so a file that others cannot read is
+closed to them. `tools/share-rights.py SHARE` lists them; `--fix` gives the rights after asking once per share (never without
+an answer of y). Run it with the user: a 0600 file may be meant to stay closed.
+
 To run `wine` there with a session process's environment (from `/proc/PID/environ`), drop `WINESERVERSOCKET`,
 `WINELOADERNOEXEC` and `WINEPRELOADRESERVE`, or it exits 1 without a word.
 

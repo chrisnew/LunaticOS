@@ -130,7 +130,7 @@ checkout): `$B stop w4w-acl`, `$B sync w4w-acl`, `$B start w4w-acl`.
 | 8. Wine 0188: `TreeResetNamedSecurityInfoW` | **done** (2026-11-30, bench, Wine 0188): C24 and C25 pass. Not yet: the tab itself (Properties, Sharing, Make this folder private on the bench, then `stat`), which needs the bench driven by hand (task 10) |
 | 9. Samba as `lunatic-net` | **done** (2026-11-30, bench): `tests/smb_share.py` (24 cases, in the bench, as this plan asks) and `tests/samba_setup.py` (12) pass. On the bench, `id lunatic-net` shows its own group only, and `testparm` says `force user = lunatic-net`. Not yet on the EeePC (task 12) |
 | 10. The demo on the bench | open |
-| 11. `tools/share-rights.py` | open |
+| 11. `tools/share-rights.py` | **done** (2026-11-30, bench): `tests/share_rights.py` (8 cases) passes; the tool asks once per share and changes nothing without a y. Its use on the EeePC is task 12 |
 | 12. On the EeePC | open |
 | 13–16. After the event | open |
 
