@@ -124,7 +124,7 @@ checkout): `$B stop w4w-acl`, `$B sync w4w-acl`, `$B start w4w-acl`.
 | 2. `posix_acl.py` and `wine_dacl.py` | **done** (`tests/posix_acl.py`, `tests/wine_dacl.py` pass here) |
 | 3. The test `file-acl` | **done**: run on today's Wine, 27 of 28 cases fail (list in the commit); C26 passes without testing what it should |
 | 4. The Recycle Bin, before | **done** (2026-11-30, bench, today's Wine): both runs exit 0; the baseline is below |
-| 5. Wine 0120: stored lists checked and marked | open |
+| 5. Wine 0120: stored lists checked and marked | **partly done** (2026-11-30, bench): lists of any size are read, broken ones ignored, the mark is stored. C19 passes. C17 (count 205 to 206, not 202) and C20 (not protected) wait for task 7, which keeps a list protected. The Recycle Bin, `inherit-source` and `netshare` pass |
 | 6. Wine 0186: Linux permissions from lists | open. Ask about decision 4 first |
 | 7. Wine 0187: `SetSecurityInfo`'s protection | open |
 | 8. Wine 0188: `TreeResetNamedSecurityInfoW` | open |

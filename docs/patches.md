@@ -241,7 +241,7 @@ Upstream's patch for the Windows 7 shell, widened here to the XP session.
 
 | No. | Contents | Opt-in | Upstream |
 |---|---|---|---|
-| 0120 | server: keep DACLs set on files and folders in the extended attribute `user.wine.dacl` and return them when the security is read (owner and group still come from the Unix owner). XP's shell32 compares the DACL of `RECYCLER\<SID>` with the one it set, and says "The Recycle Bin on C:\ is corrupted" if they differ; deleted files then did not show in the bin. Windows 7's does the same with `$Recycle.Bin` | yes (XP and Windows 7 sessions) | no |
+| 0120 | server: keep DACLs set on files and folders in the extended attribute `user.wine.dacl` and return them when the security is read (owner and group still come from the Unix owner). XP's shell32 compares the DACL of `RECYCLER\<SID>` with the one it set, and says "The Recycle Bin on C:\ is corrupted" if they differ; deleted files then did not show in the bin. Windows 7's does the same with `$Recycle.Bin` Lists of any size are read (64 KB buffer), broken ones are ignored, and new lists carry the mark 0x80000000 of plans/acl-overhaul.md (task 13 reads it). | yes (XP and Windows 7 sessions) | no |
 
 ### The Windows 7 shell session (0121–0128; upstream's, dormant here)
 
