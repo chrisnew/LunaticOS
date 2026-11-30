@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 186 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 187 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -330,6 +330,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0184 | server: the access list made from a Unix mode for a directory of the user's own also gives Administrators the owner's rights, as XP's folders do. XP's Sharing tab takes a folder that only the owner and SYSTEM may use for a private one, so a folder that had been shared and unshared could not be shared again. It belongs with 0120 and has not been renumbered yet | yes | no |
 | 0185 | server: an access list that would give the group or others more rights on the user's own home folder is refused (`STATUS_ACCESS_DENIED`). XP's Sharing tab gives Everyone rights on a folder even when the share has been refused: a home folder went from 0700 to 0775, and sshd takes no keys from one its group may write to. It belongs with 0120 and 0184 and has not been renumbered yet | yes | no |
 | 0186 | advapi32: `SetSecurityInfo` keeps a list protected when it is set so (`PROTECTED_DACL_SECURITY_INFORMATION`, or as the object is now), and an unprotected list takes the parent's entries once, not again at every set. Before, the protection was lost and each set added the parent's entries again: a list of 202 became 206. | no | maybe |
+| 0187 | server: in the XP session, the Linux permissions follow a list's POSIX ACLs (access, and default on folders), and a list follows them. Before, a list became the mode and was shown from it, so `Make this folder private` read back as 0775 and a list's named users had no Linux form. Only the XP shell session: other programs run the old code. | yes | no |
 
 ## Order
 
