@@ -1,0 +1,613 @@
+# Plan: a faster start and less memory
+
+Status (2026-12-01): **being carried out; task 0 is done, nothing is in the code yet.** Tasks 0 to 5 come first, in this order; 6 to
+10 can each be left out. The evidence is [below the tasks](#evidence).
+
+Goal: the XP desktop comes up sooner after the password, the machine boots faster, and the session takes less memory, on the
+EeePC with its hard disk.
+
+| What | Measured on a copy (not a real login) | Task |
+|---|---|---|
+| Less work before the shell starts | until the taskbar: cold 32.1 → 19.4 s, warm 20.9 → 9.4 s | 2, 3 |
+| No orphan `dllhost.exe` | 11 to 16 MB less | 4 |
+| Wine without debug symbols (release) | about 3 s faster cold; 1.4 GB → 418 MB on disk | 6 |
+| Booting | not tried: the logon screen waits for NetworkManager (34.2 s after the kernel starts) | 7 |
+| No `keyboard-watch.exe` | not tried: it and its `start.exe` take 10 MB | 8 |
+| No huge pages | 9 to 11 MB less after 15 and 25 minutes; not known for a session of hours, or for games | 9 |
+| The disk's read-ahead | not tried; the new order is still 10 s slower cold than warm | 10 |
+
+The last two real logins before the changes took 29.7 and 26.4 s until the taskbar (warm).
+
+## Decisions
+
+By the user, 2026-12-01:
+
+- **Wine keeps its debug symbols while we develop**: `wine/container-build.sh` and its `--deploy`, so the EeePC too for now.
+- **`scripts/setup.sh` and the install instructions build a release**: well optimised, no debug symbols.
+
+## For whoever carries this out
+
+Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `eeepc` and (task 4) `wine-patch` first. Commands run from the
+repository's root on the development machine unless they say otherwise; the host is the one in `CLAUDE.local.md`.
+
+- **The user's own uncommitted work stays out of every commit:** `IDEAS.md`, `plans/xdg-folders.md`, `.claude/agents/`,
+  `.claude/skills/bench/SKILL.md` and `.claude/skills/screenshots/SKILL.md`. Never `git add -A`, `git add .` or
+  `git commit -a`. Add files by name, and look at `git diff --cached --stat` before each commit.
+- **Steps marked USER** are theirs: logging on and off, rebooting, and everything with `sudo` (it asks for their password:
+  never ask for it). Say what to do, and wait for their answer. Put together what can be done in one go.
+- **Ask before each change on the EeePC**: the checkout, Wine, the prefix, `/etc`. Each one gets its entry in
+  `tools/eeepc/LOG.md` the same day (its head says how).
+- **Measure as the tables do.** The screen saver must be off, so the user stays logged on and unlocked, or logged off. A run
+  with `WARNING` does not count: run it again. Compare old and new in turn. Write down every run, also the bad ones, and never
+  a number that was not measured.
+- **Stop and ask** when a check fails twice, when a result contradicts this plan, when something would need a decision that is
+  not here, or when it would touch the live prefix other than by the commands given here. Do not work around it.
+- One commit per task, pushed to `origin` (`master`), with the subject given. The body says the cause, the change and the
+  numbers. End it with the attribution line your session gives you.
+- After each task, put its result (done, numbers, commit) under its heading here, in that task's commit.
+
+### What is ready
+
+- `.local/perf-2026-12-01/` on the development machine (not in Git): `1-samefile.patch` and `2-start-order.patch`, checked
+  with `git apply --check` against aa29927, `combase-fixed.dll` (an i386 test build, only to compare with, never to be
+  shipped), the scripts of the rounds, and `research-notes.md` (an earlier version of this plan).
+- The container `w4w-perf`: a bench with the prototype in it. Task 2's `sync` copies the checkout over it.
+- On the EeePC, `~/w4w-perf` (about 7 GB): an unstripped copy, and in `b` a stripped one with the `combase` fix. **Only for
+  measuring, and deleted in task 11.** If they are gone, `login-time.py copy DIR` makes new ones (tried on the bench).
+
+## Tasks
+
+### Task 0: commit the plan and the measuring tool
+
+**Done** 2026-12-01: the five files below, in the commit with this line.
+
+```sh
+git status --short
+git add plans/performance.md tools/eeepc/login-time.py tools/eeepc/README.md tools/eeepc/LOG.md .claude/skills/eeepc/SKILL.md
+git diff --cached --stat        # exactly these five files
+git commit                      # "plans: a faster start and less memory"
+git push origin master
+```
+
+**Stop and ask** if a sixth file is in it, or if `LOG.md` or the `eeepc` skill has changes other than the ones about
+`login-time.py` and `~/w4w-perf`.
+
+### Task 1: real logins before the change
+
+Without it there is nothing to compare with. **Nothing is deployed before it is done.**
+
+1. **USER**, with the stick and other USB devices out: reboot, log on as soon as the logon screen is there, wait 2 minutes
+   on the desktop without starting anything, and say so. Then read the numbers (2.). The same once more. Then log off and
+   on (a warm login), wait, say so; that once more too. Four logins in all: cold, cold, warm, warm.
+2. After each login, before the next one (only two sessions' logs are kept):
+
+   ```sh
+   ssh HOST 'cd ~/.local/state/win4wine; stat -c "%.3W" welcome.log xp-shell.log idle-watch.log | tr "\n" " " |
+       awk "{printf \"shell started +%.1f s, taskbar +%.1f s\n\", \$2-\$1, \$3-\$1}"'
+   ssh HOST 'systemd-analyze; systemctl show lightdm -p ActiveEnterTimestampMonotonic'    # after the two reboots
+   ```
+
+   Replace `HOST`. The times come from when the log files were made. `idle-watch.log` comes with the taskbar, in the old and
+   in the new order. They start with the supervisor's Welcome screen, so they leave out the time from the password to it.
+3. After the last login, 10 minutes after its taskbar, with the desktop left alone and unlocked:
+
+   ```sh
+   scp tools/eeepc/login-time.py HOST:/tmp/w4w-login-time.py
+   ssh HOST 'python3 /tmp/w4w-login-time.py processes; free -m; grep AnonHugePages /proc/meminfo'
+   ```
+
+**Expected:** about 26 to 30 s until the taskbar warm, and more cold. **Done when** all numbers are in the table:
+
+| Real logins | shell started | taskbar | memory |
+|---|---|---|---|
+| before: cold, cold, warm, warm | | | |
+| after task 5 (session): cold, cold, warm, warm | | | |
+| after task 5 (Wine): warm, warm | | | |
+
+### Task 2: `stage.py` does not read unchanged files again
+
+It reads 134 MB at each login. The patch remembers the pairs of files that were equal (size, mtime, ctime and inode), and
+reads a pair only when one of the four changes.
+
+1. ```sh
+   git apply --check .local/perf-2026-12-01/1-samefile.patch && git apply .local/perf-2026-12-01/1-samefile.patch
+   python3 -B tests/samefile.py          # every line PASS
+   tools/bench/bench.sh stop w4w-perf; tools/bench/bench.sh sync w4w-perf
+   ```
+
+   **Stop and ask** if the patch does not apply. Do not retype it.
+2. A damaged file must be put back, also when its size and mtime are the same. The first `stage.py` run makes the store:
+
+   ```sh
+   tools/bench/bench.sh sh w4w-perf <<'EOF'
+   T=$P/drive_c/windows/syswow64/shlwapi.dll; N=$P/drive_c/xp/native/shlwapi.dll
+   python3 prefix/stage.py $P --wine $W; cmp $N $T && echo "1 same"
+   touch -r $T /tmp/ref; printf X | dd of=$T bs=1 seek=5000 conv=notrunc 2>/dev/null; touch -r /tmp/ref $T
+   cmp -s $N $T || echo "2 damaged"
+   python3 prefix/stage.py $P --wine $W; cmp $N $T && echo "3 repaired"
+   EOF
+   ```
+
+   **Expected:** `1 same`, `2 damaged`, `3 repaired`. Without line 2 the check proves nothing.
+3. Docs: a row for `tests/samefile.py` in the table of `docs/development.md`; one sentence on `.staged.json` where
+   `docs/architecture.md` describes `stage.py`.
+
+**Commit:** `prefix: stage.py no longer reads 134 MB at each login` (the patch's files, the two docs, this plan).
+
+### Task 3: the shell starts first, the rest after it
+
+```sh
+git apply --check .local/perf-2026-12-01/2-start-order.patch && git apply .local/perf-2026-12-01/2-start-order.patch
+python3 -m py_compile session/supervisor.py
+tools/bench/bench.sh sync w4w-perf && tools/bench/bench.sh start w4w-perf
+```
+
+Read the whole diff first. What it does:
+
+- No Wine starts before the shell. `startmenu.exe recent` runs in the shell's Wine, 30 s after the taskbar.
+- `keyboard.py apply` runs beside `stage.py`. Both end before the shell starts.
+- The first pass of `linux_apps.py` is dropped. `--watch`, which makes the same pass, starts 5 s after the taskbar.
+- Network drives start 10 s after the taskbar, Samba 12 s, My Network Places 15 s. **At once, as before:** the screen saver
+  and lock screen, the permission prompt's agent and the USB sticks. Do not delay those: the lock must be ready when the
+  desktop is.
+- If the shell stops, the delayed tasks are planned again with the next one, so that nothing starts Wine before it.
+- `wait_wm()` replaces the 0.5 s wait for the WM. It waits for `_NET_SUPPORTING_WM_CHECK`, at most 3 s, then goes on.
+
+Checks on the bench (all were seen there with the prototype):
+
+1. Wait 45 s after the start. Then, for `linux-apps`, `netdrives`, `shares`, `network-places` and `startmenu`, the log
+   begins 5, 10, 12, 15 and 30 s after `idle-watch.log`:
+   `tools/bench/bench.sh sh w4w-perf <<< 'cd ~/.local/state/win4wine; stat -c "%.1W %n" *.log | sort'`
+2. A crash: `stop`, `start`, and 8 s after that `pkill -x xp-explorer.exe` through `bench.sh sh`. `status.json` says
+   `"attempt": 2`, and 40 s later each of the five logs has exactly one `--- start` line
+   (`grep -c -- '--- start' linux-apps.log`, and so on).
+3. Log off from the Start menu: `status.json` says `stopped`, and no `wineserver`, `supervisor.py`, `linux_apps.py`,
+   `network_places.py` or `netdrive_watch.py` is left.
+4. Start, Run opens Notepad; the Linux programs are in All Programs. Take a look with `bench.sh shot`.
+5. The tests in the bench, each ending in `PASS` or `OK`: `python3 tests/linux_apps.py`, `python3 tests/screen_guard.py`.
+
+Docs: the startup order in `docs/architecture.md` ("The session"), and what it says about the Linux programs' first sync.
+
+**Commit:** `supervisor: the desktop comes up before the pins and the helpers`. The body has the table's numbers and says that
+they are from a copy. (The screenshots rule does not apply: the look does not change.)
+
+### Task 4: Wine 0192, no orphan `dllhost.exe`
+
+Skill `wine-patch`. In `create_surrogate_server` (`dlls/combase/rpc.c`), `open_appidkey_from_clsid` fails for a class without
+an AppID. Only 64-bit and WoW64 processes return that error. Patch 0023 makes `IsWow64Process` say FALSE in XP's Explorer, so
+there the function goes on, reads an uninitialised `key`, and starts `dllhost.exe`. Then it returns the old error.
+
+1. The control, with today's Wine: `bench.sh start w4w-perf`, 20 s later
+   `tools/bench/bench.sh sh w4w-perf <<< 'pgrep -af dllhost'` **must show** `dllhost.exe /PROCESSID:{DD522ACC-...}`. If it does
+   not, stop and ask: the check after the fix would prove nothing.
+2. A probe, `tests/surrogate.c` (32-bit and 64-bit, see `tests/build.sh`), for a class that **does** have a surrogate. With
+   its own GUID as AppID, it sets the `AppID` value of `HKCR\CLSID\{00021401-0000-0000-C000-000000000046}` (the shell link)
+   and an empty `DllSurrogate` in `HKCR\AppID\{its GUID}`. It calls `CoCreateInstance` with `CLSCTX_LOCAL_SERVER` and
+   `IID_IUnknown`, prints the HRESULT and whether a new `dllhost.exe` ran (Toolhelp), and always puts the registry back as it
+   was. Its head says that it is for the bench only. What it prints is not known beforehand. **Run it with today's Wine, keep
+   the output, and the fixed Wine must print the same.** If no `dllhost.exe` starts with today's Wine either, it does not
+   test the surrogate: stop and ask.
+3. ```sh
+   python3 wine/patch-edit.py sync && python3 wine/patch-edit.py mark
+   ```
+
+   In `.local/wine-upstream/dlls/combase/rpc.c`, change
+
+   ```c
+           hr = open_appidkey_from_clsid(rclsid, opposite | KEY_READ, &key);
+           if (FAILED(hr)) return hr;
+           is_opposite = TRUE;
+       }
+   ```
+
+   to
+
+   ```c
+           hr = open_appidkey_from_clsid(rclsid, opposite | KEY_READ, &key);
+           is_opposite = TRUE;
+       }
+       if (FAILED(hr)) return hr;
+   ```
+
+   ```sh
+   python3 wine/patch-edit.py make dlls/combase/all
+   python3 wine/patch-edit.py diff                 # only these lines
+   python3 wine/patch-edit.py new 0192-combase-surrogate-needs-appid.patch --after 0191
+   ```
+
+   Fill in the header (Purpose, Wine before, Change, Evidence, Scope: all of Wine, no opt-in), then
+   `python3 wine/patch-edit.py sync`.
+4. `tools/bench/bench.sh stop w4w-perf; wine/container-build.sh && tools/bench/bench.sh prefix w4w-perf && tools/bench/bench.sh start w4w-perf`
+   (the build without `--deploy`). 20 s later `pgrep -af dllhost` finds nothing in the bench. The probe prints what it
+   printed before.
+5. Display Properties (right click on the desktop, Properties): the Themes, Desktop and Appearance tabs open with their
+   content, and changing the wallpaper works. Compare with screenshots. They use `themeui.dll`, the DLL of this class.
+6. `docs/patches.md`: the count (192), the list of patches that work without the opt-in, and a row for 0192. The row of
+   `tests/surrogate.c` goes into `docs/development.md`.
+
+**Commit:** `Wine 0192: no dllhost.exe is left behind when Explorer starts`.
+
+### Task 5: deploy and measure
+
+Two logins' worth of changes, measured apart. Ask before each.
+
+1. **The session (tasks 2 and 3).** **USER** logs off. Then, with `HOST` replaced:
+
+   ```sh
+   ssh HOST 'cd ~/win4wine && git status --short && git log --oneline -1'      # note the commit for the undo
+   ssh HOST 'cd ~/win4wine && git fetch fork && git checkout -B master fork/master'
+   ```
+
+   **Stop and ask** before the second command if `git status --short` shows a changed file. No build is needed for tasks 2 and
+   3. **USER** logs on once (that login compares every file once and makes `.staged.json`, so it does not count), then
+   does the four logins of task 1: cold, cold, warm, warm. Read the numbers after each. After the last one, read the
+   memory as in task 1.3.
+2. Check in the session, with the **USER** at the machine: the Start menu's most used programs, a Linux program from All
+   Programs, the keyboard layout (German), Win+L and unlocking **within 5 s of the taskbar** (the lock screen may not be
+   waiting yet, but it must lock), a USB stick, and My Network Places after 20 s.
+3. **Wine (task 4).** **USER** logs off. Then `wine/container-build.sh --deploy HOST`, and the prefix additions, as
+   `scripts/setup.sh` runs them (about 8 minutes):
+
+   ```sh
+   ssh HOST bash -s <<'EOF'
+   set -e
+   cd ~/win4wine; P=$PWD/.local/prefix; W=$PWD/.local/wine-install/bin/wine; S=${W}server
+   WINEPREFIX=$P $S -k < /dev/null || true
+   xvfb-run -a -s '-screen 0 1280x800x24' bash -c '
+       python3 prefix/extras.py "$1" --wine "$2" && python3 session/linux_apps.py "$1" --wine "$2" &&
+       python3 xp-explorer/scripts/pins.py "$1" --wine "$2"' _ "$P" "$W" < /dev/null > .local/prefix.log 2>&1
+   WINEPREFIX=$P $S -k < /dev/null || true
+   WINEPREFIX=$P $S -w < /dev/null || true
+   python3 prefix/extras.py "$P" --check "$W" < /dev/null && echo additions OK
+   EOF
+   ```
+
+   These are the commands of `setup.sh` ("XP Explorer's additions"), but as a script over ssh they have not been run: compare
+   them with `setup.sh` first. **Stop and ask** if it does not end in `additions OK` (the log: `.local/prefix.log` there). **USER** logs on (the first login does not count), then twice warm; read
+   the numbers, and the memory as in task 1.3. `ssh HOST 'pgrep -af dllhost'` finds nothing.
+
+**Expected:** the real logins gain about what the copies did (some 12 s); it can differ, as the real login has more in it.
+**Stop and ask** if a login is slower than before, the lock screen does not come up, or anything in step 2 is missing.
+
+**Undo:** log off; `git checkout -B master COMMIT` with the noted commit; for Wine, `.local/wine-install-old` back in place of
+`.local/wine-install`, and the prefix additions again. `.staged.json` can be deleted at any time.
+
+**Done when** the table in task 1 is filled, the numbers are in `tools/eeepc/README.md`, and `LOG.md` has an entry for each
+deployment with its table row ("Current state", Wine: up to 0192).
+**Commit:** `tools/eeepc: the faster start is on the EeePC, with its numbers`. Show the user the table before going on.
+
+### Task 6: a release build of Wine
+
+`wine/build.sh` stays a development build, unless `WIN4WINE_RELEASE=1` is set. `scripts/setup.sh` sets it.
+
+- **`wine/build.sh`**: with `WIN4WINE_RELEASE=1`, the build directory defaults to `.local/wine-build-release`, because `make` does
+  not rebuild when only the flags change. Configure gets `CFLAGS=-O2 CROSSCFLAGS=-O2` (no `-g`), and it installs with
+  `make install INSTALL_PROGRAM_FLAGS=-s`. Never run `strip` on the DLLs by hand: Wine's way keeps their
+  "Wine builtin DLL" signature. `win4wine-controls.dll` is copied afterwards, as now. At the end it writes `release` or
+  `debug` to `win4wine-build` in the install.
+- **No `-march`, `-O3` or LTO.** They are not measured, and a build for another CPU may not run on the Atom.
+- **`scripts/setup.sh`** runs `wine/build.sh` with `WIN4WINE_RELEASE=1`. **An existing install with the right patches is
+  kept, whatever its type**, and a line says which type it is (no `win4wine-build` file: debug). It also says that
+  deleting `.local/wine-install` and running `setup.sh` again makes a release. A rebuild without asking would take hours on
+  the EeePC, whose Wine is a development build.
+- **`wine/container-build.sh --release`**: passes `WIN4WINE_RELEASE=1` into the container, and the install goes to
+  `.local/wine-install-release`, so the bench's development Wine stays. With `--deploy` it deploys that one. **The swap must
+  check the type too**: today it takes a waiting `wine-install.incoming` with the same patches, which could be the debug
+  build. Compare `win4wine-build` of both sides as well as the patches, where a missing file counts as `debug`.
+- Docs: `INSTALL.md` (what `setup.sh` builds), `docs/development.md` (both kinds), the skill `wine-patch` (development builds).
+
+Checks:
+
+1. `wine/container-build.sh --release` builds from configure (long: run it in the background). `.local/wine-install` is
+   unchanged, `.local/wine-install-release/win4wine-build` says `release`, and its size is about 420 MB
+   (`du -sh`; 1.4 GB means it is not stripped).
+2. In both architectures, `ntdll.dll`, `kernelbase.dll` and `shell32.dll` have the signature:
+   `dd if=FILE bs=1 skip=64 count=16 2>/dev/null` prints `Wine builtin DLL`. In the build image,
+   `x86_64-w64-mingw32-objdump -h FILE | grep -c debug` prints 0 (and more than 0 for the development build: the control).
+3. A bench on the release: `bench.sh up` mounts `.local/wine-install`, so this needs a way to choose the install (for
+   example `W4W_BENCH_WINE`). In a **new** container, the session starts and Notepad, a folder window and a Linux
+   program open. Remove that container afterwards.
+4. `wine/container-build.sh` (development) still says up to date and rebuilds nothing.
+5. `bash -n` on the changed scripts. Try the `setup.sh` decision and the `--deploy` check as small cases (no install,
+   debug, release, no `win4wine-build` file, other patches, a debug `incoming`) **without** running the real setup or
+   deploying. A full `setup.sh` run is not tested: say so.
+
+**Commit:** `wine: setup.sh builds a release without debug symbols`. **Do not deploy it**: the user wants the symbols while we
+develop. Ask when to put the release on the EeePC, before the event.
+
+### Task 7: a faster boot (needs root)
+
+Baseline: LightDM was ready (`ActiveEnterTimestampMonotonic`) 35.0 s after the kernel started (the boot of 2026-11-30), plus
+task 1's reboots. **Nothing of this has been tried.** The
+script is run by the **USER**, who reads it first. Write it as `tools/eeepc/boot-tune.sh` with `status`, `apply` and `undo`
+(bash, `set -euo pipefail`, `PATH` with the sbin directories; `apply` and `undo` refuse to run without root, and each can be
+run twice without harm):
+
+1. **The logon screen does not wait for the network.** A drop-in cannot remove an `After=`, so it copies
+   `/usr/lib/systemd/system/systemd-user-sessions.service` to `/etc/systemd/system/`, without the word `network.target` in its
+   `After=` line. It stops if that word is not there. Undo: delete the copy.
+2. **`systemctl mask systemd-binfmt.service`** (it only lets `.pyc` files be run directly). `apply` refuses if `/etc/binfmt.d`
+   has any file, or `/usr/lib/binfmt.d` has one other than `python3.13.conf`: something else would need it. Undo: `unmask`.
+3. **GRUB waits 1 s** instead of 5: only the line `GRUB_TIMEOUT=5` in `/etc/default/grub`, then `update-grub`. Undo: 5, and
+   `update-grub`. The menu must still be there, as it leads to the older kernel.
+
+After `apply`, before rebooting: `systemctl daemon-reload`, then `systemd-analyze verify systemd-user-sessions.service` must
+print nothing about that unit, and `status` must show the three changes. **USER** reboots twice. Read `systemd-analyze` and
+LightDM's `ActiveEnterTimestampMonotonic` each time, and check that Wi-Fi and the wired network come up, that ssh works, and
+that the logon works. GRUB's time is not in these numbers: the user can take it with a watch.
+
+- **Leave `udisks2` enabled.** D-Bus could start it, but Wine's mountmgr looks for it once, when it starts. XP's drives
+  might then be missing.
+- **The initramfs (`MODULES=most`, 56 MB) stays as it is**, unless the user asks for it. `MODULES=dep` could keep the machine from
+  booting, for example with another disk (an SSD is planned).
+
+**Stop and ask** if anything above is missing after the reboot: the user runs `undo`. **Commit:** `tools/eeepc: the logon screen
+no longer waits for the network`, with the `LOG.md` entry and its table rows.
+
+### Task 8: `keyboard-watch.exe` becomes part of the proxy
+
+It waits for changes of one registry key, and with its `start.exe` takes about 10 MB. Not tried, so measure it.
+
+- Move `layouts()`, `toggle()`, `apply()` and the loop from `session/keyboard-watch.c` into `bridge-wm/proxy.c`, as a thread. It
+  starts only when the proxy gets a second argument, the Unix path of `session/keyboard.py` (tests that start the proxy
+  with one argument keep working). Names that clash get a prefix. **A failure in the thread ends only the thread**: the
+  supervisor restarts the shell when the proxy ends.
+- `supervisor.py`: the proxy's command gets that path, and `keyboard_watch()` and its call go. `bridge-wm/build.sh`: link
+  the proxy with `-ladvapi32`, and drop `keyboard-watch.exe` and its source. Find the other mentions with
+  `grep -rn "keyboard-watch" --include='*.py' --include='*.sh' --include='*.md' --include='*.c' .`
+- On the bench: `setxkbmap -query` with `DISPLAY` set, then set `1` in `HKCU\Keyboard Layout\Preload` to another layout (for
+  example `00000407`, German, if it is `us`) with `session/wine.py reg add ... /f`. Within 5 s `setxkbmap -query` says `de`.
+  Set it back the same way, and it follows. **Run the same steps before the change** as the control. No
+  `keyboard-watch.exe` is left in `ps`. A Linux window still gets its frame and can be dragged.
+- On the EeePC it needs `bridge-wm/build.sh` there and a new login (ask). Measure the memory as in task 1.3: the sum of
+  `proxy.exe`, `keyboard-watch.exe` and their two `start.exe`, before and after.
+
+**Commit:** `proxy: it watches the keyboard layouts itself`. If it saves less than 5 MB, do not commit it: write the
+numbers here instead.
+
+### Task 9: a switch for huge pages
+
+Off, they saved 9 to 11 MB in the two tests (idle, 15 and 25 minutes). Games might lose speed without them, so this is **a
+setting that changes nothing by default**, and the user decides after trying it.
+
+- `session/supervisor.py`, at the end of the file, where it reads the config: with `"huge_pages": false` in `session.json`, call
+  `prctl(PR_SET_THP_DISABLE = 41, 1, 0, 0, 0)` through `ctypes` before the `Session` is made. Everything the session starts
+  inherits it. If it fails, print a line and go on. Xorg is not covered, as LightDM starts it.
+- A row for `huge_pages` in `INSTALL.md`'s table of settings (`true` by default).
+- On the bench: without the setting, `grep THP_enabled /proc/PID/status` for `proxy.exe` says 1, and with it 0.
+- **USER**, two working sessions of at least 2 hours each, used in much the same way: one without the setting, one with it. At
+  the end of each, the memory as in task 1.3 (compare the anonymous memory and `AnonHugePages`), and how a game feels.
+
+**Commit:** `supervisor: huge_pages can be switched off`, before the two sessions. Put their numbers here afterwards. The default
+stays on unless the user decides otherwise.
+
+### Task 10: the disk's read-ahead (an experiment, needs root)
+
+It is 8192 kB, which no file in `/etc` or udev sets. It may help (large files read in one go) or hurt (a page fault reads up to
+8 MB around it). **Not tried.**
+
+Write `tools/eeepc/readahead-test.sh USER DIR` (the **USER** reads it, then runs it as root while logged off, about 15 minutes).
+It notes the value in `/sys/block/sda/queue/read_ahead_kb` and puts it back with a `trap` on exit. Then, three rounds with
+8192, 1024 and 256 in turn: set the value, `sync`, `echo 3 > /proc/sys/vm/drop_caches`, then as that user (`runuser -u`, with
+`HOME`, `USER`, `LOGNAME` and `XDG_RUNTIME_DIR` set) `login-time.py run DIR --root ~/win4wine --settle 5 --cold`. `DIR` is
+`~/w4w-perf/b`. `/run/user/1000` goes when the user's last session ends, so keep one ssh session open, and have the script
+stop if the directory is not there.
+
+**Keep another value only if** its median is at least 1 s better than 8192's **and** its slowest run is faster than 8192's
+fastest. Then ask the user. It would be a udev rule (`/etc/udev/rules.d/60-lunaticos-readahead.rules`), checked after a
+reboot. Otherwise write the numbers here and change nothing. **Commit:** `tools/eeepc: the read-ahead, measured`.
+
+### Task 11: clean up
+
+Ask first, and look at what will be deleted. On the EeePC, check that nothing uses them (`pgrep -af w4w-perf`), then delete
+`~/w4w-perf` and what the research left in `/tmp`: `w4w-io.py`, `w4w-pymem.py`, `w4w-zygote.py`, `w4w-helpers-test.py`,
+`w4w-pyhelpers.py`, `w4w-all.txt`, `w4w-hl` and `w4w-login-time.py`. Here: `tools/bench/bench.sh rm w4w-perf`, **only that
+container**. Keep `.local/perf-2026-12-01/` until the user agrees. Complete the `LOG.md` entry about `~/w4w-perf`.
+
+## Later
+
+Ideas without a measurement or a design. Not for this round:
+
+- **Reading the needed files ahead** while the logon screen waits (as XP's prefetcher did), if task 10 leaves cold logins slow.
+  The new order is 10 s slower cold than warm, which is the most it could save.
+- **The Python helpers that use `gi`** (`tray.py`, the agent, `logind-watch.py`): a bare import of it is 13 MB. They could
+  share it if they were forked from one process, but they have pipes to the supervisor (see "Tried").
+- **`verclsid.exe`** is missing, so XP's shell tries it some 15 times at each start (10 to 20 ms each).
+- **zswap** still uses lzo instead of zstd (`LOG.md`, "Open").
+
+## Evidence
+
+The research was done on 2026-12-01, from 00:21 to 02:45. The numbers are from the EeePC unless they say otherwise.
+
+### How it was measured
+
+On the EeePC on 2026-12-01 (repo 02efa4c there), with [tools/eeepc/login-time.py](../tools/eeepc/login-time.py). It runs the
+checkout's own supervisor on an Xvfb with its own D-Bus and a **copy** of the prefix and Wine, next to the live session. Left
+out: what starts once the taskbar is up (lock screen, permission prompt, My Network Places, sticks, Samba). The copies are in
+`~/w4w-perf` (about 7 GB, deleted in task 11).
+
+- It matches the real login: shell started after 22.0 s and taskbar after 32.0 s, against 21.4 and 29.4 s in the live
+  session's logs (23:56 on 2026-11-30).
+- **Repeats get faster as the page cache fills** (32, 28, 24 s for the same code), so compare old and new in turn, never in
+  two blocks.
+- **The screen saver spoils the times.** "3D Flying Objects" took 63% of a logical CPU on the locked screen from about 00:24.
+  Runs from before it was noticed, and runs marked WARNING, are not exact.
+- `--cold` drops only the copy's files from the page cache. Python and the system libraries stay cached, so the first login
+  after booting is slower than that. Seven boots' journals give about 50 s from the user's systemd to the accessibility bus
+  (the first GTK program, near the end of the login), against about 40 s for a warm login.
+
+### Findings: the start of the session
+
+Where a warm login goes (live session, from the log files' creation times):
+
+| Step, in this order | Time |
+|---|---|
+| supervisor's own start, fixed 0.5 s wait for the WM | about 2 s |
+| `prefix/stage.py` | 6.1 s |
+| `session/keyboard.py apply` | 1.4 s |
+| `session/linux_apps.py` (the first of two syncs) | 1.8 s |
+| `startmenu.exe recent`, then `wineserver -k` | **11.5 s** |
+| Wine again, Explorer, until the taskbar | 8 s |
+
+1. **Wine starts twice.** `startmenu.exe recent` starts it only to refresh the Start menu's most used programs, and then it is
+   stopped, so that the shell starts Wine's desktop process. 9 to 10 s warm, 17 to 20 s cold.
+2. **`stage.py` reads 134 MB at every login** to find that nothing changed: it compares some 80 files with their sources, byte
+   by byte, in `prefix/stage.py`, `prefix/extras.py` and `xp-explorer/scripts/prefix.py`. With the files cached it takes 0.9 to
+   1.2 s. At a login, 6 to 7 s.
+3. **The steps wait for each other** although they need not: the keyboard step has nothing to do with the staging, and the
+   Linux programs' sync runs again anyway once `--watch` starts.
+4. **Everything starts when the taskbar appears:** about 15 s of CPU time on two cores (lock screen 3 to 5 s, My Network
+   Places 2.3, redshift-gtk 2.2, the agent 1.8, `logind-watch` 1.2, ...). This is probably why the first seconds feel slow.
+   Not measured as a feeling, only as CPU time.
+5. **Within the shell's start** (warm, traced): Wine's boot and its services until 2.9 s, Explorer until the taskbar at about
+   8 to 9 s. `verclsid.exe`, which XP's shell asks for and Wine does not have, fails some 15 times at 10 to 20 ms.
+
+### Findings: memory
+
+At 00:21 on 2026-12-01, 25 minutes after a login, `free` showed 825 MB used. The user's processes held 580 MB of PSS, 198 MB
+of it in huge pages (a little later, with the first test running).
+
+1. **Transparent huge pages** (`enabled` is `always`, `khugepaged/max_ptes_none` 511): `khugepaged` turns areas with even one
+   used page into whole 2 MB pages, in the minutes after a login. So it grows the longer the session is up.
+
+   | PSS in MB | fresh | after 15 min | live session, 25 min |
+   |---|---|---|---|
+   | `services.exe` | 3.1 | 9.4 | 16.2 |
+   | `rpcss.exe` | 2.2 | 3.7 | 14.6 |
+   | `tray.py` | 19.7 | 19.6 | 31.8 |
+   | all huge pages of the copied session | 2 | 42 | |
+
+   The fresh and 15-minute columns are the copied session, so the live one differs in more than its age. The comparison with
+   huge pages off is [below](#results-huge-pages-after-15-minutes): the waste measured there is 11 MB.
+2. **`dllhost.exe` is an orphan**: 12 to 16 MB, and about 1 s of CPU while the desktop loads. Explorer asks for
+   `{DD522ACC-F821-461A-A407-50B198B896DC}` as a local server. Wine's `create_surrogate_server` (`dlls/combase/rpc.c`) finds no
+   AppID. It only returns that error for 64-bit and WoW64 processes, and patch 0023 tells XP's Explorer it is not WoW64. So
+   it goes on with an uninitialised key, starts `dllhost.exe`, and returns the error anyway. The fix moves the check for the
+   error after both lookups. With a test build `dllhost.exe` [is gone](#results-the-orphan-dllhostexe).
+3. **The Python helpers** take 5 to 20 MB each. PyGObject (`gi`) is the big part: 13 MB for a process that imports it,
+   against 3 MB for bare Python.
+4. **`keyboard-watch.exe`** waits for one registry key and takes 7 MB, plus 3 MB for the `start.exe` that waits for it. There
+   are three such `start.exe`.
+
+### Findings: Wine's size on disk
+
+Wine is installed with its debug information. Installed with `make install INSTALL_PROGRAM_FLAGS=-s` (Wine's own way to strip
+it, which keeps the "Wine builtin DLL" signature; tried in a throwaway directory here), it takes 418 MB instead of 1.4 GB.
+The prefix holds copies of the DLLs: its `syswow64` and `system32` went from 1163 to 475 MB (stripped there with MinGW's
+`strip --strip-debug`, Wine's own files only; every signature was still there).
+
+The first cold starts: 40.9 and 46.2 s unstripped, 34.2 and 34.7 s stripped. **This does not show that stripping helps**: all
+four carry the WARNING, and the unstripped ones had more going on beside them (90 and 91% of a CPU at their start, against 28
+and 62%). The rounds in turn are in [the results](#results-the-new-order): about 3 s.
+
+### Findings: booting
+
+Kernel 8.2 s, then 26.8 s of userspace until `graphical.target`, without the firmware and GRUB (`systemd-analyze`,
+2026-11-30). Nothing here was changed or tried: it needs root, and `sudo` asks for a password.
+
+| What | Seen |
+|---|---|
+| LightDM waits for `systemd-user-sessions`, and that for `network.target` | NetworkManager runs 29.5 to 34.2 s, LightDM starts at 34.4 s |
+| `systemd-binfmt` (only so that `.pyc` files can be run) is the last thing `sysinit.target` waits for | ends at 26.56 s; the one before it, AppArmor, at 24.80 s |
+| `udisks2` starts at boot, though D-Bus can start it on demand (to be checked) | 28.0 to 32.6 s |
+| the initramfs is built with `MODULES=most` | 56 MB |
+| `GRUB_TIMEOUT` | 5 s |
+| read-ahead of the disk | 8192 kB, and nothing in `/etc` or udev sets it. Whether it helps is not measured |
+
+(Times since the kernel started.) The daily jobs (man-db, apt, logrotate) did not run during that boot.
+
+### Results: the new order
+
+Measured 2026-12-01, 01:08 to 01:22, on the copies: three rounds in turn (the order: `final.sh`). Seconds until the taskbar,
+the three runs and, in brackets, when the shell was started:
+
+| | cold | warm |
+|---|---|---|
+| current order, unstripped Wine | 35.2, 35.2, 34.6 (26) | not run |
+| current order, stripped Wine | 32.1, 31.9, 32.4 (24) | 20.9, 20.9, 21.1 (14) |
+| **new order**, stripped Wine | **19.5, 19.3, 19.4** (2.5) | **9.4, 9.3, 9.4** (2.3) |
+
+- **The new order is 12.7 s faster cold and 11.5 s faster warm** (medians, the same stripped copy). The staging, the pins and
+  the Linux programs' first sync were the difference. In a cold new start `stage.py` took 0.75 s.
+- **Stripped Wine starts about 3 s (9%) faster cold.** The two are different copies on the disk, so part of it could be where
+  their files lie. One of the three unstripped runs had a WARNING (33% of a CPU) and took the same time as the others.
+- **These times are not those of a login.** They leave out what starts after the taskbar, and the first login after booting is
+  slower than `--cold`. The real gain is still to be measured in the live session.
+- **The new order's lower memory is not a saving** (189 against about 201 MB). `login-time.py` slept after the taskbar and never
+  ran the delayed tasks, so `linux_apps.py` (9.8 MB) was missing from every new run up to 01:38, and the pins never ran there.
+  Fixed since then. The times until the taskbar are not affected.
+- Cold, 17 of the 19.4 s now come after the shell's start, against 7 s warm. So about 10 s more are from reading the disk, which
+  is where read-ahead or a prefetch could help. Neither was tried.
+
+### Results: huge pages after 15 minutes
+
+One run each, the copied session, idle:
+
+| MB | with | without |
+|---|---|---|
+| in huge pages | 42 | 0 |
+| anonymous memory | 177 | 166 |
+| `services.exe` (PSS) | 9.4 | 3.2 |
+| `rpcss.exe` (PSS) | 3.7 | 2.2 |
+| PSS of all 21 processes | 189 | 199 |
+
+- **About 11 MB of anonymous memory after 15 minutes**, not the 100 MB first thought. The total PSS went the other way: it
+  also counts file pages, which the kernel drops when memory is short, and other tests ran beside both runs. So the
+  anonymous memory is the number to compare.
+- The live session had far more in huge pages (198 MB), and `rpcss.exe` and `services.exe` there were 25 MB larger than fresh
+  ones. Whether turning them off gives that back is **not measured**. It has to be tried in a real session over hours.
+- **The longer run with them** (25 min, new order, `combase` fix, delayed tasks on, read at 02:08): 48 MB in huge pages,
+  165 MB anonymous, 196 MB PSS for 20 processes. 36 MB of the huge pages are the wineserver's, which uses that memory anyway
+  (38 MB anonymous with them and without). `services.exe` stands out again: 9.0 MB, 3.2 without them in the first test. The
+  run to compare it with, without huge pages (read at about 02:33): 154 MB anonymous, 187 MB PSS, `services.exe` 3.1 MB. So
+  **11 MB of anonymous memory and 9 MB of PSS**, and `services.exe` is nearly two thirds of the PSS. The taskbar was up after
+  9.3 s in both, one run each.
+- The run without huge pages started in 46.7 s, beside the strip test, so it says nothing about what they do for speed.
+
+### Results: the orphan dllhost.exe
+
+Measured 2026-12-01, up to 01:38, in turn with the new order, warm, 45 s after the taskbar, two runs each (without the delayed
+tasks, see above):
+
+| | without the fix | with it |
+|---|---|---|
+| `dllhost.exe` (PSS) | 13.5, 13.5 MB | not there |
+| anonymous memory, all processes | 163, 158 MB | 147, 148 MB |
+| PSS, all processes | 194, 189 MB | 178, 179 MB |
+| taskbar after | 9.6, 9.4 s | 9.3, 9.1 s |
+
+- **11 to 16 MB less**, about what the process took. The taskbar times differ by less than the runs can tell apart.
+- Not checked: Display Properties (the Themes and Desktop tabs, which use `themeui.dll`), and programs that really start a
+  DLL surrogate. Both belong in the task for the Wine patch.
+
+### Checked on the bench with the prototype
+
+Container `w4w-perf`, 2026-12-01. Not checked: a Wine update of the prefix with `samefile.py`, and any of it in the EeePC's real
+session.
+
+- The shell came up, and the delayed helpers' logs began 5, 10, 12, 15 and 30 s after it.
+- A pin added by another process shows in the running Start menu. With a made-up use count for XTerm, `startmenu.exe recent`
+  added XTerm to the running Start menu (screenshots). On the EeePC's copy it ran 30 s after the taskbar and listed the
+  same six programs as the live session's log.
+- Explorer killed 8 s after the start: it came up again (`"attempt": 2`), and each of the five delayed helpers had started
+  once. Log off from the Start menu: `stopped`, and nothing was left running.
+- `stage.py` put back `shlwapi.dll` after one byte was changed with its size and mtime kept. **`tests/samefile.py` found a
+  trap:** `filecmp.cmp` keeps results by size and mtime within a process, also with `shallow=False`. `samefile.py` therefore
+  compares by itself. The times above were taken with the version before that fix, which differs only there.
+- `tests/samefile.py`, `tests/linux_apps.py` and `tests/screen_guard.py` pass. The orphan `dllhost.exe` is there on the bench too.
+- `login-time.py copy` left the original's StartUp folder and a folder behind a link alone, and refused to copy over an
+  existing copy. `run` refused a folder whose `prefix` was a link to the live one.
+
+### Tried, and not worth it
+
+- **One process that forks the helpers**, to share Python's memory: 37.9 MB instead of 38.5 MB with the real `linux_apps.py`,
+  `netdrive_watch.py` and `network_places.py`, and 2.1 s of CPU instead of 2.8. A made-up test had promised 73.5 to 29.6 MB,
+  because it shared `gi`. Only forking the helpers that use `gi` could pay off, and those have pipes to the supervisor.
+- **`MALLOC_ARENA_MAX`, `MALLOC_TRIM_THRESHOLD_` and the like**: no change (under 0.3 MB a helper). **`PYTHONOPTIMIZE=2`**: worse
+  (its run also had to compile the modules, so that is not a clean comparison).
+
+### Noticed on the way
+
+- **Each login can leave a `redshift -v` behind**: four were left from earlier logins on 2026-12-01. Not looked into.
+- `startmenu.log` is 235 KB at each login. Nearly all of it is registry key lines, which look like a list the wineserver
+  prints as it ends.

@@ -74,6 +74,10 @@ of its start there on an Xvfb, without touching the screen. Their heads have the
 Wine patch 0190). `PROBE` is `file-acl-test.exe`, built here (`tests/build.sh`) and copied over. It changes only the
 folder `~/acl-walk-time`, which it makes and removes.
 
+`tools/eeepc/login-time.py` ([plans/performance.md](../../../plans/performance.md)) times the session's start step by step on a
+copy of the prefix and Wine, without logging on, and `processes` shows the live session's memory. It runs on the machine
+(`scp` it over, pass `--root ~/win4wine`). A screen saver spoils its times (it warns).
+
 To run `wine` there with a session process's environment (from `/proc/PID/environ`), drop `WINESERVERSOCKET`,
 `WINELOADERNOEXEC` and `WINEPRELOADRESERVE`, or it exits 1 without a word.
 

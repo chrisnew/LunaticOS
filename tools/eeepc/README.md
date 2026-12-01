@@ -88,6 +88,7 @@ What is left: `set_context_attribute` and `replay_batch` 2.3% each, and `read_hp
 | Tool | What it does |
 |---|---|
 | `sample.py SECONDS [DELAY]`, `sample.py -- COMMAND...` | CPU (percent of one logical CPU), wakeups a second and RSS of the user's processes and Xorg, from `/proc` |
+| `login-time.py copy DIR`, `run DIR [options]`, `processes [PID]` | The XP session's start, step by step, and its processes' memory, on an Xvfb with a copy of the prefix and Wine, next to the live session; `processes` gives the live session's memory. The screen saver must be off, and old and new must be compared in turn (see its head and [plans/performance.md](../../plans/performance.md)) |
 | `dragbench.py` | Drag a native client's XP frame by its caption with XTest, at 60 Hz, and report each process's CPU and the client's lag |
 | `wmbench.sh WM_PY [STEPS] [HZ]` + `wmbench.py` | Profile a WM on Xvfb while a fake frame is dragged (`PROFILE=1` for cProfile) |
 | `traybench.sh BRIDGE_DIR` | tray.py's CPU while `geometry.tsv` is renamed into its IPC directory 600 times at 60 Hz |

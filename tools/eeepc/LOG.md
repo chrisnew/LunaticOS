@@ -88,6 +88,21 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-01: copies of the prefix and Wine for timing the session's start (not cleaned up yet)
+
+- **What:** from 00:25 to 02:45, for [plans/performance.md](../../plans/performance.md):
+  - `~/w4w-perf` (about 7 GB): a copy of the prefix without `Program Files (x86)`, and of `.local/wine-install`; a second
+    copy of both in `b`, stripped and with a test build of `combase.dll`; in `root`, a prototype of the session's code.
+    Sessions ran from them on Xvfb displays with `login-time.py`. The live prefix and Wine were only read.
+  - helper scripts and their output in `/tmp/w4w-*`.
+  - pointer moves (XTEST) on the lock screen, to end the "3D Flying Objects" screen saver and, until about 02:00, to keep
+    it off.
+- **Why:** to find out what makes a login slow and what takes the memory, without logging on.
+- **Result:** in the plan. While the tests ran, about 360 MB went into swap (27 MB before); it was 362 MB at 02:42. Nothing
+  in `/etc` was changed, and no package, service or file in the live prefix.
+- **Undo:** delete `~/w4w-perf` and the files in `/tmp` that task 11 of the plan names. The copies are still needed for
+  task 10.
+
 ### 2026-12-01: the permission prompt names User Accounts
 
 - **What:** in the running session: `git fetch fork && git checkout -B master fork/master` (870f4a8 to 02efa4c), and
