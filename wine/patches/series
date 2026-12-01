@@ -191,3 +191,4 @@
 0191-msi-component-from-descriptor.patch
 0192-combase-surrogate-needs-appid.patch
 0193-winspool-follow-cups.patch
+0194-winspool-property-sheets.patch
