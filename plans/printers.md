@@ -1,17 +1,19 @@
 # Plan: printers, with CUPS behind XP's Printers and Faxes
 
-Status (2026-12-01): tasks 1 to 3 are built and checked on the bench; the rest is planned. The unknowns were tried on the bench with a throwaway prototype ([what is
-known](#what-is-known)). Nothing was tried on the EeePC. No decision is open. Written so that Sonnet at medium effort can do the
-tasks: start with [how to work](#how-to-work).
+Status (2026-12-01): tasks 1 to 3 are built and checked on the bench, and were reviewed afterwards ([what the review
+found](#review-of-tasks-1-to-3)). **Next is task 1b, then 4.** The unknowns were tried on the bench with a throwaway prototype
+([what is known](#what-is-known)). Nothing was tried on the EeePC. No decision is open. Written so that Sonnet at medium effort
+can do the tasks: start with [how to work](#how-to-work).
 
 | Task | What | Status |
 |---|---|---|
 | [1](#1-xps-printuidll-and-compstuidll-the-crash-is-gone) | XP's DLLs: the crash is gone (no CUPS, no Wine change) | **done** on the bench (2026-12-01) |
+| [1b](#1b-both-dlls-or-neither) | A fix to task 1: XP's two DLLs are used together or not at all | open, **do it next**; the change was tried |
 | [2](#2-install-cups-and-build-wine-with-it) | `setup.sh` installs CUPS, Wine is built with it, the bench has it | **done** on the bench (2026-12-01); `setup.sh` itself not run |
 | [3](#3-wine-the-folder-lists-the-printers-and-follows-cups) | Wine: the folder lists the printers and follows CUPS | **done** on the bench (2026-12-01) |
 | [4](#4-wine-properties-printing-preferences-and-the-test-page) | Wine: Properties, Printing Preferences, test page | open |
-| [5](#5-wine-the-queue-its-jobs-and-the-printers-state-read-only) | Wine: first a limit on the PPD download, then the queue, its jobs, the state (read only) | open |
-| [6](#6-wine-changes-go-to-cups) | Wine: pause, resume, cancel, default, Delete (6a, 6b, 6c) | open |
+| [5](#5-wine-the-queue-its-jobs-and-the-printers-state-read-only) | Wine: first a limit on the PPD download (and 0193's header put right), then the queue, its jobs, the state (read only) | open |
+| [6](#6-wine-changes-go-to-cups) | Wine: pause, resume, cancel, default, Delete (6a, 6b, 6c). 6b also fixes the default that changes back | open |
 | [7](#7-add-printers-with-the-linux-program) | Add printers with the Linux program | open; tried, only checks and pictures are left |
 | [8](#8-on-the-eeepc) | On the EeePC | **only with the user's yes** |
 
@@ -41,8 +43,8 @@ Not in this plan: XP's Add Printer wizard, Windows printer drivers, faxes, shari
 
 1. **Read first**, once per session: this plan up to "Tasks", your task, and the skills `bench` and `wine-patch`. For Wine
    tasks, also "Format" and "Adding a patch" in [docs/patches.md](../docs/patches.md).
-2. **One task at a time, in order** (6 is three commits). Do not start the next one before every point of "Done when" is
-   checked. Best is a new session per task.
+2. **One task at a time, in order** (1b comes before 4, 5 is two commits and 6 is three). Do not start the next one before
+   every point of "Done when" is checked. Best is a new session per task.
 3. **Commits**: before each, `git status --short`. **Add files by name, never `git add -A` or `git add .`**: on 2026-12-01
    `IDEAS.md` and the skills `bench` and `screenshots` hold the user's own changes, and `.claude/agents/` and
    `plans/xdg-folders.md` are not yours to add. For our lines in a file with the user's changes, use `tools/stage-edit.py`.
@@ -58,6 +60,8 @@ Not in this plan: XP's Add Printer wizard, Windows printer drivers, faxes, shari
    - `for x in $D` and `$D command` do not split words in zsh, which the Bash tool uses here. Put such scripts in a file and run
      them with `bash`.
    - Group changes only count for processes started later: stop and start the session after one.
+   - The last build of 0193 came after most of its checks. After a task's last build, go through its whole "Done when" again,
+     or write in "As built" which points that build did not get.
 6. **Windows move.** Take a picture, read the place off it, click, and take another. Places in this plan are examples only. In a
    new session, Start → Printers and Faxes was at `270 380` (with the Start menu open: `key Super_L sleep 2`).
 7. **Code in a list item is indented here**: take that indentation away, or here-documents (`EOS`, `CUPS`) do not end.
@@ -117,6 +121,8 @@ In `.local/print-research/`, on this machine only. If one that a task needs is m
 |---|---|
 | `dll/printui.dll`, `dll/compstui.dll` | XP's files, for task 1. Never in Git |
 | `task1.diff` | task 1's change |
+| `xp/PRINTUI.DL_`, `xp/COMPSTUI.DL_` | the same two DLLs, compressed as on the XP media. Never in Git |
+| `task1b.diff`, `check1b.py` | task 1b's change and its check |
 | `cupstest/cupstest2.c` | every CUPS request the tasks need, tried against the real server |
 | `proto.diff` | the prototype's change to Wine's `winspool.drv` |
 | `pictures/` | what the prototype showed. **Not for the showcase**: those are made again |
@@ -133,7 +139,7 @@ listens). "From the code" means read in Wine's source, not seen in a trace.
 | Printers and Faxes, today | `printui.dll.RegisterPrintNotify`, a stub: the shell crashes. BUGS.md's older crash 3 s after the start names the same stub | 1 |
 | The same, with XP's `printui.dll` | opens, empty | 1 |
 | The same, and CUPS in Wine | Wine imports both queues into the registry with place, comment and default. The folder is still empty, since `FindFirstPrinterChangeNotification` is a stub | 3 |
-| The same, with that function's plain form | **both printers, default marked** | 3 |
+| The same, with that function's plain form | **both printers, default marked**. XP lists them without waiting for a signal | 3 |
 | The folder stays open | XP waits for the handle. At a signal it calls `FindNextPrinterChangeNotification` from a thread of its own and lists everything again. New and deleted queues showed **without F5**. Closing the window calls `FindClose...` | 3 |
 | A queue added or deleted in CUPS, without notifications | not seen until the next logon, also not with F5 | 3 |
 | Notepad, Print | a PDF with the right text | 3 |
@@ -144,7 +150,7 @@ listens). "From the code" means read in Wine's source, not seen in a trace.
 | The menu of a paused printer | Pause Printing: Wine's `PRINTER_INFO_2` never sets `Status` and `cJobs`. With `PRINTER_STATUS_PAUSED` and 1 job: **Resume Printing** and **Cancel All Documents** | 5 |
 | Pause, Resume, Cancel All Documents | `SetPrinterW`, level 0, data NULL, command 1 (seen before the prototype handled it: "Operation could not be completed"), 2, 3. Cancel All asks first | 6a |
 | A document's Pause, Restart, Cancel | `SetJobW`, level 0, data NULL, command 1, 4, 5 (`JOB_CONTROL_DELETE`, not 3), with the number `EnumJobsW` gave. Cancel asks first. Resume is expected to be 2 (`JOB_CONTROL_RESUME`, not tried) | 6a |
-| Set as Default Printer | changes XP only. At the next logon the import sets CUPS's default again | 6b |
+| Set as Default Printer | changes XP only. **Every import sets CUPS's default again**: at the next logon, and since 0193 also during the session ([reproduced](#review-of-tasks-1-to-3)) | 6b |
 | Delete | XP opens `\\COMPUTER\Lab` and says that it is deleted. **It is still in XP and in CUPS** ([why](#traps)) | 6c |
 | File → Server Properties | opens | - |
 
@@ -211,6 +217,9 @@ Programs → Settings → **Print Settings (Linux)**.
 - **`old_printer_check` calls `DeletePrinter`** for queues that are gone, and **the import calls `SetDefaultPrinterW`**, both
   also from 0193's thread. After task 6 these functions change CUPS, so the import must use versions that only change the
   registry.
+- **XP's default changes back during a session, until 6b.** With the folder open, any difference in CUPS, even only a
+  printer's state, starts an import, and that sets CUPS's default. In tasks 4 to 6a this is **known and no reason to stop**:
+  do not fix it there, do not use Set as Default Printer in their checks, and choose the printer by name.
 - **Why Delete lies** (from the code): `OpenPrinterW` accepts `\\COMPUTER\Lab` but keeps that whole text as the name.
   `DeletePrinter` then deletes a registry key that does not exist, ignores the error and returns `TRUE`. It has no trace.
 - **`cupsCancelJob2` with job 0 cancels the current job**, and a negative number is special too. Never pass a number below 1.
@@ -222,6 +231,26 @@ Programs → Settings → **Print Settings (Linux)**.
   `cupsGetDests` (from CUPS's documentation, not tried). XP then seems to lose its choice. It must not be there in tests.
 - libcups keeps a default connection, its last error and the password callback **for each thread**: make the connection, set the
   callback and read the error on the same thread.
+
+## Review of tasks 1 to 3
+
+On 2026-12-01, after task 3: its code was compared with this plan, and checks were made again in `w4w-printers`. The installed
+Wine had exactly the committed patches, and the prefix had its `winspool.drv`.
+
+**Passed on the last build:** the folder lists both printers, with PDF as the default, also when it is closed and opened again.
+60 s with it open and nothing changing: no import and no PPD, while the questions to CUPS went on. With CUPS out of reach both
+printers stay, in the folder and in the registry. One process ID in the session with CUPS, and 0 `unimplemented function` in
+the checks with and without it. CUPS's log also shows, after that build, Lab added and deleted and a print job from Notepad.
+**Not made again on it:** "Empty CUPS", the 10 openings with their thread counts, and the control with the old import order.
+Task 5's first commit changes `cups.c` and makes the first two again.
+
+| Found | Fixed in |
+|---|---|
+| **XP's default changes back during a session.** Laser was made the default in XP and was still it 10 s later. Then, with the folder open, only `cupsenable Laser` was run: one import, and the registry and the folder had PDF again, as `lpstat -d` had all along. One quick print job caused no import (probably it fell between two questions); a longer one was not tried | [6b](#6-wine-changes-go-to-cups) |
+| **The header of 0193 is wrong** where it says that XP lists the printers when the handle is signalled. On the second opening there was no import and no signal, and both printers were there. A signal only makes XP list them **again**. The message of commit 3bea8da says the same; it is pushed and stays | [5, first commit](#5-wine-the-queue-its-jobs-and-the-printers-state-read-only) |
+| **`printui.dll` without `compstui.dll`** stops `prefix/extras.py` with `FileNotFoundError`, and `extract.py --missing` does not name `print`. Not likely: both files come out of the compressed files of the XP media (task 1) | [1b](#1b-both-dlls-or-neither) |
+| **A Wine with 0193 must wait for the PPD limit** before it goes to the EeePC. This plan asked only for task 3 | [8](#8-on-the-eeepc), now its rule |
+| **A CUPS that ended when idle** has to start again on the Atom within our time limits. An open folder asks again every 3 s, but a program that only prints, as Notepad, imports just once. The bench cannot show this: its CPU is too fast, and its cupsd is not started by systemd | [8](#8-on-the-eeepc), step 4 |
 
 ## Tasks
 
@@ -274,7 +303,54 @@ Commit: `prefix: Printers and Faxes opens, with XP's printui.dll`
   window. Back to `native`, the first point passed again.
 - Different from the plan: File → Add Printer shows XP's "Restrictions" message, not nothing.
 - Also checked: `extract.py --only print` on a made-up media folder with the two DLLs uncompressed gives identical files, and
-  `--missing` names `print` before it and not after. **From the XP media itself it was not tried** (none on this machine).
+  `--missing` names `print` before it and not after.
+- Tried in the review: `extract.py --only print` on a folder with the **compressed** files of the XP media (`PRINTUI.DL_` and
+  `COMPSTUI.DL_` in `I386`) gives the same two DLLs (same SHA-256). **Not tried: a whole XP ISO**, which is task 8.
+
+### 1b. Both DLLs or neither
+
+`printui.dll` needs `compstui.dll`, so one without the other is of no use. `task1b.diff` makes `extract.py --missing` name
+`print` unless **both** are there, so that `setup.sh` extracts them again. If they still are not both there,
+`prefix/extras.py` copies and registers neither, says so in one line, and goes on: printing is not worth stopping the setup
+for. Nothing changes where both are there, so **`VERSION` stays as it is**. Wine is not touched. `check1b.py` was run on a copy
+of the checkout, before and after the change, with the results below. It calls `missing_groups` and `copy_files` only.
+
+1. Run the check **before** the change:
+
+   ```sh
+   python3 -B .local/print-research/check1b.py .
+   ```
+
+   It must print exactly this. It is the control: the first line has both faults.
+
+   ```text
+   printui.dll | missing: False | copied: FileNotFoundError: compstui.dll
+   compstui.dll | missing: True | copied: []
+   printui.dll compstui.dll | missing: False | copied: ['compstui.dll', 'printui.dll']
+   ```
+2. Make the change:
+
+   ```sh
+   set -e
+   git apply --check .local/print-research/task1b.diff      # no output. If it fails: stop and ask
+   git apply .local/print-research/task1b.diff
+   python3 -m py_compile extract/extract.py prefix/extras.py
+   git diff --stat -- extract prefix      # only extract/extract.py and prefix/extras.py, 12 lines added and 5 removed
+   ```
+
+   Read the diff. `apply()` in `extras.py` uses the same test as `copy_files`, for the registry part and the message.
+3. Run the check again. **Only the first line changes**, to `printui.dll | missing: True | copied: []`.
+
+**Done when**
+
+- [ ] Both outputs are as above.
+- [ ] `python3 extract/extract.py --missing .local/assets` does not name `print`. On this machine it prints `com`, before and
+      after the change: that is not part of this task.
+- [ ] In the bench, with both files: `stop`, `sync`, `prefix` (its output has **no** line with "Left out"), `start`. The folder
+      still opens with both printers, `unimplemented function` is 0, and the process ID is the same before and after.
+- [ ] "As built" says that the message for a missing file in `apply()` was only read, not run, unless you ran it.
+
+No docs and no showcase entry. Commit: `extract, prefix: XP's printer DLLs are used together or not at all`
 
 ### 2. Install CUPS, and build Wine with it
 
@@ -483,6 +559,8 @@ Commit: `Wine NNNN: Printers and Faxes lists CUPS's printers`. Then push tasks 2
 - Added to the plan: `OpenPrinterW` now reads the import's deletion mark under `init_mutex`. With imports during a session, a
   program that opened a printer in the middle of one would have cleared its "fetch the PPD" flag without fetching it. This was
   found by reading the code: **not reproduced, and not tested on its own**.
+- **A later check** repeated some points on the last build and found that XP's default changes back during a session, and that
+  0193's header is wrong about the signal: [the review](#review-of-tasks-1-to-3).
 - **Found afterwards** (from the code, not reproduced): the PPD download of a printer added during a session has no limit,
   while the import holds `init_mutex`. [Task 5](#5-wine-the-queue-its-jobs-and-the-printers-state-read-only) gives it one.
 - The trace: XP calls `FindFirst` with options and filter 0, then with filter `0xff`, as under
@@ -547,6 +625,27 @@ In `dlls/winspool.drv`. No opt-in. This task never changes CUPS.
   it on every path. Without a connection: `STATUS_DEVICE_UNREACHABLE`, with the file unlinked as for a failed download. The
   fallback `cupsGetPPD`, for a libcups without `cupsGetPPD3`, takes no connection and stays as it is. It is a fix to 0193:
   `wine/patch-edit.py fold 0193`, and its header and row say so.
+- **0193's header, in the same commit.** It says that XP lists the printers when the handle is signalled, which is wrong
+  ([the review](#review-of-tasks-1-to-3)). `fold` keeps the header, so edit it by hand in
+  `wine/patches/0193-winspool-follow-cups.patch`, **after `fold` and before `sync`**. Otherwise the patches no longer match
+  what `sync` recorded, and the next build starts from upstream again. Under `XP behavior:`, replace
+
+  ```text
+  and when that fails again with filter 0xff and no options. It lists the printers
+  when the handle is signalled, after FindNextPrinterChangeNotification, and
+  calls FindClosePrinterChangeNotification when the window closes. The two forms
+  ```
+
+  with
+
+  ```text
+  and when that fails again with filter 0xff and no options. Once that succeeds it
+  lists the printers, without waiting for a signal. After each signal it calls
+  FindNextPrinterChangeNotification and lists them again. It calls
+  FindClosePrinterChangeNotification when the window closes. The two forms
+  ```
+
+  The code's behaviour here is right: do not add a signal for a folder that opens.
 - **What a download that gives up leaves**: Wine's built-in PPD, as any failed download does today (the trace says `using
   internal fallback for`). The next logon's import marks the printer, and opening it fetches the PPD again.
 - **The check** (**not tried**): a server that answers everything but a PPD. Write it as `tools/bench/cups-hang-ppd.py`, with
@@ -568,7 +667,12 @@ In `dlls/winspool.drv`. No opt-in. This task never changes CUPS.
       for` with Lab's file.
 - [ ] A normal session with CUPS, the folder opened and Lab added: **no** `using internal fallback` line, so the 2 s are enough
       for a real download. (Task 8 looks for the same line on the EeePC, which is slower.)
-- [ ] The header of 0193 and its row in `docs/patches.md` name the limit.
+- [ ] The header of 0193 and its row in `docs/patches.md` name the limit. `grep -c 'It lists the printers$'
+      wine/patches/0193-winspool-follow-cups.patch` gives 0 (1 before the change), and `grep -c 'without waiting for a signal'`
+      on it gives 1 (0 before).
+- [ ] On this build, these points of task 3 again: the folder closed and the 10 openings with the thread counts, **CUPS cannot
+      be reached** (without its control), and **Empty CUPS**. New: opened a second time, with nothing changed in CUPS in
+      between, the folder lists both printers (a picture), and the trace has **no** new `init_unix_printers` line.
 
 Commit: `Wine 0193: a PPD download gives up after 2 s`
 
@@ -681,9 +785,15 @@ levels stay as they are. Commit: `Wine NNNN: XP pauses printers and cancels jobs
 **6b. The default.** Move the registry part of `SetDefaultPrinterW` into `set_default_printer( name )`, and let **the import and
 `DeletePrinter` call that one**. The exported function does what it does now (also choosing a printer if it gets none), but if
 the chosen printer is a CUPS printer **and `win4wine_external_shell()`**, it first sends `IPP_OP_CUPS_SET_DEFAULT`. If that
-fails, it changes nothing and fails. Setting the default that is already set sends nothing. (With the opt-in, a Windows program
-can change it too, not only Explorer: that is intended.) The patch is an `external` one. Commit: `Wine NNNN: XP's default
-printer is CUPS's`
+fails, it changes nothing and fails. **It sends it also when XP already has that default**, because XP's registry can be behind
+CUPS (CUPS's default changed while the folder was closed). Otherwise CUPS would keep the other one, and the next import would
+take the choice back. Only a call with no name that finds a default returns `TRUE` without sending, as now. (With the opt-in, a
+Windows program can change it too, not only Explorer: that is intended.) The patch is an `external` one.
+
+This also fixes the default that changes back ([the review](#review-of-tasks-1-to-3)): XP's choice is then CUPS's, so an import
+sets the same one. **Do not fix it in another way**, for example by leaving the default out of later imports or the state out
+of the hash: the folder must still follow `lpadmin -d`, and tasks 5 and 6 need the state. **Before the change**, run the check
+for this under "Done when" on the build of 6a, as its control. Commit: `Wine NNNN: XP's default printer is CUPS's`
 
 **6c. Names and Delete.**
 - `OpenPrinterW`: `\\NAME\PRINTER` becomes `PRINTER` if NAME is this computer, without regard to case. There are helpers for
@@ -706,11 +816,36 @@ new, and there is no `~/.cups/lpoptions`)
       4), Resume it (the command is 2; if not, stop and ask), Cancel it and only it. Cancel All Documents empties the queue.
       Restart gives an error, and the job stays as it was. A document printed from Notepad still prints.
 - [ ] 6b: Set Laser as the default in XP: `lpstat -d` says Laser, also after a new session, in XP as well. Set it back to PDF.
-      While the folder is open, `lpadmin -d Laser` moves the mark without F5.
+      While the folder is open, `lpadmin -d Laser` moves the mark without F5. Set it back with `lpadmin -d PDF`.
+- [ ] 6b: **the default does not change back.** Start with PDF as the default in XP and CUPS, Laser paused, and the folder open:
+
+      1. Set Laser as the default in XP, and wait 10 s. The registry (below) has Laser. If not, stop and ask: the rest would
+         prove nothing.
+      2. Count `init_unix_printers Found` in `xp-shell.log` (session started with `+timestamp,+winspool`). Run `docker exec
+         w4w-printers cupsenable Laser`, and wait 10 s. The count must be **higher**. If not, there was no import and the check
+         is void: stop and ask.
+      3. **Control, on 6a's build:** the registry has PDF again, and `lpstat -d` says PDF. **With 6b:** the registry, the mark
+         in the folder (a picture) and `lpstat -d` all say Laser.
+      4. Put it back: `cupsdisable Laser`, and `lpadmin -d PDF` with the folder open, until the registry has PDF.
+
+      ```sh
+      tools/bench/bench.sh sh w4w-printers <<'EOS'
+      export WINEPREFIX=$P
+      $W reg query 'HKCU\Software\Microsoft\Windows NT\CurrentVersion\Windows' /v Device
+      EOS
+      ```
+
+      It prints `Laser,wineps.drv,CUPS:Laser` or `PDF,wineps.drv,CUPS:PDF`.
+- [ ] 6b: **a default that XP already has is sent too** (not tried). Give `tests/print-jobs.c` a command `default NAME` that
+      calls `SetDefaultPrinterW`. With the folder opened once in this session, set Laser as the default in XP, then close the
+      folder and wait 10 s. Run `lpadmin -d PDF`. The registry must still have Laser and `lpstat -d` must say PDF: if not, the
+      check is void, so stop and ask. Then run the probe with `default Laser`: it succeeds, and `lpstat -d` says Laser. Open the
+      folder again: still Laser. Put PDF back as above.
 - [ ] 6c: Delete a new queue, Lab, in XP: after Yes it is gone in XP **and** in `lpstat -v`, and still gone after a new session.
       Cancelling the question deletes nothing. If it was the default, XP and CUPS agree on another one, or CUPS has none.
 - [ ] 6c: `lpadmin -x` on another new queue, with the folder open: XP follows, and **Wine sent no delete request** of its own.
       Count the lines with `CUPS-Delete-Printer` in `/var/log/cups/access_log` before and after: only `lpadmin`'s is new.
+      (The review saw such lines of `lpadmin -x` in this log.)
       Control: the Delete of the line above added one too. If that line is not in the log at all, the log does not show it, and
       this check is void: stop and ask.
 - [ ] **Outside `lpadmin`**: `gpasswd -d tester lpadmin`, then a new session (`docker exec -u tester w4w-printers id -nG` has no
@@ -742,29 +877,71 @@ If a step fails, stop and ask. There is no supported place known for "Add a prin
 ### 8. On the EeePC
 
 **Only after the user says yes, for this step. Ask again before each change that this list does not name.** Follow the skill
-`eeepc`. There is no CUPS server there yet, only `libcups2`. Task 1 alone can be deployed earlier, with no CUPS and no new Wine.
-**Never deploy a Wine with CUPS before task 3 is in it.**
+`eeepc`. There is no CUPS server there yet, only `libcups2`. Tasks 1 and 1b alone can be deployed earlier, with no CUPS and no
+new Wine.
+
+**Until the PPD limit is in (task 5's first commit, checked on the bench): no Wine with 0193 or with CUPS goes to the EeePC, and
+`scripts/setup.sh` is not run there**, because it installs CUPS and builds Wine with it. Without the limit, a CUPS that stops
+answering while a printer is added could hang every program that opens a printer, the shell too. **This also holds for a Wine
+deployed for another feature**, as every build of `master` has 0193. If one is needed sooner, stop and ask the user. Before a
+deployment of Wine: `git log --oneline --grep='^Wine 0193: a PPD download gives up'` must show that commit (today it shows
+nothing), and the commit's points under "Done when" must be checked. Task 8 itself comes after tasks 1 to 7.
 
 1. Read only: `free -m`, `df -h /`, `id -nG`, and the wakeups with the skill's tools. Ask the user whether programs are open.
 2. With the user logged out and no wineserver running: copy `system.reg`, `user.reg` and `userdef.reg` from the prefix to a
    dated folder outside it. Note the current commit (`git rev-parse HEAD`), the Wine (`.local/wine-install`) and, with `dpkg
    -l`, which of setup.sh's new packages are already there.
 3. Deploy: the checkout (skill `eeepc`), then `wine/container-build.sh --deploy 192.168.1.9` from here. `scripts/setup.sh` asks
-   for sudo: **the user runs it, or says that `sudo -n` may be used**. From the ISO there, it extracts XP's two files. Then log
-   out and in.
-   Then check that `ls .local/assets/print` there lists **both** `printui.dll` and `compstui.dll`. This is the first
-   extraction of the two from the XP media ([task 1](#1-xps-printuidll-and-compstuidll-the-crash-is-gone)), and a file that
-   is not found is skipped without an error. If one is missing, stop and ask.
-4. Check: `lpstat -t` (PDF is the default), `id -nG` (with `lpadmin`), and `ss -ltn | grep 631` (only `127.0.0.1` and `[::1]`).
-   Then the "Done when" lists of 1, 3, 4, 5, 6 and 7, **without** their controls and their tests without `lpadmin` or CUPS. A
-   PDF must land in `~/PDF`. If it does not, read `journalctl -k | grep -i apparmor`, and stop and ask. With
-   `+winspool` traced, there is no `using internal fallback` line (task 5's limit on the PPD download): if there is, stop and
-   ask.
-5. Measure: opening the folder for the first time after a logon and for the second time, and CPU and wakeups with it open and
+   for sudo: **the user runs it, or says that `sudo -n` may be used**. From the ISO there, it extracts XP's two files.
+
+   **Before the user logs on**, check that `ls .local/assets/print` there lists **both** `printui.dll` and `compstui.dll`, and
+   that setup.sh's output has no line with "Left out". This is the first extraction of the two from a whole XP ISO (the
+   compressed files alone were tried, [task 1](#1-xps-printuidll-and-compstuidll-the-crash-is-gone)). `extract.py` skips a file
+   that it does not find, without an error. If one is missing, stop and ask.
+
+   Ask the user whether `"debug": "+timestamp,+winspool"` may go into `~/.config/win4wine/session.json` for steps 4 and 5 (the
+   skill's "Traces"). It must be there before the logon. Then the user logs on. Take it out and log out and in again before step
+   6, since a trace would change what is measured.
+4. **Notepad after CUPS has ended, before anything else.** A first import is only possible once, so **open no printer window,
+   and run no `lpstat` or other CUPS command until (a) is done**: they start cupsd again. Nothing here was tried.
+
+   **(a) The first import.** After the logon:
+   1. This must list **no** printer (an error that the key is not there is right too). If it lists one, the first import was
+      already made: write down that (a) is void, and go on with (b). Run it with `insession` (skill `eeepc`):
+
+      ```sh
+      WINEPREFIX=~/win4wine/.local/prefix ~/win4wine/.local/wine-install/bin/wine \
+          reg query 'HKLM\System\CurrentControlSet\Control\Print\Printers'
+      ```
+   2. Run `pgrep -x cupsd` every 30 s, for up to 5 minutes, until it prints nothing. **If cupsd is still running then, do not
+      stop or kill it.** (`cups.socket` is `PartOf=cups.service`, so stopping the service also stops the socket, and nothing
+      could start CUPS: that is another case.) Write down that **the case was not tested**, do point 3 without its `pgrep`
+      checks, as a plain test of Notepad, and leave out (b).
+   3. Start Notepad with Start → Run, and type a line of text. Run `pgrep -x cupsd` once more: it must still print nothing. If
+      it prints a number, do point 2 again before you go on: until Ctrl+P, nothing was imported. Press Ctrl+P, and write down
+      how long the dialog takes. It must list PDF. Print on it: `pgrep -x cupsd` now prints a number (control: Notepad started
+      it), and `pdftotext` finds the text in a new file in `~/PDF`.
+
+   **(b) A printer that Wine knows.** Log out and in, wait again until `pgrep -x cupsd` prints nothing, and do point 3 with
+   another text. If Notepad lists PDF, that alone does not show that CUPS answered in time, as Wine now has it in its
+   registry: for (a) and (b), count the lines with `CUPS cannot be reached` and with `CUPS did not answer` in
+   `xp-shell.log`, for this session only, and write down both numbers. First make sure that the log has `winspool` lines of
+   Notepad at all: without them, 0 says nothing.
+
+   **Stop and ask** if PDF is not listed, the dialog takes more than 10 s, the PDF file does not appear within 60 s, or one
+   of the two numbers is above 0. Say which one, and the times. **Do not change a time limit, `IdleExitTimeout` or the CUPS
+   units on your own**: how to fix it is the user's decision.
+5. Check: `lpstat -t` (PDF is the default), `id -nG` (with `lpadmin`), and `ss -ltn | grep 631` (only `127.0.0.1` and `[::1]`).
+   Then the "Done when" lists of 1, 3, 4, 5, 6 and 7 (1b's is for the bench only), **without** their controls and their tests
+   without `lpadmin` or CUPS. The EeePC has no Laser: ask the user before making it (the bench's `cups()` has the commands), and
+   delete it in the end. A PDF must land in `~/PDF`. If it does not, read `journalctl -k | grep -i apparmor`, and stop and ask.
+   With `+winspool` traced, there is no `using internal fallback` line (task 5's limit on the PPD download): if there is, stop
+   and ask.
+6. Measure: opening the folder for the first time after a logon and for the second time, and CPU and wakeups with it open and
    closed. **Closed must not be worse than in step 1.** `ps -o rss,etime -C cupsd` (8 MB on the bench), also after 2 minutes
    without printing: Debian's `cupsd.conf` has `IdleExitTimeout 60`, so it may have ended. Then time the first opening again.
-6. [tools/eeepc/LOG.md](../tools/eeepc/LOG.md) gets an entry (packages, group, services, queue, Wine, prefix, results, undo).
-   The showcase gets EeePC pictures. BUGS.md: both crashes are fixed on the EeePC, if neither was seen.
+7. [tools/eeepc/LOG.md](../tools/eeepc/LOG.md) gets an entry (packages, group, services, queue, Wine, prefix, results with those
+   of step 4, undo). The showcase gets EeePC pictures. BUGS.md: both crashes are fixed on the EeePC, if neither was seen.
 
 **Undo** (each step with the user's yes): log out, and have no wineserver running. Put back the commit, the old Wine
 (`.local/wine-install-old`) and the three `.reg` files of step 2, which also removes the DLL settings and `NoAddPrinter`.
