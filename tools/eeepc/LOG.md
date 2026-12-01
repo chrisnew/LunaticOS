@@ -98,8 +98,8 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   `60-persistent-storage.rules` set `ID_BUS`; that file was removed.
 - **Why:** [plans/performance.md](../../plans/performance.md), task 10: a cold session start of the copy took 22.7 s with
   1024 kB and 24.0 s with 8192 kB (medians of three).
-- **Result:** `/sys/block/sda/queue/read_ahead_kb` reads 1024 after a `change` and after an `add` event. Not yet checked after
-  a reboot.
+- **Result:** `/sys/block/sda/queue/read_ahead_kb` reads 1024 after a `change` and after an `add` event, and after the reboot
+  of 16:22. The cold login after it took 21.6 s to the taskbar (one run; 25.5 and 25.2 s in the two boots before).
 - **Undo:** `sudo rm /etc/udev/rules.d/61-lunaticos-readahead.rules`, `sudo udevadm control --reload`, then
   `echo 8192 | sudo tee /sys/block/sda/queue/read_ahead_kb` (or reboot).
 

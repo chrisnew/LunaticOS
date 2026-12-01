@@ -1,10 +1,10 @@
 # Plan: a faster start and less memory
 
 Status (2026-12-01, evening): **tasks 0 to 8, 10, 12 and 13 are done**, all of them on the EeePC but 6's release build; one look
-in the evening is left from 13. **Open:** the two long sessions of task 9, the check of the read-ahead after a
-reboot (task 10), and last the clean-up (task 11). In real logins the taskbar came after 24.3 s cold instead of 40.8 s, and after
+in the evening is left from 13. **Open:** the two long sessions of task 9 (the first one since 16:24) and last
+the clean-up (task 11). In real logins the taskbar came after 24.3 s cold instead of 40.8 s, and after
 about 9.5 s warm instead of 17.8 s ([task 5](#task-5-deploy-and-measure)). Since the boot changes ([task 7](#task-7-a-faster-boot-needs-root))
-the logon screen is about 5 s sooner, and the two cold logins after it took about 25.4 s. The evidence from before the work is
+the logon screen is about 5 s sooner. With 1024 kB of read-ahead (task 10) the first cold login took 21.6 s. The evidence from before the work is
 [below the tasks](#evidence).
 
 Goal: the XP desktop comes up sooner after the password, the machine boots faster, and the session takes less memory, on the
@@ -20,7 +20,7 @@ EeePC with its hard disk.
 | No huge pages | 9 to 11 MB less after 15 and 25 minutes; not known for a session of hours, or for games | the setting is done (off by choice); the two long sessions are open, perhaps far more is saved, see task 9 | 9 |
 | The profile is written at the deployment | bench: the wait moves there from the first login | **done**, not yet seen on the EeePC (next Wine deployment); that login took 103.8 s, about 93 s of it for this | 12 |
 | No `redshift -v` left behind | about 0.65 MB each, and an old login session stays | **done**: none left by two log offs; the screen's tint at the logon screen still to be looked at | 13 |
-| The disk's read-ahead | not tried; the new order is still 10 s slower cold than warm | **done:** 1024 kB instead of 8192 (cold on a copy 22.7 s against 24.0 s); the check after a reboot is open | 10 |
+| The disk's read-ahead | not tried; the new order is still 10 s slower cold than warm | **done:** 1024 kB instead of 8192; cold on a copy 22.7 s against 24.0 s, the first real cold login with it 21.6 s | 10 |
 
 The last two real logins before the work started took 29.7 and 26.4 s until the taskbar (warm).
 
@@ -598,7 +598,12 @@ EeePC, logged off (repo 31220ae, the copy `~/w4w-perf/b`, no run with a WARNING)
 **Chosen by the user** 2026-12-01: 1024 kB. The rule is
 [tools/eeepc/61-lunaticos-readahead.rules](../tools/eeepc/61-lunaticos-readahead.rules), for spinning internal disks only (`61`,
 not `60`: it needs `ID_BUS`, which `60-persistent-storage.rules` sets; as `60-…` it did nothing). Installed at 16:22, where
-the value became 1024 after a `change` and after an `add` event. **Open:** the check after a reboot.
+the value became 1024 after a `change` and after an `add` event.
+
+**After a reboot** (16:22, repo a848cf1, one boot and login): the value is 1024. The cold login took **21.6 s** to the
+taskbar (shell after 2.2 s), against 25.5 and 25.2 s in the two boots just before and 24.1 to 24.3 s before task 7. From the
+password to the start of Wine's services (journal) it was 15.3 s, against 18.4 and 18.7 s, and 17.5 to 17.6 s before task 7.
+LightDM was ready 29.4 s after the kernel started (29.2 and 28.8 s), so the boot until the logon screen is as before.
 
 It is 8192 kB, which no file in `/etc` or udev sets. It may help (large files read in one go) or hurt (a page fault reads up to
 8 MB around it). **Not tried.**
