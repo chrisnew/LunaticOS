@@ -316,11 +316,15 @@ def main():
     if args[0] == '--inside':
         session_run(args[1], Path(args[2]), float(args[3]), args[4])
         return 0
-    root = Path(argument(args, '--root', HERE.parents[2])).resolve()
+    given = argument(args, '--root')
+
+    def root():
+        # Only copy and run need it, and a copy of this file in /tmp has no checkout above it.
+        return Path(given or HERE.parents[2]).resolve()
     if args[0] == 'copy' and len(args) == 2:
-        copy(Path(args[1]).resolve(), root)
+        copy(Path(args[1]).resolve(), root())
     elif args[0] == 'run' and len(args) > 1:
-        run(Path(args[1]).resolve(), root, args[2:])
+        run(Path(args[1]).resolve(), root(), args[2:])
     elif args[0] == 'processes':
         if len(args) > 1:
             print_memory(memory(children(int(args[1]))))
