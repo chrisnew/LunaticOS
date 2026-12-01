@@ -38,6 +38,13 @@ the printer is paused or printing.
 
 *Bench, 2026-12-01 (repo 9dcc9ef with Wine 0196).*
 
+Its menus work, too: **Pause Printing**, **Resume Printing**, **Cancel All Documents**, and a document's **Pause**, **Resume** and
+**Cancel** are done in CUPS, and the window shows the result a moment later. Restart is not something CUPS can do and says so.
+
+<img src="images/showcase/printers-queue-pause.png" alt="XP's queue window of the paused printer Lab6, with the document G2 marked Paused" width="568" />
+
+*Bench, 2026-12-01 (Wine 0197).*
+
 ## Administrator permission
 
 When something on the Linux side needs administrator rights, the desktop fades to XP's grey and a dialog in XP's look says

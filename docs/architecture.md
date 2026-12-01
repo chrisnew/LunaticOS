@@ -758,7 +758,7 @@ netplwiz ─► netapi32 NetUser*, NetLocalGroup* (0179) ─► lunaticaccounts.
 
 XP's **Printers and Faxes** is XP's own, with CUPS behind it ([plans/printers.md](../plans/printers.md)). It lists CUPS's
 printers, marks the default and follows CUPS while it is open, and Windows programs print to them. A printer's Properties,
-Printing Preferences and test page work. The queue and changes made from XP to CUPS are not built yet.
+Printing Preferences and test page work, and so do the queue window and its pause, resume and cancel.
 
 - **XP's `printui.dll` and `compstui.dll`**, unmodified, native in `xp-explorer.exe` only (`extract.py`'s group `print`,
   `prefix/extras.py`). Shell32 calls 12 functions of `printui.dll` that are stubs in Wine, with undocumented parameters, so
@@ -781,6 +781,10 @@ Printing Preferences and test page work. The queue and changes made from XP to C
   default differs does it import again and signal, and XP then lists everything anew. With the folder closed, nothing asks.
   A connection with no peer (libcups takes a full backlog for a connection in progress, and then loops at 100% CPU) counts as
   CUPS out of reach (0193), and the import asks for the jobs first, so that a timeout makes one request and no reconnect (0196).
+- **Changes go to CUPS** (Wine patch 0197): Pause, Resume and Cancel All Documents of a printer, and a document's Pause, Resume
+  and Cancel, are one request each, from the Unix call `cups_request`: an operation from a fixed list, over a connection of its
+  own that is closed afterwards and never asks for a password. The user is in `lpadmin`, or CUPS says no and XP shows an error.
+  XP changes nothing before CUPS has said yes, and the following thread looks at once instead of after up to 3 s.
 
 ## The Recycle Bin
 

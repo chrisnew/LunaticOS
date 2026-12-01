@@ -15,7 +15,7 @@ Nothing was tried on the EeePC. **A full CUPS backlog no longer makes libcups lo
 | [3](#3-wine-the-folder-lists-the-printers-and-follows-cups) | Wine: the folder lists the printers and follows CUPS | **done** on the bench (2026-12-01) |
 | [4](#4-wine-properties-printing-preferences-and-the-test-page) | Wine: Properties, Printing Preferences, test page | **done** on the bench (2026-12-01) |
 | [5](#5-wine-the-queue-its-jobs-and-the-printers-state-read-only) | Wine: first a limit on the PPD download (and 0193's header put right), then the queue, its jobs, the state (read only) | **done** on the bench (2026-12-01): the limit, then the queue |
-| [6](#6-wine-changes-go-to-cups) | Wine: pause, resume, cancel, default, Delete (6a, 6b, 6c). 6b also fixes the default that changes back | open |
+| [6](#6-wine-changes-go-to-cups) | Wine: pause, resume, cancel, default, Delete (6a, 6b, 6c). 6b also fixes the default that changes back | 6a **done** on the bench (2026-12-01), 6b and 6c open |
 | [7](#7-add-printers-with-the-linux-program) | Add printers with the Linux program | open; tried, only checks and pictures are left |
 | [7b](#7b-the-ports-tab-investigate-later) | The Ports tab ticks no port | open, **later** (the user, 2026-12-01): investigate first |
 | [8](#8-on-the-eeepc) | On the EeePC | **only with the user's yes** |
@@ -980,7 +980,7 @@ Commit: `Wine NNNN: deleting a printer in XP deletes it in CUPS`
 **Done when** (each line in XP **and** with `lpstat -t`, `lpstat -o` or `lpstat -d`; `tester` is in `lpadmin`, the session is
 new, and there is no `~/.cups/lpoptions`)
 
-- [ ] 6a: Pause and Resume Laser: CUPS says the same, and XP's menu follows. Two new jobs of `tester`: Pause one (CUPS: state
+- [x] 6a: Pause and Resume Laser: CUPS says the same, and XP's menu follows. Two new jobs of `tester`: Pause one (CUPS: state
       4), Resume it (the command is 2; if not, stop and ask), Cancel it and only it. Cancel All Documents empties the queue.
       Restart gives an error, and the job stays as it was. A document printed from Notepad still prints.
 - [ ] 6b: Set Laser as the default in XP: `lpstat -d` says Laser, also after a new session, in XP as well. Set it back to PDF.
@@ -1024,6 +1024,24 @@ new, and there is no `~/.cups/lpoptions`)
 - [ ] `tests/print-jobs.c` still passes in both sizes. Add: `SetJobW` with `0x40000000` (which would be job 0) fails and cancels
       **nothing** (put a job in the queue first, and see that it is still there), and opening `\\THISCOMPUTER\PDF` works.
 - [ ] After 6a, 6b and 6c each: the checks of that part, `unimplemented function` 0, and the docs as in task 3.
+
+**As built, 6a (2026-12-01)**: Wine patch 0197, as planned, in `w4w-printers`, on a new queue `Lab6` (paused, jobs of
+`tester`) so that Laser's old jobs stayed. Picture: [a paused document](../docs/images/showcase/printers-queue-pause.png)
+([showcase](../docs/showcase.md#printers)).
+
+- Different from the plan: `cupsCancelJob2` returns the **status** (`ipp_status_t`, 0 is success), not 1: the first build
+  took a done cancel for a failure (error 1722 with the job gone). It now looks at `cupsLastError()` only.
+- Checked in XP's queue window and with `lpstat`: Pause Printing unticked and ticked again (CUPS: enabled, disabled; the title
+  says Printing, Paused), a document's Pause (CUPS: held, the status column says Paused), Resume (not held), Restart ("Error
+  processing command", nothing changed), Cancel (asks, then only that job is gone), Cancel All Documents (asks, then empty).
+  The resume command is 2, as expected.
+- `tests/print-changes.c` (new, in `tests/build.sh`): the same calls, one at a time, 32-bit and 64-bit. Job 0 and a job that
+  does not exist give 87 and cancel nothing; Restart gives 50; a paused job's error code is 0 for pause and resume.
+  `tests/print-jobs.c` now tests Restart, not Pause (Pause would hold real jobs): 83 checks PASS in both sizes, with Laser's 3.
+- **Outside `lpadmin`** (the group taken away with `gpasswd -d`, and no new session needed: cupsd looks at the group by name):
+  pause, resume, purge and cancel of root's job give 5 (`ERROR_ACCESS_DENIED`), a cancel of the user's own job works, no
+  password wait. **CUPS out of reach** (`none.sock`): pause and cancel give 1722. Both through the probe, not XP's menus.
+- **Not tried for 6a:** a document printed from Notepad (done once at the end of task 6), a server that never `accept()`s.
 
 ### 7. Add printers with the Linux program
 
