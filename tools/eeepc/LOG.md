@@ -61,7 +61,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | polkit | `/etc/polkit-1/rules.d/50-lunaticos-samba.rules`: `cr`, in the active local session, may start and stop `smbd` and `nmbd` | The XP session runs Samba only while something is shared | 2026-11-28 |
 | Accounts | `pkexec` (Debian's polkit front end); `/usr/local/libexec/win4wine-account` (root, 0755, a copy of `session/account_root.py`); `/usr/share/polkit-1/actions/org.lunaticos.account.policy` (`auth_admin_keep`). **No rule** for it since 2026-12-01 (before: `/etc/polkit-1/rules.d/50-lunaticos-accounts.rules`) | XP's User Accounts changes Linux and Samba accounts (plan phase 4, [plans/samba.md](../../plans/samba.md)) after an administrator's password in the permission prompt ([plans/uac.md](../../plans/uac.md)). Installed by `scripts/setup.sh` (`pkexec`) and `session/account_setup.py`. Accounts made there are for sharing only (shell `nologin`) | 2026-11-29; asks since 2026-12-01 |
 | Permission prompt | The XP session runs `session/polkit_agent.py`; `credui.dll` in `~/win4wine/.local/assets/credui` (not in Git). Switch: `"permission_prompt": false` in `session.json` | Asks for an administrator's password when Linux wants one ([plans/uac.md](../../plans/uac.md)) | 2026-11-30 |
-| sudo | `cr` needs a password. Until 2026-11-30: `(ALL : ALL) NOPASSWD: ALL`, removed by the user "for the time being" | With `NOPASSWD`, anyone with a terminal in the session was root without seeing the prompt | 2026-11-30 |
+| sudo | Without a password again since 2026-12-01 (`/etc/sudoers`: `%sudo ALL=(ALL:ALL) NOPASSWD: ALL`, `cr` is in `sudo`), set back by the user for the work on [plans/performance.md](../../plans/performance.md). Before: a password from 2026-11-30, when the user removed `NOPASSWD` "for the time being" | **Take it out again before the event:** with `NOPASSWD`, anyone with a terminal in the session is root without seeing the permission prompt | 2026-12-01 |
 | Show-off | `screenfetch` | Shows people what's running on the machine | 2026-11-27 |
 
 ## Open
@@ -87,6 +87,15 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-12-01: sudo without a password again
+
+- **What:** changed by the user, not in this session's commands; found as `/etc/sudoers` line 50:
+  `%sudo ALL=(ALL:ALL) NOPASSWD: ALL` (`sudo -n -l` lists it).
+- **Why:** so that the work on [plans/performance.md](../../plans/performance.md) can use `sudo` over ssh (the user's words:
+  it "should be available to you").
+- **Result:** `ssh HOST sudo -n true` works. While it is so, the permission prompt can be bypassed from any terminal.
+- **Undo:** `sudo visudo`, and take `NOPASSWD:` out of that line.
 
 ### 2026-12-01: a log off ends the session's other programs (repo 71ed1e1)
 
