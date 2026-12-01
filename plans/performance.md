@@ -1,6 +1,6 @@
 # Plan: a faster start and less memory
 
-Status (2026-12-01): **being carried out; task 0 is done, nothing is in the code yet.** Tasks 0 to 5 come first, in this order; 6 to
+Status (2026-12-01): **being carried out; tasks 0 and 1 are done, nothing is in the code yet.** Tasks 0 to 5 come first, in this order; 6 to
 10 can each be left out. The evidence is [below the tasks](#evidence).
 
 Goal: the XP desktop comes up sooner after the password, the machine boots faster, and the session takes less memory, on the
@@ -76,6 +76,8 @@ git push origin master
 
 Without it there is nothing to compare with. **Nothing is deployed before it is done.**
 
+**Done** 2026-12-01.
+
 1. **USER**, with the stick and other USB devices out: reboot, log on as soon as the logon screen is there, wait 2 minutes
    on the desktop without starting anything, and say so. Then read the numbers (2.). The same once more. Then log off and
    on (a warm login), wait, say so; that once more too. Four logins in all: cold, cold, warm, warm.
@@ -98,9 +100,37 @@ Without it there is nothing to compare with. **Nothing is deployed before it is 
 
 **Expected:** about 26 to 30 s until the taskbar warm, and more cold. **Done when** all numbers are in the table:
 
+Runs so far (2026-12-01, repo 02efa4c on the EeePC, all USB devices out):
+
+| # | Kind | Shell started | Taskbar | Boot: kernel + userspace | LightDM ready |
+|---|---|---|---|---|---|
+| 1 | cold | +31.4 s | +40.7 s | 8.1 + 27.7 s | 34.1 s |
+| 2 | cold | +31.5 s | +40.8 s | 8.1 + 28.2 s | 35.3 s |
+| 3 | warm | +10.4 s | +17.8 s | | |
+| 4 | warm | +10.4 s | +17.8 s | | |
+
+From the first run on, a `C:\Program Files` folder window opened by itself at the login. It is left as it is until the
+measuring is over, so that all runs have it.
+
+**The warm logins are much faster than expected** (17.8 s, not 26 to 30 s). Both followed a log off 5 to 10 minutes after
+booting. In run 3, `stage.py` took about 1.7 s (6.1 s in the findings below), `startmenu.exe recent` 7.0 s and the shell until
+the taskbar 7.4 s. Probably the files were still cached, unlike after a long session; not tested. So less is to be gained by a
+quick log off and on than the copies showed.
+
+**Memory** after run 4, the desktop idle and unlocked:
+
+| After the taskbar | `free` used | available | swap | `AnonPages` | `AnonHugePages` |
+|---|---|---|---|---|---|
+| 12.1 min | 778 MB | 1179 MB | 0 | not read | 194 MB |
+| 14.8 min | 789 MB | 1167 MB | 0 | 448 MB | 194 MB |
+
+At 14.8 minutes, `login-time.py processes`, without its own process: **477 MB PSS, 389 MB anonymous, 190 MB in huge pages**,
+44 processes. The largest by PSS: `xp-explorer.exe` 55.3, wineserver 39.3, `xp-lock.py` 33.5, `tray.py` 30.7, `redshift-gtk`
+30.1 MB. `dllhost.exe` had 16.3 MB. The list includes three `redshift -v`, of which earlier logins left some.
+
 | Real logins | shell started | taskbar | memory |
 |---|---|---|---|
-| before: cold, cold, warm, warm | | | |
+| before: cold, cold, warm, warm | 31.4, 31.5, 10.4, 10.4 s | 40.7, 40.8, 17.8, 17.8 s | after run 4, see below |
 | after task 5 (session): cold, cold, warm, warm | | | |
 | after task 5 (Wine): warm, warm | | | |
 
