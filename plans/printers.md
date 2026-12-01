@@ -2,7 +2,7 @@
 
 Status (2026-12-01): tasks 1 to 7 are built and checked on the bench (6 is Wine 0197 to 0199, see its "As built" notes). **Next is
 task 8, the EeePC**, which needs the user (logging out and on, sudo). Task 7b is to be investigated later. **A full CUPS backlog
-no longer makes libcups loop** (Wine 0193 and 0196): no watchdog is needed. Nothing was tried on the EeePC yet. Written so that
+no longer makes libcups loop** (Wine 0193 and 0196): no watchdog is needed. Nothing was tried on the EeePC yet. **Where task 8 stands (2026-12-01):** only its step 1, read only, was done. The EeePC was logged on, on commit a761e80, with 1957 MB RAM (1080 MB available), `sudo -n` working, and none of CUPS, `printer-driver-cups-pdf`, `system-config-printer` or `libcups2-dev` installed, and no `.local/assets/print`. Open before step 2: whether programs are open there (the user must log out), whether `"debug": "+timestamp,+winspool"` may go into `session.json`, and whether `sudo -n` may be used for `scripts/setup.sh`. Written so that
 Sonnet at medium effort can do the tasks: start with [how to work](#how-to-work).
 
 | Task | What | Status |
