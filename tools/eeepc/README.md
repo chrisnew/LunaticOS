@@ -141,8 +141,8 @@ password to that screen. Memory is read 14.8 minutes after the taskbar, the desk
 
 - The cold logins are right after a boot (LightDM ready about 35 s after the kernel starts). The warm ones follow a log off.
 - Since `boot-tune.sh` (2026-12-01, repo 95cd2b3), LightDM is ready 29.2 and 28.8 s after the kernel starts (kernel 8.1 to
-  8.2 s). The two cold logins after those boots took 25.5 and 25.2 s; why that is about 1 s more is not known
-  ([plan](../../plans/performance.md), task 7).
+  8.2 s). The two cold logins after those boots took 25.5 and 25.2 s; why that is about 1 s more is not known. The session's
+  new code is not it: on a copy, old and new code start in the same time ([plan](../../plans/performance.md), task 7).
 - Of the last row's 74 MB less, 16 MB are the orphan `dllhost.exe` that Wine 0192 ends. Most of the rest came with fewer huge
   pages (82 MB instead of 192), probably from the longer uptime, so do not count it as a saving.
 - Huge pages make memory readings depend on how long the machine has been up: compare `AnonHugePages` with them.

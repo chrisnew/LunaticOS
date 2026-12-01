@@ -463,8 +463,12 @@ for the login:
 - **`systemd-analyze`'s total is longer** (about 3.5 s): it ends with the last unit, and the network now starts beside the
   display manager instead of before it.
 - **The login after it took about 1 s longer** (25.5 and 25.2 s against 24.1 to 24.3 s). Task 8's code was deployed between
-  the two as well, so the two runs cannot say which of them it is, if either; both logins began after NetworkManager was
-  ready.
+  the two as well; both logins began after NetworkManager was ready.
+- **It is not the session's new code.** Logged off at 16:07, cold starts of the copy with the code of before (71ed1e1, with
+  its own `proxy.exe`) and of 31220ae in turn, until the taskbar: before 23.9, 23.1, 23.6, 23.4 s (median 23.5); after 24.1,
+  23.6, 23.2, 23.1 s (median 23.4). So the boot changes, or something else of those two boots; only reboots could tell. The
+  logins' journals put the delay between the keyboard step and the start of Wine's services (11.2 to 11.3 s instead of 10.4
+  to 10.5 s in three boots before), with no timer or other job running then, and the same time from there to the desktop.
 - Both boots: no failed unit, the wired network and ssh work, Wi-Fi is in the same state as in the three boots before (the
   device is up, not connected), and the logon works. GRUB's menu is still in `grub.cfg` with `timeout=1`; its time was not
   taken with a watch. A shutdown with an ssh connection open was not tried.
