@@ -756,8 +756,9 @@ netplwiz ─► netapi32 NetUser*, NetLocalGroup* (0179) ─► lunaticaccounts.
 
 ## Printers
 
-XP's **Printers and Faxes** is XP's own. The plan is CUPS behind it ([plans/printers.md](../plans/printers.md)); so far the
-folder opens and is **empty**.
+XP's **Printers and Faxes** is XP's own, with CUPS behind it ([plans/printers.md](../plans/printers.md)). It lists CUPS's
+printers, marks the default and follows CUPS while it is open, and Windows programs print to them. Properties, the queue and
+changes made from XP are not built yet.
 
 - **XP's `printui.dll` and `compstui.dll`**, unmodified, native in `xp-explorer.exe` only (`extract.py`'s group `print`,
   `prefix/extras.py`). Shell32 calls 12 functions of `printui.dll` that are stubs in Wine, with undocumented parameters, so
@@ -766,6 +767,14 @@ folder opens and is **empty**.
 - **No Add Printer wizard.** It stops because Wine's `ntprint.dll` lacks `PSetupFreeMem`, and XP's would install Windows
   drivers, which cannot print here. XP's policy `NoAddPrinter` takes "Add a printer" out of the task pane. File → Add
   Printer is still there and answers with XP's "Restrictions" message.
+- **CUPS** comes from `scripts/setup.sh`: the printer `PDF` (`cups-pdf`, files in `~/PDF`), the user in `lpadmin`, and no
+  `cups-browsed`. CUPS is the truth about printers.
+- **The import** (Wine's `winspool.drv`) copies CUPS's printers into the prefix's registry, which is what Windows programs
+  read. It runs when the first process loads `winspool.drv` (in a session, not before something asks for printers). When CUPS
+  does not answer, it changes nothing; Wine on its own deleted every printer then.
+- **Following CUPS** (Wine patch 0193): while a program waits for printer changes, as the open folder does, a thread of that
+  process asks CUPS every 3 s over a connection of its own with a 2 s limit. Only when a name, comment, place, state or the
+  default differs does it import again and signal, and XP then lists everything anew. With the folder closed, nothing asks.
 
 ## The Recycle Bin
 

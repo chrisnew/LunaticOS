@@ -1,6 +1,6 @@
 # Plan: printers, with CUPS behind XP's Printers and Faxes
 
-Status (2026-12-01): tasks 1 and 2 are built and checked on the bench; the rest is planned. The unknowns were tried on the bench with a throwaway prototype ([what is
+Status (2026-12-01): tasks 1 to 3 are built and checked on the bench; the rest is planned. The unknowns were tried on the bench with a throwaway prototype ([what is
 known](#what-is-known)). Nothing was tried on the EeePC. No decision is open. Written so that Sonnet at medium effort can do the
 tasks: start with [how to work](#how-to-work).
 
@@ -8,7 +8,7 @@ tasks: start with [how to work](#how-to-work).
 |---|---|---|
 | [1](#1-xps-printuidll-and-compstuidll-the-crash-is-gone) | XP's DLLs: the crash is gone (no CUPS, no Wine change) | **done** on the bench (2026-12-01) |
 | [2](#2-install-cups-and-build-wine-with-it) | `setup.sh` installs CUPS, Wine is built with it, the bench has it | **done** on the bench (2026-12-01); `setup.sh` itself not run |
-| [3](#3-wine-the-folder-lists-the-printers-and-follows-cups) | Wine: the folder lists the printers and follows CUPS | open |
+| [3](#3-wine-the-folder-lists-the-printers-and-follows-cups) | Wine: the folder lists the printers and follows CUPS | **done** on the bench (2026-12-01) |
 | [4](#4-wine-properties-printing-preferences-and-the-test-page) | Wine: Properties, Printing Preferences, test page | open |
 | [5](#5-wine-the-queue-its-jobs-and-the-printers-state-read-only) | Wine: the queue, its jobs, the state (read only) | open |
 | [6](#6-wine-changes-go-to-cups) | Wine: pause, resume, cancel, default, Delete (6a, 6b, 6c) | open |
@@ -450,25 +450,43 @@ Compile with `wine/patch-edit.py make dlls/winspool.drv/all`, and stop if it fai
 
 **Done when** (trace `+timestamp,+winspool`, folder open, no F5, at most 10 s)
 
-- [ ] Both printers show, and PDF is the default (a picture).
-- [ ] `lpadmin -p Lab -E -v socket://127.0.0.1:9 -m drv:///sample.drv/generic.ppd` shows Lab, and `lpadmin -x Lab` removes it.
-- [ ] 60 s without a change: the log has no new `init_unix_printers` and no new `get_ppd` line. (Control: both have new lines,
+- [x] Both printers show, and PDF is the default (a picture).
+- [x] `lpadmin -p Lab -E -v socket://127.0.0.1:9 -m drv:///sample.drv/generic.ppd` shows Lab, and `lpadmin -x Lab` removes it.
+- [x] 60 s without a change: the log has no new `init_unix_printers` and no new `get_ppd` line. (Control: both have new lines,
       or at least the first has, when `lpadmin` adds a queue.)
-- [ ] After the folder is closed: no new `enum_printers` lines in 15 s. Opened and closed quickly 10 times: no crash, the same
+- [x] After the folder is closed: no new `enum_printers` lines in 15 s. Opened and closed quickly 10 times: no crash, the same
       process ID, and the number of threads in `/proc/PID/status` (read as `tester`) is, 15 s later, at most 2 above that
       before.
-- [ ] **CUPS cannot be reached** in a new session ([the bench](#the-bench)), and the folder is opened: both printers are still
+- [x] **CUPS cannot be reached** in a new session ([the bench](#the-bench)), and the folder is opened: both printers are still
       in the registry and in the folder. Control: undo only the "ask first and return" part, build, and see in the same test
       that the registry has none. Then put it back, build, check again, and start a session with CUPS to bring them back.
-- [ ] **Empty CUPS**: with the folder open, `lpadmin -x` for **both** queues empties the folder and the registry. This is
+- [x] **Empty CUPS**: with the folder open, `lpadmin -x` for **both** queues empties the folder and the registry. This is
       another case than the one above, and a wrong check of the error breaks one of them. Make the queues again with `stop` and
       `start`.
-- [ ] Notepad, `type 'Hello'`, Ctrl+P, Print on PDF: `docker exec w4w-printers sh -c 'pdftotext /home/tester/PDF/*.pdf -'` has
+- [x] Notepad, `type 'Hello'`, Ctrl+P, Print on PDF: `docker exec w4w-printers sh -c 'pdftotext /home/tester/PDF/*.pdf -'` has
       the text (first look what is in `~/PDF`; a picture of the Print dialog).
-- [ ] Docs: the patch's row and the counts in `docs/patches.md`, "Printers" in `docs/architecture.md`, and `docs/showcase.md`
+- [x] Docs: the patch's row and the counts in `docs/patches.md`, "Printers" in `docs/architecture.md`, and `docs/showcase.md`
       with both pictures, linked from here (skill `screenshots`).
 
 Commit: `Wine NNNN: Printers and Faxes lists CUPS's printers`. Then push tasks 2 and 3.
+
+**As built (2026-12-01)**: Wine patch 0193, as planned. Pictures:
+[the folder](../docs/images/showcase/printers-folder.png) and
+[Notepad's Print dialog](../docs/images/showcase/printers-notepad.png) ([showcase](../docs/showcase.md#printers)).
+
+- Added to the plan: `OpenPrinterW` now reads the import's deletion mark under `init_mutex`. With imports during a session, a
+  program that opened a printer in the middle of one would have cleared its "fetch the PPD" flag without fetching it.
+- The trace: XP calls `FindFirst` with options and filter 0, then with filter `0xff`, as under
+  [what is known](#what-is-known).
+- 60 s with the folder open and nothing changing: the queries every 3 s, no `init_unix_printers`, no `get_ppd`. Adding and
+  removing a queue added lines of both. A changed comment and place reached the registry with one import each and no PPD.
+- Folder closed: no `enum_printers` lines in 15 s. 10 openings: one process ID, threads 7 before, 9 right after, 7 after
+  15 s, 10 `FindClose` for 10 openings.
+- CUPS out of reach: both printers stayed in the registry and the folder. Control, with the import's order as before: the
+  registry had none and the folder was empty.
+- After a session's start the shell has not loaded `winspool.drv`: the registry is brought up to date when the folder (or
+  another program that prints) is opened.
+- **Not tried:** a program known to be 64-bit, a server that takes the connection and never answers (task 5), and the EeePC.
 
 ### 4. Wine: Properties, Printing Preferences and the test page
 

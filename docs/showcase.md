@@ -9,6 +9,18 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Printers
+
+Start → **Printers and Faxes** lists the printers of the Linux underneath (CUPS), with the default marked, and a printer added
+or removed on the Linux side comes or goes within seconds. Windows programs print to them: what goes to `PDF` lands as a PDF
+in the user's `PDF` folder ([plans/printers.md](../plans/printers.md)).
+
+<img src="images/showcase/printers-folder.png" alt="XP's Printers and Faxes with the printers Laser and PDF, PDF marked as the default" width="800" />
+
+<img src="images/showcase/printers-notepad.png" alt="Notepad's Print dialog with the printer PDF, status Ready, comment PDF file" width="570" />
+
+*Bench, 2026-12-01 (repo e86eb43 with Wine 0193).*
+
 ## Administrator permission
 
 When something on the Linux side needs administrator rights, the desktop fades to XP's grey and a dialog in XP's look says
