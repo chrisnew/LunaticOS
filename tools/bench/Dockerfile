@@ -10,7 +10,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
         gir1.2-glib-2.0 gir1.2-gtk-3.0 gir1.2-pango-1.0 gir1.2-gdkpixbuf-2.0 librsvg2-common \
         libxcb1-dev cabextract p7zip-full locales dbus procps libgl1-mesa-dri mesa-utils udisks2 \
         libglib2.0-bin gvfs gvfs-backends gvfs-fuse smbclient samba gnome-keyring libsecret-tools iproute2 \
-        avahi-daemon avahi-utils \
+        avahi-daemon avahi-utils cups cups-client printer-driver-cups-pdf \
     && sed -i 's/^# *\(en_US.UTF-8 UTF-8\)/\1/; s/^# *\(ja_JP.UTF-8 UTF-8\)/\1/' /etc/locale.gen && locale-gen \
     && useradd -m -s /bin/bash tester && echo 'tester:Secret ^1' | chpasswd \
     && mv /usr/bin/fusermount3 /usr/local/bin/ && ln -s /usr/local/bin/fusermount3 /usr/bin/fusermount3 \

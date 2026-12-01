@@ -117,7 +117,7 @@ packages=(
     # Wine's translations (msgfmt): Wine's own programs and dialogs in the session's language
     gettext
     libx11-dev libxext-dev libxrender-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev
-    libfreetype-dev libfontconfig-dev libgnutls28-dev libgl-dev libasound2-dev libdbus-1-dev libudev-dev
+    libfreetype-dev libfontconfig-dev libgnutls28-dev libgl-dev libasound2-dev libdbus-1-dev libudev-dev libcups2-dev
     gcc-mingw-w64-i686 gcc-mingw-w64-x86-64
     # extraction, prefix creation
     cabextract p7zip-full xvfb xauth
@@ -137,6 +137,9 @@ packages=(
     # Network drives over SMB and sftp (gvfs), XP's Sharing tab (Samba's usershares),
     # see plans/samba.md; the keyring holds their saved passwords
     gvfs gvfs-backends gvfs-fuse smbclient samba gnome-keyring libpam-gnome-keyring
+    # XP's printers are CUPS's, with a printer that makes PDFs and the Linux program
+    # that adds printers (plans/printers.md). Without cups-browsed.
+    cups cups-client printer-driver-cups-pdf system-config-printer
     locales
 )
 if [[ $wayland == yes ]]; then
@@ -181,6 +184,17 @@ fi
 # start and stop Samba (session/samba_setup.py; "--undo" takes it back).
 if ! sudo python3 "$root/session/samba_setup.py" --user "$(id -un)" --check; then
     sudo python3 "$root/session/samba_setup.py" --user "$(id -un)"
+fi
+# Managing printers needs this group, and then no password (from the next logon).
+if ! id -nG "$(id -un)" | tr ' ' '\n' | grep -qx lpadmin; then
+    sudo usermod -aG lpadmin "$(id -un)"
+fi
+# Debian makes the PDF printer only while CUPS runs. Printing is not worth stopping the setup for.
+if ! { sudo systemctl enable --now cups.socket cups.path cups.service &&
+       { LC_ALL=C lpstat -v 2>/dev/null | grep -q 'cups-pdf:/' ||
+         sudo lpadmin -p PDF -E -v cups-pdf:/ -m lsb/usr/cups-pdf/CUPS-PDF_opt.ppd -o printer-is-shared=no; } &&
+       { LC_ALL=C lpstat -d 2>/dev/null | grep -q '^system default destination:' || sudo lpadmin -d PDF; }; }; then
+    printf 'Warning: the PDF printer could not be set up (see journalctl -u cups)\n' >&2
 fi
 # XP's User Accounts changes accounts through a root copy of session/account_root.py,
 # which polkit runs after an administrator's password (session/account_setup.py).

@@ -1,13 +1,13 @@
 # Plan: printers, with CUPS behind XP's Printers and Faxes
 
-Status (2026-12-01): task 1 is built and checked on the bench; the rest is planned. The unknowns were tried on the bench with a throwaway prototype ([what is
+Status (2026-12-01): tasks 1 and 2 are built and checked on the bench; the rest is planned. The unknowns were tried on the bench with a throwaway prototype ([what is
 known](#what-is-known)). Nothing was tried on the EeePC. No decision is open. Written so that Sonnet at medium effort can do the
 tasks: start with [how to work](#how-to-work).
 
 | Task | What | Status |
 |---|---|---|
 | [1](#1-xps-printuidll-and-compstuidll-the-crash-is-gone) | XP's DLLs: the crash is gone (no CUPS, no Wine change) | **done** on the bench (2026-12-01) |
-| [2](#2-install-cups-and-build-wine-with-it) | `setup.sh` installs CUPS, Wine is built with it, the bench has it | open |
+| [2](#2-install-cups-and-build-wine-with-it) | `setup.sh` installs CUPS, Wine is built with it, the bench has it | **done** on the bench (2026-12-01); `setup.sh` itself not run |
 | [3](#3-wine-the-folder-lists-the-printers-and-follows-cups) | Wine: the folder lists the printers and follows CUPS | open |
 | [4](#4-wine-properties-printing-preferences-and-the-test-page) | Wine: Properties, Printing Preferences, test page | open |
 | [5](#5-wine-the-queue-its-jobs-and-the-printers-state-read-only) | Wine: the queue, its jobs, the state (read only) | open |
@@ -365,17 +365,27 @@ tools/bench/bench.sh start w4w-printers && docker exec w4w-printers lpstat -t
 
 **Done when**
 
-- [ ] `bash -n` is clean for the four scripts (`setup.sh`, `container-build.sh`, `build.sh`, `bench.sh`).
-- [ ] `config.h` has `#define SONAME_LIBCUPS "libcups.so.2"`.
-- [ ] Control: the check in build.sh can fail. In a copy of `config.h` (in the scratchpad) without that line, the `grep -q`
+- [x] `bash -n` is clean for the four scripts (`setup.sh`, `container-build.sh`, `build.sh`, `bench.sh`).
+- [x] `config.h` has `#define SONAME_LIBCUPS "libcups.so.2"`.
+- [x] Control: the check in build.sh can fail. In a copy of `config.h` (in the scratchpad) without that line, the `grep -q`
       gives 1, and in the real one 0.
-- [ ] `lpstat -t`: PDF is the default, Laser is disabled. `id -nG tester` has `lpadmin`. After `gpasswd -d tester lpadmin` and
+- [x] `lpstat -t`: PDF is the default, Laser is disabled. `id -nG tester` has `lpadmin`. After `gpasswd -d tester lpadmin` and
       another `stop` and `start`, it does not. Put `tester` back with `usermod -aG lpadmin tester`.
-- [ ] After the folder was opened, `reg query 'HKLM\System\CurrentControlSet\Control\Print\Printers'` (in `bench.sh sh`, with
+- [x] After the folder was opened, `reg query 'HKLM\System\CurrentControlSet\Control\Print\Printers'` (in `bench.sh sh`, with
       `WINEPREFIX=$P $W`) lists `Laser` and `PDF`. **The folder is still empty**: that is task 3.
-- [ ] `cups-calls dests` as `tester` lists both, with state 5 for Laser and 3 for PDF.
+- [x] `cups-calls dests` as `tester` lists both, with state 5 for Laser and 3 for PDF.
 
 Commit: `setup: CUPS, and Wine is built with it` (do not push yet)
+
+**As built (2026-12-01)**, as planned, in the same session as task 3.
+
+- All of "Done when" passed in a new `w4w-printers` from a new image: PDF the default, Laser disabled, `lpadmin` gone after
+  `gpasswd -d` and a restart of the session and back after `usermod`; the registry lists both printers and the folder is empty.
+  `cups-calls dests` says `0x0000` with the text "Resource temporarily unavailable", as under [what is known](#what-is-known).
+- Different from the plan: `tests/cups-calls.c` also refuses a command without its queue, and a job command without a number
+  of at least 1 (job 0 is the current job). In setup.sh the block follows Samba's whole step, and INSTALL.md's undo lists both
+  `gpasswd` lines as commands.
+- **Not tried:** `scripts/setup.sh` itself, with the real `sudo` and `systemctl`.
 
 ### 3. Wine: the folder lists the printers and follows CUPS
 

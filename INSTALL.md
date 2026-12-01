@@ -49,13 +49,18 @@ If it fails, just run it again: finished steps are skipped. Everything it builds
 
 ## 2. What the script does
 
-1. Installs packages (Wine's build dependencies, Xorg, python3-xlib, fcitx5 + Mozc, UDisks2 for mounting disc images and USB sticks, gvfs and Samba for network drives and sharing, …), and LightDM if there is no display manager.
+1. Installs packages (Wine's build dependencies, Xorg, python3-xlib, fcitx5 + Mozc, UDisks2 for mounting disc images and USB sticks, gvfs and Samba for network drives and sharing, CUPS for printing, …), and LightDM if there is no display manager.
    It sets Samba up for XP's folder sharing (`session/samba_setup.py`): in `/etc/samba/smb.conf` the `[homes]`,
    `[printers]` and `[print$]` shares are switched off and **visitors from the network, guests or with an account, act as `lunatic-net`**, a system account made for them (no login, no home folder). It gets only what others may read or change, so what is private to you stays closed. Visitors reach only the folders you share from XP (never your home folder itself, and no files whose names start with a dot); a polkit rule lets the XP session start and stop Samba, which no longer starts at boot.
    It also lets XP's User Accounts change accounts (`session/account_setup.py`): a root-owned copy of `session/account_root.py`
    at `/usr/local/libexec/win4wine-account`, which polkit runs only after an administrator's password, asked for by the
    session's permission prompt, and nothing else. Accounts made there are for sharing only: they open
    your shared folders with their password, but cannot log on to the computer.
+   It sets up printing with **CUPS**, whose printers XP's Printers and Faxes is for. It makes the printer `PDF` (the default,
+   unless there is one already), whose documents land in `~/PDF`, and installs the program that adds printers (Print Settings,
+   `system-config-printer`). CUPS takes connections from this computer only, and `cups-browsed` is not installed, so network
+   printers are added by hand. **You are put in the group `lpadmin`**: from the next logon, managing printers (pausing,
+   deleting, choosing the default, cancelling anyone's documents) then needs **no password**.
 2. Fetches Wine 11.0, applies the patches and builds it (`.local/wine-install`; about 90 minutes on 4 cores; log in `.local/wine-build.log`).
    It builds a release: optimised, without debug symbols (about 420 MB installed, in `.local/wine-build-release`). An
    install whose patches are up to date is kept as it is, also a development build with debug symbols; to replace that with
@@ -203,8 +208,10 @@ sudo python3 session/samba_setup.py --undo       # Samba's smb.conf as it was, w
 python3 session/smb_share.py --clear             # the entries on the folders above shares (as the user)
 sudo userdel lunatic-net                         # the account visitors act as, made by samba_setup.py
 sudo python3 session/account_setup.py --undo      # the account helper and its polkit action
+sudo gpasswd -d $USER sambashare                  # no more folder sharing
+sudo gpasswd -d $USER lpadmin                     # managing printers asks for a password again
 ```
 
 The builds, extracted files and prefix go away with `.local/` of this checkout.
-Packages the script installed (LightDM included), the switch of display manager, the user's membership of `sambashare`
-(`sudo gpasswd -d $USER sambashare`) and the disabled `smbd` and `nmbd` are not undone.
+Packages the script installed (LightDM included, and CUPS with its printers), the switch of display manager and the
+disabled `smbd` and `nmbd` are not undone.

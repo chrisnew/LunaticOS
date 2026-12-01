@@ -19,7 +19,9 @@
 #   tools/bench/bench.sh start NAME [DEBUG] Xvfb and the session; waits for the XP shell.
 #                                           DEBUG goes to session.json's "debug". Samba
 #                                           is set up for XP's folder sharing, with
-#                                           tools/bench/systemctl-mock.py for systemd
+#                                           tools/bench/systemctl-mock.py for systemd.
+#                                           CUPS runs with the printers PDF (the
+#                                           default) and Laser (paused)
 #   tools/bench/bench.sh stop NAME          end the session and the wineserver
 #   tools/bench/bench.sh sh NAME < SCRIPT   run SCRIPT as the user, in the checkout, with
 #                                           DISPLAY, P (prefix) and W (wine) set
@@ -93,6 +95,23 @@ samba() {
             for i in \$(seq 50); do grep -q serving /tmp/systemctl-mock.log && break; sleep 0.1; done; }
         id -nG tester | grep -qw sambashare || usermod -aG sambashare tester
         python3 -I $checkout/session/samba_setup.py --user tester >/dev/null"
+}
+
+# CUPS with a PDF printer (the default, files in ~/PDF) and a paused one that keeps its
+# jobs. tester joins lpadmin only when the queues are made, so that a test can take it out.
+cups() {
+    docker exec "$name" test -x /usr/sbin/cupsd || return 0
+    docker exec -i "$name" sh -e <<'CUPS'
+grep -qE '(none|hang)\.sock' /etc/cups/client.conf 2>/dev/null && exit 0   # a test without CUPS
+pgrep -x cupsd >/dev/null || cupsd
+for i in $(seq 50); do LC_ALL=C lpstat -r 2>/dev/null | grep -q 'is running' && break; sleep 0.1; done
+LC_ALL=C lpstat -v 2>/dev/null | grep -q 'cups-pdf:/' && exit 0
+lpadmin -p PDF -E -v cups-pdf:/ -m lsb/usr/cups-pdf/CUPS-PDF_opt.ppd -o printer-is-shared=no -D 'PDF file' 2>/dev/null
+lpadmin -d PDF
+lpadmin -p Laser -E -v socket://127.0.0.1:9 -m drv:///sample.drv/generpcl.ppd -D 'Office laser' -L Hall 2>/dev/null
+cupsdisable Laser
+usermod -aG lpadmin tester
+CUPS
 }
 
 # XP's User Accounts: the root helper, installed as session/account_setup.py does, and run
@@ -187,6 +206,7 @@ start)
     debug=${1:-}
     udisks
     samba
+    cups
     accounts
     docker exec "$name" sh -c "[ -d $runtime ] || install -d -m 700 -o tester -g tester $runtime"
     as_user <<EOF

@@ -177,6 +177,14 @@ then `docker network connect w4w-net w4w-bench` and a peer started from the same
 `avahi-daemon` in each (`dbus-daemon --system --fork`, then `avahi-daemon --daemonize --no-drop-root --no-chroot` with
 `rlimit-nproc` removed from its configuration). Publish with `avahi-publish`.
 
+## Printers
+
+`start` runs CUPS (images made since 2026-12-01) with `PDF` (the default, its files in `/home/tester/PDF`) and `Laser`
+(paused, so it keeps its jobs); `tester` is in `lpadmin`. Change queues as root (`docker exec NAME lpadmin ...`);
+`tests/cups-calls.c` makes the requests Wine makes. cupsd cannot be killed here, so for "CUPS cannot be reached": `stop`,
+`docker exec NAME sh -c 'echo "ServerName /run/cups/none.sock" > /etc/cups/client.conf'`, check that `lpstat -r` as `tester`
+says it is not running, `start`; afterwards, stopped again, empty that file.
+
 ## Gotchas
 
 - Rootless Docker: the container's user cannot read this machine's scratchpad. Pipe scripts in (`bench.sh sh`), and get files
