@@ -754,6 +754,19 @@ netplwiz ─► netapi32 NetUser*, NetLocalGroup* (0179) ─► lunaticaccounts.
 - **Tests**: `tests/account*.py` (the Linux side, with stand-ins), `tests/accounts-provider.c` (the DLL) and
   `tests/accounts.c` (through netapi32 and advapi32); the last two make real accounts, so on the bench only.
 
+## Printers
+
+XP's **Printers and Faxes** is XP's own. The plan is CUPS behind it ([plans/printers.md](../plans/printers.md)); so far the
+folder opens and is **empty**.
+
+- **XP's `printui.dll` and `compstui.dll`**, unmodified, native in `xp-explorer.exe` only (`extract.py`'s group `print`,
+  `prefix/extras.py`). Shell32 calls 12 functions of `printui.dll` that are stubs in Wine, with undocumented parameters, so
+  we do not write them: the first, `RegisterPrintNotify`, crashed the shell. With Wine's `compstui.dll`, a printer's
+  Properties opened nothing (tried with a prototype). **Wine's `winspool.drv` stays**: it is what talks to CUPS.
+- **No Add Printer wizard.** It stops because Wine's `ntprint.dll` lacks `PSetupFreeMem`, and XP's would install Windows
+  drivers, which cannot print here. XP's policy `NoAddPrinter` takes "Add a printer" out of the task pane. File → Add
+  Printer is still there and answers with XP's "Restrictions" message.
+
 ## The Recycle Bin
 
 XP's own shell32 does all of it: a deleted file moves to `RECYCLER\<user SID>` on its drive under a new name (`D`, the drive's
