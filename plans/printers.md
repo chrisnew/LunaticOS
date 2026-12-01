@@ -10,7 +10,7 @@ tasks: start with [how to work](#how-to-work).
 | [2](#2-install-cups-and-build-wine-with-it) | `setup.sh` installs CUPS, Wine is built with it, the bench has it | **done** on the bench (2026-12-01); `setup.sh` itself not run |
 | [3](#3-wine-the-folder-lists-the-printers-and-follows-cups) | Wine: the folder lists the printers and follows CUPS | **done** on the bench (2026-12-01) |
 | [4](#4-wine-properties-printing-preferences-and-the-test-page) | Wine: Properties, Printing Preferences, test page | open |
-| [5](#5-wine-the-queue-its-jobs-and-the-printers-state-read-only) | Wine: the queue, its jobs, the state (read only) | open |
+| [5](#5-wine-the-queue-its-jobs-and-the-printers-state-read-only) | Wine: first a limit on the PPD download, then the queue, its jobs, the state (read only) | open |
 | [6](#6-wine-changes-go-to-cups) | Wine: pause, resume, cancel, default, Delete (6a, 6b, 6c) | open |
 | [7](#7-add-printers-with-the-linux-program) | Add printers with the Linux program | open; tried, only checks and pictures are left |
 | [8](#8-on-the-eeepc) | On the EeePC | **only with the user's yes** |
@@ -196,15 +196,21 @@ Programs → Settings → **Print Settings (Linux)**.
 
 ### Traps
 
-- **Never signal when nothing changed.** At each signal XP opens every printer again. The import marks each with
-  `PRINTER_STATUS_DRIVER_UPDATE_NEEDED`, so that opening it fetches its PPD again. The prototype did this every 3 s.
-- **The import runs once.** The first process that loads winspool does it, in `DllMain`, under the mutex
-  `__WINE_WINSPOOL_MUTEX__`. Others skip it while any process holds that mutex, and the shell keeps it for the whole session.
-  Notepad does not load winspool until it needs it.
-- **The import deletes what CUPS does not list**, with its settings. When CUPS could not be reached, every printer was deleted.
-  Never install a Wine with CUPS on the EeePC before task 3 is in it.
-- **`old_printer_check` calls `DeletePrinter`** for queues that are gone, and **the import calls `SetDefaultPrinterW`**. After
-  task 6 these functions change CUPS, so the import must use versions that only change the registry.
+- **Never signal when nothing changed.** At each signal XP opens every printer again. The import at a program's start marks
+  each with `PRINTER_STATUS_DRIVER_UPDATE_NEEDED`, so that opening it fetches its PPD again; later imports (0193) do not mark.
+  The prototype signalled every 3 s.
+- **The import runs at the first load, and again while a program waits for changes** (0193). The first process that loads
+  winspool does it, in `DllMain`, under the mutex `__WINE_WINSPOOL_MUTEX__`. Others skip that one while any process holds the
+  mutex's handle, as the shell does from its own first load on. While a handle of `FindFirstPrinterChangeNotification` is
+  open, a thread of that process imports again when CUPS differs. Neither the shell at its start nor Notepad loads winspool
+  before it needs it.
+- **The import deletes what CUPS does not list**, with its settings. Since 0193 only when CUPS answered: before, every printer
+  was deleted when CUPS could not be reached.
+- **An import holds `init_mutex`, and `OpenPrinterW` waits for it.** So nothing in an import may wait without a limit. The PPD
+  download of a printer that is new to Wine still does ([task 5](#5-wine-the-queue-its-jobs-and-the-printers-state-read-only)).
+- **`old_printer_check` calls `DeletePrinter`** for queues that are gone, and **the import calls `SetDefaultPrinterW`**, both
+  also from 0193's thread. After task 6 these functions change CUPS, so the import must use versions that only change the
+  registry.
 - **Why Delete lies** (from the code): `OpenPrinterW` accepts `\\COMPUTER\Lab` but keeps that whole text as the name.
   `DeletePrinter` then deletes a registry key that does not exist, ignores the error and returns `TRUE`. It has no trace.
 - **`cupsCancelJob2` with job 0 cancels the current job**, and a negative number is special too. Never pass a number below 1.
@@ -475,7 +481,10 @@ Commit: `Wine NNNN: Printers and Faxes lists CUPS's printers`. Then push tasks 2
 [Notepad's Print dialog](../docs/images/showcase/printers-notepad.png) ([showcase](../docs/showcase.md#printers)).
 
 - Added to the plan: `OpenPrinterW` now reads the import's deletion mark under `init_mutex`. With imports during a session, a
-  program that opened a printer in the middle of one would have cleared its "fetch the PPD" flag without fetching it.
+  program that opened a printer in the middle of one would have cleared its "fetch the PPD" flag without fetching it. This was
+  found by reading the code: **not reproduced, and not tested on its own**.
+- **Found afterwards** (from the code, not reproduced): the PPD download of a printer added during a session has no limit,
+  while the import holds `init_mutex`. [Task 5](#5-wine-the-queue-its-jobs-and-the-printers-state-read-only) gives it one.
 - The trace: XP calls `FindFirst` with options and filter 0, then with filter `0xff`, as under
   [what is known](#what-is-known).
 - 60 s with the folder open and nothing changing: the queries every 3 s, no `init_unix_printers`, no `get_ppd`. Adding and
@@ -527,6 +536,43 @@ Commit: `Wine NNNN: a printer's Properties and Preferences open`
 ### 5. Wine: the queue, its jobs and the printer's state (read only)
 
 In `dlls/winspool.drv`. No opt-in. This task never changes CUPS.
+
+**First, in a commit of its own: the PPD download gets a limit** (added after task 3).
+
+- **The problem** (from the code, not reproduced): since 0193 the worker adds a printer that appears during a session, and
+  `add_printer_driver` downloads its PPD with `cupsGetPPD3` on libcups' default connection, which has no limit, while
+  `init_mutex` is held. `OpenPrinterW` waits for that mutex, so a server that stops answering at that moment would hang every
+  program that opens a printer, the shell too.
+- **The fix**, in `get_ppd` (`cups.c`): give `cupsGetPPD3_wrapper` a connection from `cups_connect()` instead of 0, and close
+  it on every path. Without a connection: `STATUS_DEVICE_UNREACHABLE`, with the file unlinked as for a failed download. The
+  fallback `cupsGetPPD`, for a libcups without `cupsGetPPD3`, takes no connection and stays as it is. It is a fix to 0193:
+  `wine/patch-edit.py fold 0193`, and its header and row say so.
+- **What a download that gives up leaves**: Wine's built-in PPD, as any failed download does today (the trace says `using
+  internal fallback for`). The next logon's import marks the printer, and opening it fetches the PPD again.
+- **The check** (**not tried**): a server that answers everything but a PPD. Write it as `tools/bench/cups-hang-ppd.py`, with
+  its usage in its head and in the skill `bench`: it listens on the socket `/run/cups/ppd-hang.sock` (mode 0666; the name
+  ends in `hang.sock`, so `start` leaves CUPS alone) and forwards each connection to `/run/cups/cups.sock`. **Only while the
+  file `/tmp/ppd-stall` exists**, a request that is a `GET` of a `.ppd` file, and what follows it on that connection, is not
+  forwarded, and the connection stays open (that libcups asks for the PPD so was not checked). The steps:
+  1. With the session stopped, run it as root in the container, without the file, and point `/etc/cups/client.conf` at it.
+  2. `start`, and open the folder: both printers show, and their PPDs have been fetched.
+  3. `docker exec w4w-printers touch /tmp/ppd-stall`, then add Lab with `docker exec -e CUPS_SERVER=/run/cups/cups.sock
+     w4w-printers lpadmin ...`, so that `lpadmin` goes past it.
+  4. Afterwards remove the file, and with the session stopped empty `client.conf`.
+
+**Done when**, for the limit
+
+- [ ] Control, with 0193 as it is: after Lab is added, a double click on PDF, or opening the folder again, gets no answer for
+      more than 10 s. **If it does answer, the check proves nothing: stop and ask.**
+- [ ] With the fix: Lab shows within 15 s, the folder and the shell stay usable, and the trace has `using internal fallback
+      for` with Lab's file.
+- [ ] A normal session with CUPS, the folder opened and Lab added: **no** `using internal fallback` line, so the 2 s are enough
+      for a real download. (Task 8 looks for the same line on the EeePC, which is slower.)
+- [ ] The header of 0193 and its row in `docs/patches.md` name the limit.
+
+Commit: `Wine 0193: a PPD download gives up after 2 s`
+
+**Then the queue.**
 
 - **A new Unix call, `enum_jobs`** (with its WoW64 version, **added at the end of both function tables** and in the enum in
   `wspool.h`): `cupsGetJobs2( http, &jobs, queue or NULL, 0, CUPS_WHICHJOBS_ACTIVE )` over a connection of its own. Also load
@@ -590,7 +636,7 @@ In `dlls/winspool.drv`. No opt-in. This task never changes CUPS.
       ```
 
       The server ends by itself after 10 minutes. For a second try, use another name for its socket that ends in `hang.sock`
-      (`/run/cups/2hang.sock`), since the old file stays. PPD downloads still use the default connection, so if the shell hangs
+      (`/run/cups/2hang.sock`), since the old file stays. PPD downloads have their limit by now (above), so if the shell hangs
       longer than 10 s, look where (`+winspool`), and stop and ask.
 - [ ] Docs as in task 3, and the probe in `docs/development.md` and the skill `bench`.
 
@@ -708,7 +754,9 @@ If a step fails, stop and ask. There is no supported place known for "Add a prin
    out and in.
 4. Check: `lpstat -t` (PDF is the default), `id -nG` (with `lpadmin`), and `ss -ltn | grep 631` (only `127.0.0.1` and `[::1]`).
    Then the "Done when" lists of 1, 3, 4, 5, 6 and 7, **without** their controls and their tests without `lpadmin` or CUPS. A
-   PDF must land in `~/PDF`. If it does not, read `journalctl -k | grep -i apparmor`, and stop and ask.
+   PDF must land in `~/PDF`. If it does not, read `journalctl -k | grep -i apparmor`, and stop and ask. With
+   `+winspool` traced, there is no `using internal fallback` line (task 5's limit on the PPD download): if there is, stop and
+   ask.
 5. Measure: opening the folder for the first time after a logon and for the second time, and CPU and wakeups with it open and
    closed. **Closed must not be worse than in step 1.** `ps -o rss,etime -C cupsd` (8 MB on the bench), also after 2 minutes
    without printing: Debian's `cupsd.conf` has `IdleExitTimeout 60`, so it may have ended. Then time the first opening again.
@@ -725,5 +773,5 @@ cups.path cups.service`, and remove only the packages that were new in step 2.
 
 - "Add a printer" in the folder itself. The full form of change notifications (only what changed, not everything).
 - XP's balloon and sound when a document is printed (`Windows XP Print complete.wav` is already extracted).
-- The PPD download over a connection with a limit. `ipp-usb`, with a USB printer to try.
+- `ipp-usb`, with a USB printer to try.
 - Printers found on the network: My Network Places already shows them, as web pages.
