@@ -3,7 +3,8 @@
 Status (2026-12-01): tasks 1 to 5 are built and checked on the bench; 1 to 3 were reviewed afterwards ([what the review
 found](#review-of-tasks-1-to-3)), and 1b is a fix from that review. **Next is task 6** (task 5's two commits, the PPD limit and the queue, are done). Task 7b, found in task 4, is to be
 investigated later. The unknowns were tried on the bench with a throwaway prototype ([what is known](#what-is-known)).
-Nothing was tried on the EeePC. No decision is open. Written so that Sonnet at medium effort can do the tasks: start with
+Nothing was tried on the EeePC. **One decision is open (the user's):** whether a watchdog should bound requests to a CUPS that
+stops accepting connections ([found in task 5](#5-wine-the-queue-its-jobs-and-the-printers-state-read-only), "As built, the queue"). Written so that Sonnet at medium effort can do the tasks: start with
 [how to work](#how-to-work).
 
 | Task | What | Status |
@@ -213,6 +214,10 @@ Programs → Settings → **Print Settings (Linux)**.
 - **Never signal when nothing changed.** At each signal XP opens every printer again. The import at a program's start marks
   each with `PRINTER_STATUS_DRIVER_UPDATE_NEEDED`, so that opening it fetches its PPD again; later imports (0193) do not mark.
   The prototype signalled every 3 s.
+- **A CUPS that never `accept()`s blocks libcups for good** once its backlog is full (about 20 s with the folder open): the 2 s
+  limit of `cups_connect` does not hold, because `httpConnect2` and `httpReconnect2` succeed and the request then blocks. One
+  that accepts and holds the connection is bounded (3 s for jobs, 6 s for printers). Test "CUPS cannot be reached" with the
+  accepting one; the plan's one-liner is only good for the first few seconds. Open decision, see the status above.
 - **The import runs at the first load, and again while a program waits for changes** (0193). The first process that loads
   winspool does it, in `DllMain`, under the mutex `__WINE_WINSPOOL_MUTEX__`. Others skip that one while any process holds the
   mutex's handle, as the shell does from its own first load on. While a handle of `FindFirstPrinterChangeNotification` is
@@ -1003,6 +1008,10 @@ port with an error (decision 3).
 **Only after the user says yes, for this step. Ask again before each change that this list does not name.** Follow the skill
 `eeepc`. There is no CUPS server there yet, only `libcups2`. Tasks 1 and 1b alone can be deployed earlier, with no CUPS and no
 new Wine.
+
+**Before the first deployment, ask the user about the open decision at the top** (a CUPS that stops accepting connections
+blocks the queue window and the change worker for good). Task 5's queue (0196) also adds to the list of what the EeePC must show:
+the queue window of a paused printer, with its jobs, in under a second per refresh.
 
 **Until the PPD limit is in (task 5's first commit, checked on the bench): no Wine with 0193 or with CUPS goes to the EeePC, and
 `scripts/setup.sh` is not run there**, because it installs CUPS and builds Wine with it. Without the limit, a CUPS that stops
