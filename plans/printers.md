@@ -15,7 +15,7 @@ Nothing was tried on the EeePC. **A full CUPS backlog no longer makes libcups lo
 | [3](#3-wine-the-folder-lists-the-printers-and-follows-cups) | Wine: the folder lists the printers and follows CUPS | **done** on the bench (2026-12-01) |
 | [4](#4-wine-properties-printing-preferences-and-the-test-page) | Wine: Properties, Printing Preferences, test page | **done** on the bench (2026-12-01) |
 | [5](#5-wine-the-queue-its-jobs-and-the-printers-state-read-only) | Wine: first a limit on the PPD download (and 0193's header put right), then the queue, its jobs, the state (read only) | **done** on the bench (2026-12-01): the limit, then the queue |
-| [6](#6-wine-changes-go-to-cups) | Wine: pause, resume, cancel, default, Delete (6a, 6b, 6c). 6b also fixes the default that changes back | 6a and 6b **done** on the bench (2026-12-01), 6c open |
+| [6](#6-wine-changes-go-to-cups) | Wine: pause, resume, cancel, default, Delete (6a, 6b, 6c). 6b also fixes the default that changes back | **done** on the bench (2026-12-01): 6a, 6b, 6c |
 | [7](#7-add-printers-with-the-linux-program) | Add printers with the Linux program | open; tried, only checks and pictures are left |
 | [7b](#7b-the-ports-tab-investigate-later) | The Ports tab ticks no port | open, **later** (the user, 2026-12-01): investigate first |
 | [8](#8-on-the-eeepc) | On the EeePC | **only with the user's yes** |
@@ -240,7 +240,7 @@ Programs → Settings → **Print Settings (Linux)**.
 - **XP's default changes back during a session, until 6b.** With the folder open, any difference in CUPS, even only a
   printer's state, starts an import, and that sets CUPS's default. In tasks 4 to 6a this is **known and no reason to stop**:
   do not fix it there, do not use Set as Default Printer in their checks, and choose the printer by name.
-- **Why Delete lies** (from the code): `OpenPrinterW` accepts `\\COMPUTER\Lab` but keeps that whole text as the name.
+- **Why Delete lied, until 6c** (from the code): `OpenPrinterW` accepts `\\COMPUTER\Lab` but keeps that whole text as the name.
   `DeletePrinter` then deletes a registry key that does not exist, ignores the error and returns `TRUE`. It has no trace.
 - **`cupsCancelJob2` with job 0 cancels the current job**, and a negative number is special too. Never pass a number below 1.
 - **CUPS's and Wine's job numbers both start at 1**, and `GetJobW` and `SetJobW` use Wine's. That is why task 5 adds
@@ -1009,21 +1009,21 @@ new, and there is no `~/.cups/lpoptions`)
       folder and wait 10 s. Run `lpadmin -d PDF`. The registry must still have Laser and `lpstat -d` must say PDF: if not, the
       check is void, so stop and ask. Then run the probe with `default Laser`: it succeeds, and `lpstat -d` says Laser. Open the
       folder again: still Laser. Put PDF back as above.
-- [ ] 6c: Delete a new queue, Lab, in XP: after Yes it is gone in XP **and** in `lpstat -v`, and still gone after a new session.
+- [x] 6c: Delete a new queue, Lab, in XP: after Yes it is gone in XP **and** in `lpstat -v`, and still gone after a new session.
       Cancelling the question deletes nothing. If it was the default, XP and CUPS agree on another one, or CUPS has none.
-- [ ] 6c: `lpadmin -x` on another new queue, with the folder open: XP follows, and **Wine sent no delete request** of its own.
+- [x] 6c: `lpadmin -x` on another new queue, with the folder open: XP follows, and **Wine sent no delete request** of its own.
       Count the lines with `CUPS-Delete-Printer` in `/var/log/cups/access_log` before and after: only `lpadmin`'s is new.
       (The review saw such lines of `lpadmin -x` in this log.)
       Control: the Delete of the line above added one too. If that line is not in the log at all, the log does not show it, and
       this check is void: stop and ask.
-- [ ] **Outside `lpadmin`**: `gpasswd -d tester lpadmin`, then a new session (`docker exec -u tester w4w-printers id -nG` has no
+- [x] **Outside `lpadmin`**: `gpasswd -d tester lpadmin`, then a new session (`docker exec -u tester w4w-printers id -nG` has no
       `lpadmin`). Pause, Set as Default, Delete, Cancel All (with a job) and Cancel of root's job **each show an error**, and
       `lpstat -t`, `lpstat -o`, `lpstat -d` and the registry are the same as before. `tester` can still pause and cancel an own
       job, and print. Nothing waits for a password. Then `usermod -aG lpadmin tester` and a new session.
-- [ ] CUPS cannot be reached: Pause, Set as Default and Delete each show an error and change nothing in the registry.
-- [ ] `tests/print-jobs.c` still passes in both sizes. Add: `SetJobW` with `0x40000000` (which would be job 0) fails and cancels
+- [x] CUPS cannot be reached: Pause, Set as Default and Delete each show an error and change nothing in the registry.
+- [x] `tests/print-jobs.c` still passes in both sizes. Add: `SetJobW` with `0x40000000` (which would be job 0) fails and cancels
       **nothing** (put a job in the queue first, and see that it is still there), and opening `\\THISCOMPUTER\PDF` works.
-- [ ] After 6a, 6b and 6c each: the checks of that part, `unimplemented function` 0, and the docs as in task 3.
+- [x] After 6a, 6b and 6c each: the checks of that part, `unimplemented function` 0, and the docs as in task 3.
 
 **As built, 6a (2026-12-01)**: Wine patch 0197, as planned, in `w4w-printers`, on a new queue `Lab6` (paused, jobs of
 `tester`) so that Laser's old jobs stayed. Picture: [a paused document](../docs/images/showcase/printers-queue-pause.png)
@@ -1063,6 +1063,24 @@ new, and there is no `~/.cups/lpoptions`)
   it: `lpstat -d` says Laser (a default that XP already has is sent). Without the opt-in the probe changes only the registry.
 - Outside `lpadmin`: XP's menu entry shows PDF for a moment and then Laser again; the probe's `default PDF` gives error 5.
   CUPS out of reach (`none.sock`): the probe gives 1722 and the registry is unchanged. `unimplemented function`: 0.
+
+**As built, 6c (2026-12-01)**: Wine patch 0199, as planned.
+
+- `get_servername_from_name` compared the computer's name with case; it now ignores it. `\\W4W-PRINTERS\PDF`, the same in
+  lower case, and `PDF` open (probe `open`), `\\W4W-PRINTERS` alone opens the print server, `\\otherhost\PDF` and a queue that
+  does not exist fail with 1801.
+- In XP's folder, Delete this printer on a new queue `Lab`: No deletes nothing (`lpstat -v` still lists it), Yes removes it from
+  the folder, from `lpstat -v` and the registry, and `access_log` has one more `CUPS-Delete-Printer`. After a new session it is
+  still gone. Deleting the default printer (the probe's `delete LabD`, with `LabD` the CUPS default): CUPS and XP both have Lab6
+  as the default afterwards. `lpadmin -x Lab2` with the folder open: XP follows within 8 s, and the log has **one** more
+  `CUPS-Delete-Printer` (lpadmin's, so Wine sent none). The log does show these lines (the control is the Delete above).
+- Outside `lpadmin`: `delete LabD` gives 5 and the queue stays in CUPS and in the registry. CUPS out of reach: 1722, nothing
+  changes. `print-changes job cancel Lab6 0` gives 87 and the job stays.
+- A document printed from Notepad ("Hello from task six" on PDF) lands in `~/PDF`, and `pdftotext` finds the text.
+  `tests/print-jobs.c`: 83 checks PASS in 32 and 64 bit, with Laser's 3 jobs, on the last build. 0 `unimplemented function` in
+  every session of 6a to 6c.
+- **Not tried:** XP's own Delete outside `lpadmin` (the probe only), an import that finds a queue gone while a program has
+  that printer open, and the EeePC.
 
 ### 7. Add printers with the Linux program
 
