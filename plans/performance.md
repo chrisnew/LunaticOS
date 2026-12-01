@@ -1,22 +1,23 @@
 # Plan: a faster start and less memory
 
-Status (2026-12-01): **tasks 0 to 5 are done and on the EeePC; 6 to 11 are open.** Tasks 0 to 5 come first, in this order; 6 to
-10 can each be left out. The evidence is [below the tasks](#evidence).
+Status (2026-12-01): **tasks 0 to 5 are done and on the EeePC (repo 3f23d3d, Wine up to 0192); 6 to 11 are open.** 6 to 10 can
+each be left out. In real logins the taskbar now comes after 24.3 s cold instead of 40.8 s, and after about 9.5 s warm instead
+of 17.8 s ([task 5](#task-5-deploy-and-measure)). The evidence from before the work is [below the tasks](#evidence).
 
 Goal: the XP desktop comes up sooner after the password, the machine boots faster, and the session takes less memory, on the
 EeePC with its hard disk.
 
-| What | Measured on a copy (not a real login) | Task |
-|---|---|---|
-| Less work before the shell starts | until the taskbar: cold 32.1 → 19.4 s, warm 20.9 → 9.4 s | 2, 3 |
-| No orphan `dllhost.exe` | 11 to 16 MB less | 4 |
-| Wine without debug symbols (release) | about 3 s faster cold; 1.4 GB → 418 MB on disk | 6 |
-| Booting | not tried: the logon screen waits for NetworkManager (34.2 s after the kernel starts) | 7 |
-| No `keyboard-watch.exe` | not tried: it and its `start.exe` take 10 MB | 8 |
-| No huge pages | 9 to 11 MB less after 15 and 25 minutes; not known for a session of hours, or for games | 9 |
-| The disk's read-ahead | not tried; the new order is still 10 s slower cold than warm | 10 |
+| What | Measured on a copy (not a real login) | In real logins, 2026-12-01 | Task |
+|---|---|---|---|
+| Less work before the shell starts | until the taskbar: cold 32.1 → 19.4 s, warm 20.9 → 9.4 s | **done:** cold 40.8 → 24.3 s, warm 17.8 → about 9.5 s | 2, 3 |
+| No orphan `dllhost.exe` | 11 to 16 MB less | **done:** 16 MB less | 4 |
+| Wine without debug symbols (release) | about 3 s faster cold; 1.4 GB → 418 MB on disk | open | 6 |
+| Booting | not tried: the logon screen waits for NetworkManager (34.2 s after the kernel starts) | open | 7 |
+| No `keyboard-watch.exe` | not tried: it and its `start.exe` take 10 MB | open | 8 |
+| No huge pages | 9 to 11 MB less after 15 and 25 minutes; not known for a session of hours, or for games | open; perhaps far more, see task 9 | 9 |
+| The disk's read-ahead | not tried; the new order is still 10 s slower cold than warm | open; cold is 15 s slower than warm | 10 |
 
-The last two real logins before the changes took 29.7 and 26.4 s until the taskbar (warm).
+The last two real logins before the work started took 29.7 and 26.4 s until the taskbar (warm).
 
 ## Decisions
 
@@ -48,12 +49,13 @@ repository's root on the development machine unless they say otherwise; the host
 
 ### What is ready
 
-- `.local/perf-2026-12-01/` on the development machine (not in Git): `1-samefile.patch` and `2-start-order.patch`, checked
-  with `git apply --check` against aa29927, `combase-fixed.dll` (an i386 test build, only to compare with, never to be
-  shipped), the scripts of the rounds, and `research-notes.md` (an earlier version of this plan).
-- The container `w4w-perf`: a bench with the prototype in it. Task 2's `sync` copies the checkout over it.
-- On the EeePC, `~/w4w-perf` (about 7 GB): an unstripped copy, and in `b` a stripped one with the `combase` fix. **Only for
-  measuring, and deleted in task 11.** If they are gone, `login-time.py copy DIR` makes new ones (tried on the bench).
+- `.local/perf-2026-12-01/` on the development machine (not in Git): the two patches of tasks 2 and 3 (applied),
+  `combase-fixed.dll` (an i386 test build from before Wine 0192, never to be shipped), the scripts of the rounds, and
+  `research-notes.md` (an earlier version of this plan).
+- The container `w4w-perf`: a bench, stopped, with the checkout of task 4 and the Wine up to 0192.
+- On the EeePC, `~/w4w-perf` (4.3 GB after task 5): an unstripped copy, and in `b` a stripped one with the `combase` fix, both
+  with the Wine of before 0192. **Only for measuring, and deleted in task 11.** If they are gone, `login-time.py copy DIR`
+  makes new ones (tried on the bench).
 
 ## Tasks
 
@@ -100,7 +102,13 @@ Without it there is nothing to compare with. **Nothing is deployed before it is 
 
 **Expected:** about 26 to 30 s until the taskbar warm, and more cold. **Done when** all numbers are in the table:
 
-Runs so far (2026-12-01, repo 02efa4c on the EeePC, all USB devices out):
+| Real logins | shell started | taskbar | memory |
+|---|---|---|---|
+| before: cold, cold, warm, warm | 31.4, 31.5, 10.4, 10.4 s | 40.7, 40.8, 17.8, 17.8 s | after run 4: 477 MB PSS, 789 MB used |
+| after task 5 (session): cold, cold, warm, warm | 2.2, 2.2, 1.8, 1.8 s | 24.2, 24.3, 9.3, 9.5 s | after run 4: 482 MB PSS, 783 MB used |
+| after task 5 (Wine): warm, warm | 1.8, 2.2 s | 10.1, 9.9 s | after run 2: 408 MB PSS, 715 MB used (see task 5) |
+
+The runs before the change (2026-12-01, repo 02efa4c on the EeePC, all USB devices out):
 
 | # | Kind | Shell started | Taskbar | Boot: kernel + userspace | LightDM ready |
 |---|---|---|---|---|---|
@@ -109,8 +117,8 @@ Runs so far (2026-12-01, repo 02efa4c on the EeePC, all USB devices out):
 | 3 | warm | +10.4 s | +17.8 s | | |
 | 4 | warm | +10.4 s | +17.8 s | | |
 
-From the first run on, a `C:\Program Files` folder window opened by itself at the login. It is left as it is until the
-measuring is over, so that all runs have it.
+From the first run on, a `C:\Program Files` folder window opened by itself at the login. It was left as it is, so that all
+runs, those of task 5 too, have it. It is in `BUGS.md`.
 
 **The warm logins are much faster than expected** (17.8 s, not 26 to 30 s). Both followed a log off 5 to 10 minutes after
 booting. In run 3, `stage.py` took about 1.7 s (6.1 s in the findings below), `startmenu.exe recent` 7.0 s and the shell until
@@ -127,12 +135,6 @@ quick log off and on than the copies showed.
 At 14.8 minutes, `login-time.py processes`, without its own process: **477 MB PSS, 389 MB anonymous, 190 MB in huge pages**,
 44 processes. The largest by PSS: `xp-explorer.exe` 55.3, wineserver 39.3, `xp-lock.py` 33.5, `tray.py` 30.7, `redshift-gtk`
 30.1 MB. `dllhost.exe` had 16.3 MB. The list includes three `redshift -v`, of which earlier logins left some.
-
-| Real logins | shell started | taskbar | memory |
-|---|---|---|---|
-| before: cold, cold, warm, warm | 31.4, 31.5, 10.4, 10.4 s | 40.7, 40.8, 17.8, 17.8 s | after run 4: 477 MB PSS, 789 MB used |
-| after task 5 (session): cold, cold, warm, warm | 2.2, 2.2, 1.8, 1.8 s | 24.2, 24.3, 9.3, 9.5 s | after run 4: 482 MB PSS, 783 MB used |
-| after task 5 (Wine): warm, warm | 1.8, 2.2 s | 10.1, 9.9 s | after run 2: 408 MB PSS, 715 MB used (see task 5) |
 
 ### Task 2: `stage.py` does not read unchanged files again
 
@@ -220,7 +222,7 @@ they are from a copy. (The screenshots rule does not apply: the look does not ch
 - **A trap:** `wine/container-build.sh` applies a patch of the series again when its change is taken out of the source, so a
   control build made that way holds the fix. The control above was compiled with `patch-edit.py make` and copied by hand.
 - **Noticed:** with the wallpaper `(None)` the bench's desktop turns white although the colour is blue, with the old
-  `combase.dll` too. Not checked on the EeePC.
+  `combase.dll` too. Not checked on the EeePC. It is in `BUGS.md`.
 
 Skill `wine-patch`. In `create_surrogate_server` (`dlls/combase/rpc.c`), `open_appidkey_from_clsid` fails for a class without
 an AppID. Only 64-bit and WoW64 processes return that error. Patch 0023 makes `IsWow64Process` say FALSE in XP's Explorer, so
@@ -277,6 +279,8 @@ there the function goes on, reads an uninitialised `key`, and starts `dllhost.ex
 **Commit:** `Wine 0192: no dllhost.exe is left behind when Explorer starts`.
 
 ### Task 5: deploy and measure
+
+**Done** 2026-12-01: both parts are on the EeePC. The commit is `c9ac42a`.
 
 **Part 1, the session (tasks 2 and 3), 2026-12-01:** deployed at 3f23d3d (from 02efa4c). The first login, which does not
 count, had the taskbar after 9.2 s. Then, with all USB devices out and the screen saver off:
@@ -368,7 +372,7 @@ Two logins' worth of changes, measured apart. Ask before each.
 **Undo:** log off; `git checkout -B master COMMIT` with the noted commit; for Wine, `.local/wine-install-old` back in place of
 `.local/wine-install`, and the prefix additions again. `.staged.json` can be deleted at any time.
 
-**Done** 2026-12-01 (above). **Done when** the table in task 1 is filled, the numbers are in `tools/eeepc/README.md`, and `LOG.md` has an entry for each
+**Done when** the table in task 1 is filled, the numbers are in `tools/eeepc/README.md`, and `LOG.md` has an entry for each
 deployment with its table row ("Current state", Wine: up to 0192).
 **Commit:** `tools/eeepc: the faster start is on the EeePC, with its numbers`. Show the user the table before going on.
 
@@ -414,7 +418,8 @@ develop. Ask when to put the release on the EeePC, before the event.
 ### Task 7: a faster boot (needs root)
 
 Baseline: LightDM was ready (`ActiveEnterTimestampMonotonic`) 35.0 s after the kernel started (the boot of 2026-11-30), plus
-task 1's reboots. **Nothing of this has been tried.** The
+task 1's reboots: 34.1 and 35.3 s. In task 5's two reboots, 34.7 s both times (kernel about 8.1 s, then 27.6 to 27.8 s of
+userspace). So the logon screen is now the longest wait of a cold start. **Nothing of this has been tried.** The
 script is run by the **USER**, who reads it first. Write it as `tools/eeepc/boot-tune.sh` with `status`, `apply` and `undo`
 (bash, `set -euo pipefail`, `PATH` with the sbin directories; `apply` and `undo` refuse to run without root, and each can be
 run twice without harm):
@@ -499,6 +504,9 @@ fastest. Then ask the user. It would be a udev rule (`/etc/udev/rules.d/60-lunat
 reboot. Otherwise write the numbers here and change nothing. **Commit:** `tools/eeepc: the read-ahead, measured`.
 
 ### Task 11: clean up
+
+On 2026-12-01 after task 5, `/tmp` there (a tmpfs, so reboots had emptied it of the research's files) held only
+`w4w-login-time.py` and the `w4w-drive.py`, `w4w-sample.py` and `w4w-shot.py` that `eee.sh` copies over.
 
 Ask first, and look at what will be deleted. On the EeePC, check that nothing uses them (`pgrep -af w4w-perf`), then delete
 `~/w4w-perf` and what the research left in `/tmp`: `w4w-io.py`, `w4w-pymem.py`, `w4w-zygote.py`, `w4w-helpers-test.py`,
@@ -712,3 +720,5 @@ session.
 - **Each login can leave a `redshift -v` behind**: four were left from earlier logins on 2026-12-01. Not looked into.
 - `startmenu.log` is 235 KB at each login. Nearly all of it is registry key lines, which look like a list the wineserver
   prints as it ends.
+- **A `C:\Program Files` window opens at every login**, and **the desktop turns white without a wallpaper** (bench). Neither
+  comes from this plan; both are in `BUGS.md`.
