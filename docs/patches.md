@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 197 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 198 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -341,6 +341,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0195 | wineps: the paper page writes the output `DEVMODE` and reports `CPSUI_OK` (`CPSFUNC_SET_RESULT`) at OK, so XP's Printing Preferences keeps what was chosen. Before, XP took OK for Cancel; reporting the result alone saved the old settings, as XP saves during the report. `SETRESULT_INFO` is added to `ddk/compstui.h`. Wine's own `compstui` logs a FIXME for the report and nothing else changes. It belongs with 0001–0011 and has not been renumbered yet | no | not judged |
 | 0196 | winspool: XP's print queue window shows CUPS's jobs. `EnumJobsW` and `EnumJobsA` (stubs that failed, so the window said "Failed to open, retrying") list the jobs of a CUPS printer at levels 1 and 2, and `GetJobW` gives one (a job's number is CUPS's with `0x40000000`; `SetJobW` refuses them for now). `GetPrinter` level 2 gives `Status` (paused, printing) and `cJobs`, which the import and the change worker keep in the printer's key. The worker also follows the jobs: a job that comes, goes or changes signals the open handles and updates the two values, but never causes an import. A new Unix call, `enum_jobs`, asks CUPS over a connection with a 2 s limit. The import asks for the jobs before the printers (one request, so a timeout causes no reconnect that could loop in libcups on a nearly full backlog); only a server error (`0x05xx`) counts as no answer. It belongs with 0001–0011 and has not been renumbered yet | no | not judged |
 | 0197 | winspool: XP pauses printers and cancels jobs in CUPS. `SetPrinterW` at level 0 (pause, resume, purge: Pause Printing, Resume Printing, Cancel All Documents) and `SetJobW` for a CUPS job (pause, resume, cancel) go to CUPS through a new Unix call, `cups_request`: a fixed list of operations, a connection of its own with a 2 s limit, closed afterwards, never a password prompt, a job number of at least 1. CUPS's errors become Windows errors; nothing changes in XP before CUPS says yes, and the change worker then looks at once. Any other command or level gives `ERROR_NOT_SUPPORTED` | no | not judged |
+| 0198 | winspool: XP's default printer is CUPS's. `SetDefaultPrinterW` for a CUPS printer first sends CUPS-Set-Default (with the opt-in, through 0197's `cups_request`) and fails with CUPS's error if it says no; it sends also when XP already has that default. The registry part is `set_default_printer`, which the import and `DeletePrinter` call, so an import no longer takes a choice in XP back. XP's own menu entry (`printui.dll`) writes the registry itself, so the change worker also notices a default that differs from the one it wrote and from CUPS's, and sends it | yes | not judged |
 
 ## Order
 

@@ -785,6 +785,9 @@ Printing Preferences and test page work, and so do the queue window and its paus
   and Cancel, are one request each, from the Unix call `cups_request`: an operation from a fixed list, over a connection of its
   own that is closed afterwards and never asks for a password. The user is in `lpadmin`, or CUPS says no and XP shows an error.
   XP changes nothing before CUPS has said yes, and the following thread looks at once instead of after up to 3 s.
+- **The default printer** (Wine patch 0198) is CUPS's. XP's own Set As Default Printer (`printui.dll`) writes the registry
+  value itself, so the following thread notices a default that differs from the one it wrote and sends it to CUPS; if CUPS
+  refuses, the next import puts CUPS's default back. `SetDefaultPrinterW` sends it too (programs). `lpadmin -d` reaches XP.
 
 ## The Recycle Bin
 

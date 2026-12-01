@@ -15,7 +15,7 @@ Nothing was tried on the EeePC. **A full CUPS backlog no longer makes libcups lo
 | [3](#3-wine-the-folder-lists-the-printers-and-follows-cups) | Wine: the folder lists the printers and follows CUPS | **done** on the bench (2026-12-01) |
 | [4](#4-wine-properties-printing-preferences-and-the-test-page) | Wine: Properties, Printing Preferences, test page | **done** on the bench (2026-12-01) |
 | [5](#5-wine-the-queue-its-jobs-and-the-printers-state-read-only) | Wine: first a limit on the PPD download (and 0193's header put right), then the queue, its jobs, the state (read only) | **done** on the bench (2026-12-01): the limit, then the queue |
-| [6](#6-wine-changes-go-to-cups) | Wine: pause, resume, cancel, default, Delete (6a, 6b, 6c). 6b also fixes the default that changes back | 6a **done** on the bench (2026-12-01), 6b and 6c open |
+| [6](#6-wine-changes-go-to-cups) | Wine: pause, resume, cancel, default, Delete (6a, 6b, 6c). 6b also fixes the default that changes back | 6a and 6b **done** on the bench (2026-12-01), 6c open |
 | [7](#7-add-printers-with-the-linux-program) | Add printers with the Linux program | open; tried, only checks and pictures are left |
 | [7b](#7b-the-ports-tab-investigate-later) | The Ports tab ticks no port | open, **later** (the user, 2026-12-01): investigate first |
 | [8](#8-on-the-eeepc) | On the EeePC | **only with the user's yes** |
@@ -983,9 +983,9 @@ new, and there is no `~/.cups/lpoptions`)
 - [x] 6a: Pause and Resume Laser: CUPS says the same, and XP's menu follows. Two new jobs of `tester`: Pause one (CUPS: state
       4), Resume it (the command is 2; if not, stop and ask), Cancel it and only it. Cancel All Documents empties the queue.
       Restart gives an error, and the job stays as it was. A document printed from Notepad still prints.
-- [ ] 6b: Set Laser as the default in XP: `lpstat -d` says Laser, also after a new session, in XP as well. Set it back to PDF.
+- [x] 6b: Set Laser as the default in XP: `lpstat -d` says Laser, also after a new session, in XP as well. Set it back to PDF.
       While the folder is open, `lpadmin -d Laser` moves the mark without F5. Set it back with `lpadmin -d PDF`.
-- [ ] 6b: **the default does not change back.** Start with PDF as the default in XP and CUPS, Laser paused, and the folder open:
+- [x] 6b: **the default does not change back.** Start with PDF as the default in XP and CUPS, Laser paused, and the folder open:
 
       1. Set Laser as the default in XP, and wait 10 s. The registry (below) has Laser. If not, stop and ask: the rest would
          prove nothing.
@@ -1004,7 +1004,7 @@ new, and there is no `~/.cups/lpoptions`)
       ```
 
       It prints `Laser,wineps.drv,CUPS:Laser` or `PDF,wineps.drv,CUPS:PDF`.
-- [ ] 6b: **a default that XP already has is sent too** (not tried). Give `tests/print-jobs.c` a command `default NAME` that
+- [x] 6b: **a default that XP already has is sent too** (not tried). Give `tests/print-jobs.c` a command `default NAME` that
       calls `SetDefaultPrinterW`. With the folder opened once in this session, set Laser as the default in XP, then close the
       folder and wait 10 s. Run `lpadmin -d PDF`. The registry must still have Laser and `lpstat -d` must say PDF: if not, the
       check is void, so stop and ask. Then run the probe with `default Laser`: it succeeds, and `lpstat -d` says Laser. Open the
@@ -1042,6 +1042,27 @@ new, and there is no `~/.cups/lpoptions`)
   pause, resume, purge and cancel of root's job give 5 (`ERROR_ACCESS_DENIED`), a cancel of the user's own job works, no
   password wait. **CUPS out of reach** (`none.sock`): pause and cancel give 1722. Both through the probe, not XP's menus.
 - **Not tried for 6a:** a document printed from Notepad (done once at the end of task 6), a server that never `accept()`s.
+
+**As built, 6b (2026-12-01)**: Wine patch 0198, **with a different mechanism than planned**, after asking the user.
+
+- **The plan's premise was wrong.** XP's Set As Default Printer does not call `SetDefaultPrinterW`: in a `+reg` trace, the
+  shell's own process (`printui.dll`) reads `...\CurrentVersion\Devices` and writes `...\Windows\Device` itself, and the
+  winspool trace has no `SetDefaultPrinterW` line. With only the exported function changed, XP's menu entry changed the
+  registry and was back at the next import (control, with 0198's first build: registry Laser, `lpstat -d` PDF, then PDF).
+- **What was built**: (1) as planned, `SetDefaultPrinterW` sends CUPS-Set-Default first (with the opt-in, also when XP
+  already has that default), the import and `DeletePrinter` use `set_default_printer` (registry only). (2) The change worker
+  notices XP's own write: it remembers the default that its process last wrote (`written_default`); a registry default that
+  differs from that and from CUPS's is XP's choice, and is sent to CUPS (the worker wakes again at once). If CUPS says no, the
+  next look imports, so XP has CUPS's default again: no error is shown in XP's window for this, only the revert. It takes up to
+  3 s and only while the folder or a queue window is open.
+- **Control on 6a's build** (registry Laser after a probe's `default Laser`, `cupsenable Laser`): `init_unix_printers` 4 to 5,
+  the registry PDF again, `lpstat -d` PDF.
+- **On 6b's build**, in XP's folder (right click, Set as Default Printer): after 10 s registry, `lpstat -d` and the mark all say
+  Laser, and after `cupsenable Laser` (count 3 to 4, so an import ran) still Laser. `lpadmin -d PDF` and `lpadmin -d Laser` move
+  the mark within 8 s. With the folder closed, `lpadmin -d PDF` leaves XP's Laser, and the probe's `default Laser` (opt-in) sends
+  it: `lpstat -d` says Laser (a default that XP already has is sent). Without the opt-in the probe changes only the registry.
+- Outside `lpadmin`: XP's menu entry shows PDF for a moment and then Laser again; the probe's `default PDF` gives error 5.
+  CUPS out of reach (`none.sock`): the probe gives 1722 and the registry is unchanged. `unimplemented function`: 0.
 
 ### 7. Add printers with the Linux program
 
