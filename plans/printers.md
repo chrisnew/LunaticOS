@@ -1,14 +1,14 @@
 # Plan: printers, with CUPS behind XP's Printers and Faxes
 
 Status (2026-12-01): tasks 1 to 3 are built and checked on the bench, and were reviewed afterwards ([what the review
-found](#review-of-tasks-1-to-3)). **Next is task 1b, then 4.** The unknowns were tried on the bench with a throwaway prototype
-([what is known](#what-is-known)). Nothing was tried on the EeePC. No decision is open. Written so that Sonnet at medium effort
-can do the tasks: start with [how to work](#how-to-work).
+found](#review-of-tasks-1-to-3)). Task 1b, a fix from that review, is done too. **Next is task 4.** The unknowns were tried
+on the bench with a throwaway prototype ([what is known](#what-is-known)). Nothing was tried on the EeePC. No decision is
+open. Written so that Sonnet at medium effort can do the tasks: start with [how to work](#how-to-work).
 
 | Task | What | Status |
 |---|---|---|
 | [1](#1-xps-printuidll-and-compstuidll-the-crash-is-gone) | XP's DLLs: the crash is gone (no CUPS, no Wine change) | **done** on the bench (2026-12-01) |
-| [1b](#1b-both-dlls-or-neither) | A fix to task 1: XP's two DLLs are used together or not at all | open, **do it next**; the change was tried |
+| [1b](#1b-both-dlls-or-neither) | A fix to task 1: XP's two DLLs are used together or not at all | **done** on the bench (2026-12-01) |
 | [2](#2-install-cups-and-build-wine-with-it) | `setup.sh` installs CUPS, Wine is built with it, the bench has it | **done** on the bench (2026-12-01); `setup.sh` itself not run |
 | [3](#3-wine-the-folder-lists-the-printers-and-follows-cups) | Wine: the folder lists the printers and follows CUPS | **done** on the bench (2026-12-01) |
 | [4](#4-wine-properties-printing-preferences-and-the-test-page) | Wine: Properties, Printing Preferences, test page | open |
@@ -343,14 +343,24 @@ of the checkout, before and after the change, with the results below. It calls `
 
 **Done when**
 
-- [ ] Both outputs are as above.
-- [ ] `python3 extract/extract.py --missing .local/assets` does not name `print`. On this machine it prints `com`, before and
+- [x] Both outputs are as above.
+- [x] `python3 extract/extract.py --missing .local/assets` does not name `print`. On this machine it prints `com`, before and
       after the change: that is not part of this task.
-- [ ] In the bench, with both files: `stop`, `sync`, `prefix` (its output has **no** line with "Left out"), `start`. The folder
+- [x] In the bench, with both files: `stop`, `sync`, `prefix` (its output has **no** line with "Left out"), `start`. The folder
       still opens with both printers, `unimplemented function` is 0, and the process ID is the same before and after.
-- [ ] "As built" says that the message for a missing file in `apply()` was only read, not run, unless you ran it.
+- [x] "As built" says that the message for a missing file in `apply()` was only read, not run, unless you ran it.
 
 No docs and no showcase entry. Commit: `extract, prefix: XP's printer DLLs are used together or not at all`
+
+**As built (2026-12-01)**, as planned, with `task1b.diff` unchanged and `VERSION` still 25.
+
+- `check1b.py` gave the control's three lines before the change, and after it only the first one differed, as above.
+  `extract.py --missing` printed only `com` both times.
+- In `w4w-printers`: `prefix.log` has no "Left out" line, and both DLLs in `C:\xp\native` were copied again (new times, the
+  same SHA-256 as the extracted ones). The folder opened with Laser and PDF (the default), 0 `unimplemented function`, one
+  process ID before and after.
+- **Not run:** the message for a missing file in `apply()` was only read. `check1b.py` runs `missing_groups` and `copy_files`
+  only, so `apply()` leaving out the registry part was not run either.
 
 ### 2. Install CUPS, and build Wine with it
 
