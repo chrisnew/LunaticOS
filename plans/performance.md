@@ -756,8 +756,9 @@ Open:
 
 - **In the evening:** with the screen tinted, log off and look at the logon screen. Then the log off may also wait for
   Redshift's fade.
-- The 8 `redshift -v` from before the fix are still there. If they are gone after dusk, that confirms the expectation above
-  (SIGPIPE). A reboot ends them in any case. Ending them otherwise needs the user's go-ahead.
+- The 8 `redshift -v` from before the fix were all still there at 15:12, with Redshift still at "Daytime", when the reboot of
+  task 7 ended them. So whether they would have ended at dusk (SIGPIPE) stays unconfirmed; with the fix it no longer matters.
+- The log off at 15:52, after two reboots, left no `redshift` and no `closing` session.
 
 ## Later
 
