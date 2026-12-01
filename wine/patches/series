@@ -189,3 +189,4 @@
 0189-server-external-shown-lists.patch
 0190-advapi32-external-inherit-walk.patch
 0191-msi-component-from-descriptor.patch
+0192-combase-surrogate-needs-appid.patch

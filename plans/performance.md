@@ -1,6 +1,6 @@
 # Plan: a faster start and less memory
 
-Status (2026-12-01): **being carried out; tasks 0 to 3 are done, nothing is deployed yet.** Tasks 0 to 5 come first, in this order; 6 to
+Status (2026-12-01): **being carried out; tasks 0 to 4 are done, nothing is deployed yet.** Tasks 0 to 5 come first, in this order; 6 to
 10 can each be left out. The evidence is [below the tasks](#evidence).
 
 Goal: the XP desktop comes up sooner after the password, the machine boots faster, and the session takes less memory, on the
@@ -210,6 +210,17 @@ Docs: the startup order in `docs/architecture.md` ("The session"), and what it s
 they are from a copy. (The screenshots rule does not apply: the look does not change.)
 
 ### Task 4: Wine 0192, no orphan `dllhost.exe`
+
+**Done** 2026-12-01, on the bench (`w4w-perf`).
+
+- `dllhost.exe /PROCESSID:{DD522ACC-...}` was there 20 s after the start before the change, and not after it. Checked again
+  with only the old `combase.dll` put into the same install and prefix: it was back; with the fixed one, gone.
+- `tests/surrogate.c` printed the same before and after, 32-bit and 64-bit: `CoCreateInstance 0x00000000, new dllhost.exe: yes`.
+- Display Properties: Themes, Desktop and Appearance open with their content, and picking another wallpaper works.
+- **A trap:** `wine/container-build.sh` applies a patch of the series again when its change is taken out of the source, so a
+  control build made that way holds the fix. The control above was compiled with `patch-edit.py make` and copied by hand.
+- **Noticed:** with the wallpaper `(None)` the bench's desktop turns white although the colour is blue, with the old
+  `combase.dll` too. Not checked on the EeePC.
 
 Skill `wine-patch`. In `create_surrogate_server` (`dlls/combase/rpc.c`), `open_appidkey_from_clsid` fails for a class without
 an AppID. Only 64-bit and WoW64 processes return that error. Patch 0023 makes `IsWow64Process` say FALSE in XP's Explorer, so

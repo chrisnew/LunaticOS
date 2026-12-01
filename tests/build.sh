@@ -67,6 +67,7 @@ compile "$out/netshare-test.exe" "$root/tests/netshare.c" -lnetapi32 -ladvapi32 
 compile "$out/inherit-source-test.exe" "$root/tests/inherit-source.c" -ladvapi32
 compile "$out/home-rights-test.exe" -municode "$root/tests/home-rights.c" -ladvapi32
 compile "$out/msi-descriptor-test.exe" -municode "$root/tests/msi-descriptor.c" -ladvapi32
+compile "$out/surrogate-test.exe" "$root/tests/surrogate.c" -lole32 -luuid -ladvapi32
 compile "$out/class-probe.exe" -municode "$root/prefix/class-probe.c" -lole32 -luuid
 
 compile "$out/display-test.exe" -s "$root/tests/display.c" -luxtheme -lgdi32
