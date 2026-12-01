@@ -37,6 +37,8 @@ wine/patch-edit.py sync                      # checks that the series gives the 
   change to `wine/patches/` without `sync` it starts from upstream again (about 15 minutes).
 - `container-build.sh` may also run between `mark` and `fold`: the series is unchanged then, so it builds the edited source
   as it is, and the bench can try the change before it is a patch.
+  It applies a patch of the series again when its change is taken out of the source: for a control build without a patch,
+  compile the module with `patch-edit.py make` and copy it into `.local/wine-install` by hand, then restore both.
 - Then the docs, in the same commit: the patch's header (Purpose, Wine before, Change, Evidence, Scope), its row in the table
   of [docs/patches.md](../../../docs/patches.md), the count at the top ("holds N patches") and the opt-in ranges if it needs
   none. Renumbering also means fixing the numbers cited elsewhere (`grep -rn 0123 docs plans tests`).
