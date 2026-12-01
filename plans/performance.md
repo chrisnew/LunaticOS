@@ -559,6 +559,21 @@ numbers here instead.
 them (the shell that started the supervisor stays at 1). `tests/keyboard.py`, `screen_guard.py`, `linux_apps.py`,
 `logoff.py` and `samefile.py` pass there. **Open:** the two sessions on the EeePC, below.
 
+**Session 1, with huge pages** (the default), since the login of 16:24 on 2026-12-01 (repo a848cf1, screen saver off). The
+user, early on: "it feels a bit faster than usual". At 17:36, with Age of Empires II running for 8 minutes, Word, HexChat and
+`htop` open too, after web browsing:
+
+- 30 s of CPU (`eee.sh sample 30`, percent of one of 4 logical CPUs): `Empires2.Exe` 125.8, Xorg 20.8, wineserver 16.8,
+  pulseaudio 14.9, all 188.1; 6195 wakeups a second.
+- Memory (`login-time.py processes`, which counts itself with 8.0 MB): 664.6 MB PSS, 510.0 MB anonymous, 236.0 MB in huge
+  pages, 10.6 MB swapped, 46 processes; `Empires2.Exe` 134.5 MB PSS, 85.2 anonymous, 38.0 in huge pages. `free`: 940 MB used,
+  1017 available, 21 MB of swap. `AnonPages` 558 MB, `AnonHugePages` 246 MB.
+
+**At 18:00 the shell was restarted** (attempt 2) to deploy Wine 0033 (`tools/eeepc/LOG.md`, repo a761e80): Wine's processes
+are new from then on, the Python helpers still those of 16:24, and a second `redshift-gtk` started beside the login's (take
+its share out of a memory reading). The repository there also went to 34290fd at 17:02, whose WM takes effect at the next
+login.
+
 Seen in task 5, a real session: with 82 MB in huge pages instead of 192 to 196 MB, the session took about 57 MB less PSS
 beside `dllhost.exe`'s share, most of it in Wine's service processes. The two readings differ in more than the huge pages
 (uptime, free memory), so this is not a measurement of the switch, but the saving over a long session may be far above the 9 to
