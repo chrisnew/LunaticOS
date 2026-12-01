@@ -1,8 +1,10 @@
 # Plan: a faster start and less memory
 
-Status (2026-12-01): **tasks 0 to 5 are done and on the EeePC (repo 3f23d3d, Wine up to 0192); 6 to 11 are open.** 6 to 10 can
-each be left out. In real logins the taskbar now comes after 24.3 s cold instead of 40.8 s, and after about 9.5 s warm instead
-of 17.8 s ([task 5](#task-5-deploy-and-measure)). The evidence from before the work is [below the tasks](#evidence).
+Status (2026-12-01): **tasks 0 to 5 are done and on the EeePC (repo 3f23d3d, Wine up to 0192); 6 to 13 are open.** 6 to 10 can
+each be left out. **Next: 12, 13 and 6** (12 and 6 need nobody at the EeePC, 13 begins with a question to the user). 7 to 11
+start only when the user says so, and 11 comes last. In real logins the taskbar now comes after 24.3 s cold instead of 40.8 s,
+and after about 9.5 s warm instead of 17.8 s ([task 5](#task-5-deploy-and-measure)). The evidence from before the work is
+[below the tasks](#evidence).
 
 Goal: the XP desktop comes up sooner after the password, the machine boots faster, and the session takes less memory, on the
 EeePC with its hard disk.
@@ -15,6 +17,8 @@ EeePC with its hard disk.
 | Booting | not tried: the logon screen waits for NetworkManager (34.2 s after the kernel starts) | open | 7 |
 | No `keyboard-watch.exe` | not tried: it and its `start.exe` take 10 MB | open | 8 |
 | No huge pages | 9 to 11 MB less after 15 and 25 minutes; not known for a session of hours, or for games | open; perhaps far more, see task 9 | 9 |
+| The profile is written at the deployment | bench: the wait moves there from the first login | open; that login took 103.8 s, about 93 s of it for this | 12 |
+| No `redshift -v` left behind | about 0.65 MB each, and an old login session stays | open; six after six log offs | 13 |
 | The disk's read-ahead | not tried; the new order is still 10 s slower cold than warm | open; cold is 15 s slower than warm | 10 |
 
 The last two real logins before the work started took 29.7 and 26.4 s until the taskbar (warm).
@@ -329,6 +333,10 @@ the rest is where huge pages went (`winedevice.exe` x2 22.9 to 9.2 MB, `rpcss.ex
 `svchost.exe` 7.7 to 1.8, `plugplay.exe` 9.7 to 3.8). Probably the kernel found fewer free 2 MB areas, with 88 MB free and the
 page cache full after a longer uptime and the deployment; not tested. See task 9.
 
+**408 MB is not a level that it stays at.** In the same session, read at 13:27, about 21 minutes after the taskbar: 108 MB in
+huge pages and 738 MB used (82 and 715 MB at 14.8 minutes). The 47 processes instead of 44 fit the `redshift -v` left by
+earlier logins (task 13): six instead of two, less `dllhost.exe`.
+
 Two logins' worth of changes, measured apart. Ask before each.
 
 1. **The session (tasks 2 and 3).** **USER** logs off. Then, with `HOST` replaced:
@@ -432,6 +440,10 @@ run twice without harm):
 3. **GRUB waits 1 s** instead of 5: only the line `GRUB_TIMEOUT=5` in `/etc/default/grub`, then `update-grub`. Undo: 5, and
    `update-grub`. The menu must still be there, as it leads to the older kernel.
 
+**Before `apply`**, the one number that task 5 left out, a cold login with Wine 0192: **USER** reboots and logs on as in task 1.1,
+USB devices out and the screen saver off. Read the numbers as in task 1.2, and put them in task 1's table and in
+`tools/eeepc/README.md`.
+
 After `apply`, before rebooting: `systemctl daemon-reload`, then `systemd-analyze verify systemd-user-sessions.service` must
 print nothing about that unit, and `status` must show the three changes. **USER** reboots twice. Read `systemd-analyze` and
 LightDM's `ActiveEnterTimestampMonotonic` each time, and check that Wi-Fi and the wired network come up, that ssh works, and
@@ -512,6 +524,80 @@ Ask first, and look at what will be deleted. On the EeePC, check that nothing us
 `~/w4w-perf` and what the research left in `/tmp`: `w4w-io.py`, `w4w-pymem.py`, `w4w-zygote.py`, `w4w-helpers-test.py`,
 `w4w-pyhelpers.py`, `w4w-all.txt`, `w4w-hl` and `w4w-login-time.py`. Here: `tools/bench/bench.sh rm w4w-perf`, **only that
 container**. Keep `.local/perf-2026-12-01/` until the user agrees. Complete the `LOG.md` entry about `~/w4w-perf`.
+
+### Task 12: the registry profile is written at the deployment
+
+Do this before task 6, which changes `setup.sh` too. The first login after a Wine update took 103.8 s, because `stage.py`
+wrote the XP registry profile again. `.xp-registry-version` holds the profile's version and the `.update-timestamp` of the Wine
+update that it followed. On the EeePC, the prefix additions updated the prefix at 12:36, and the profile followed only in the
+login at 12:47. The additions (`extras.py`, `linux_apps.py`, `pins.py`) never write it; only `stage.py --wine` does.
+
+Tried on the bench (`w4w-perf`, 2026-12-01, no session running, `stage.py` run by hand, nothing in the repo changed): after
+the additions the file said `28 0` beside the timestamp `1796121321`. `stage.py --wine` then printed `Updating dedicated
+prefix Wine/XP registry profile` (8 s there) and the file said `28 1796121321`. A second run printed nothing, and
+`extras.py --check` still passed.
+
+1. The control, **before the change**. Never set only `.update-timestamp` to 0: with the same Wine it comes back to the value
+   that the profile was recorded with, so the check would pass without the fix. Both files must look like an older Wine's:
+
+   ```sh
+   tools/bench/bench.sh stop w4w-perf
+   tools/bench/bench.sh sh w4w-perf <<'EOF'
+   v=$(cut -d' ' -f1 $P/.xp-registry-version)
+   echo 0 > $P/.update-timestamp; echo "$v 0" > $P/.xp-registry-version
+   cat $P/.update-timestamp $P/.xp-registry-version
+   EOF
+   tools/bench/bench.sh prefix w4w-perf
+   tools/bench/bench.sh sh w4w-perf <<< 'cat $P/.update-timestamp $P/.xp-registry-version'
+   ```
+
+   **Expected:** `0` and `28 0`, then after the additions a new timestamp, but still `28 0`. **Stop and ask** if not. Scripts
+   for `bench.sh sh` end at the first command that fails, also at a `pgrep` that finds nothing: add `|| true` to those.
+2. The change: after the additions and their `wineserver -k` and `-w`, run `prefix/stage.py PREFIX --wine WINE` in its own
+   `xvfb-run`, as the login does it, after the additions. Not inside their `xvfb-run`, where their Wine is still running. Its
+   output goes to the same log, and a failure is reported as the additions' is. In three places:
+   - `scripts/setup.sh`, only in the branch that runs the additions;
+   - `tools/bench/bench.sh prefix`, with a `wineserver -k` before its `-w`. Its head comment says so too;
+   - the Wine row of the skill `eeepc`, and the commands of task 5.3 above (before `extras.py --check`).
+3. The steps of 1. again (there is no need to `sync`, because `bench.sh` runs from here). **Expected:** the second field of
+   `.xp-registry-version` is now the timestamp. Then `python3 prefix/stage.py $P --wine $W` through `bench.sh sh` prints
+   nothing about the profile, `python3 prefix/extras.py $P --check $W` ends with 0, and the session starts with
+   `"attempt": 1`. `bash -n` on both scripts. `setup.sh` itself is not run: say so.
+
+On the EeePC it shows only at the next Wine deployment. Do not deploy Wine just for this. Put the first login's time after
+that deployment here, beside the 103.8 s.
+
+**Commit:** `setup: the first login after a Wine update no longer waits for the registry profile`.
+
+### Task 13: no `redshift -v` is left behind at log off
+
+It is in `BUGS.md`, with what was seen. **The cause is not confirmed**, so this task finds it first, and fixes nothing until
+the user has agreed to a fix. It has its own commit, apart from task 12.
+
+- **Seen on the EeePC, 2026-12-01, 13:27:** six `redshift -v` from six log offs since the boot at 11:56, and the running one.
+  Each of the six is alone in its login session's scope, its parent is systemd (PID 1), and logind keeps that session as
+  `closing`. `KillUserProcesses` is off.
+- `redshift-gtk`, started from XP's StartUp folder, has its own session and process group, which its `redshift -v` is in too.
+  The supervisor's `halt()` ends only the groups of what it started itself, so it does not reach this one.
+- `redshift-gtk` sends its child SIGINT when it gets SIGTERM or SIGINT. **The first guess, not shown:** it goes when the X
+  server ends, without getting a signal, and leaves the child.
+- **Docker cannot test this.** Redshift's AppArmor profile on the development machine also applies in a container, and denies
+  signals from there (`peer="runc"` in the kernel log; `PermissionError` in `redshift-gtk`, also for root). With `-m dummy`
+  and the X server ended, no `redshift` was left in the container, but `dummy` does not do what the EeePC's method does, so
+  that does not count either. On the EeePC `redshift-gtk` is unconfined, and the profile allows signals from unconfined
+  processes; it has not been tested whether they arrive.
+
+1. Ask the user for one log off, with a read-only watch on it over ssh: every 0.2 s until 15 s after the log off, the time and
+   `ps -eo pid,ppid,pgid,stat,args` for `redshift`, `redshift-gtk`, the supervisor and Xorg. Note which one ends first, and
+   whether `redshift-gtk` ends before or after Xorg.
+2. That order does not show which signal it got. If the order leaves more than one explanation, say so, and say what would
+   tell them apart. Do not end processes in the live session to try it.
+3. Write the result here and in `BUGS.md`, with the fixes it leaves open, and **stop and ask** which one to make. Do not
+   switch on logind's `KillUserProcesses`, which would end everything else that should outlive a session too. Do not end
+   every process called `redshift` by its name. Ending the six that are there needs the user's go-ahead.
+
+**Done when** two log offs with the fix leave no new `redshift -v`, and `loginctl` shows no new session as `closing`. A
+`redshift` that is ended on purpose must not leave the screen tinted at the logon screen: look at it in the evening.
 
 ## Later
 
@@ -717,7 +803,8 @@ session.
 
 ### Noticed on the way
 
-- **Each login can leave a `redshift -v` behind**: four were left from earlier logins on 2026-12-01. Not looked into.
+- **A `redshift -v` is left behind at log off**: four were left from earlier logins on 2026-12-01, and later that day, after
+  another boot, six after six log offs. See task 13; it is in `BUGS.md`.
 - `startmenu.log` is 235 KB at each login. Nearly all of it is registry key lines, which look like a list the wineserver
   prints as it ends.
 - **A `C:\Program Files` window opens at every login**, and **the desktop turns white without a wallpaper** (bench). Neither
