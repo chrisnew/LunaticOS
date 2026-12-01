@@ -1,7 +1,7 @@
 # Plan: a faster start and less memory
 
-Status (2026-12-01): **tasks 0 to 5 are done and on the EeePC (repo 3f23d3d, Wine up to 0192); 6 to 13 are open.** 6 to 10 can
-each be left out. **Next: 12, 13 and 6** (12 and 6 need nobody at the EeePC, 13 begins with a question to the user). 7 to 11
+Status (2026-12-01): **tasks 0 to 5 are done and on the EeePC (repo 3f23d3d, Wine up to 0192), and 12 is done; 6 to 11 and 13
+are open.** 6 to 10 can each be left out. **Next: 13 and 6** (6 needs nobody at the EeePC, 13 begins with a question to the user). 7 to 11
 start only when the user says so, and 11 comes last. In real logins the taskbar now comes after 24.3 s cold instead of 40.8 s,
 and after about 9.5 s warm instead of 17.8 s ([task 5](#task-5-deploy-and-measure)). The evidence from before the work is
 [below the tasks](#evidence).
@@ -17,7 +17,7 @@ EeePC with its hard disk.
 | Booting | not tried: the logon screen waits for NetworkManager (34.2 s after the kernel starts) | open | 7 |
 | No `keyboard-watch.exe` | not tried: it and its `start.exe` take 10 MB | open | 8 |
 | No huge pages | 9 to 11 MB less after 15 and 25 minutes; not known for a session of hours, or for games | open; perhaps far more, see task 9 | 9 |
-| The profile is written at the deployment | bench: the wait moves there from the first login | open; that login took 103.8 s, about 93 s of it for this | 12 |
+| The profile is written at the deployment | bench: the wait moves there from the first login | **done**, not yet seen on the EeePC (next Wine deployment); that login took 103.8 s, about 93 s of it for this | 12 |
 | No `redshift -v` left behind | about 0.65 MB each, and an old login session stays | open; six after six log offs | 13 |
 | The disk's read-ahead | not tried; the new order is still 10 s slower cold than warm | open; cold is 15 s slower than warm | 10 |
 
@@ -366,6 +366,7 @@ Two logins' worth of changes, measured apart. Ask before each.
        python3 xp-explorer/scripts/pins.py "$1" --wine "$2"' _ "$P" "$W" < /dev/null > .local/prefix.log 2>&1
    WINEPREFIX=$P $S -k < /dev/null || true
    WINEPREFIX=$P $S -w < /dev/null || true
+   xvfb-run -a -s '-screen 0 1280x800x24' python3 prefix/stage.py "$P" --wine "$W" < /dev/null >> .local/prefix.log 2>&1
    python3 prefix/extras.py "$P" --check "$W" < /dev/null && echo additions OK
    EOF
    ```
@@ -526,6 +527,12 @@ Ask first, and look at what will be deleted. On the EeePC, check that nothing us
 container**. Keep `.local/perf-2026-12-01/` until the user agrees. Complete the `LOG.md` entry about `~/w4w-perf`.
 
 ### Task 12: the registry profile is written at the deployment
+
+**Done** 2026-12-01, on the bench (`w4w-perf`). The control before the change: after the additions the timestamp was new
+(`1796121321`) and the profile still said `28 0`. After the change, from the same state, the profile said `28 1796121321`,
+`prefix.log` had one `Updating dedicated prefix` line, no wineserver was left, a second `stage.py` printed nothing,
+`extras.py --check` passed and the session started with `"attempt": 1`. `bash -n` passes on both scripts. `setup.sh` itself was
+not run, and the EeePC will show it only at the next Wine deployment.
 
 Do this before task 6, which changes `setup.sh` too. The first login after a Wine update took 103.8 s, because `stage.py`
 wrote the XP registry profile again. `.xp-registry-version` holds the profile's version and the `.update-timestamp` of the Wine

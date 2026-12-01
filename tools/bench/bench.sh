@@ -12,7 +12,8 @@
 #                                           the bridge (the session must be stopped;
 #                                           prefix additions: "prefix NAME")
 #   tools/bench/bench.sh prefix NAME        run the prefix additions again (extras.py,
-#                                           linux_apps.py, pins.py), as setup.sh does
+#                                           linux_apps.py, pins.py) and then stage.py,
+#                                           as setup.sh does
 #   tools/bench/bench.sh start NAME [DEBUG] Xvfb and the session; waits for the XP shell.
 #                                           DEBUG goes to session.json's "debug". Samba
 #                                           is set up for XP's folder sharing, with
@@ -171,7 +172,11 @@ prefix)
 WINEPREFIX=$P $S -k 2>/dev/null || true
 xvfb-run -a -s '-screen 0 1024x600x24' bash -ec "python3 prefix/extras.py $P --wine $W; python3 session/linux_apps.py $P --wine $W;
     python3 xp-explorer/scripts/pins.py $P --wine $W" > ~/prefix.log 2>&1 || { tail -30 ~/prefix.log; exit 1; }
+WINEPREFIX=$P $S -k 2>/dev/null || true
 WINEPREFIX=$P $S -w || true
+# XP's registry profile after a Wine update, which the additions have just made
+xvfb-run -a -s '-screen 0 1024x600x24' python3 prefix/stage.py $P --wine $W >> ~/prefix.log 2>&1 ||
+    { tail -30 ~/prefix.log; exit 1; }
 echo 'prefix additions done'
 EOF
     ;;

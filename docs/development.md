@@ -188,7 +188,9 @@ The launcher scripts that `session/install.sh` installs point at this checkout, 
 1. Stop the session and make sure wineserver has exited.
 2. Replace the Wine install.
 3. Run `./prefix/stage.py --wine "$WINE" "$WINEPREFIX"`. It checks whether wine.inf changed and runs wineboot, re-registers
-   XP's COM servers, applies the registry profiles and places XP's DLLs. It also runs automatically when the session starts.
+   XP's COM servers, applies the registry profiles and places XP's DLLs. It also runs automatically when the session starts,
+   which then waits for it (minutes on a slow machine). `scripts/setup.sh` runs it after the prefix additions, and so does
+   `tools/bench/bench.sh prefix`.
 4. Rebuild the bridge with `bridge-wm/build.sh` and start the session again.
 
 To change appearance and DPI, stop the session and run `prefix/display.py --theme luna|classic --menu xp|classic --dpi N`
