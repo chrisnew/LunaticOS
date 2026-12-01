@@ -1,7 +1,7 @@
 # Plan: a faster start and less memory
 
-Status (2026-12-01): **tasks 0 to 5 are done and on the EeePC (Wine up to 0192), 6 and 12 are done, and 13's fix is on the
-EeePC and being checked there. 7 to 11 are open**: they start only when the user says so, 11 comes last, and 7 to 10 can each be
+Status (2026-12-01): **tasks 0 to 5 are done and on the EeePC (Wine up to 0192), 6, 12 and 13 are done (13 is on the EeePC;
+one look in the evening is left). 7 to 11 are open**: they start only when the user says so, 11 comes last, and 7 to 10 can each be
 left out. In real logins the taskbar now comes after 24.3 s cold instead of 40.8 s,
 and after about 9.5 s warm instead of 17.8 s ([task 5](#task-5-deploy-and-measure)). The evidence from before the work is
 [below the tasks](#evidence).
@@ -18,7 +18,7 @@ EeePC with its hard disk.
 | No `keyboard-watch.exe` | not tried: it and its `start.exe` take 10 MB | open | 8 |
 | No huge pages | 9 to 11 MB less after 15 and 25 minutes; not known for a session of hours, or for games | open; perhaps far more, see task 9 | 9 |
 | The profile is written at the deployment | bench: the wait moves there from the first login | **done**, not yet seen on the EeePC (next Wine deployment); that login took 103.8 s, about 93 s of it for this | 12 |
-| No `redshift -v` left behind | about 0.65 MB each, and an old login session stays | open; six after six log offs | 13 |
+| No `redshift -v` left behind | about 0.65 MB each, and an old login session stays | **done**: none left by two log offs; the screen's tint at the logon screen still to be looked at | 13 |
 | The disk's read-ahead | not tried; the new order is still 10 s slower cold than warm | open; cold is 15 s slower than warm | 10 |
 
 The last two real logins before the work started took 29.7 and 26.4 s until the taskbar (warm).
@@ -665,6 +665,25 @@ supervisor comes from), and the guard says no from ssh. The live session then ho
 
 **Done when** two log offs with the fix leave no new `redshift -v`, and `loginctl` shows no new session as `closing`. A
 `redshift` that is ended on purpose must not leave the screen tinted at the logon screen: look at it in the evening.
+
+**Done** 2026-12-01 on the EeePC (repo 71ed1e1), **except the evening look**. Three log offs after the checkout, `ps` and
+`loginctl` read about 12 s after each:
+
+| Log off | Supervisor | `redshift -v` left | sessions `closing` |
+|---|---|---|---|
+| 13:57 | old | the same 8: this login's stayed behind, as before | 8: this login's (82) is new |
+| 13:59 | with the fix | the same 8, none new | the same 8, none new |
+| 14:01 | with the fix | the same 8, none new | the same 8, none new |
+
+Both times with the fix, `~/.xsession-errors` said `Ended at log off: ssh-agent, bash, pactl, redshift, redshift-gtk`, and
+nothing was still running after SIGTERM. How much longer a log off takes was not measured.
+
+Open:
+
+- **In the evening:** with the screen tinted, log off and look at the logon screen. Then the log off may also wait for
+  Redshift's fade.
+- The 8 `redshift -v` from before the fix are still there. If they are gone after dusk, that confirms the expectation above
+  (SIGPIPE). A reboot ends them in any case. Ending them otherwise needs the user's go-ahead.
 
 ## Later
 

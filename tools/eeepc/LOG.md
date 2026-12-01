@@ -88,6 +88,18 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-01: a log off ends the session's other programs (repo 71ed1e1)
+
+- **What:** in the running session, `cd ~/win4wine && git fetch fork && git checkout -B master fork/master` (3f23d3d to
+  71ed1e1; no build), then log off and on three times.
+- **Why:** a `redshift -v` and its old login session stayed behind at each log off: eight were there
+  ([plans/performance.md](../../plans/performance.md), task 13). Found with `logoff-watch.sh`, which ran as root and left nothing
+  on the machine.
+- **Result:** the two log offs with the new code (13:59, 14:01) left no new `redshift -v` and no new `closing` session;
+  `~/.xsession-errors` named what was ended (`ssh-agent`, XP's volume script and its `pactl`, `redshift`, `redshift-gtk`). The 8
+  from before are still there. The tint at the logon screen in the evening was not looked at yet.
+- **Undo:** log off, `git checkout -B master 3f23d3d`.
+
 ### 2026-12-01: Wine up to 0192
 
 - **What:** logged off, from the development machine `wine/container-build.sh --deploy 192.168.1.9` (repo 3f23d3d), which
