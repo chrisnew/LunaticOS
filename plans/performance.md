@@ -1,6 +1,6 @@
 # Plan: a faster start and less memory
 
-Status (2026-12-01): **being carried out; tasks 0 and 1 are done, nothing is in the code yet.** Tasks 0 to 5 come first, in this order; 6 to
+Status (2026-12-01): **being carried out; tasks 0 to 2 are done, nothing is deployed yet.** Tasks 0 to 5 come first, in this order; 6 to
 10 can each be left out. The evidence is [below the tasks](#evidence).
 
 Goal: the XP desktop comes up sooner after the password, the machine boots faster, and the session takes less memory, on the
@@ -135,6 +135,9 @@ At 14.8 minutes, `login-time.py processes`, without its own process: **477 MB PS
 | after task 5 (Wine): warm, warm | | | |
 
 ### Task 2: `stage.py` does not read unchanged files again
+
+**Done** 2026-12-01: `tests/samefile.py` passes, and on the bench (`w4w-perf`) a `shlwapi.dll` damaged with its size and mtime
+kept was reported `2 damaged` and then `3 repaired`. The store there has about 1100 lines.
 
 It reads 134 MB at each login. The patch remembers the pairs of files that were equal (size, mtime, ctime and inode), and
 reads a pair only when one of the four changes.
