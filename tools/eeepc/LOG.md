@@ -90,6 +90,33 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-02: printers: CUPS, a new Wine and XP's printer DLLs (repo b5e4c9e, plans/printers.md task 8)
+
+**What:** logged out, no wineserver. Registry files saved in `~/printers-backup-20261202` (`system.reg`, `user.reg`,
+`userdef.reg`, `commit.txt`; the commit before was a761e80). `git checkout -B master fork/master`, then from the development
+machine `wine/container-build.sh --deploy 192.168.1.9` (debug build, Wine up to 0199; the old one is `wine-install-old`).
+Then, with the user's yes for `sudo -n`: `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso`
+(log `~/setup-printers.log`). It installed `cups cups-client printer-driver-cups-pdf system-config-printer` (and their
+dependencies), put `cr` into `lpadmin`, enabled `cups.socket cups.path cups.service`, made the queue `PDF` (`cups-pdf:/`) the
+default, extracted `printui.dll` and `compstui.dll` from the whole ISO into `.local/assets/print`, and ran prefix VERSION 25
+(both DLLs native in `xp-explorer.exe` only, `NoAddPrinter`). Added `"debug": "+timestamp,+winspool"` to `session.json` (with
+the user's yes), **to be taken out again** before the measurements.
+
+**Why:** XP's Printers and Faxes shows CUPS's printers, and Windows programs print to them.
+
+**Result (first logon):** no "Left out" line, both DLLs there. The first import was already made by the prefix step of
+`setup.sh` (the key `...\Print\Printers\PDF` dated 01:20), so the test of a first import after CUPS ended (4a) is void.
+**`cupsd` never ended by itself** (running since 01:06, 19 minutes, no client, 12 MB RSS, 287 ms CPU, `IdleExitTimeout 60`):
+the case of CUPS ended when idle was **not tested**. Printing from Word by the user: a PDF in `~/PDF` with the right text.
+`xp-shell.log` has 583 `winspool` lines, 0 of `CUPS cannot be reached`, 0 of `CUPS did not answer`, 0 of `using internal
+fallback`. `lpstat -t`: PDF default and idle. Port 631 listens on `127.0.0.1` and `[::1]` only. No AppArmor line.
+**Not yet done:** the "Done when" lists of tasks 3 to 7 and the measurements of step 6.
+
+**Undo:** log out; put back the commit, `wine-install-old` and the three `.reg` files; copy Wine's `printui.dll` and
+`compstui.dll` into `syswow64` from `.local/wine-install/lib/wine/i386-windows/`; `sudo gpasswd -d cr lpadmin`; `sudo
+systemctl disable --now cups.socket cups.path cups.service`; remove `cups cups-client printer-driver-cups-pdf
+system-config-printer` and what only they brought (`/var/log/apt/history.log`).
+
 ### 2026-12-01: shaped balloon shadows, only `winex11.so` replaced (repo a761e80)
 
 - **What:** in the running session, `cd ~/win4wine && git fetch fork && git checkout -B master fork/master` (34290fd to
