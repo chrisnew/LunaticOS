@@ -111,6 +111,7 @@ Without it there is nothing to compare with. **Nothing is deployed before it is 
 | before: cold, cold, warm, warm | 31.4, 31.5, 10.4, 10.4 s | 40.7, 40.8, 17.8, 17.8 s | after run 4: 477 MB PSS, 789 MB used |
 | after task 5 (session): cold, cold, warm, warm | 2.2, 2.2, 1.8, 1.8 s | 24.2, 24.3, 9.3, 9.5 s | after run 4: 482 MB PSS, 783 MB used |
 | after task 5 (Wine): warm, warm | 1.8, 2.2 s | 10.1, 9.9 s | after run 2: 408 MB PSS, 715 MB used (see task 5) |
+| after task 5 (Wine): cold (before task 7) | 2.3 s | 24.1 s | not read |
 
 The runs before the change (2026-12-01, repo 02efa4c on the EeePC, all USB devices out):
 
@@ -445,6 +446,29 @@ develop. Ask when to put the release on the EeePC, before the event.
 
 ### Task 7: a faster boot (needs root)
 
+**Done** 2026-12-01 on the EeePC with [tools/eeepc/boot-tune.sh](../tools/eeepc/boot-tune.sh), run over ssh with the user's
+passwordless `sudo`. The script was tried first in a Debian 13 container (apply, undo, each twice, and each refusal). After
+`apply` and `daemon-reload`, `systemd-analyze verify` printed nothing, as it had before. Times since the kernel started, but
+for the login:
+
+| Boot | Kernel + userspace | `graphical.target` (userspace) | LightDM ready | NetworkManager ready | Login: shell, taskbar |
+|---|---|---|---|---|---|
+| before, 4 boots (tasks 1 and 5) | 8.0 to 8.1 + 27.6 to 28.2 s | | 34.1, 35.3, 34.7, 34.7 s | | task 5: 2.2, 2.2 s; 24.2, 24.3 s |
+| before, 15:12 | 8.2 + 27.0 s | 25.5 s | 33.7 s | | 2.3 s; 24.1 s |
+| after, 15:23 | 8.2 + 31.9 s | 30.2 s | **29.2 s** | 36.0 s | 3.1 s; 25.5 s |
+| after, 15:30 | 8.1 + 31.4 s | 27.9 s | **28.8 s** | 34.9 s | 2.6 s; 25.2 s |
+
+- **The logon screen is ready about 5 s sooner** (29.0 s against 34.5 s, the means). `network.target` is gone from its
+  critical chain.
+- **`systemd-analyze`'s total is longer** (about 3.5 s): it ends with the last unit, and the network now starts beside the
+  display manager instead of before it.
+- **The login after it took about 1 s longer** (25.5 and 25.2 s against 24.1 to 24.3 s). Task 8's code was deployed between
+  the two as well, so the two runs cannot say which of them it is, if either; both logins began after NetworkManager was
+  ready.
+- Both boots: no failed unit, the wired network and ssh work, Wi-Fi is in the same state as in the three boots before (the
+  device is up, not connected), and the logon works. GRUB's menu is still in `grub.cfg` with `timeout=1`; its time was not
+  taken with a watch. A shutdown with an ssh connection open was not tried.
+
 Baseline: LightDM was ready (`ActiveEnterTimestampMonotonic`) 35.0 s after the kernel started (the boot of 2026-11-30), plus
 task 1's reboots: 34.1 and 35.3 s. In task 5's two reboots, 34.7 s both times (kernel about 8.1 s, then 27.6 to 27.8 s of
 userspace). So the logon screen is now the longest wait of a cold start. **Nothing of this has been tried.** The
@@ -459,6 +483,8 @@ run twice without harm):
    has any file, or `/usr/lib/binfmt.d` has one other than `python3.13.conf`: something else would need it. Undo: `unmask`.
 3. **GRUB waits 1 s** instead of 5: only the line `GRUB_TIMEOUT=5` in `/etc/default/grub`, then `update-grub`. Undo: 5, and
    `update-grub`. The menu must still be there, as it leads to the older kernel.
+
+**Done** (15:15, repo 71ed1e1): shell +2.3 s, taskbar +24.1 s; kernel 8.2 + userspace 27.0 s, LightDM ready 33.7 s.
 
 **Before `apply`**, the one number that task 5 left out, a cold login with Wine 0192: **USER** reboots and logs on as in task 1.1,
 USB devices out and the screen saver off. Read the numbers as in task 1.2, and put them in task 1's table and in

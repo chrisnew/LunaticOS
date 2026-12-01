@@ -90,6 +90,7 @@ What is left: `set_context_attribute` and `replay_batch` 2.3% each, and `read_hp
 | `sample.py SECONDS [DELAY]`, `sample.py -- COMMAND...` | CPU (percent of one logical CPU), wakeups a second and RSS of the user's processes and Xorg, from `/proc` |
 | `login-time.py copy DIR`, `run DIR [options]`, `processes [PID]` | The XP session's start, step by step, and its processes' memory, on an Xvfb with a copy of the prefix and Wine, next to the live session; `processes` gives the live session's memory. The screen saver must be off, and old and new must be compared in turn (see its head and [plans/performance.md](../../plans/performance.md)) |
 | `logoff-watch.sh OUTDIR [NAME...]` | Run there with `sudo`, then log off: the signals sent to the named processes and their senders (a kernel trace instance, removed afterwards), what the first one writes and how it exits (`strace`), the processes every 0.2 s and logind's sessions before and after. By default for Redshift and Xorg |
+| `boot-tune.sh status`, `apply`, `undo` | Copy it over; `apply` and `undo` with `sudo`. Three changes for a faster boot: the logon screen does not wait for the network, `systemd-binfmt` is masked, GRUB waits 1 s (see its head and [plans/performance.md](../../plans/performance.md), task 7) |
 | `dragbench.py` | Drag a native client's XP frame by its caption with XTest, at 60 Hz, and report each process's CPU and the client's lag |
 | `wmbench.sh WM_PY [STEPS] [HZ]` + `wmbench.py` | Profile a WM on Xvfb while a fake frame is dragged (`PROFILE=1` for cProfile) |
 | `traybench.sh BRIDGE_DIR` | tray.py's CPU while `geometry.tsv` is renamed into its IPC directory 600 times at 60 Hz |
@@ -135,9 +136,12 @@ password to that screen. Memory is read 14.8 minutes after the taskbar, the desk
 |---|---|---|---|---|
 | 02efa4c, up to 0191 | 40.7, 40.8 s | 17.8, 17.8 s | 477 MB | 789 MB |
 | 3f23d3d, up to 0191 (new start order) | 24.2, 24.3 s | 9.3, 9.5 s | 482 MB | 783 MB |
-| 3f23d3d, up to 0192 | not measured | 10.1, 9.9 s | 408 MB | 715 MB |
+| 3f23d3d (cold: 71ed1e1), up to 0192 | 24.1 s | 10.1, 9.9 s | 408 MB | 715 MB |
 
 - The cold logins are right after a boot (LightDM ready about 35 s after the kernel starts). The warm ones follow a log off.
+- Since `boot-tune.sh` (2026-12-01, repo 95cd2b3), LightDM is ready 29.2 and 28.8 s after the kernel starts (kernel 8.1 to
+  8.2 s). The two cold logins after those boots took 25.5 and 25.2 s; why that is about 1 s more is not known
+  ([plan](../../plans/performance.md), task 7).
 - Of the last row's 74 MB less, 16 MB are the orphan `dllhost.exe` that Wine 0192 ends. Most of the rest came with fewer huge
   pages (82 MB instead of 192), probably from the longer uptime, so do not count it as a saving.
 - Huge pages make memory readings depend on how long the machine has been up: compare `AnonHugePages` with them.

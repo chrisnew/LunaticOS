@@ -46,6 +46,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Session config | `~/.config/win4wine/session.json`: wine, prefix, `en_US.UTF-8`. `session.json.before-trace` is the copy kept while a `+server` trace was on | | 2026-11-23 |
 | Prefix | `prefix/extras.py` VERSION 24 (since 2026-11-30: the share helper's `posix_acl.py` and `wine_dacl.py` in `C:\xp\bin`). VERSION 23 (since 2026-11-29: `nusrmgr.cpl` of ours in `drive_c/windows/syswow64`, Control Panel's User Accounts). VERSION 22 (since 2026-11-29: `HKLM\Software\win4wine\AccountProvider` = `C:\xp\bin\lunaticaccounts.dll`, `account.py` in `C:\xp\bin`). VERSION 21: Since VERSION 21: XP's Sharing tab (`ntshrui.dll` from `.local/assets/network`, `C:\xp\bin\lunaticshare.dll`; `LanmanServer` set to start, `ForceGuest`, a new share's default access). Since VERSION 20: XP's `shell32` for the writer of My Network Places' shortcuts. Since VERSION 17 (XP's icons for file types, from the ISO's HIVECLS.INF in `.local/assets/inf`). Since VERSION 16: the security zones' values for the URL actions 1806 to 1808, without which My Documents on the desktop does not open. Since VERSION 15: the icon of `.iso` files. Since VERSION 14: "Mount" on `.iso` files. Since VERSION 13: IE's `NoUpdateCheck`. Since VERSION 12: "Open in Linux Terminal" (`C:\xp\bin\linux-launch.exe` and the context menu handler in `linuxcols.dll`). Since VERSION 9: XP's `actxprxy.dll`, native in XP Explorer only. Since VERSION 8: the Linux columns (`C:\xp\bin\linuxcols.dll`, registered as a column handler, and the `Details` property list on `HKCR\*` and `HKCR\Directory`). Since VERSION 7: XP's screen savers in `drive_c/windows/syswow64`, and the `IniFileMapping` entry for `SCRNSAVE.EXE`. In Display Properties (the user's choice, changes freely): 3D Flying Objects, 5 minutes, password protect | [Screen savers and the lock screen](../../plans/screensaver-and-lock.md) | 2026-11-27 |
 | Prefix | Office's `MDM` and `MOSEARCH` services `Start=3` (manual) instead of automatic | MOSEARCH failed at every login (missing `TQUERY.DLL`); neither is needed by the session | 2026-11-26 |
+| Boot | Since 2026-12-01, by [boot-tune.sh](boot-tune.sh): `/etc/systemd/system/systemd-user-sessions.service` (systemd's file without `network.target` in `After=`), `systemd-binfmt.service` masked, `GRUB_TIMEOUT=1` (was 5) | The logon screen does not wait for the network, about 5 s sooner. Run `boot-tune.sh status` after a systemd update | 2026-12-01 |
 | Boot | `GRUB_CMDLINE_LINUX_DEFAULT="zswap.enabled=1 zswap.compressor=zstd"` | Compressed swap cache, for 2 GB of RAM. **zstd is not actually used**, see "Open" | ? |
 | Disk | `/` mounted `noatime,nodiratime`; 9.5 GB swap partition `/dev/sda2` | ? (the disk is a spinning HDD, Toshiba MK2552GSX) | ? |
 | Power | `tlp` installed, configuration untouched | | 2026-11-23 |
@@ -87,6 +88,19 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-12-01: the logon screen no longer waits for the network
+
+- **What:** `tools/eeepc/boot-tune.sh` copied to `/tmp` there, `sudo bash /tmp/w4w-boot-tune.sh apply`, then
+  `sudo systemctl daemon-reload`. It copies `/usr/lib/systemd/system/systemd-user-sessions.service` to
+  `/etc/systemd/system/` without `network.target` in its `After=` line, runs `systemctl mask systemd-binfmt.service`, changes
+  `GRUB_TIMEOUT=5` to `1` in `/etc/default/grub` and runs `update-grub`.
+- **Why:** [plans/performance.md](../../plans/performance.md), task 7: LightDM started only after NetworkManager, 34 to 35 s
+  after the kernel.
+- **Result:** over two reboots LightDM was ready after 29.2 and 28.8 s (33.7 s in the boot before). `systemd-analyze`'s total
+  grew by about 3.5 s, and the two logins took 25.5 and 25.2 s to the taskbar (before: 24.1 to 24.3 s); the numbers are in the
+  plan. No failed unit; wired network, ssh and logon work; Wi-Fi as before.
+- **Undo:** `sudo bash boot-tune.sh undo` (from the checkout's `tools/eeepc/`), then reboot.
 
 ### 2026-12-01: sudo without a password again
 

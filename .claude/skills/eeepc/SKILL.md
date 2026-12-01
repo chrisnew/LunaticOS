@@ -78,6 +78,9 @@ folder `~/acl-walk-time`, which it makes and removes.
 copy of the prefix and Wine, without logging on, and `processes` shows the live session's memory. It runs on the machine
 (`scp` it over, pass `--root ~/win4wine`). A screen saver spoils its times (it warns).
 
+The boot: `tools/eeepc/boot-tune.sh` (`status`, `apply`, `undo`; `sudo` for the last two) changes what the logon screen
+waits for. Its head says what it touches.
+
 What a log off ends, leaves behind or signals: copy `tools/eeepc/logoff-watch.sh` over, run it there with `sudo` in the
 background (it waits up to 15 minutes), then have the user log off; its head says what it writes.
 
