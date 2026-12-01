@@ -1,6 +1,6 @@
 # Plan: a faster start and less memory
 
-Status (2026-12-01): **being carried out; tasks 0 to 4 are done, nothing is deployed yet.** Tasks 0 to 5 come first, in this order; 6 to
+Status (2026-12-01): **tasks 0 to 5 are done and on the EeePC; 6 to 11 are open.** Tasks 0 to 5 come first, in this order; 6 to
 10 can each be left out. The evidence is [below the tasks](#evidence).
 
 Goal: the XP desktop comes up sooner after the password, the machine boots faster, and the session takes less memory, on the
@@ -130,9 +130,9 @@ At 14.8 minutes, `login-time.py processes`, without its own process: **477 MB PS
 
 | Real logins | shell started | taskbar | memory |
 |---|---|---|---|
-| before: cold, cold, warm, warm | 31.4, 31.5, 10.4, 10.4 s | 40.7, 40.8, 17.8, 17.8 s | after run 4, see below |
-| after task 5 (session): cold, cold, warm, warm | | | |
-| after task 5 (Wine): warm, warm | | | |
+| before: cold, cold, warm, warm | 31.4, 31.5, 10.4, 10.4 s | 40.7, 40.8, 17.8, 17.8 s | after run 4: 477 MB PSS, 789 MB used |
+| after task 5 (session): cold, cold, warm, warm | 2.2, 2.2, 1.8, 1.8 s | 24.2, 24.3, 9.3, 9.5 s | after run 4: 482 MB PSS, 783 MB used |
+| after task 5 (Wine): warm, warm | 1.8, 2.2 s | 10.1, 9.9 s | after run 2: 408 MB PSS, 715 MB used (see task 5) |
 
 ### Task 2: `stage.py` does not read unchanged files again
 
@@ -278,6 +278,53 @@ there the function goes on, reads an uninitialised `key`, and starts `dllhost.ex
 
 ### Task 5: deploy and measure
 
+**Part 1, the session (tasks 2 and 3), 2026-12-01:** deployed at 3f23d3d (from 02efa4c). The first login, which does not
+count, had the taskbar after 9.2 s. Then, with all USB devices out and the screen saver off:
+
+| # | Kind | Shell started | Taskbar | before | Boot: kernel + userspace | LightDM ready |
+|---|---|---|---|---|---|---|
+| 1 | cold | +2.2 s | +24.2 s | 40.7 s | 8.0 + 27.8 s | 34.7 s |
+| 2 | cold | +2.2 s | +24.3 s | 40.8 s | 8.1 + 27.6 s | 34.7 s |
+| 3 | warm | +1.8 s | +9.3 s | 17.8 s | | |
+| 4 | warm | +1.8 s | +9.5 s | 17.8 s | | |
+
+**Until the taskbar: cold about 16.5 s sooner (40 %), warm about 8.4 s (47 %).** Cold, 22 s now pass between the shell's
+start and the taskbar, against 7.5 s warm. In all four, the helpers started 5, 10, 12, 15 and 30 s after the taskbar, and
+the shell was not restarted.
+
+Memory after run 4, the desktop idle and unlocked, read at the same ages as in task 1:
+
+| After the taskbar | `free` used | available | swap | `AnonPages` | `AnonHugePages` |
+|---|---|---|---|---|---|
+| 12.1 min | 774 MB (778) | 1182 MB (1179) | 0 | 452 MB | 196 MB (194) |
+| 14.8 min | 783 MB (789) | 1174 MB (1167) | 0 | 453 MB (448) | 196 MB (194) |
+
+At 14.8 minutes, without `login-time.py`'s own process: 482 MB PSS (477), 394 MB anonymous (389), 192 MB in huge pages (190),
+44 processes. In brackets the values before: **no change in memory**, as expected of tasks 2 and 3. `dllhost.exe` still has
+16.2 MB, until Wine 0192 is deployed.
+
+Step 2 in the session, the user at the machine: **all worked** (Win+L right after the taskbar and unlocking, My Network
+Places, the most used programs, a Linux program, the German keyboard, a USB stick). That login's logs have no errors, the
+lock screen's next standby started 13 s after the taskbar, and the stick was mounted.
+
+**Part 2, Wine up to 0192, 2026-12-01:** `--deploy` of repo 3f23d3d, then the prefix additions over ssh (450 s,
+`additions OK`). They are the commands of `setup.sh`, appending to `.local/prefix.log` as it does. The first login, which does
+not count, took 103.8 s to the taskbar: `stage.py` spent about 93 s writing the XP registry profile again, once after a Wine
+update. Then, warm: shell 1.8 and 2.2 s, **taskbar 10.1 and 9.9 s** (9.3 and 9.5 s before the new Wine). No `dllhost.exe` in
+any of the three logins. The 0.5 s more is from two runs each, with the machine up for over an hour instead of 5 to 10
+minutes; whether it is more than noise is not known.
+
+| After the taskbar | `free` used | available | swap | `AnonPages` | `AnonHugePages` |
+|---|---|---|---|---|---|
+| 12.1 min | 708 MB (774) | 1249 MB (1182) | 2 MB | 382 MB (452) | 82 MB (196) |
+| 14.8 min | 715 MB (783) | 1242 MB (1174) | 2 MB | 382 MB (453) | 82 MB (196) |
+
+At 14.8 minutes, without `login-time.py`: 408 MB PSS (482), 324 MB anonymous (394), 82 MB in huge pages (192), 47 processes.
+In brackets part 1's values. **Only 16 MB of the 74 MB can be put down to Wine 0192**: `dllhost.exe`'s 16.2 MB PSS. Most of
+the rest is where huge pages went (`winedevice.exe` x2 22.9 to 9.2 MB, `rpcss.exe` 14.1 to 2.4, `services.exe` 16.9 to 9.1,
+`svchost.exe` 7.7 to 1.8, `plugplay.exe` 9.7 to 3.8). Probably the kernel found fewer free 2 MB areas, with 88 MB free and the
+page cache full after a longer uptime and the deployment; not tested. See task 9.
+
 Two logins' worth of changes, measured apart. Ask before each.
 
 1. **The session (tasks 2 and 3).** **USER** logs off. Then, with `HOST` replaced:
@@ -321,7 +368,7 @@ Two logins' worth of changes, measured apart. Ask before each.
 **Undo:** log off; `git checkout -B master COMMIT` with the noted commit; for Wine, `.local/wine-install-old` back in place of
 `.local/wine-install`, and the prefix additions again. `.staged.json` can be deleted at any time.
 
-**Done when** the table in task 1 is filled, the numbers are in `tools/eeepc/README.md`, and `LOG.md` has an entry for each
+**Done** 2026-12-01 (above). **Done when** the table in task 1 is filled, the numbers are in `tools/eeepc/README.md`, and `LOG.md` has an entry for each
 deployment with its table row ("Current state", Wine: up to 0192).
 **Commit:** `tools/eeepc: the faster start is on the EeePC, with its numbers`. Show the user the table before going on.
 
@@ -415,6 +462,11 @@ It waits for changes of one registry key, and with its `start.exe` takes about 1
 numbers here instead.
 
 ### Task 9: a switch for huge pages
+
+Seen in task 5, a real session: with 82 MB in huge pages instead of 192 to 196 MB, the session took about 57 MB less PSS
+beside `dllhost.exe`'s share, most of it in Wine's service processes. The two readings differ in more than the huge pages
+(uptime, free memory), so this is not a measurement of the switch, but the saving over a long session may be far above the 9 to
+11 MB of the copies.
 
 Off, they saved 9 to 11 MB in the two tests (idle, 15 and 25 minutes). Games might lose speed without them, so this is **a
 setting that changes nothing by default**, and the user decides after trying it.

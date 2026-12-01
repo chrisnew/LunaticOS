@@ -124,6 +124,24 @@ On 2026-11-23, a 60 Hz drag of an xterm by its XP caption cost about 40% of a co
   notification area repaints whenever xptray's network icon lights up for traffic, and each repaint makes 27
   `GetProp("UxSubclassInfo")` server round trips (comctl32 subclassing).
 
+## The session's start and memory
+
+Real logins on 2026-12-01 ([plans/performance.md](../../plans/performance.md)), screen saver off, USB devices out. "Taskbar" is
+the time from the supervisor's Welcome screen to the taskbar, from when the log files were made; it leaves out the time from the
+password to that screen. Memory is read 14.8 minutes after the taskbar, the desktop idle with one folder window.
+
+| Repo, Wine | Cold, until the taskbar | Warm | Session PSS | `free` used |
+|---|---|---|---|---|
+| 02efa4c, up to 0191 | 40.7, 40.8 s | 17.8, 17.8 s | 477 MB | 789 MB |
+| 3f23d3d, up to 0191 (new start order) | 24.2, 24.3 s | 9.3, 9.5 s | 482 MB | 783 MB |
+| 3f23d3d, up to 0192 | not measured | 10.1, 9.9 s | 408 MB | 715 MB |
+
+- The cold logins are right after a boot (LightDM ready about 35 s after the kernel starts). The warm ones follow a log off.
+- Of the last row's 74 MB less, 16 MB are the orphan `dllhost.exe` that Wine 0192 ends. Most of the rest came with fewer huge
+  pages (82 MB instead of 192), probably from the longer uptime, so do not count it as a saving.
+- Huge pages make memory readings depend on how long the machine has been up: compare `AnonHugePages` with them.
+- The first login after a Wine update takes much longer (104 s): `stage.py` writes the XP registry profile again.
+
 ## Screen savers and the lock screen
 
 Measured 2026-11-27 (repo 6b3f9bc): CPU and context switches ("wakeups") from `/proc` over the user's processes and Xorg, in
