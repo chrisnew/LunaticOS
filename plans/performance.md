@@ -603,6 +603,35 @@ the user has agreed to a fix. It has its own commit, apart from task 12.
    switch on logind's `KillUserProcesses`, which would end everything else that should outlive a session too. Do not end
    every process called `redshift` by its name. Ending the six that are there needs the user's go-ahead.
 
+**Result of steps 1 to 3** (2026-12-01, one log off at 13:44, watched by `tools/eeepc/logoff-watch.sh` as root: a kernel trace
+of the signals and the process ends, `strace` on `redshift-gtk`, and the processes every 0.2 s). Seconds since the boot:
+
+| Time | Seen |
+|---|---|
+| 6501.685 | LightDM sends SIGTERM to Xorg |
+| 6501.695 | `redshift-gtk` ends itself with `exit_group(1)`: no signal reached it, and it signalled nothing |
+| 6501.82 | the supervisor is gone; `redshift -v` is alone, its parent PID 1 |
+| 6501.86 | Xorg ends (it crashes while closing down, see `BUGS.md`) |
+| to 6516 | `redshift -v` got no signal and stays |
+
+So the first guess holds: **`redshift-gtk` goes because the X server goes, and leaves its child.** No signal tells them apart,
+as none was sent. Which library calls `exit` is not known (it wrote no message), and the fix does not depend on it. The
+left-over `redshift -v` have no X connection any more (their socket's peer is gone) and sleep in a loop; Xlib calls on a
+broken connection report no error there, which is probably why they never notice. **Expected, not seen:** each ends at its next
+dawn or dusk, when `-v` prints into the pipe whose reader is gone (SIGPIPE is not ignored).
+
+The fixes this leaves open (the user chooses):
+
+1. **The supervisor ends this login's `redshift-gtk` before it exits** (recommended): SIGTERM to the processes of that name in
+   its own login session's cgroup, then a wait of a few seconds until they and their `redshift` are gone, while the X server
+   is still there. `redshift-gtk` passes it on, and `redshift` restores the screen's colours. At night the log off may take
+   some seconds longer for Redshift's fade (not measured).
+2. The same for every program of the login session that the supervisor did not start itself, as XP ends all programs at a log
+   off. It covers other such programs too, but ends what should outlive a session.
+3. `redshift-gtk` as a systemd user service of this EeePC instead of the StartUp shortcut: systemd ends what it leaves. A
+   change to the machine, not to LunaticOS.
+4. Nothing, if they do end at the next dawn or dusk.
+
 **Done when** two log offs with the fix leave no new `redshift -v`, and `loginctl` shows no new session as `closing`. A
 `redshift` that is ended on purpose must not leave the screen tinted at the logon screen: look at it in the evening.
 
