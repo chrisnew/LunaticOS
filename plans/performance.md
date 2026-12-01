@@ -1,9 +1,10 @@
 # Plan: a faster start and less memory
 
-Status (2026-12-01): **tasks 0 to 5 are done and on the EeePC (Wine up to 0192), 6, 12 and 13 are done (13 is on the EeePC;
-one look in the evening is left). 7 to 11 are open**: they start only when the user says so, 11 comes last, and 7 to 10 can each be
-left out. In real logins the taskbar now comes after 24.3 s cold instead of 40.8 s,
-and after about 9.5 s warm instead of 17.8 s ([task 5](#task-5-deploy-and-measure)). The evidence from before the work is
+Status (2026-12-01, evening): **tasks 0 to 8, 10, 12 and 13 are done**, all of them on the EeePC but 6's release build; one look
+in the evening is left from 13. **Open:** the two long sessions of task 9, the user's decision about the read-ahead
+(task 10), and last the clean-up (task 11). In real logins the taskbar came after 24.3 s cold instead of 40.8 s, and after
+about 9.5 s warm instead of 17.8 s ([task 5](#task-5-deploy-and-measure)). Since the boot changes ([task 7](#task-7-a-faster-boot-needs-root))
+the logon screen is about 5 s sooner, and the two cold logins after it took about 25.4 s. The evidence from before the work is
 [below the tasks](#evidence).
 
 Goal: the XP desktop comes up sooner after the password, the machine boots faster, and the session takes less memory, on the
@@ -27,6 +28,9 @@ The last two real logins before the work started took 29.7 and 26.4 s until the 
 
 By the user, 2026-12-01:
 
+- **`sudo` on the EeePC may be used** for this plan's work (passwordless again; it is to be taken out before the event). The
+  steps marked USER that need only `sudo` can so be run over ssh; logging on and off stays with the user, and they say when
+  to reboot.
 - **Wine keeps its debug symbols while we develop**: `wine/container-build.sh` and its `--deploy`, so the EeePC too for now.
 - **`scripts/setup.sh` and the install instructions build a release**: well optimised, no debug symbols.
 
