@@ -133,6 +133,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/permission_prompt.py [ASSETS]` | The permission prompt apart from its window (`greeter/permission.py`): the fade against the Welcome screen's, the layout at 96 and 120 DPI, polkit's texts drawn as plain text, input, every end of an attempt with a made-up helper, and that the password goes nowhere but into the helper's stdin; no X. In the bench, `tools/bench/helper-mock.py` stands in for the helper |
 | `tests/linux_apps.py` | The Start menu of Linux apps |
 | `tests/samefile.py` | How `prefix/stage.py` tells that a staged file is unchanged without reading it (`prefix/samefile.py`): changed, replaced and missing files, a size and mtime that were put back, a broken store; no Wine, no X |
+| `tests/logoff.py` | What a log off ends beside the session's own parts (`session/logoff.py`): whose login session may be ended, and real processes that end, ignore SIGTERM, are spared or pass it on to a child; no Wine, no X, no logind |
 | `tests/iso_mount.py` | Mounting a disc image (`session/iso_mount.py`) with a stand-in for `udisksctl`; no Wine, no loop devices |
 | `tests/removable.py` | Mounting sticks and cards as they come (`session/removable.py`): reading `udisksctl`'s output, which file systems are mounted and when, with a stand-in for `udisksctl` |
 | `tests/hotplug-probe.c` | The removable drives, `WM_DEVICECHANGE` messages and eject as a Windows program sees them; in the bench with `tools/bench/udisks-mock.py` (skill `bench`) |

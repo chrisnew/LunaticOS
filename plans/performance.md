@@ -632,6 +632,18 @@ The fixes this leaves open (the user chooses):
    change to the machine, not to LunaticOS.
 4. Nothing, if they do end at the next dawn or dusk.
 
+**Chosen by the user** 2026-12-01: fix 2, every program of the login session. **The fix** is `session/logoff.py`, which the
+supervisor runs at the end of a session after Wine and its own helpers, while the X server is still there: SIGTERM to each
+process of its login session's cgroup but itself, those it comes from and the log off screen, then at most 5 s of waiting.
+Nothing gets SIGKILL. It does so only in an X11 login session whose display it draws on and whose first process it comes from,
+so a supervisor started over ssh, from a terminal, by `login-time.py` or on the bench ends nothing; not on Wayland, and not
+when it shuts the computer down.
+
+Checked before the deployment: `tests/logoff.py` passes; the bench's session starts, stops and leaves a `sleep` started beside
+it alone; on the EeePC, read-only, logind reports the live session as the guard expects (`x11`, `:0`, a leader that the
+supervisor comes from), and the guard says no from ssh. The live session then holds, beside the session's own parts,
+`redshift-gtk`, `redshift`, XP's volume script with its `pactl`, and `ssh-agent`.
+
 **Done when** two log offs with the fix leave no new `redshift -v`, and `loginctl` shows no new session as `closing`. A
 `redshift` that is ended on purpose must not leave the screen tinted at the logon screen: look at it in the evening.
 

@@ -201,6 +201,12 @@ same directory and then renamed, so readers never see a half-written file. Each 
   `WIN4WINE_EXTERNAL_SHELL` and `WIN4WINE_SHELL` are removed then, giving a plain Wine on which the patches' changes do not take effect.
 - XP's log off and shut down (patch 0024 writes the request to a file) show the log off screen and end the session.
   Shut down and restart run `shutdown_command` and `reboot_command` from `session.json`.
+- At the end of a session, after Wine and its own helpers, the supervisor sends SIGTERM to every other process of logind's login
+  session (`session/logoff.py`) and waits at most 5 s, while the X server is still there: XP ends every program at a log off. A
+  Linux program that left its process group would otherwise only go when the X server does (Redshift's icon did, and left its
+  `redshift` behind at each log off). A program meant to outlive the session belongs in a systemd user service. Nothing is
+  ended unless the session is X11, the supervisor comes from its first process and draws on its display (not over ssh, from a
+  terminal or on the bench), nor on Wayland, nor when it shuts the computer down. `~/.xsession-errors` names what was ended.
 - Environment: the session's Wine goes first in the `PATH` of Wine and of Linux apps. The Japanese input variables (`XMODIFIERS` and
   others), the font settings (`linux_font`'s fontconfig), the DPI settings ("DPI" below) and the cursor theme are set as well.
   The variables for Wine programs (the prefix, opt-ins such as `WIN4WINE_EXTERNAL_SHELL`, `WINEDLLOVERRIDES`, the locale) are put
