@@ -1,6 +1,6 @@
 # Plan: a faster start and less memory
 
-Status (2026-12-01): **being carried out; tasks 0 to 2 are done, nothing is deployed yet.** Tasks 0 to 5 come first, in this order; 6 to
+Status (2026-12-01): **being carried out; tasks 0 to 3 are done, nothing is deployed yet.** Tasks 0 to 5 come first, in this order; 6 to
 10 can each be left out. The evidence is [below the tasks](#evidence).
 
 Goal: the XP desktop comes up sooner after the password, the machine boots faster, and the session takes less memory, on the
@@ -168,6 +168,11 @@ reads a pair only when one of the four changes.
 **Commit:** `prefix: stage.py no longer reads 134 MB at each login` (the patch's files, the two docs, this plan).
 
 ### Task 3: the shell starts first, the rest after it
+
+**Done** 2026-12-01. On the bench (`w4w-perf`) all five checks passed: the helpers' logs began 5.0, 10.0, 12.0, 15.0 and
+30.0 s after `idle-watch.log`; after Explorer was killed early, `"attempt": 2` and one `--- start` in each; after Log Off,
+`stopped` and nothing left; Notepad from Run, the pins and the Linux programs in All Programs; `tests/linux_apps.py` and
+`tests/screen_guard.py` (34 tests) pass.
 
 ```sh
 git apply --check .local/perf-2026-12-01/2-start-order.patch && git apply .local/perf-2026-12-01/2-start-order.patch

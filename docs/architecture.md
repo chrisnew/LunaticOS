@@ -188,8 +188,14 @@ same directory and then renamed, so readers never see a half-written file. Each 
 
 ## The session (`session/supervisor.py`)
 
-- Startup order: XP's logon screen → WM → tray.py → fcitx5 → updating the prefix (`prefix/stage.py`) → the Start menu of Linux apps
-  → proxy → the XP shell.
+- Startup order: XP's logon screen → WM (waited for until it sets `_NET_SUPPORTING_WM_CHECK`, at most 3 s) → tray.py → fcitx5 →
+  updating the prefix (`prefix/stage.py`), with the keyboard layout (`session/keyboard.py apply`) set beside it; both end before
+  the shell starts → proxy → the XP shell. No Wine starts before the shell, except by `stage.py` to update the prefix after a
+  new Wine, and it stops that one: Wine's desktop process keeps the environment of the program that started it.
+- Once the taskbar is up, the screen saver and lock screen, the permission prompt's agent and the USB sticks start at once. The
+  rest waits, so that the desktop is usable sooner: the Linux apps' Start menu after 5 s, network drives after 10 s, Samba after
+  12 s, My Network Places after 15 s, and the Start menu's most used programs (`startmenu.exe recent`, in the shell's Wine)
+  after 30 s. A shell that stops before then takes the plan with it, and the next one plans it again.
 - The session counts as started once the taskbar appears. If the XP shell or the proxy crashes, Wine is stopped and started again.
   After 3 failures in 120 seconds it starts Wine's standard explorer and xterm in a separate prefix that uses no XP DLLs (for recovery).
   `WIN4WINE_EXTERNAL_SHELL` and `WIN4WINE_SHELL` are removed then, giving a plain Wine on which the patches' changes do not take effect.
@@ -284,7 +290,8 @@ supervisor (session/screen.py) ─► the agent: "hide" before the lock screen o
 - Shortcuts point to `linux-launch.exe` (`session/linux-launch.c`), which starts the Linux program through `/usr/bin/env`.
   Icons are made into .ico files from the icon theme.
 - What it created is recorded in `C:\xp\linux-apps\state.json`, and only the entries of apps that disappeared are cleaned up. During the
-  session it watches with inotify and follows packages being installed and removed.
+  session it watches with inotify and follows packages being installed and removed. The session starts it 5 s after the taskbar:
+  the menu keeps its entries between sessions, and what changed since the last one comes in then.
 
 ## My Network Places (`session/network_places.py`)
 
