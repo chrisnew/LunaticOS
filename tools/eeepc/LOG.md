@@ -40,7 +40,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | X config | `/etc/X11/xorg.conf.d/20-intel.conf`: `Driver "intel"`, `Option "DRI" "3"` | The patched driver gives gen3 DRI3 only when asked | 2026-11-26 |
 | X config | `/etc/X11/xorg.conf.d/10-nodpms.conf`: blanking, standby, suspend and off times 0; `DPMS` false on LVDS1 | The screen never blanks (see "Not yet explained") | ? |
 | X config | `/etc/X11/xorg.conf.d/50-touchpad.conf`: `NaturalScrolling` true, `Tapping` on for the touchpad | Natural scrolling, and tap to click (a double tap is a double click) | 2026-11-27 |
-| Wine | `.local/wine-install` built with ntsync (repo 0a46acc), patches up to Wine 0192 (deployed 2026-12-01, repo 3f23d3d; the build up to 0191 of 2026-11-30 is in `wine-install-old`, and the one up to 0185 in `wine-install-before-0186`) | Wine uses `/dev/ntsync` for its synchronization instead of asking the wineserver; 0157 batches immediate mode GL calls; 0158 and 0159 are for the screen savers and the lock screen; 0160 gives the Linux columns each file's mode and owner; 0161 keeps copy and paste working after a folder window is closed; 0162 to 0164 are for mounted disc images; 0165 keeps Explorer from freezing when its windows redraw at once; 0166 keeps the desktop taking clicks after a program ends while it holds the mouse; 0120 keeps the access lists of files in the XP session too, so the Recycle Bin works; 0167 stores whole what XP's picture viewer registers, so image files have their icons; 0168 to 0170 are for USB sticks and memory cards, LUKS-encrypted ones included; 0171 to 0174 are for network drives; 0175 is for browsing computers and shares, 0176 to 0178 for XP's Sharing tab, 0179 to 0182 for XP's User Accounts; 0183 and 0184 let the Sharing tab open and share a folder again after it was unshared; 0185 keeps XP from opening the home folder to others (the home folder cannot be shared); 0186 to 0190 make the Linux permissions follow XP's access lists, so that "Make this folder private" and a share's rights hold, also for the files already in a folder; 0191 opens Office's documents from Explorer and Start, Run; 0192 keeps XP's Explorer from leaving a `dllhost.exe` behind | 2026-12-01 |
+| Wine | `.local/wine-install` built with ntsync (repo 0a46acc), patches up to Wine 0192 (deployed 2026-12-01, repo 3f23d3d; the build up to 0191 of 2026-11-30 is in `wine-install-old`, and the one up to 0185 in `wine-install-before-0186`). Its `winex11.so` alone is newer, of repo a761e80 (0033: balloon shadows) | Wine uses `/dev/ntsync` for its synchronization instead of asking the wineserver; 0157 batches immediate mode GL calls; 0158 and 0159 are for the screen savers and the lock screen; 0160 gives the Linux columns each file's mode and owner; 0161 keeps copy and paste working after a folder window is closed; 0162 to 0164 are for mounted disc images; 0165 keeps Explorer from freezing when its windows redraw at once; 0166 keeps the desktop taking clicks after a program ends while it holds the mouse; 0120 keeps the access lists of files in the XP session too, so the Recycle Bin works; 0167 stores whole what XP's picture viewer registers, so image files have their icons; 0168 to 0170 are for USB sticks and memory cards, LUKS-encrypted ones included; 0171 to 0174 are for network drives; 0175 is for browsing computers and shares, 0176 to 0178 for XP's Sharing tab, 0179 to 0182 for XP's User Accounts; 0183 and 0184 let the Sharing tab open and share a folder again after it was unshared; 0185 keeps XP from opening the home folder to others (the home folder cannot be shared); 0186 to 0190 make the Linux permissions follow XP's access lists, so that "Make this folder private" and a share's rights hold, also for the files already in a folder; 0191 opens Office's documents from Explorer and Start, Run; 0192 keeps XP's Explorer from leaving a `dllhost.exe` behind | 2026-12-01 |
 | Display manager | LightDM, `/etc/lightdm/lightdm.conf.d/95-xp-greeter.conf`: `greeter-session=xp-greeter`, `user-session=xp-shell`; the greeter's code and XP files in `/usr/local/share/win4wine/greeter` | The XP logon screen and the win4wine session (win4wine's install) | 2026-11-23, reinstalled 2026-11-27 |
 | PAM | `/etc/pam.d/win4wine-lock` (`@include common-auth`, `@include common-account`), installed by `greeter/install.sh` | The session's lock screen checks the password with it | 2026-11-27 |
 | Session config | `~/.config/win4wine/session.json`: wine, prefix, `en_US.UTF-8`. `session.json.before-trace` is the copy kept while a `+server` trace was on | | 2026-11-23 |
@@ -89,6 +89,24 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-12-01: shaped balloon shadows, only `winex11.so` replaced (repo a761e80)
+
+- **What:** in the running session, `cd ~/win4wine && git fetch fork && git checkout -B master fork/master` (34290fd to
+  a761e80). `winex11.so` of the development machine's build copied to
+  `.local/wine-install/lib/wine/x86_64-unix/` (installed beside it and renamed over it), the new series' digest written to
+  `.local/wine-install/win4wine-patches`, then `pkill -x proxy.exe` with no Windows program open. The old two files are kept
+  as `.local/winex11.so.before-a761e80` and `.local/win4wine-patches.before-a761e80`. This fits only a change to winex11
+  on an install that has exactly the series before it (checked: the same digest and the same `winex11.so`).
+- **Why:** [Wine 0033](../../wine/patches/0033-winex11-external-drop-shadow.patch): a tray balloon's shadow did not have
+  the balloon's shape. No log off and no prefix update (about 9 minutes with a whole install).
+- **Result:** the shell was back 14 s after the restart, XP Explorer and `xptray.exe` have the new file mapped, and HexChat
+  kept running. A second `redshift-gtk` started with the new shell, beside the one of the login. The balloon itself has not
+  been looked at on the machine yet.
+- **Undo:** `cd ~/win4wine/.local && cp -p winex11.so.before-a761e80 wine-install/lib/wine/x86_64-unix/winex11.so.new &&
+  mv wine-install/lib/wine/x86_64-unix/winex11.so.new wine-install/lib/wine/x86_64-unix/winex11.so &&
+  cp win4wine-patches.before-a761e80 wine-install/win4wine-patches`, `git checkout -B master 34290fd`, and restart the shell
+  or log off.
 
 ### 2026-12-01: the disk reads 1024 kB ahead
 
