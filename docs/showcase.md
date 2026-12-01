@@ -164,7 +164,7 @@ with an AutoRun starts its setup instead.
 
 <img src="images/showcase/usb-safe-to-remove.png" alt="XP's Safe To Remove Hardware balloon" width="400" />
 
-*Bench with a stand-in stick (`tools/bench/udisks-mock.py`), 2026-11-28.*
+*Bench with a stand-in stick (`tools/bench/udisks-mock.py`), 2026-11-28; the balloons, with their shadows, 2026-12-01.*
 
 ## Alt+F4 on the desktop
 

@@ -100,7 +100,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | 0030 | winex11, win32u: update the work area without a display mode change. When the work area changes, refit maximized windows to it (as Windows does; switching Windows 7's taskbar between small and large icons left the bottom of maximized windows hidden behind the taskbar) | yes | no |
 | 0031 | winex11: the window's owner decides its maximized size | yes | no |
 | 0032 | winex11: keep the screen below popups that do not draw themselves | yes | no |
-| 0033 | winex11: draw XP's shadow under CS_DROPSHADOW windows (on Xwayland, where the screen cannot be read, as a translucent black window) | yes | no |
+| 0033 | winex11: draw XP's shadow under CS_DROPSHADOW windows, in the shape of a window's region such as a tray balloon's (on Xwayland, where the screen cannot be read, as a translucent black window) | yes | no |
 | 0034 | shell32: send notification area icons in XP's format | yes | no |
 | 0035 | winex11: remember the composition position given before the XIC is created, and pass the bottom of the caret's line to the input method in on-the-spot input too (so the candidate window appears below the input field). Xlib does not take an on-the-spot XIC's position at creation, so it is set again right after (before, the first candidate window in Notepad and others appeared at the window's bottom left) | yes | no |
 | 0036 | imm32: recreate IME UI windows that went away (from the second time on, XP's Run dialog showed no composition text) | yes | no |
