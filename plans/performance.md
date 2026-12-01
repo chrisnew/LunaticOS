@@ -1,8 +1,8 @@
 # Plan: a faster start and less memory
 
 Status (2026-12-01, evening): **tasks 0 to 8, 10, 12 and 13 are done**, all of them on the EeePC but 6's release build; one look
-in the evening is left from 13. **Open:** the two long sessions of task 9, the user's decision about the read-ahead
-(task 10), and last the clean-up (task 11). In real logins the taskbar came after 24.3 s cold instead of 40.8 s, and after
+in the evening is left from 13. **Open:** the two long sessions of task 9, the check of the read-ahead after a
+reboot (task 10), and last the clean-up (task 11). In real logins the taskbar came after 24.3 s cold instead of 40.8 s, and after
 about 9.5 s warm instead of 17.8 s ([task 5](#task-5-deploy-and-measure)). Since the boot changes ([task 7](#task-7-a-faster-boot-needs-root))
 the logon screen is about 5 s sooner, and the two cold logins after it took about 25.4 s. The evidence from before the work is
 [below the tasks](#evidence).
@@ -20,7 +20,7 @@ EeePC with its hard disk.
 | No huge pages | 9 to 11 MB less after 15 and 25 minutes; not known for a session of hours, or for games | the setting is done (off by choice); the two long sessions are open, perhaps far more is saved, see task 9 | 9 |
 | The profile is written at the deployment | bench: the wait moves there from the first login | **done**, not yet seen on the EeePC (next Wine deployment); that login took 103.8 s, about 93 s of it for this | 12 |
 | No `redshift -v` left behind | about 0.65 MB each, and an old login session stays | **done**: none left by two log offs; the screen's tint at the logon screen still to be looked at | 13 |
-| The disk's read-ahead | not tried; the new order is still 10 s slower cold than warm | **measured:** cold on a copy, 22.7 s with 1024 kB against 24.0 s with 8192 kB; not changed yet (the user decides) | 10 |
+| The disk's read-ahead | not tried; the new order is still 10 s slower cold than warm | **done:** 1024 kB instead of 8192 (cold on a copy 22.7 s against 24.0 s); the check after a reboot is open | 10 |
 
 The last two real logins before the work started took 29.7 and 26.4 s until the taskbar (warm).
 
@@ -450,7 +450,7 @@ develop. Ask when to put the release on the EeePC, before the event.
 
 ### Task 7: a faster boot (needs root)
 
-**Done** 2026-12-01 on the EeePC with [tools/eeepc/boot-tune.sh](../tools/eeepc/boot-tune.sh), run over ssh with the user's
+**Done** 2026-12-01 (the user's choice after the numbers: **keep it**), on the EeePC with [tools/eeepc/boot-tune.sh](../tools/eeepc/boot-tune.sh), run over ssh with the user's
 passwordless `sudo`. The script was tried first in a Debian 13 container (apply, undo, each twice, and each refusal). After
 `apply` and `daemon-reload`, `systemd-analyze verify` printed nothing, as it had before. Times since the kernel started, but
 for the login:
@@ -594,6 +594,11 @@ EeePC, logged off (repo 31220ae, the copy `~/w4w-perf/b`, no run with a WARNING)
 - The script was tried first with stand-ins (a failing run, a WARNING, a session running, no `pgrep`). The value is back at
   8192, and nothing on the machine was changed.
 - Not measured: a warm start, the boot, anything but this start.
+
+**Chosen by the user** 2026-12-01: 1024 kB. The rule is
+[tools/eeepc/61-lunaticos-readahead.rules](../tools/eeepc/61-lunaticos-readahead.rules), for spinning internal disks only (`61`,
+not `60`: it needs `ID_BUS`, which `60-persistent-storage.rules` sets; as `60-…` it did nothing). Installed at 16:22, where
+the value became 1024 after a `change` and after an `add` event. **Open:** the check after a reboot.
 
 It is 8192 kB, which no file in `/etc` or udev sets. It may help (large files read in one go) or hurt (a page fault reads up to
 8 MB around it). **Not tried.**

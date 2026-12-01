@@ -1,0 +1,7 @@
+# The EeePC's disk reads 1024 kB ahead instead of 8192: a cold session start took 22.7 s
+# instead of 24.0 s (plans/performance.md, task 10). Spinning internal disks only: USB sticks
+# and an SSD keep the kernel's value, as nothing was measured with them.
+# 61, because 60-persistent-storage.rules sets ID_BUS.
+# Install as /etc/udev/rules.d/61-lunaticos-readahead.rules; it applies from the next boot,
+# or after "udevadm control --reload" and "udevadm trigger --action=change /sys/block/sda".
+ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_BUS}=="ata", ATTR{queue/rotational}=="1", ATTR{queue/read_ahead_kb}="1024"

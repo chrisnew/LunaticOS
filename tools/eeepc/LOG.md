@@ -48,6 +48,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Prefix | Office's `MDM` and `MOSEARCH` services `Start=3` (manual) instead of automatic | MOSEARCH failed at every login (missing `TQUERY.DLL`); neither is needed by the session | 2026-11-26 |
 | Boot | Since 2026-12-01, by [boot-tune.sh](boot-tune.sh): `/etc/systemd/system/systemd-user-sessions.service` (systemd's file without `network.target` in `After=`), `systemd-binfmt.service` masked, `GRUB_TIMEOUT=1` (was 5) | The logon screen does not wait for the network, about 5 s sooner. Run `boot-tune.sh status` after a systemd update | 2026-12-01 |
 | Boot | `GRUB_CMDLINE_LINUX_DEFAULT="zswap.enabled=1 zswap.compressor=zstd"` | Compressed swap cache, for 2 GB of RAM. **zstd is not actually used**, see "Open" | ? |
+| Disk | `/etc/udev/rules.d/61-lunaticos-readahead.rules` ([in the repo](61-lunaticos-readahead.rules)): 1024 kB of read-ahead on spinning internal disks, instead of 8192 | A cold session start 1.3 s sooner on a copy | 2026-12-01 |
 | Disk | `/` mounted `noatime,nodiratime`; 9.5 GB swap partition `/dev/sda2` | ? (the disk is a spinning HDD, Toshiba MK2552GSX) | ? |
 | Power | `tlp` installed, configuration untouched | | 2026-11-23 |
 | Colour temperature | `redshift-gtk` (brings `redshift`, `geoclue-2.0` and `avahi-daemon`, which is enabled); `~/.config/redshift.conf` with `location-provider=manual`; autostart switched off in `~/.config/autostart/redshift-gtk.desktop` | Trying whether it works as installed | 2026-11-27 |
@@ -88,6 +89,19 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-12-01: the disk reads 1024 kB ahead
+
+- **What:** [61-lunaticos-readahead.rules](61-lunaticos-readahead.rules) copied over and installed:
+  `sudo install -m 644 61-lunaticos-readahead.rules /etc/udev/rules.d/`, `sudo udevadm control --reload`,
+  `sudo udevadm trigger --action=change /sys/block/sda`. A first try as `60-…` did nothing, as it ran before
+  `60-persistent-storage.rules` set `ID_BUS`; that file was removed.
+- **Why:** [plans/performance.md](../../plans/performance.md), task 10: a cold session start of the copy took 22.7 s with
+  1024 kB and 24.0 s with 8192 kB (medians of three).
+- **Result:** `/sys/block/sda/queue/read_ahead_kb` reads 1024 after a `change` and after an `add` event. Not yet checked after
+  a reboot.
+- **Undo:** `sudo rm /etc/udev/rules.d/61-lunaticos-readahead.rules`, `sudo udevadm control --reload`, then
+  `echo 8192 | sudo tee /sys/block/sda/queue/read_ahead_kb` (or reboot).
 
 ### 2026-12-01: the keyboard watcher is part of the proxy
 
