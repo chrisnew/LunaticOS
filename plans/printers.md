@@ -132,7 +132,8 @@ In `.local/print-research/`, on this machine only. If one that a task needs is m
 ## What is known
 
 Found on 2026-12-01 on the bench, with the queues `PDF` (`cups-pdf`, default) and `Laser` (paused, to a port where nothing
-listens). "From the code" means read in Wine's source, not seen in a trace.
+listens). "From the code" means read in Wine's source, not seen in a trace. Most was found with the prototype; the rows about
+Properties and Preferences are as task 4 saw them.
 
 ### What XP does
 
@@ -145,8 +146,8 @@ listens). "From the code" means read in Wine's source, not seen in a trace.
 | The folder stays open | XP waits for the handle. At a signal it calls `FindNextPrinterChangeNotification` from a thread of its own and lists everything again. New and deleted queues showed **without F5**. Closing the window calls `FindClose...` | 3 |
 | A queue added or deleted in CUPS, without notifications | not seen until the next logon, also not with F5 | 3 |
 | Notepad, Print | a PDF with the right text | 3 |
-| Properties | `DevicePropertySheets`, missing: an error box, but the shell goes on. If it adds **no** page, XP says that the driver is not installed. If it adds one, **there is no question**, and General, Sharing, Ports, Advanced and the new page open, with a Printing Preferences button | 4 |
-| Printing Preferences | `DocumentPropertySheets`, passed on to the driver: works, with the PPD's paper sizes | 4 |
+| Properties | `DevicePropertySheets`, missing: an error box, but the shell goes on. If it adds **no** page, XP says that the driver is not installed. If it adds one, **there is no question**, and General, Sharing, Ports, Advanced and the new page open, with a Printing Preferences button. The Ports tab ticks no port and cannot be left ([7b](#7b-the-ports-tab-investigate-later)). OK after a visit to Advanced writes the priority, 0 to 1, into the printer's key | 4 |
+| Printing Preferences | `DocumentPropertySheets`, passed on to the driver: opens, with the PPD's paper sizes. To keep what was chosen, XP wants a page to report `CPSUI_OK`, and calls `SetPrinterW`, level 9, **during that report** ([a trap](#traps)); Wine's driver did not report until 0195 | 4 |
 | Print Test Page | **a correct PDF** (with the prototype) | 4 |
 | Open (the queue) | `EnumJobsW`, level 2: a stub, so "Failed to open, retrying". With one made-up job, number `0x40000005`: the job shows, and "1 document(s) in queue" | 5 |
 | The menu of a paused printer | Pause Printing: Wine's `PRINTER_INFO_2` never sets `Status` and `cJobs`. With `PRINTER_STATUS_PAUSED` and 1 job: **Resume Printing** and **Cancel All Documents** | 5 |
@@ -157,7 +158,7 @@ listens). "From the code" means read in Wine's source, not seen in a trace.
 | File → Server Properties | opens | - |
 
 Not tried: changing something in Sharing, Ports, Advanced or Server Properties, a document's Properties, Rename, a real printer,
-64-bit Windows programs, and the EeePC.
+64-bit Windows programs, and the EeePC. In Preferences, only the paper size was changed.
 
 ### What CUPS answers
 
@@ -201,6 +202,11 @@ Programs → Settings → **Print Settings (Linux)**.
   way](https://learn.microsoft.com/en-us/windows-hardware/drivers/print/methods-for-specifying-pages).
   `DocumentPropertySheets`'s data is a `DOCUMENTPROPERTYHEADER` (its size matched, 28 bytes). We do not read
   `DevicePropertySheets`'s.
+- A page's result: [`CPSFUNC_SET_RESULT`](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/compstui/nc-compstui-pfncompropsheet),
+  which calls the callbacks with reason 3 and a
+  [`SETRESULT_INFO`](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/compstui/ns-compstui-_setresult_info).
+  The driver's output is its [`pdmOut`](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/winddiui/ns-winddiui-_documentpropertyheader).
+  Wine's own `compstui.dll` does not implement the function (from the code, and its FIXME seen with Notepad).
 
 ### Traps
 
@@ -233,6 +239,14 @@ Programs → Settings → **Print Settings (Linux)**.
   `cupsGetDests` (from CUPS's documentation, not tried). XP then seems to lose its choice. It must not be there in tests.
 - libcups keeps a default connection, its last error and the password callback **for each thread**: make the connection, set the
   callback and read the error on the same thread.
+- **XP saves a page's settings while the page reports OK**, not when the window has closed. So the driver writes `pdmOut`
+  before it calls `CPSFUNC_SET_RESULT` (0195). With the report alone, the old settings were saved.
+- **A check that something was saved** needs the window opened again, and its counter-check with Cancel: after OK the window
+  closes in the same way whether anything was saved or not.
+- **The Ports tab of a printer's Properties cannot be left** ([7b](#7b-the-ports-tab-investigate-later)): open it last, and
+  close the window with Cancel. **Do not click a row there**: that ticks the port.
+- **Printing loads copies of `wineps.drv`** from the prefix's `spool` folders. `bench.sh prefix` brought them up to date after
+  a Wine build: after a change to the driver, compare them with `.local/wine-install` before testing.
 
 ## Review of tasks 1 to 3
 
@@ -660,7 +674,7 @@ In `dlls/winspool.drv`. No opt-in. This task never changes CUPS.
 - **The fix**, in `get_ppd` (`cups.c`): give `cupsGetPPD3_wrapper` a connection from `cups_connect()` instead of 0, and close
   it on every path. Without a connection: `STATUS_DEVICE_UNREACHABLE`, with the file unlinked as for a failed download. The
   fallback `cupsGetPPD`, for a libcups without `cupsGetPPD3`, takes no connection and stays as it is. It is a fix to 0193:
-  `wine/patch-edit.py fold 0193`, and its header and row say so.
+  `wine/patch-edit.py fold 0193`, and its header and row say so. (0194 and 0195 came after it. Neither changes `cups.c`.)
 - **0193's header, in the same commit.** It says that XP lists the printers when the handle is signalled, which is wrong
   ([the review](#review-of-tasks-1-to-3)). `fold` keeps the header, so edit it by hand in
   `wine/patches/0193-winspool-follow-cups.patch`, **after `fold` and before `sync`**. Otherwise the patches no longer match
@@ -1012,4 +1026,7 @@ cups.path cups.service`, and remove only the packages that were new in step 2.
   program known to be 64-bit (task 5's 64-bit probe covers only the job calls).
 - Also from task 3: a test of its `OpenPrinterW` lock. A program that opens a printer in the middle of an import must still
   fetch the PPD (found by reading the code, never reproduced).
+- Left untried by [task 4](#4-wine-properties-printing-preferences-and-the-test-page): Printing Defaults in Advanced, changing
+  the orientation, quality, duplex or tray, whether a program started later prints with the paper size chosen in Preferences,
+  and the content of Laser's test page.
 - Printers found on the network: My Network Places already shows them, as web pages.
