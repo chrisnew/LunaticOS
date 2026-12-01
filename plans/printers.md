@@ -1,11 +1,9 @@
 # Plan: printers, with CUPS behind XP's Printers and Faxes
 
-Status (2026-12-01): tasks 1 to 5 are built and checked on the bench; 1 to 3 were reviewed afterwards ([what the review
-found](#review-of-tasks-1-to-3)), and 1b is a fix from that review. **Next is task 6** (task 5's two commits, the PPD limit and the queue, are done). Task 7b, found in task 4, is to be
-investigated later. The unknowns were tried on the bench with a throwaway prototype ([what is known](#what-is-known)).
-Nothing was tried on the EeePC. **A full CUPS backlog no longer makes libcups loop** (Wine 0193 and 0196, 2026-12-01; task 5,
-"As built, the full backlog"): no watchdog is needed. Written so that Sonnet at medium effort can do the tasks: start with
-[how to work](#how-to-work).
+Status (2026-12-01): tasks 1 to 7 are built and checked on the bench (6 is Wine 0197 to 0199, see its "As built" notes). **Next is
+task 8, the EeePC**, which needs the user (logging out and on, sudo). Task 7b is to be investigated later. **A full CUPS backlog
+no longer makes libcups loop** (Wine 0193 and 0196): no watchdog is needed. Nothing was tried on the EeePC yet. Written so that
+Sonnet at medium effort can do the tasks: start with [how to work](#how-to-work).
 
 | Task | What | Status |
 |---|---|---|
