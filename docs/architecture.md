@@ -54,7 +54,9 @@ checks that they still give the same state (see [development.md](development.md)
   and Linux windows by the `_WIN4WINE_CLASS` and `_WIN4WINE_HWND` that Wine's X11 driver sets (patch 0025).
 - Keeps the desktop at the bottom and the taskbar and Start menu on top. A top-level WorkerW is not treated as the desktop: XP's and
   Windows 7's "Show Desktop" minimizes the windows, moves the desktop icons into a WorkerW and raises that above the windows (checked on
-  real hardware). Win32 topmost windows (`_NET_WM_STATE_ABOVE`) and the windows they own go above the taskbar.
+  real hardware). That WorkerW covers the screen, so Wine puts it in full screen, but it stays below the taskbar; Alt+F4 on it opens
+  "Turn off computer" as on the desktop, since closing it would take the icons with it. Win32 topmost windows
+  (`_NET_WM_STATE_ABOVE`) and the windows they own go above the taskbar.
 - Gives full screen (`_NET_WM_STATE_FULLSCREEN`): a Linux window that asks for it (or maps with it) covers the whole screen without a
   border, and leaves it for the rectangle it had. Its XP frame stays at that rectangle under it (`geometry.tsv` gives the proxy that
   one), so its taskbar button stays, and frame moves, the proxy's `geometry` commands and the window's own requests do not move it
