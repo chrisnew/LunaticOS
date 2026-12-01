@@ -752,6 +752,9 @@ If a step fails, stop and ask. There is no supported place known for "Add a prin
 3. Deploy: the checkout (skill `eeepc`), then `wine/container-build.sh --deploy 192.168.1.9` from here. `scripts/setup.sh` asks
    for sudo: **the user runs it, or says that `sudo -n` may be used**. From the ISO there, it extracts XP's two files. Then log
    out and in.
+   Then check that `ls .local/assets/print` there lists **both** `printui.dll` and `compstui.dll`. This is the first
+   extraction of the two from the XP media ([task 1](#1-xps-printuidll-and-compstuidll-the-crash-is-gone)), and a file that
+   is not found is skipped without an error. If one is missing, stop and ask.
 4. Check: `lpstat -t` (PDF is the default), `id -nG` (with `lpadmin`), and `ss -ltn | grep 631` (only `127.0.0.1` and `[::1]`).
    Then the "Done when" lists of 1, 3, 4, 5, 6 and 7, **without** their controls and their tests without `lpadmin` or CUPS. A
    PDF must land in `~/PDF`. If it does not, read `journalctl -k | grep -i apparmor`, and stop and ask. With
@@ -774,4 +777,8 @@ cups.path cups.service`, and remove only the packages that were new in step 2.
 - "Add a printer" in the folder itself. The full form of change notifications (only what changed, not everything).
 - XP's balloon and sound when a document is printed (`Windows XP Print complete.wav` is already extracted).
 - `ipp-usb`, with a USB printer to try.
+- Left untried by [task 3](#3-wine-the-folder-lists-the-printers-and-follows-cups): listing the printers and printing from a
+  program known to be 64-bit (task 5's 64-bit probe covers only the job calls).
+- Also from task 3: a test of its `OpenPrinterW` lock. A program that opens a printer in the middle of an import must still
+  fetch the PPD (found by reading the code, never reproduced).
 - Printers found on the network: My Network Places already shows them, as web pages.
