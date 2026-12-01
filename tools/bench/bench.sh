@@ -7,7 +7,9 @@
 #   tools/bench/bench.sh image              build the image (once; needs the image
 #                                           of wine/container-build.sh)
 #   tools/bench/bench.sh up NAME            a container with a copy of this checkout,
-#                                           the bridge built and a new prefix (5-10 min)
+#                                           the bridge built and a new prefix (5-10 min).
+#                                           W4W_BENCH_WINE=DIR takes another Wine
+#                                           install than .local/wine-install
 #   tools/bench/bench.sh sync NAME          copy the checkout's files again and rebuild
 #                                           the bridge (the session must be stopped;
 #                                           prefix additions: "prefix NAME")
@@ -121,8 +123,9 @@ image)
     echo "built $image"
     ;;
 up)
-    [[ -x $root/.local/wine-install/bin/wine && -d $root/.local/assets ]] ||
-        { echo 'Needs .local/wine-install (wine/container-build.sh) and .local/assets (extract/extract.py)' >&2; exit 1; }
+    wine_install=$(realpath -m -- "${W4W_BENCH_WINE:-$root/.local/wine-install}")
+    [[ -x $wine_install/bin/wine && -d $root/.local/assets ]] ||
+        { echo "Needs $wine_install (wine/container-build.sh) and .local/assets (extract/extract.py)" >&2; exit 1; }
     docker image inspect "$image" >/dev/null 2>&1 || "$0" image
     device=(); [[ -e /dev/ntsync ]] && device=(--device /dev/ntsync)
     # FUSE for gvfs, which mounts network shares: fusermount3 needs the capability
@@ -137,7 +140,7 @@ up)
         loop=$((loop + 1))
     done
     docker run -d --init --name "$name" --hostname "$name" --shm-size=256m "${device[@]}" \
-        -v "$root/.local/wine-install:/opt/wine:ro" -v "$root/.local/assets:/opt/assets:ro" \
+        -v "$wine_install:/opt/wine:ro" -v "$root/.local/assets:/opt/assets:ro" \
         "$image" sleep infinity >/dev/null
     docker exec "$name" sh -c "mkdir -p $checkout/.local && ln -s /opt/wine $checkout/.local/wine-install &&
         ln -s /opt/assets $checkout/.local/assets && install -d -m 700 -o tester -g tester $runtime"

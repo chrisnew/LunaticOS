@@ -87,6 +87,19 @@ export DISPLAY=:95 WINE=/work/.local/wine-install/bin/wine
 
 - `wine/build.sh` takes `WINE_SOURCE`, `WINE_BUILD`, `WINE_INSTALL` and `JOBS` for the locations and the number of parallel jobs.
   Wine is built in the new WoW64 mode (`--enable-archs=i386,x86_64`), so no i386 libraries are needed.
+- There are two kinds of build, and `win4wine-build` in the install names it (no such file: `debug`):
+
+  | | Development (the default) | Release (`WIN4WINE_RELEASE=1`) |
+  |---|---|---|
+  | Made by | `wine/build.sh`, `wine/container-build.sh` | `scripts/setup.sh`, `wine/container-build.sh --release` |
+  | Compiler flags | `-g -O2` | `-O2`, installed stripped (`INSTALL_PROGRAM_FLAGS=-s`) |
+  | Build directory | `.local/wine-build` | `.local/wine-build-release` |
+  | Install, with `container-build.sh` | `.local/wine-install` | `.local/wine-install-release` |
+  | Size of the install | about 1.4 GB | about 420 MB |
+
+  Never run `strip` on the DLLs by hand: Wine's own way keeps their "Wine builtin DLL" signature. `--deploy` copies the kind
+  that was built. `wine/patch-edit.py` works with the development build. To try a release on the bench, make a new container
+  with `W4W_BENCH_WINE=$PWD/.local/wine-install-release tools/bench/bench.sh up NAME`.
 - After changing a patch, check it with a build **from configure, in a fresh source and build directory**. A reused build
   directory keeps old objects, and you will miss omissions (such as a header that was not registered).
 - `extract.py` and `create.py` stop if the output already exists. To redo one, create it under a different name.

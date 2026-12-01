@@ -1,8 +1,8 @@
 # Plan: a faster start and less memory
 
-Status (2026-12-01): **tasks 0 to 5 are done and on the EeePC (repo 3f23d3d, Wine up to 0192), and 12 is done; 6 to 11 and 13
-are open.** 6 to 10 can each be left out. **Next: 13 and 6** (6 needs nobody at the EeePC, 13 begins with a question to the user). 7 to 11
-start only when the user says so, and 11 comes last. In real logins the taskbar now comes after 24.3 s cold instead of 40.8 s,
+Status (2026-12-01): **tasks 0 to 5 are done and on the EeePC (Wine up to 0192), 6 and 12 are done, and 13's fix is on the
+EeePC and being checked there. 7 to 11 are open**: they start only when the user says so, 11 comes last, and 7 to 10 can each be
+left out. In real logins the taskbar now comes after 24.3 s cold instead of 40.8 s,
 and after about 9.5 s warm instead of 17.8 s ([task 5](#task-5-deploy-and-measure)). The evidence from before the work is
 [below the tasks](#evidence).
 
@@ -13,7 +13,7 @@ EeePC with its hard disk.
 |---|---|---|---|
 | Less work before the shell starts | until the taskbar: cold 32.1 → 19.4 s, warm 20.9 → 9.4 s | **done:** cold 40.8 → 24.3 s, warm 17.8 → about 9.5 s | 2, 3 |
 | No orphan `dllhost.exe` | 11 to 16 MB less | **done:** 16 MB less | 4 |
-| Wine without debug symbols (release) | about 3 s faster cold; 1.4 GB → 418 MB on disk | open | 6 |
+| Wine without debug symbols (release) | about 3 s faster cold; 1.4 GB → 418 MB on disk | **built** (415 MB), not deployed while we develop | 6 |
 | Booting | not tried: the logon screen waits for NetworkManager (34.2 s after the kernel starts) | open | 7 |
 | No `keyboard-watch.exe` | not tried: it and its `start.exe` take 10 MB | open | 8 |
 | No huge pages | 9 to 11 MB less after 15 and 25 minutes; not known for a session of hours, or for games | open; perhaps far more, see task 9 | 9 |
@@ -386,6 +386,25 @@ deployment with its table row ("Current state", Wine: up to 0192).
 **Commit:** `tools/eeepc: the faster start is on the EeePC, with its numbers`. Show the user the table before going on.
 
 ### Task 6: a release build of Wine
+
+**Done** 2026-12-01, on this machine; not deployed.
+
+- Check 1: `--release` built from configure in 9.6 minutes (24 cores). `win4wine-build` says `release`, the install is 415 MB
+  (development: 1.4 GB), its build directory 1.1 GB (2.9 GB), and no file of `.local/wine-install` changed.
+- Check 2: `ntdll`, `kernelbase`, `shell32` and `win4wine-controls` have the signature in both architectures, as have all 1491
+  PE files of both installs. The release's `ntdll`, `kernelbase` and `shell32` have no debug section (development: 7 or 8), nor
+  have its `ntdll.so` and `wineserver`. Configure's flags are `-O2` alone.
+- Check 3: a new container with `W4W_BENCH_WINE`, since removed. The session was up in 6 s at the first attempt, Notepad, My
+  Computer and xterm opened, and no log had a crash.
+- Check 4: the development build compiled nothing (configure builds its own `makedep.o` each time), and its install differs only
+  by the new `win4wine-build`, which says `debug`.
+- Check 5: `bash -n` passes. With stand-ins for the build, Docker and ssh: `setup.sh`'s Wine step builds a release without an
+  install or with other patches, and keeps a debug, a release and an unmarked install, naming its kind; `--deploy` swaps a
+  waiting copy in only with the same patches and kind (a copy without `win4wine-build` counts as debug) and copies otherwise.
+  The refusal while a session runs was not tried. **A full `setup.sh` run is not tested.**
+
+An existing debug install whose patches change is now rebuilt as a release **from configure**, in the new build directory, where
+before only the changed files were compiled. The EeePC gets its Wine by `--deploy`, so this does not reach it.
 
 `wine/build.sh` stays a development build, unless `WIN4WINE_RELEASE=1` is set. `scripts/setup.sh` sets it.
 

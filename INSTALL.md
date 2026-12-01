@@ -57,6 +57,9 @@ If it fails, just run it again: finished steps are skipped. Everything it builds
    session's permission prompt, and nothing else. Accounts made there are for sharing only: they open
    your shared folders with their password, but cannot log on to the computer.
 2. Fetches Wine 11.0, applies the patches and builds it (`.local/wine-install`; about 90 minutes on 4 cores; log in `.local/wine-build.log`).
+   It builds a release: optimised, without debug symbols (about 420 MB installed, in `.local/wine-build-release`). An
+   install whose patches are up to date is kept as it is, also a development build with debug symbols; to replace that with
+   a release, delete `.local/wine-install` and run the script again.
    While it builds, only the step, the number and share of files compiled, an estimate of the time left and the last few lines of output are shown.
 3. Builds the bridge (the WM and the proxy windows).
 4. Extracts only the needed files from the ISO (`.local/assets`), and finds out the XP's language (Japanese or English).

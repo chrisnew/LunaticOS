@@ -2,7 +2,7 @@
 # Build Wine for a Debian 13 machine on another computer, in a Debian 13
 # container (Docker), and optionally copy it to that machine.
 #
-#   wine/container-build.sh [--jobs N] [--deploy HOST[:CHECKOUT]]
+#   wine/container-build.sh [--release] [--jobs N] [--deploy HOST[:CHECKOUT]]
 #
 # The container runs wine/build.sh on this checkout, so the build, its source
 # and its install are this checkout's .local/wine-{upstream,build,install},
@@ -11,6 +11,9 @@
 # --wine-install, or --deploy). Builds after the first one recompile only what
 # changed patches touch.
 #
+#   --release      a release without debug symbols, as scripts/setup.sh builds it:
+#                  built in .local/wine-build-release and installed in
+#                  .local/wine-install-release, beside the development build
 #   --jobs N       parallel compile jobs (default: the number of CPUs here)
 #   --deploy HOST[:CHECKOUT]
 #                  copy the install over ssh to HOST's checkout (default
@@ -18,14 +21,22 @@
 #                  session find it. The old install is kept as
 #                  .local/wine-install-old. While HOST runs a session from that
 #                  install the copy waits in .local/wine-install.incoming; run
-#                  --deploy again after logging out there to swap it in.
+#                  --deploy again after logging out there to swap it in. With
+#                  --release it copies the release, to the same place.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
 image=win4wine-wine-build:trixie
 jobs=$(nproc)
 deploy=
+install=$root/.local/wine-install
+log=$root/.local/wine-build.log
+release=()
 while (($#)); do
     case $1 in
+        --release)
+            install=$root/.local/wine-install-release
+            log=$root/.local/wine-build-release.log
+            release=(-e WIN4WINE_RELEASE=1 -e "WINE_INSTALL=$install"); shift ;;
         --jobs) jobs=${2:?--jobs needs a number}; shift 2 ;;
         --deploy) deploy=${2:?--deploy needs a host}; shift 2 ;;
         -h|--help) sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
@@ -62,24 +73,26 @@ user=()
 docker info --format '{{.SecurityOptions}}' | grep -q rootless || user=(--user "$(id -u):$(id -g)")
 mkdir -p "$root/.local"
 docker run --rm --init \
-    "${user[@]}" -e HOME=/tmp -e JOBS="$jobs" \
+    "${user[@]}" -e HOME=/tmp -e JOBS="$jobs" "${release[@]}" \
     -v "$root:$root" -w "$root" \
-    "$image" wine/build.sh 2>&1 | tee "$root/.local/wine-build.log"
+    "$image" wine/build.sh 2>&1 | tee "$log"
 
 [[ -n $deploy ]] || exit 0
 
-install=$root/.local/wine-install
 host=${deploy%%:*}
 checkout=win4wine
 [[ $deploy != *:* ]] || checkout=${deploy#*:}
 patches=$(cat "$install/win4wine-patches")
-# The remote side, given the checkout and this install's patch digest: swap
-# a staged copy in (exit 0), or say why not (exit 3: none staged, 4: in use).
+kind=$(cat "$install/win4wine-build")
+# The remote side, given the checkout and this install's patch digest and kind
+# (debug or release; a copy without win4wine-build is a debug one): swap a
+# staged copy in (exit 0), or say why not (exit 3: none staged, 4: in use).
 swap='
 set -eu
 cd "$1/.local"
 [ -f wine-install.incoming/win4wine-patches ] &&
-    [ "$(cat wine-install.incoming/win4wine-patches)" = "$2" ] || exit 3
+    [ "$(cat wine-install.incoming/win4wine-patches)" = "$2" ] &&
+    [ "$(cat wine-install.incoming/win4wine-build 2>/dev/null || echo debug)" = "$3" ] || exit 3
 for pid in $(pgrep -x wineserver || true); do
     case $(readlink "/proc/$pid/exe" 2>/dev/null) in
         "$PWD"/wine-install/*) exit 4 ;;
@@ -93,17 +106,17 @@ remote_patches=$(ssh "$host" "cd $checkout && python3 wine/patch-state.py --dige
 [[ $remote_patches == "$patches" ]] ||
     printf 'Note: %s:%s has another patch series (another commit); its setup.sh will want to rebuild\n' "$host" "$checkout" >&2
 status=0
-ssh "$host" sh -s -- "$checkout" "$patches" <<<"$swap" || status=$?
+ssh "$host" sh -s -- "$checkout" "$patches" "$kind" <<<"$swap" || status=$?
 if ((status == 3)); then
     echo ">>> Copying the install to $host:$checkout/.local/wine-install.incoming"
     ssh "$host" "rm -rf $checkout/.local/wine-install.incoming && mkdir -p $checkout/.local/wine-install.incoming"
     tar -C "$install" -cf - . | zstd -q -T0 -3 |
         ssh "$host" "zstd -q -d | tar -C $checkout/.local/wine-install.incoming -xf -"
     status=0
-    ssh "$host" sh -s -- "$checkout" "$patches" <<<"$swap" || status=$?
+    ssh "$host" sh -s -- "$checkout" "$patches" "$kind" <<<"$swap" || status=$?
 fi
 case $status in
-    0) echo ">>> $host now has this Wine in $checkout/.local/wine-install (the previous one: wine-install-old)" ;;
+    0) echo ">>> $host now has this Wine ($kind) in $checkout/.local/wine-install (the previous one: wine-install-old)" ;;
     4) echo ">>> $host runs a session with its current Wine; log out there, then run --deploy again to swap it in" ;;
     *) exit "$status" ;;
 esac

@@ -17,7 +17,9 @@ Rules first. They come from upstream and stay:
 ## The loop
 
 `.local/wine-upstream` holds every patch as uncommitted changes, and `.local/wine-build` is its build. Both are made by
-`wine/container-build.sh` (Debian 13 in Docker; the first build takes long).
+`wine/container-build.sh` (Debian 13 in Docker; the first build takes long). That is the development build, with debug
+symbols, which the loop below, the bench and (for now) the EeePC use. `--release` builds without them, beside it
+(`docs/development.md`); only `scripts/setup.sh` does that by itself.
 
 ```sh
 wine/patch-edit.py sync                      # the source matches the series (fails if not: see below)
