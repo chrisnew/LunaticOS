@@ -3,8 +3,8 @@
 Status (2026-12-01): tasks 1 to 5 are built and checked on the bench; 1 to 3 were reviewed afterwards ([what the review
 found](#review-of-tasks-1-to-3)), and 1b is a fix from that review. **Next is task 6** (task 5's two commits, the PPD limit and the queue, are done). Task 7b, found in task 4, is to be
 investigated later. The unknowns were tried on the bench with a throwaway prototype ([what is known](#what-is-known)).
-Nothing was tried on the EeePC. **One decision is open (the user's):** whether a watchdog should bound requests to a CUPS that
-stops accepting connections ([found in task 5](#5-wine-the-queue-its-jobs-and-the-printers-state-read-only), "As built, the queue"). Written so that Sonnet at medium effort can do the tasks: start with
+Nothing was tried on the EeePC. **A full CUPS backlog no longer makes libcups loop** (Wine 0193 and 0196, 2026-12-01; task 5,
+"As built, the full backlog"): no watchdog is needed. Written so that Sonnet at medium effort can do the tasks: start with
 [how to work](#how-to-work).
 
 | Task | What | Status |
@@ -170,7 +170,7 @@ From `cupstest.c` (the default connection) and `cupstest2.c` (a connection of it
 | `cupsGetDests`, CUPS with queues | their number, `cupsLastError()` = `0x0000`. **Use the code only**: the text said "Connection refused" or "Resource temporarily unavailable" even then |
 | **CUPS with no queues** | 0, **`0x0406`** (`IPP_STATUS_ERROR_NOT_FOUND`). So this "error" is a real, empty list |
 | **CUPS cannot be reached** | default connection: 0, `0x0502` at once, and `cupsGetJobs2` gives -1. Own connection: **`httpConnect2` returns NULL**, `0x0502` |
-| CUPS takes the connection and never answers (`lpstat -r` still says "scheduler is running") | own connection: 0, `0x0500`, **after 6 s**. Default connection: no answer in 15 s, then the test was ended |
+| CUPS takes the connection and never answers (`lpstat -r` still says "scheduler is running") | own connection: 0, `0x0500`, **after 6 s** (before the fix of the full backlog; `enum_printers` now gives up after 3 s). Default connection: no answer in 15 s, then the test was ended |
 | `cupsGetJobs2` for a queue that does not exist | -1, `0x0406` |
 | `printer-state` in the `cupsGetDests` options | `3` idle, `5` paused (`4` is printing) |
 | Others' jobs, as a user outside `lpadmin` | listed, but as `untitled` of `unknown`: CUPS hides them. **This is right**, also in XP |
@@ -214,10 +214,17 @@ Programs → Settings → **Print Settings (Linux)**.
 - **Never signal when nothing changed.** At each signal XP opens every printer again. The import at a program's start marks
   each with `PRINTER_STATUS_DRIVER_UPDATE_NEEDED`, so that opening it fetches its PPD again; later imports (0193) do not mark.
   The prototype signalled every 3 s.
-- **A CUPS that never `accept()`s blocks libcups for good** once its backlog is full (about 20 s with the folder open): the 2 s
-  limit of `cups_connect` does not hold, because `httpConnect2` and `httpReconnect2` succeed and the request then blocks. One
-  that accepts and holds the connection is bounded (3 s for jobs, 6 s for printers). Test "CUPS cannot be reached" with the
-  accepting one; the plan's one-liner is only good for the first few seconds. Open decision, see the status above.
+- **A CUPS that never `accept()`s makes libcups loop** (measured 2026-12-01, libcups 2.4.10) once its backlog is full: a
+  non-blocking `connect()` on a Unix socket gives `EAGAIN`, libcups takes that for a connection in progress and then for
+  success, sending gives `ENOTCONN`, and `cupsSendRequest` reconnects "successfully" without end. It does not block, it uses
+  a whole core, and the 2 s limit never applies, since `ENOTCONN` is no timeout. **A request that times out leaves its
+  connection in the server's backlog** (`cupsGetJobs2` 1, `cupsGetDests2` 2, since it reconnects inside libcups when the
+  first request gets no answer). A real cupsd stopped with SIGSTOP did not `accept()` either (backlog 4097, so about 5 hours at
+  2 every 9 s with the folder open: calculated, not waited for). Fixed by 0193 (`cups_connect` gives up when `getpeername`
+  finds no peer) and 0196 (the import asks for the jobs first, one request, so no reconnect): see task 5, "As built, the full
+  backlog". A watchdog would not have helped: the caller would give up and the thread would go on looping. Test "CUPS cannot
+  be reached" with `tools/bench/cups-noaccept.py` as well as with a listener that accepts and holds the connection (bounded:
+  3 s for jobs, and now 3 s for printers); a plain `socket.listen` one-liner is only good for the first few seconds.
 - **The import runs at the first load, and again while a program waits for changes** (0193). The first process that loads
   winspool does it, in `DllMain`, under the mutex `__WINE_WINSPOOL_MUTEX__`. Others skip that one while any process holds the
   mutex's handle, as the shell does from its own first load on. While a handle of `FindFirstPrinterChangeNotification` is
@@ -800,7 +807,7 @@ the test for "a libcups with the new functions"; without it the old `cupsGetPPD`
       is built 32-bit and 64-bit (as `tests/windows-folder-comctl32.c`, see the skill `bench`). Both pass, with 0 and with 3
       jobs.
 - [x] CUPS cannot be reached: Laser's window opens, shows an error or "retrying", and the shell stays usable. Its time is
-      written down. A server that takes the connection and never answers may hold the window for 6 s: check that the shell then
+      written down. A server that takes the connection and never answers may hold the window for 3 s (6 s before the fix of the full backlog): check that the shell then
       goes on. For this, with the session stopped, run the lines below (tried). **Here `lpstat -r` says "scheduler is running",
       so it is no check.** `cups-calls dests` must say `0x0500` after about 6 s. Then start the session, and undo it afterwards
       as in [the bench](#the-bench).
@@ -812,10 +819,12 @@ the test for "a libcups with the new functions"; without it the old `cupsGetPPD`
       time docker exec -u tester w4w-printers cups-calls dests
       ```
 
-      **Use a listener that `accept()`s and holds the connections** (see "As built, the queue"): this one blocks every request
-      for good after about 20 s with the folder open. The server ends by itself after 10 minutes. For a second try, use another name for its socket that ends in `hang.sock`
-      (`/run/cups/2hang.sock`), since the old file stays. PPD downloads have their limit by now (above), so if the shell hangs
-      longer than 10 s, look where (`+winspool`), and stop and ask.
+      **This listener is only good for the first few seconds** (before the fix of the full backlog, see "As built, the full
+      backlog"): with the folder open its backlog is full after about 20 s, and libcups then looped. Use
+      `tools/bench/cups-noaccept.py`, or a listener that `accept()`s and holds the connections. The server ends by itself
+      after 10 minutes. For a second try, use another name for its socket that ends in `hang.sock` (`/run/cups/2hang.sock`),
+      since the old file stays. PPD downloads have their limit by now (above), so if the shell hangs longer than 10 s, look
+      where (`+winspool`), and stop and ask.
 - [x] Docs as in task 3, and the probe in `docs/development.md` and the skill `bench`.
 
 Commit: `Wine NNNN: XP's queue window shows CUPS's jobs`
@@ -841,21 +850,65 @@ checked on the last build (nothing was changed in Wine after it).
 - **CUPS out of reach** (with a server that accepts the connection and holds it, see the last two bullets): Laser's
   window opened, said "Failed to open, retrying" and `EnumJobsW` failed with `RPC_S_SERVER_UNAVAILABLE` after **3.0 s** (a probe
   without the shell, `GetTickCount`: 2997 ms). The shell went on (one process ID, 0 `unimplemented function`). Opening Printers
-  and Faxes for the first time took **6.1 s** with it, as `enum_printers` waits 6 s under the first load's import: this is 0193's,
-  not new.
-- **Found: the hang server of this plan blocks for good once the open folder has filled its backlog.** A listener that never
-  `accept()`s keeps each connection in its queue; the open folder asks every 3 s, so after about 20 s a new request is
-  never answered: `cups-calls jobs Laser` waited 40 s, the queue window stayed "Refreshing", and the worker made no more
-  polls (one "CUPS did not answer" line in 40 s). `httpConnect2` returns at once and `httpReconnect2` says it worked; the
-  call then blocks, so the 2 s limit does not hold. With a listener that accepts and holds the connection (the bullet above)
-  the same calls give `0x0500` after 3 s (jobs) and 6 s (printers) and nothing hangs. The shell stayed usable in the blocked
-  case too (the Printer menu opened), but its queue window never gave up. **Not fixed**: a cupsd that stops answering and
-  still takes connections is the case that matters, and that one is bounded. A watchdog thread around the Unix calls would
-  bound the other, for `enum_printers` too (0193). The user decides.
+  and Faxes for the first time took **6.1 s** with it, as `enum_printers` waited 6 s under the first load's import: this is 0193's,
+  not new (before the fix of the full backlog: now 3.2 s).
+- **Found, before the fix of the full backlog: the hang server of this plan stops working once the open folder has filled
+  its backlog.** A listener that never `accept()`s keeps each connection in its queue; the open folder asks every 3 s, so after
+  about 20 s a new request was never answered: `cups-calls jobs Laser` waited 40 s, the queue window stayed "Refreshing", and
+  the worker made no more polls (one "CUPS did not answer" line in 40 s). `httpConnect2` returned at once and `httpReconnect2`
+  said it worked. That this was a **loop** (a whole core, not a block), why the 2 s limit does not hold, and the fix are in "As
+  built, the full backlog" below. The text here first said "blocks", that a cupsd that accepts was "the case that matters" and
+  that a watchdog would help: all three were wrong.
 - The shell checks of the plan's "CUPS cannot be reached" use the accepting server. Python for it, to start in the container:
   `socket.bind`, `listen(5)`, then `held=[]` and `while True: held.append(s.accept()[0])`.
 - Not tried: a real job being printed (Laser's backend fails at once and the job stays), a job with a title in UTF-8 beyond
   Latin-1 in the window, jobs of many queues in one folder, and the EeePC.
+
+**As built, the full backlog (2026-12-01)**: a fix to 0193 and 0196, with `tests/cups-calls.c` and
+`tools/bench/cups-noaccept.py` (a CUPS that never `accept()`s; its backlog of 5 holds 6 connections). Commit subject: `Wine
+0193, 0196: a full CUPS backlog no longer makes libcups loop`.
+
+- **Cause** (see [Traps](#traps)): with a full backlog `connect()` gives `EAGAIN`, libcups takes it for a connection in
+  progress and then for success, and every request on it loops in `cupsSendRequest` at 100% of a core, never timing out.
+- **The fix has two parts.** A, in 0193: `cups_connect()` calls `getpeername( httpGetFd() )` and gives up if there is no peer.
+  That is not enough: with one free slot `cupsGetDests2` connects, and loops when it reconnects after its first request got no
+  answer. B, in 0196 (the first to load `cupsGetJobs2`): `enum_printers` asks for the jobs on that connection before
+  `cupsGetDests2` and stops if there is no answer. That is one request, so a timeout causes no reconnect. Only a server error
+  (`0x05xx`) counts as "no answer"; another error, such as a refusal, is an answer, and the printers are still listed.
+- **1. Control, unfixed program** (`cups-old`, 8 s limit by `timeout`): with 6 of 6 connections taken, `jobs Laser` and `dests`
+  were killed at 8 s, with user 2.4 s + sys 5.5 s. With 5 of 6, `jobs Laser` gave -1 jobs, `0x0500` after 3.0 s with no CPU, and
+  `dests` was killed at 8 s with user 1.5 s + sys 3.5 s. `ss` showed the queue at 6 (or 5) each time.
+- **2. Control, unfixed Wine in the session** (never-accepting server, queue 0 at the start): Printers and Faxes opened after
+  6.2 s; after 90 s the queue was 6, and in top's second report **`xp-explorer.exe`, the shell, used 99.9%** of a core (TIME+
+  1:25). The session was stopped, and nothing was left looping.
+- **3. The fixed program**: with 6 of 6, `jobs Laser` and `dests` said "not connected: Transport endpoint is not connected"
+  after 0.005 s and 0.006 s; with 5 of 6, `jobs Laser` gave -1 jobs, `0x0500` after 3.008 s and `dests` "no answer: 0x0500"
+  after 3.008 s. User + sys was 0.007 s or less in all four. With the real CUPS, `cups-calls dests` and `cups-old dests`
+  printed the same list (Laser, PDF).
+- **4. Wine**: both folds and syncs went through without a refusal, `make dlls/winspool.drv/all` and `container-build.sh` (no
+  warning) and `bench.sh prefix` ended with 0.
+- **5. Checks on the last build** (nothing in Wine was changed after the build):
+  - *Full backlog*: queue 6 after 90 s, the folder opened after **3.2 s** (6.2 s in the control), and in top's second report
+    no process was above 0.2% (`wineserver`; the shell was not among the first five). The first try had an empty registry (the
+    `prefix` step had cleared it, and nothing is imported while CUPS does not answer), so the folder was empty and Laser could
+    not be opened: it was repeated after a session with the real CUPS had imported the printers, with the same result.
+  - *Queue window*: Laser's window said "Failed to open, retrying" 6 s after it opened and still 26 s later (a picture), not
+    "Refreshing"; with it open the top report showed no process above 0.2%, so XP does not retry too fast. The Start menu opened.
+  - *Recovery*: after the socket was replaced by a link to CUPS, `cups-calls dests` listed PDF and Laser, the queue window
+    showed "Laser - Paused" with its jobs, `Recover` appeared in the open folder within 12 s of `lpadmin -p` and went within
+    12 s of `lpadmin -x`, without F5 (pictures). The shell had the same process ID, and `xp-shell.log` 0 `unimplemented
+    function`, in all sessions.
+  - *Normal use*: PDF and Laser, PDF the default; Laser's queue window opened; `lp` (Laser-13, "Fixcheck") showed within 8 s
+    and `cancel Laser-13` removed it, with `init_unix_printers` at 6 before and after.
+  - *PPD download*: `lpadmin -p LabP -m drv:///sample.drv/generpcl.ppd` with the folder open showed LabP, the trace has its
+    `get_ppd` and **no** `using internal fallback`; `lpadmin -x LabP` removed it again.
+  - *tests/print-jobs.c*: 83 checks PASS in 32-bit and 64-bit, **with 3 jobs** (`COUNT` 3), those that Laser already had from
+    earlier work (Laser-6, -11, -12, none made here, so none cancelled). **The run with 0 jobs was not made on this build**
+    (the user chose this, since the jobs were not ours to cancel).
+- **Not covered**: a CUPS that refuses Get-Jobs; the loop under `init_mutex` (from the code, not tested: the first load's
+  import asks CUPS while it holds it, so a loop there would also hang `OpenPrinterW`); the 5 hours against a real cupsd (the
+  SIGSTOP result is from the research of the same day and was not repeated); the cost of the extra request on the EeePC; and
+  print-jobs with 0 jobs.
 
 ### 6. Wine: changes go to CUPS
 
@@ -874,6 +927,10 @@ not empty, and, for a job request, that **the number is at least 1**. Load the n
 | `0x0404` | `ERROR_NOT_SUPPORTED` |
 | `0x0406` | for a job `ERROR_INVALID_PARAMETER`, for a printer `ERROR_INVALID_PRINTER_NAME` |
 | no connection, and anything else | `RPC_S_SERVER_UNAVAILABLE` |
+
+**Every request uses its own new `cups_connect()` connection, which is closed afterwards, and never a second request on a
+connection where one failed** (libcups reconnects inside, and with a full backlog that loops: see task 5, "As built, the full
+backlog"). The real cupsd can also freeze, so test with `tools/bench/cups-noaccept.py` too.
 
 After each success, the worker looks at once instead of after up to 3 s (a second event for it to wait for), so XP shows the
 result soon. Nothing is changed in XP before CUPS says yes.
@@ -1009,8 +1066,8 @@ port with an error (decision 3).
 `eeepc`. There is no CUPS server there yet, only `libcups2`. Tasks 1 and 1b alone can be deployed earlier, with no CUPS and no
 new Wine.
 
-**Before the first deployment, ask the user about the open decision at the top** (a CUPS that stops accepting connections
-blocks the queue window and the change worker for good). Task 5's queue (0196) also adds to the list of what the EeePC must show:
+**No Wine from `master` goes to the EeePC unless `git log --oneline --grep='full CUPS backlog'` shows the fix** (a CUPS that
+stops accepting connections made libcups loop at 100% CPU: Wine 0193 and 0196). Task 5's queue (0196) also adds to the list of what the EeePC must show:
 the queue window of a paused printer, with its jobs, in under a second per refresh.
 
 **Until the PPD limit is in (task 5's first commit, checked on the bench): no Wine with 0193 or with CUPS goes to the EeePC, and

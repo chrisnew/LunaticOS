@@ -779,6 +779,8 @@ Printing Preferences and test page work. The queue and changes made from XP to C
 - **Following CUPS** (Wine patch 0193): while a program waits for printer changes, as the open folder does, a thread of that
   process asks CUPS every 3 s over a connection of its own with a 2 s limit. Only when a name, comment, place, state or the
   default differs does it import again and signal, and XP then lists everything anew. With the folder closed, nothing asks.
+  A connection with no peer (libcups takes a full backlog for a connection in progress, and then loops at 100% CPU) counts as
+  CUPS out of reach (0193), and the import asks for the jobs first, so that a timeout makes one request and no reconnect (0196).
 
 ## The Recycle Bin
 
