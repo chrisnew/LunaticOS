@@ -61,6 +61,8 @@ If it fails, just run it again: finished steps are skipped. Everything it builds
    `system-config-printer`). CUPS takes connections from this computer only, and `cups-browsed` is not installed, so network
    printers are added by hand. **You are put in the group `lpadmin`**: from the next logon, managing printers (pausing,
    deleting, choosing the default, cancelling anyone's documents) then needs **no password**.
+   **Printers are added with Print Settings**, in the Start menu under All Programs → Settings → Print Settings (Linux): Add,
+   and XP's Printers and Faxes shows the new printer by itself. XP's own Add Printer wizard is not there.
 2. Fetches Wine 11.0, applies the patches and builds it (`.local/wine-install`; about 90 minutes on 4 cores; log in `.local/wine-build.log`).
    It builds a release: optimised, without debug symbols (about 420 MB installed, in `.local/wine-build-release`). An
    install whose patches are up to date is kept as it is, also a development build with debug symbols; to replace that with

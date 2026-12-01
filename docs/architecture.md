@@ -788,6 +788,9 @@ Printing Preferences and test page work, and so do the queue window and its paus
 - **The default printer** (Wine patch 0198) is CUPS's. XP's own Set As Default Printer (`printui.dll`) writes the registry
   value itself, so the following thread notices a default that differs from the one it wrote and sends it to CUPS; if CUPS
   refuses, the next import puts CUPS's default back. `SetDefaultPrinterW` sends it too (programs). `lpadmin -d` reaches XP.
+- **Adding printers** is the Linux program's job: Print Settings (`system-config-printer`), in the Start menu under All Programs
+  → Settings → Print Settings (Linux), with an XP frame. It needs no password for a user in `lpadmin`, and the open folder
+  shows what it adds without F5. XP's Add Printer wizard is not used (no `ntprint.dll`).
 - **Delete** (Wine patch 0199): XP opens `\\COMPUTER\Lab`, which Wine now takes for `Lab`, and `DeletePrinter` first deletes the
   queue in CUPS (one that is already gone counts), then the registry part. The import deletes only the registry part, for
   queues that CUPS no longer has, so it never sends a request of its own.

@@ -45,6 +45,16 @@ Its menus work, too: **Pause Printing**, **Resume Printing**, **Cancel All Docum
 
 *Bench, 2026-12-01 (Wine 0197).*
 
+A printer is added with the Linux program, **Print Settings (Linux)** in the Start menu, in a frame of XP's: Add, Enter URI,
+a driver, Apply. It asks for no password, and the open folder shows the new printer by itself; Delete in XP's folder removes it
+again, and Print Settings follows.
+
+<img src="images/showcase/printers-print-settings.png" alt="Print Settings (Linux) beside XP's Printers and Faxes, listing Generic-Text-Only, Lab6, Laser and PDF" width="800" />
+
+<img src="images/showcase/printers-added.png" alt="XP's Printers and Faxes with the new printer Generic-Text-Only beside Lab6, Laser and PDF (the default)" width="800" />
+
+*Bench, 2026-12-01 (Wine 0199).*
+
 ## Administrator permission
 
 When something on the Linux side needs administrator rights, the desktop fades to XP's grey and a dialog in XP's look says

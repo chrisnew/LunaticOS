@@ -16,7 +16,7 @@ Nothing was tried on the EeePC. **A full CUPS backlog no longer makes libcups lo
 | [4](#4-wine-properties-printing-preferences-and-the-test-page) | Wine: Properties, Printing Preferences, test page | **done** on the bench (2026-12-01) |
 | [5](#5-wine-the-queue-its-jobs-and-the-printers-state-read-only) | Wine: first a limit on the PPD download (and 0193's header put right), then the queue, its jobs, the state (read only) | **done** on the bench (2026-12-01): the limit, then the queue |
 | [6](#6-wine-changes-go-to-cups) | Wine: pause, resume, cancel, default, Delete (6a, 6b, 6c). 6b also fixes the default that changes back | **done** on the bench (2026-12-01): 6a, 6b, 6c |
-| [7](#7-add-printers-with-the-linux-program) | Add printers with the Linux program | open; tried, only checks and pictures are left |
+| [7](#7-add-printers-with-the-linux-program) | Add printers with the Linux program | **done** on the bench (2026-12-01) |
 | [7b](#7b-the-ports-tab-investigate-later) | The Ports tab ticks no port | open, **later** (the user, 2026-12-01): investigate first |
 | [8](#8-on-the-eeepc) | On the EeePC | **only with the user's yes** |
 
@@ -1089,15 +1089,27 @@ This was tried and needs no new code. Install it in the container with `docker e
 
 **Done when**
 
-- [ ] Start → All Programs → Settings → **Print Settings (Linux)** opens it, with an XP frame, beside the open folder.
-- [ ] Add → Enter URI → `socket://127.0.0.1:9` → Forward → Generic → Forward → Forward (options, if any) → Apply → Cancel (no
+- [x] Start → All Programs → Settings → **Print Settings (Linux)** opens it, with an XP frame, beside the open folder.
+- [x] Add → Enter URI → `socket://127.0.0.1:9` → Forward → Generic → Forward → Forward (options, if any) → Apply → Cancel (no
       test page). It asks for no password, its buttons all fit, and `lpstat -v` and XP's open folder (no F5) show the printer
       (pictures).
-- [ ] Delete that printer again in XP. Print Settings follows, at the latest after its Refresh.
-- [ ] INSTALL.md and docs/architecture.md say that this is how printers are added. The showcase has the picture.
+- [x] Delete that printer again in XP. Print Settings follows, at the latest after its Refresh.
+- [x] INSTALL.md and docs/architecture.md say that this is how printers are added. The showcase has the picture.
 
 If a step fails, stop and ask. There is no supported place known for "Add a printer" in XP's folder, so do not hook or replace
 `printui.dll` for it. Commit: `docs: printers are added with Print Settings (Linux)`
+
+**As built, task 7 (2026-12-01)**: no new code, only docs and pictures, in `w4w-printers` with `system-config-printer` installed by
+hand (`apt-get install`, `tester` in `lpadmin`, a new session).
+
+- Print Settings (Linux) opened from All Programs → Settings with an XP frame, beside the open folder. Add → Enter URI →
+  `socket://127.0.0.1:9` → Forward (Generic) → Forward (Text-Only) → Forward (options) → Apply: **no password**, every button
+  fits on 1024x600, and the printer `Generic-Text-Only` was in `lpstat -v` and in the open folder (no F5) within 6 s. Apply
+  offers a test page: Cancel.
+- Delete this printer in XP's folder (Yes): gone in `lpstat -v` and in the folder, and Print Settings showed the list without it
+  after its window was raised again, **without** the Refresh button.
+- Pictures: [Print Settings](../docs/images/showcase/printers-print-settings.png) and
+  [the folder with the new printer](../docs/images/showcase/printers-added.png).
 
 ### 7b. The Ports tab (investigate later)
 
