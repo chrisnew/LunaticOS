@@ -183,7 +183,8 @@ then `docker network connect w4w-net w4w-bench` and a peer started from the same
 (paused, so it keeps its jobs); `tester` is in `lpadmin`. Change queues as root (`docker exec NAME lpadmin ...`);
 `tests/cups-calls.c` makes the requests Wine makes. cupsd cannot be killed here, so for "CUPS cannot be reached": `stop`,
 `docker exec NAME sh -c 'echo "ServerName /run/cups/none.sock" > /etc/cups/client.conf'`, check that `lpstat -r` as `tester`
-says it is not running, `start`; afterwards, stopped again, empty that file.
+says it is not running, `start`; afterwards, stopped again, empty that file. For a server that stalls only the PPD download,
+`tools/bench/cups-hang-ppd.py` (usage in its head). `cupsGetPPD3` ignores its timeout callback, so a limit needs `httpWait`.
 
 ## Gotchas
 

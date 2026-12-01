@@ -1,7 +1,7 @@
 # Plan: printers, with CUPS behind XP's Printers and Faxes
 
 Status (2026-12-01): tasks 1 to 4 are built and checked on the bench; 1 to 3 were reviewed afterwards ([what the review
-found](#review-of-tasks-1-to-3)), and 1b is a fix from that review. **Next is task 5.** Task 7b, found in task 4, is to be
+found](#review-of-tasks-1-to-3)), and 1b is a fix from that review. **Next is task 5's second part, the queue** (its first commit, the PPD limit, is done). Task 7b, found in task 4, is to be
 investigated later. The unknowns were tried on the bench with a throwaway prototype ([what is known](#what-is-known)).
 Nothing was tried on the EeePC. No decision is open. Written so that Sonnet at medium effort can do the tasks: start with
 [how to work](#how-to-work).
@@ -13,7 +13,7 @@ Nothing was tried on the EeePC. No decision is open. Written so that Sonnet at m
 | [2](#2-install-cups-and-build-wine-with-it) | `setup.sh` installs CUPS, Wine is built with it, the bench has it | **done** on the bench (2026-12-01); `setup.sh` itself not run |
 | [3](#3-wine-the-folder-lists-the-printers-and-follows-cups) | Wine: the folder lists the printers and follows CUPS | **done** on the bench (2026-12-01) |
 | [4](#4-wine-properties-printing-preferences-and-the-test-page) | Wine: Properties, Printing Preferences, test page | **done** on the bench (2026-12-01) |
-| [5](#5-wine-the-queue-its-jobs-and-the-printers-state-read-only) | Wine: first a limit on the PPD download (and 0193's header put right), then the queue, its jobs, the state (read only) | open |
+| [5](#5-wine-the-queue-its-jobs-and-the-printers-state-read-only) | Wine: first a limit on the PPD download (and 0193's header put right), then the queue, its jobs, the state (read only) | first commit (the limit) **done** on the bench (2026-12-01); the queue is open |
 | [6](#6-wine-changes-go-to-cups) | Wine: pause, resume, cancel, default, Delete (6a, 6b, 6c). 6b also fixes the default that changes back | open |
 | [7](#7-add-printers-with-the-linux-program) | Add printers with the Linux program | open; tried, only checks and pictures are left |
 | [7b](#7b-the-ports-tab-investigate-later) | The Ports tab ticks no port | open, **later** (the user, 2026-12-01): investigate first |
@@ -711,20 +711,38 @@ In `dlls/winspool.drv`. No opt-in. This task never changes CUPS.
 
 **Done when**, for the limit
 
-- [ ] Control, with 0193 as it is: after Lab is added, a double click on PDF, or opening the folder again, gets no answer for
+- [x] Control, with 0193 as it is: after Lab is added, a double click on PDF, or opening the folder again, gets no answer for
       more than 10 s. **If it does answer, the check proves nothing: stop and ask.**
-- [ ] With the fix: Lab shows within 15 s, the folder and the shell stay usable, and the trace has `using internal fallback
+- [x] With the fix: Lab shows within 15 s, the folder and the shell stay usable, and the trace has `using internal fallback
       for` with Lab's file.
-- [ ] A normal session with CUPS, the folder opened and Lab added: **no** `using internal fallback` line, so the 2 s are enough
+- [x] A normal session with CUPS, the folder opened and Lab added: **no** `using internal fallback` line, so the 2 s are enough
       for a real download. (Task 8 looks for the same line on the EeePC, which is slower.)
-- [ ] The header of 0193 and its row in `docs/patches.md` name the limit. `grep -c 'It lists the printers$'
+- [x] The header of 0193 and its row in `docs/patches.md` name the limit. `grep -c 'It lists the printers$'
       wine/patches/0193-winspool-follow-cups.patch` gives 0 (1 before the change), and `grep -c 'without waiting for a signal'`
       on it gives 1 (0 before).
-- [ ] On this build, these points of task 3 again: the folder closed and the 10 openings with the thread counts, **CUPS cannot
+- [x] On this build, these points of task 3 again: the folder closed and the 10 openings with the thread counts, **CUPS cannot
       be reached** (without its control), and **Empty CUPS**. New: opened a second time, with nothing changed in CUPS in
       between, the folder lists both printers (a picture), and the trace has **no** new `init_unix_printers` line.
 
 Commit: `Wine 0193: a PPD download gives up after 2 s`
+
+**As built, the limit (2026-12-01)**: different from the plan in how the limit is made. **`cupsGetPPD3` ignores the timeout
+callback**: over a connection of its own with `httpSetTimeout`, a probe against the stalling server was still waiting after
+40 s, and the callback never ran. So `get_ppd_limited` in `cups.c` does the download itself: `httpGet`, then `httpWait` for
+2 s before `httpUpdate` and before each `httpRead2`, and it stops at the `Content-Length` (`httpGetLength2`; a first try
+that waited for more after the last byte made every real download fail with the 2 s fallback). `cupsGetPPD3` is now only
+the test for "a libcups with the new functions"; without it the old `cupsGetPPD` fallback stays.
+
+- Control (committed 0193, `winspool.so` swapped in by hand): after LabC was added with the stall on, the log ended at
+  `get_ppd (L"LabC"...)` and 14 s later the folder had not shown it, and its task pane was half painted. It was restored.
+- With the fix: stalled, LabB showed, with `using internal fallback` 2.0 s after its `get_ppd`; not stalled, LabA
+  showed with **no** fallback line, and a start of the session had none either (before the second fix PDF and Laser had one).
+- On this build: the second opening lists both printers and adds no `init_unix_printers` (6 and 6); 11 openings gave 11
+  `FindClose...`, 8 threads before, 12 during and 7 after 15 s, the same process ID, and no `enum_printers` line in 15 s after
+  closing; CUPS out of reach (no control run again): both printers stay in the folder and the registry; Empty CUPS: folder
+  and registry empty. 0 `unimplemented function`.
+- `tools/bench/cups-hang-ppd.py` works as written (its stall was seen at the first connection of each request). Not tried:
+  a PPD that stalls halfway through its body (the loop's `httpWait` should end it), and the EeePC.
 
 **Then the queue.**
 
