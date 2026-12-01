@@ -19,7 +19,7 @@ EeePC with its hard disk.
 | No huge pages | 9 to 11 MB less after 15 and 25 minutes; not known for a session of hours, or for games | the setting is done (off by choice); the two long sessions are open, perhaps far more is saved, see task 9 | 9 |
 | The profile is written at the deployment | bench: the wait moves there from the first login | **done**, not yet seen on the EeePC (next Wine deployment); that login took 103.8 s, about 93 s of it for this | 12 |
 | No `redshift -v` left behind | about 0.65 MB each, and an old login session stays | **done**: none left by two log offs; the screen's tint at the logon screen still to be looked at | 13 |
-| The disk's read-ahead | not tried; the new order is still 10 s slower cold than warm | open; cold is 15 s slower than warm | 10 |
+| The disk's read-ahead | not tried; the new order is still 10 s slower cold than warm | **measured:** cold on a copy, 22.7 s with 1024 kB against 24.0 s with 8192 kB; not changed yet (the user decides) | 10 |
 
 The last two real logins before the work started took 29.7 and 26.4 s until the taskbar (warm).
 
@@ -571,6 +571,21 @@ setting that changes nothing by default**, and the user decides after trying it.
 stays on unless the user decides otherwise.
 
 ### Task 10: the disk's read-ahead (an experiment, needs root)
+
+**Measured** 2026-12-01, 15:56 to 16:07, with [tools/eeepc/readahead-test.sh](../tools/eeepc/readahead-test.sh) on the
+EeePC, logged off (repo 31220ae, the copy `~/w4w-perf/b`, no run with a WARNING). Seconds until the taskbar, cold:
+
+| kB | round 1 | round 2 | round 3 | median | fastest to slowest |
+|---|---|---|---|---|---|
+| 8192 (today) | 24.2 | 24.0 | 23.3 | 24.0 | 23.3 to 24.2 |
+| **1024** | 22.6 | 22.7 | 22.7 | **22.7** | 22.6 to 22.7 |
+| 256 | 23.4 | 22.3 | 22.5 | 22.5 | 22.3 to 23.4 |
+
+- **1024 kB meets the rule below:** its median is 1.3 s better, and its slowest run is faster than 8192's fastest. 256 kB does
+  not (its slowest run was 23.4 s). The user decides.
+- The script was tried first with stand-ins (a failing run, a WARNING, a session running, no `pgrep`). The value is back at
+  8192, and nothing on the machine was changed.
+- Not measured: a warm start, the boot, anything but this start.
 
 It is 8192 kB, which no file in `/etc` or udev sets. It may help (large files read in one go) or hurt (a page fault reads up to
 8 MB around it). **Not tried.**
