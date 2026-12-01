@@ -101,8 +101,8 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - **Why:** [Wine 0033](../../wine/patches/0033-winex11-external-drop-shadow.patch): a tray balloon's shadow did not have
   the balloon's shape. No log off and no prefix update (about 9 minutes with a whole install).
 - **Result:** the shell was back 14 s after the restart, XP Explorer and `xptray.exe` have the new file mapped, and HexChat
-  kept running. A second `redshift-gtk` started with the new shell, beside the one of the login. The balloon itself has not
-  been looked at on the machine yet.
+  kept running. A second `redshift-gtk` started with the new shell, beside the one of the login. The user then checked the
+  balloon on the machine: it works.
 - **Undo:** `cd ~/win4wine/.local && cp -p winex11.so.before-a761e80 wine-install/lib/wine/x86_64-unix/winex11.so.new &&
   mv wine-install/lib/wine/x86_64-unix/winex11.so.new wine-install/lib/wine/x86_64-unix/winex11.so &&
   cp win4wine-patches.before-a761e80 wine-install/win4wine-patches`, `git checkout -B master 34290fd`, and restart the shell
