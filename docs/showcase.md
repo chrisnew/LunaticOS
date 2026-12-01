@@ -21,6 +21,15 @@ in the user's `PDF` folder ([plans/printers.md](../plans/printers.md)).
 
 *Bench, 2026-12-01 (repo e86eb43 with Wine 0193).*
 
+A printer's **Properties** are XP's own, with its Printing Preferences, and **Print Test Page** comes out of the `PDF`
+printer as the Windows XP Printer Test Page, in a PDF that the Linux underneath has made.
+
+<img src="images/showcase/printers-properties.png" alt="XP's PDF Properties with the tabs General, Sharing, Ports, Advanced and Device Settings, and the buttons Printing Preferences and Print Test Page" width="403" />
+
+<img src="images/showcase/printers-test-page.png" alt="The top of the PDF: the Windows logo, Windows XP Printer Test Page, a congratulation naming the printer PDF, and its driver and port settings, among them the port CUPS:PDF" width="661" />
+
+*Bench, 2026-12-01 (repo 3a2d07c with Wine 0195).*
+
 ## Administrator permission
 
 When something on the Linux side needs administrator rights, the desktop fades to XP's grey and a dialog in XP's look says

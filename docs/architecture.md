@@ -757,8 +757,8 @@ netplwiz ─► netapi32 NetUser*, NetLocalGroup* (0179) ─► lunaticaccounts.
 ## Printers
 
 XP's **Printers and Faxes** is XP's own, with CUPS behind it ([plans/printers.md](../plans/printers.md)). It lists CUPS's
-printers, marks the default and follows CUPS while it is open, and Windows programs print to them. Properties, the queue and
-changes made from XP are not built yet.
+printers, marks the default and follows CUPS while it is open, and Windows programs print to them. A printer's Properties,
+Printing Preferences and test page work. The queue and changes made from XP to CUPS are not built yet.
 
 - **XP's `printui.dll` and `compstui.dll`**, unmodified, native in `xp-explorer.exe` only (`extract.py`'s group `print`,
   `prefix/extras.py`). Shell32 calls 12 functions of `printui.dll` that are stubs in Wine, with undocumented parameters, so
@@ -769,6 +769,10 @@ changes made from XP are not built yet.
   Printer is still there and answers with XP's "Restrictions" message.
 - **CUPS** comes from `scripts/setup.sh`: the printer `PDF` (`cups-pdf`, files in `~/PDF`), the user in `lpadmin`, and no
   `cups-browsed`. CUPS is the truth about printers.
+- **Properties and Preferences** (Wine patches 0194 and 0195): XP's windows ask `winspool.drv` for their pages. The paper
+  page is the driver's (`wineps.drv`), from the printer's PPD, and what is chosen there is kept in the prefix, not in CUPS.
+  Properties' own page, Device Settings, only says to use Print Settings (Linux). The Ports tab does not list the printer's
+  CUPS port ([plans/printers.md](../plans/printers.md), task 7b).
 - **The import** (Wine's `winspool.drv`) copies CUPS's printers into the prefix's registry, which is what Windows programs
   read. It runs when the first process loads `winspool.drv` (in a session, not before something asks for printers). When CUPS
   does not answer, it changes nothing; Wine on its own deleted every printer then.

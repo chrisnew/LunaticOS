@@ -192,3 +192,4 @@
 0192-combase-surrogate-needs-appid.patch
 0193-winspool-follow-cups.patch
 0194-winspool-property-sheets.patch
+0195-wineps-report-ok.patch

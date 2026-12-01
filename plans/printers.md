@@ -1,9 +1,10 @@
 # Plan: printers, with CUPS behind XP's Printers and Faxes
 
-Status (2026-12-01): tasks 1 to 3 are built and checked on the bench, and were reviewed afterwards ([what the review
-found](#review-of-tasks-1-to-3)). Task 1b, a fix from that review, is done too. **Next is task 4.** The unknowns were tried
-on the bench with a throwaway prototype ([what is known](#what-is-known)). Nothing was tried on the EeePC. No decision is
-open. Written so that Sonnet at medium effort can do the tasks: start with [how to work](#how-to-work).
+Status (2026-12-01): tasks 1 to 4 are built and checked on the bench; 1 to 3 were reviewed afterwards ([what the review
+found](#review-of-tasks-1-to-3)), and 1b is a fix from that review. **Next is task 5.** Task 7b, found in task 4, is to be
+investigated later. The unknowns were tried on the bench with a throwaway prototype ([what is known](#what-is-known)).
+Nothing was tried on the EeePC. No decision is open. Written so that Sonnet at medium effort can do the tasks: start with
+[how to work](#how-to-work).
 
 | Task | What | Status |
 |---|---|---|
@@ -11,10 +12,11 @@ open. Written so that Sonnet at medium effort can do the tasks: start with [how 
 | [1b](#1b-both-dlls-or-neither) | A fix to task 1: XP's two DLLs are used together or not at all | **done** on the bench (2026-12-01) |
 | [2](#2-install-cups-and-build-wine-with-it) | `setup.sh` installs CUPS, Wine is built with it, the bench has it | **done** on the bench (2026-12-01); `setup.sh` itself not run |
 | [3](#3-wine-the-folder-lists-the-printers-and-follows-cups) | Wine: the folder lists the printers and follows CUPS | **done** on the bench (2026-12-01) |
-| [4](#4-wine-properties-printing-preferences-and-the-test-page) | Wine: Properties, Printing Preferences, test page | open |
+| [4](#4-wine-properties-printing-preferences-and-the-test-page) | Wine: Properties, Printing Preferences, test page | **done** on the bench (2026-12-01) |
 | [5](#5-wine-the-queue-its-jobs-and-the-printers-state-read-only) | Wine: first a limit on the PPD download (and 0193's header put right), then the queue, its jobs, the state (read only) | open |
 | [6](#6-wine-changes-go-to-cups) | Wine: pause, resume, cancel, default, Delete (6a, 6b, 6c). 6b also fixes the default that changes back | open |
 | [7](#7-add-printers-with-the-linux-program) | Add printers with the Linux program | open; tried, only checks and pictures are left |
+| [7b](#7b-the-ports-tab-investigate-later) | The Ports tab ticks no port | open, **later** (the user, 2026-12-01): investigate first |
 | [8](#8-on-the-eeepc) | On the EeePC | **only with the user's yes** |
 
 Goal: XP's own Printers and Faxes shows the CUPS printers, and Windows programs print to them. XP's windows show the queue and
@@ -610,16 +612,40 @@ say that these two functions are documented.
 
 **Done when**
 
-- [ ] Properties of PDF opens **without** "driver is not installed", with General, Sharing, Ports, Advanced and Device Settings.
+- [x] Properties of PDF opens **without** "driver is not installed", with General, Sharing, Ports, Advanced and Device Settings.
       Every tab opens, and Device Settings shows its text. It opens again after Cancel, and after OK. (A picture.)
-- [ ] Printing Preferences, from the folder's menu and from the button in General: choose A5, OK, open it again: still A5. Set
+- [x] Printing Preferences, from the folder's menu and from the button in General: choose A5, OK, open it again: still A5. Set
       it back to A4.
-- [ ] Print Test Page makes a new file in `~/PDF`. `pdfinfo` says 1 page, `pdftotext` finds "Printer Test Page", and `pdftoppm
+- [x] Print Test Page makes a new file in `~/PDF`. `pdfinfo` says 1 page, `pdftotext` finds "Printer Test Page", and `pdftoppm
       -r 50 -png` gives a picture with the text and the logo (look at it).
-- [ ] The same 3 windows for Laser. `unimplemented function`: 0, and the same process ID.
-- [ ] Docs as in task 3. Pictures: Properties, and the test page as a PDF.
+- [x] The same 3 windows for Laser. `unimplemented function`: 0, and the same process ID.
+- [x] Docs as in task 3. Pictures: Properties, and the test page as a PDF.
 
 Commit: `Wine NNNN: a printer's Properties and Preferences open`
+
+**As built (2026-12-01)**: Wine patch 0194 as planned, and **patch 0195, which the plan did not have**. Pictures:
+[Properties](../docs/images/showcase/printers-properties.png) and
+[the test page](../docs/images/showcase/printers-test-page.png) ([showcase](../docs/showcase.md#printers)).
+
+- Control, on the build with 0193 only: Properties gave XP's error box (`unimplemented function
+  WINSPOOL.DRV.DevicePropertySheets`), then the question about the driver; Printing Preferences gave `...DocumentPropertySheets`.
+- **With 0194 alone, Printing Preferences kept nothing**: A5, OK, and it opened with A4 again, from the folder's menu and from
+  the button. The task stopped there, and the user agreed to a fix in `wineps.drv` (0195). XP saves only when a page has
+  reported `CPSUI_OK` ([`CPSFUNC_SET_RESULT`](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/compstui/nc-compstui-pfncompropsheet)),
+  which the driver never did. **The first try, only the report, still showed A4**: XP calls `SetPrinterW` (level 9) during
+  the report, and the driver wrote the output `DEVMODE` only when its pages were destroyed. Now it writes it first.
+- All of "Done when", made on the last build: the five tabs, Device Settings' text, opening again after Cancel and after OK;
+  A5 kept from the menu and from the button, with Cancel saving nothing, and A4 set back both ways; the test page is one A4
+  page with "Printer Test Page" and the logo. Laser: Properties, Preferences from the menu (A4 kept, US Letter set back) and
+  the test page. 0 `unimplemented function`, one process ID for the session.
+- Laser's test page was only seen as a job in its paused queue (then cancelled): its content was not looked at. Laser's
+  Ports tab was not opened, and its Preferences not from the button.
+- Also checked: outside the shell, Notepad's Print → Properties still shows A5 when opened a second time, with one `func not
+  supported 9` FIXME from Wine's `compstui`. The series applies to an unmodified Wine 11.0 and gives the built source.
+- Pressing OK on Properties after visiting Advanced writes the priority, 0 to 1, into the printer's key.
+- **Found, and now [task 7b](#7b-the-ports-tab-investigate-later):** the Ports tab ticks no port.
+- **Not tried:** Printing Defaults in Advanced, changing the orientation, quality, duplex or tray, whether a program started
+  later prints with the chosen paper size, and the EeePC.
 
 ### 5. Wine: the queue, its jobs and the printer's state (read only)
 
@@ -883,6 +909,24 @@ This was tried and needs no new code. Install it in the container with `docker e
 
 If a step fails, stop and ask. There is no supported place known for "Add a printer" in XP's folder, so do not hook or replace
 `printui.dll` for it. Commit: `docs: printers are added with Print Settings (Linux)`
+
+### 7b. The Ports tab (investigate later)
+
+Found in task 4, and to be investigated later (the user, 2026-12-01). **Not part of the order above**: do it only when asked.
+
+Seen on the bench: a printer's Ports tab lists LPT1 to LPT3, the COM ports and `FILE:`, but not the printer's own port
+(`CUPS:PDF` in its registry key). So none is ticked, and XP does not let one go to another tab ("You must select at least one
+port"). Cancel closes the window. Clicking a row ticks that port.
+
+To find out, before anything is changed:
+
+- why the `CUPS:` ports are not listed (what `EnumPorts` answers, and where Wine would list them);
+- what OK does after a port was clicked. If it writes that port into the printer's key, the printer no longer goes to CUPS,
+  and the import neither puts the port back nor deletes the printer when CUPS no longer has it (from the code of 0193, not
+  tried). Put `CUPS:NAME` back after the test.
+
+Suggested, to be agreed with the user after that: list the printer's CUPS port, so that it is ticked, and refuse a change of
+port with an error (decision 3).
 
 ### 8. On the EeePC
 

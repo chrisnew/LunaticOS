@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 194 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 195 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -16,7 +16,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0194), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0195), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -338,6 +338,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0192 | combase: a class without an AppID starts no DLL surrogate. Before, a process that is not told of WOW64 (XP's Explorer, patch 0023) went on with an uninitialised key, started `dllhost.exe`, which stayed (11 to 16 MB on the EeePC), and returned the error all the same | no | good |
 | 0193 | winspool: XP's Printers and Faxes lists CUPS's printers and follows CUPS. `FindFirstPrinterChangeNotification` with a filter, `FindNext...` and `FindClose...` work (before, stubs, and the folder stayed empty): while a handle is open, a thread asks CUPS every 3 s, imports the printers again only when they differ, and then signals. An import that cannot reach CUPS changes nothing (before, it deleted every printer with its settings), and CUPS is asked over a connection with a 2 s limit. It belongs with 0001–0011 and has not been renumbered yet | no | not judged |
 | 0194 | winspool: `DevicePropertySheets` and `DocumentPropertySheets` are added, so a printer's Properties and Printing Preferences open in XP's Printers and Faxes, and its test page prints (before, both ended in "unimplemented function"). Properties gets one page, Device Settings, which says that CUPS keeps the settings; the pages of Preferences are the driver's. What is chosen there is kept only with 0195. It belongs with 0001–0011 and has not been renumbered yet | no | not judged |
+| 0195 | wineps: the paper page writes the output `DEVMODE` and reports `CPSUI_OK` (`CPSFUNC_SET_RESULT`) at OK, so XP's Printing Preferences keeps what was chosen. Before, XP took OK for Cancel; reporting the result alone saved the old settings, as XP saves during the report. `SETRESULT_INFO` is added to `ddk/compstui.h`. Wine's own `compstui` logs a FIXME for the report and nothing else changes. It belongs with 0001–0011 and has not been renumbered yet | no | not judged |
 
 ## Order
 
