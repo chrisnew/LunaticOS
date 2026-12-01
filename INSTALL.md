@@ -140,6 +140,7 @@ Restart the display manager (or reboot).
 | `lock_screen` | `true` | lock the screen on Win+L, `LockWorkStation` and "On resume, password protect", behind XP's Welcome screen (XP shell, X11; needs `/etc/pam.d/win4wine-lock`, which `greeter/install.sh` and so `setup.sh --greeter` install) |
 | `lock_on_suspend` | `true` | with the lock screen: lock before the machine sleeps and when logind asks (`loginctl lock-session`) |
 | `permission_prompt` | `true` | when Linux wants an administrator's password (XP's User Accounts, `pkexec`, `systemctl` and other users of polkit), fade the desktop to grey and ask for it in a dialog of XP's look (XP shell, X11; needs `polkitd`). `false`: no prompt, and what needs a password is refused, so XP's User Accounts can then change nothing |
+| `huge_pages` | `true` | `false`: no transparent huge pages for the session's processes, which saves memory (about 10 MB in a short session, [measured on the EeePC](plans/performance.md#results-huge-pages-after-15-minutes)); what it does to games' speed is not known. The X server is not covered |
 | `dpms` | `0` | seconds idle after which the monitor goes off (the X server's power saving); `0` never. XP's Power Options do not set it |
 | `cursor_theme` | `win4wine-xp` | cursor theme; `null` for none |
 | `shutdown_command`, `reboot_command` | `systemctl --no-ask-password poweroff` / `reboot` | commands run by Turn Off Computer. The session ends as they run, so they must not ask for a password |

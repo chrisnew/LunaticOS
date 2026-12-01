@@ -500,6 +500,11 @@ numbers here instead.
 
 ### Task 9: a switch for huge pages
 
+**The setting is done** (2026-12-01), on the bench (`w4w-perf`): without it, `THP_enabled` is 1 for the supervisor,
+`proxy.exe`, `xp-explorer.exe`, the wineserver, `tray.py` and `linux_apps.py`; with `"huge_pages": false` it is 0 for all of
+them (the shell that started the supervisor stays at 1). `tests/keyboard.py`, `screen_guard.py`, `linux_apps.py`,
+`logoff.py` and `samefile.py` pass there. **Open:** the two sessions on the EeePC, below.
+
 Seen in task 5, a real session: with 82 MB in huge pages instead of 192 to 196 MB, the session took about 57 MB less PSS
 beside `dllhost.exe`'s share, most of it in Wine's service processes. The two readings differ in more than the huge pages
 (uptime, free memory), so this is not a measurement of the switch, but the saving over a long session may be far above the 9 to
