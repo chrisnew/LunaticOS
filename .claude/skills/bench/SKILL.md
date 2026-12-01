@@ -181,10 +181,10 @@ then `docker network connect w4w-net w4w-bench` and a peer started from the same
 
 `start` runs CUPS (images made since 2026-12-01) with `PDF` (the default, its files in `/home/tester/PDF`) and `Laser`
 (paused, so it keeps its jobs); `tester` is in `lpadmin`. Change queues as root (`docker exec NAME lpadmin ...`);
-`tests/cups-calls.c` makes the requests Wine makes. cupsd cannot be killed here, so for "CUPS cannot be reached": `stop`,
+`tests/cups-calls.c` makes the requests Wine makes. `tests/print-jobs.c` (Wine's `EnumJobsW`, `GetJobW` and the like, PASS or FAIL) is built and run in the session's prefix: `docker cp` it to `/tmp/probes`, build it in `bench.sh sh` with `i686-w64-mingw32-gcc` and `x86_64-w64-mingw32-gcc` (`-lwinspool`), and run `$W /tmp/probes/print-jobs-32.exe Laser 3 > /tmp/out.txt 2>&1 || true`, and read the file (`bench.sh sh` runs with `set -e`: without `|| true` a failing probe ends the script silently). cupsd cannot be killed here, so for "CUPS cannot be reached": `stop`,
 `docker exec NAME sh -c 'echo "ServerName /run/cups/none.sock" > /etc/cups/client.conf'`, check that `lpstat -r` as `tester`
 says it is not running, `start`; afterwards, stopped again, empty that file. For a server that stalls only the PPD download,
-`tools/bench/cups-hang-ppd.py` (usage in its head). `cupsGetPPD3` ignores its timeout callback, so a limit needs `httpWait`.
+`tools/bench/cups-hang-ppd.py` (usage in its head). A CUPS that takes the connection and never answers (the plan's `socket.listen` one-liner) only works until its backlog is full: the open folder asks every 3 s, and after about 20 s the next request blocks for good (seen: the queue window's `EnumJobsW`, and the worker's later polls; found 2026-12-01, not looked into further). For a stuck cupsd that still takes connections, keep `accept()`ing and hold the sockets (`held.append(s.accept()[0])` in a loop): `cups-calls jobs` then gives `0x0500` after 3 s, `dests` after 6 s. `cupsGetPPD3` ignores its timeout callback, so a limit needs `httpWait`.
 
 ## Gotchas
 

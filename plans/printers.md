@@ -1,7 +1,7 @@
 # Plan: printers, with CUPS behind XP's Printers and Faxes
 
-Status (2026-12-01): tasks 1 to 4 are built and checked on the bench; 1 to 3 were reviewed afterwards ([what the review
-found](#review-of-tasks-1-to-3)), and 1b is a fix from that review. **Next is task 5's second part, the queue** (its first commit, the PPD limit, is done). Task 7b, found in task 4, is to be
+Status (2026-12-01): tasks 1 to 5 are built and checked on the bench; 1 to 3 were reviewed afterwards ([what the review
+found](#review-of-tasks-1-to-3)), and 1b is a fix from that review. **Next is task 6** (task 5's two commits, the PPD limit and the queue, are done). Task 7b, found in task 4, is to be
 investigated later. The unknowns were tried on the bench with a throwaway prototype ([what is known](#what-is-known)).
 Nothing was tried on the EeePC. No decision is open. Written so that Sonnet at medium effort can do the tasks: start with
 [how to work](#how-to-work).
@@ -13,7 +13,7 @@ Nothing was tried on the EeePC. No decision is open. Written so that Sonnet at m
 | [2](#2-install-cups-and-build-wine-with-it) | `setup.sh` installs CUPS, Wine is built with it, the bench has it | **done** on the bench (2026-12-01); `setup.sh` itself not run |
 | [3](#3-wine-the-folder-lists-the-printers-and-follows-cups) | Wine: the folder lists the printers and follows CUPS | **done** on the bench (2026-12-01) |
 | [4](#4-wine-properties-printing-preferences-and-the-test-page) | Wine: Properties, Printing Preferences, test page | **done** on the bench (2026-12-01) |
-| [5](#5-wine-the-queue-its-jobs-and-the-printers-state-read-only) | Wine: first a limit on the PPD download (and 0193's header put right), then the queue, its jobs, the state (read only) | first commit (the limit) **done** on the bench (2026-12-01); the queue is open |
+| [5](#5-wine-the-queue-its-jobs-and-the-printers-state-read-only) | Wine: first a limit on the PPD download (and 0193's header put right), then the queue, its jobs, the state (read only) | **done** on the bench (2026-12-01): the limit, then the queue |
 | [6](#6-wine-changes-go-to-cups) | Wine: pause, resume, cancel, default, Delete (6a, 6b, 6c). 6b also fixes the default that changes back | open |
 | [7](#7-add-printers-with-the-linux-program) | Add printers with the Linux program | open; tried, only checks and pictures are left |
 | [7b](#7b-the-ports-tab-investigate-later) | The Ports tab ticks no port | open, **later** (the user, 2026-12-01): investigate first |
@@ -781,20 +781,20 @@ the test for "a libcups with the new functions"; without it the old `cupsGetPPD`
 
 **Done when** (Laser is paused, its jobs stay)
 
-- [ ] `docker exec -u tester w4w-printers sh -c 'echo hello | lp -d Laser -t "Holiday letter"'`, then open Laser by a double
+- [x] `docker exec -u tester w4w-printers sh -c 'echo hello | lp -d Laser -t "Holiday letter"'`, then open Laser by a double
       click: the title is "Laser", not "Failed to open", with Holiday letter, tester, 1.00 KB and "1 document(s) in queue" (a
       picture).
-- [ ] With the window open and no F5 (10 s): a second job appears. `cancel NUMBER` (from `cups-calls jobs Laser`, **check that
+- [x] With the window open and no F5 (10 s): a second job appears. `cancel NUMBER` (from `cups-calls jobs Laser`, **check that
       it is not empty**) removes it. The trace shows **no** `init_unix_printers` for either.
-- [ ] Laser's menu has Resume Printing and Cancel All Documents. After `cupsenable Laser`, and before its jobs are gone, it has
+- [x] Laser's menu has Resume Printing and Cancel All Documents. After `cupsenable Laser`, and before its jobs are gone, it has
       Pause Printing. Pause it again with `cupsdisable Laser`. An empty queue (PDF) opens with no error.
-- [ ] A job of root (`docker exec w4w-printers sh -c 'echo x | lp -d Laser'`) is listed. With `tester` outside `lpadmin` (new
+- [x] A job of root (`docker exec w4w-printers sh -c 'echo x | lp -d Laser'`) is listed. With `tester` outside `lpadmin` (new
       session) it is "untitled" of "unknown". Put `tester` back, and start a new session.
-- [ ] **A probe, `tests/print-jobs.c`**, finds `EnumJobsW` with 0 bytes, then with the needed size, then one byte less (fails),
+- [x] **A probe, `tests/print-jobs.c`**, finds `EnumJobsW` with 0 bytes, then with the needed size, then one byte less (fails),
       for levels 1, 2 and 9 (`ERROR_INVALID_LEVEL`), and `EnumJobsA`. It finds a job with `GetJobW`. It prints PASS or FAIL and
       is built 32-bit and 64-bit (as `tests/windows-folder-comctl32.c`, see the skill `bench`). Both pass, with 0 and with 3
       jobs.
-- [ ] CUPS cannot be reached: Laser's window opens, shows an error or "retrying", and the shell stays usable. Its time is
+- [x] CUPS cannot be reached: Laser's window opens, shows an error or "retrying", and the shell stays usable. Its time is
       written down. A server that takes the connection and never answers may hold the window for 6 s: check that the shell then
       goes on. For this, with the session stopped, run the lines below (tried). **Here `lpstat -r` says "scheduler is running",
       so it is no check.** `cups-calls dests` must say `0x0500` after about 6 s. Then start the session, and undo it afterwards
@@ -807,12 +807,50 @@ the test for "a libcups with the new functions"; without it the old `cupsGetPPD`
       time docker exec -u tester w4w-printers cups-calls dests
       ```
 
-      The server ends by itself after 10 minutes. For a second try, use another name for its socket that ends in `hang.sock`
+      **Use a listener that `accept()`s and holds the connections** (see "As built, the queue"): this one blocks every request
+      for good after about 20 s with the folder open. The server ends by itself after 10 minutes. For a second try, use another name for its socket that ends in `hang.sock`
       (`/run/cups/2hang.sock`), since the old file stays. PPD downloads have their limit by now (above), so if the shell hangs
       longer than 10 s, look where (`+winspool`), and stop and ask.
-- [ ] Docs as in task 3, and the probe in `docs/development.md` and the skill `bench`.
+- [x] Docs as in task 3, and the probe in `docs/development.md` and the skill `bench`.
 
 Commit: `Wine NNNN: XP's queue window shows CUPS's jobs`
+
+**As built, the queue (2026-12-01)**: Wine patch 0196, as planned, with the differences below. Picture:
+[the queue window](../docs/images/showcase/printers-queue.png) ([showcase](../docs/showcase.md#printers)). All of "Done when" was
+checked on the last build (nothing was changed in Wine after it).
+
+- `enum_jobs` leaves out a job whose CUPS number is below 1 or has `0x40000000`, on the Unix side, so the list and `Position`
+  agree. The job's time is two 32-bit halves (`created_low`, `created_high`) so that both versions of the call have the same
+  sizes. `import_printers` takes the jobs the worker already asked for (or asks itself, at the first load), and
+  `update_printer_status` writes `Status` and `cJobs`. `EnumJobsA` does not convert in place: `pack_jobs` writes the strings
+  as ANSI or wide and counts them in a first pass, so its sizes are the ANSI ones.
+- **The queue window**: the title says the state ("Laser - Paused", "Laser - Printing", "Laser Refreshing" while it asks).
+  After `cupsenable Laser` the job showed "Printing" and the menu's **Pause Printing** was unticked; paused, it is **ticked**
+  (the plan said the menu has "Resume Printing": that label is in the folder's menu, where Laser has **Resume Printing** and
+  **Cancel All Documents**; the queue window's Printer menu has the tick on Pause Printing). `cupsenable` and `cupsdisable` made
+  an import (the state is in the printers' hash), a job added or cancelled did not: `init_unix_printers` stayed at 6 in the
+  trace, with two `cancel` commands and one `lp`.
+- A root job showed as "(stdin)" of `root` for `tester` in `lpadmin`, and as "untitled" of "unknown" for `tester` outside it.
+- **The probe**, `tests/print-jobs.c`: 83 checks, PASS in 32-bit and 64-bit, with 0 jobs (10 checks) and with 3 (a title with
+  non-ASCII letters, one of 3 MB). It passed on the last build.
+- **CUPS out of reach** (with a server that accepts the connection and holds it, see the last two bullets): Laser's
+  window opened, said "Failed to open, retrying" and `EnumJobsW` failed with `RPC_S_SERVER_UNAVAILABLE` after **3.0 s** (a probe
+  without the shell, `GetTickCount`: 2997 ms). The shell went on (one process ID, 0 `unimplemented function`). Opening Printers
+  and Faxes for the first time took **6.1 s** with it, as `enum_printers` waits 6 s under the first load's import: this is 0193's,
+  not new.
+- **Found: the hang server of this plan blocks for good once the open folder has filled its backlog.** A listener that never
+  `accept()`s keeps each connection in its queue; the open folder asks every 3 s, so after about 20 s a new request is
+  never answered: `cups-calls jobs Laser` waited 40 s, the queue window stayed "Refreshing", and the worker made no more
+  polls (one "CUPS did not answer" line in 40 s). `httpConnect2` returns at once and `httpReconnect2` says it worked; the
+  call then blocks, so the 2 s limit does not hold. With a listener that accepts and holds the connection (the bullet above)
+  the same calls give `0x0500` after 3 s (jobs) and 6 s (printers) and nothing hangs. The shell stayed usable in the blocked
+  case too (the Printer menu opened), but its queue window never gave up. **Not fixed**: a cupsd that stops answering and
+  still takes connections is the case that matters, and that one is bounded. A watchdog thread around the Unix calls would
+  bound the other, for `enum_printers` too (0193). The user decides.
+- The shell checks of the plan's "CUPS cannot be reached" use the accepting server. Python for it, to start in the container:
+  `socket.bind`, `listen(5)`, then `held=[]` and `while True: held.append(s.accept()[0])`.
+- Not tried: a real job being printed (Laser's backend fails at once and the job stays), a job with a title in UTF-8 beyond
+  Latin-1 in the window, jobs of many queues in one folder, and the EeePC.
 
 ### 6. Wine: changes go to CUPS
 

@@ -30,6 +30,14 @@ printer as the Windows XP Printer Test Page, in a PDF that the Linux underneath 
 
 *Bench, 2026-12-01 (repo 3a2d07c with Wine 0195).*
 
+Double-click a printer and its **queue window** lists CUPS's jobs, with owner, size and time. The window follows CUPS by itself: a job
+that is sent from the Linux side, or cancelled there, comes and goes within seconds, and the title and the Printer menu say whether
+the printer is paused or printing.
+
+<img src="images/showcase/printers-queue.png" alt="XP's queue window of the paused printer Laser, with three documents: Holiday letter and Meeting notes of tester, Invoice 1042 of root, and the status line '3 document(s) in queue'" width="568" />
+
+*Bench, 2026-12-01 (repo 9dcc9ef with Wine 0196).*
+
 ## Administrator permission
 
 When something on the Linux side needs administrator rights, the desktop fades to XP's grey and a dialog in XP's look says

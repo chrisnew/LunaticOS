@@ -104,6 +104,8 @@ compile "$out/nonclient-theme-test.exe" -municode "$root/tests/nonclient-theme.c
 compile "$out/windows-folder-comctl32-test.exe" -municode \
     "$root/tests/windows-folder-comctl32.c" "$out/windows-folder-comctl32-res.o" -lcomctl32 -luser32
 
+compile "$out/print-jobs-test.exe" "$root/tests/print-jobs.c" -lwinspool
+
 # Synthetic strings exercise the source parser without reading theme assets.
 python3 "$root/tests/font_parser.py"
 
