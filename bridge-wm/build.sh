@@ -45,7 +45,7 @@ else
 fi
 # Sessions may still map these PE files. Publish new inodes without truncating
 # an executable that another Wine process is using.
-compile "$root/.local/bridge/proxy.exe" "$root/bridge-wm/proxy.c" -luser32 -lgdi32 -lshell32 -luxtheme
+compile "$root/.local/bridge/proxy.exe" "$root/bridge-wm/proxy.c" -luser32 -lgdi32 -lshell32 -luxtheme -ladvapi32
 compile "$root/.local/bridge/inspect.exe" "$root/bridge-wm/inspect.c" -luser32 -lgdi32 -lole32 -lshell32 -luuid
 compile "$root/.local/bridge/menu-settings.exe" "$root/prefix/menu-settings.c" -lshell32
 compile "$root/.local/bridge/theme-settings.exe" "$root/prefix/theme-settings.c" -luxtheme
@@ -63,8 +63,6 @@ install -m 644 "$root/resources/iso-disc.ico" "$root/.local/bridge/iso-disc.ico"
 compile "$root/.local/bridge/linux-links.exe" "$root/session/linux-links.c" -lole32 -lshell32 -luuid
 # XP's logon and log off sounds (session/supervisor.py).
 compile "$root/.local/bridge/playsound.exe" "$root/session/playsound.c" -mwindows -lwinmm -lshell32
-# The session's keyboard layout follows XP's input languages (session/keyboard.py).
-compile "$root/.local/bridge/keyboard-watch.exe" "$root/session/keyboard-watch.c" -mwindows -lshell32 -ladvapi32
 # XP Explorer's helpers (xp-explorer/helpers), for the session too: the
 # notification area's network, battery and volume icons, the Start menu's
 # most used programs, and the stand-in iexplore.exe that opens the Linux browser.

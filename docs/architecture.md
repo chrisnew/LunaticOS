@@ -95,6 +95,9 @@ A Win32 process running on Wine. For each Linux window it creates a Win32 window
 - Shell hooks (HSHELL_WINDOWCREATED and so on) are sent by the proxy to the recipients that Wine patch 0026 recorded.
 - It does not wake periodically. It wakes on change notifications of the IPC directory and on Win32 WinEvents (foreground, minimize,
   window creation and destruction, title changes).
+- In the XP session, a thread of its own follows XP's input languages (`HKCU\Keyboard Layout`) and runs
+  `session/keyboard.py apply` after each change, which sets the XKB layout. It gets the script's path as the proxy's second
+  argument.
 - Once, just after it starts, it sends the taskbar a `WM_SIZE` of its current size, so that the XP shell lays out its children itself.
 
 ## IPC (files between the WM, the proxy and tray.py)

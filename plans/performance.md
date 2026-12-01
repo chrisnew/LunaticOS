@@ -14,9 +14,9 @@ EeePC with its hard disk.
 | Less work before the shell starts | until the taskbar: cold 32.1 → 19.4 s, warm 20.9 → 9.4 s | **done:** cold 40.8 → 24.3 s, warm 17.8 → about 9.5 s | 2, 3 |
 | No orphan `dllhost.exe` | 11 to 16 MB less | **done:** 16 MB less | 4 |
 | Wine without debug symbols (release) | about 3 s faster cold; 1.4 GB → 418 MB on disk | **built** (415 MB), not deployed while we develop | 6 |
-| Booting | not tried: the logon screen waits for NetworkManager (34.2 s after the kernel starts) | open | 7 |
-| No `keyboard-watch.exe` | not tried: it and its `start.exe` take 10 MB | open | 8 |
-| No huge pages | 9 to 11 MB less after 15 and 25 minutes; not known for a session of hours, or for games | open; perhaps far more, see task 9 | 9 |
+| Booting | not tried: the logon screen waits for NetworkManager (34.2 s after the kernel starts) | **done:** the logon screen 29.0 s after the kernel starts instead of 34.5 s; the login after it about 1 s longer, cause not known | 7 |
+| No `keyboard-watch.exe` | not tried: it and its `start.exe` take 10 MB | **done:** 13.7 MB less | 8 |
+| No huge pages | 9 to 11 MB less after 15 and 25 minutes; not known for a session of hours, or for games | the setting is done (off by choice); the two long sessions are open, perhaps far more is saved, see task 9 | 9 |
 | The profile is written at the deployment | bench: the wait moves there from the first login | **done**, not yet seen on the EeePC (next Wine deployment); that login took 103.8 s, about 93 s of it for this | 12 |
 | No `redshift -v` left behind | about 0.65 MB each, and an old login session stays | **done**: none left by two log offs; the screen's tint at the logon screen still to be looked at | 13 |
 | The disk's read-ahead | not tried; the new order is still 10 s slower cold than warm | open; cold is 15 s slower than warm | 10 |
@@ -504,6 +504,26 @@ that the logon works. GRUB's time is not in these numbers: the user can take it 
 no longer waits for the network`, with the `LOG.md` entry and its table rows.
 
 ### Task 8: `keyboard-watch.exe` becomes part of the proxy
+
+**Done** 2026-12-01. It saves **13.7 MB of PSS** (12.2 MB anonymous) on the EeePC.
+
+- **Bench** (`w4w-perf`): the control with the old watcher followed `00000407` (`us` to `de`) and back. After the change the
+  same steps give the same, and so do a second input language and Ctrl+Shift as the switching key
+  (`us,de`, `grp:ctrl_shift_toggle`). No `keyboard-watch.exe` and no `start.exe` for it; an xterm got its XP frame and was
+  dragged by its caption. The thread's way out after a failure was not tried.
+- **EeePC**, 14.8 minutes after the taskbar, desktop idle, screen saver off (before: repo 71ed1e1, 14:19; after: 95cd2b3 with
+  this change, 15:48, the second login after a boot):
+
+  | PSS (anonymous) in MB | before | after |
+  |---|---|---|
+  | `proxy.exe` | 14.6 (12.8) | 15.1 (12.9) |
+  | its `start.exe` | 7.0 (5.8) | 7.3 (5.8) |
+  | `keyboard-watch.exe` | 7.5 (6.5) | gone |
+  | its `start.exe` | 7.0 (5.8) | gone |
+  | **together** | **36.1 (30.9)** | **22.4 (18.7)** |
+
+  The whole session read 448.5 and 452.1 MB, with 140 and 180 MB in huge pages: the other processes moved by more than this
+  saves, so the total shows nothing. Changing the layout was tried on the bench only.
 
 It waits for changes of one registry key, and with its `start.exe` takes about 10 MB. Not tried, so measure it.
 

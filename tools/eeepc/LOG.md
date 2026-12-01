@@ -89,6 +89,16 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-01: the keyboard watcher is part of the proxy
+
+- **What:** in the running session, `cd ~/win4wine && git fetch fork && git checkout -B master fork/master` (71ed1e1 to
+  95cd2b3), the then uncommitted change of this entry's commit with `git apply`, and `bridge-wm/build.sh` (2 minutes). Two
+  reboots and logins followed (the boot changes below).
+- **Why:** [plans/performance.md](../../plans/performance.md), task 8: `keyboard-watch.exe` and its `start.exe` took memory for
+  one registry key.
+- **Result:** 13.7 MB of PSS less (the table in the plan). The old `.local/bridge/keyboard-watch.exe` is still there, unused.
+- **Undo:** log off, `git checkout -B master 71ed1e1`, `bridge-wm/build.sh`.
+
 ### 2026-12-01: the logon screen no longer waits for the network
 
 - **What:** `tools/eeepc/boot-tune.sh` copied to `/tmp` there, `sudo bash /tmp/w4w-boot-tune.sh apply`, then

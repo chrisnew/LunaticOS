@@ -145,6 +145,8 @@ password to that screen. Memory is read 14.8 minutes after the taskbar, the desk
 - Of the last row's 74 MB less, 16 MB are the orphan `dllhost.exe` that Wine 0192 ends. Most of the rest came with fewer huge
   pages (82 MB instead of 192), probably from the longer uptime, so do not count it as a saving.
 - Huge pages make memory readings depend on how long the machine has been up: compare `AnonHugePages` with them.
+- With the keyboard watcher as a thread of the proxy (2026-12-01), `proxy.exe` and its `start.exe` take 22.4 MB of PSS, where
+  they, `keyboard-watch.exe` and its `start.exe` took 36.1 MB ([plan](../../plans/performance.md), task 8).
 - The first login after a Wine update takes much longer (104 s): `stage.py` writes the XP registry profile again.
 
 ## Screen savers and the lock screen
