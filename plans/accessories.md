@@ -1,7 +1,8 @@
 # XP's accessories, the New menu and MIDI
 
 Status (2026-12-02): planned; decided by the user on 2026-12-02: MIDI through a Wine patch (option B), and XP's own
-Notepad and WordPad replace Wine's. Tasks 1 to 4 done on the bench (2026-12-02); next: task 5, the MIDI patch. Not yet on the EeePC (task 7).
+Notepad and WordPad replace Wine's. Tasks 1 to 6 done on the bench (2026-12-02): MIDI plays through Wine 0207 and our
+driver `lunaticsynth.dll`. Next: task 7, the EeePC (ask the user first: it needs a new Wine install, so a log off).
 
 ## Why
 
@@ -119,7 +120,29 @@ and from a 32-bit process its DIRID 11 is `syswow64`. So setup reads the INFs it
   `C:\xp\native\xpappwiz.cpl` (under its own name Wine would load its builtin) and named in `.lnk\ShellNew`'s command.
 - Also needed beyond the INFs: `msswch.dll` and `msswchx.exe` (On-Screen Keyboard), `mag_hook.dll` (Magnifier).
 
-Open points found on the bench (not fixed, not in BUGS.md yet):
+## As built (tasks 5 and 6, MIDI)
+
+- Not a driver inside Wine, as planned, but two parts: **Wine 0207** has winmm load the MIDI drivers of `Drivers32`
+  (`midi`, `midi1` to `midi9`), as Windows does (26 lines, judged `good` for WineHQ), and **`lunaticsynth.dll`**
+  (`xp-explorer/helpers/lunaticsynth.c`, built by `bridge-wm/build.sh`, in `C:\xp\bin`) is the driver, on DirectMusic's
+  public interfaces. Setup writes `midi1`, `GMFilePath` (XP's `gm.dls`, a plain REG_SZ: Wine's dmloader does not expand it)
+  and `MIDIMap`'s `CurrentInstrument` (`xp_components.midi_registry`). Details: [architecture.md](../docs/architecture.md#midi-xp-explorerhelperslunaticsynthc-wine-0207).
+- Named "GS Wavetable SW Synth", not XP's "Microsoft GS Wavetable SW Synth": the Microsoft name stays off our own part.
+- `dmsynth` ignores SysEx (a GS reset does nothing) and has no melodic fallback, so the driver falls back to bank 0 for a GS
+  variation that `gm.dls` lacks. Opening takes 160–180 ms on the bench (loading `gm.dls`); one client at a time; 32-bit only.
+- Wine's winmm passes `MODM_PREPARE` to the driver (no fallback as on Windows), so the driver handles it.
+- `.mid` files: XP's `MIDFile`, `MPlayer` and `AVIFile` classes now come whole from `hivecls.inf`. Without them Media
+  Player 5.1 asked at every start whether to repair "settings changed by another program". `MIDFile` gets Play (default)
+  and Open with Media Player 5.1, since Windows Media Player 9 does not start here (BUGS.md); a double click in Explorer
+  plays the file and Media Player closes at the end.
+- `xpreg.fields` read an INF's `""` (a quote) as nothing, so XP's commands such as `mplay32.exe /play /close "%L"` and
+  `sndrec32.exe "%L"` lost their quotes; fixed.
+- Bench, 2026-12-02: `tests/midi-synth.c` PASS (synth device 0, MIDI Mapper too); `mplay32 /play PINBALL.MID` and a double
+  click on it in Explorer play (the bench's ALSA file output fills). Picture: [docs/showcase.md](../docs/showcase.md#accessories-games-and-the-new-menu).
+- Open: Pinball's own music not yet listened to; "Play all" in a music folder's tasks uses Windows Media Player, so does
+  nothing.
+
+Open points found on the bench (not fixed; in BUGS.md since 2026-12-02, P3):
 
 - The Create Shortcut wizard's title reads "Wizard", not XP's "Create Shortcut"; not because of its file name (tried as
   `appwiz.cpl` too). Its path box logs a missing `CLSID_AutoComplete` from shell32.
@@ -136,7 +159,7 @@ Open points found on the bench (not fixed, not in BUGS.md yet):
 | 2 | Extraction group `accessories` (and `gm.dls`) in `extract/extract.py` | done 2026-12-02 (bench): groups `accessories` (158 files with the INFs, none missing from the English XP SP3 CD) and `midi` (`gm.dls`, 3.4 MB) |
 | 3 | `prefix/extras.py`: files, XP's INF sections, `hivecls.inf`'s `ShellNew`, `zipfldr.dll`; `VERSION` raised | done 2026-12-02 (bench): `prefix/xp_components.py`, `extras.install_components`, `VERSION` 28 |
 | 4 | Bench: each program starts and works (Paint draws and saves a .bmp, Calculator, games, Pinball with sound off), New menu offers every item and each creates its file; screenshots | done 2026-12-02 (bench): all 17 Start menu programs start (Pinball from its Start menu item); Paint saved a `.bmp`; each New item made its file, Shortcut's wizard made a link, Cancel removes the empty file. Pictures: [docs/showcase.md](../docs/showcase.md#accessories-games-and-the-new-menu) |
-| 5 | MIDI: a Wine patch, a `midiOut` driver on Wine's DirectMusic synth with XP's `gm.dls` (skill `wine-patch`) | open |
-| 6 | Bench: a `.mid` plays through Media Player and `mplay32`; DirectMusic uses XP's `gm.dls` | open |
+| 5 | MIDI: a Wine patch, a `midiOut` driver on Wine's DirectMusic synth with XP's `gm.dls` (skill `wine-patch`) | done 2026-12-02 (bench): Wine 0207 and `lunaticsynth.dll`, [as built](#as-built-tasks-5-and-6-midi); setup step `extras.install_components` (`VERSION` 29) |
+| 6 | Bench: a `.mid` plays through Media Player and `mplay32`; DirectMusic uses XP's `gm.dls` | done 2026-12-02 (bench): `tests/midi-synth.c` PASS, Media Player 5.1 plays `PINBALL.MID` from the command line and by double click; Windows Media Player 9 does not start at all (BUGS.md), so `.mid` goes to Media Player 5.1 |
 | 7 | EeePC: `setup.sh --media`, try it all, measure the idle cost of MIDI (A) or the CPU while playing (B), LOG.md | open |
 | 8 | Showcase pictures from the EeePC: New menu, Accessories and Games menus, Paint | open |

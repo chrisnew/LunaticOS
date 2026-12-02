@@ -92,6 +92,10 @@ compile "$root/.local/bridge/lunaticshare.dll" -std=gnu11 -shared "$helpers/luna
     -Wl,--kill-at -static-libgcc -lnetapi32 -ladvapi32 \
     -loleaut32 -luuid
 install -m 644 "$root/session/smb_share.py" "$root/.local/bridge/smb_share.py"
+# A MIDI output device on DirectMusic's synth with XP's gm.dls, which winmm
+# loads from Drivers32 (Wine patch 0207, plans/accessories.md).
+compile "$root/.local/bridge/lunaticsynth.dll" -std=gnu11 -shared -D_WIN32_WINNT=0x0602 "$helpers/lunaticsynth.c" \
+    "$helpers/lunaticsynth.def" -Wl,--kill-at -static-libgcc -lwinmm -lole32 -luuid
 # smb_share.py imports these two (plans/acl-overhaul.md, task 9): without them the share helper fails.
 install -m 644 "$root/session/posix_acl.py" "$root/session/wine_dacl.py" "$root/.local/bridge/"
 # XP's User Accounts: the provider Wine's netapi32 passes accounts to (patch 0179), and

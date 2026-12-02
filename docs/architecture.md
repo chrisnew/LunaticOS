@@ -853,6 +853,27 @@ the shell switches the desktop icon between.
 - A copy of the prefix or the home folder without extended attributes (`cp` without `--xattrs`) loses the access list. XP then
   asks once to empty that bin, and Yes makes it again.
 
+## MIDI (`xp-explorer/helpers/lunaticsynth.c`, Wine 0207)
+
+XP plays MIDI (Media Player, Pinball's music, the MCI sequencer, games of the time) through its "Microsoft GS Wavetable SW
+Synth". Wine has no software synth for `midiOut`: its MIDI devices are the ALSA sequencer's, and a netbook has none.
+[plans/accessories.md](../plans/accessories.md) has the background.
+
+- `lunaticsynth.dll` (built by `bridge-wm/build.sh`, installed to `C:\xp\bin` by `prefix/extras.py`) is a winmm MIDI driver
+  (`DriverProc`, `modMessage`) named "GS Wavetable SW Synth" (`MOD_SWSYNTH`). It plays through DirectMusic: Wine's `dmsynth`
+  with DirectMusic's default GM collection, which `HKLM\Software\Microsoft\DirectMusic\GMFilePath` points at XP's own
+  `gm.dls` (extracted from the CD into `.local/assets/midi`, copied to `system32\drivers` and `syswow64\drivers`).
+- Wine 0207 has winmm load the drivers of `Drivers32`'s `midi`, `midi1` to `midi9` values, as Windows does; setup writes
+  `midi1`. `MIDIMap`'s `CurrentInstrument` makes the MIDI Mapper use it.
+- The driver downloads an instrument to the port when a channel first selects it (piano and the drum kit at open); a GS
+  variation bank that `gm.dls` lacks falls back to bank 0. SysEx goes to the port, but `dmsynth` ignores it. One client at a
+  time; opening takes 160–180 ms on the bench (loading `gm.dls`).
+- 32-bit programs only: a 64-bit process finds the driver but cannot load it, and has no software synth.
+- `.mid` and `.rmi` files (XP's `MIDFile` class, with `MPlayer` and `AVIFile`, from HIVECLS.INF) play in Media Player 5.1
+  (`mplay32.exe /play /close`), since Windows Media Player 9 does not start here. Media Player 5.1 checks its classes at
+  every start and offers to repair them when they are missing.
+- `tests/midi-synth.c` checks it (PASS or FAIL, also on a real XP).
+
 ## The login screen (`greeter/`)
 
 - `greeter/xp-greeter.py` is a LightDM greeter. It reads images and strings as PE resources from the user's XP logonui.exe, msgina.dll,

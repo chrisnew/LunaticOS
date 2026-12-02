@@ -1,0 +1,67 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] winmm: load the MIDI drivers installed in Drivers32
+
+Purpose: MIDI music plays through a software synthesizer (XP's Media Player,
+Pinball, the MCI sequencer, games of the time), as through XP's "Microsoft GS
+Wavetable SW Synth".
+Windows behavior: winmm loads the drivers named by the "midi" and "midi1" to
+"midi9" values of HKLM\Software\Microsoft\Windows NT\CurrentVersion\
+Drivers32, as documented for installing an installable MIDI driver; they come
+before the MIDI Mapper, which picks one of them.
+Wine before: MMDRV_Init installed only mmdevapi, msacm32.drv and midimap.dll.
+mmdevapi gives MIDI output only through the Unix drivers' ALSA sequencer, so a
+system without a hardware or FluidSynth sequencer had no MIDI device, and an
+installed MIDI driver was never loaded.
+Change: MMDRV_Init reads those ten values and installs each driver (a non-empty
+REG_SZ) between mmdevapi and the mappers, as long as two places remain for the
+mappers.
+Evidence: tests/midi-synth.c on the bench with lunaticsynth.dll (our driver, on
+DirectMusic's dmsynth) in "midi1": before, no software synth was listed; after,
+PASS: listed as device 0, opened in 160-180 ms, a chord, a GS variation, a drum
+and a SysEx, also through the MIDI Mapper. XP's mplay32.exe plays PINBALL.MID
+and the ALSA output holds the music.
+Scope: all processes; without such values nothing changes.
+Upstream: good: documented Windows behaviour in a few lines, with nothing of
+LunaticOS in it (the driver it loads is ours, the loading is not).
+---
+ dlls/winmm/lolvldrv.c | 26 ++++++++++++++++++++++++++
+ 1 file changed, 26 insertions(+)
+
+diff --git a/dlls/winmm/lolvldrv.c b/dlls/winmm/lolvldrv.c
+index b0283e7..ce4f748 100644
+--- a/dlls/winmm/lolvldrv.c
++++ b/dlls/winmm/lolvldrv.c
+@@ -481,7 +481,33 @@ static	BOOL	MMDRV_Install(LPCSTR drvRegName, LPCSTR drvFileName, BOOL bIsMapper)
+  */
+ static void MMDRV_Init(void)
+ {
++    HKEY hKey;
++
+     MMDRV_Install("mmdevapi", "mmdevapi.dll", FALSE);
++
++    /* MIDI drivers installed like on Windows, as "midi" and "midi1" to "midi9"
++     * values of Drivers32 (software synthesizers and the like). Two places
++     * are kept for the mappers. */
++    if (!RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\Microsoft\\Windows NT\\CurrentVersion\\Drivers32",
++                       0, KEY_QUERY_VALUE, &hKey))
++    {
++        char name[8], file[MAX_PATH];
++        DWORD size, type;
++        int i;
++
++        for (i = 0; i < 10 && MMDrvsHi + 2 < ARRAY_SIZE(MMDrvs); i++)
++        {
++            if (i) sprintf(name, "midi%d", i);
++            else strcpy(name, "midi");
++            size = sizeof(file);
++            if (RegQueryValueExA(hKey, name, NULL, &type, (BYTE *)file, &size) || type != REG_SZ || !file[0])
++                continue;
++            file[sizeof(file) - 1] = 0;
++            MMDRV_Install(name, file, FALSE);
++        }
++        RegCloseKey(hKey);
++    }
++
+     MMDRV_Install("wavemapper", "msacm32.drv", TRUE);
+     MMDRV_Install("midimapper", "midimap.dll", TRUE);
+ }

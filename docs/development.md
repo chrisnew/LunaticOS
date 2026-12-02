@@ -197,6 +197,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/shreg-set-path.c` | `SHRegSetPathA` and `SHRegSetPathW` store the whole path (Wine patch 0167): `shreg-set-path-test.exe` prints PASS |
 | `tests/file-icons.c` | In the session's prefix, run as `startmenu.exe` with an output file: the icon Explorer shows for each registered file type, and whether its `DefaultIcon` loads |
 | `tests/screen-saver.c` | The screen saver setting, its `system.ini` mapping and `LockWorkStation`, in the session's prefix |
+| `tests/midi-synth.c` | MIDI through a software synth (Wine patch 0207 and `lunaticsynth.dll`): lists the MIDI output devices, opens the software synth (prints how long it took) and plays a chord, a GS variation, a drum and a SysEx, then the same through the MIDI Mapper; PASS or FAIL. `--hold N` plays the chord for N seconds. The bench has no sound card: to see that sound comes out, write `pcm.!default { type file; slave.pcm "null"; file "/tmp/midi.raw"; format "raw" }` to the container's `~/.asoundrc` before `start`; the file grows while music plays |
 | `tests/*.c` | Probes of public APIs. The same program runs on Wine and on a real XP and the numbers are compared (DPI: `dpi-metrics.c`, `char-widths-dpi.c`, `caption-glyph-dpi.c`, `text-bits-dpi.c`) |
 
 ## Installing by hand

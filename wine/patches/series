@@ -204,3 +204,4 @@
 0204-shcore-isos-editions.patch
 0205-win32u-external-desktop-no-fullscreen-clip.patch
 0206-ntdll-gsbase-restored.patch
+0207-winmm-drivers32-midi.patch

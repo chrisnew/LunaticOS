@@ -26,6 +26,12 @@ Office installed, its documents join them.
 
 <img src="images/showcase/accessories-new-menu.png" alt="The desktop's context menu with New open: Folder, Shortcut, Bitmap Image, Briefcase, Compressed (zipped) Folder, Rich Text Document, Text Document, Wave Sound, Wordpad Document" width="345" />
 
+**MIDI music plays**, through a software synth with XP's own General MIDI sounds (`gm.dls`), as XP's Wavetable SW Synth
+did, for every program that plays MIDI. A double click on a MIDI file plays it in Media Player
+([architecture.md](architecture.md#midi-xp-explorerhelperslunaticsynthc-wine-0207)).
+
+<img src="images/showcase/accessories-midi.png" alt="Media Player playing PINBALL.MID, 8:26 long, over the Pinball folder, where PINBALL and PINBALL2 are MIDI Sequences" width="800" />
+
 *Bench, 2026-12-02 (the commit that added this section).*
 
 ## Programs that do not answer

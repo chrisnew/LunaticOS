@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 206 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 207 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -16,7 +16,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, and the `EndTask` of 0200), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, and the `EndTask` of 0200), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -350,6 +350,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0204 | shcore: `IsOS` tells the edition from the product type and suite mask. Before, any NT system was Datacenter Server, Server, Professional and more at once, and XP's logo screen saver showed its leftover "Whistler Data Center" picture (`tests/os-edition.c`). It belongs with 0001–0011 and has not been renumbered yet | no | good |
 | 0205 | win32u: XP's desktop is no full-screen program, so it does not clip the cursor: desktop clicks are no longer lost after its context menu or after Properties. Before, winex11 mapped its invisible clipping window over the desktop at login and grabbed the pointer; a menu took over the grab and released it, and the window stayed mapped with nobody receiving its clicks. No window of the shell window's thread is clipped, so XP's raised desktop (Win+D) is covered too (`tools/eeepc/xwindows.py`) | yes | no |
 | 0206 | ntdll: a program that loads `%gs`, as 16-bit programs and some copy protections do, no longer crashes on a CPU without FSGSBASE (Atom N550). Wine repairs the base at the fault, but gave up when the kernel, having switched threads in between, already reported it as right; a `%gs` instruction that faulted below the size of the TEB is now retried. SimCity 2000's setup stopped at 78% (`tests/gs-base.c`) | no | good |
+| 0207 | winmm: MIDI drivers installed in `Drivers32` (`midi`, `midi1` to `midi9`) are loaded, as on Windows; before, Wine loaded only mmdevapi and the mappers, so without an ALSA sequencer there was no MIDI device. Setup installs `lunaticsynth.dll`, our software synth on DirectMusic with XP's `gm.dls`, as `midi1` ([architecture.md](architecture.md), "MIDI"; `tests/midi-synth.c`). It belongs with 0001–0011 and has not been renumbered yet | no | good |
 
 ## Order
 
@@ -422,7 +423,7 @@ The sorting so far:
   - 0151 (each size of a two-size icon from its own image, measured on XP), 0155, 0161, 0162 (mountmgr's match rule, in Wine's
     own UDisks2 code), 0163 (volume arrival and removal, with DBTF_MEDIA as documented; not measured on Windows), 0165, 0166,
     0167, 0174 (an unreachable network drive), 0178, 0183 (GetInheritanceSource), 0191, 0192, 0195 (CPSFUNC_SET_RESULT), 0201,
-    0204, 0206.
+    0204, 0206, 0207.
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086

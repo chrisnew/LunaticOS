@@ -48,12 +48,12 @@ import xp_schemes
 ROOT = Path(__file__).resolve().parents[1]
 BRIDGE = ROOT / '.local/bridge'
 # Bumped when apply() changes; setup.sh applies it again on existing prefixes.
-VERSION = '28'
+VERSION = '29'
 MARKER = '.xp-extras'
 # What goes from .local/bridge to C:\xp\bin.
 HELPERS = ('xptray.exe', 'autoplay.exe', 'startmenu.exe', 'iexplore.exe', 'linux-links.exe', 'linux-launch.exe',
            'linuxcols.dll', 'iso_mount.py', 'iso-disc.ico', 'lunaticnp.dll', 'smb_connect.py', 'lunaticshare.dll',
-           'smb_share.py', 'posix_acl.py', 'wine_dacl.py', 'lunaticaccounts.dll', 'account.py')
+           'smb_share.py', 'posix_acl.py', 'wine_dacl.py', 'lunaticaccounts.dll', 'account.py', 'lunaticsynth.dll')
 # What goes from .local/bridge to the system directory: our nusrmgr.cpl
 # (xp-explorer/helpers/lunaticusers.c), Control Panel's User Accounts, which
 # opens XP's dialog in netplwiz.dll in place of XP's HTML panel.
@@ -524,6 +524,15 @@ def install_components(assets, prefix, wine):
     verbs.add(r'HKCR\SoundRec\shell', None, 'play')
     for verb, option in (('open', '/Open'), ('play', '/Play')):
         verbs.add(rf'HKCR\SoundRec\shell\{verb}\command', None, f'{player} {option} "%1"', 'REG_EXPAND_SZ')
+    # The same for MIDI Sequence (MIDFile, .mid and .rmi), but with Media Player
+    # 5.1's command (HIVECLS.INF's for MPlayer): Windows Media Player 9 does
+    # not start here (BUGS.md), and Media Player 5.1 plays MIDI through the
+    # synth (lunaticsynth.dll) and closes at the end.
+    verbs.add(r'HKCR\MIDFile\shell', None, 'play')
+    verbs.add(r'HKCR\MIDFile\shell\play', None, '&Play')
+    verbs.add(r'HKCR\MIDFile\shell\play\command', None, 'mplay32.exe /play /close "%L"')
+    verbs.add(r'HKCR\MIDFile\shell\open', None, '&Open')
+    verbs.add(r'HKCR\MIDFile\shell\open\command', None, 'mplay32.exe "%L"')
     regedit(wine, prefix, verbs.text())
     copies, items = xp_components.install(assets, prefix, user(prefix), lambda text: regedit(wine, prefix, text),
                                           links, register)
