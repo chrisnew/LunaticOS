@@ -95,6 +95,19 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-02: Wine 0206 put in as one file, for SimCity 2000's setup
+
+- **What:** the checkout moved to d5ddc77. In `~/win4wine/.local/wine-install`, only the two files that differ from the build of
+  that commit were replaced, with `mv` and the session running: `lib/wine/x86_64-unix/ntdll.so` and `win4wine-patches` (checksums
+  of all other files matched, so no prefix update). The old ones are `~/ntdll.so.before-0206` and `~/w4w-patches.before-0206`.
+  SimCity 2000's setup (`D:\win95\setup.exe`) was started several times to find the crash and to check the fix, and
+  `tests/gs-base.c` run from `/tmp`.
+- **Why:** the setup stopped at 78% and `winevdm.exe` crashed: on this CPU (no FSGSBASE) Wine did not get its GS base back.
+- **Result:** `gs-base-test.exe` and `gs-base-test64.exe`: FAIL in 3 of 3 runs before, PASS in 3 of 3 after. The setup reaches its
+  32-bit installer (`_ins0432._mp`). The wizard beyond that was not clicked through here: the screen had locked.
+- **Undo:** `mv` the two saved files back.
+- **Setup:** d5ddc77; `scripts/setup.sh` builds Wine again when the patches change.
+
 ### 2026-12-02: Wine 0205, the ignored desktop clicks (repo 4d1be54)
 
 - **What:** with no session running: `git fetch fork && git checkout -B master fork/master` (4d1be54); from the development
