@@ -2,6 +2,14 @@
 
 To just use LunaticOS, `scripts/setup.sh` from [INSTALL.md](../INSTALL.md) is enough. This document covers how to change and test the patches or the bridge.
 
+## Ground rules
+
+- Binaries from Windows are used as they are extracted and never modified; differences are handled in Wine and around it.
+- Microsoft binaries are never disassembled. Behaviour is studied through public APIs, public documentation and our own probes
+  on a real XP.
+- Microsoft files, extracted files and prefixes live only in `localres/` and `.local/`, which Git ignores; the pre-commit hook
+  refuses them.
+
 ## Repository layout
 
 | Path | Contents |
