@@ -1,6 +1,6 @@
 # Plan: the P1 bugs of 2026-12-02
 
-Status (2026-12-02): bugs 1 and 2 fixed (bench); next bug 3.
+Status (2026-12-02): bugs 1 to 3 fixed (bench); next bugs 4 and 5.
 
 The list and the order are BUGS.md, "Priorities (2026-12-02)". Rules (from the user's request): find the cause and reproduce
 on the bench before fixing; one commit per fix on `master`, pushed to `origin`; a fix reaches every install through
@@ -11,8 +11,8 @@ A bug that needs a decision or the EeePC: write the findings and options here, g
 | # | Bug | Status | Where checked | Commit | Notes |
 |---|---|---|---|---|---|
 | 1 | A Program Files folder window opens at every login | fixed, untested (2026-12-02) | bench | 2036905 | EeePC: needs a Wine build and a relogin |
-| 2 | Ctrl+Alt+Del does not open Task Manager | fixed, untested (2026-12-02) | bench | `git log` "wm: Ctrl+Alt+Del" | EeePC: needs `bridge-wm/build.sh` and a relogin |
-| 3 | The desktop has an empty "/" folder | open | - | - | |
+| 2 | Ctrl+Alt+Del does not open Task Manager | fixed, untested (2026-12-02) | bench | 12ced12 | EeePC: needs `bridge-wm/build.sh` and a relogin |
+| 3 | The desktop has an empty "/" folder | fixed, untested (2026-12-02) | bench | `git log` "prefix: no empty" | EeePC: the next login applies it. 7-Zip's `\\.\` is 7-Zip's own |
 | 4 | The classic window decoration flashes when switching windows | open | - | - | |
 | 5 | Win+D makes the wallpaper flicker | open | - | - | |
 | 6 | Properties of My Computer; menu entries and tasks that lead nowhere | open | - | - | Ask before building any fix or message box |
@@ -42,5 +42,15 @@ A bug that needs a decision or the EeePC: write the findings and options here, g
   brings the running one forward (Wine's taskmgr is not single-instance; its menu and Run can still start a second).
 - Checked on the bench: desktop, Notepad, xterm focused; minimized Task Manager; typing in Notepad afterwards; wm.py and wm.c
   identical in `tests/wm_parity.py`.
+
+### 3. The empty "/" folder
+
+- Wine's `shell32.rgs` registers `...\Explorer\Desktop\Namespace\{9D20AAE8-0625-44B0-9CA7-71889C2254D9}` ("/"). The prefix hid
+  it from the desktop only (`HideDesktopIcons`); the Folders tree still listed it (reproduced).
+- Fix: `prefix/registry.py` (VERSION 29) deletes the key in both views. `stage.py` reapplies the profile after each Wine
+  update, which registers it again. Checked on the bench: gone from the tree.
+- 7-Zip's `\\.\` is not from this key: it is 7-Zip's own "Volumes" root entry (its source,
+  `CPP/7zip/UI/FileManager/RootFolder.cpp`), shown on Windows too. Nothing to fix. 7-Zip was not run on the bench (downloading
+  and running its installer was refused by the permission check).
 
 ## Open questions
