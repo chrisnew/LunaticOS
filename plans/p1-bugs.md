@@ -1,6 +1,6 @@
 # Plan: the P1 bugs of 2026-12-02
 
-Status (2026-12-02): bugs 1 to 4 fixed (bench); next bug 5.
+Status (2026-12-02): bugs 1 to 5 fixed (bench); next bugs 6 and 7.
 
 The list and the order are BUGS.md, "Priorities (2026-12-02)". Rules (from the user's request): find the cause and reproduce
 on the bench before fixing; one commit per fix on `master`, pushed to `origin`; a fix reaches every install through
@@ -13,8 +13,8 @@ A bug that needs a decision or the EeePC: write the findings and options here, g
 | 1 | A Program Files folder window opens at every login | fixed, untested (2026-12-02) | bench | 2036905 | EeePC: needs a Wine build and a relogin |
 | 2 | Ctrl+Alt+Del does not open Task Manager | fixed, untested (2026-12-02) | bench | 12ced12 | EeePC: needs `bridge-wm/build.sh` and a relogin |
 | 3 | The desktop has an empty "/" folder | fixed, untested (2026-12-02) | bench | e038c64 | EeePC: the next login applies it. 7-Zip's `\\.\` is 7-Zip's own |
-| 4 | The classic window decoration flashes when switching windows | fixed, untested (2026-12-02) | bench (probe) | `git log` "Wine 0203" | EeePC: Wine build and relogin; user to watch switching |
-| 5 | Win+D makes the wallpaper flicker | open | - | - | |
+| 4 | The classic window decoration flashes when switching windows | fixed, untested (2026-12-02) | bench (probe) | 9ae96ce | EeePC: Wine build and relogin; user to watch switching |
+| 5 | Win+D makes the wallpaper flicker | fixed, untested (2026-12-02) | bench (pixels) | `git log` "Wine 0152" | EeePC: Wine build, relogin; user to watch Win+D, also the icons |
 | 6 | Properties of My Computer; menu entries and tasks that lead nowhere | open | - | - | Ask before building any fix or message box |
 | 7 | Windows XP logo screen saver shows only black | open | - | - | |
 
@@ -62,5 +62,17 @@ A bug that needs a decision or the EeePC: write the findings and options here, g
   some 160,000 samples, three runs. `caption-ncactivate-test` passes; folder window and Notepad look right.
 - Not covered: whether the flash the user saw is only this one. Linux windows' XP frames are the proxy's Wine windows, so 0203
   covers them too. To check on the EeePC by switching windows.
+
+### 5. Win+D flicker
+
+- Reproduced by sampling root pixels on bare wallpaper during Win+D (script was in the session's scratchpad: root
+  `get_image` of single pixels in a loop around an XTest Win+D): on "show", the whole screen was black for about 35 ms.
+  "Restore" showed nothing.
+- Cause: XP raises a full-screen `WorkerW` (WS_POPUP, class brush COLOR_BTNFACE). 0152 holds its unpainted surface back,
+  but its X window had a black background; 0032 gives none only to popups without a class brush.
+- Fix: 0152 now also gives any popup being shown (not layered) no X background. After: no black in 6 toggles. Start menu,
+  context menu, "Turn off computer" and `tests/no-redraw.c` unaffected.
+- **Left:** the desktop icons vanish for 10 to 30 ms on each toggle (wallpaper in their place), while XP moves the icon
+  list between Progman and the WorkerW. Not fixed; the Atom will show it longer. To judge on the EeePC.
 
 ## Open questions
