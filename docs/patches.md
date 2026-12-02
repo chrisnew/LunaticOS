@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 201 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 202 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -345,6 +345,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0199 | winspool: deleting a printer in XP deletes it in CUPS. `OpenPrinterW` turns `\\COMPUTER\PRINTER` into `PRINTER` for this computer (without regard to case), so `DeletePrinter` finds the key (it deleted one that did not exist and said TRUE). With the opt-in, `DeletePrinter` first sends CUPS-Delete-Printer (a queue already gone counts as deleted) and fails if CUPS says no; the registry part, `delete_printer_entry`, is also what the import calls, so it never sends a request of its own | partly (the CUPS request) | not judged |
 | 0200 | user32: a hung program no longer stops XP's taskbar. With the opt-in, `SwitchToThisWindow` (a click on a taskbar button) asks another thread's window to restore or raise itself without waiting for it (before, `NtUserSetWindowPos` waited for good, and the Start menu stopped with it); a thread that does not answer `WM_NULL` within 200 ms is reported to the proxy's window `Win4WineHungWindows`, which has the WM raise the window. Called as Alt+Tab, it makes the window the foreground window whatever Win32's foreground rule says, which the proxy now uses instead of sharing the foreground thread's input. `EndTask` is implemented (a stub: "Close" on a hung window's taskbar button ended XP's Explorer): `WM_CLOSE`, and with `force` the process ends after 5 s; with the opt-in the proxy's window gets it and shows "End Program". Wine's Task Manager ends tasks with `EndTask`, leaves out ghost windows and no longer waits for hung windows' icons. [architecture.md](architecture.md), "Programs that do not answer" | partly (`SwitchToThisWindow`, and `EndTask`'s way to the proxy) | no |
 | 0201 | win32u: menus report `EVENT_SYSTEM_MENUSTART` and `EVENT_SYSTEM_MENUEND` (`OBJID_MENU` or `OBJID_SYSMENU`, popups `OBJID_WINDOW`), as Windows documents; before, neither. The proxy watches for a program that hangs while its menu is open (it holds the mouse). It belongs with 0001–0011 and has not been renumbered yet | no | good |
+| 0202 | wineboot: a login no longer opens `C:\Program Files` instead of starting a program. XP's explorer cuts an unquoted `Run` command at the first space that ends an existing file or folder, and a 64-bit prefix has `Program Files` beside `Program Files (x86)`. With the opt-in, `wineboot --init` quotes the program of such `Run` (HKLM in both views, HKCU) and HKCU `RunOnce` values before the shell reads them | yes | no |
 
 ## Order
 

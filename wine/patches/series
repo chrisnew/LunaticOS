@@ -199,3 +199,4 @@
 0199-winspool-cups-delete.patch
 0200-user32-hung-windows.patch
 0201-win32u-menu-start-end-events.patch
+0202-wineboot-external-quote-run.patch
