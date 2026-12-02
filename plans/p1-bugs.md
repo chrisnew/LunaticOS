@@ -1,6 +1,6 @@
 # Plan: the P1 bugs of 2026-12-02
 
-Status (2026-12-02): bugs 1 to 3 fixed (bench); next bugs 4 and 5.
+Status (2026-12-02): bugs 1 to 4 fixed (bench); next bug 5.
 
 The list and the order are BUGS.md, "Priorities (2026-12-02)". Rules (from the user's request): find the cause and reproduce
 on the bench before fixing; one commit per fix on `master`, pushed to `origin`; a fix reaches every install through
@@ -12,8 +12,8 @@ A bug that needs a decision or the EeePC: write the findings and options here, g
 |---|---|---|---|---|---|
 | 1 | A Program Files folder window opens at every login | fixed, untested (2026-12-02) | bench | 2036905 | EeePC: needs a Wine build and a relogin |
 | 2 | Ctrl+Alt+Del does not open Task Manager | fixed, untested (2026-12-02) | bench | 12ced12 | EeePC: needs `bridge-wm/build.sh` and a relogin |
-| 3 | The desktop has an empty "/" folder | fixed, untested (2026-12-02) | bench | `git log` "prefix: no empty" | EeePC: the next login applies it. 7-Zip's `\\.\` is 7-Zip's own |
-| 4 | The classic window decoration flashes when switching windows | open | - | - | |
+| 3 | The desktop has an empty "/" folder | fixed, untested (2026-12-02) | bench | e038c64 | EeePC: the next login applies it. 7-Zip's `\\.\` is 7-Zip's own |
+| 4 | The classic window decoration flashes when switching windows | fixed, untested (2026-12-02) | bench (probe) | `git log` "Wine 0203" | EeePC: Wine build and relogin; user to watch switching |
 | 5 | Win+D makes the wallpaper flicker | open | - | - | |
 | 6 | Properties of My Computer; menu entries and tasks that lead nowhere | open | - | - | Ask before building any fix or message box |
 | 7 | Windows XP logo screen saver shows only black | open | - | - | |
@@ -52,5 +52,15 @@ A bug that needs a decision or the EeePC: write the findings and options here, g
 - 7-Zip's `\\.\` is not from this key: it is 7-Zip's own "Volumes" root entry (its source,
   `CPP/7zip/UI/FileManager/RootFolder.cpp`), shown on Windows too. Nothing to fix. 7-Zip was not run on the bench (downloading
   and running its installer was refused by the permission check).
+
+### 4. Classic frame flashes on window switches
+
+- Cause: win32u paints the classic frame, user32 then the themed one over it (0069). A flush in between shows the classic one.
+  A single thread did not flush there on the bench; with a second thread waiting for messages (Explorer has many) it did:
+  `tests/nc-activate-flash.c` + `.py`, about 3.5% of border samples classic.
+- Fix: Wine 0203 holds the surface across both passes (`WM_NCPAINT`, `WM_NCACTIVATE`, `WM_SETTEXT`, `WM_SETICON`). After: 0 of
+  some 160,000 samples, three runs. `caption-ncactivate-test` passes; folder window and Notepad look right.
+- Not covered: whether the flash the user saw is only this one. Linux windows' XP frames are the proxy's Wine windows, so 0203
+  covers them too. To check on the EeePC by switching windows.
 
 ## Open questions
