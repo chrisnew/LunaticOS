@@ -1,9 +1,8 @@
 # Plan: the P1 bugs of 2026-12-02
 
-Status (2026-12-02, afternoon): **deployed to the EeePC** (repo 864b829, no session was running; `tools/eeepc/LOG.md`).
-Next: the user logs on and does the checks in "To check on the EeePC"; then mark the bugs fixed. Open after that: build the
-approved proposals of bug 6. The ignored desktop clicks (bug 8) are fixed on the bench (Wine 0205), **deployed to the EeePC** too
-(repo 4d1be54, no session was running); not yet checked in a session.
+Status (2026-12-02, evening): bugs 1-5, 7 and Ctrl+Shift+Esc are **done**: the user checked them on the EeePC, all work.
+Bug 8 (ignored desktop clicks, Wine 0205) is deployed (repo 4d1be54), waiting for the user's check ("To check on the
+EeePC", 8). Open after that: build the approved proposals of bug 6.
 
 The list and the order are BUGS.md, "Priorities (2026-12-02)". Rules (from the user's request): find the cause and reproduce
 on the bench before fixing; one commit per fix on `master`, pushed to `origin`; a fix reaches every install through
@@ -13,13 +12,13 @@ A bug that needs a decision or the EeePC: write the findings and options here, g
 
 | # | Bug | Status | Where checked | Commit | Notes |
 |---|---|---|---|---|---|
-| 1 | A Program Files folder window opens at every login | fixed, untested (2026-12-02) | bench | 2036905 | EeePC: needs a Wine build and a relogin |
-| 2 | Ctrl+Alt+Del does not open Task Manager | fixed, untested (2026-12-02) | bench | 12ced12 | EeePC: needs `bridge-wm/build.sh` and a relogin |
-| 3 | The desktop has an empty "/" folder | fixed, untested (2026-12-02) | bench | e038c64 | EeePC: the next login applies it. 7-Zip's `\\.\` is 7-Zip's own |
-| 4 | The classic window decoration flashes when switching windows | fixed, untested (2026-12-02) | bench (probe) | 9ae96ce | EeePC: Wine build and relogin; user to watch switching |
-| 5 | Win+D makes the wallpaper flicker | fixed, untested (2026-12-02) | bench (pixels) | 6a0edb2 | EeePC: Wine build, relogin; user to watch Win+D, also the icons |
+| 1 | A Program Files folder window opens at every login | **done** (2026-12-02) | bench, EeePC | 2036905 | checked by the user |
+| 2 | Ctrl+Alt+Del does not open Task Manager | **done** (2026-12-02) | bench, EeePC | 12ced12 | checked by the user |
+| 3 | The desktop has an empty "/" folder | **done** (2026-12-02) | bench, EeePC | e038c64 | checked by the user |
+| 4 | The classic window decoration flashes when switching windows | **done** (2026-12-02) | bench, EeePC | 9ae96ce | checked by the user |
+| 5 | Win+D makes the wallpaper flicker | **done** (2026-12-02) | bench, EeePC | 6a0edb2 | checked by the user |
 | 6 | Properties of My Computer; menu entries and tasks that lead nowhere | approved, not built (Q1, 2026-12-02) | bench | - | Build the proposals of Q1 in a later session |
-| 7 | Windows XP logo screen saver shows only black | fixed, untested (2026-12-02) | bench | 985e286, 71a0537 | EeePC: Wine build, bridge build, relogin |
+| 7 | Windows XP logo screen saver shows only black | **done** (2026-12-02) | bench, EeePC | 985e286, 71a0537 | checked by the user |
 | 8 | Desktop clicks are ignored after its context menu | fixed, untested (2026-12-02) | bench | Wine 0205 | deployed 2026-12-02; check 8 below |
 
 ## Findings
@@ -165,6 +164,8 @@ Deployed 2026-12-02 (see the status). Deploying meant: `git pull` there, a Wine 
 logged off), `bridge-wm/build.sh`, log on (the registry change applies then), and a `tools/eeepc/LOG.md` entry.
 
 ## To check on the EeePC
+
+Checks 1 to 7 passed (user, 2026-12-02). Open: 8.
 
 1. Login: no `C:\Program Files` window; Winamp's agent (`winampa.exe`) runs.
 2. Ctrl+Alt+Del opens Task Manager (from the desktop, a Windows program and a Linux program); typing works afterwards.
