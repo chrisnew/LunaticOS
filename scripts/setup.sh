@@ -333,8 +333,9 @@ fi
 # XP Explorer's additions (prefix/extras.py): the notification area's
 # network, battery and volume icons, the folder task pane, Display
 # Properties, XP's sounds, IE6, Windows Media Player, the Start menu's
-# left column and Regional and Language Options, whose input languages
-# start as the system's keyboard layout. Again when they change or after
+# left column, XP's database components (ADO and Jet 4.0, for programs
+# with an Access database) and Regional and Language Options, whose input
+# languages start as the system's keyboard layout. Again when they change or after
 # a Wine build.
 if ! python3 "$root/prefix/extras.py" "$prefix" --check "$wine"; then
     printf 'Adding the XP Explorer additions (log: .local/prefix.log)\n'
