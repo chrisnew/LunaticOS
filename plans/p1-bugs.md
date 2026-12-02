@@ -1,7 +1,8 @@
 # Plan: the P1 bugs of 2026-12-02
 
-Status (2026-12-02): Q1 to Q4 answered. Now: Ctrl+Shift+Esc, then the deploy to the EeePC, then the EeePC checks. Bug 6's
-proposals are approved and not built yet.
+Status (2026-12-02, afternoon): **deployed to the EeePC** (repo 864b829, no session was running; `tools/eeepc/LOG.md`).
+Next: the user logs on and does the checks in "To check on the EeePC"; then mark the bugs fixed. Open after that: build the
+approved proposals of bug 6, and the ignored desktop clicks (BUGS.md, P1, cause not looked into).
 
 The list and the order are BUGS.md, "Priorities (2026-12-02)". Rules (from the user's request): find the cause and reproduce
 on the bench before fixing; one commit per fix on `master`, pushed to `origin`; a fix reaches every install through
@@ -148,7 +149,7 @@ XP's other way to Task Manager does nothing either. Adding it is a few lines in 
 
 ### Q4: deploy to the EeePC
 
-Nothing was done on the EeePC. Deploying means: `git pull` there, a Wine build (`wine/container-build.sh --deploy`, user
+Deployed 2026-12-02 (see the status). Deploying meant: `git pull` there, a Wine build (`wine/container-build.sh --deploy`, user
 logged off), `bridge-wm/build.sh`, log on (the registry change applies then), and a `tools/eeepc/LOG.md` entry.
 
 ## To check on the EeePC
@@ -159,3 +160,4 @@ logged off), `bridge-wm/build.sh`, log on (the registry change applies then), an
 4. Switching windows (taskbar, Alt+Tab, clicks): no classic frame.
 5. Win+D: no flicker; judge the icons' short blink.
 6. Screen saver "Windows XP": the moving Professional logo, also with "On resume, password protect".
+7. Ctrl+Shift+Esc opens Task Manager.
