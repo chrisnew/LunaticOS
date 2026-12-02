@@ -56,7 +56,9 @@ checks that they still give the same state (see [development.md](development.md)
   Windows 7's "Show Desktop" minimizes the windows, moves the desktop icons into a WorkerW and raises that above the windows (checked on
   real hardware). That WorkerW covers the screen, so Wine puts it in full screen, but it stays below the taskbar; Alt+F4 on it opens
   "Turn off computer" as on the desktop, since closing it would take the icons with it. Win32 topmost windows
-  (`_NET_WM_STATE_ABOVE`) and the windows they own go above the taskbar.
+  (`_NET_WM_STATE_ABOVE`) and the windows they own go above the taskbar. Among themselves they keep the order
+  their program asked for (the XP logo screen saver's logo is a topmost window over its topmost black one), and above the lock
+  screen all of a screen saver's windows go, in that order.
 - Gives full screen (`_NET_WM_STATE_FULLSCREEN`): a Linux window that asks for it (or maps with it) covers the whole screen without a
   border, and leaves it for the rectangle it had. Its XP frame stays at that rectangle under it (`geometry.tsv` gives the proxy that
   one), so its taskbar button stays, and frame moves, the proxy's `geometry` commands and the window's own requests do not move it
