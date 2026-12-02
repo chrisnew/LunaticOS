@@ -37,6 +37,31 @@ remotes the old name `win4wine` stays (`~/.config/win4wine`, `WIN4WINE_*`, X ato
 - Never ship a change made directly in `.local/wine-upstream`: every Wine change is a patch in `wine/patches/`, in the format and
   place [docs/patches.md](docs/patches.md) describes, and the patch table there is updated with it.
 
+## Every fix reaches a fresh install
+
+The EeePC is the staging machine, not a one-off. Whatever it needed to fix a bug, or to run a third-party program (Office, AoE 2,
+Auftrag & Rechnung …), every other install needs too. **A fix is finished only when `scripts/setup.sh` brings it**: on a fresh
+Debian 13 with the user's XP media, and when run again on an existing install. Running it again is also how the EeePC gets it.
+
+| What the fix needs | Where it goes |
+|---|---|
+| A Debian package | `packages` in `scripts/setup.sh`, with a comment that says what needs it; also `tools/bench/Dockerfile` if the bench needs it |
+| System settings (`/etc`, services, groups, polkit, udev) | `scripts/setup.sh`, or a `session/*_setup.py` that it runs. Either way the step can run again safely, checks first (`--check`) and can be undone (`--undo`) |
+| A file from the XP media (a DLL or runtime that the prefix lacks but `I386/` has, such as Jet and MDAC) | `FILES` in `extract/extract.py` (existing extractions get it through `--missing`), installed by `prefix/extras.py` |
+| A registry value or a file in the prefix | `prefix/extras.py` or `prefix/registry.py`, with its `VERSION` raised so that existing prefixes get it |
+| A change in Wine's behaviour | a patch (skill `wine-patch`) |
+| Something that neither Debian nor the XP media has | ask the user first. Setup may take it from media the user supplies, never from Git |
+
+- Trying a fix by hand on the EeePC is fine for finding it, and it is logged in `tools/eeepc/LOG.md` as usual. The same step then
+  goes into setup in the commit that finishes the fix. The EeePC gets it from that commit through setup (or the step that setup
+  runs), so the machine also tests the setup path.
+- What a third-party program needs from the system or the prefix goes in for every install, not just for the machine where
+  the program happens to be. If a fix only applies once the program is installed (its own services or settings), fix the
+  cause in Wine or the session where possible. Otherwise ask the user how setup should handle it.
+- Only what belongs to this one machine stays out of setup: its hardware (the intel X driver, the kernel), the user's own
+  preferences (touchpad, sudo) and tools used to work on it (perf, strace). Its LOG.md entry says so. When unsure, ask.
+- A plan task that installs something is done only when setup does it, and its "As built" notes name the setup step.
+
 ## Skills and tools
 
 The skills in `.claude/skills/` hold the how-to of the recurring work; use them rather than writing one-off scripts:

@@ -12,11 +12,16 @@ machine (a new Wine install, a relogin).
 - **Every change goes in, in the same session it is made.** If it was worth doing on the machine, it is worth one entry. That
   includes experiments that were undone: a failed attempt saves someone from trying it again.
 - **Newest first**, under a heading `### YYYY-MM-DD: what changed`.
-- **Each entry answers four questions:**
+- **Each entry answers five questions:**
   - **What:** the exact commands or file contents, so the step can be done again by copying them.
   - **Why:** the problem it solves, as seen on the machine (a log line, a `top` reading, a symptom).
   - **Result:** what was measured afterwards, with the numbers and how they were taken. If nothing was measured, say so.
   - **Undo:** how to go back.
+  - **Setup:** the commit and the step in `scripts/setup.sh` (or `extract.py`, `extras.py`, `registry.py`) that brings the same
+    change to a fresh install. Or, when it is this machine's own (its hardware, the user's preferences, tools used to work on
+    it), say so and why. A fix for a bug or for a third-party program is never this machine's own: see "Every fix reaches a
+    fresh install" in [CLAUDE.md](../../CLAUDE.md). An entry for a fix that setup does not bring yet says "**Setup: not yet**"
+    and stays open until it does.
 - **Link the commit** when the change comes with one in the repo (a build script, a patch, a measurement in the
   [README](README.md)).
 - **Keep "Current state" true.** When an entry adds, changes or undoes something lasting, update the table as well. The table

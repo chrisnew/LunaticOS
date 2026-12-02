@@ -90,7 +90,12 @@ To run `wine` there with a session process's environment (from `/proc/PID/enviro
 ## Recording
 
 - Every change on the machine outside the checkout (packages, kernel, `/etc`, services, the prefix, a new Wine) gets an entry in
-  [tools/eeepc/LOG.md](../../../tools/eeepc/LOG.md) in the same session: what, why, result, undo. Its head says how.
+  [tools/eeepc/LOG.md](../../../tools/eeepc/LOG.md) in the same session: what, why, result, undo, setup. Its head says how.
+- **A fix made here by hand is not finished until `scripts/setup.sh` brings it** to a fresh install and to an existing one
+  ("Every fix reaches a fresh install" in `CLAUDE.md`). That includes what a third-party program needed: a package, a DLL from the
+  XP CD, a registry value, a service setting. Put the step in setup (or `extract.py`, `extras.py` with its VERSION raised,
+  `registry.py`), then bring the EeePC to it by running that step from the commit, not by repeating the hand edit. Only the
+  machine's own hardware, the user's preferences and the tools for working on it stay out of setup.
 - Measurements go into `tools/eeepc/README.md` (or the feature's plan) with the date, the repo commit and how they were taken.
 - A feature that is now on the EeePC gets its picture taken there (`screenshots` skill).
 - `IDEAS.md` and `LOG.md` often hold the user's own uncommitted notes. Commit only your lines with
