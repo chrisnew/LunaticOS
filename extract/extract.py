@@ -10,7 +10,9 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'prefix'))
 from media import language as media_language
+import xp_components
 
 FILES = {
     'explorer.exe': 'windows',
@@ -99,6 +101,12 @@ FILES = {
                      'mswdat10.dll', 'msrd2x40.dll', 'msrd3x40.dll', 'msrepl40.dll', 'msexch40.dll',
                      'msexcl40.dll', 'msltus40.dll', 'mspbde40.dll', 'mstext40.dll', 'msxbde40.dll',
                      'expsrv.dll', 'vbajet32.dll'), 'data'),
+    # XP's accessories and games: the INFs of its optional components, from which
+    # copy_accessories() takes the files they install (prefix/xp_components.py,
+    # plans/accessories.md).
+    **dict.fromkeys((*xp_components.COMPONENTS, xp_components.SYSSETUP), 'accessories'),
+    # XP's General MIDI sound set (Roland GS), for MIDI and DirectMusic.
+    'gm.dls': 'midi',
     'blue_ss.dll': 'themes/Luna/Shell/NormalColor',
     'home_ss.dll': 'themes/Luna/Shell/Homestead',
     'metal_ss.dll': 'themes/Luna/Shell/Metallic',
@@ -116,7 +124,7 @@ LANGUAGE_FILES = {'en': WESTERN_FONTS, 'de': {**WESTERN_FONTS, 'vga850.fon': 'fo
 RENAMED = {'classic.the': 'Windows Classic.theme'}
 # Groups a later version added; setup.sh adds them to an earlier extraction (--only).
 ADDED_GROUPS = ('cpl', 'tray', 'ie', 'wmp', 'inf', 'shell', 'media', 'duser', 'intl', 'themes',
-                'screensavers', 'com', 'network', 'credui', 'print', 'data')
+                'screensavers', 'com', 'network', 'credui', 'print', 'data', 'accessories', 'midi')
 
 
 def setup_sources(paths):
@@ -174,7 +182,9 @@ def missing_groups(output):
               'themes': 'themes/Windows Classic.theme', 'screensavers': 'screensavers/ssstars.scr',
               'com': 'com/actxprxy.dll', 'network': 'network/ntshrui.dll', 'credui': 'credui/credui.dll',
               'print': ('print/printui.dll', 'print/compstui.dll'),
-              'data': ('data/msado15.dll', 'data/msjet40.dll', 'data/msjetoledb40.dll')}
+              'data': ('data/msado15.dll', 'data/msjet40.dll', 'data/msjetoledb40.dll'),
+              'accessories': ('accessories/accessor.inf', 'accessories/mspaint.exe', 'accessories/appwiz.cpl'),
+              'midi': 'midi/gm.dls'}
     return [group for group in ADDED_GROUPS if not has(checks[group])]
 
 
@@ -212,7 +222,9 @@ def extract(source, output, only=None):
             if not matches:
                 return
             original = matches[0]
-            target = output / group / ('shellstyle.dll' if name.endswith('_ss.dll') else RENAMED.get(name, name))
+            # The accessories keep their names on the CD, which their INFs name.
+            renamed = name if group == 'accessories' else RENAMED.get(name, name)
+            target = output / group / ('shellstyle.dll' if name.endswith('_ss.dll') else renamed)
             target.parent.mkdir(parents=True, exist_ok=True)
             if original.name.lower() == compressed:
                 stage = root / 'expanded'
@@ -229,6 +241,12 @@ def extract(source, output, only=None):
             manifest.append({'name': str(target.relative_to(output)),
                              'source': str(original.relative_to(media)),
                              'sha256': hashlib.sha256(target.read_bytes()).hexdigest()})
+        def copy_accessories():
+            folder = output / 'accessories'
+            infs = {name: xp_components.read(folder / name)
+                    for name in (*xp_components.COMPONENTS, xp_components.SYSSETUP) if (folder / name).is_file()}
+            for name in xp_components.source_files(infs):
+                copy_one(name, 'accessories')
         sounds = media_files(paths)
         RENAMED.update(sounds)
         if only:
@@ -240,6 +258,8 @@ def extract(source, output, only=None):
             if 'media' in groups:
                 group_files.update(dict.fromkeys(sounds, 'media'))
             copy(group_files)
+            if 'accessories' in groups:
+                copy_accessories()
             listed = output / 'manifest.json'
             old = json.loads(listed.read_text()) if listed.is_file() else []
             names = {entry['name'] for entry in manifest}
@@ -247,6 +267,7 @@ def extract(source, output, only=None):
             print(f'Extracted {len(manifest)} files ({", ".join(only)}) to {output}')
             return
         copy(FILES)
+        copy_accessories()
         copy(dict.fromkeys(sounds, 'media'))
         for original in paths:
             if original.name.lower() != 'shellstyle.dll':

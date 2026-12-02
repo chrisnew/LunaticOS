@@ -9,6 +9,25 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Accessories, games and the New menu
+
+XP's own accessories and games are installed from the user's CD, with XP's Start menu items: Paint, Calculator, Notepad,
+WordPad, Command Prompt, Character Map, Sound Recorder, Volume Control, HyperTerminal, Magnifier and On-Screen Keyboard under
+Accessories, and FreeCell, Hearts, Minesweeper, Pinball, Solitaire and Spider Solitaire under Games
+([plans/accessories.md](../plans/accessories.md)).
+
+<img src="images/showcase/accessories-start-menu.png" alt="Start, All Programs, Accessories open: Accessibility, Communications, Entertainment, System Tools, Calculator, Command Prompt, Notepad, Paint, UXTerm (Linux), WordPad, XTerm (Linux)" width="410" />
+
+<img src="images/showcase/accessories-pinball.png" alt="3D Pinball for Windows - Space Cadet and the Calculator side by side on the desktop" width="752" />
+
+Right click → **New** on the desktop or in a folder offers what XP offers: Folder, Shortcut (XP's Create Shortcut wizard),
+Bitmap Image, Briefcase, Compressed (zipped) Folder, Rich Text Document, Text Document, Wave Sound and WordPad Document. With
+Office installed, its documents join them.
+
+<img src="images/showcase/accessories-new-menu.png" alt="The desktop's context menu with New open: Folder, Shortcut, Bitmap Image, Briefcase, Compressed (zipped) Folder, Rich Text Document, Text Document, Wave Sound, Wordpad Document" width="345" />
+
+*Bench, 2026-12-02 (the commit that added this section).*
+
 ## Programs that do not answer
 
 A Windows program that hangs no longer takes the desktop with it: the taskbar, the Start menu, Alt+Tab and the other windows go on
