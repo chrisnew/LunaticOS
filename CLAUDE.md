@@ -69,6 +69,9 @@ it ends), and the next one, often a smaller model, knows only what the plan says
 - **When a task or the whole plan is finished**, mark it done in the table with the date and where (bench or EeePC), add its
   "As built" notes where it differs from the plan, and name the next step. This goes into the commit that finishes the task.
 - An update made while waiting for an answer stays in the working tree and goes into the next commit for that plan.
+- The hook `.claude/hooks/plan-update.py` enforces this in a session whose prompt names a `plans/*.md` file or that has
+  edited one: it refuses a question, and the end of a turn that did work, while no plan file has changed since the user's
+  last prompt or answer.
 
 ## Git
 
