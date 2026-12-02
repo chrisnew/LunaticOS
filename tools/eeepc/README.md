@@ -78,6 +78,7 @@ What is left: `set_context_attribute` and `replay_batch` 2.3% each, and `read_hp
 | `mapcap.py` | Capture a window's own image as fast as possible from the moment a window of class CLASS maps |
 | `monitor.py` | Log the taskbar's X window state, the screen size and the session status while something happens |
 | `stackwatch.py` | Watch the X stacking order |
+| `xwindows.py` | The viewable top-level X windows, bottom to top, and whether the pointer is grabbed: for clicks that go nowhere (copy it over; also on the bench) |
 | `focuswatch.py [SECONDS]` | Who gets the keyboard: the X focus, `_NET_ACTIVE_WINDOW`, and the activation requests and map, unmap and destroy events on the root, with times (copy it over; also on the bench) |
 | `timeline.py IPC COMMAND...` | Timeline of a Linux window getting its XP frame |
 | `prompt-time.py [SECONDS]` | While the user tries things: how long each permission prompt took to show, from the program that asks (piped to the EeePC's Python over ssh, see its head; numbers in [plans/uac.md](../../plans/uac.md#on-the-eeepc)) |

@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 204 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 205 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -348,6 +348,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0202 | wineboot: a login no longer opens `C:\Program Files` instead of starting a program. XP's explorer cuts an unquoted `Run` command at the first space that ends an existing file or folder, and a 64-bit prefix has `Program Files` beside `Program Files (x86)`. With the opt-in, `wineboot --init` quotes the program of such `Run` (HKLM in both views, HKCU) and HKCU `RunOnce` values before the shell reads them | yes | no |
 | 0203 | user32, win32u: switching windows no longer shows the classic frame for a moment. win32u paints the classic frame and user32 the themed one over it (0069); another thread of the process that waited flushed the surface in between. With the opt-in, `DefWindowProc` holds the surface across both for `WM_NCPAINT`, `WM_NCACTIVATE`, `WM_SETTEXT` and `WM_SETICON` (at most 300 ms; `tests/nc-activate-flash.c`) | yes | no |
 | 0204 | shcore: `IsOS` tells the edition from the product type and suite mask. Before, any NT system was Datacenter Server, Server, Professional and more at once, and XP's logo screen saver showed its leftover "Whistler Data Center" picture (`tests/os-edition.c`). It belongs with 0001–0011 and has not been renumbered yet | no | good |
+| 0205 | win32u: XP's desktop is no full-screen program, so it does not clip the cursor: desktop clicks are no longer lost after its context menu or after Properties. Before, winex11 mapped its invisible clipping window over the desktop at login and grabbed the pointer; a menu took over the grab and released it, and the window stayed mapped with nobody receiving its clicks. No window of the shell window's thread is clipped, so XP's raised desktop (Win+D) is covered too (`tools/eeepc/xwindows.py`) | yes | no |
 
 ## Order
 

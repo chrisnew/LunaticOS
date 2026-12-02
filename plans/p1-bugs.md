@@ -2,7 +2,8 @@
 
 Status (2026-12-02, afternoon): **deployed to the EeePC** (repo 864b829, no session was running; `tools/eeepc/LOG.md`).
 Next: the user logs on and does the checks in "To check on the EeePC"; then mark the bugs fixed. Open after that: build the
-approved proposals of bug 6, and the ignored desktop clicks (BUGS.md, P1, cause not looked into).
+approved proposals of bug 6. The ignored desktop clicks (bug 8) are fixed on the bench (Wine 0205) and **not on the EeePC yet**:
+it needs a Wine build there and a relogin.
 
 The list and the order are BUGS.md, "Priorities (2026-12-02)". Rules (from the user's request): find the cause and reproduce
 on the bench before fixing; one commit per fix on `master`, pushed to `origin`; a fix reaches every install through
@@ -19,6 +20,7 @@ A bug that needs a decision or the EeePC: write the findings and options here, g
 | 5 | Win+D makes the wallpaper flicker | fixed, untested (2026-12-02) | bench (pixels) | 6a0edb2 | EeePC: Wine build, relogin; user to watch Win+D, also the icons |
 | 6 | Properties of My Computer; menu entries and tasks that lead nowhere | approved, not built (Q1, 2026-12-02) | bench | - | Build the proposals of Q1 in a later session |
 | 7 | Windows XP logo screen saver shows only black | fixed, untested (2026-12-02) | bench | 985e286, 71a0537 | EeePC: Wine build, bridge build, relogin |
+| 8 | Desktop clicks are ignored after its context menu | fixed, untested (2026-12-02) | bench | Wine 0205 | EeePC: Wine build and relogin |
 
 ## Findings
 
@@ -117,6 +119,16 @@ Two causes, both reproduced on the bench with `logon.scr /s`:
   (selection stays, no new context menu) on the bench. Same with yesterday's `user32`, `win32u` and `winex11`
   (`.local/wine-install-hung`). XTest only; not checked on the EeePC. Entry added to BUGS.md.
 
+### 8. Ignored desktop clicks (2026-12-02, later session)
+
+- Reproduced on the bench; Win32 showed no capture, menu mode or disabled window. X showed a mapped 1024x600 InputOnly window
+  (winex11's clipping window) above the desktop from login, with the pointer free after the menu.
+- Cause: `clip_fullscreen_window` took Progman for a full-screen program; the menu's SetCapture replaced and released the grab.
+- A first version excluded only the shell window; after Win+D the foreground is a `WorkerW`, which was clipped again. As built:
+  every window of the shell window's thread is excluded.
+- Checked after: fresh login, Escape, Properties, Win+D, menu after Win+D: no clipping window, no grab, clicks work.
+- Not changed: winex11's `SetCapture` release leaves the clipping window mapped for other full-screen windows with a menu.
+
 ## Questions and answers
 
 Answers (user, 2026-12-02): **Q1** the proposals are accepted as they stand (written into BUGS.md; building them is later
@@ -161,3 +173,5 @@ logged off), `bridge-wm/build.sh`, log on (the registry change applies then), an
 5. Win+D: no flicker; judge the icons' short blink.
 6. Screen saver "Windows XP": the moving Professional logo, also with "On resume, password protect".
 7. Ctrl+Shift+Esc opens Task Manager.
+8. (After a Wine build with 0205) Right-click an icon, Escape, click the empty desktop: the icon is deselected, and the menu
+   opens again; the same after Properties and after Win+D.
