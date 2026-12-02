@@ -90,6 +90,20 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-02: Wine 0200 and 0201, and winsrv.dll, for the hung-program handling
+
+- **What:** the user logged out. On the development machine `wine/container-build.sh --deploy 192.168.1.9` (Wine up to 0201 is
+  now `.local/wine-install`, the one before it `.local/wine-install-old`). On the EeePC: `git fetch fork && git checkout -B master
+  fork/master` (9dae138), then
+  `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso --wine-install ~/win4wine/.local/wine-install`
+  (log `~/setup-hung.log`): it built the bridge (the C WM with `hung.c`), added `tray/winsrv.dll` to `.local/assets` and re-ran the
+  prefix additions.
+- **Why:** a hung Windows program froze the taskbar, Start menu, Alt+Tab and the Linux windows' frames; now it gets XP's ghost
+  window and End Program dialog (7e03945, BUGS.md).
+- **Result:** setup finished without errors. Not yet tried by the user after logging in.
+- **Undo:** move `.local/wine-install-old` back to `.local/wine-install`, `git checkout -B master fork/master~N` to the earlier
+  commit (b5e4c9e), log out and in.
+
 ### 2026-12-02: printers: CUPS, a new Wine and XP's printer DLLs (repo b5e4c9e, plans/printers.md task 8)
 
 **What:** logged out, no wineserver. Registry files saved in `~/printers-backup-20261202` (`system.reg`, `user.reg`,
