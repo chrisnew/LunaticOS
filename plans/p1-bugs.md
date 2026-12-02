@@ -1,6 +1,7 @@
 # Plan: the P1 bugs of 2026-12-02
 
-Status (2026-12-02): bugs 1 to 5 fixed (bench); next bugs 6 and 7.
+Status (2026-12-02): every P1 bug is "fixed, untested" (1 to 5 and 7, bench) or blocked (6, waits for Q1). Next: the
+user's answers to the open questions, then the EeePC checks.
 
 The list and the order are BUGS.md, "Priorities (2026-12-02)". Rules (from the user's request): find the cause and reproduce
 on the bench before fixing; one commit per fix on `master`, pushed to `origin`; a fix reaches every install through
@@ -14,9 +15,9 @@ A bug that needs a decision or the EeePC: write the findings and options here, g
 | 2 | Ctrl+Alt+Del does not open Task Manager | fixed, untested (2026-12-02) | bench | 12ced12 | EeePC: needs `bridge-wm/build.sh` and a relogin |
 | 3 | The desktop has an empty "/" folder | fixed, untested (2026-12-02) | bench | e038c64 | EeePC: the next login applies it. 7-Zip's `\\.\` is 7-Zip's own |
 | 4 | The classic window decoration flashes when switching windows | fixed, untested (2026-12-02) | bench (probe) | 9ae96ce | EeePC: Wine build and relogin; user to watch switching |
-| 5 | Win+D makes the wallpaper flicker | fixed, untested (2026-12-02) | bench (pixels) | `git log` "Wine 0152" | EeePC: Wine build, relogin; user to watch Win+D, also the icons |
-| 6 | Properties of My Computer; menu entries and tasks that lead nowhere | open | - | - | Ask before building any fix or message box |
-| 7 | Windows XP logo screen saver shows only black | open | - | - | |
+| 5 | Win+D makes the wallpaper flicker | fixed, untested (2026-12-02) | bench (pixels) | 6a0edb2 | EeePC: Wine build, relogin; user to watch Win+D, also the icons |
+| 6 | Properties of My Computer; menu entries and tasks that lead nowhere | blocked: user decides per entry (causes found 2026-12-02) | bench | - | Question Q1 below |
+| 7 | Windows XP logo screen saver shows only black | fixed, untested (2026-12-02) | bench | 985e286, 71a0537 | EeePC: Wine build, bridge build, relogin |
 
 ## Findings
 
@@ -75,4 +76,82 @@ A bug that needs a decision or the EeePC: write the findings and options here, g
 - **Left:** the desktop icons vanish for 10 to 30 ms on each toggle (wallpaper in their place), while XP moves the icon
   list between Progman and the WorkerW. Not fixed; the Atom will show it longer. To judge on the EeePC.
 
+### 6. Entries that lead nowhere (causes traced on the bench; nothing built)
+
+| Entry | What happens | Cause |
+|---|---|---|
+| Properties of My Computer | `rundll32 shell32,Control_RunDLL SYSDM.CPL` | `sysdm.cpl` not in the prefix (on the CD) |
+| Properties of My Network Places | `Control_RunDLL NCPA.CPL` | `ncpa.cpl` not in the prefix; Network Connections also needs `netshell.dll` registered and XP's network services |
+| Network Tasks: View network connections | nothing started | the Network Connections folder class {7007ACC7-…} has no server |
+| Network Tasks: Add a network place | `rundll32 netplwiz.dll,AddNetPlaceRunDll`, no window | the wizard needs mshtml, which is disabled outside iexplore.exe |
+| Network Tasks: Set up a home or small office network | `rundll32 hnetwiz.dll,…` | `hnetwiz.dll` not in the prefix |
+| Network Tasks: Set up a wireless network | `rundll32 wzcdlg.dll,…` | `wzcdlg.dll` not in the prefix (and not found on the CD) |
+| Network Tasks: View workgroup computers | **works** | - |
+| Screen Saver tab: Power | `Control_RunDLL powercfg.cpl,,` | not in the system directory (the prefix has a copy in `C:\xp\tray` for icons) |
+| Publish this file/folder to the Web | class {CC6EEFFB-…} not registered | XP's publishing wizard (netplwiz); its online services are gone |
+| E-mail this file | class {9E56BE60-…} not registered | XP's Mail Recipient target (`sendmail.dll`); Wine's `MAPISendMail` also needs a MAPI mail program |
+| Order prints online | class {ADD36AA8-…} not registered | online print ordering wizard; the services are gone |
+| Print pictures | class {60FD46DE-…} not registered | XP's photo printing wizard (`photowiz.dll`, on the CD) not installed |
+
+Trials in the bench prefix (removed again): XP's `sysdm.cpl` copied to `syswow64` **opens System Properties** (General shows
+the CPU, memory and "Windows XP Professional"; "Registered to" is blank; Hardware and Advanced not tried). `powercfg.cpl`
+copied there shows nothing. `photowiz.dll` not tried.
+
+### 7. XP logo screen saver
+
+Two causes, both reproduced on the bench with `logon.scr /s`:
+
+- The logo window (`LOGON`, topmost) is above the black topmost window in Win32, but under it in X: `restack()` raised all
+  topmost windows in the order first managed, undoing the request. `keep_lock()` also raised only the covering window above
+  the lock screen. Both WMs now keep the current order (985e286).
+- The logo then was "Microsoft Codename Whistler Data Center": `IsOS` answered TRUE for Datacenter and other editions on any
+  NT (the saver calls `IsOS(OS_DATACENTER)` and loads its bitmap 203). Wine 0204 (71a0537).
+- Checked: `/s` directly; started by the session after 60 s idle with "password protect" (logo moves, lock screen waits
+  below, takes over on a key); `wm_parity.py` identical with a new two-window saver step; `wm_integration.py` passes with
+  both WMs; Alt+Tab and "Turn off computer" unaffected. The bench's saver settings were reset.
+
+### Found on the way (not in the P1 list, not from today's changes)
+
+- After a desktop context menu is dismissed with Escape, or after choosing "Properties" in one, desktop clicks are ignored
+  (selection stays, no new context menu) on the bench. Same with yesterday's `user32`, `win32u` and `winex11`
+  (`.local/wine-install-hung`). XTest only; not checked on the EeePC. Entry added to BUGS.md.
+
 ## Open questions
+
+### Q1 (bug 6): what to build for each entry
+
+Proposals ("message" = XP-style message box "Not implemented yet."):
+
+| Entry | Proposed | Other choices |
+|---|---|---|
+| Properties of My Computer | **real fix**: `sysdm.cpl` into extraction and `prefix/extras.py` (tried: works) | message |
+| Properties of My Network Places, View network connections | **Linux tool**: open NetworkManager's connection editor (adds a package to setup.sh) | message; XP's own Network Connections would be a large job |
+| Add a network place, Set up a home network, Set up a wireless network | message | wireless could open the same Linux tool |
+| Power | message | a Linux power settings program (which one to be chosen; adds a package) |
+| Publish to the Web, Order prints online | **hide the task**, with XP's own policies (`NoPublishingWizard`, `NoOnlinePrintsWizard`; not tried here) | message |
+| E-mail this file | message | needs a mail program; a bridge to `xdg-email` is a job of its own |
+| Print pictures | **try a real fix** (`photowiz.dll` and its registration), message if it does not work | message |
+
+### Q2: priority of the ignored desktop clicks
+
+Found while testing bug 6 (BUGS.md, "Desktop clicks are ignored after its context menu"). It may be a bench-only effect of
+XTest. Options: check on the EeePC first (right-click the desktop, Escape, then click an icon); if it happens there, it
+looks like a P1.
+
+### Q3: Ctrl+Shift+Esc
+
+XP's other way to Task Manager does nothing either. Adding it is a few lines in both WMs. Add it or not?
+
+### Q4: deploy to the EeePC
+
+Nothing was done on the EeePC. Deploying means: `git pull` there, a Wine build (`wine/container-build.sh --deploy`, user
+logged off), `bridge-wm/build.sh`, log on (the registry change applies then), and a `tools/eeepc/LOG.md` entry.
+
+## To check on the EeePC
+
+1. Login: no `C:\Program Files` window; Winamp's agent (`winampa.exe`) runs.
+2. Ctrl+Alt+Del opens Task Manager (from the desktop, a Windows program and a Linux program); typing works afterwards.
+3. No `/` folder in the Folders tree.
+4. Switching windows (taskbar, Alt+Tab, clicks): no classic frame.
+5. Win+D: no flicker; judge the icons' short blink.
+6. Screen saver "Windows XP": the moving Professional logo, also with "On resume, password protect".
