@@ -39,6 +39,7 @@
 #define XK_Break 0xff6b
 #define XK_space 0x20
 #define XK_Escape 0xff1b
+#define XK_Delete 0xffff
 #define XK_Return 0xff0d
 #define XK_Left 0xff51
 #define XK_Up 0xff52
@@ -190,7 +191,7 @@ static struct
 static xcb_keycode_t min_keycode, max_keycode;
 static int keysyms_per_keycode;
 static xcb_keysym_t *keymap;
-static xcb_keycode_t tab_code, escape_code, f4_code, l_code;
+static xcb_keycode_t tab_code, escape_code, f4_code, l_code, delete_code;
 static xcb_keycode_t alt_codes[32], super_codes[2];
 static int alt_count, super_count;
 static struct { xcb_keycode_t code; const char *script; } volume_codes[ARRAY_SIZE(volume_keys)];
@@ -3290,6 +3291,9 @@ static void handle_event(xcb_generic_event_t *ev)
             xcb_allow_events(conn, XCB_ALLOW_REPLAY_KEYBOARD, e->time);
         }
         else if (switching) switch_event(type, e->detail, e->state);
+        else if (type == XCB_KEY_PRESS && e->detail == delete_code && delete_code &&
+                 (e->state & (XCB_MOD_MASK_CONTROL | XCB_MOD_MASK_1)) == (XCB_MOD_MASK_CONTROL | XCB_MOD_MASK_1))
+            write_shell_keys("ctrl-alt-del", NULL, 0);
         else if (type == XCB_KEY_PRESS && e->detail == f4_code)
         {
             struct client *shell = find_client(focused_client()), *c = find_client(active);
@@ -3559,6 +3563,7 @@ static void setup_wm(void)
     escape_code = keysym_to_keycode(XK_Escape);
     f4_code = keysym_to_keycode(XK_F4);
     l_code = keysym_to_keycode(XK_l);
+    delete_code = keysym_to_keycode(XK_Delete);
     {
         xcb_get_modifier_mapping_reply_t *r = REPLY(get_modifier_mapping, xcb_get_modifier_mapping(conn));
         if (r)
@@ -3583,6 +3588,8 @@ static void setup_wm(void)
                             XCB_MOD_MASK_1 | locks[i]);
         grab_key(f4_code, XCB_MOD_MASK_1 | locks[i], XCB_GRAB_MODE_ASYNC);
         if (l_code) grab_key(l_code, XCB_MOD_MASK_4 | locks[i], XCB_GRAB_MODE_SYNC);
+        /* Ctrl+Alt+Del is Windows' own (XP with the classic logon: Task Manager) */
+        if (delete_code) grab_key(delete_code, XCB_MOD_MASK_CONTROL | XCB_MOD_MASK_1 | locks[i], XCB_GRAB_MODE_ASYNC);
     }
     /* The Windows key with XP's hotkeys (Win+R, Win+E, ...) and Ctrl+Esc
      * belong to the shell even while a native client has the keyboard; see shell_key. */

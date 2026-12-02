@@ -341,6 +341,7 @@ try:
         settle()
         keys('Super_L', 'l')
         keys('Super_L', 'Shift_L', 'l')
+        keys('Control_L', 'Alt_L', 'Delete')
 
     command(f'close {a.id:x}\n')
     command(f'minimize {b.id:x}\n')

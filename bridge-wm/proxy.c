@@ -315,7 +315,8 @@ static void notify(UINT event, HWND window)
  * under a native client: "NUMBER windows VK..." with the keys pressed while
  * the Windows key was down, or "NUMBER ctrl-escape". Enter them into Wine as
  * the keyboard would; Wine's foreground then handles XP's hotkeys and the
- * Start menu keys as for its own windows. */
+ * Start menu keys as for its own windows. "NUMBER ctrl-alt-del" comes whatever
+ * has the keyboard, as nothing in Wine does what Windows does for those keys. */
 static void key_input(INPUT *input, WORD vk, BOOL up)
 {
     memset(input, 0, sizeof(*input));
@@ -324,6 +325,56 @@ static void key_input(INPUT *input, WORD vk, BOOL up)
     input->ki.wScan = (WORD)MapVirtualKeyW(vk, MAPVK_VK_TO_VSC);
     input->ki.dwFlags = up ? KEYEVENTF_KEYUP : 0;
     if (vk == VK_LWIN) input->ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
+}
+
+/* The running Task Manager's window, if any: its main dialog. */
+static BOOL CALLBACK find_task_manager(HWND window, LPARAM found)
+{
+    WCHAR name[MAX_PATH], class[8];
+    DWORD pid, size = MAX_PATH;
+    const WCHAR *base;
+    HANDLE process;
+    BOOL ours = FALSE;
+    if (GetWindow(window, GW_OWNER) || !GetClassNameW(window, class, ARRAYSIZE(class)) || wcscmp(class, L"#32770"))
+        return TRUE;
+    GetWindowThreadProcessId(window, &pid);
+    if (!(process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid))) return TRUE;
+    if (QueryFullProcessImageNameW(process, 0, name, &size))
+    {
+        base = wcsrchr(name, '\\');
+        ours = base && !_wcsicmp(base + 1, L"taskmgr.exe");
+    }
+    CloseHandle(process);
+    if (ours) *(HWND *)found = window;
+    return !ours;
+}
+
+/* Ctrl+Alt+Del, as XP with the classic logon: Task Manager, the running one
+ * brought forward if there is one. */
+static void task_manager(void)
+{
+    WCHAR path[MAX_PATH + 16];
+    STARTUPINFOW startup;
+    PROCESS_INFORMATION process;
+    HWND window = NULL;
+    UINT length;
+
+    EnumWindows(find_task_manager, (LPARAM)&window);
+    if (window)
+    {
+        if (!IsWindowVisible(window)) ShowWindowAsync(window, SW_SHOW); /* "Hide When Minimized" */
+        SwitchToThisWindow(window, TRUE);
+        return;
+    }
+    length = GetSystemDirectoryW(path, MAX_PATH);
+    if (!length || length >= MAX_PATH) return;
+    wcscat(path, L"\\taskmgr.exe");
+    memset(&startup, 0, sizeof(startup));
+    startup.cb = sizeof(startup);
+    if (!CreateProcessW(path, NULL, NULL, NULL, FALSE, 0, NULL, NULL, &startup, &process)) return;
+    AllowSetForegroundWindow(process.dwProcessId);
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
 }
 
 static void shell_key_events(BOOL start)
@@ -352,6 +403,7 @@ static void shell_key_events(BOOL start)
         HWND desktop = FindWindowW(L"Progman", NULL);
         if (desktop) PostMessageW(desktop, WM_CLOSE, 0, 0);
     }
+    else if (!strcmp(kind, "ctrl-alt-del")) task_manager();
     else if (!strcmp(kind, "ctrl-escape"))
     {
         key_input(&inputs[count++], VK_CONTROL, FALSE);

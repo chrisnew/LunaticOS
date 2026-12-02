@@ -146,6 +146,12 @@ class Manager:
                                       X.GrabModeAsync, X.GrabModeAsync, X.NONE, X.NONE)
             self.root.grab_key(self.d.keysym_to_keycode(XK.string_to_keysym('F4')), X.Mod1Mask | modifiers,
                                True, X.GrabModeAsync, X.GrabModeAsync)
+        # Ctrl+Alt+Del is Windows' own (XP with the classic logon: Task Manager)
+        self.delete_code = self.d.keysym_to_keycode(XK.XK_Delete)
+        if self.delete_code:
+            for modifiers in (0, X.LockMask, X.Mod2Mask, X.LockMask | X.Mod2Mask):
+                self.root.grab_key(self.delete_code, X.ControlMask | X.Mod1Mask | modifiers, True,
+                                   X.GrabModeAsync, X.GrabModeAsync)
         self.lock_code = self.d.keysym_to_keycode(XK.XK_l)
         if self.lock_code:
             for modifiers in (0, X.LockMask, X.Mod2Mask, X.LockMask | X.Mod2Mask):
@@ -1469,6 +1475,9 @@ class Manager:
             self.d.allow_events(X.ReplayKeyboard, e.time)
         elif self.switch is not None and e.type in (X.KeyPress, X.KeyRelease):
             self.switch_event(e)
+        elif e.type == X.KeyPress and self.delete_code and e.detail == self.delete_code and \
+                e.state & (X.ControlMask | X.Mod1Mask) == X.ControlMask | X.Mod1Mask:
+            self.write_shell_keys('ctrl-alt-del', [])
         elif e.type == X.KeyPress and e.detail == self.d.keysym_to_keycode(XK.string_to_keysym('F4')):
             shell = self.clients.get(self.focused_client())
             c = self.clients.get(self.active)

@@ -66,7 +66,7 @@ checks that they still give the same state (see [development.md](development.md)
 - Activates windows on click. Clicking the desktop or the taskbar gives it the keyboard.
   Windows owned by a raised window (`WM_TRANSIENT_FOR`; modal dialogs and the like) are kept above it, as in Windows.
 - Keeps each Linux window's frame (the proxy's window) just below that window and moves them together ("XP frames for Linux windows" below).
-- Takes Alt+Tab, the Windows key and Ctrl+Esc and passes them to the XP shell ("Keyboard" below).
+- Takes Alt+Tab, the Windows key, Ctrl+Esc and Ctrl+Alt+Del and passes them to the XP shell ("Keyboard" below).
 - Asks for the lock screen on Win+L, keeps its window (`_WIN4WINE_LOCK`) above everything but a screen saver, and gives the keyboard
   back to the window that had it when the screen is unlocked ("Screen savers and the lock screen" below).
 - Publishes an XSETTINGS with `Gtk/DecorationLayout` set to `:`, which hides the close button and the like in GTK header bars (only when
@@ -115,7 +115,7 @@ same directory and then renamed, so readers never see a half-written file. Each 
 | `frames.tsv` | proxy → WM | `HWND XID left right top bottom maximized minimized border-x border-y` (the size of the frame's margins) |
 | `PID-NUMBER.cmd` | proxy → WM | `activate`, `minimize`, `close`, `maximize`, `restore` and an XID, or `geometry XID x y width height`, or `switch XID`. The WM reads each process's files in number order |
 | `switch.tsv` | WM → proxy | Alt+Tab state: `number tab-count state` (state: o = showing, c = confirmed, x = cancelled) |
-| `shellkeys.tsv` | WM → proxy | The Windows key and Ctrl+Esc pressed over a Linux window: `number windows VK...` or `number ctrl-escape` |
+| `shellkeys.tsv` | WM → proxy | The Windows key and Ctrl+Esc pressed over a Linux window: `number windows VK...` or `number ctrl-escape`. Also `number alt-f4` (on the desktop) and `number ctrl-alt-del` |
 | `icon-XID.argb` | WM → proxy | A Linux window's icon ("Icons" below) |
 | `tray.tsv`, `tray-ID.argb`, `menu-ID.tsv` | tray.py → proxy | Tray icons ("Tray icons" below) |
 | `*.tray` | proxy → tray.py | Clicks on tray icons and menu choices |
@@ -203,6 +203,9 @@ system" message answers instead, as the supervisor would start Wine anew without
   As on XP, windows related by ownership share one entry, the first of them that shows: an application with a modal dialog is
   listed and choosing it activates the dialog, and a dialog whose owners are hidden (a file's properties, Run) is listed although it
   has no taskbar button. Tool windows and dialogs beside their visible owner have no entry of their own.
+- **Ctrl+Alt+Del** is always the WM's, whichever window has the keyboard: on Windows it is the system's, and nothing in Wine
+  acts on it. As XP with the classic logon, the proxy opens Task Manager (Wine's `taskmgr.exe`), or brings the running one
+  forward.
 - **The Windows key and Ctrl+Esc**: when a Wine window has focus they go straight to Wine (patch 0029 opens the Start menu, and Wine
   handles hotkeys such as Win+R). When a Linux window has focus, the WM takes the keys until the Windows key is released, writes them
   into `shellkeys.tsv`, and the proxy feeds them to Wine with `SendInput`.

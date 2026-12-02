@@ -1,6 +1,6 @@
 # Plan: the P1 bugs of 2026-12-02
 
-Status (2026-12-02): bug 1 fixed (Wine 0202, bench); next bug 2.
+Status (2026-12-02): bugs 1 and 2 fixed (bench); next bug 3.
 
 The list and the order are BUGS.md, "Priorities (2026-12-02)". Rules (from the user's request): find the cause and reproduce
 on the bench before fixing; one commit per fix on `master`, pushed to `origin`; a fix reaches every install through
@@ -10,8 +10,8 @@ A bug that needs a decision or the EeePC: write the findings and options here, g
 
 | # | Bug | Status | Where checked | Commit | Notes |
 |---|---|---|---|---|---|
-| 1 | A Program Files folder window opens at every login | fixed, untested (2026-12-02) | bench | see `git log` "Wine 0202" | EeePC: needs a Wine build and a relogin |
-| 2 | Ctrl+Alt+Del does not open Task Manager | open | - | - | |
+| 1 | A Program Files folder window opens at every login | fixed, untested (2026-12-02) | bench | 2036905 | EeePC: needs a Wine build and a relogin |
+| 2 | Ctrl+Alt+Del does not open Task Manager | fixed, untested (2026-12-02) | bench | `git log` "wm: Ctrl+Alt+Del" | EeePC: needs `bridge-wm/build.sh` and a relogin |
 | 3 | The desktop has an empty "/" folder | open | - | - | |
 | 4 | The classic window decoration flashes when switching windows | open | - | - | |
 | 5 | Win+D makes the wallpaper flicker | open | - | - | |
@@ -33,5 +33,14 @@ A bug that needs a decision or the EeePC: write the findings and options here, g
   space-delimited match is a folder and a later one a file. Runs before the shell reads them.
 - Done and checked on the bench: both an HKLM (32-bit view) and an HKCU test entry (with arguments) are quoted and start;
   no folder window. Test values removed again.
+
+### 2. Ctrl+Alt+Del
+
+- Cause: nothing handled it. The WM did not grab it, and Wine has no handler (on Windows it is winlogon's). Ctrl+Shift+Esc
+  does nothing either (tried on the bench; not part of the bug, offered to the user at the end).
+- Fix: both WMs grab it and write `ctrl-alt-del` to `shellkeys.tsv`; the proxy starts `system32\taskmgr.exe` (Wine's) or
+  brings the running one forward (Wine's taskmgr is not single-instance; its menu and Run can still start a second).
+- Checked on the bench: desktop, Notepad, xterm focused; minimized Task Manager; typing in Notepad afterwards; wm.py and wm.c
+  identical in `tests/wm_parity.py`.
 
 ## Open questions
