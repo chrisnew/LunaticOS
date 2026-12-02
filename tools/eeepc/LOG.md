@@ -95,6 +95,19 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-02: XP's Jet 4.0 and ADO added to the prefix
+
+- **What:** with the user logged off: `cp -a ~/win4wine/.local/prefix/{*.reg,.xp-extras} ~/prefix-reg-before-jet/`, then
+  `cd ~/win4wine && scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso`
+  (log in `~/setup-jet.log`; about 10 minutes, no Wine rebuild). It extracted 52 files (assets/data) and applied the prefix
+  additions, version 27.
+- **Why:** DATA BECKER "Auftrag & Rechnung 2006" hung, spinning on a recordset it never got: no Jet 4.0 provider
+  ([plans/jet.md](../../plans/jet.md)).
+- **Result:** every library registered; `tests/jet.c` passes all its steps there (creates an `.mdb`, writes and reads rows).
+- **Undo:** delete the files the additions put into the prefix (`C:\xp\data` lists them) and restore the saved `*.reg`
+  files with no session running; whatever was changed in the registry since is lost with them.
+- **Setup:** repo 353d159: `extract.py` (group `data`) and `extras.py` (27), both run by `setup.sh`.
+
 ### 2026-12-02: Wine 0200 and 0201, and winsrv.dll, for the hung-program handling
 
 - **What:** the user logged out. On the development machine `wine/container-build.sh --deploy 192.168.1.9` (Wine up to 0201 is

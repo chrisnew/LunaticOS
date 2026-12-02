@@ -1,7 +1,8 @@
 # XP's database components: Jet 4.0 and ADO
 
-Status: **bench done** (2026-12-02): a fresh prefix and a second apply both register everything, and the probe passes in the
-session. Next: deploy to the EeePC (the user has to log off for it) and check `dbaur.exe`.
+Status: **installed on the EeePC** (2026-12-02, `setup.sh --media`, repo 353d159): all libraries registered, `tests/jet.c`
+passes there. **Waiting for the user to log on and start "Auftrag & Rechnung 2006"**; then check it no longer spins, and take
+the showcase picture.
 
 ## Why
 
@@ -26,7 +27,7 @@ time expect them. So the prefix gets XP's own, from the user's CD, unmodified.
 | 1 | Extraction group `data` | done 2026-12-02: 52 files, none missing from the English XP SP3 CD |
 | 2 | Prefix step in `extras.py` (VERSION 27) | done 2026-12-02 |
 | 3 | Probe `tests/jet.c` and bench check | done 2026-12-02 (bench) |
-| 4 | EeePC: `setup.sh`, check `dbaur.exe`, LOG.md | |
+| 4 | EeePC: `setup.sh`, check `dbaur.exe`, LOG.md | in progress: installed 2026-12-02 (EeePC), the program not yet tried |
 | 5 | Showcase picture (from the EeePC) | docs done |
 
 ## As built
@@ -35,4 +36,6 @@ time expect them. So the prefix gets XP's own, from the user's CD, unmodified.
   (regsvr32 code 5), and the registry would have kept the Linux checkout's path.
 - `dao360.dll` looks for `dao2535.tlb`, which XP's CD does not have; it registers all the same.
 - 12 MB in assets and again in the prefix.
+- On the EeePC the program's own `data.mdb` answers the probe's `--read` with "Not a valid password": Jet reads it, the
+  password is the program's.
 - Not tried: a 64-bit program (keeps Wine's ADO), German XP media, `.xls`/text files through Jet's other engines.
