@@ -203,3 +203,4 @@
 0203-user32-external-whole-frames.patch
 0204-shcore-isos-editions.patch
 0205-win32u-external-desktop-no-fullscreen-clip.patch
+0206-ntdll-gsbase-restored.patch

@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 205 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 206 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -16,7 +16,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, and the `EndTask` of 0200), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, and the `EndTask` of 0200), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -349,6 +349,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0203 | user32, win32u: switching windows no longer shows the classic frame for a moment. win32u paints the classic frame and user32 the themed one over it (0069); another thread of the process that waited flushed the surface in between. With the opt-in, `DefWindowProc` holds the surface across both for `WM_NCPAINT`, `WM_NCACTIVATE`, `WM_SETTEXT` and `WM_SETICON` (at most 300 ms; `tests/nc-activate-flash.c`) | yes | no |
 | 0204 | shcore: `IsOS` tells the edition from the product type and suite mask. Before, any NT system was Datacenter Server, Server, Professional and more at once, and XP's logo screen saver showed its leftover "Whistler Data Center" picture (`tests/os-edition.c`). It belongs with 0001–0011 and has not been renumbered yet | no | good |
 | 0205 | win32u: XP's desktop is no full-screen program, so it does not clip the cursor: desktop clicks are no longer lost after its context menu or after Properties. Before, winex11 mapped its invisible clipping window over the desktop at login and grabbed the pointer; a menu took over the grab and released it, and the window stayed mapped with nobody receiving its clicks. No window of the shell window's thread is clipped, so XP's raised desktop (Win+D) is covered too (`tools/eeepc/xwindows.py`) | yes | no |
+| 0206 | ntdll: a program that loads `%gs`, as 16-bit programs and some copy protections do, no longer crashes on a CPU without FSGSBASE (Atom N550). Wine repairs the base at the fault, but gave up when the kernel, having switched threads in between, already reported it as right; a `%gs` instruction that faulted below the size of the TEB is now retried. SimCity 2000's setup stopped at 78% (`tests/gs-base.c`) | no | good |
 
 ## Order
 
@@ -388,7 +389,7 @@ Not sent anywhere ([CLAUDE.md](../CLAUDE.md): nothing goes upstream). This is th
 row above, not from its diff: before sending one, read the diff and its evidence again.
 
 - **Good candidates:** a fix to a documented Win32 behaviour, with no LunaticOS mechanism in it (no provider DLL, registry
-  value, UDisks or XP shell name): 0011, 0018, 0155, 0167, 0178, 0008, 0009, 0010, 0161, 0165, 0166, 0191, 0192, 0201, 0204.
+  value, UDisks or XP shell name): 0011, 0018, 0155, 0167, 0178, 0008, 0009, 0010, 0161, 0165, 0166, 0191, 0192, 0201, 0204, 0206.
 - **Maybe, after a check:** a general fix that depends on something of ours or on an undocumented detail: 0002, 0004, 0006 (small
   uxtheme fixes, if they hold for the Windows theme too), 0017 (PlaySound's environment variables: not documented), 0156 (a cache,
   so its invalidation must be exact), 0160 (Windows 10 API, to be checked against upstream's own), 0162 (UDisks2's signals, Linux only),
