@@ -2,8 +2,8 @@
 
 Status (2026-12-02, afternoon): **deployed to the EeePC** (repo 864b829, no session was running; `tools/eeepc/LOG.md`).
 Next: the user logs on and does the checks in "To check on the EeePC"; then mark the bugs fixed. Open after that: build the
-approved proposals of bug 6. The ignored desktop clicks (bug 8) are fixed on the bench (Wine 0205) and **not on the EeePC yet**:
-it needs a Wine build there and a relogin.
+approved proposals of bug 6. The ignored desktop clicks (bug 8) are fixed on the bench (Wine 0205), **deployed to the EeePC** too
+(repo 4d1be54, no session was running); not yet checked in a session.
 
 The list and the order are BUGS.md, "Priorities (2026-12-02)". Rules (from the user's request): find the cause and reproduce
 on the bench before fixing; one commit per fix on `master`, pushed to `origin`; a fix reaches every install through
@@ -20,7 +20,7 @@ A bug that needs a decision or the EeePC: write the findings and options here, g
 | 5 | Win+D makes the wallpaper flicker | fixed, untested (2026-12-02) | bench (pixels) | 6a0edb2 | EeePC: Wine build, relogin; user to watch Win+D, also the icons |
 | 6 | Properties of My Computer; menu entries and tasks that lead nowhere | approved, not built (Q1, 2026-12-02) | bench | - | Build the proposals of Q1 in a later session |
 | 7 | Windows XP logo screen saver shows only black | fixed, untested (2026-12-02) | bench | 985e286, 71a0537 | EeePC: Wine build, bridge build, relogin |
-| 8 | Desktop clicks are ignored after its context menu | fixed, untested (2026-12-02) | bench | Wine 0205 | EeePC: Wine build and relogin |
+| 8 | Desktop clicks are ignored after its context menu | fixed, untested (2026-12-02) | bench | Wine 0205 | deployed 2026-12-02; check 8 below |
 
 ## Findings
 
@@ -173,5 +173,5 @@ logged off), `bridge-wm/build.sh`, log on (the registry change applies then), an
 5. Win+D: no flicker; judge the icons' short blink.
 6. Screen saver "Windows XP": the moving Professional logo, also with "On resume, password protect".
 7. Ctrl+Shift+Esc opens Task Manager.
-8. (After a Wine build with 0205) Right-click an icon, Escape, click the empty desktop: the icon is deselected, and the menu
+8. Right-click an icon, Escape, click the empty desktop: the icon is deselected, and the menu
    opens again; the same after Properties and after Win+D.
