@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 199 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 200 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -16,7 +16,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, and the `EndTask` of 0200), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -343,6 +343,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0197 | winspool: XP pauses printers and cancels jobs in CUPS. `SetPrinterW` at level 0 (pause, resume, purge: Pause Printing, Resume Printing, Cancel All Documents) and `SetJobW` for a CUPS job (pause, resume, cancel) go to CUPS through a new Unix call, `cups_request`: a fixed list of operations, a connection of its own with a 2 s limit, closed afterwards, never a password prompt, a job number of at least 1. CUPS's errors become Windows errors; nothing changes in XP before CUPS says yes, and the change worker then looks at once. Any other command or level gives `ERROR_NOT_SUPPORTED` | no | not judged |
 | 0198 | winspool: XP's default printer is CUPS's. `SetDefaultPrinterW` for a CUPS printer first sends CUPS-Set-Default (with the opt-in, through 0197's `cups_request`) and fails with CUPS's error if it says no; it sends also when XP already has that default. The registry part is `set_default_printer`, which the import and `DeletePrinter` call, so an import no longer takes a choice in XP back. XP's own menu entry (`printui.dll`) writes the registry itself, so the change worker also notices a default that differs from the one it wrote and from CUPS's, and sends it | yes | not judged |
 | 0199 | winspool: deleting a printer in XP deletes it in CUPS. `OpenPrinterW` turns `\\COMPUTER\PRINTER` into `PRINTER` for this computer (without regard to case), so `DeletePrinter` finds the key (it deleted one that did not exist and said TRUE). With the opt-in, `DeletePrinter` first sends CUPS-Delete-Printer (a queue already gone counts as deleted) and fails if CUPS says no; the registry part, `delete_printer_entry`, is also what the import calls, so it never sends a request of its own | partly (the CUPS request) | not judged |
+| 0200 | user32: a hung program no longer stops XP's taskbar. With the opt-in, `SwitchToThisWindow` (a click on a taskbar button) asks another thread's window to restore or raise itself without waiting for it (before, `NtUserSetWindowPos` waited for good, and the Start menu stopped with it); a thread that does not answer `WM_NULL` within 200 ms is reported to the proxy's window `Win4WineHungWindows`, which has the WM raise the window. Called as Alt+Tab, it makes the window the foreground window whatever Win32's foreground rule says, which the proxy now uses instead of sharing the foreground thread's input. `EndTask` is implemented (a stub: "Close" on a hung window's taskbar button ended XP's Explorer): `WM_CLOSE`, and with `force` the process ends after 5 s; with the opt-in the proxy's window gets it and shows "End Program". Wine's Task Manager ends tasks with `EndTask`, leaves out ghost windows and no longer waits for hung windows' icons. | partly (`SwitchToThisWindow`, and `EndTask`'s way to the proxy) | no |
 
 ## Order
 
