@@ -104,7 +104,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   `tests/gs-base.c` run from `/tmp`.
 - **Why:** the setup stopped at 78% and `winevdm.exe` crashed: on this CPU (no FSGSBASE) Wine did not get its GS base back.
 - **Result:** `gs-base-test.exe` and `gs-base-test64.exe`: FAIL in 3 of 3 runs before, PASS in 3 of 3 after. The setup reaches its
-  32-bit installer (`_ins0432._mp`). The wizard beyond that was not clicked through here: the screen had locked.
+  32-bit installer (`_ins0432._mp`). The user then confirmed that the installer works.
 - **Undo:** `mv` the two saved files back.
 - **Setup:** d5ddc77; `scripts/setup.sh` builds Wine again when the patches change.
 
