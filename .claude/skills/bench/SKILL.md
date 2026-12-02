@@ -90,6 +90,14 @@ WINEPREFIX=$P WIN4WINE_EXTERNAL_SHELL=1 xvfb-run -a $W 'Z:\tmp\probes\startmenu.
 EOF
 ```
 
+`tests/hung-window.c` is a program that hangs (`start`, `click`, `key`, `move`, `menu`, `close`, `busy`, `dialog`; see its
+head) for a number of seconds or for good. Start it in the session (`nohup python3 session/wine.py 'Z:\tmp\probes\hung-window-test.exe'
+start 20 Title > /tmp/hung.log 2>&1 &`), then click it: its ghost shows 5 s after it hung, and `/tmp/hung.log` says when it
+answers again. `hung.tsv` and `ghosts.tsv` in the IPC directory and `proxy.log` say what the WM and the proxy saw. To see
+where a process waits, `$W winedbg --command $'attach 0xPID\nbt all\ndetach\nquit'` (PIDs from `winedbg --command 'info proc'`).
+**A 32-bit process crashes after the detach** (a page fault at `FFBF0EBC` in winedbg's thread, seen 2026-12-02): XP's Explorer
+then ends and the session starts the shell anew, so take the pictures and logs before, and start a new session after.
+
 `tests/msi-descriptor.c` checks how an MSI descriptor, the form of Office's open commands, becomes a command line; `setup EXE`
 registers a made-up product for trying a double-click without Office. To see what XP itself answers where there is no real XP,
 put XP's own DLL (here `I386/MSI.DL_` from the XP media, `cabextract`ed into `.local/`) next to a probe and run it with

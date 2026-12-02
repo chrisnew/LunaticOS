@@ -9,6 +9,21 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Programs that do not answer
+
+A Windows program that hangs no longer takes the desktop with it: the taskbar, the Start menu, Alt+Tab and the other windows go on
+working. As on XP, after a few seconds a **ghost** takes the hung window's place, with "(Not Responding)" in its title and the
+program's last picture, and it can be moved, minimized and closed. The program's taskbar button stays where it was.
+
+<img src="images/showcase/hung-ghost.png" alt="The desktop with Notepad, an xterm and the window Photo Archive (Not Responding), whose taskbar button says the same" width="800" />
+
+Closing it, with Alt+F4, "Close" on its taskbar button or End Task in Task Manager, brings up XP's own **End Program** dialog.
+End Now ends the program; if it answers again first, its window comes back where the ghost was.
+
+<img src="images/showcase/hung-end-program.png" alt="XP's End Program - Photo Archive dialog: This program is not responding, with the buttons End Now and Cancel, in front of the ghost" width="420" />
+
+*Bench, 2026-12-02 (repo 01dabbb and the commit that added this section, Wine up to 0201), with the test program `tests/hung-window.c`.*
+
 ## Printers
 
 Start → **Printers and Faxes** lists the printers of the Linux underneath (CUPS), with the default marked, and a printer added

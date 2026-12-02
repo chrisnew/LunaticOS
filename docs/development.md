@@ -131,6 +131,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 |---|---|
 | `tests/wm_integration.py` | The WM alone (Alt+Tab, focus, minimizing, passing on the Windows key). Runs against either WM |
 | `tests/wm_parity.py --wm CMD` | Drives a WM through frames, commands, icons, maximizing and stacking and prints its state after each step; the output of `wm.py` and `wm.c` must be identical (run each on a fresh Xvfb and `diff`) |
+| `tests/hung-window.c MODE [SECONDS] [TITLE]` | A program that stops answering (at once, at a click, a key, while dragged, with its menu open, when asked to close, with a modal dialog) for SECONDS or for good: the taskbar, Alt+Tab, ghost windows and "End Program" ([architecture.md](architecture.md), "Programs that do not answer"); in the bench (skill `bench`) |
 | `tests/alt-tab.c` | Windows for the proxy's Alt+Tab rules (modal dialog, hidden owner, tool window) in a running session; its header says which are listed |
 | `tests/wine_restore.py` | A Wine window minimized and restored from Win32 is shown again (pass `WINE` and `WINEPREFIX`) |
 | `tests/bridge_integration.py` | The WM, the proxy and the XP shell together |

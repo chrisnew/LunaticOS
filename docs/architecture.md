@@ -122,6 +122,8 @@ same directory and then renamed, so readers never see a half-written file. Each 
 | `lock-request` | WM (Win+L) and Wine's LockWorkStation → supervisor | `lock`; the supervisor removes it and locks the screen |
 | `lock` | supervisor | There while the screen is locked |
 | `proxy.lock` | proxy | While the proxy runs it holds the first byte with LockFile. The WM checks the proxy is alive with F_GETLK |
+| `hung.tsv` | WM → proxy | Wine windows that have not answered a ping for a second: `XID TAB HWND TAB closes TAB active` ("Programs that do not answer" below) |
+| `ghosts.tsv` | proxy → WM | The ghost windows and the windows they stand for: `GHOST-HWND HWND` (hexadecimal), written before a ghost shows |
 
 ## XP frames for Linux windows
 
@@ -151,6 +153,41 @@ same directory and then renamed, so readers never see a half-written file. Each 
   entry, only a close button. The proxy creates them after their owners' frames (`owners.tsv`); one whose owner has no frame gets an
   ordinary frame. They keep the place they mapped at instead of cascading. Ones larger than the work area (GTK's file chooser on a
   small screen) are shrunk to fit it, and ones with no requested position (GTK 4) are centred on their parent.
+
+## Programs that do not answer (`bridge-wm/hung.c`)
+
+A Wine thread draws, moves, raises and activates its windows itself. One that hangs leaves them where they are, and with them
+whatever waited for it: XP's taskbar switched windows with `SwitchToThisWindow`, which waited for the window's thread, and the
+proxy shared the foreground thread's input to pass Win32's foreground rule, so its activations waited too. A thread that hangs
+while it drags a window or has a menu open also keeps X's grab of the mouse, so no click reached anything else. Patch 0200 makes
+`SwitchToThisWindow` ask without waiting, and the proxy no longer shares any thread's input.
+
+The hung window itself gets what XP gives it: a **ghost**, a window of class `Ghost` in its place with its frame, its last
+picture (from the X server, which keeps the windows' contents) and "(Not Responding)" in its title, which can be moved,
+minimized and closed. Closing it asks with XP's **End Program** dialog, XP's own template and texts (`winsrv.dll` from the XP
+files, in `C:\xp\tray`; extraction group `tray`): End Now ends the program's process. When the program answers again, its window
+comes back where the ghost was and the ghost goes. The shell's own windows and the proxy's are never ended: XP's "locked by the
+system" message answers instead, as the supervisor would start Wine anew without the shell and end every program.
+
+- **Noticing:** the WM pings a Wine window (`_NET_WM_PING`, which Wine answers from the thread's message loop) when it activates
+  it (a click, Alt+Tab, the taskbar) and when it asks it to close. A window that has not answered after a second goes into
+  `hung.tsv` until it does; the WM wakes for that second only. The proxy's thread for hung windows then asks
+  `IsHungAppWindow` (no look at its messages for 5 seconds, what Task Manager says too) every half second, for at most 30
+  seconds while it is not hung. Nothing is polled while all programs answer. A window dragged or with a menu open is watched
+  from `EVENT_SYSTEM_MOVESIZESTART` and `EVENT_SYSTEM_MENUSTART` (patch 0201) until its loop ends, once a second.
+- **Replacing:** the proxy writes `ghosts.tsv` before it shows the ghost. The WM maps the ghost just above the window, hides the
+  window, the windows it owns and what its thread shows without the WM (menus: a window that is not viewable loses its grab),
+  and gives the ghost the keyboard if the window had it. Wine gives each thread an X connection, so a thread's windows are
+  those with the same resource base. The taskbar keeps the button where it was (`HSHELL_WINDOWREPLACING`, then
+  `HSHELL_WINDOWREPLACED`), and Alt+Tab lists the ghost instead of the window.
+- **The end:** the window's answer to the ping ends it in the WM, which shows the windows again at the ghost's place (or
+  minimizes the window if the ghost was minimized); the proxy then removes the ghost. A program that ends takes its window along
+  and the ghost goes.
+- **"End Program" without a ghost:** windows without a title bar (a game in full screen) get no ghost, but Alt+F4 on them,
+  "Close" on their taskbar button and Task Manager's End Task (`EndTask`, patch 0200) show the dialog once they hang. A
+  program that answers but has not closed 5 seconds after `EndTask` gets the dialog with XP's "waiting for a response from you".
+- The ghost's icon is the window's X icon, which the WM writes as for Linux windows: other processes cannot get a window's
+  Win32 icon without asking it.
 
 ## Icons
 
