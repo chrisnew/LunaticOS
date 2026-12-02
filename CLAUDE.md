@@ -56,6 +56,20 @@ and a mention in the matching skill, not in the scratchpad.
 `screenshots`). Prefer pictures from the EeePC, and replace bench pictures with EeePC ones once the feature is deployed there.
 A fix that only restores expected behaviour (an icon that opens again) needs no showcase entry or picture.
 
+## Plans
+
+Features are planned and carried out in `plans/*.md`: a status line under the title and, where there are tasks, a task table.
+The plan file is the record of the work. A session can stop at any moment (its cache expires while it waits for an answer, or
+it ends), and the next one, often a smaller model, knows only what the plan says.
+
+- **Before asking the user anything** (a question, a decision, an approval, something to do at the EeePC) **and before ending
+  a turn, update the plan file first**: the status line and the task table, what was done and checked since the last update
+  (commits, findings, measurements, what failed and why), and the open question itself, with the options and what each one
+  means. Never ask while the plan still shows the old state.
+- **When a task or the whole plan is finished**, mark it done in the table with the date and where (bench or EeePC), add its
+  "As built" notes where it differs from the plan, and name the next step. This goes into the commit that finishes the task.
+- An update made while waiting for an answer stays in the working tree and goes into the next commit for that plan.
+
 ## Git
 
 - Work on branch `master`, the main branch (until 2026-11-27 it was `eeepc`), one commit per fix, and push it to `origin`
