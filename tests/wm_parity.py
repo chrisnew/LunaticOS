@@ -363,6 +363,7 @@ try:
         keys('Super_L', 'l')
         keys('Super_L', 'Shift_L', 'l')
         keys('Control_L', 'Alt_L', 'Delete')
+        keys('Control_L', 'Shift_L', 'Escape')
 
     command(f'close {a.id:x}\n')
     command(f'minimize {b.id:x}\n')

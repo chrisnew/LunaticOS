@@ -1,7 +1,7 @@
 # Plan: the P1 bugs of 2026-12-02
 
-Status (2026-12-02): every P1 bug is "fixed, untested" (1 to 5 and 7, bench) or blocked (6, waits for Q1). Next: the
-user's answers to the open questions, then the EeePC checks.
+Status (2026-12-02): Q1 to Q4 answered. Now: Ctrl+Shift+Esc, then the deploy to the EeePC, then the EeePC checks. Bug 6's
+proposals are approved and not built yet.
 
 The list and the order are BUGS.md, "Priorities (2026-12-02)". Rules (from the user's request): find the cause and reproduce
 on the bench before fixing; one commit per fix on `master`, pushed to `origin`; a fix reaches every install through
@@ -16,7 +16,7 @@ A bug that needs a decision or the EeePC: write the findings and options here, g
 | 3 | The desktop has an empty "/" folder | fixed, untested (2026-12-02) | bench | e038c64 | EeePC: the next login applies it. 7-Zip's `\\.\` is 7-Zip's own |
 | 4 | The classic window decoration flashes when switching windows | fixed, untested (2026-12-02) | bench (probe) | 9ae96ce | EeePC: Wine build and relogin; user to watch switching |
 | 5 | Win+D makes the wallpaper flicker | fixed, untested (2026-12-02) | bench (pixels) | 6a0edb2 | EeePC: Wine build, relogin; user to watch Win+D, also the icons |
-| 6 | Properties of My Computer; menu entries and tasks that lead nowhere | blocked: user decides per entry (causes found 2026-12-02) | bench | - | Question Q1 below |
+| 6 | Properties of My Computer; menu entries and tasks that lead nowhere | approved, not built (Q1, 2026-12-02) | bench | - | Build the proposals of Q1 in a later session |
 | 7 | Windows XP logo screen saver shows only black | fixed, untested (2026-12-02) | bench | 985e286, 71a0537 | EeePC: Wine build, bridge build, relogin |
 
 ## Findings
@@ -116,7 +116,11 @@ Two causes, both reproduced on the bench with `logon.scr /s`:
   (selection stays, no new context menu) on the bench. Same with yesterday's `user32`, `win32u` and `winex11`
   (`.local/wine-install-hung`). XTest only; not checked on the EeePC. Entry added to BUGS.md.
 
-## Open questions
+## Questions and answers
+
+Answers (user, 2026-12-02): **Q1** the proposals are accepted as they stand (written into BUGS.md; building them is later
+work). **Q2** the user has seen the ignored clicks too: recorded in BUGS.md as P1. **Q3** yes, add Ctrl+Shift+Esc.
+**Q4** yes, deploy to the EeePC.
 
 ### Q1 (bug 6): what to build for each entry
 

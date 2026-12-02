@@ -166,6 +166,9 @@ class Manager:
             self.root.grab_key(code, X.AnyModifier, True, X.GrabModeAsync, X.GrabModeSync)
         for modifiers in (0, X.LockMask, X.Mod2Mask, X.LockMask | X.Mod2Mask):
             self.root.grab_key(self.escape, X.ControlMask | modifiers, True, X.GrabModeAsync, X.GrabModeSync)
+            # Ctrl+Shift+Esc: Task Manager, as Ctrl+Alt+Del
+            self.root.grab_key(self.escape, X.ControlMask | X.ShiftMask | modifiers, True,
+                               X.GrabModeAsync, X.GrabModeAsync)
         self.volume_codes = {}
         for keysym, script in VOLUME_KEYS.items():
             code = self.d.keysym_to_keycode(keysym)
@@ -1478,6 +1481,9 @@ class Manager:
             # The WM holds the keyboard until the Windows key is released;
             # repeated presses of that key are ignored there.
             self.shell_combo_event(e)
+        elif e.type == X.KeyPress and e.detail == self.escape and self.switch is None and \
+                e.state & (X.ControlMask | X.ShiftMask) == X.ControlMask | X.ShiftMask:
+            self.write_shell_keys('ctrl-alt-del', [])
         elif e.type == X.KeyPress and (e.detail in self.super_codes or
                                        e.detail == self.escape and e.state & X.ControlMask):
             self.shell_key(e)

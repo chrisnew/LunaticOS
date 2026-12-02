@@ -68,7 +68,7 @@ checks that they still give the same state (see [development.md](development.md)
 - Activates windows on click. Clicking the desktop or the taskbar gives it the keyboard.
   Windows owned by a raised window (`WM_TRANSIENT_FOR`; modal dialogs and the like) are kept above it, as in Windows.
 - Keeps each Linux window's frame (the proxy's window) just below that window and moves them together ("XP frames for Linux windows" below).
-- Takes Alt+Tab, the Windows key, Ctrl+Esc and Ctrl+Alt+Del and passes them to the XP shell ("Keyboard" below).
+- Takes Alt+Tab, the Windows key, Ctrl+Esc, Ctrl+Alt+Del and Ctrl+Shift+Esc and passes them to the XP shell ("Keyboard" below).
 - Asks for the lock screen on Win+L, keeps its window (`_WIN4WINE_LOCK`) above everything but a screen saver, and gives the keyboard
   back to the window that had it when the screen is unlocked ("Screen savers and the lock screen" below).
 - Publishes an XSETTINGS with `Gtk/DecorationLayout` set to `:`, which hides the close button and the like in GTK header bars (only when
@@ -205,7 +205,7 @@ system" message answers instead, as the supervisor would start Wine anew without
   As on XP, windows related by ownership share one entry, the first of them that shows: an application with a modal dialog is
   listed and choosing it activates the dialog, and a dialog whose owners are hidden (a file's properties, Run) is listed although it
   has no taskbar button. Tool windows and dialogs beside their visible owner have no entry of their own.
-- **Ctrl+Alt+Del** is always the WM's, whichever window has the keyboard: on Windows it is the system's, and nothing in Wine
+- **Ctrl+Alt+Del** and **Ctrl+Shift+Esc** are always the WM's, whichever window has the keyboard: on Windows it is the system's, and nothing in Wine
   acts on it. As XP with the classic logon, the proxy opens Task Manager (Wine's `taskmgr.exe`), or brings the running one
   forward.
 - **The Windows key and Ctrl+Esc**: when a Wine window has focus they go straight to Wine (patch 0029 opens the Start menu, and Wine

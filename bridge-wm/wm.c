@@ -3307,6 +3307,9 @@ static void handle_event(xcb_generic_event_t *ev)
              * repeated presses of that key are ignored there. */
             shell_combo_event(type, e->detail, e->state);
         }
+        else if (type == XCB_KEY_PRESS && e->detail == escape_code && !switching &&
+                 (e->state & (XCB_MOD_MASK_CONTROL | XCB_MOD_MASK_SHIFT)) == (XCB_MOD_MASK_CONTROL | XCB_MOD_MASK_SHIFT))
+            write_shell_keys("ctrl-alt-del", NULL, 0);
         else if (type == XCB_KEY_PRESS &&
                  (is_super(e->detail) || (e->detail == escape_code && e->state & XCB_MOD_MASK_CONTROL)))
             shell_key(e);
@@ -3628,6 +3631,9 @@ static void setup_wm(void)
     for (int i = 0; i < super_count; i++) grab_key(super_codes[i], XCB_MOD_MASK_ANY, XCB_GRAB_MODE_SYNC);
     for (size_t i = 0; i < ARRAY_SIZE(locks); i++)
         grab_key(escape_code, XCB_MOD_MASK_CONTROL | locks[i], XCB_GRAB_MODE_SYNC);
+    /* Ctrl+Shift+Esc: Task Manager, as Ctrl+Alt+Del */
+    for (size_t i = 0; i < ARRAY_SIZE(locks); i++)
+        grab_key(escape_code, XCB_MOD_MASK_CONTROL | XCB_MOD_MASK_SHIFT | locks[i], XCB_GRAB_MODE_ASYNC);
     for (size_t i = 0; i < ARRAY_SIZE(volume_keys); i++)
     {
         xcb_keycode_t code = keysym_to_keycode(volume_keys[i].keysym);
