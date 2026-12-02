@@ -110,7 +110,11 @@ the user's yes), **to be taken out again** before the measurements.
 the case of CUPS ended when idle was **not tested**. Printing from Word by the user: a PDF in `~/PDF` with the right text.
 `xp-shell.log` has 583 `winspool` lines, 0 of `CUPS cannot be reached`, 0 of `CUPS did not answer`, 0 of `using internal
 fallback`. `lpstat -t`: PDF default and idle. Port 631 listens on `127.0.0.1` and `[::1]` only. No AppArmor line.
-**Not yet done:** the "Done when" lists of tasks 3 to 7 and the measurements of step 6.
+**UI checks (same day):** the folder, Properties, Printing Preferences, Print Test Page, the queue window with its menus,
+Set as Default Printer, Delete, Print Settings (Linux) and Notepad were checked by hand, with a test queue `Laser` (made, and
+deleted again) and `Lab`: all as on the bench, no `internal fallback` line, still 0 warnings. `cupsd` stays up (13 MB, 0.2% CPU).
+Details in [plans/printers.md](../../plans/printers.md), task 8, "As built". The PDFs of the checks are still in `~/PDF`.
+**Not yet done:** step 6, the measurements: log out, take `"debug"` out of `session.json`, log in. Until then the trace is on.
 
 **Undo:** log out; put back the commit, `wine-install-old` and the three `.reg` files; copy Wine's `printui.dll` and
 `compstui.dll` into `syswow64` from `.local/wine-install/lib/wine/i386-windows/`; `sudo gpasswd -d cr lpadmin`; `sudo

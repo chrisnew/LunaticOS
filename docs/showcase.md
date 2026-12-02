@@ -19,41 +19,41 @@ in the user's `PDF` folder ([plans/printers.md](../plans/printers.md)).
 
 <img src="images/showcase/printers-notepad.png" alt="Notepad's Print dialog with the printer PDF, status Ready, comment PDF file" width="570" />
 
-*Bench, 2026-12-01 (repo e86eb43 with Wine 0193).*
+*EeePC, 2026-12-02 (repo b5e4c9e with Wine up to 0199).*
 
 A printer's **Properties** are XP's own, with its Printing Preferences, and **Print Test Page** comes out of the `PDF`
 printer as the Windows XP Printer Test Page, in a PDF that the Linux underneath has made.
 
-<img src="images/showcase/printers-properties.png" alt="XP's PDF Properties with the tabs General, Sharing, Ports, Advanced and Device Settings, and the buttons Printing Preferences and Print Test Page" width="403" />
+<img src="images/showcase/printers-properties.png" alt="XP's PDF Properties with the tabs General, Sharing, Ports, Advanced and Device Settings, and the buttons Printing Preferences and Print Test Page" width="405" />
 
 <img src="images/showcase/printers-test-page.png" alt="The top of the PDF: the Windows logo, Windows XP Printer Test Page, a congratulation naming the printer PDF, and its driver and port settings, among them the port CUPS:PDF" width="661" />
 
-*Bench, 2026-12-01 (repo 3a2d07c with Wine 0195).*
+*EeePC, 2026-12-02 (repo b5e4c9e with Wine up to 0199). The test page is the PDF that the Linux underneath made, drawn at 80 dpi.*
 
 Double-click a printer and its **queue window** lists CUPS's jobs, with owner, size and time. The window follows CUPS by itself: a job
 that is sent from the Linux side, or cancelled there, comes and goes within seconds, and the title and the Printer menu say whether
 the printer is paused or printing.
 
-<img src="images/showcase/printers-queue.png" alt="XP's queue window of the paused printer Laser, with three documents: Holiday letter and Meeting notes of tester, Invoice 1042 of root, and the status line '3 document(s) in queue'" width="568" />
+<img src="images/showcase/printers-queue.png" alt="XP's queue window of the paused printer Laser, with three documents: Holiday letter and Meeting notes of cr, Invoice 1042 of root, and the status line '3 document(s) in queue'" width="568" />
 
-*Bench, 2026-12-01 (repo 9dcc9ef with Wine 0196).*
+*EeePC, 2026-12-02 (repo b5e4c9e with Wine up to 0199): a paused printer with three jobs, one of them root's.*
 
 Its menus work, too: **Pause Printing**, **Resume Printing**, **Cancel All Documents**, and a document's **Pause**, **Resume** and
 **Cancel** are done in CUPS, and the window shows the result a moment later. Restart is not something CUPS can do and says so.
 
-<img src="images/showcase/printers-queue-pause.png" alt="XP's queue window of the paused printer Lab6, with the document G2 marked Paused" width="568" />
+<img src="images/showcase/printers-queue-pause.png" alt="XP's queue window of the paused printer Laser, with the document Holiday letter marked Paused" width="568" />
 
-*Bench, 2026-12-01 (Wine 0197).*
+*EeePC, 2026-12-02 (repo b5e4c9e with Wine up to 0199): Pause on a document in XP, and CUPS holds the job.*
 
 A printer is added with the Linux program, **Print Settings (Linux)** in the Start menu, in a frame of XP's: Add, Enter URI,
 a driver, Apply. It asks for no password, and the open folder shows the new printer by itself; Delete in XP's folder removes it
 again, and Print Settings follows.
 
-<img src="images/showcase/printers-print-settings.png" alt="Print Settings (Linux) beside XP's Printers and Faxes, listing Generic-Text-Only, Lab6, Laser and PDF" width="800" />
+<img src="images/showcase/printers-print-settings.png" alt="Print Settings (Linux) in an XP frame, listing the printers Generic-Text-Only and Laser, the toolbar with Add and Refresh" width="508" />
 
-<img src="images/showcase/printers-added.png" alt="XP's Printers and Faxes with the new printer Generic-Text-Only beside Lab6, Laser and PDF (the default)" width="800" />
+<img src="images/showcase/printers-added.png" alt="XP's Printers and Faxes with the new printer Generic-Text-Only beside Laser and PDF (the default), which Print Settings (Linux) has just added" width="800" />
 
-*Bench, 2026-12-01 (Wine 0199).*
+*EeePC, 2026-12-02 (repo b5e4c9e with Wine up to 0199).*
 
 ## Administrator permission
 

@@ -1,8 +1,6 @@
 # Plan: printers, with CUPS behind XP's Printers and Faxes
 
-Status (2026-12-01): tasks 1 to 7 are built and checked on the bench (6 is Wine 0197 to 0199, see its "As built" notes). **Next is
-task 8, the EeePC**, which needs the user (logging out and on, sudo). Task 7b is to be investigated later. **A full CUPS backlog
-no longer makes libcups loop** (Wine 0193 and 0196): no watchdog is needed. Nothing was tried on the EeePC yet. **Where task 8 stands (2026-12-01):** only its step 1, read only, was done. The EeePC was logged on, on commit a761e80, with 1957 MB RAM (1080 MB available), `sudo -n` working, and none of CUPS, `printer-driver-cups-pdf`, `system-config-printer` or `libcups2-dev` installed, and no `.local/assets/print`. Open before step 2: whether programs are open there (the user must log out), whether `"debug": "+timestamp,+winspool"` may go into `session.json`, and whether `sudo -n` may be used for `scripts/setup.sh`. Written so that
+Status (2026-12-02): tasks 1 to 7 are built and checked on the bench (6 is Wine 0197 to 0199, see its "As built" notes). **Task 8 is done on the EeePC except its step 6, the measurements**, which need the user to log out and in once more with the trace taken out of `session.json` (see [task 8, "As built"](#8-on-the-eeepc)). Task 7b is to be investigated later. **A full CUPS backlog no longer makes libcups loop** (Wine 0193 and 0196): no watchdog is needed. The EeePC runs commit b5e4c9e with Wine up to 0199; the showcase has its pictures. Written so that
 Sonnet at medium effort can do the tasks: start with [how to work](#how-to-work).
 
 | Task | What | Status |
@@ -16,7 +14,7 @@ Sonnet at medium effort can do the tasks: start with [how to work](#how-to-work)
 | [6](#6-wine-changes-go-to-cups) | Wine: pause, resume, cancel, default, Delete (6a, 6b, 6c). 6b also fixes the default that changes back | **done** on the bench (2026-12-01): 6a, 6b, 6c |
 | [7](#7-add-printers-with-the-linux-program) | Add printers with the Linux program | **done** on the bench (2026-12-01) |
 | [7b](#7b-the-ports-tab-investigate-later) | The Ports tab ticks no port | open, **later** (the user, 2026-12-01): investigate first |
-| [8](#8-on-the-eeepc) | On the EeePC | **only with the user's yes** |
+| [8](#8-on-the-eeepc) | On the EeePC | **done** (2026-12-02), except step 6 (measurements) and the cases noted in "As built" |
 
 Goal: XP's own Printers and Faxes shows the CUPS printers, and Windows programs print to them. XP's windows show the queue and
 the properties, and pause, resume, cancel, delete and set the default. Printers are **added with a Linux program**. For the
@@ -1205,6 +1203,39 @@ nothing), and the commit's points under "Done when" must be checked. Task 8 itse
 `printui.dll` and `compstui.dll` in `syswow64` are then XP's still, while the old settings expect Wine's: copy Wine's from
 `.local/wine-install/lib/wine/i386-windows/`. Then `sudo gpasswd -d cr lpadmin`, `sudo systemctl disable --now cups.socket
 cups.path cups.service`, and remove only the packages that were new in step 2.
+
+**As built, task 8 (2026-12-02)**, on the EeePC with the user logged out first and `sudo -n` allowed for `scripts/setup.sh`
+(the user's yes). Recorded in [LOG.md](../tools/eeepc/LOG.md). Commit b5e4c9e, the debug Wine up to 0199 (built here, `container-build.sh
+--deploy`), `setup.sh --media` the XP SP3 ISO.
+
+- **Steps 1 to 3**: read only, then the backup (`~/printers-backup-20261202`), the deploy and `setup.sh`. `ls .local/assets/print` lists
+  **both** DLLs, taken from the whole ISO (the first time), and there is no "Left out" line. Packages, `lpadmin`, the three CUPS units
+  and the PDF queue as planned. The greeter was left as it was (`setup.sh` without `--greeter` only rewrites the session's cursors).
+- **Step 4, Notepad after CUPS has ended: not tested.** (a) is void: the prefix step of `setup.sh` had already made the first
+  import (the key `PDF` is dated 01:20). **`cupsd` never ended by itself** (running for over an hour, no client, 13 MB, 0.2% CPU, `IdleExitTimeout 60`), so
+  the case "CUPS has ended when idle" cannot be made on the EeePC as it is, and (b) was not run. Why it stays up was not looked into.
+- **Step 5, the checks on the EeePC** (made by hand in the session, with `+winspool`): a PDF from Word (the user) and from Notepad
+  (the Print dialog says PDF, Ready, `CUPS:PDF`; `pdftotext` finds the text); the folder (PDF the default, Laser, made by me, appeared
+  without F5); PDF's Properties (all five tabs, Device Settings' text, Cancel; Ports last, nothing ticked, as 7b says); Printing
+  Preferences from the menu (A5 kept after OK, A4 set back), and Laser's from the button; Print Test Page (one A4 page, "Printer Test
+  Page", the driver and `CUPS:PDF`); the queue window of the paused Laser (`lp` jobs, a root job, `cancel` from the Linux side: no
+  new `init_unix_printers`, the count stayed 4), a document's Pause (CUPS held it) and Resume, Cancel with its question (only that job
+  went), Cancel All Documents with its question (the queue was empty), Set as Default Printer (CUPS and the registry both said Laser
+  for 18 s, then PDF again the same way); Print Settings (Linux) in Start → All Programs → Settings, Add, Enter URI, Generic,
+  Text-Only, Apply: **no password**, every button fits, the open folder showed the printer at once; Delete in XP (No kept it, Yes
+  removed it from CUPS and the folder, and `access_log` had one more `CUPS-Delete-Printer`); `lpadmin -p Lab` and `-x Lab` with the folder
+  open: XP followed both ways and the log had **one** more delete, `lpadmin`'s.
+- **No `using internal fallback`, no `CUPS cannot be reached` and no `CUPS did not answer` line** in the whole session, and 0
+  `unimplemented function`, one shell (one attempt) throughout.
+- Opening times (`drive wait`): the folder 1.4 s, Properties and Preferences 0.7 s, the queue window 0.4 s. These are from a session
+  with the trace on, and the first opening of the folder after a logon was not timed.
+- **Not done**: step 6 (CPU and wakeups with the folder open and closed, `cupsd`'s memory, the first opening after a logon), which
+  needs the user to log out and in with the trace out of `session.json`; the controls and the tests without `lpadmin` or with CUPS out of
+  reach (the plan leaves them out here); a real printer; the tests `tests/print-jobs.c` and `print-changes.c` on the EeePC; the
+  paused Laser's test page. Laser (made for the checks) is deleted again; `~/PDF` still has the PDFs of the checks.
+- **Seen**: the Start menu's Print Settings (Linux) has a plain grey icon, and the first `eee.sh drive` call after a pause sometimes
+  took longer than 100 s (the shell was fine each time: load 0.1).
+- Pictures: all eight under [the showcase](../docs/showcase.md#printers) are now from the EeePC.
 
 ## Later
 
