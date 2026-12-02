@@ -41,9 +41,14 @@ wine/patch-edit.py sync                      # checks that the series gives the 
   as it is, and the bench can try the change before it is a patch.
   It applies a patch of the series again when its change is taken out of the source: for a control build without a patch,
   compile the module with `patch-edit.py make` and copy it into `.local/wine-install` by hand, then restore both.
-- Then the docs, in the same commit: the patch's header (Purpose, Wine before, Change, Evidence, Scope), its row in the table
-  of [docs/patches.md](../../../docs/patches.md), the count at the top ("holds N patches") and the opt-in ranges if it needs
-  none. Renumbering also means fixing the numbers cited elsewhere (`grep -rn 0123 docs plans tests`).
+- Then the docs, in the same commit: the patch's header (Purpose, Wine before, Change, Evidence, Scope, Upstream), its row in
+  the table of [docs/patches.md](../../../docs/patches.md), the count at the top ("holds N patches") and the opt-in ranges if it
+  needs none.
+- Judge every new patch, and every existing one whose change you change, for Wine upstream: read its diff against the rules in
+  docs/patches.md's "Worth sending to Wine upstream?" and give the verdict (good, maybe, no, and why in a sentence) in three
+  places that agree: the header's `Upstream:` line, the row's Upstream column and the lists in that section. The pre-commit
+  hook refuses the commit otherwise. Judging is not sending: nothing goes to WineHQ unless the user asks. Say the verdict in
+  your report to the user, and when a fix you are writing could be general, say so before it ends up behind the opt-in. Renumbering also means fixing the numbers cited elsewhere (`grep -rn 0123 docs plans tests`).
 - `python3 wine/patch-state.py SOURCE wine/patches --apply` against an unmodified Wine checks the whole series. After adding
   files or reordering, build once from configure in a fresh source and build directory (docs/development.md).
 

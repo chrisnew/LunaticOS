@@ -369,6 +369,8 @@ ones (e.g. 0070–0072 build on 0069's frame drawing). New patches also go where
   - `Change:` what the change does
   - `Evidence:` the tests (`tests/`) or measurements it rests on
   - `Scope:` where it applies (opt-in or not, the windows or classes affected)
+  - `Upstream:` whether it fits Wine upstream, `good`, `maybe` or `no`, and why in a sentence
+    ([the last section](#worth-sending-to-wine-upstream)). Every new or changed patch has it; the pre-commit hook checks it
   - `Old patches:` numbers from before the first reorganization (2026-10-10)
 - After the body come `---`, the diffstat and the diff in `git diff` form.
 
@@ -385,8 +387,29 @@ ones (e.g. 0070–0072 build on 0069's frame drawing). New patches also go where
 
 ## Worth sending to Wine upstream?
 
-Not sent anywhere ([CLAUDE.md](../CLAUDE.md): nothing goes upstream). This is the sorting for later, judged from each patch's
-row above, not from its diff: before sending one, read the diff and its evidence again.
+Nothing is sent to WineHQ unless the user decides to, but every Wine patch is judged for it. A new patch, and an existing one
+whose change is changed, is judged from its diff in the commit that makes it: the `Upstream:` line of its header, its row's Upstream
+column and its number in the lists below say the same. `scripts/check-staged.py` (the pre-commit hook) refuses a staged new or
+changed patch without the header line, or whose row still says "not judged". The rows marked "not judged" are older patches that
+have not been changed since 2026-12-02; the lists below were first sorted from the rows, not the diffs, so before sending one, read
+its diff and evidence again.
+
+How to judge:
+
+- **good:** a fix towards documented Windows behaviour, or behaviour a probe measured on a real Windows, that is right for every
+  Wine app: no opt-in, no LunaticOS mechanism (`WIN4WINE_*` variables, our registry values or provider DLL, UDisks paths, XP shell
+  names), not a workaround, and small enough to review on its own. Its probe in `tests/` can become a Wine conformance test.
+- **maybe:** general, but it rests on an undocumented detail, on something of ours below it (UDisks2, a cache whose invalidation
+  must be exact), or it needs rework first (split off the XP part, a test, Wine's coding style).
+- **no:** behind the opt-in, made for XP's shell or our own mechanisms, a workaround or a tuning for the Atom, or undocumented
+  behaviour guessed at.
+- A patch that mixes a general fix with XP-only parts is "maybe" and says which part would go; if the general part is worth it,
+  consider splitting it into its own patch, in the group of general fixes.
+
+Before anything is sent: check that Wine's master has not fixed it already, rebase it there, and turn its probe into a test in the
+module's `tests/` directory.
+
+The sorting so far:
 
 - **Good candidates:** a fix to a documented Win32 behaviour, with no LunaticOS mechanism in it (no provider DLL, registry
   value, UDisks or XP shell name): 0011, 0018, 0155, 0167, 0178, 0008, 0009, 0010, 0161, 0165, 0166, 0191, 0192, 0201, 0204, 0206.

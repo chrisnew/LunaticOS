@@ -168,7 +168,7 @@ elif command == 'new':
     (patches / name).write_text(
         'From: Claude <noreply@anthropic.com>\n'
         f'Subject: [PATCH] {dll}: WHAT IT DOES NOW\n\n'
-        'Purpose: \nXP behavior: \nWine before: \nChange: \nEvidence: \nScope: \n'
+        'Purpose: \nXP behavior: \nWine before: \nChange: \nEvidence: \nScope: \nUpstream: good|maybe|no: WHY\n'
         '---\n' + stat + '\n' + diff)
     order.insert(at, name)
     lines = (patches / 'series').read_text().splitlines()

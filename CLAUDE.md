@@ -4,6 +4,7 @@ A Windows XP desktop for old netbooks, built on Debian: XP's own explorer.exe ru
 proxy that give Linux windows real XP frames and taskbar buttons. It is a personal fork of
 [mikuta0407/win4wine](https://github.com/mikuta0407/win4wine), and it now goes its own way under its own name, LunaticOS.
 **Nothing is sent upstream any more**, so there is no need to keep changes small for review or in upstream's shape.
+(Wine's own upstream, WineHQ, is another matter: see "Wine patches and WineHQ" below.)
 
 ## The goal
 
@@ -36,6 +37,13 @@ remotes the old name `win4wine` stays (`~/.config/win4wine`, `WIN4WINE_*`, X ato
   (`scripts/check-staged.py`, enabled with `git config core.hooksPath .githooks`) refuses them.
 - Never ship a change made directly in `.local/wine-upstream`: every Wine change is a patch in `wine/patches/`, in the format and
   place [docs/patches.md](docs/patches.md) describes, and the patch table there is updated with it.
+
+## Wine patches and WineHQ
+
+**Every Wine patch is judged for whether it would fit Wine upstream** (WineHQ), in the commit that adds it or changes what it
+does: `good`, `maybe` or `no` with a reason, in its header's `Upstream:` line, its row in [docs/patches.md](docs/patches.md) and
+that file's last section, which holds the rules for judging. The pre-commit hook refuses a patch without it. The judgement is
+a record for the user; nothing is sent to WineHQ unless the user asks.
 
 ## Every fix reaches a fresh install
 
