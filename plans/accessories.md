@@ -1,8 +1,9 @@
 # XP's accessories, the New menu and MIDI
 
-Status (2026-12-02): planned; decided by the user on 2026-12-02: MIDI through a Wine patch (option B), and XP's own
-Notepad and WordPad replace Wine's. Tasks 1 to 6 done on the bench (2026-12-02): MIDI plays through Wine 0207 and our
-driver `lunaticsynth.dll`. Next: task 7, the EeePC (ask the user first: it needs a new Wine install, so a log off).
+Status (2026-12-02): tasks 1 to 6 done on the bench, task 7 on the EeePC except its CPU measurement (the user heard
+SimCity 2000's MIDI music there on 2026-12-02). Open: task 7's CPU while MIDI plays (the user wants it another time), Winamp
+not tried again after the fix, task 8 (EeePC pictures). Decided by the user on 2026-12-02: MIDI through a Wine patch
+(option B), and XP's own Notepad and WordPad replace Wine's.
 
 ## Why
 
@@ -130,6 +131,10 @@ and from a 32-bit process its DIRID 11 is `syswow64`. So setup reads the INFs it
 - Named "GS Wavetable SW Synth", not XP's "Microsoft GS Wavetable SW Synth": the Microsoft name stays off our own part.
 - `dmsynth` ignores SysEx (a GS reset does nothing) and has no melodic fallback, so the driver falls back to bank 0 for a GS
   variation that `gm.dls` lacks. Opening takes 160–180 ms on the bench (loading `gm.dls`); one client at a time; 32-bit only.
+- EeePC, 2026-12-02: no sound at first, because Wine passed drivers its global device ID and ALSA's "Midi Through" is
+  device 0 there (none on the bench): the synth refused device 1. 0207 now passes a driver its own index; with that
+  winmm, all of `tests/midi-synth.c` PASS on the EeePC. Opening takes 1.5 s on the Atom, and dmsynth reported 12 underruns
+  in the probe (debug Wine build).
 - Wine's winmm passes `MODM_PREPARE` to the driver (no fallback as on Windows), so the driver handles it.
 - `.mid` files: XP's `MIDFile`, `MPlayer` and `AVIFile` classes now come whole from `hivecls.inf`. Without them Media
   Player 5.1 asked at every start whether to repair "settings changed by another program". `MIDFile` gets Play (default)
@@ -161,5 +166,5 @@ Open points found on the bench (not fixed; in BUGS.md since 2026-12-02, P3):
 | 4 | Bench: each program starts and works (Paint draws and saves a .bmp, Calculator, games, Pinball with sound off), New menu offers every item and each creates its file; screenshots | done 2026-12-02 (bench): all 17 Start menu programs start (Pinball from its Start menu item); Paint saved a `.bmp`; each New item made its file, Shortcut's wizard made a link, Cancel removes the empty file. Pictures: [docs/showcase.md](../docs/showcase.md#accessories-games-and-the-new-menu) |
 | 5 | MIDI: a Wine patch, a `midiOut` driver on Wine's DirectMusic synth with XP's `gm.dls` (skill `wine-patch`) | done 2026-12-02 (bench): Wine 0207 and `lunaticsynth.dll`, [as built](#as-built-tasks-5-and-6-midi); setup step `extras.install_components` (`VERSION` 29) |
 | 6 | Bench: a `.mid` plays through Media Player and `mplay32`; DirectMusic uses XP's `gm.dls` | done 2026-12-02 (bench): `tests/midi-synth.c` PASS, Media Player 5.1 plays `PINBALL.MID` from the command line and by double click; Windows Media Player 9 does not start at all (BUGS.md), so `.mid` goes to Media Player 5.1 |
-| 7 | EeePC: `setup.sh --media`, try it all, measure the idle cost of MIDI (A) or the CPU while playing (B), LOG.md | open |
+| 7 | EeePC: `setup.sh --media`, try it all, measure the idle cost of MIDI (A) or the CPU while playing (B), LOG.md | partly done 2026-12-02 (EeePC): deployed through `setup.sh --media` (repo 7e6be77, LOG.md), SimCity 2000 plays MIDI music, `tests/midi-synth.c` PASS (opens in 1.5 s, 12 underruns). Open: CPU while playing (`tools/eeepc/eee.sh sample 30` while `PINBALL.MID` plays, later at the user's request), Winamp |
 | 8 | Showcase pictures from the EeePC: New menu, Accessories and Games menus, Paint | open |
