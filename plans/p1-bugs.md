@@ -1,8 +1,7 @@
 # Plan: the P1 bugs of 2026-12-02
 
-Status (2026-12-02, evening): bugs 1-5, 7 and Ctrl+Shift+Esc are **done**: the user checked them on the EeePC, all work.
-Bug 8 (ignored desktop clicks, Wine 0205) is deployed (repo 4d1be54), waiting for the user's check ("To check on the
-EeePC", 8). Open after that: build the approved proposals of bug 6.
+Status (2026-12-02, evening): bugs 1-5, 7, 8 and Ctrl+Shift+Esc are **done**: the user checked them on the EeePC, all work.
+Next: build the approved proposals of bug 6.
 
 The list and the order are BUGS.md, "Priorities (2026-12-02)". Rules (from the user's request): find the cause and reproduce
 on the bench before fixing; one commit per fix on `master`, pushed to `origin`; a fix reaches every install through
@@ -19,7 +18,7 @@ A bug that needs a decision or the EeePC: write the findings and options here, g
 | 5 | Win+D makes the wallpaper flicker | **done** (2026-12-02) | bench, EeePC | 6a0edb2 | checked by the user |
 | 6 | Properties of My Computer; menu entries and tasks that lead nowhere | approved, not built (Q1, 2026-12-02) | bench | - | Build the proposals of Q1 in a later session |
 | 7 | Windows XP logo screen saver shows only black | **done** (2026-12-02) | bench, EeePC | 985e286, 71a0537 | checked by the user |
-| 8 | Desktop clicks are ignored after its context menu | fixed, untested (2026-12-02) | bench | Wine 0205 | deployed 2026-12-02; check 8 below |
+| 8 | Desktop clicks are ignored after its context menu | **done** (2026-12-02) | bench, EeePC | Wine 0205 | checked by the user |
 
 ## Findings
 
@@ -165,7 +164,7 @@ logged off), `bridge-wm/build.sh`, log on (the registry change applies then), an
 
 ## To check on the EeePC
 
-Checks 1 to 7 passed (user, 2026-12-02). Open: 8.
+All checks passed (user, 2026-12-02).
 
 1. Login: no `C:\Program Files` window; Winamp's agent (`winampa.exe`) runs.
 2. Ctrl+Alt+Del opens Task Manager (from the desktop, a Windows program and a Linux program); typing works afterwards.
