@@ -205,3 +205,4 @@
 0205-win32u-external-desktop-no-fullscreen-clip.patch
 0206-ntdll-gsbase-restored.patch
 0207-winmm-drivers32-midi.patch
+0208-ntdll-external-xp-no-stream-files.patch

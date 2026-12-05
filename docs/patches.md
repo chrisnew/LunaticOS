@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 207 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 208 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -351,6 +351,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0205 | win32u: XP's desktop is no full-screen program, so it does not clip the cursor: desktop clicks are no longer lost after its context menu or after Properties. Before, winex11 mapped its invisible clipping window over the desktop at login and grabbed the pointer; a menu took over the grab and released it, and the window stayed mapped with nobody receiving its clicks. No window of the shell window's thread is clipped, so XP's raised desktop (Win+D) is covered too (`tools/eeepc/xwindows.py`) | yes | no |
 | 0206 | ntdll: a program that loads `%gs`, as 16-bit programs and some copy protections do, no longer crashes on a CPU without FSGSBASE (Atom N550). Wine repairs the base at the fault, but gave up when the kernel, having switched threads in between, already reported it as right; a `%gs` instruction that faulted below the size of the TEB is now retried. SimCity 2000's setup stopped at 78% (`tests/gs-base.c`) | no | good |
 | 0207 | winmm: MIDI drivers installed in `Drivers32` (`midi`, `midi1` to `midi9`) are loaded, as on Windows, and a driver gets its own device numbers from 0 (Wine passed its global ones, which only its first driver could take); before, Wine loaded only mmdevapi and the mappers, so without an ALSA sequencer there was no MIDI device. Setup installs `lunaticsynth.dll`, our software synth on DirectMusic with XP's `gm.dls`, as `midi1` ([architecture.md](architecture.md), "MIDI"; `tests/midi-synth.c`). It belongs with 0001–0011 and has not been renumbered yet | no | good |
+| 0208 | ntdll: in the XP session a file name with a stream (`Thumbs.db:encryptable`) is refused as invalid, as a file system without streams (FAT) does. Wine takes `:` as part of a name, so each time XP's shell32 wrote thumbnails an empty `Thumbs.db:encryptable` appeared in the Linux folder (from upstream win4wine, their 0205) | yes | no |
 
 ## Order
 
