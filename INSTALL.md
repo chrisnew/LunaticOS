@@ -68,8 +68,9 @@ If it fails, just run it again: finished steps are skipped. Everything it builds
    install whose patches are up to date is kept as it is, also a development build with debug symbols; to replace that with
    a release, delete `.local/wine-install` and run the script again.
    While it builds, only the step, the number and share of files compiled, an estimate of the time left and the last few lines of output are shown.
-3. Builds the bridge (the WM and the proxy windows). The WM, `bridge-wm/wm.c`, needs gcc and libxcb's headers, which setup
-   installs; when it does not build, setup stops there.
+3. Builds the bridge (the WM, the tray broker and the proxy windows). The WM (`bridge-wm/wm.c`) and the tray broker
+   (`bridge-wm/tray.c`) need gcc and the headers of libxcb, GLib and GdkPixbuf, which setup installs; when they do not
+   build, setup stops there.
 4. Extracts only the needed files from the ISO (`.local/assets`), and finds out the XP's language (Japanese or English).
 5. Generates the locale of that language (`ja_JP.UTF-8` or `en_US.UTF-8`).
 6. Creates the XP prefix (`.local/prefix`), with that XP's fonts and settings (see "English XP" below).

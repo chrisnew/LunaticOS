@@ -123,8 +123,9 @@ packages=(
     cabextract p7zip-full xvfb xauth
     # the session: X, the WM and tray bridge, recovery terminal, root cursor
     xserver-xorg x11-xserver-utils x11-xkb-utils xterm python3 python3-xlib
-    # the WM (bridge-wm/wm.c): bridge-wm/build.sh stops the setup without it
-    libxcb1-dev
+    # the WM and the tray bridge (bridge-wm/wm.c, tray.c): bridge-wm/build.sh stops the setup without them
+    libxcb1-dev libxcb-composite0-dev libxcb-damage0-dev libxcb-shape0-dev libxcb-xtest0-dev
+    libglib2.0-dev libgdk-pixbuf-2.0-dev
     python3-gi gir1.2-glib-2.0 gir1.2-gdkpixbuf-2.0 librsvg2-common
     # My Network Places: mDNS (session/network_places.py)
     avahi-daemon

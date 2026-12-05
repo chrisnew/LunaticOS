@@ -8,7 +8,7 @@ What LunaticOS is made of and how the parts connect. Why it was done this way is
 Display manager (LightDM)
  └─ session/supervisor.py ............. starts and watches the session
       ├─ bridge-wm/wm.c ............... the X11 window manager (WM)
-      ├─ bridge-wm/tray.py ............ broker for Linux tray icons
+      ├─ bridge-wm/tray.c ............. broker for Linux tray icons
       ├─ fcitx5 ....................... Japanese input
       ├─ session/idle-watch.c ......... says when the user is idle (screen savers)
       ├─ greeter/xp-lock.py ........... the lock screen, while the screen is locked
@@ -19,7 +19,7 @@ Display manager (LightDM)
       ├─ session/smb_share.py --start . starts Samba if folders are shared, then ends
       ├─ proxy.exe (on Wine) .......... stand-ins for Linux windows, and their XP frames
       └─ xp-explorer.exe (on Wine) .... the XP shell (explorer.exe extracted from the ISO)
-                    ↑ ↓  files in the IPC directory (WM ⇄ proxy ⇄ tray.py)
+                    ↑ ↓  files in the IPC directory (WM ⇄ proxy ⇄ tray)
 ```
 
 Preparation builds the following:
@@ -106,7 +106,7 @@ A Win32 process running on Wine. For each Linux window it creates a Win32 window
   argument.
 - Once, just after it starts, it sends the taskbar a `WM_SIZE` of its current size, so that the XP shell lays out its children itself.
 
-## IPC (files between the WM, the proxy and tray.py)
+## IPC (files between the WM, the proxy and the tray broker)
 
 Each session gets a directory under `$XDG_RUNTIME_DIR` that only the user can read (0700). Files are written as a temporary file in the
 same directory and then renamed, so readers never see a half-written file. Each is written only when its contents change.
@@ -121,8 +121,8 @@ same directory and then renamed, so readers never see a half-written file. Each 
 | `switch.tsv` | WM → proxy | Alt+Tab state: `number tab-count state` (state: o = showing, c = confirmed, x = cancelled) |
 | `shellkeys.tsv` | WM → proxy | The Windows key and Ctrl+Esc pressed over a Linux window: `number windows VK...` or `number ctrl-escape`. Also `number alt-f4` (on the desktop) and `number ctrl-alt-del` |
 | `icon-XID.argb` | WM → proxy | A Linux window's icon ("Icons" below) |
-| `tray.tsv`, `tray-ID.argb`, `menu-ID.tsv` | tray.py → proxy | Tray icons ("Tray icons" below) |
-| `*.tray` | proxy → tray.py | Clicks on tray icons and menu choices |
+| `tray.tsv`, `tray-ID.argb`, `menu-ID.tsv` | tray → proxy | Tray icons ("Tray icons" below) |
+| `*.tray` | proxy → tray | Clicks on tray icons and menu choices |
 | `lock-request` | WM (Win+L) and Wine's LockWorkStation → supervisor | `lock`; the supervisor removes it and locks the screen |
 | `lock` | supervisor | There while the screen is locked |
 | `proxy.lock` | proxy | While the proxy runs it holds the first byte with LockFile. The WM checks the proxy is alive with F_GETLK |
@@ -225,7 +225,10 @@ system" message answers instead, as the supervisor would start Wine anew without
   commands `snap HWND side` and `unsnap HWND`, and learns which windows are snapped from `tiled.tsv`. During a drag labwc writes the
   target into `snapping.tsv`, and the proxy shows it with the same hatched outline as on X11.
 
-## Tray icons (`bridge-wm/tray.py`)
+## Tray icons (`bridge-wm/tray.c`)
+
+A resident program in C (GIO, GdkPixbuf, libxcb), built as `.local/bridge/tray`. Until 2026-12-06 it was `tray.py`, which behaved
+the same (upstream win4wine rewrote it). `tests/tray_host.py` checks it with StatusNotifierItem and XEmbed icons of its own.
 
 - **StatusNotifierItem**: owns `org.kde.StatusNotifierWatcher` on the session bus and writes registered icons to `tray.tsv` and
   `tray-ID.argb`. Context menus are read from `com.canonical.dbusmenu` and written to `menu-ID.tsv`.
@@ -237,7 +240,7 @@ system" message answers instead, as the supervisor would start Wine anew without
 
 ## The session (`session/supervisor.py`)
 
-- Startup order: XP's logon screen → WM (waited for until it sets `_NET_SUPPORTING_WM_CHECK`, at most 3 s) → tray.py → fcitx5 →
+- Startup order: XP's logon screen → WM (waited for until it sets `_NET_SUPPORTING_WM_CHECK`, at most 3 s) → tray → fcitx5 →
   updating the prefix (`prefix/stage.py`), with the keyboard layout (`session/keyboard.py apply`) set beside it; both end before
   the shell starts → proxy → the XP shell. No Wine starts before the shell, except by `stage.py` to update the prefix after a
   new Wine, and it stops that one: Wine's desktop process keeps the environment of the program that started it.

@@ -19,7 +19,7 @@ def procs():
         except OSError: continue
         for key, pat in (('wm', 'bridge-wm/wm.py'), ('wm', '.local/bridge/wm --ipc'), ('proxy', 'proxy.exe'), ('wineserver', 'bin/wineserver'),
                          ('Xorg', 'Xorg'), ('xterm', 'xterm'), ('xp-explorer', 'xp-explorer.exe'), ('supervisor', 'supervisor.py'),
-                         ('tray', 'tray.py')):
+                         ('tray', 'tray.py'), ('tray', '.local/bridge/tray --ipc')):
             if pat in cmd and 'dragbench' not in cmd: found[key] = int(e.name)
     return found
 def ticks(pid):

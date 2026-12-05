@@ -95,7 +95,7 @@ What is left: `set_context_attribute` and `replay_batch` 2.3% each, and `read_hp
 | `sudo readahead-test.sh USER DIR [ROUNDS]` | From the checkout, logged off, with an ssh session open: times cold session starts of a `login-time.py` copy with the disk's read-ahead at 8192, 1024 and 256 kB in turn, and puts the value back (about 15 minutes) |
 | `dragbench.py` | Drag a native client's XP frame by its caption with XTest, at 60 Hz, and report each process's CPU and the client's lag |
 | `wmbench.sh WM_PY [STEPS] [HZ]` + `wmbench.py` | Profile a WM on Xvfb while a fake frame is dragged (`PROFILE=1` for cProfile) |
-| `traybench.sh BRIDGE_DIR` | tray.py's CPU while `geometry.tsv` is renamed into its IPC directory 600 times at 60 Hz |
+| `traybench.sh BRIDGE_DIR` | the tray broker's CPU (`.local/bridge/tray`) while `geometry.tsv` is renamed into its IPC directory 600 times at 60 Hz |
 | `miniwm.c` | `wm.py`'s drag path in C with libxcb, to measure what a compiled WM would cost per step |
 | `servertrace.py` | Summarise a wineserver `+server` trace: requests per thread in the last N lines, with each thread's process |
 | `slice.py` | Requests per second of one process's threads in a slice of a `+server` trace |

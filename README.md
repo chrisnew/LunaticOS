@@ -53,7 +53,7 @@ LightDM ─ XP Welcome greeter (greeter/)
         ├─ Wine 11.0 + patches (wine/patches/)
         │    └─ XP's explorer.exe, shell32.dll, … (extracted from your ISO)
         ├─ bridge-wm: an X11 WM + Win32 proxy windows (bridge-wm/)
-        └─ tray bridge (bridge-wm/tray.py)
+        └─ tray bridge (bridge-wm/tray.c)
 ```
 
 More in [docs/architecture.md](docs/architecture.md), [docs/design.md](docs/design.md) and
