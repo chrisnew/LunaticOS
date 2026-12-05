@@ -169,11 +169,11 @@ static int frame_count, frame_capacity;
 
 static xcb_window_t *unmanaged;
 static int unmanaged_count, unmanaged_capacity;
-/* The lock screen's override-redirect window (greeter/xp-lock.py), 0 without one */
+/* The lock screen's override-redirect window (greeter/xp-lock.c), 0 without one */
 /* Windows hidden while the ghost of HUNG, one of them, stands for them */
 static struct covered { xcb_window_t window, hung; } *covered;
 static int covered_count, covered_capacity;
-
+/* The lock screen's override-redirect window (greeter/xp-lock.c), 0 without one */
 static xcb_window_t lock_window;
 static xcb_window_t lock_top; /* the window keep_lock put on top: it, or a screen saver */
 

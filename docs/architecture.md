@@ -11,7 +11,7 @@ Display manager (LightDM)
       ├─ bridge-wm/tray.c ............. broker for Linux tray icons
       ├─ fcitx5 ....................... Japanese input
       ├─ session/idle-watch.c ......... says when the user is idle (screen savers)
-      ├─ greeter/xp-lock.py ........... the lock screen, while the screen is locked
+      ├─ greeter/xp-lock.c ............ the lock screen, while the screen is locked
       ├─ session/logind-watch.c ...... locks on logind's request and before sleep
       ├─ session/network-places.c ..... devices on the local network in My Network Places
       ├─ session/removable.c .......... mounts USB sticks and memory cards
@@ -287,7 +287,7 @@ everything else: nothing polls, so an idle machine is not woken up.
   `session.json`). Players that call `XResetScreenSaver` (mpv, VLC, and Wine's dinput for a joystick) hold the screen saver off.
 - **The screen saver** is the chosen `.scr` run with `/s`. The path the tab stores names `system32`, which for that 32-bit program
   is `syswow64`; the supervisor translates it. One that ends by itself is not started again until the user has been active.
-- **The lock screen** (`greeter/xp-lock.py`) is XP's Welcome screen as Fast User Switching shows it: the session's user with "N
+- **The lock screen** (`greeter/xp-lock.c`, built as `.local/bridge/xp-lock`; in Python until 2026-12-06) is XP's Welcome screen as Fast User Switching shows it: the session's user with "N
   programs running" (the X windows that would have a taskbar button). It is an override-redirect window that holds the keyboard
   and pointer grabs; PAM checks the password (`/etc/pam.d/win4wine-lock`, installed by `greeter/install.sh`; without that file the
   session does not lock). It is started when:
