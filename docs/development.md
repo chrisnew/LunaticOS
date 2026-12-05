@@ -16,7 +16,7 @@ To just use LunaticOS, `scripts/setup.sh` from [INSTALL.md](../INSTALL.md) is en
 |---|---|
 | `resources/` | Our own icons (`.ico`, with their SVG), drawn after [XP-Style Icon Guide.md](../XP-Style%20Icon%20Guide.md) |
 | `wine/` | The Wine it is based on (`upstream.env`), the patches (`patches/` and `series`), the build (`build.sh`), applying the patches (`patch-state.py`) |
-| `bridge-wm/` | The X11 WM (`wm.c`, and `wm.py` that behaves the same), the Win32 proxy (`proxy.c`), the tray broker (`tray.py`), a tool for investigations (`inspect.c`) |
+| `bridge-wm/` | The X11 WM (`wm.c`), the Win32 proxy (`proxy.c`), the tray broker (`tray.py`), a tool for investigations (`inspect.c`) |
 | `wayland/` | The Wayland session: labwc and wlroots versions (`upstream.env`), patches (`patches/`), the build (`build.sh`), labwc's configuration (`labwc/`), startup (`session.sh`) |
 | `session/` | Starting and watching the session (`supervisor.py`), the Start menu of Linux apps (`linux_apps.py`), My Network Places (`network_places.py`), mounting USB sticks (`removable.py`), `win4wine-wine` for use outside the session (`wine.py`; the Wine environment is in `wineenv.py`), registering the session |
 | `prefix/` | Creating the prefix (`create.py`), updating it (`stage.py`), appearance and DPI (`display.py`), registry settings (registry profiles) |
@@ -138,7 +138,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | Test | What it covers |
 |---|---|
 | `tests/wm_integration.py` | The WM alone (Alt+Tab, focus, minimizing, passing on the Windows key). Runs against either WM |
-| `tests/wm_parity.py --wm CMD` | Drives a WM through frames, commands, icons, maximizing and stacking and prints its state after each step; the output of `wm.py` and `wm.c` must be identical (run each on a fresh Xvfb and `diff`) |
+| `tests/wm_steps.py` | Drives the WM through frames, commands, icons, maximizing and stacking and compares its state after each step with `tests/wm_steps.txt` (recorded when the Python WM, retired on 2026-12-06, and `wm.c` gave the same; run it on a fresh Xvfb). After a deliberate change to the WM's behaviour, check it and write the record again with `--record` |
 | `tests/hung-window.c MODE [SECONDS] [TITLE]` | A program that stops answering (at once, at a click, a key, while dragged, with its menu open, when asked to close, with a modal dialog) for SECONDS or for good: the taskbar, Alt+Tab, ghost windows and "End Program" ([architecture.md](architecture.md), "Programs that do not answer"); in the bench (skill `bench`) |
 | `tests/os-edition.c` | The edition the prefix reports: `GetVersionEx`'s product type and suite mask and `IsOS`'s answers (PASS for XP Professional) |
 | `tests/nc-activate-flash.c [ROUNDS]` with `tests/nc-activate-flash.py [SECONDS]` | Whether a classic frame ever reaches the screen while a window's activation or title changes: run the first in the session, the second beside it on the same display (PASS/FAIL) |

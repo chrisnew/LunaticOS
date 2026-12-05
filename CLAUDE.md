@@ -131,9 +131,10 @@ it ends), and the next one, often a smaller model, knows only what the plan says
   `tools/eeepc/eee.sh` drives it, takes screenshots (with the taskbar and menus, which `xwd -root` misses) and samples CPU
   from here (skill `eeepc`).
 - Deploying a commit: push to `origin`, then on the EeePC `git fetch fork && git checkout -B master fork/master`.
-  - Changes to the session (the WM, supervisor.py) only take effect after logging out and in, because the session ends
-    when the WM exits. The session runs the C WM (`bridge-wm/wm.c`, built by `bridge-wm/build.sh` as `.local/bridge/wm`);
-    a WM change goes into both `wm.c` and `wm.py`, checked with `tests/wm_parity.py`.
+  - Changes to supervisor.py and the session scripts only take effect after logging out and in. The session runs the C WM
+    (`bridge-wm/wm.c`, built by `bridge-wm/build.sh` as `.local/bridge/wm`); since 2026-12-06 the supervisor starts a WM that
+    ended again (three times a minute at most), so a new WM build can also take over with `pkill -x wm`. `wm.py` was
+    retired on 2026-12-06: a WM change is checked with `tests/wm_steps.py` (and `--record` after a deliberate change).
   - To reload the proxy without a relogin: `pkill -x proxy.exe`. The supervisor then restarts the shell, **which ends every
     Windows program**, so check that none are open first. Never use `pkill -f` with a pattern that is also in the ssh command
     line: it kills the ssh shell.

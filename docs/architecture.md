@@ -7,7 +7,7 @@ What LunaticOS is made of and how the parts connect. Why it was done this way is
 ```text
 Display manager (LightDM)
  └─ session/supervisor.py ............. starts and watches the session
-      ├─ bridge-wm/wm.c (or wm.py) .... the X11 window manager (WM)
+      ├─ bridge-wm/wm.c ............... the X11 window manager (WM)
       ├─ bridge-wm/tray.py ............ broker for Linux tray icons
       ├─ fcitx5 ....................... Japanese input
       ├─ session/idle-watch.c ......... says when the user is idle (screen savers)
@@ -42,13 +42,15 @@ Preparation builds the following:
 - Upstream also ran ReactOS's and Windows 7's shells this way, each in its own prefix. LunaticOS removed them; their Wine patches
   are still in the series but only act with `WIN4WINE_SHELL=reactos` or `win7`, which nothing sets ([patches.md](patches.md)).
 
-## The WM (`bridge-wm/wm.c`, `bridge-wm/wm.py`)
+## The WM (`bridge-wm/wm.c`)
 
-An X11 window manager. It draws no frames itself (it does not reparent). There are two versions that behave the same: `wm.c` (libxcb),
-which `bridge-wm/build.sh` builds as `.local/bridge/wm` and the session runs, and `wm.py` (python-xlib), which the session runs when
-`wm.c` is not built or `session.json` has `"wm": "python"`. wm.py spent about 5 ms of an Atom N550's CPU on each step of a window drag,
-nearly all of it in python-xlib; wm.c takes under a fifth of that. A change to one goes into the other too, and `tests/wm_parity.py`
-checks that they still give the same state (see [development.md](development.md)). It:
+An X11 window manager in C (libxcb), which `bridge-wm/build.sh` builds as `.local/bridge/wm`. It draws no frames itself (it does not
+reparent). A Python version (`wm.py`, python-xlib) behaved the same until 2026-12-06, when it was retired as upstream win4wine did; it
+spent about 5 ms of an Atom N550's CPU on each step of a window drag, wm.c under a fifth of that. `tests/wm_steps.py` compares the
+WM's state at each step with the record of the time both gave the same (`tests/wm_steps.txt`, see [development.md](development.md)).
+When the WM ends during a session, the supervisor starts it again. At its start it takes over the windows that are shown, those the
+WM before it minimized (WM_STATE Iconic) and the proxy's hidden frames, which come back with their windows; a Linux window that was
+fitted into its frame (`_NET_FRAME_EXTENTS`) is not placed again. A WM that ends three times within a minute ends the session. It:
 
 - Tells apart XP's desktop (Progman), the taskbar (Shell_TrayWnd), the Start menu (DV2ControlHost), proxy frames, ordinary Wine windows
   and Linux windows by the `_WIN4WINE_CLASS` and `_WIN4WINE_HWND` that Wine's X11 driver sets (patch 0025).

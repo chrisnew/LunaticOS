@@ -35,6 +35,9 @@ POWER_OFF_WAIT = 60
 # to 640x480) leaves the taskbar outside the new screen for a moment, and
 # Wine unmaps a window that is wholly outside it until Explorer moves it in.
 TASKBAR_GRACE = 10
+# An X11 WM that ends is started again this many times within this many seconds
+WM_RESTARTS = 3
+WM_RESTART_WINDOW = 60
 # The lock screen checks the password with this PAM service (greeter/install.sh)
 LOCK_PAM = Path('/etc/pam.d/win4wine-lock')
 # polkit's setuid helper checks the password for the permission prompt (package polkitd)
@@ -132,13 +135,12 @@ class Session:
         self.drive_watch = None
         self.shares = None
         self.composite = config.get('composite', True)
-        # The WM: bridge-wm/wm.c as bridge-wm/build.sh built it, else wm.py
-        # ("wm": "python" picks wm.py; the two behave the same).
-        wm_binary = ROOT / '.local/bridge/wm'
-        if config.get('wm', 'c') == 'c' and os.access(wm_binary, os.X_OK):
-            self.wm_command = [str(wm_binary)]
-        else:
-            self.wm_command = ['python3', str(ROOT / 'bridge-wm/wm.py')]
+        # The WM: bridge-wm/wm.c as bridge-wm/build.sh built it. One that ends
+        # is started again (it manages the windows that are shown, as at the
+        # start of a session), WM_RESTARTS times within WM_RESTART_WINDOW.
+        self.wm_command = [str(ROOT / '.local/bridge/wm')]
+        self.wm_starts = deque()
+        self.wm = None
         # Wine's ExitWindowsEx records log off / shut down / restart here,
         # so that the shell's exit ends the session instead of restarting it.
         self.request = self.state / 'session-request'
@@ -451,13 +453,14 @@ class Session:
             except OSError:
                 pass
 
-    def wait_wm(self, wm, timeout=3):
-        """Wait until the WM manages the screen (_NET_SUPPORTING_WM_CHECK)."""
+    def wait_wm(self, timeout=3):
+        """Wait until the WM manages the screen (_NET_SUPPORTING_WM_CHECK),
+        or has ended (check_wm then decides)."""
         check = self.d.intern_atom('_NET_SUPPORTING_WM_CHECK')
         end = time.monotonic() + timeout
         while time.monotonic() < end:
-            if wm.poll() is not None:
-                raise RuntimeError('WM failed; see wm.log')
+            if self.wm.poll() is not None:
+                return
             if self.d.screen().root.get_full_property(check, X.AnyPropertyType):
                 return
             time.sleep(0.02)
@@ -652,16 +655,44 @@ class Session:
         if len(command) > 1:
             subprocess.run(command, env=self.env, timeout=10, check=False)
 
+    def start_wm(self):
+        if not os.access(self.wm_command[0], os.X_OK):
+            raise RuntimeError(f'No WM at {self.wm_command[0]}: run bridge-wm/build.sh (scripts/setup.sh does)')
+        self.wm = self.spawn(self.wm_command + ['--ipc', str(self.ipc)] +
+                             ([] if self.composite else ['--no-composite']), 'wm')
+
+    def check_wm(self, when):
+        """Start the WM again when it has ended; raise when it ends too often."""
+        if not self.wm or self.wm.poll() is None or self.stopping:
+            return
+        now = time.monotonic()
+        while self.wm_starts and now - self.wm_starts[0] > WM_RESTART_WINDOW:
+            self.wm_starts.popleft()
+        if len(self.wm_starts) >= WM_RESTARTS:
+            raise RuntimeError(f'WM exited {when} again; see wm.log')
+        self.wm_starts.append(now)
+        message = f'wm exited {when} ({self.wm.returncode}); starting it again'
+        print(f'{message}, see wm.log', file=sys.stderr)
+        # wm.log, where the message points: after the ended WM's output.
+        try:
+            with (self.state / 'wm.log').open('a') as log:
+                log.write(message + '\n')
+        except OSError:
+            pass
+        self.start_wm()
+        self.wait_wm()
+        if self.wm.poll() is not None:
+            raise RuntimeError(f'WM exited {when}; see wm.log')
+
     def run(self):
         if self.compositor:
             # win4wine's labwc manages the windows; it ends the session when this exits.
-            wm = None
             self.configure_outputs()
         self.show_welcome('logon')
         if not self.compositor:
-            wm = self.spawn(self.wm_command + ['--ipc', str(self.ipc)] +
-                            ([] if self.composite else ['--no-composite']), 'wm')
-            self.wait_wm(wm)
+            self.start_wm()
+            self.wait_wm()
+            self.check_wm('at its start')
         if self.cursor_theme and shutil.which('xsetroot') and not self.compositor:
             # The WM's root cursor comes from the core cursor font; xsetroot takes the theme's.
             subprocess.run(['xsetroot', '-cursor_name', 'left_ptr'], env=self.env, check=False)
@@ -687,8 +718,7 @@ class Session:
         crashes = deque()
         attempt = 0
         while not self.stopping:
-            if wm and wm.poll() is not None:
-                raise RuntimeError('WM exited during session')
+            self.check_wm('during the session')
             attempt += 1
             self.request.unlink(missing_ok=True)
             ipc_win = 'Z:' + str(self.ipc).replace('/', '\\')
@@ -700,8 +730,7 @@ class Session:
             ready = False
             missing = None  # since when the started shell's taskbar is away
             while not self.stopping:
-                if wm and wm.poll() is not None:
-                    raise RuntimeError('WM exited during session')
+                self.check_wm('during the session')
                 if im and im.poll() is not None:
                     im = self.restart_input_method(im_restarts)
                 has_tray = self.tray()
@@ -732,7 +761,7 @@ class Session:
                 # While the shell starts, its taskbar may get its class or
                 # size without an event this client sees; check every second.
                 next_due = self.run_due()
-                self.wait((wm, im, proxy, shell), next_due if ready and missing is None else 1)
+                self.wait((self.wm, im, proxy, shell), next_due if ready and missing is None else 1)
             if self.stopping:
                 break
             self.due = []  # the next shell's start plans them again
@@ -748,7 +777,7 @@ class Session:
                 crashes.popleft()
             self.status('retry', attempt=attempt, failures=len(crashes))
             if len(crashes) >= self.failures:
-                self.fallback(wm)
+                self.fallback()
                 return
             time.sleep(1)
 
@@ -796,7 +825,7 @@ class Session:
                              stderr=subprocess.DEVNULL, start_new_session=True)
         return True
 
-    def fallback(self, wm):
+    def fallback(self):
         self.hide_welcome()
         if self.guard:
             self.guard.stop_saving()
@@ -814,11 +843,10 @@ class Session:
         fallback = self.spawn([self.wine, 'explorer', home], 'fallback', env)
         terminal = self.spawn(['xterm', '-title', 'XP shell recovery'], 'recovery-terminal', env)
         while not self.stopping:
-            if wm and wm.poll() is not None:
-                raise RuntimeError('WM exited during fallback')
+            self.check_wm('during the fallback')
             if fallback.poll() is not None and terminal.poll() is not None:
                 break
-            self.wait((wm, fallback, terminal))
+            self.wait((self.wm, fallback, terminal))
 
     def end_programs(self):
         """At a log off, end what else runs in the login session (logoff.py), while the X server is still there."""

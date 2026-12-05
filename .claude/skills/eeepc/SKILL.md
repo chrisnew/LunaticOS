@@ -44,7 +44,7 @@ $E insession probe.sh                          # a script from here, run inside 
    | Changed | Then |
    |---|---|
    | proxy, xp-explorer, xptray (bridge) | `bridge-wm/build.sh` there; reload with `pkill -x proxy.exe` **only after checking no Windows program is open** (the shell restarts and ends them all). Never `pkill -f` with a pattern that is in the ssh command line: it kills the ssh shell |
-   | WM, supervisor, session scripts | the user logs off and on (the session ends when the WM exits). A WM change goes into both `wm.c` and `wm.py` (`tests/wm_parity.py`) |
+   | WM, supervisor, session scripts | the user logs off and on (the session ends when the WM exits). A WM change is checked with `tests/wm_steps.py` |
    | Wine | the user logs off; here `wine/container-build.sh --deploy HOST`; then there the prefix additions as `scripts/setup.sh` runs them after a Wine build: `prefix/extras.py`, `session/linux_apps.py`, `xp-explorer/scripts/pins.py` in `xvfb-run`, then `wineserver -k` and `-w`, then `prefix/stage.py PREFIX --wine WINE` in an `xvfb-run` of its own (XP's registry profile, which would else keep the next login waiting; about 9 minutes in all). A session needs the user's password: ask them to log on |
    | prefix additions (`extras.py` VERSION) | as for Wine, without the build |
 

@@ -87,7 +87,7 @@ own patches (0139, 0141, 0142) build on the Windows 7 ones. They go when the pat
 ## Screen savers and the lock screen
 
 - The screen savers are XP's own, with XP's settings; the session only decides when to start them, because Wine starts none.
-- Idle time is watched by a small C helper, not by the WM, so that `wm.c` and `wm.py` do not both have to do it, and with XSync
+- Idle time is watched by a small C helper, not by the WM, so that the WM does not have to do it, and with XSync
   alarms, so that an idle Atom is not woken up.
 - The lock screen is inside the session, not LightDM's (`dm-tool lock`): a VT switch with a second X server and a Python/GTK
   greeter would take seconds on the Atom and flicker, while XP locks at once. The price is X's usual limit: if the lock screen

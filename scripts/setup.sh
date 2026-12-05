@@ -123,7 +123,7 @@ packages=(
     cabextract p7zip-full xvfb xauth
     # the session: X, the WM and tray bridge, recovery terminal, root cursor
     xserver-xorg x11-xserver-utils x11-xkb-utils xterm python3 python3-xlib
-    # the WM in C (bridge-wm/wm.c); without it the session runs wm.py
+    # the WM (bridge-wm/wm.c): bridge-wm/build.sh stops the setup without it
     libxcb1-dev
     python3-gi gir1.2-glib-2.0 gir1.2-gdkpixbuf-2.0 librsvg2-common
     # My Network Places: mDNS (session/network_places.py)
@@ -261,7 +261,7 @@ else
 fi
 
 step 'Bridge'
-"$root/bridge-wm/build.sh"
+"$root/bridge-wm/build.sh" || { printf 'Building .local/bridge failed\n' >&2; exit 1; }
 printf 'Built .local/bridge\n'
 
 labwc=$local/labwc-install/bin/labwc
