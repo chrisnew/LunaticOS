@@ -161,9 +161,9 @@ its SMB port still answers, so the drive stays connected and every access to it 
 
 ## The permission prompt and polkit
 
-The session's container has no polkit. `tools/bench/polkit-test.sh` runs the agent (`session/polkit_agent.py`,
+The session's container has no polkit. `tools/bench/polkit-test.sh` runs the agent (`session/polkit-agent.c`, which it builds there,
 [plans/uac.md](../../../plans/uac.md)) against the real one in a throwaway container of the bench's image, which it makes and
-removes itself (it installs `polkitd` and `pkexec`, so it needs the network). Most checks use a made-up prompt,
+removes itself (it installs `polkitd`, `pkexec` and the agent's build tools, so it needs the network). Most checks use a made-up prompt,
 `tools/bench/polkit-prompt.py`, which types what a file says; the last ones the real prompt on an Xvfb, with polkit's helper
 (they need `.local/assets` with `credui`). It prints PASS or FAIL for each check. `polkit-test.sh DIR` saves screenshots of
 the prompt's states there; `KEEP=1` leaves the container.
@@ -174,7 +174,7 @@ password is "Secret ^1". `--users a,b`, `--password` and `--lock-request` change
 Only the screenshot of `shot` is needed to see it; type with `drive`.
 
 To try it as the session runs it (hiding before the lock screen and the screen saver), `tools/bench/agent-mock.py` takes
-polkitd's place: install `polkitd` in the container (`docker exec NAME apt-get update`, then `apt-get install polkitd`), run
+polkitd's place (it runs the real agent on a private bus with a made-up polkitd): install `polkitd` in the container (`docker exec NAME apt-get update`, then `apt-get install polkitd`), run
 `python3 tools/bench/agent-mock.py install` with the session stopped, `start`, and then
 `python3 tools/bench/agent-mock.py ask` for a request. `sync` puts the real agent back; the log is `polkit.log`.
 

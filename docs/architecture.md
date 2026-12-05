@@ -307,14 +307,14 @@ everything else: nothing polls, so an idle machine is not woken up.
 - A lock screen that dies without unlocking (exit status 0) is started again. One that fails three times without ever locking is
   given up, so that a broken one does not restart for ever.
 
-## Administrator permission (`session/polkit_agent.py`, `greeter/xp-permission.py`)
+## Administrator permission (`session/polkit-agent.c`, `greeter/xp-permission.py`)
 
 When something on the Linux side needs administrator rights through polkit (XP's User Accounts, `pkexec`, `systemctl` and
 other D-Bus services), the desktop fades to XP's grey and a dialog in XP's look says which program wants to do what, and
 asks for an administrator's password ([plans/uac.md](../plans/uac.md)). Only in the XP shell's X11 session.
 
 ```text
-program ─► polkitd ─► session/polkit_agent.py ─► greeter/xp-permission.py ─► polkit-agent-helper-1 ─► PAM
+program ─► polkitd ─► session/polkit-agent.c ─► greeter/xp-permission.py ─► polkit-agent-helper-1 ─► PAM
              ▲         (Gio, one at a time)        (fades, draws, asks)          (setuid root)         │
              └───────────────────────── "this user has proven who they are" ◄──────────────────────────┘
 supervisor (session/screen.py) ─► the agent: "hide" before the lock screen or a screen saver, "show" after it
@@ -784,7 +784,7 @@ netplwiz ─► netapi32 NetUser*, NetLocalGroup* (0179) ─► lunaticaccounts.
   desktop yet ([plans/samba.md](../plans/samba.md), decision 12).
 - **The root helper**: pkexec runs only a root-owned copy of `session/account_root.py` (`session/account_setup.py` installs
   it, with its polkit action). polkit runs it only for the active local session and only after an administrator's password,
-  which the [permission prompt](#administrator-permission-sessionpolkit_agentpy-greeterxp-permissionpy) asks for. It checks every name and argument, runs no shell, takes passwords on stdin (from the DLL they
+  which the [permission prompt](#administrator-permission-sessionpolkit-agentc-greeterxp-permissionpy) asks for. It checks every name and argument, runs no shell, takes passwords on stdin (from the DLL they
   travel in a file in `/run/user/UID`, deleted as it is read), and refuses to remove the account in use or the last
   administrator who can log on.
 - **One password for a wizard**: every change is an `account.py` of its own, and polkit asks each new parent of pkexec

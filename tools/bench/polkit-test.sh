@@ -1,5 +1,5 @@
 #!/bin/bash
-# The permission prompt's agent (session/polkit_agent.py) against the real
+# The permission prompt's agent (session/polkit-agent.c) against the real
 # polkit, first with a made-up prompt, then with the real one
 # (greeter/xp-permission.py) on Xvfb and polkit's own helper. It runs in a
 # throwaway container of the bench's image with polkitd and pkexec installed,
@@ -33,9 +33,13 @@ git -C "$root" show "$old_setup:session/account_setup.py" |
     docker exec -i "$name" sh -c "cat > $checkout/session/account_setup_old.py"
 echo "container $name: installing polkit"
 docker exec "$name" sh -c 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -yq \
-    --no-install-recommends polkitd pkexec' >/tmp/polkit-test-apt.$$ 2>&1 ||
+    --no-install-recommends polkitd pkexec gcc pkg-config libglib2.0-dev' >/tmp/polkit-test-apt.$$ 2>&1 ||
     { tail -20 /tmp/polkit-test-apt.$$; rm -f /tmp/polkit-test-apt.$$; exit 1; }
 rm -f /tmp/polkit-test-apt.$$
+# The agent, as bridge-wm/build.sh builds it.
+docker exec -w "$checkout" "$name" sh -c 'mkdir -p .local/bridge && gcc -std=gnu11 -O2 -Wall -Wextra -Wno-unused-parameter \
+    -o .local/bridge/polkit-agent session/polkit-agent.c $(pkg-config --cflags --libs gio-unix-2.0)'
+docker exec "$name" chown -R tester "$checkout/.local"
 status=0
 docker exec -w "$checkout" "$name" python3 -B tools/bench/polkit-test.py || status=$?
 if [[ -n $shots ]]; then

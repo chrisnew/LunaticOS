@@ -20,7 +20,7 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
-AGENT = ROOT / 'session/polkit_agent.py'
+AGENT = ROOT / '.local/bridge/polkit-agent'  # session/polkit-agent.c, built by polkit-test.sh
 PROMPT = ROOT / 'tools/bench/polkit-prompt.py'
 POLKITD = '/usr/lib/polkit-1/polkitd'
 USER, PASSWORD = 'tester', 'Secret ^1'
@@ -181,7 +181,7 @@ class Bench:
         return len(self.events('start'))
 
     def agent_command(self, prompt=None):
-        return [sys.executable, '-B', str(AGENT), '--process', str(os.getpid()), '--prompt',
+        return [str(AGENT), '--process', str(os.getpid()), '--prompt',
                 prompt or f'{sys.executable} -B {PROMPT} {self.directory}']
 
     def start_agent(self, command=None):
@@ -518,7 +518,7 @@ def one_permission_for_a_wizard(b):
                               'pkexec'))
         before = b.agent_log().count('registered for the process')
         with open(b.log, 'ab') as log:
-            b.agent = subprocess.Popen([sys.executable, '-B', str(AGENT), '--process', str(parent), '--prompt',
+            b.agent = subprocess.Popen([str(AGENT), '--process', str(parent), '--prompt',
                                         f'{sys.executable} -B {PROMPT} {b.directory}'], stdin=subprocess.PIPE,
                                        stdout=subprocess.PIPE, stderr=log)
         b.registrations(before + 1)
@@ -651,7 +651,7 @@ def helpers():
 def real_agent(b):
     before = b.agent_log().count('registered for the process')
     with open(b.log, 'ab') as log:
-        b.agent = subprocess.Popen([sys.executable, '-B', str(AGENT), '--process', str(os.getpid()), '--assets',
+        b.agent = subprocess.Popen([str(AGENT), '--process', str(os.getpid()), '--assets',
                                     '/opt/assets'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
                                    env=dict(os.environ, DISPLAY=DISPLAY))
     b.registrations(before + 1)
