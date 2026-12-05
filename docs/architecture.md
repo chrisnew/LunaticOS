@@ -15,7 +15,7 @@ Display manager (LightDM)
       ├─ session/logind-watch.c ...... locks on logind's request and before sleep
       ├─ session/network_places.py .... devices on the local network in My Network Places
       ├─ session/removable.py ......... mounts USB sticks and memory cards
-      ├─ session/netdrive_watch.py .... takes network drives off line while their computer is away
+      ├─ session/netdrive-watch.c ..... takes network drives off line while their computer is away
       ├─ session/smb_share.py --start . starts Samba if folders are shared, then ends
       ├─ proxy.exe (on Wine) .......... stand-ins for Linux windows, and their XP frames
       └─ xp-explorer.exe (on Wine) .... the XP shell (explorer.exe extracted from the ISO)
@@ -618,7 +618,7 @@ XP's folders ─► mpr WNetOpenEnumW ─► lunaticnp.dll ─┬─► computer
 - **A computer that goes away** (switched off, out of the Wi-Fi's reach) would otherwise freeze things: every access to its
   gvfs mount blocks for 20 s before it fails. Wine looked at every drive whenever it turned a Linux path into a Windows one,
   so no program started at all (patch 0174). What touches the drive itself still blocked, 40 to 100 s a call, so
-  `session/netdrive_watch.py` asks each server's SMB ports every 5 s and takes the share's link away while they do not
+  `session/netdrive-watch.c` asks each server's SMB ports every 5 s and takes the share's link away while they do not
   answer: calls then fail at once, XP says "Disconnected Network Drive", and the link comes back with the server. It takes
   about 15 s to notice. A server it has never reached (a name only NetBIOS resolves) is left alone.
 - Linux programs see the same files, at `/run/user/UID/gvfs/smb-share:server=…,share=…`.

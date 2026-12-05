@@ -162,7 +162,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/removable.py` | Mounting sticks and cards as they come (`session/removable.py`): reading `udisksctl`'s output, which file systems are mounted and when, with a stand-in for `udisksctl` |
 | `tests/hotplug-probe.c` | The removable drives, `WM_DEVICECHANGE` messages and eject as a Windows program sees them; in the bench with `tools/bench/udisks-mock.py` (skill `bench`) |
 | `tests/smb_connect.py` | Mounting a network share and listing a computer's shares (`session/smb_connect.py`): requests, names, error codes, the links in the prefix, waiting for a share to answer and the list's lines, with a stand-in for gvfs |
-| `tests/netdrive_watch.py` | Taking network drives off line and back (`session/netdrive_watch.py`) with made-up servers; no Wine, no network |
+| `tests/netdrive_watch.py` | Taking network drives off line and back (`session/netdrive-watch.c`) with made-up servers; no Wine, no network |
 | `tests/netdrive.c` | Network drives as a Windows program sees them (Wine patch 0171 and `lunaticnp.dll`): mapping, universal names, passwords, open files, remembered drives. In the bench with `bench.sh smb` (skill `bench`) |
 | `tests/smb_share.py` | Sharing a folder (`session/smb_share.py`): names, folders, what `net usershare` refuses, Samba started with a share and stopped with the last, the entries that visitors pass through on the folders above (task 9), with stand-ins for `net` and `systemctl`; real folders and ACLs in a temporary folder, so in the bench |
 | `tests/samba_setup.py` | Samba's set-up for sharing (`session/samba_setup.py`): `smb.conf` changed and restored, the polkit rule, the account lunatic-net (made through a stand-in); on a made-up root folder |
