@@ -37,6 +37,10 @@ def environment(base, config, shell):
     disabled = 'mscoree' if shell['module'] == 'xp-explorer' else 'mscoree,mshtml'
     env = dict(base, WINEPREFIX=str(prefix), WIN4WINE_EXTERNAL_SHELL='1',
                WINEDLLOVERRIDES=f'explorer=b;{shell["module"]}=n;{disabled}=;uxtheme=b;winemenubuilder.exe=d')
+    # Wine's explorer.exe hands the folders it is asked to open ("explorer C:\",
+    # "start C:\", Wine programs) to the shell's own explorer (Wine 0090), and
+    # "control" opens XP's Control Panel through it (0210).
+    env['WIN4WINE_FOLDER_SHELL'] = shell['command']
     # The prefix decides its architecture; the recovery prefix takes Wine's default.
     env.pop('WINEARCH', None)
     # "wine" in the session's prefix must be this Wine, not another one in

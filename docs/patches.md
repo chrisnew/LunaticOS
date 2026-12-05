@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 209 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 210 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -16,11 +16,11 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, and the `EndTask` of 0200), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, and the `EndTask` of 0200), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
-- 0090 additionally needs `WIN4WINE_FOLDER_SHELL`, which upstream's ReactOS shell session set; LunaticOS sets it nowhere.
+- 0090 additionally needs `WIN4WINE_FOLDER_SHELL`, which the XP session sets to XP's explorer (`session/wineenv.py`), and 0210 builds on it.
 - `WIN4WINE_SHELL=reactos` (upstream's ReactOS shell session; nothing sets it here) makes 0067 leave out the parts meant for XP.
 - What is marked "XP session" only takes effect with `WIN4WINE_EXTERNAL_SHELL` set and `WIN4WINE_SHELL` unset (the XP shell session, the
   only one LunaticOS has).
@@ -34,8 +34,8 @@ Changes for the XP shell only take effect in processes that have the environment
 
 LunaticOS removed upstream's ReactOS and Windows 7 shells, but their patches are still in the series:
 
-- 0093, 0090 and 0143 (ReactOS) and 0121–0137 (Windows 7) only act with `WIN4WINE_SHELL=reactos` or `win7`, or with
-  `WIN4WINE_FOLDER_SHELL`, and nothing sets those any more. They are dormant.
+- 0093 and 0143 (ReactOS) and 0121–0137 (Windows 7) only act with `WIN4WINE_SHELL=reactos` or `win7`, and nothing sets those
+  any more. They are dormant. 0090 is in use again: the XP session sets `WIN4WINE_FOLDER_SHELL` (0210).
 - 0094–0119 apply without them (APIs, Wine fixes and version 4 visual styles that the Windows 7 shell needed). They are harmless for
   XP but no longer needed.
 - XP's own patches build on some of them: 0139, 0141 and 0142 reuse code from 0130, 0132 and 0133.
@@ -185,7 +185,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 
 The labwc and wlroots patches are in `wayland/patches/` ([wayland.md](wayland.md)). Their format is the same as the Wine patches'.
 
-### The ReactOS shell (0090–0093; upstream's; 0090 and 0093 dormant here)
+### The ReactOS shell (0090–0093; upstream's; 0093 dormant here, 0090 used by the XP session)
 
 | No. | Contents | Opt-in | Upstream |
 |---|---|---|---|
@@ -353,6 +353,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0207 | winmm: MIDI drivers installed in `Drivers32` (`midi`, `midi1` to `midi9`) are loaded, as on Windows, and a driver gets its own device numbers from 0 (Wine passed its global ones, which only its first driver could take); before, Wine loaded only mmdevapi and the mappers, so without an ALSA sequencer there was no MIDI device. Setup installs `lunaticsynth.dll`, our software synth on DirectMusic with XP's `gm.dls`, as `midi1` ([architecture.md](architecture.md), "MIDI"; `tests/midi-synth.c`). It belongs with 0001–0011 and has not been renumbered yet | no | good |
 | 0208 | ntdll: in the XP session a file name with a stream (`Thumbs.db:encryptable`) is refused as invalid, as a file system without streams (FAT) does. Wine takes `:` as part of a name, so each time XP's shell32 wrote thumbnails an empty `Thumbs.db:encryptable` appeared in the Linux folder (from upstream win4wine, their 0205) | yes | no |
 | 0209 | localspl: a CUPS print job gets its whole title, also when it is not ASCII (the converted title's buffer was given as len + 3 + 1 bytes, so XP's Japanese test page became "テスト "). cups-pdf names its files from the job's title because `scripts/setup.sh` sets the PDF printer's TitlePref to 1 (from upstream win4wine, their 0206) | no | good |
+| 0210 | control: in the XP session `control` and `control printers` (Run box, programs) open XP's Control Panel and Printers and Faxes, through `explorer.exe` and 0090, instead of Wine's Control Panel and nothing (from upstream win4wine, their 0208) | yes | no |
 
 ## Order
 

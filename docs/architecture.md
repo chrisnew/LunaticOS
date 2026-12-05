@@ -260,6 +260,8 @@ system" message answers instead, as the supervisor would start Wine anew without
   together by `session/wineenv.py`. `win4wine-wine` (`session/wine.py`, installed into `~/.local/bin`) uses the same, so Windows programs
   started from outside the session look and behave as in the session (without the opt-in they get Wine's standard look). Inside the
   session, plain `wine` is started.
+  `WIN4WINE_FOLDER_SHELL` names XP's explorer: Wine's `explorer.exe` (`explorer C:\path`, `start C:\`) hands the folders it opens
+  to the shell's window (0090), and `control` and `control printers` open XP's Control Panel and Printers and Faxes (0210).
 - It does not wake periodically (only while waiting for the taskbar at startup does it check once a second). Logs go to
   `~/.local/state/win4wine/`; at each start the previous one becomes `*.log.1`. Wine logs only errors by default
   (`WINEDEBUG=+timestamp,fixme-all`, inherited by every Windows program in the session). To investigate, choose Wine channels with

@@ -207,3 +207,4 @@
 0207-winmm-drivers32-midi.patch
 0208-ntdll-external-xp-no-stream-files.patch
 0209-localspl-cups-job-title-length.patch
+0210-control-external-shell-folders.patch
