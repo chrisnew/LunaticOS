@@ -47,6 +47,7 @@ Clicking in a folder window and then on the Start button called
 CreateBitmapFromDxSurface from explorerframe; as a stub the shell ended
 ("unimplemented function"); failing, the shell and the window go on.
 Scope: new exports only; nothing that Wine already exported changes.
+Upstream: maybe: the new exports are general, but they are many in one patch and some are stubs; split them by DLL first.
 ---
  dlls/gdi32/gdi32.spec           |  2 +-
  dlls/gdi32/objects.c            | 13 +++++++
@@ -423,7 +424,7 @@ index df06c4f..8699f6c 100644
  /* nonclient area */
  extern LRESULT NC_HandleSysCommand( HWND hwnd, WPARAM wParam, LPARAM lParam );
 diff --git a/dlls/user32/desktop.c b/dlls/user32/desktop.c
-index c7ebad1..163921b 100644
+index aa4e9f44..163b7d37 100644
 --- a/dlls/user32/desktop.c
 +++ b/dlls/user32/desktop.c
 @@ -127,17 +127,20 @@ LRESULT WINAPI DesktopWndProcW( HWND hwnd, UINT message, WPARAM wParam, LPARAM l
@@ -464,8 +465,8 @@ index c7ebad1..163921b 100644
 +             ((bitmapSize.cx < width) || (bitmapSize.cy < height))))
          {
              HBRUSH brush = hbrushPattern;
-             if (!brush) brush = (HBRUSH)GetClassLongPtrW( hwnd, GCLP_HBRBACKGROUND );
-@@ -177,50 +178,51 @@ BOOL WINAPI PaintDesktop(HDC hdc)
+             /* The desktop window's class brush is its own process's: the XP shell
+@@ -180,50 +181,51 @@ BOOL WINAPI PaintDesktop(HDC hdc)
              if (scaled_wallpaper)
              {
                  int mode = SetStretchBltMode( hdc, HALFTONE );
@@ -537,7 +538,7 @@ index c7ebad1..163921b 100644
              }
              DeleteDC( hMemDC );
          }
-@@ -228,6 +230,18 @@ BOOL WINAPI PaintDesktop(HDC hdc)
+@@ -231,6 +233,18 @@ BOOL WINAPI PaintDesktop(HDC hdc)
      return TRUE;
  }
  
