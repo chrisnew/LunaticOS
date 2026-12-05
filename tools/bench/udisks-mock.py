@@ -14,7 +14,7 @@ stick), --luks PASSWORD (each partition encrypted: unlocking it shows the file s
 Unlocking, locking, and the order in which a pulled stick's devices go, are as udisks 2.10 does them.
 
 bench.sh runs "udisks-mock.py serve" as root on the container's system bus, where it owns
-org.freedesktop.UDisks2: Wine's mountmgr.sys, session/removable.py and udisksctl talk to it as to the real
+org.freedesktop.UDisks2: Wine's mountmgr.sys, session/removable.c and udisksctl talk to it as to the real
 daemon. The block devices are the host's loop devices bound as /dev/sdb, /dev/sdb1 and so on (bench.sh up):
 they can be seen, not opened, as a stick's device on the EeePC. Mounting makes /media/tester/LABEL a link to the
 stick's folder; unmounting fails while a process has a file of the folder open or is inside it.
