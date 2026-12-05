@@ -13,7 +13,7 @@ Display manager (LightDM)
       ├─ session/idle-watch.c ......... says when the user is idle (screen savers)
       ├─ greeter/xp-lock.py ........... the lock screen, while the screen is locked
       ├─ session/logind-watch.c ...... locks on logind's request and before sleep
-      ├─ session/network_places.py .... devices on the local network in My Network Places
+      ├─ session/network-places.c ..... devices on the local network in My Network Places
       ├─ session/removable.c .......... mounts USB sticks and memory cards
       ├─ session/netdrive-watch.c ..... takes network drives off line while their computer is away
       ├─ session/smb_share.py --start . starts Samba if folders are shared, then ends
@@ -353,10 +353,13 @@ supervisor (session/screen.py) ─► the agent: "hide" before the lock screen o
   session it watches with inotify and follows packages being installed and removed. The session starts it 5 s after the taskbar:
   the menu keeps its entries between sessions, and what changed since the last one comes in then.
 
-## My Network Places (`session/network_places.py`)
+## My Network Places (`session/network-places.c`, `session/network_places.py`)
 
 XP's own My Network Places lists the devices on the local network as plain shortcuts in the user's `Network Shortcuts`
-folder, which the folder shows and follows while it is open. The supervisor starts the helper once the shell is up (XP shell).
+folder, which the folder shows and follows while it is open. The supervisor starts the watch, `session/network-places.c`, once
+the shell is up (XP shell). It follows Avahi, SSDP and the interfaces, and on a change (after 3 s, 10 s at most) runs
+`session/network_places.py --write` with the services as JSON lines; that program writes the shortcuts and `computers.txt` and
+ends (only the C watch stays; until 2026-12-06 the Python program did it all).
 
 | Announced | Shortcut | A double click |
 |---|---|---|
@@ -632,7 +635,7 @@ Map Network Drive wizard. Wine patch 0175 passes the shell's questions to the pr
 
 - **The lists** are the provider's (`NPOpenEnum`): the network holds one workgroup, "Workgroup" (as Wine's
   `NetGetJoinInformation` names this computer's). Its computers are those that announce `_smb._tcp`, read from
-  `C:\xp\network-places\computers.txt`, which [My Network Places](#my-network-places-sessionnetwork_placespy) writes: no
+  `C:\xp\network-places\computers.txt`, which [My Network Places](#my-network-places-sessionnetwork-placesc-sessionnetwork_placespy) writes: no
   second scan, and none with it switched off. XP shows each with its comment, "Visitor's laptop (laptop)".
 - **A computer's shares** come from gvfs's own browsing (`smb://SERVER/`), through `smb_connect.py`, with each share's comment
   and without hidden ones (`$`). gvfs has the keyring and the same logon as the mounts. It offers no anonymous logon there and

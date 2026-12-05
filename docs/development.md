@@ -18,7 +18,7 @@ To just use LunaticOS, `scripts/setup.sh` from [INSTALL.md](../INSTALL.md) is en
 | `wine/` | The Wine it is based on (`upstream.env`), the patches (`patches/` and `series`), the build (`build.sh`), applying the patches (`patch-state.py`) |
 | `bridge-wm/` | The X11 WM (`wm.c`), the Win32 proxy (`proxy.c`), the tray broker (`tray.c`), a tool for investigations (`inspect.c`) |
 | `wayland/` | The Wayland session: labwc and wlroots versions (`upstream.env`), patches (`patches/`), the build (`build.sh`), labwc's configuration (`labwc/`), startup (`session.sh`) |
-| `session/` | Starting and watching the session (`supervisor.py`), the Start menu of Linux apps (`linux_apps.py`), My Network Places (`network_places.py`), mounting USB sticks (`removable.c`), `win4wine-wine` for use outside the session (`wine.py`; the Wine environment is in `wineenv.py`), registering the session |
+| `session/` | Starting and watching the session (`supervisor.py`), the Start menu of Linux apps (`linux_apps.py`), My Network Places (`network-places.c`, which runs `network_places.py`), mounting USB sticks (`removable.c`), `win4wine-wine` for use outside the session (`wine.py`; the Wine environment is in `wineenv.py`), registering the session |
 | `prefix/` | Creating the prefix (`create.py`), updating it (`stage.py`), appearance and DPI (`display.py`), registry settings (registry profiles) |
 | `extract/` | Taking only the needed files from the ISO (`extract.py`), detecting the XP language (`media.py`) |
 | `greeter/` | The XP Welcome screen for LightDM, the log on/log off screens, XP's cursors |
@@ -184,7 +184,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/jet.c` | XP's database components ([plans/jet.md](../plans/jet.md)): creates an `.mdb` with ADOX over the Jet 4.0 provider, writes rows and reads them back through an ADO Recordset; `--read FILE` counts the rows of an existing database's tables. 32-bit; in the bench or on the EeePC |
 | `tests/netshare.c` | Folder sharing as XP's Sharing tab does it (Wine patches 0176–0178, `lunaticshare.dll`): shares and their access, the firewall and the guest question it asks. In the bench (`bench.sh start` sets Samba up) |
 | `tests/netbrowse.c` | Browsing as XP's shell does it (Wine patch 0175 and `lunaticnp.dll`): the workgroup, its computers, shares, what a path stands for and what holds it, connections without a drive letter. In the bench with `bench.sh smb` |
-| `tests/network_places.py` | My Network Places: names, URLs, mDNS, SSDP and UPnP descriptions (hostile ones too), the shortcuts per device, and which files are touched; no Wine, no network |
+| `tests/network_places.py` | My Network Places: names, URLs, mDNS, SSDP and UPnP descriptions (hostile ones too), the shortcuts per device, and which files are touched; the C watch with a local HTTP server and a stand-in Avahi on a private bus; no Wine, no network |
 | `tests/linuxcols.py` | The plain C part of XP Explorer's Linux columns: the permissions as `ls -l` writes them, user and group names, the paths left alone (host gcc; no Wine, no X) |
 | `tests/recovery_integration.py CONFIG.json` | Switching over when the shell crashes |
 | `tests/greeter_layout.py ASSETS`, `tests/cursor_theme.py ASSETS` | The Welcome screen's layout (96, 120 and 144 DPI), the cursors (32 and 64) |
