@@ -12,7 +12,7 @@ Display manager (LightDM)
       ├─ fcitx5 ....................... Japanese input
       ├─ session/idle-watch.c ......... says when the user is idle (screen savers)
       ├─ greeter/xp-lock.py ........... the lock screen, while the screen is locked
-      ├─ session/logind-watch.py ...... locks on logind's request and before sleep
+      ├─ session/logind-watch.c ...... locks on logind's request and before sleep
       ├─ session/network_places.py .... devices on the local network in My Network Places
       ├─ session/removable.py ......... mounts USB sticks and memory cards
       ├─ session/netdrive_watch.py .... takes network drives off line while their computer is away
@@ -296,7 +296,7 @@ everything else: nothing polls, so an idle machine is not woken up.
   - **LockWorkStation** (patch 0159), e.g. `rundll32.exe user32.dll,LockWorkStation`.
   - **A screen saver starts with "On resume, password protect"**: the lock screen waits below the screen saver without the grabs,
     and takes them when the screen saver's window goes. Within 5 seconds of its start, no password is asked for (XP's grace period).
-  - **logind** (`session/logind-watch.py`): the session's `Lock` signal (`loginctl lock-session`), and before sleep (a closed lid),
+  - **logind** (`session/logind-watch.c`): the session's `Lock` signal (`loginctl lock-session`), and before sleep (a closed lid),
     which it delays with an inhibitor until the screen is locked (`lock_on_suspend`).
 - **One lock screen waits** (`--standby`), started with the guard and again after each unlock: starting one and its first
   drawing take about 2 s on the EeePC. It loads the XP files, draws the screen once off screen and waits for `start` on its
