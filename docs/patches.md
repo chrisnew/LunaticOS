@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 208 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 209 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -352,6 +352,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0206 | ntdll: a program that loads `%gs`, as 16-bit programs and some copy protections do, no longer crashes on a CPU without FSGSBASE (Atom N550). Wine repairs the base at the fault, but gave up when the kernel, having switched threads in between, already reported it as right; a `%gs` instruction that faulted below the size of the TEB is now retried. SimCity 2000's setup stopped at 78% (`tests/gs-base.c`) | no | good |
 | 0207 | winmm: MIDI drivers installed in `Drivers32` (`midi`, `midi1` to `midi9`) are loaded, as on Windows, and a driver gets its own device numbers from 0 (Wine passed its global ones, which only its first driver could take); before, Wine loaded only mmdevapi and the mappers, so without an ALSA sequencer there was no MIDI device. Setup installs `lunaticsynth.dll`, our software synth on DirectMusic with XP's `gm.dls`, as `midi1` ([architecture.md](architecture.md), "MIDI"; `tests/midi-synth.c`). It belongs with 0001–0011 and has not been renumbered yet | no | good |
 | 0208 | ntdll: in the XP session a file name with a stream (`Thumbs.db:encryptable`) is refused as invalid, as a file system without streams (FAT) does. Wine takes `:` as part of a name, so each time XP's shell32 wrote thumbnails an empty `Thumbs.db:encryptable` appeared in the Linux folder (from upstream win4wine, their 0205) | yes | no |
+| 0209 | localspl: a CUPS print job gets its whole title, also when it is not ASCII (the converted title's buffer was given as len + 3 + 1 bytes, so XP's Japanese test page became "テスト "). cups-pdf names its files from the job's title because `scripts/setup.sh` sets the PDF printer's TitlePref to 1 (from upstream win4wine, their 0206) | no | good |
 
 ## Order
 
@@ -424,7 +425,7 @@ The sorting so far:
   - 0151 (each size of a two-size icon from its own image, measured on XP), 0155, 0161, 0162 (mountmgr's match rule, in Wine's
     own UDisks2 code), 0163 (volume arrival and removal, with DBTF_MEDIA as documented; not measured on Windows), 0165, 0166,
     0167, 0174 (an unreachable network drive), 0178, 0183 (GetInheritanceSource), 0191, 0192, 0195 (CPSFUNC_SET_RESULT), 0201,
-    0204, 0206, 0207.
+    0204, 0206, 0207, 0209 (a CUPS job title's buffer size).
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086
