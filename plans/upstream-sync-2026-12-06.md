@@ -1,6 +1,6 @@
 # Taking upstream win4wine's own work into LunaticOS
 
-Status (2026-12-06): tasks 1–5 committed and checked on the bench, task 7 (merge mark) next, then task 6's EeePC part.
+Status (2026-12-06): tasks 1–5 and 7 done (bench; merge mark of upstream `9989e4f`), task 6's EeePC part next: push, deploy, Wine, relogin.
 The user said on 2026-12-06 that the EeePC is back online and that the result may be built and deployed there once finished.
 Decided by the user on 2026-12-06: task 5 taken whole (wm.py retired, CLAUDE.md's rule changed with it) and task 7's merge
 mark recorded at the end. Also asked on 2026-12-06: the sync as a skill (`upstream-sync`, with `tools/upstream-sync.py` and
@@ -65,7 +65,7 @@ with `(cherry picked from commit …)` and `Co-Authored-By: <their author>`.
 | 4 | Our words in the XP's language | `ca7398a` without `shell_verbs.py` (we have none) | tests/network_places.py; English session unchanged | done 2026-12-06 (bench: tests/network_places.py, tests/permission_prompt.py). Our shield kept in the prompt |
 | 5 | Python → C for the resident helpers | `83e4411`(wm.py retired) `d39c748`(tray.c) `5cc404e 8e98c2b dc37ebe 5d35ad4 51f4ae7 ecec4e9 c2e9b4c 5e12c74 a539582` | before each: `git diff <hash>^ master -- <the .py file>` and carry our later fixes into the C file (drift measured 2026-12-06: tray.py 22 lines, linux_apps.py 53, polkit_agent.py 6, removable.py 7, network_places.py 30, the rest 0); the commit's tests; bench session; EeePC memory before/after (skill `eeepc`) | done 2026-12-06 (bench). Each port's tests pass: wm_steps (record made again from our wm.c = our last wm.py, upstream's came from their WM), tray_host, logind_watch, netdrive_watch, linux_apps, polkit_agent (34) + polkit-test.sh (33/33, real polkit), removable (28), network_places, lock_render, screen_guard. Bench tools agent-mock.py and polkit-test.* follow the C agent. Packages in setup.sh and tools/bench/Dockerfile |
 | 6 | Bench: whole session, then EeePC deploy (Wine + relogin), measure RSS of the session's helpers | — | skill `bench`, skill `eeepc`, LOG.md entry | bench done 2026-12-06 (container w4w-cpl, new Wine): session up, only C helpers resident (tray 6 MB, watches 3–6 MB, xp-lock 17 MB RSS); `explorer C:\` opens XP's folder window, `control` XP's Control Panel. **0212 not checked:** `desk.cpl` crashes rundll32 in builtin comctl32 v6 `ImageListImpl_GetCallback` on the bench, also with the Wine of 2026-12-01 (not from this sync); check Display Properties and 0212 on the EeePC. EeePC: open |
-| 7 | Mark upstream as merged | `git merge -s ours upstream/master` with a message that lists what was skipped | `git log master..upstream/master` is empty | open |
+| 7 | Mark upstream as merged | `git merge -s ours upstream/master` with a message that lists what was skipped | `git log master..upstream/master` is empty | done 2026-12-06: merge of upstream `9989e4f` (its PR #24 merge, same tree as `a539582`), row in docs/upstream-sync.md; next: task 6 on the EeePC |
 
 ## Decisions (2026-12-06, the user)
 

@@ -11,7 +11,7 @@ Each sync ends with a merge commit of `upstream/master` (`git merge -s ours`: th
 
 | Date | Upstream's `master` taken up to | What came in | Plan |
 |---|---|---|---|
-| 2026-12-06 | `a539582` (INSTALL: the lock screen is in C too) | 83 of upstream's own commits read; ported: small session and bridge fixes, changes to Wine 0049, 0094, 0102, 0152, 0153, 0194, new Wine 0208–0212, our words in the XP's language, wm.py retired, the tray, the session's watches, the polkit agent and the lock screen in C | [plans/upstream-sync-2026-12-06.md](../plans/upstream-sync-2026-12-06.md) |
+| 2026-12-06 | `9989e4f` (Merge pull request #24, light-helpers; same tree as `a539582`) | 83 of upstream's own commits read; ported: small session and bridge fixes, changes to Wine 0049, 0094, 0102, 0152, 0153, 0194, new Wine 0208–0212, our words in the XP's language, wm.py retired, the tray, the session's watches, the polkit agent and the lock screen in C | [plans/upstream-sync-2026-12-06.md](../plans/upstream-sync-2026-12-06.md) |
 
 ## Not taken
 
