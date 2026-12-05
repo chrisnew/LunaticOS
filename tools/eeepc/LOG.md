@@ -95,6 +95,24 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-06: upstream win4wine's work, new Wine and setup (repo 89e4850)
+
+- **What:** logged off. Checkout `git checkout -B master fork/master` (`89e4850`, the sync of
+  [plans/upstream-sync-2026-12-06.md](../../plans/upstream-sync-2026-12-06.md)). Wine with Wine 0049, 0094, 0102, 0152,
+  0153, 0194 changed and 0208–0212 added: `wine/container-build.sh --deploy 192.168.1.9` from the dev machine (debug build,
+  patch digest `d4a2960d…`; the previous install is `.local/wine-install-old`). Then `scripts/setup.sh --media
+  ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso --greeter` (log `~/setup-2026-12-06.log`):
+  it installed 44 packages (`libxcb-composite0-dev`, `libxcb-damage0-dev`, `libxcb-shape0-dev`, `libxcb-xtest0-dev`,
+  `libglib2.0-dev`, `libgdk-pixbuf-2.0-dev`, `libcairo2-dev`, `libpango1.0-dev` and what they pull in), built the bridge
+  with the new C helpers (`tray`, `logind-watch`, `netdrive-watch`, `linux-apps-watch`, `polkit-agent`, `removable`,
+  `network-places`, `xp-lock`), extracted `tray`'s new file `win32k.sys`, ran the prefix additions and reinstalled the
+  greeter; `sudo systemctl restart lightdm`. The supervisor now runs only the C WM (wm.py retired).
+- **Why:** the C helpers replace their Python versions (less memory at idle); upstream's Wine fixes.
+- **Result:** setup ended without errors; the greeter came back. Session checks: see the plan's task 6.
+- **Undo:** `git checkout -B master 7e6be77` and `scripts/setup.sh` again; Wine: swap `.local/wine-install-old` back. The
+  packages: `apt remove` the eight above (`apt autoremove` the rest).
+- **Setup:** brought by setup itself (`packages` in `scripts/setup.sh`, `bridge-wm/build.sh`, `FILES` in `extract/extract.py`).
+
 ### 2026-12-02: XP's accessories, the New menu and MIDI (Wine 0207, repo 7e6be77)
 
 - **What** (logged off, twice): the checkout to d6d5616, then to 7e6be77 (`git fetch fork && git checkout -B master
