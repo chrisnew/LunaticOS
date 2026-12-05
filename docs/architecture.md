@@ -550,7 +550,10 @@ follows `WM_DEVICECHANGE` and uses Windows APIs only, so it treats sticks, cards
 - **Safely Remove Hardware**: the icon shows while a stick or disc image is in. A click lists XP's "Safely remove USB Mass
   Storage Device - Drive(E:)" (partitions of one stick in one entry; "SD Storage Device" for a card on an SD bus, "Disc
   Image" for an image). Choosing it sends the volume `IOCTL_STORAGE_EJECT_MEDIA`, as XP's Eject does, from a thread of its
-  own. A busy drive gets XP's "Problem Ejecting" message.
+  own. A busy drive gets XP's "Problem Ejecting" message. Before it ejects, it closes the folder windows that show the drive
+  (asking the shell's ShellWindows for `file:///E:/...`), as XP does: a window's change notification kept the folder open and
+  UDisks2 could not unmount it. Only sticks and disc images are listed, not the computer's own CD drive (Wine 0211 reports a
+  disc image's bus type as `BusTypeFileBackedVirtual`).
 - **"Safe To Remove Hardware"** also after XP's own Eject: a stick that was unmounted before its letter went was ejected,
   one whose letter goes while mounted was pulled out. A card whose reader cannot be powered off stays; the balloon comes 3 s
   after it was unmounted.
