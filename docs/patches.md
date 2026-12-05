@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 211 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 212 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -16,7 +16,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211, and the `EndTask` of 0200), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211, 0212, and the `EndTask` of 0200), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -355,6 +355,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0209 | localspl: a CUPS print job gets its whole title, also when it is not ASCII (the converted title's buffer was given as len + 3 + 1 bytes, so XP's Japanese test page became "テスト "). cups-pdf names its files from the job's title because `scripts/setup.sh` sets the PDF printer's TitlePref to 1 (from upstream win4wine, their 0206) | no | good |
 | 0210 | control: in the XP session `control` and `control printers` (Run box, programs) open XP's Control Panel and Printers and Faxes, through `explorer.exe` and 0090, instead of Wine's Control Panel and nothing (from upstream win4wine, their 0208) | yes | no |
 | 0211 | mountmgr: a disc image's drive (a loop device that is a CD or DVD drive) reports `BusTypeFileBackedVirtual` in its `STORAGE_DEVICE_DESCRIPTOR`, as a mounted ISO does on Windows (`ntddstor.h` gets `BusTypeVirtual` and `BusTypeFileBackedVirtual`). Safely Remove Hardware listed the computer's own CD drive as "Disc Image" (from upstream win4wine, their 0209) | no | maybe |
+| 0212 | uxtheme: `GetThemeSysColor` and the other `GetThemeSys*` functions read the theme file the handle belongs to, as on Windows. XP's Display Properties read the 31 colours of the style they apply from a handle of `OpenThemeDataFromFile` and save them after `SetSystemVisualStyle`; Wine gave the active theme's, so Windows Classic → Windows XP saved the classic colours and dialogs, menus and captions stayed grey under Luna (from upstream win4wine, their 0212) | no | good |
 
 ## Order
 
@@ -427,7 +428,7 @@ The sorting so far:
   - 0151 (each size of a two-size icon from its own image, measured on XP), 0155, 0161, 0162 (mountmgr's match rule, in Wine's
     own UDisks2 code), 0163 (volume arrival and removal, with DBTF_MEDIA as documented; not measured on Windows), 0165, 0166,
     0167, 0174 (an unreachable network drive), 0178, 0183 (GetInheritanceSource), 0191, 0192, 0195 (CPSFUNC_SET_RESULT), 0201,
-    0204, 0206, 0207, 0209 (a CUPS job title's buffer size).
+    0204, 0206, 0207, 0209 (a CUPS job title's buffer size), 0212 (GetThemeSys* read the handle's theme, as documented).
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086
