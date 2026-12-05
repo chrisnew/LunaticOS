@@ -132,7 +132,7 @@ packages=(
     # the password prompt for administrator rights (greeter/xp-permission.py),
     # which polkit's agent (session/polkit-agent.c) shows; packages polkitd below
     python3-cairo python3-gi-cairo gir1.2-pango-1.0 gir1.2-gtk-3.0
-    # "Mount" on .iso files (session/iso_mount.py) and USB sticks (session/removable.py),
+    # "Mount" on .iso files (session/iso_mount.py) and USB sticks (session/removable.c),
     # without a password in the session
     udisks2 polkitd pkexec libpam-systemd
     # Network drives over SMB and sftp (gvfs), XP's Sharing tab (Samba's usershares),

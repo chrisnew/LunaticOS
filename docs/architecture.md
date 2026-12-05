@@ -14,7 +14,7 @@ Display manager (LightDM)
       ├─ greeter/xp-lock.py ........... the lock screen, while the screen is locked
       ├─ session/logind-watch.c ...... locks on logind's request and before sleep
       ├─ session/network_places.py .... devices on the local network in My Network Places
-      ├─ session/removable.py ......... mounts USB sticks and memory cards
+      ├─ session/removable.c .......... mounts USB sticks and memory cards
       ├─ session/netdrive-watch.c ..... takes network drives off line while their computer is away
       ├─ session/smb_share.py --start . starts Samba if folders are shared, then ends
       ├─ proxy.exe (on Wine) .......... stand-ins for Linux windows, and their XP frames
@@ -486,16 +486,16 @@ UDisks2); Wine does not read the file.
   device does.
 - **Images stay mounted across a log off**, like a disc left in a drive. A restart of the machine clears them.
 
-## Removable drives (`session/removable.py`)
+## Removable drives (`session/removable.c`)
 
 A USB stick or memory card becomes a **Removable Disk** in My Computer, under "Devices with Removable Storage", with its
 label and XP's icon, and XP's **Eject** switches it off. Linux mounts it, at `/media/USER/LABEL`, so Linux programs see the
 files too; Wine never reads the block device. Linux and Windows are linked only by what `mountmgr.sys` announces.
 
-- **Mounting** is `session/removable.py`'s, which the supervisor starts with the XP shell (setting `removable`, default on).
-  Debian's session has no automounter. It follows `udisksctl monitor` (through `stdbuf -oL`, or the lines come only when a
-  buffer fills), so it sleeps in `read()` while nothing happens, and after a change to a block device it reads `udisksctl
-  dump` once. A file system of a removable drive that UDisks2 does not mark `HintIgnore` or `HintSystem` is mounted once,
+- **Mounting** is `session/removable.c`'s (in Python until 2026-12-06), which the supervisor starts with the XP shell
+  (setting `removable`, default on). Debian's session has no automounter. It follows UDisks2's object manager on the system
+  bus, so it sleeps while nothing happens, and 0.3 s after a change (2 s at most) it looks at the devices; it calls UDisks2's
+  Mount, Unlock, Unmount and Lock itself. A file system of a removable drive that UDisks2 does not mark `HintIgnore` or `HintSystem` is mounted once,
   when it appears (also one that was there at logon). One that was ejected and stays (a card in a reader that cannot be
   powered off) is left alone until it goes and comes back. polkit allows mounting without a password to the active local
   session. A file system that cannot be mounted is told with `xptray.exe --not-formatted E:`. Nothing but a mount is
@@ -518,24 +518,24 @@ A LUKS partition (or disk) on a removable drive is asked for with a password dia
 password it becomes a Removable Disk like any other, with Found New Hardware the first time, AutoPlay and Safely Remove
 Hardware. Cancel leaves it locked.
 
-- **`removable.py` asks and unlocks.** For each new locked container it runs `xptray.exe --unlock NAME BYTES` (`--quiet`
-  for one that was there at logon), one at a time, and waits on its output beside `udisksctl monitor`'s. They talk in
+- **`removable.c` asks and unlocks.** For each new locked container it runs `xptray.exe --unlock NAME BYTES` (`--quiet`
+  for one that was there at logon), one at a time, and waits on its output beside UDisks2's signals. They talk in
   lines: the dialog writes `passphrase:...` for each try and reads `ok`, `wrong`, `failed` or `gone` (pulled out). Closing
   it without a line (exit code 1) is Cancel. The dialog stays open while unlocking ("Unlocking..."), as LUKS2's key
   derivation takes seconds on a slow computer, and a wrong password costs no new Wine process.
-- **The password goes through pipes only**: from the dialog's output to `udisksctl unlock --key-file /dev/stdin`, which
-  takes the bytes as they are (UTF-8, no newline). It is never in a command line (readable in `/proc`), a file or the log.
+- **The password goes through a pipe and D-Bus only**: from the dialog's output to UDisks2's Unlock, as `keyfile_contents`,
+  the bytes as they are (UTF-8, no newline). It is never in a command line (readable in `/proc`), a file or the log.
 - **The dialog** is XP's "Unlock Computer" (dialog 1950 of `msgina.dll`, loaded as data from `C:\xp\native`) without the
   user name, domain and Options, with msgina's key icon; a wrong password gets msgina's "The password is incorrect..."
   (string 1553) under its title "Logon Failed". Without `msgina.dll`, `xptray.rc` has a template of the same layout.
 - **Sounds**: "hardware inserted" plays as the dialog opens. The dialog tells the running `xptray.exe` (`WM_UNLOCKING`)
   that the drive about to arrive is the one just unlocked, so it makes no second sound.
-- **UDisks2 gives the unlocked device (`dm-N`) no drive** and so calls it a system device. `removable.py` and `mountmgr`
+- **UDisks2 gives the unlocked device (`dm-N`) no drive** and so calls it a system device. `removable.c` and `mountmgr`
   (0168) both follow its `CryptoBackingDevice` and take the drive and the hints from there. Mounting it needs no password
   for the user who unlocked it. When the encrypted device goes (pulled out), `mountmgr` drops the letter; UDisks2 unmounts
   and closes the mapping itself.
 - **Eject** (0169) unmounts, locks (`udisksctl lock`), then powers off: UDisks2 refuses to power off an unlocked drive.
-- **At the end of the session** the supervisor stops `removable.py` after Wine, which holds files open; it unmounts and
+- **At the end of the session** the supervisor stops `removable.c` after Wine, which holds files open; it unmounts and
   locks what it unlocked, so the next visitor does not find a stick open. What another program unlocked is left alone.
 - **Only LUKS.** `udisksctl` passes a key file to LUKS only, so BitLocker To Go and VeraCrypt are left alone. So is what
   holds LVM or RAID inside: it unlocks, and nothing can be mounted.
@@ -549,7 +549,7 @@ follows `WM_DEVICECHANGE` and uses Windows APIs only, so it treats sticks, cards
 
 - **Sounds**: `DeviceConnect` when a drive arrives and `DeviceDisconnect` when its letter goes, from XP's sound scheme
   (Sounds control panel), once for the partitions of one stick. Drives there at logon are silent, also
-  those `removable.py` mounts just after it.
+  those `removable.c` mounts just after it.
 - **Found New Hardware**: for a stick seen the first time, XP's two balloons. Seen serial numbers are kept in
   `HKCU\Software\win4wine\Hotplug\Seen`.
 - **Safely Remove Hardware**: the icon shows while a stick or disc image is in. A click lists XP's "Safely remove USB Mass
