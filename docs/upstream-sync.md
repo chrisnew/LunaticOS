@@ -1,0 +1,33 @@
+# Taking in upstream win4wine
+
+LunaticOS is a fork of [mikuta0407/win4wine](https://github.com/mikuta0407/win4wine) (remote `upstream`). Nothing goes back
+there from here, but upstream imports our work and builds its own, and we take its work in from time to time. How: the skill
+`upstream-sync` (`.claude/skills/upstream-sync/SKILL.md`). This file is its record.
+
+## Merges
+
+Each sync ends with a merge commit of `upstream/master` (`git merge -s ours`: the tree stays as ported), so that the next
+`tools/upstream-sync.py list` starts after it. Newest first.
+
+| Date | Upstream's `master` taken up to | What came in | Plan |
+|---|---|---|---|
+| 2026-12-06 | `a539582` (INSTALL: the lock screen is in C too) | 83 of upstream's own commits read; ported: small session and bridge fixes, changes to Wine 0049, 0094, 0102, 0152, 0153, 0194, new Wine 0208–0212, our words in the XP's language, wm.py retired, the tray, the session's watches, the polkit agent and the lock screen in C | [plans/upstream-sync-2026-12-06.md](../plans/upstream-sync-2026-12-06.md) |
+
+## Not taken
+
+Upstream keeps parts LunaticOS removed or does not want. Their commits are read and left out, with the reason in the merge
+message:
+
+- **The ReactOS and Windows 7 shells** (removed in `2fc82b8`), and their prefixes, greeters, extraction and Wine patches that only
+  they use (their 0207, 0210, 0211 on 2026-12-06). A commit that also fixes something in the XP session is taken in part.
+- **Arch Linux, `xp.sh`, ARM64/Box64** (removed in `75527dd`; not the EeePC).
+- **Their names and bookkeeping**: renames back to win4wine, their patch counts and import notes, the Japanese README and docs
+  (ours are in English; their text is written into ours by hand), `.github/readme/`.
+- **Our own design choices** where they chose otherwise, e.g. their padlock in the permission prompt (we keep the shield).
+
+## Patch numbers
+
+Upstream numbers our patches in its own order, so the same patch has two numbers. `tools/upstream-sync.py numbers` lists every
+patch whose number differs, matched by file name. Their new patches get the next free numbers here, in the order they came,
+and their commit messages, headers and comments are rewritten to our numbers. On 2026-12-06: their 0205 → 0208, 0206 → 0209,
+0208 → 0210, 0209 → 0211, 0212 → 0212; their 0196 is our 0194.

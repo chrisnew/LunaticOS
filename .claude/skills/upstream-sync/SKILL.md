@@ -1,0 +1,79 @@
+---
+name: upstream-sync
+description: Take in what upstream win4wine (mikuta0407/win4wine, remote `upstream`) built since the last sync: find its own commits, port the ones LunaticOS wants (with our patch numbers, English docs, verdicts and setup steps), test them, and record the sync with a merge commit and a row in docs/upstream-sync.md. Use when asked to merge, sync or pull from upstream.
+---
+
+# Taking in upstream win4wine
+
+Upstream imports our work under its own patch numbers and builds its own. A plain `git merge` of `upstream/master` does not
+work: every patch from 0158 on has another number there, its docs are Japanese, and it keeps the ReactOS and Windows 7 shells
+we removed. So its own commits are ported one by one, and a `-s ours` merge records the sync. The record, what is not taken and
+the patch number rules are in [docs/upstream-sync.md](../../../docs/upstream-sync.md); read it first.
+
+## 1. What is new
+
+```sh
+git fetch upstream
+python3 tools/upstream-sync.py list         # their own commits since the last merge, with their files
+python3 tools/upstream-sync.py numbers      # patches whose number differs, theirs and ours
+```
+
+- `list` leaves out our commits that upstream imported (matched by subject). It marks commits that touch only areas we do not
+  take; read those messages anyway, as a fix can hide in them.
+- Sort each commit: take, take in part (only the XP parts), or skip with a reason (docs/upstream-sync.md, "Not taken"). Ask the
+  user about anything that changes how we work (as on 2026-12-06: retiring wm.py) or that goes against a choice of ours.
+- Start a plan, `plans/upstream-sync-YYYY-MM-DD.md`, with the commits sorted into tasks, as CLAUDE.md asks for any plan.
+
+## 2. Porting
+
+One commit of ours per commit of theirs (or per fix, when they made one fix in several commits), on `master`:
+
+- `git cherry-pick -x HASH` where it applies. On a conflict, look at what our side changed since (`git diff HASH^ master -- FILE`),
+  keep our later fixes, and say in the message what differs from theirs. Keep their author (cherry-pick does, `git commit
+  --author` otherwise) and end with our Co-Authored-By line.
+- **Their docs are Japanese, ours English.** Keep our files (`git checkout --ours`) and write their change into ours by hand.
+  The same for INSTALL.md, README.md and docs/patches.md. Drop `.github/readme/` and `docs/history/` changes.
+- **Wine patches:**
+  - A change to a patch we share: apply the patch file's diff under our file name (`numbers`). A patch that is a diff of
+    another patch's context (e.g. their 0094 refreshed for 0049) may need only the one file's section spliced in.
+  - A new patch: copy it under the next free number, add it to `wine/patches/series`, rewrite the numbers it cites to ours.
+  - Every patch the commit changes needs an `Upstream: good|maybe|no: why` line in its header (theirs have none):
+    `python3 tools/upstream-sync.py verdict wine/patches/NNNN-x.patch 'no: why'`, judged by docs/patches.md's last
+    section. The row in docs/patches.md (English, with the verdict), the count at its top and in docs/README.md, the opt-in
+    list, and the verdict lists go in the same commit. The pre-commit hook refuses it otherwise.
+  - A patch that uses a function from one we skipped needs its own copy of it (their 0209 → our 0211 on 2026-12-06).
+  - Check the whole series on a clean tree before building: `git -C .local/wine-upstream worktree add --detach DIR HEAD`,
+    `python3 wine/patch-state.py DIR wine/patches --apply`, then `git -C .local/wine-upstream worktree remove --force DIR`.
+- **Setup:** a new package goes into `scripts/setup.sh` and, if the bench builds or runs it, `tools/bench/Dockerfile`; install it
+  by hand in running bench containers (`docker exec NAME apt-get install ...`). CLAUDE.md's "Every fix reaches a fresh
+  install" holds for ported work too.
+- **Our tools:** when upstream replaces a program (Python by C, as on 2026-12-06), grep for the old name in `tools/`, `tests/`,
+  `.claude/skills/` and the docs and follow it (the bench's agent-mock.py and polkit-test.py needed changes).
+- Files with the user's uncommitted notes (IDEAS.md, tools/eeepc/LOG.md, sometimes the skills): commit only your lines with
+  `tools/stage-edit.py`.
+
+## 3. Testing
+
+- Each commit: its own tests (`tests/...`), run in a bench container (`bench.sh sync NAME` builds the bridge; `bench.sh sh NAME`).
+  A test that needs an empty X display gets its own `Xvfb :9`. The WM: `tests/wm_steps.py` on a fresh Xvfb; when a WM change
+  of ours or theirs is meant to change the record, check the difference and `--record`.
+- Wine: `wine/container-build.sh` (from upstream again after patch changes: about half an hour), then a bench container whose
+  `/opt/wine` is `.local/wine-install` (`docker inspect NAME`; some containers carry an older Wine of their own), `bench.sh
+  prefix`, `start`, and look at what the new patches change.
+- Then the EeePC (skill `eeepc`): ask the user before deploying, push, `git checkout -B master fork/master` there, setup or
+  `bridge-wm/build.sh`, Wine with `container-build.sh --deploy`, and a log off and on. Measure what the commits claim (memory,
+  CPU) there.
+
+## 4. Recording the sync
+
+After the last port, with the working tree clean of the sync's files:
+
+```sh
+git merge -s ours --no-ff upstream/master -m "Merge upstream win4wine up to SHORTHASH (DATE): ported, not taken"
+```
+
+- The message lists what was ported (our commits) and what was not taken, with reasons.
+- In the same commit (`git commit --amend` on the merge before pushing), add a row at the top of docs/upstream-sync.md's
+  "Merges": the date, upstream's commit (`git rev-parse --short upstream/master` and its subject), what came in, and the plan.
+- `git log master..upstream/master` is then empty, and the next `list` starts after this merge.
+- Push to `origin` only (never to `upstream`).

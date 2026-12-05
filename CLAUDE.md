@@ -4,6 +4,8 @@ A Windows XP desktop for old netbooks, built on Debian: XP's own explorer.exe ru
 proxy that give Linux windows real XP frames and taskbar buttons. It is a personal fork of
 [mikuta0407/win4wine](https://github.com/mikuta0407/win4wine), and it now goes its own way under its own name, LunaticOS.
 **Nothing is sent upstream any more**, so there is no need to keep changes small for review or in upstream's shape.
+Upstream imports our work and builds its own; we take its work in with the skill `upstream-sync`, and
+[docs/upstream-sync.md](docs/upstream-sync.md) records each sync (date and upstream commit) and what we do not take.
 (Wine's own upstream, WineHQ, is another matter: see "Wine patches and WineHQ" below.)
 
 ## The goal
@@ -78,6 +80,7 @@ The skills in `.claude/skills/` hold the how-to of the recurring work; use them 
 - `eeepc`: deploying to the EeePC, driving and measuring it there, `tools/eeepc/LOG.md`.
 - `wine-patch`: changing Wine, from an edit to a patch, its docs and its build.
 - `screenshots`: pictures of what a change adds.
+- `upstream-sync`: taking in upstream win4wine's own work, and recording the sync.
 
 A helper written during a task that will be needed again belongs in the repo (`tools/`, `wine/`, `tests/`) with a usage line
 and a mention in the matching skill, not in the scratchpad.
@@ -109,7 +112,7 @@ it ends), and the next one, often a smaller model, knows only what the plan says
 ## Git
 
 - Work on branch `master`, the main branch (until 2026-11-27 it was `eeepc`), one commit per fix, and push it to `origin`
-  (the fork, `chrisnew/LunaticOS`). `upstream` is only a remote to read from; never push or open PRs there.
+  (the fork, `chrisnew/LunaticOS`). `upstream` is only a remote to read from (skill `upstream-sync`); never push or open PRs there.
 - Commit messages in English: `area: what changes now` as the subject (`wm:`, `proxy:`, `xptray:`, `supervisor:` …, or
   `Wine NNNN: …` for a new or changed patch), then a body that explains the cause, the fix and, where there is one, the measurement.
 - When a bug in [BUGS.md](BUGS.md) is fixed, update its status in the same commit.
