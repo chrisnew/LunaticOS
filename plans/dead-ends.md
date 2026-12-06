@@ -1,6 +1,6 @@
 # Plan: menu entries and tasks that lead nowhere (the last P1 bug)
 
-Status (2026-12-06): tasks 1-3 done on the bench; task 4 done except the Linux power tool (open question Q1 below); task 5 done on the bench; task 6 tried and waits for the user's choice (Q2 below); task 7 done on the bench; task 8 done (message, see Findings); task 9 below. Waiting for the user: Q1, Q2, and the EeePC deploy. The proposals were accepted by the user on 2026-12-02 ([p1-bugs.md](p1-bugs.md),
+Status (2026-12-06): tasks 1-3 done on the bench; task 4 done except the Linux power tool (open question Q1 below); task 5 done on the bench; task 6 tried and waits for the user's choice (Q2 below); task 7 done on the bench; task 8 done (message, see Findings); task 9 below. Q1 and Q2 answered 2026-12-06 (keep the message; leave Add a network place). Only the EeePC deploy and check wait for the user. The proposals were accepted by the user on 2026-12-02 ([p1-bugs.md](p1-bugs.md),
 Q1). Decision D1 answered on 2026-12-06: Power starts a Linux power tool.
 
 Covers these entries of BUGS.md: "Menu entries and tasks that lead nowhere" (P1), "Properites of My Computer not working" (P1),
@@ -41,9 +41,9 @@ VERSION): **this one**, [p2-bugs.md](p2-bugs.md), [wm-owned-windows.md](wm-owned
 | 1 | Properties of My Computer: XP's `sysdm.cpl` | done 2026-12-06 | bench | see git log (`prefix: My Computer's Properties`) | VERSION 30; "Registered to" from the account's full name |
 | 2 | View system information | done 2026-12-06 | bench | (task 1) | opens System Properties |
 | 3 | Publish to the Web, Order prints online: hide them by policy | done 2026-12-06 | bench | `prefix: no Publish to the Web...` | VERSION 31; before: Publish task shown in a folder; after: gone in a picture folder, Print pictures stays (task 8) |
-| 4 | A "Not implemented yet" stub for the missing DLLs; Power starts a Linux tool | stubs done 2026-12-06 (bench); Power's Linux tool waits for Q1 | bench | `xp-explorer: entries without an XP program...` | `notimpl.c` built as hnetwiz.dll, wzcdlg.dll, powercfg.cpl, ncpa.cpl; VERSION 32; Power shows the message for now |
+| 4 | A "Not implemented yet" stub for the missing DLLs; Power starts a Linux tool | done 2026-12-06 (Power keeps the message, Q1) | bench | `xp-explorer: entries without an XP program...` | `notimpl.c` built as hnetwiz.dll, wzcdlg.dll, powercfg.cpl, ncpa.cpl; VERSION 32; Power shows the message for now |
 | 5 | Network entries: Properties of My Network Places, View network connections | done 2026-12-06 | bench | `xp-explorer: network connections open NetworkManager's editor` | EeePC uses NetworkManager (LOG.md: network-manager-gnome from before). VERSION 33. "View network connections" browses to `My Computer\Control Panel\{7007ACC7-...}`, not ShellExecute, so a `shell\open` verb does nothing: ncpa.cpl is also the in-process server of that CLSID and starts the editor when Explorer creates the folder, then fails as before |
-| 6 | Add a network place | tried 2026-12-06, waits for Q2 | bench | - | see Q2 |
+| 6 | Add a network place | left as it is 2026-12-06 (Q2) | bench | - | see Q2 |
 | 7 | E-mail this file | done 2026-12-06 | bench | `xp-explorer: E-mail this file says "Not implemented yet"` | VERSION 34. The task does CoCreateInstance(Mail Recipient, IDropTarget) then Drop; notimpl.c serves it (registered as wzcdlg.dll in syswow64) |
 | 8 | Print pictures: XP's photo printing wizard | done 2026-12-06 (message) | bench | `xp-explorer: Print pictures says "Not implemented yet"` | VERSION 35. The real wizard opens and lists the CUPS printer, but its layout page stays empty: it needs mshtml (`couldn't load in-process dll ...mshtml.dll`), off in the session |
 | 9 | Showcase, BUGS.md, EeePC check | showcase and BUGS.md done 2026-12-06; EeePC check waits for the user | bench | - | |
@@ -218,7 +218,7 @@ Accepted on 2026-12-02: Power shows the message. BUGS.md's P2 entry suggests a L
 
 Answer (user, 2026-12-06): **B, a Linux power tool.** Which one is chosen in task 4, step 3.
 
-### Q1 (asked 2026-12-06): which Linux power tool, task 4 step 3
+### Q1 (answered 2026-12-06: keep the message, so D1's option B is dropped): which Linux power tool, task 4 step 3
 
 Found: nothing in the session applies GUI power settings. Display off is `dpms` in session.json (idle-watch.c sets DPMS
 itself and turns the X server's own off), the screen saver and lock are the session's (session/screen.py), and lid and
@@ -229,7 +229,7 @@ in the session (memory and a second idle logic on the Atom, to be measured); (C)
 session's own settings (`dpms` seconds and lid action in session.json) in a tiny dialog (new code). Until answered, Power
 shows the message.
 
-### Q2 (asked 2026-12-06): "Add a network place" (task 6)
+### Q2 (answered 2026-12-06: leave the task as it is): "Add a network place" (task 6)
 
 Tried on the bench: the task runs `rundll32 netplwiz.dll,AddNetPlaceRunDll`; XP's netplwiz starts and then needs mshtml
 (`err:ole:apartment_add_dll couldn't load in-process dll C:\Program Files\Internet Explorer\mshtml.dll`, no class
