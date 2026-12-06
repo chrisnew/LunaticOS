@@ -331,6 +331,15 @@ on Microsoft's services say "Not implemented yet" ([plans/dead-ends.md](../plans
 
 *Bench, 2026-12-06.*
 
+## Folder Options » View » Advanced settings
+
+The list that XP's shell32.dll builds from its own registration (Files and Folders, Hidden files and folders, …) is
+filled again, so "Show hidden files and folders" and the other rows are there ([plan](../plans/p2-bugs.md)).
+
+<img src="images/showcase/folder-options-advanced.png" alt="Folder Options, View tab, with the Advanced settings list" width="500" />
+
+*Bench, 2026-12-06.*
+
 ## Not pictured yet
 
 These are built and on the EeePC, and still need their picture, best taken there: My Network Places with the home network's

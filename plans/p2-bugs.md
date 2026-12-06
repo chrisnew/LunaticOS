@@ -1,6 +1,6 @@
 # Plan: the P2 shell bugs of 2026-12-06
 
-Status (2026-12-06): planned, nothing built. Next: task 1. Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
+Status (2026-12-06): task 1 done on the bench. Next: task 2. Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
 
 Covers these P2 entries of BUGS.md: "Folder Options » View » Advanced settings: empty", "Alternate Data Streams are visible as
 regular files", "Windows Media Player ends at once", "My Recent Documents is always empty", "Help and Support Center does not
@@ -34,7 +34,7 @@ Order of the plans made on 2026-12-06 (one at a time: they all raise `prefix/ext
 
 | # | Task | Status | Where checked | Commit | Notes |
 |---|---|---|---|---|---|
-| 1 | Folder Options » View » Advanced settings | open | - | - | cause found |
+| 1 | Folder Options » View » Advanced settings | done 2026-12-06 | bench (w4w-cpl) | see git log | extras VERSION 36 |
 | 2 | Alternate Data Streams shown as files | open | - | - | probably fixed by Wine 0208 |
 | 3 | Windows Media Player ends at once | open | - | - | |
 | 4 | My Recent Documents is always empty | open | - | - | cause not known |
@@ -200,6 +200,14 @@ Answer (user, 2026-12-06): **B, our own Help and Support.** Built in task 5.
 - 2026-12-06 (planning): XP's shell32.dll REGINST has `[RegAdvancedOptions]` with 197 lines under `%ADV_FOLDER%`
   (`Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\Folder`); browseui's and shdocvw's have none.
 - 2026-12-06 (planning): Wine 0208 came in with the upstream sync (b37a56d) and targets the stream files.
+
+- 2026-12-06 (task 1): confirmed the key was missing (`reg query` before: not found). `xpreg.hive_entries` on shell32's
+  REGINST with `_SYS_MOD_PATH` gives the 204-line .reg; its `[Strings]` DESC_ values carry a trailing `; comment` after the
+  closing quote, which leaked into `Text` (`"@shell32.dll,-30497\" ; IDS_…"`): fixed in `xpreg.py`. `prefix/extras.py`
+  `advanced_options()` imports it (32-bit view, as the other HKLM shell values), VERSION 35 -> 36. Bench: the list shows
+  XP's rows and Restore Defaults does not crash. **Not checked:** that "Hide extensions" / "Show hidden" take effect (those
+  are written by XP's own shell32 code from the rows, but I did not click them through). The bench container w4w-bench
+  has an old image without the bridge's headers, so w4w-cpl was used.
 
 ## To check on the EeePC
 

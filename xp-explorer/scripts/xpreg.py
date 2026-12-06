@@ -152,7 +152,10 @@ def hive_entries(text, root, prefixes, exclude=(), extra=None, renames=(), insta
             section = line.strip('[]').lower()
         elif section == 'strings' and '=' in line and not line.startswith(';'):
             key, value = line.split('=', 1)
-            strings[key.strip().lower()] = value.strip().strip('"')
+            value = value.strip()
+            # A quoted value may be followed by a comment (shell32's DESC_ strings).
+            quoted = re.match(r'"([^"]*)"\s*(;.*)?$', value)
+            strings[key.strip().lower()] = quoted.group(1) if quoted else value.strip('"')
     strings.update({k.lower(): v for k, v in (extra or {}).items()})
 
     def expand(value):

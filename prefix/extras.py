@@ -49,7 +49,7 @@ import xp_schemes
 ROOT = Path(__file__).resolve().parents[1]
 BRIDGE = ROOT / '.local/bridge'
 # Bumped when apply() changes; setup.sh applies it again on existing prefixes.
-VERSION = '35'
+VERSION = '36'
 MARKER = '.xp-extras'
 # What goes from .local/bridge to C:\xp\bin.
 HELPERS = ('xptray.exe', 'autoplay.exe', 'startmenu.exe', 'iexplore.exe', 'linux-links.exe', 'linux-launch.exe',
@@ -549,6 +549,15 @@ def shell_new(assets):
     return xpreg.hive_entries(text, 'HKCR', tuple(k for k in keys if k.lower().endswith('shellnew')))
 
 
+def advanced_options(assets):
+    """Folder Options » View » Advanced settings: the rows XP's shell32.dll
+    registers itself (its REGINST's [RegAdvancedOptions]), as .reg text."""
+    import xpreg
+    shell32 = xpreg.reginst(assets / 'system32/shell32.dll')
+    return xpreg.hive_entries(shell32, 'HKLM', (r'Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\Folder',),
+                              extra={'_SYS_MOD_PATH': r'%SystemRoot%\system32\shell32.dll'})
+
+
 def install_components(assets, prefix, wine):
     """XP's accessories and games, and the New menu (xp_components)."""
     env = dict(os.environ, WINEPREFIX=str(prefix), WINEDEBUG='-all')
@@ -791,6 +800,7 @@ def apply(prefix, wine):
     regedit(wine, prefix, removals())
     regedit(wine, prefix, registry(xpx, config.get('language', 'en')).text())
     regedit(wine, prefix, xpx.xp_registrations(assets))
+    regedit(wine, prefix, advanced_options(assets))
     if (assets / 'network' / SHARING).is_file():
         regedit(wine, prefix, sharing_registry(xpx).text())
     if has_print(assets):
