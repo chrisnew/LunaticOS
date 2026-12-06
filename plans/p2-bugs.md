@@ -266,7 +266,14 @@ Answer (user, 2026-12-06): **B, our own Help and Support.** Built in task 5.
   registration) but XP's native shell32 does not serve it; XP's shdocvw does (its REGINST). Registering it to shdocvw.dll
   (`SERVERS` in xp-explorer/scripts/prefix.py, VERSION 41) fixes it: the probe gets 0 and a double click in My Documents
   writes `Recent\h-test.lnk` and the `RecentDocs` MRU. **Still open:** Start » My Recent Documents shows "(Empty)",
-  also in a fresh session (stop/start) with the .lnk files and MRU there. Next: +file/+reg trace of the menu opening.
+  also in a fresh session (stop/start) with the .lnk files and MRU there. Trace (+reg,+file, menu opened in a fresh
+  session): the menu does open `Recent\h-test.lnk` (FindFirstFile), looks up `.lnk`, `SystemFileAssociations\.lnk`,
+  `Directory` and `Folder` (`ShellEx\{000214F9-…}`), parses `…\Windows\Recent` as `…\Recent\Recent\desktop.ini`
+  (not found), shows the popup, and says (Empty). The .lnk is fine (target `H:\h-test.txt` stored, 258 bytes). Not found
+  what drops it. Ideas: (a) the item is taken for a folder (the `Directory`/`Folder` lookups) and filtered; (b) the
+  target `H:` (My Documents is on H:, a Linux home) or the link's IDList does not resolve; try a document on C: and a
+  `.lnk` made by Wine's builtin shell32 (`test.txt.lnk` is one: it is listed in Recent and also not shown); (c) desktop.ini
+  in Recent (150 bytes, `stage.py`) turns the folder into a special folder that the menu enumerates another way.
 
 ## To check on the EeePC
 
