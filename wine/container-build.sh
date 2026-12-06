@@ -57,7 +57,7 @@ RUN echo 'deb http://deb.debian.org/debian trixie-backports main' > /etc/apt/sou
     && apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         build-essential flex bison pkg-config git ca-certificates gettext \
         libx11-dev libxext-dev libxrender-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev \
-        libfreetype-dev libfontconfig-dev libgnutls28-dev libgl-dev libasound2-dev libdbus-1-dev libudev-dev libcups2-dev \
+        libfreetype-dev libfontconfig-dev libgnutls28-dev libgl-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev libcups2-dev \
         gcc-mingw-w64-i686 gcc-mingw-w64-x86-64 \
         python3 \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -t trixie-backports linux-libc-dev \

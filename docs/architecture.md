@@ -372,6 +372,14 @@ supervisor (session/screen.py) ─► the agent: "hide" before the lock screen o
   XP's Turn Off Computer's Stand By also asks logind. Not passed on: "Prompt for password when computer resumes from
   standby" (the session locks after a suspend as `lock_on_suspend` says), the Hibernate tab's time after standby, and power
   settings in the Wayland session (idle-watch does not run there).
+- Sounds and Audio Devices and Volume Control (XP's mmsys.cpl with mmdriver.inf, and sndvol32.exe): Wine plays through
+  PulseAudio (or PipeWire's pipewire-pulse) and makes the devices' volume (`IAudioEndpointVolume`) the PulseAudio sink's and
+  source's volume and mute (0223). In the XP session winmm's mixer master is that volume too, and a change made elsewhere
+  moves the sliders. "Place volume icon in the taskbar" shows and hides the icon as XP does, through a message to the
+  `SystemTray_Main` window (xptray.exe) and `systray.exe 4` (`xp-explorer/helpers/systray.c`), and keeps it in HKCU's
+  `Applets\SysTray` `Services`. The volume icon's double click and "Adjust Audio Properties" open XP's Volume Control and
+  Sounds and Audio Devices (the power icon's "Adjust Power Properties" XP's Power Options). Not passed on: the default
+  Recording and MIDI devices, Speaker Settings, and Volume Control's balance (Linux keeps its left-right ratio).
 - The Internet Time tab is not connected to Linux's time synchronization (NTP) yet.
 
 ## The Start menu of Linux apps (`session/linux_apps.py`)

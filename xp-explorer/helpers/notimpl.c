@@ -1,11 +1,10 @@
 /* Stand-ins for the XP programs LunaticOS does not have (plans/dead-ends.md).
  *
- * One source, built under four names by bridge-wm/build.sh and installed into
+ * One source, built under three names by bridge-wm/build.sh and installed into
  * the 32-bit system directory (prefix/extras.py) only where XP's own file is
  * missing:
  *   hnetwiz.dll   "Set up a home or small office network" (HomeNetWizardRunDll)
  *   wzcdlg.dll    "Set up a wireless network ..." (FlashConfigCreateNetwork)
- *   powercfg.cpl  Power Options, which Display Properties' Power button runs
  *   ncpa.cpl      Network Connections, Properties of My Network Places, and the
  *                 server of XP's Network Connections folder (see below)
  * and, in all of them, the in-process servers of the drop targets that "E-mail
@@ -39,8 +38,6 @@ static const struct
 } programs[] = {
     {L"hnetwiz", L"Network Setup", L"", NULL, NULL},
     {L"wzcdlg", L"Wireless Network Setup", L"", NULL, NULL},
-    {L"powercfg", L"Power Options", L"Configure energy-saving settings for your computer.", NULL,
-     L"C:\\xp\\tray\\powercfg.cpl"},
     {L"ncpa", L"Network Connections", L"Connect to other computers, networks and the Internet.",
      L"nm-connection-editor", L"C:\\xp\\tray\\netshell.dll"},
 };

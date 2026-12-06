@@ -149,8 +149,8 @@ install -m 644 "$root/session/smb_share.py" "$root/.local/bridge/smb_share.py"
 compile "$root/.local/bridge/lunaticsynth.dll" -std=gnu11 -shared -D_WIN32_WINNT=0x0602 "$helpers/lunaticsynth.c" \
     "$helpers/lunaticsynth.def" -Wl,--kill-at -static-libgcc -lwinmm -lole32 -luuid
 # Stand-ins for XP programs that LunaticOS lacks (plans/dead-ends.md): one
-# source under four names; prefix/extras.py installs each only where XP has none.
-for name in hnetwiz.dll wzcdlg.dll powercfg.cpl ncpa.cpl; do
+# source under three names; prefix/extras.py installs each only where XP has none.
+for name in hnetwiz.dll wzcdlg.dll ncpa.cpl; do
     compile "$root/.local/bridge/$name" -std=gnu11 -shared "$helpers/notimpl.c" "$helpers/notimpl.def" \
         -Wl,--kill-at -static-libgcc -luser32 -lshell32 -lole32 -luuid
 done
@@ -165,3 +165,6 @@ install -m 644 "$root/session/account.py" "$root/.local/bridge/account.py"
 # above (prefix/extras.py puts it in the system directory).
 compile "$root/.local/bridge/nusrmgr.cpl" -std=gnu11 -shared "$helpers/lunaticusers.c" "$helpers/lunaticusers.def" \
     -Wl,--kill-at -static-libgcc -luser32
+# XP's systray.exe, which Sounds and Audio Devices runs to show the volume icon
+# (xptray.exe's); in the system directory too.
+compile "$root/.local/bridge/systray.exe" -std=gnu11 "$helpers/systray.c" -mwindows -luser32 -ladvapi32

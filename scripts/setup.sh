@@ -117,7 +117,8 @@ packages=(
     # Wine's translations (msgfmt): Wine's own programs and dialogs in the session's language
     gettext
     libx11-dev libxext-dev libxrender-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev
-    libfreetype-dev libfontconfig-dev libgnutls28-dev libgl-dev libasound2-dev libdbus-1-dev libudev-dev libcups2-dev
+    # (libpulse-dev: Wine plays through PipeWire or PulseAudio and sets the system volume, Wine 0223)
+    libfreetype-dev libfontconfig-dev libgnutls28-dev libgl-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev libcups2-dev
     gcc-mingw-w64-i686 gcc-mingw-w64-x86-64
     # extraction, prefix creation
     cabextract p7zip-full xvfb xauth
