@@ -121,8 +121,9 @@ packages=(
     gcc-mingw-w64-i686 gcc-mingw-w64-x86-64
     # extraction, prefix creation
     cabextract p7zip-full xvfb xauth
-    # the session: X, the WM and tray bridge, recovery terminal, root cursor
-    xserver-xorg x11-xserver-utils x11-xkb-utils xterm python3 python3-xlib
+    # the session: X, the WM and tray bridge, recovery terminal, root cursor,
+    # Mouse Properties' settings (xinput, session/settings.py)
+    xserver-xorg x11-xserver-utils x11-xkb-utils xinput xterm python3 python3-xlib
     # the WM, the tray bridge, the session's watches and the lock screen (bridge-wm/wm.c, tray.c,
     # session/*.c, greeter/xp-lock.c): bridge-wm/build.sh stops the setup without them
     libxcb1-dev libxcb-composite0-dev libxcb-damage0-dev libxcb-shape0-dev libxcb-xtest0-dev

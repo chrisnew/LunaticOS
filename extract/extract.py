@@ -63,7 +63,8 @@ FILES = {
                      'ntshrui.dll'), 'network'),
     # XP's own settings dialogs for the Control Panel, whose changes reach the
     # Linux system through Wine patch 0220 and session/settings.py (prefix/extras.py).
-    **dict.fromkeys(('timedate.cpl',), 'settings'),
+    # Date and Time; Mouse and Keyboard, which load devmgr.dll (Hardware tab).
+    **dict.fromkeys(('timedate.cpl', 'main.cpl', 'devmgr.dll'), 'settings'),
     # XP's "Enter Network Password" dialog, whose banner of keys the permission
     # prompt draws (greeter/permission.py).
     'credui.dll': 'credui',
@@ -192,7 +193,7 @@ def missing_groups(output):
               'data': ('data/msado15.dll', 'data/msjet40.dll', 'data/msjetoledb40.dll'),
               'accessories': ('accessories/accessor.inf', 'accessories/mspaint.exe', 'accessories/appwiz.cpl',
                               'accessories/synceng.dll'),
-              'midi': 'midi/gm.dls', 'settings': 'settings/timedate.cpl'}
+              'midi': 'midi/gm.dls', 'settings': ('settings/timedate.cpl', 'settings/main.cpl', 'settings/devmgr.dll')}
     return [group for group in ADDED_GROUPS if not has(checks[group])]
 
 

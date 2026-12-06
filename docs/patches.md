@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 220 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 221 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -16,7 +16,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, and the `EndTask` of 0200), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, the `EndTask` of 0200 and the `SPI_SETMOUSESPEED` of 0221), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -374,6 +374,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | No. | Contents | Opt-in | Upstream |
 |---|---|---|---|
 | 0220 | ntdll, kernelbase, wineserver: XP's Date and Time changes the Linux clock and time zone. A change of the time (`SetLocalTime` and the others, two seconds or more) and of the zone go to the session's settings helper (`session/settings.py`; systemd-timedated and polkit). `SetDynamicTimeZoneInformation` is implemented. A running Wine notices a changed `/etc/localtime`. In the XP session a zone without daylight saving time gets daylight bias 0 and its standard name as the daylight name, as XP (it said "Tokyo (Daylight)") (from upstream win4wine, their 0213) | `WIN4WINE_SETTINGS` (the daylight fields: XP session) | no |
+| 0221 | user32, win32u: XP's Mouse and Keyboard change the Linux pointer speed, acceleration, button swap and key repeat. When one of these `SystemParametersInfo` values changes, the five values and a sequence number go to the session's settings helper (`session/settings.py`; xinput and xset on X, labwc's rc.xml on Wayland). The X server swaps the buttons, so Wine's key state no longer swaps them again. `SPI_SETMOUSESPEED` takes the speed from pvParam as Windows does (when uiParam is 0; XP's page set the speed to 0) (from upstream win4wine, their 0214) | `WIN4WINE_SETTINGS` (the pvParam speed: all) | maybe |
 
 ## Order
 
@@ -458,7 +459,7 @@ The sorting so far:
     messages, seen through a stand-in), 0194 (undocumented winspool exports, traced from XP's printui), 0211 (BusTypeFileBackedVirtual is
     documented; what is a disc image is our loop-device test), 0213 (a wizard with PSH_PROPTITLE keeps its page's title, and
     an untitled page the wizard's: inferred from XP's Create Shortcut and Add Network Place wizards; `tests/wizard-title.c` not
-    yet run on Windows), 0218 (the watermark's area repainted on a page change: a screenshot, no probe).
+    yet run on Windows), 0218 (the watermark's area repainted on a page change: a screenshot, no probe), 0221 (SPI_SETMOUSESPEED's pvParam would go on its own; the rest hands the values to our settings helper).
   - A general part would go on its own: 0017 (expanding the sound scheme's REG_EXPAND_SZ paths; expanding a SND_FILENAME
     path is not documented), 0114 (the API; the frame drawing is ours), 0116 (the padded border in SM_CXFRAME, measured on
     Windows 7; the rest serves our frame), 0118 (DTT_CALLBACK; DTT_COMPOSITED's opaque pixels are a guess, and a NULL check is

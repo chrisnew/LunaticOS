@@ -358,6 +358,11 @@ supervisor (session/screen.py) ─► the agent: "hide" before the lock screen o
 - The zones' names in the prefix are rewritten from Wine's English ones to the prefix language's (`prefix/tz-names.c`, built
   by `bridge-wm/build.sh`), because XP's page finds the current zone by its name. The map's regions (MapID) come from the
   user's HIVESFT.INF; a zone XP did not have takes the MapID of an XP zone with the same offset from UTC.
+- Mouse and Keyboard (XP's main.cpl, with devmgr.dll for the Hardware tabs): the pointer speed, "Enhance pointer precision",
+  the button swap and the key repeat's delay and rate go from Wine (0221) to the helper. On X it sets libinput's properties
+  (xinput) and xset; on Wayland it rewrites labwc's rc.xml (the session's copy, `WIN4WINE_LABWC_RC`) and sends SIGHUP. Linux
+  programs get the same settings. At each logon the supervisor applies the prefix's registry values the same way
+  (`settings.py input-prefix`).
 - The Internet Time tab is not connected to Linux's time synchronization (NTP) yet.
 
 ## The Start menu of Linux apps (`session/linux_apps.py`)
