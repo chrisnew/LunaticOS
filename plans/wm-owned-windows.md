@@ -1,0 +1,123 @@
+# Plan: the WM's owned windows and a minimize race
+
+Status (2026-12-06): planned, nothing built. Next: task 1.
+
+Covers these entries of BUGS.md: "Minimizing a Linux window leaves its dialogs on screen" (P2), "Minimize and activate in one
+WM pass leave a window unmanaged" (P2) and "Closing a Wine window once gave the keyboard to the desktop instead of a Linux
+window" (P3, seen once). All three are in the C WM, `bridge-wm/wm.c` (`wm.py` was retired on 2026-12-06: BUGS.md's mentions
+of `wm.py` and of `tests/wm_parity.py` are out of date; the test is now `tests/wm_steps.py`).
+
+Order of the plans made on 2026-12-06 (one at a time): [dead-ends.md](dead-ends.md), [p2-bugs.md](p2-bugs.md), **this one**,
+[p3-bugs.md](p3-bugs.md). This plan touches no prefix file, so it could also run between the others.
+
+## How to work (read first)
+
+- Read CLAUDE.md and `docs/architecture.md`'s WM sections. Build the WM with `bridge-wm/build.sh` (it writes
+  `.local/bridge/wm`).
+- `tests/wm_steps.py` drives the WM on an empty X display (Xvfb at 1024x600) and compares its state, step by step, with
+  `tests/wm_steps.txt`. It runs in the bench image (this machine has no Xvfb): see the `bench` skill, e.g.
+  `tools/bench/bench.sh sh w4w-bench <<'EOF'` with `Xvfb :9 -screen 0 1024x600x24 & sleep 1; DISPLAY=:9 tests/wm_steps.py`.
+  Find the exact way that works first and write it into "Findings" for the next session.
+- After a deliberate change: `tests/wm_steps.py --record`, then **read the diff of `tests/wm_steps.txt`**: only the steps
+  you meant to change may differ. Commit the new `.txt` with the change.
+- Each new step must fail before the fix: add the step, run it against the old WM, see the bad state, then fix.
+- One commit per task on `master`, pushed to `origin`. Subject `wm: …`; the body gives cause, fix and the check. End with the
+  `Co-Authored-By` line the session gives.
+- **BUGS.md is excluded from Git**: set the status there ("fixed, untested" with the commit), never `git add` it.
+- The EeePC: never touch it without asking. A new WM takes over there with `pkill -x wm` (the supervisor restarts it), but
+  only after asking. Collect the checks in "To check on the EeePC".
+- Before asking anything and before ending a turn: update this file.
+
+## Tasks
+
+| # | Task | Status | Where checked | Commit | Notes |
+|---|---|---|---|---|---|
+| 1 | Minimize and activate in one pass | open | - | - | do first: task 2 adds more unmaps |
+| 2 | A minimized Linux window hides its dialogs | open | - | - | |
+| 3 | Focus to the desktop after closing a Wine window (seen once) | open | - | - | time-boxed |
+| 4 | BUGS.md, EeePC check | open | - | - | |
+
+### Task 1: minimize and activate in one pass
+
+Found 2026-11-26: `minimize X` then `activate X` (or `switch X`) handled in the same pass of the command files unmap and map
+X again. The real `UnmapNotify` of the first unmap arrives afterwards; X is no longer `hidden`, so the `XCB_UNMAP_NOTIFY`
+case in `wm.c` (search `int withdrawn =`) takes it for the client withdrawing itself and calls `unmanage()`. X then has no
+`WM_STATE`, no frame activation and no taskbar button until it is mapped anew. A fast click on a just-minimized window's
+taskbar button could do it.
+
+1. Add a step to `tests/wm_steps.py`: write two command files (`minimize` and `activate` for one native window) **before**
+   one `settle()` (the `command()` helper settles after each; add a variant that does not, and read the comment in it about
+   one pass). Then `dump('minimized and activated in one pass')`. Run it against the current WM: the window must show as
+   unmanaged (no `WM_STATE`, not in `_NET_CLIENT_LIST`). If it does not fail, find out why (the WM may read the two files in
+   two passes; then write both into the IPC directory while the WM is busy, or put both lines in one file if the reader
+   takes several lines) before changing `wm.c`.
+2. Fix, the usual way of window managers: count the unmaps the WM makes itself. A field `int unmaps_pending` in
+   `struct client`, raised wherever the WM unmaps a **client** window (`minimize()`, and the `xcb_unmap_window(conn, c->id)`
+   calls near line 2940: check each `xcb_unmap_window` in the file and decide), and in `XCB_UNMAP_NOTIFY`: a non-synthetic
+   event (`!send_event`) for a client with `unmaps_pending > 0` lowers the count and is otherwise ignored. A synthetic
+   `UnmapNotify` (the client's own withdrawal) is still handled as now.
+3. `--record`, read the diff: the new step now shows X mapped, managed and active; nothing else changed.
+4. Bench session: minimize and restore a Linux window (xterm) and a Wine window (Notepad) from the taskbar ten times quickly;
+   each keeps its taskbar button.
+
+Done when: the new step passes, the rest of `wm_steps.txt` is unchanged, and the bench check passes. Commit:
+`wm: a window minimized and activated in one pass stays managed`.
+
+### Task 2: a minimized Linux window hides its dialogs
+
+Found 2026-11-26 in the code: minimizing HexChat with its Network List open leaves the dialog and its frame on screen. XP hides a
+window's owned windows while it is minimized and shows them again on restore. `minimize()` unmaps only the window and its
+frame; `raise_owned()` already finds the owned ones (`c->owner == owner`) for stacking. Linux dialogs got XP frames in
+d9b2e57 (`owners.tsv`: owned by the owner's frame, no taskbar button).
+
+1. Add steps to `tests/wm_steps.py` (the test already makes `owned c` with an owner): minimize the owner, `dump`; activate it
+   again, `dump`. Before the fix: c stays viewable. Expected after: c and its frame unmapped while the owner is minimized,
+   mapped and stacked above the owner after the restore, and **still no taskbar entry** for c (`windows.tsv`).
+2. In `minimize()`: for every native client (`!c->hwnd`: Wine handles its own owned windows; doing it twice would fight
+   Wine) with `owner == w`, recursively (an owned window's own dialogs), that is not hidden: unmap it and its frame, set a
+   new flag `hidden_by_owner` (not `hidden`: it is not minimized, gets no `IconicState` and no `_NET_WM_STATE_HIDDEN`), and
+   count the unmap as in task 1. The `UnmapNotify` handler must not unmanage it: check how `hidden` protects minimized
+   windows there and give `hidden_by_owner` the same protection.
+3. On restore (`focus()` maps the owner: look for `c->hidden = 0` and `raise_owned(w, NULL, 0)`): map the clients with
+   `hidden_by_owner` and their frames again, clear the flag, then raise as now. Find every path that brings a minimized
+   window back (`focus`, `maximize(…, 1)` for "restore", the `_NET_ACTIVE_WINDOW` and `WM_CHANGE_STATE` messages) and make
+   them all go through one function.
+4. A dialog the program closes while hidden (synthetic `UnmapNotify`, or `DestroyNotify`) must be unmanaged as now: add a
+   step for that too.
+5. `focus_visible()` and Alt+Tab (the proxy's list) must not pick a `hidden_by_owner` window: check `focus_visible()` and
+   what the proxy reads (`windows.tsv`, `owners.tsv`).
+6. Bench session with a real program: a GTK program with a transient dialog. Look for one in the bench image (`zenity`
+   with `--attach`, `yad`, a GTK app's About dialog); if there is none, a ten-line `python3-xlib` script that maps a window
+   and a transient one is enough. Minimize the owner from its XP frame and from the taskbar; restore from the taskbar.
+
+Done when: the new steps pass, the other steps are unchanged, and the bench check shows the dialog going and coming with its
+owner. Commit: `wm: a minimized Linux window hides its dialogs, as XP does`.
+
+### Task 3: focus to the desktop after closing a Wine window (seen once)
+
+Seen once on the EeePC (2026-11-28, after 9 Alt+Tabs, repo 5805617): Alt+F4 on Notepad gave the X focus to the desktop
+("Program Manager") instead of the last used xterm. Not reproduced in 7 tries. Time box: **two hours**; if it does not
+reproduce, leave it open with the record of what was tried.
+
+1. Bench: Notepad and two xterms; a script repeats, 30 times: N Alt+Tabs (N from 1 to 9, varied), Alt+F4 on Notepad, read
+   the X focus and `_NET_ACTIVE_WINDOW` (`tools/eeepc/focuswatch.py` records the changes and the activation requests sent to
+   the root), start Notepad again. Count the runs where the focus lands on the desktop.
+2. If it reproduces: a request for "Program Manager" after the WM's choice is Wine activating the desktop, as in the bug fixed
+   by 783ead3 (BUGS.md, "Closing the last Linux window leaves no window with the keyboard"). Look at that fix and at what
+   is different with a Wine window closing (the proxy's frame is not involved then).
+3. Not reproduced: write the script into `tools/` (it is useful again, with a usage line) and record the result in BUGS.md.
+
+### Task 4: BUGS.md and the EeePC
+
+1. BUGS.md: both P2 entries "fixed, untested (commit)"; fix their mentions of `wm.py` and `wm_parity.py`. Task 3's result.
+2. Ask the user to deploy (`git fetch fork && git checkout -B master fork/master`, `bridge-wm/build.sh`, `pkill -x wm`) and to
+   check "To check on the EeePC". No showcase entry: these restore expected behaviour.
+
+## Findings
+
+_(none yet)_
+
+## To check on the EeePC
+
+1. HexChat with its Network List open: minimize HexChat; the list goes; restore from the taskbar; it comes back above HexChat.
+2. Minimize a window and click its taskbar button at once, several times: the button stays, the window comes back.

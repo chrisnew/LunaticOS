@@ -1,0 +1,248 @@
+# Plan: the P3 bugs of 2026-12-06
+
+Status (2026-12-06): planned; tasks 12 to 14 closed by the user's decisions (wontfix, recorded in BUGS.md). Next: task 1.
+
+P3 means rare, minor, bench-only or a large job. So this plan is a triage: small fixes are built, unclear ones get a time-boxed
+look and a record, and large ones go to the user. Each task's **time box** is a limit: when it runs out, write what was found
+into "Findings" and BUGS.md and go on with the next task.
+
+Not here: "A printer's Ports tab ticks no port" is task 7b of [printers.md](printers.md); "Closing a Wine window once gave the
+keyboard to the desktop" is task 3 of [wm-owned-windows.md](wm-owned-windows.md).
+
+Order of the plans made on 2026-12-06 (one at a time: they raise `prefix/extras.py`'s VERSION): [dead-ends.md](dead-ends.md),
+[p2-bugs.md](p2-bugs.md), [wm-owned-windows.md](wm-owned-windows.md), **this one**.
+
+## How to work (read first)
+
+- Read CLAUDE.md. Use the skills `bench`, `wine-patch` (any Wine change: one patch per fix, judged for WineHQ),
+  `screenshots`, `eeepc` (only when the user agreed). Longer click-through checks on the bench: the `bench-driver` agent.
+- Reproduce on the bench before fixing; make sure each check can fail (see it fail before the fix).
+- One commit per fix on `master`, pushed to `origin`. Subject `area: what changes now` (`Wine NNNN: …` for a patch); the body
+  gives cause, fix and the check. End with the `Co-Authored-By` line the session gives.
+- **BUGS.md is excluded from Git**: set the status there, never `git add` it. `IDEAS.md` and `tools/eeepc/LOG.md` hold the
+  user's uncommitted notes: stage your own lines only, with `tools/stage-edit.py`.
+- A fix reaches every install through `scripts/setup.sh` (CLAUDE.md's table). `prefix/extras.py`'s `VERSION`: raise it by one
+  from the value in the file at that moment.
+- **Never touch the EeePC without asking**, not even to read. Tasks marked "EeePC" start with a question to the user; collect
+  them and ask once.
+- Before asking anything and before ending a turn: update this file.
+- Stop and ask when a fix would need a Microsoft binary changed or disassembled, or a file that neither Debian nor the XP CD
+  has.
+
+## Tasks
+
+| # | Task | Kind | Time box | Status | Commit | Notes |
+|---|---|---|---|---|---|---|
+| 1 | A defunct python3 stays in the session | fix | 1 h | open | - | |
+| 2 | `control desk.cpl` opens Wine's Display Settings | fix | 2 h | open | - | |
+| 3 | Tidy up: 0166's header, LOG.md, BUGS.md | docs | 30 min | open | - | |
+| 4 | The Create Shortcut wizard is titled "Wizard" | look, fix if small | 2 h | open | - | |
+| 5 | WordPad shows no font name | look, fix if small | 2 h | open | - | |
+| 6 | My Computer keeps "Removable Disk" | fix | 2 h | open | - | |
+| 7 | The desktop turns white without a wallpaper | look, fix if small | 2 h | open | - | |
+| 8 | A balloon that replaces one has no shadow | look, fix if small | 2 h | open | - | Wine 0033 |
+| 9 | A new Briefcase shows a plain folder icon | bench look, then EeePC | 1 h | open | - | |
+| 10 | Sound Recorder opens a second window | EeePC | 30 min | open | - | |
+| 11 | Xorg crashes while closing down | research | 1 h | open | - | EeePC only |
+| 12 | Internet Explorer cannot open HTTPS sites | D1: wontfix | - | **done** (2026-12-06) | - | BUGS.md: wontfix |
+| 13 | A web address typed into a folder window | D1: wontfix | - | **done** (2026-12-06) | - | BUGS.md: wontfix |
+| 14 | A new account gets no XP desktop | D2: leave it | - | **done** (2026-12-06) | - | BUGS.md: wontfix |
+| 15 | BUGS.md and the EeePC | | | open | - | |
+
+### Task 1: a defunct python3
+
+Seen on the EeePC 2026-12-06: `[python3] <defunct>` beside `supervisor.py`. The supervisor starts one-shot Python helpers
+with `self.spawn(...)` (`session/supervisor.py`: `smb_share.py --start`, `keyboard.py apply`, …), keeps the `Popen` in
+`self.processes`, and nothing calls `poll()` on the ones that end, so each stays a zombie until the supervisor ends.
+
+1. Bench: `bench.sh start`, wait a minute, `bench.sh sh w4w-bench <<'EOF'` with `ps -eo pid,ppid,stat,etime,args | grep -E
+   'defunct|supervisor'`. Expected now: at least one `Z` child of the supervisor. Name it from its pid (the log files'
+   `--- start` lines, or which helper's `Popen` has that pid).
+2. Fix: in the supervisor's main loop, poll the finished one-shot processes and drop them from `self.processes` (keep the
+   ones `halt()` must still end). Do not use `signal(SIGCHLD, SIG_IGN)`: it breaks `Popen.wait()` elsewhere.
+3. Check again: no `Z` after a minute, and log off/on on the bench still works (`bench.sh stop`, `start`).
+
+Commit: `supervisor: one-shot helpers that ended are reaped`. Takes effect on the EeePC after a relogin.
+
+### Task 2: `control desk.cpl`
+
+Seen on the EeePC 2026-12-06: Start » Run `control desk.cpl` opens Wine's small "Display Settings"; the desktop's Properties
+and the Control Panel open XP's Display Properties.
+
+1. Bench: reproduce. Then find which `desk.cpl` each path loads: `control.exe` from the Run box is the 64-bit
+   `C:\windows\system32\control.exe` (Wine's), which finds Wine's 64-bit builtin `desk.cpl` in system32. XP's `desk.cpl` is
+   32-bit (`.local/assets/cpl`, copied into `C:\xp\native` by `prefix/extras.py`). Find out how the desktop's Properties
+   reaches XP's (which `rundll32`, which DLL overrides, `+loaddll`).
+2. Fix at the narrowest place. In order of preference: a prefix setting (an `App Paths` entry, or the Run box's `control` going
+   to the 32-bit `C:\windows\syswow64\control.exe`, if that loads XP's); else extend Wine patch 0210 (`control:` it already
+   hands `control` and `control printers` to XP's shell in the XP session) so that `control X.cpl` runs the same command the
+   shell runs for that applet. If 0210 changes, update its header (Purpose, Change, Evidence, `Upstream:`) and its row in
+   `docs/patches.md`.
+3. Check `control desk.cpl`, `control desk.cpl,,3` (Appearance), `control main.cpl`, `control mmsys.cpl`, `control` alone, and
+   `control printers`: each opens XP's applet or what it opened before (none may get worse).
+
+Commit by area (`prefix: …` or `Wine 0210: …`).
+
+### Task 3: tidy up 0166, LOG.md and BUGS.md
+
+From BUGS.md, "My Documents on the desktop does not respond to clicks", "Left to tidy up": the full-screen InputOnly window on
+the EeePC (Wine's cursor clipping window) was **not** the cause of that bug, but the header of
+`wine/patches/0166-server-release-clip-on-thread-exit.patch` and the 2026-11-28 entry in `tools/eeepc/LOG.md` still give it as
+evidence or reason.
+
+1. Correct 0166's header (its Evidence/Purpose lines only; the code stays) with `wine/patch-edit.py` or by hand as the
+   `wine-patch` skill says for header-only changes, and its row in `docs/patches.md` if that repeats the claim.
+2. LOG.md: add a correction line under that entry (do not rewrite history); stage only that line with `tools/stage-edit.py`.
+3. BUGS.md: remove "Left to tidy up" from that entry.
+
+Commit: `Wine 0166: the header no longer names the clipping window as My Documents' cause`.
+
+### Task 4: the Create Shortcut wizard is titled "Wizard"
+
+New » Shortcut opens XP's wizard (`C:\xp\native\xpappwiz.cpl`, plans/accessories.md); it works, but the title reads "Wizard"
+instead of "Create Shortcut". Not because of the file name. Its path box logs a missing `CLSID_AutoComplete` from shell32
+(a separate matter: note, do not fix here).
+
+1. Which comctl32 draws the wizard (XP's v6 from the SxS store, or Wine's)? `+loaddll` on the bench.
+2. Wine's `dlls/comctl32/propsheet.c`: how a wizard (`PSH_WIZARD`, or `PSH_WIZARD97`) gets its caption when `pszCaption` is
+   empty or a resource ID, and whether it falls back to a "Wizard" string. XP's behaviour (public docs: PROPSHEETHEADER,
+   `PSH_PROPTITLE`, `PSP_USETITLE`): find which field the title should come from. A probe in `tests/` that builds a wizard
+   the same way (the fields seen with `+propsheet` traces) shows Wine's behaviour.
+3. If Wine is wrong: a Wine patch (skill `wine-patch`; that one is likely `Upstream: good`). If the cause is elsewhere,
+   record it.
+
+### Task 5: WordPad shows no font name
+
+XP's WordPad shows empty font name and script boxes (should be Arial, Western); the font list itself is full and typing works.
+
+1. Bench: reproduce; then type, select text, pick Times New Roman from the list: does the box show it then? Note it.
+2. WordPad fills the boxes from the RichEdit control's character format (`EM_GETCHARFORMAT`, `CHARFORMAT2W.szFaceName`,
+   `bCharSet`) and finds the name in its list. Which RichEdit does it load (`riched20.dll`: Wine's or XP's; `+loaddll`)? A
+   probe that creates that RichEdit, sets no format and reads `EM_GETCHARFORMAT` with `SCF_SELECTION` and `SCF_DEFAULT`
+   shows whether the face name comes back empty or as a name WordPad does not list (e.g. "Tahoma" while the list has "Arial").
+3. Fix in Wine if its RichEdit returns something Windows does not (patch, judged for WineHQ); a prefix setting if it is a
+   missing font substitute.
+
+### Task 6: My Computer keeps "Removable Disk"
+
+A folder window opened or refreshed in the second between a stick's drive letter and its mount keeps "Removable Disk" instead
+of the label until it is refreshed again.
+
+1. Bench: the USB mock (`tools/bench/udisks-mock.py`) with a delay between the drive's appearance and its mount, if it can do
+   that (else add an option, with a usage line). Open My Computer before plugging. Expected now: the name stays without the
+   label.
+2. Fix: when the volume is mounted and its label known, tell the shell once more that the drive changed
+   (`SHChangeNotify(SHCNE_UPDATEITEM` or `SHCNE_RENAMEITEM`/`SHCNE_MEDIAINSERTED`, `SHCNF_PATHW`, `"E:\\"`). Find who can send
+   it: `xptray.exe` (`xp-explorer/helpers/xptray.c`) already follows `WM_DEVICECHANGE` for the balloons; `session/removable.c`
+   is a Linux program and cannot call the shell. Look at what XP sends at a mount (public docs) and send the same, once.
+3. Check: the label appears without a refresh; a stick plugged with no window open still works; no repeated refreshes.
+
+### Task 7: the desktop turns white without a wallpaper
+
+Bench only so far: Display Properties » Desktop » background (None) » Apply: the desktop turns white and stays white; the
+registry has `Background` = `0 78 152` and an empty `Wallpaper`. Choosing a wallpaper again brings it back.
+
+1. First rule out the bench's screenshots (they compose each window's own image): take the root window's image with `xwd`
+   in the container as well, or look at Xvfb's framebuffer. If the white is only in the composed shot, note it and ask the
+   user to check the real screen on the EeePC (task 15).
+2. If it is real: Wine 0153 (`win32u-external-shell-wallpaper-change`) tells every process of a wallpaper change and
+   clears its cache. With an empty wallpaper the desktop should be painted with `COLOR_BACKGROUND`. Look at what 0153 does
+   with an empty path, and whether `COLOR_BACKGROUND`'s brush is updated in XP Explorer's process (SetSysColors is sent to
+   the process that called it; the others must re-read). A probe that sets `SPI_SETDESKWALLPAPER` to `""` and
+   `SetSysColors(COLOR_BACKGROUND)` from another process reproduces it without the dialog.
+3. Fix in the patch the cause is in (update its header and `docs/patches.md`).
+
+### Task 8: a balloon that replaces one has no shadow
+
+The second "Found New Hardware" balloon moves the first one's window while it shows. Wine 0033
+(`0033-winex11-external-drop-shadow.patch`) removes a window's shadow when it moves and makes no new one: the shadow is a copy
+of the screen under it, which must be repainted first.
+
+1. Read 0033: where the shadow is taken down on a move, and where it is made when a window first shows.
+2. Option: after a move of a window that had a shadow, make it again once the screen under it has been repainted (a short
+   timer, or after the next `Expose`/damage of the area). Try it; check the first balloon's shadow is unchanged, the second
+   one has one, and a moved menu or tooltip has no leftover strip.
+3. If it needs more than ~80 changed lines in 0033, stop: record the design and leave it.
+
+### Task 9: a new Briefcase shows a plain folder icon (bench, then EeePC)
+
+New » Briefcase makes the folder and its `desktop.ini`, but the desktop shows a plain folder. Suspected: the bench's file
+system keeps no DOS attributes (Wine stores them in the `user.DOSATTRIB` extended attribute; the folder must be a system
+folder for `desktop.ini` to count).
+
+1. Bench: `getfattr -n user.DOSATTRIB` on the new folder in the container. Missing: the bench's file system is the cause;
+   record it and put the check on the EeePC list (task 15). Present with the system bit (0x4) and still plain: look at the
+   `desktop.ini`'s `CLSID` and whether `syncui.dll`'s class is registered.
+
+### Task 10: Sound Recorder opens a second window (EeePC)
+
+The bench has no sound device; the second window is probably Sound Recorder's message about that. Put "Start Sound
+Recorder: one window?" on the EeePC list. Only if it opens two windows there: look into it.
+
+### Task 11: Xorg crashes while closing down (EeePC only)
+
+At every log off on the EeePC (2026-12-01): `Segmentation fault at address 0x30` in `pci_device_vgaarb_set_target`
+(libpciaccess) from `CloseDownExtensions`; the next X server comes up as usual. The EeePC runs the intel X driver (its own
+hardware: `tools/eeepc/xorg-intel`, LOG.md).
+
+1. Search for this crash with the intel driver and Xorg 21 in Debian's and freedesktop's bug trackers (WebSearch). Record
+   what is known and whether a newer `xserver-xorg-core` or `libpciaccess` fixes it.
+2. Do not change the EeePC. Write the options (leave it, a package update, `modesetting` instead of `intel` and what that
+   costs in speed) into "Findings" and propose **wontfix** if nothing is lost by it.
+
+### Task 12 and 13: Internet Explorer 6 and the web (D1)
+
+- 12, HTTPS: IE6's default is SSL 2/3, which Wine's `secur32` refuses. `SecureProtocols` = 0x80 (TLS 1.0) lets sites that still
+  accept TLS 1.0 load, Wikipedia refuses it, and **with it https://expired.badssl.com/ loaded with a padlock and no warning**
+  (certificates appear not to be checked). Not enabled for that reason.
+- 13, folder windows: an `http://` address typed into a folder window opens a download dialog: XP's explorer shows web pages
+  in its own process, where mshtml is disabled and IE's native DLLs are not set up. Internet Explorer itself works.
+
+Closed by D1 (wontfix): nothing to build.
+
+### Task 14: a new account gets no XP desktop (D2)
+
+An account made in XP's User Accounts logs on and goes straight back to the logon screen: `/usr/local/bin/xp-shell-session`
+runs the checkout in the installing user's home (mode 0700), and the account has no prefix and no `session.json`. Worked
+around: new accounts are for sharing only and are left off the logon screen ([samba.md](samba.md), decision 12). Closed by
+D2 (leave it): nothing to build.
+
+### Task 15: BUGS.md and the EeePC
+
+1. BUGS.md: each task's result (fixed, untested with the commit; or the findings and "wontfix" where the user agreed).
+2. Ask the user once for the EeePC list below, and to deploy what was built.
+
+## Decisions
+
+### D1: Internet Explorer 6 and the web
+
+The Start menu's "Internet" already opens the Linux browser (`xp-explorer/helpers/iexplore.c`); the desktop's Internet icon
+runs the real IE6.
+
+| Option | What it means |
+|---|---|
+| A. Leave both (wontfix) | IE6 stays for old HTTP pages; HTTPS and folder-window addresses stay broken. |
+| B. Hand them to the Linux browser | An `https://` address in IE6, and any web address typed into a folder window, opens in the Linux browser instead. Looks less like XP, but works. |
+| C. A real fix | TLS 1.0+ in IE6 with certificate checks that work, and web pages in folder windows. Large, uncertain, and a security question (the missing certificate check must be understood first). |
+
+Answer (user, 2026-12-06): **A, leave both (wontfix).**
+
+### D2: a new account gets no XP desktop
+
+| Option | What it means |
+|---|---|
+| A. Leave it | New accounts stay for sharing only (samba.md decision 12). |
+| B. A plan of its own | The installation where every user can read it, and a prefix made at an account's first logon (slow on the Atom, and large). A separate `plans/multi-user.md`, not part of this triage. |
+
+Answer (user, 2026-12-06): **A, leave it** (wontfix).
+
+## Findings
+
+_(none yet)_
+
+## To check on the EeePC
+
+1. `ps -eo stat,args | grep defunct` after a relogin (task 1).
+2. Desktop background (None): does the real screen turn white? (task 7)
+3. New » Briefcase on the desktop: its icon; `getfattr -n user.DOSATTRIB` on it (task 9).
+4. Sound Recorder: one window or two? (task 10)

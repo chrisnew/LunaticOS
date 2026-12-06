@@ -1,0 +1,211 @@
+# Plan: the P2 shell bugs of 2026-12-06
+
+Status (2026-12-06): planned, nothing built. Next: task 1. Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
+
+Covers these P2 entries of BUGS.md: "Folder Options » View » Advanced settings: empty", "Alternate Data Streams are visible as
+regular files", "Windows Media Player ends at once", "My Recent Documents is always empty", "Help and Support Center does not
+work". The other P2 entries are in [dead-ends.md](dead-ends.md) (View system information, Power) and
+[wm-owned-windows.md](wm-owned-windows.md) (the two WM bugs).
+
+Order of the plans made on 2026-12-06 (one at a time: they all raise `prefix/extras.py`'s VERSION): [dead-ends.md](dead-ends.md),
+**this one**, [wm-owned-windows.md](wm-owned-windows.md), [p3-bugs.md](p3-bugs.md).
+
+## How to work (read first)
+
+- Read CLAUDE.md. Use the skills `bench` (the session in Docker), `wine-patch` (any Wine change), `screenshots` (visible
+  changes), `eeepc` (only when the user agreed). Longer click-through checks on the bench: the `bench-driver` agent.
+- Reproduce on the bench before fixing, and make sure each check can fail: run it once before the fix and see it fail.
+- One commit per task on `master`, pushed to `origin` right after. Subject `area: what changes now`; the body gives cause,
+  fix and how it was checked. End with the `Co-Authored-By` line the session gives.
+- **BUGS.md is excluded from Git** (`.git/info/exclude`): set the bug's status there ("fixed, untested" with the commit), but
+  never `git add` it. `IDEAS.md` and `tools/eeepc/LOG.md` hold the user's uncommitted notes: stage your own lines only, with
+  `tools/stage-edit.py`.
+- Every fix reaches a fresh install through `scripts/setup.sh` (CLAUDE.md). A registry value or file in the prefix:
+  `prefix/extras.py` (or `xp-explorer/scripts/prefix.py`, which extras calls) with `prefix/extras.py`'s `VERSION` raised by
+  one **from the value in the file at that moment**. A file from the XP CD: `FILES` in `extract/extract.py` and the group's
+  entry in `missing_groups()`.
+- **Never touch the EeePC without asking**, not even to read files there. Collect what must be checked there in "To check on
+  the EeePC" and ask once, at the end.
+- Before asking anything and before ending a turn: update this file (status line, task table, findings).
+- Stop and ask when: a fix would need a Microsoft binary changed or disassembled, or a file that neither Debian nor the XP CD
+  has; a task grows beyond its area; or about two hours on one task brought no cause (write down what was tried, go on).
+
+## Tasks
+
+| # | Task | Status | Where checked | Commit | Notes |
+|---|---|---|---|---|---|
+| 1 | Folder Options » View » Advanced settings | open | - | - | cause found |
+| 2 | Alternate Data Streams shown as files | open | - | - | probably fixed by Wine 0208 |
+| 3 | Windows Media Player ends at once | open | - | - | |
+| 4 | My Recent Documents is always empty | open | - | - | cause not known |
+| 5 | Help and Support: our own pages | open | - | - | D1: B |
+| 6 | Showcase, BUGS.md, EeePC check | open | - | - | |
+
+### Task 1: Folder Options » View » Advanced settings
+
+Cause (found 2026-12-06, not yet confirmed in a prefix): the list is built from the registry tree
+`HKLM\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\Folder` (one key per row: `Type` checkbox/radio/group,
+`Text`, `RegPath`, `ValueName`, `CheckedValue`, `DefaultValue`, …). On XP that tree comes from **XP's shell32.dll's own REGINST
+resource, section `[RegAdvancedOptions]`** (197 lines with `%ADV_FOLDER%`, read with `xpreg.reginst`). The prefix imports
+other parts of that REGINST (`prefix/extras.py`, around `shell32 = xpreg.reginst(...)`) but not this section.
+
+1. Confirm: `bench.sh sh w4w-bench` then `$W reg query 'HKLM\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\Folder'`
+   (and the `Wow6432Node` view). Expected now: missing or nearly empty. Take a shot of the empty Advanced settings list.
+2. Read `xp-explorer/scripts/xpreg.py` (`reginst`, `convert`, `hive_entries`): find the function that turns a REGINST's
+   sections into `.reg` text with its `[Strings]` (`%ADV_FOLDER%`, `%PATH_EXPLORER%` …) resolved. Generate the `.reg` for
+   `[RegAdvancedOptions]` only and look at it: every key under `Advanced\Folder`, strings resolved, `@shell32.dll,-NNNN`
+   texts kept as they are.
+3. Import it in `prefix/extras.py` (both registry views if other HKLM shell values are written to both; check what the
+   surrounding code does), raise VERSION.
+4. Bench: `stop`, `sync`, `prefix`, `start`; Tools » Folder Options » View. Expected: XP's tree (Files and Folders, Hidden
+   files and folders, …). Then check that it works, not just shows: untick "Hide extensions for known file types", Apply,
+   and a folder window shows `.txt`; tick it again. "Show hidden files and folders" the same.
+5. If a row writes somewhere the session overrides at login (e.g. `prefix/stage.py` or the supervisor setting `Hidden`),
+   note it in "Findings"; do not change that in this task.
+
+Done when: the list shows XP's rows, the two settings above take effect, `Restore Defaults` does not crash. Commit:
+`prefix: Folder Options' Advanced settings from XP's shell32`. Picture: yes.
+
+### Task 2: Alternate Data Streams shown as files
+
+Probably fixed: Wine **0208** (`wine/patches/0208-ntdll-external-xp-no-stream-files.patch`, from upstream's sync, commit
+b37a56d) refuses a name with a stream in the XP session, as FAT does, so no new `Thumbs.db:encryptable` is made. Files made
+**before** it stay in the user's folders and still show.
+
+1. Check that the bench's Wine has 0208 (`grep -c 0208 .local/wine-install/…` is not reliable: build the probe below instead,
+   or read `wine/patches/series` and the install's build date against the commit date).
+2. Reproduce the old effect and check the fix: on the bench, a folder with two pictures (copy any from `resources/`), open it
+   in Filmstrip or Thumbnails view, close it. `ls -la` in that folder: `Thumbs.db` and **no** `Thumbs.db:encryptable`.
+   Make it fail once on purpose: with a Wine without 0208 if one is at hand (`.local/wine-install-hung` is older), else skip
+   and say so in the findings.
+3. Other stream writers: open a file's Properties » Summary tab, type a title, OK. Explorer must not crash; whether XP shows
+   "cannot be saved" there or nothing, note it (on FAT, XP disables that tab).
+4. **Old files**: they are empty files named `*:encryptable` (maybe also `*:Zone.Identifier`, `*:SummaryInformation`) in
+   the user's folders. Do not delete anything in a user's home without asking. Write the command that lists them
+   (`find ~ -xdev -name '*:*' -size 0 -type f`) into "To check on the EeePC", and ask the user whether setup should remove
+   them (a one-time step with `--check`/`--undo`, empty files only) or the user does it by hand.
+
+Done when: no new stream file on the bench, and the question about old files is asked. Commit: none if nothing changed (record
+the check here and in BUGS.md: "fixed by Wine 0208, b37a56d; old files remain").
+
+### Task 3: Windows Media Player ends at once
+
+Found 2026-11-28 on the bench: `wmplayer.exe`, with or without a file, exits silently; it asks for `setup_wm.exe` and does not
+find it (no `App Paths` entry). `setup_wm.exe` **is** copied beside `wmplayer.exe` (`install_wmp` in
+`xp-explorer/scripts/prefix.py`, both `Program Files` and `Program Files (x86)`).
+
+1. Reproduce: Start » Run `wmplayer`, and `wmplayer C:\windows\Media\tada.wav` (or another wave file the prefix has). Note
+   the exit and the log lines (`bench.sh logs`, or start it with `session/wine.py` and `WINEDEBUG=+process,+file` writing
+   to a file; grep `setup_wm`).
+2. Find where XP puts `setup_wm.exe` and how it is found: `wmp.inf` (`.local/assets/wmp/wmp.inf`) — its `App Paths`
+   keys and its file sections. `install_wmp` maps directory 11 (system32) to the player's folder, and passes only the
+   sections `InstallWMP7` and `PerUserStub`: the `App Paths` key may be in a section left out, or point to system32.
+3. Fix in `install_wmp`: the `App Paths\setup_wm.exe` key (and `wmplayer.exe` if missing) to the 32-bit copy
+   (`%ProgramFiles%` in a 32-bit program is `Program Files (x86)`), or `setup_wm.exe` in syswow64 if the player looks there.
+   Prefer what `wmp.inf` itself says. Raise VERSION.
+4. Then the player may get further and fail at the next thing: follow it for at most two more causes, recording each. Goal:
+   the player window opens and plays the wave file. Media Library, online stores and skins are out of scope.
+5. AutoPlay: the bench has a USB mock (`tools/bench/udisks-mock.py`); a stick with a music file and no other player: AutoPlay
+   » Play opens the player.
+
+Done when: the player opens empty and with a file, and plays a wave file (sound: the bench has none; check that the position
+bar moves). Commit: `prefix: Windows Media Player finds setup_wm.exe`. Picture: yes, if the player opens. If it still fails
+after three causes, stop and write them down: the user may prefer to hide the player (a question, not a decision to take).
+
+### Task 4: My Recent Documents is always empty
+
+Cause not known. What is known: the Start menu item shows (so the policies allow it), and the Recent folder is
+`C:\users\<user>\AppData\Roaming\Microsoft\Windows\Recent` with XP's `desktop.ini` (`prefix/stage.py`, `SPECIAL_FOLDERS`).
+
+Find the cause in this order, writing each result into "Findings":
+
+1. Who adds a document? Double click a `.txt` in a folder window (XP's shell32 in `xp-explorer.exe` opens it: it should call
+   `SHAddToRecentDocs`). Then look at the Recent folder on disk (`$P/drive_c/users/*/AppData/Roaming/Microsoft/Windows/Recent`)
+   and at `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\RecentDocs`. Three cases:
+   - nothing in either: XP's shell32 did not add it. Check the policies under `HKCU\...\Policies\Explorer`
+     (`NoRecentDocsHistory`, `ClearRecentDocsOnExit`) and `Start_ShowRecentDocs` under `...\Explorer\Advanced`; check that
+     `Shell Folders\Recent` and `User Shell Folders\Recent` exist and point at that folder (both views).
+   - a `.lnk` is there but the menu stays empty: the Start menu reads it differently (look at `RecentDocs`' MRU and whether
+     the menu lists only items in it; whether the `.lnk` resolves).
+   - a `.lnk` is made, and **removed** again: look for `ClearRecentDocsOnExit` or something at logon (`prefix/stage.py`,
+     `session/supervisor.py`) that empties the folder.
+2. Programs other than Explorer: XP's Notepad and WordPad (from task "accessories") run with Wine's builtin shell32 and
+   comdlg32. Open and save a file in each; check the folder again. Wine's `SHAddToRecentDocs` (`dlls/shell32/shellord.c`)
+   may write elsewhere or differently from XP's; Wine's comdlg32 may not call it at all.
+3. Fix where the cause is: a registry value (`prefix/extras.py`), the folder's path, or a Wine patch (skill `wine-patch`;
+   judge it for WineHQ). If XP's and Wine's shell32 disagree about the folder or the MRU's format, make Wine's write what XP's
+   Start menu reads.
+
+Done when: a document opened from Explorer, and one saved in WordPad, show under My Recent Documents (newest first), also
+after a log off and on (`bench.sh stop`/`start`). Commit: by area. Picture: yes (the menu with entries).
+
+Not in scope (an idea, ask before building): listing documents that Linux programs opened (`~/.local/share/recently-used.xbel`).
+
+### Task 5: Help and Support
+
+The Start menu's Help and Support, F1 on the desktop and Explorer's Help menu start `helpctr.exe`, which the prefix lacks.
+
+1. Find exactly what each one runs (trace as in dead-ends.md: `+shell`, `ShellExecuteExW`): the path and arguments (XP:
+   `%SystemRoot%\PCHealth\HelpCtr\Binaries\HelpCtr.exe -FromStartHelp` and others). Record them.
+2. Build our own Help and Support (D1, option B):
+   - A small `helpctr.exe` of ours (`xp-explorer/helpers/helpctr.c`, built by `bridge-wm/build.sh`), installed by
+     `prefix/extras.py` at the path step 1 found (raise VERSION), that opens the start page. It ignores XP's arguments it
+     does not know, and brings a running Help and Support window forward instead of opening a second (`FindWindow` by its
+     title).
+   - **How to show the pages, in this order of preference:** (a) as an HTML application with XP's `mshta.exe` (on the CD as
+     `MSHTA.EX_`: extract it into group `ie` and update `missing_groups()`; give `mshta.exe` the same native DLL overrides as
+     `iexplore.exe`, `IE_NATIVE` in `xp-explorer/scripts/prefix.py`) and `<HTA:APPLICATION>` with the window title "Help and
+     Support Center", no IE toolbars, XP's look; (b) if mshta does not run, the real IE6 (`iexplore.exe` in
+     `Program Files\Internet Explorer`, **not** `C:\xp\bin\iexplore.exe`, which is our stand-in that opens the Linux
+     browser) with the start page. Try (a) for at most two hours.
+   - The pages: plain HTML and CSS that IE6 shows (no modern CSS, no JavaScript beyond what IE6's JScript runs), in the repo
+     under `xp-explorer/help/`, copied into the prefix by `prefix/extras.py`. A start page like XP's ("Pick a Help topic" on
+     the left, "Ask for assistance" and "Pick a task" on the right, a blue header) with these topics, a page each, short and
+     true: What LunaticOS is (the Windows XP shell on Debian, how it is built; the README's disclaimer); Keyboard shortcuts
+     (those that work: Win+D, Win+E, Win+R, Win+L, Alt+Tab, Ctrl+Alt+Del, Ctrl+Shift+Esc, Alt+F4, the volume keys); Linux
+     programs in the Start menu; Sharing files with the network (samba); USB sticks and CDs; Printing (CUPS); Programs that
+     run (the ones checked: Office XP, Age of Empires 2, SimCity 2000, XP's accessories); Known problems (a short list from
+     BUGS.md's open entries, no internal detail). Read README.md, docs/showcase.md and the plans for the facts; invent none.
+   - Pictures: our own only (no art from XP's Help Center or other Microsoft files). Icons from `resources/`, new ones drawn
+     after `XP-Style Icon Guide.md`. The name LunaticOS, never "Windows" or "XP" as part of a name or logo (CLAUDE.md, "The
+     name").
+3. Bench: each way in from step 1 opens the window; the links between the pages work; Back works if the window has it;
+   1024x600 fits without a horizontal scroll bar.
+
+Done when: all the ways in open our Help and Support on the bench, and a re-run of `prefix` keeps it. Commit:
+`xp-explorer: Help and Support opens LunaticOS's own help pages`. Picture: yes (the start page, one topic).
+
+### Task 6: showcase, BUGS.md and the EeePC
+
+1. `docs/showcase.md`: sections for what is new on screen (Folder Options' list, the player, the Recent Documents menu, Help
+   and Support), pictures in `docs/images/showcase/` (skill `screenshots`).
+2. BUGS.md: each entry "fixed, untested (commit)".
+3. Ask the user to deploy and to go through "To check on the EeePC"; record the deploy in `tools/eeepc/LOG.md`.
+
+## Decisions
+
+### D1: what replaces Help and Support?
+
+| Option | What it means |
+|---|---|
+| A. Message | A small `helpctr.exe` of ours shows "Not implemented yet." Cheap. |
+| B. Our own Help and Support | A small `helpctr.exe` of ours opens a few local pages in XP's style (our own pictures, no Microsoft art) in Internet Explorer 6, in a window titled "Help and Support Center": what LunaticOS is, keyboard shortcuts, Linux programs, sharing. Shows well at the event; a day or two. |
+| C. XP's own Help and Support Center | From the CD (`HELPCTR.EX_` and the PCHealth data). Large and uncertain: an HTML application with its own database and services. |
+| D. Linux help | Open the Linux desktop's help or Debian's documentation in the Linux browser. |
+
+Answer (user, 2026-12-06): **B, our own Help and Support.** Built in task 5.
+
+## Findings
+
+- 2026-12-06 (planning): XP's shell32.dll REGINST has `[RegAdvancedOptions]` with 197 lines under `%ADV_FOLDER%`
+  (`Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\Folder`); browseui's and shdocvw's have none.
+- 2026-12-06 (planning): Wine 0208 came in with the upstream sync (b37a56d) and targets the stream files.
+
+## To check on the EeePC
+
+1. Folder Options » View: the list; "Hide extensions" takes effect.
+2. `find ~ -xdev -name '*:*' -size 0 -type f` (read only): old stream files; and that no new one appears after a picture
+   folder in Thumbnails view.
+3. Media Player: opens, plays a wave file with sound; a `.mp3` too.
+4. My Recent Documents after opening a document.
+5. Help and Support from the Start menu and with F1 on the desktop.
