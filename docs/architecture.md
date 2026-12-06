@@ -398,6 +398,18 @@ supervisor (session/screen.py) ─► the agent: "hide" before the lock screen o
   passed on: the workgroup (not given to Samba's `workgroup`), Hardware Profiles (shows a broken registry), Driver Signing and
   Windows Update (open nothing), Device Manager (XP's mmc.exe is missing), and Startup and Recovery (no boot.ini, XP's page
   stays grey).
+- A network connection's Properties (XP's netshell.dll General page, and netcfgx.dll's Internet Protocol (TCP/IP)
+  Properties with Advanced TCP/IP Settings' IP Settings and DNS): the tray helper (`xp-explorer/helpers/netprops.c`, part of
+  xptray.exe) shows the dialogs from the user's XP files and reads and writes the NetworkManager profile's IPv4 settings
+  through the helper (`settings.py ipv4-get`, `ipv4-set`): DHCP or a manual address, subnet mask and default gateways, DNS
+  servers, the connection's DNS suffix and the metric (gateways after the first become default routes). As on XP, TCP/IP's OK
+  keeps nothing yet; closing the connection's Properties makes the change, with XP's checks and messages (netcfgx.dll's
+  strings). The active device takes it at once (`nmcli device reapply`, else the connection comes up again). polkit asks for
+  the password as the system's rules say (Debian does not ask members of the sudo group). The items' names come from XP's
+  network INFs. It opens from the network flyout's Properties and the status sheet's Properties. Not passed on: the items'
+  check boxes, Install, Uninstall, Configure, "Show icon in notification area when connected", TCP/IP's Alternate
+  Configuration, WINS and Options, the DNS settings for all connections (suffix search, DNS registration), the wireless
+  connection's Wireless Networks tab, and IPv6.
 - The Internet Time tab is not connected to Linux's time synchronization (NTP) yet.
 
 ## The Start menu of Linux apps (`session/linux_apps.py`)
