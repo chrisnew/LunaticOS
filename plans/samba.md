@@ -854,7 +854,8 @@ registration per prefix.
 - **A desktop for each account**: an account of its own cannot run the XP session. The session's program lies in the
   installing user's private home, and the account has no prefix and no `session.json`. It would need the installation where
   every user can read it, and a prefix made at an account's first logon (long on the Atom, and large). Until then accounts
-  are for sharing only (decision 12).
+  are for sharing only (decision 12). Reopened by the user on 2026-12-06 and parked in [sessions.md](sessions.md), which
+  replaces decision 12 once its task 3 is done.
 
 - **Access rights as a whole**, with private folders: built and on the EeePC; what is left is in [acl-overhaul.md](acl-overhaul.md). It changes who
   visitors act as (decisions 3 and 12 here). The home folder can no longer be shared, and visitors get no dot files.
