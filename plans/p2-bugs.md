@@ -1,6 +1,6 @@
 # Plan: the P2 shell bugs of 2026-12-06
 
-Status (2026-12-06): task 1 done on the bench; task 2 checked (no new stream files; the question about old files is open); task 3 partly (the player opens, cannot play yet). Next: task 4. Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
+Status (2026-12-06): task 1 done on the bench; task 2 checked (no new stream files; the question about old files is open); task 3 partly (the player opens, cannot play yet); task 4 narrowed down, no fix yet. Next: ask the user how to go on (see the end of Findings), then task 5. Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
 
 Covers these P2 entries of BUGS.md: "Folder Options » View » Advanced settings: empty", "Alternate Data Streams are visible as
 regular files", "Windows Media Player ends at once", "My Recent Documents is always empty", "Help and Support Center does not
@@ -37,7 +37,7 @@ Order of the plans made on 2026-12-06 (one at a time: they all raise `prefix/ext
 | 1 | Folder Options » View » Advanced settings | done 2026-12-06 | bench (w4w-cpl) | see git log | extras VERSION 36 |
 | 2 | Alternate Data Streams shown as files | checked 2026-12-06 | bench | none | fixed by Wine 0208; old files: question open |
 | 3 | Windows Media Player ends at once | partly 2026-12-06 | bench | see git log | opens; playing fails (4th cause), stopped as the plan says |
-| 4 | My Recent Documents is always empty | open | - | - | cause not known |
+| 4 | My Recent Documents is always empty | in progress | bench | probe `tests/recent-docs.c` | XP's shell32 does not write the .lnk; Wine's builtin does |
 | 5 | Help and Support: our own pages | open | - | - | D1: B |
 | 6 | Showcase, BUGS.md, EeePC check | open | - | - | |
 
@@ -222,6 +222,20 @@ Answer (user, 2026-12-06): **B, our own Help and Support.** Built in task 5.
   Player cannot play the file" for XP's Logon Sound.wav; not followed (three causes done). Next idea: +quartz/+dshow
   trace of what the player's graph builder asks for; may be a missing filter registration (wmp.inf's DLLs in WMP_REGISTER,
   Wine's own quartz). Or hide the player (user's choice).
+
+- 2026-12-06 (task 4): double-clicking `xvfb.log` in My Documents opens Notepad but adds nothing: the Recent folder holds only
+  desktop.ini and `HKCU\...\Explorer\RecentDocs` is absent. Policies are not set (`NoRecentDocsHistory` queried, absent);
+  `Shell Folders\Recent` and `User Shell Folders\Recent` point at the right folder. Probe `tests/recent-docs.c` (run as
+  `startmenu.exe`, so XP's native shell32 answers; with `CoInitialize`) calls `SHAddToRecentDocs(SHARD_PATHW, file)`:
+  **XP's shell32 writes no .lnk** (same for C: and H: paths, files of any type); the same exe named `recent.exe` (Wine's
+  builtin shell32) writes `test.txt.lnk`. +file shows XP's shell32 finding the file and reading its class (`.log` → `txtfile`
+  `EditFlags`, `*` `EditFlags`) and then stopping: no file is created, no `RecentDocs` key. Not yet found: which check ends
+  it (XP's code is not disassembled). Ideas, cheapest first: (a) the class checks, e.g. `EditFlags` FTA_NoRecentDocs
+  (0x00100000) set in a class XP's hivecls.inf or ours registers (`reg query HKCR\txtfile /v EditFlags`, and `HKCR\*`);
+  (b) XP's code wants a value under `Explorer\Advanced` (`Start_TrackDocs` is a candidate; set it to 1 and run the probe);
+  (c) a Wine patch so that the native shell32's call is served by Wine's (not a clean fit). The probe is the quick check
+  for each idea: build it in the bench container with `i686-w64-mingw32-gcc -municode tests/recent-docs.c -lshell32
+  -lole32 -luser32 -ladvapi32 -o startmenu.exe`.
 
 ## To check on the EeePC
 
