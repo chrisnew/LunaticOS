@@ -146,6 +146,12 @@ install -m 644 "$root/session/smb_share.py" "$root/.local/bridge/smb_share.py"
 # loads from Drivers32 (Wine patch 0207, plans/accessories.md).
 compile "$root/.local/bridge/lunaticsynth.dll" -std=gnu11 -shared -D_WIN32_WINNT=0x0602 "$helpers/lunaticsynth.c" \
     "$helpers/lunaticsynth.def" -Wl,--kill-at -static-libgcc -lwinmm -lole32 -luuid
+# Stand-ins for XP programs that LunaticOS lacks (plans/dead-ends.md): one
+# source under four names; prefix/extras.py installs each only where XP has none.
+for name in hnetwiz.dll wzcdlg.dll powercfg.cpl ncpa.cpl; do
+    compile "$root/.local/bridge/$name" -std=gnu11 -shared "$helpers/notimpl.c" "$helpers/notimpl.def" \
+        -Wl,--kill-at -static-libgcc -luser32 -lshell32
+done
 # smb_share.py imports these two (plans/acl-overhaul.md, task 9): without them the share helper fails.
 install -m 644 "$root/session/posix_acl.py" "$root/session/wine_dacl.py" "$root/.local/bridge/"
 # XP's User Accounts: the provider Wine's netapi32 passes accounts to (patch 0179), and

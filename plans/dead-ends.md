@@ -1,6 +1,6 @@
 # Plan: menu entries and tasks that lead nowhere (the last P1 bug)
 
-Status (2026-12-06): tasks 1-3 done on the bench; next task 4. The proposals were accepted by the user on 2026-12-02 ([p1-bugs.md](p1-bugs.md),
+Status (2026-12-06): tasks 1-3 done on the bench; task 4 done except the Linux power tool (open question Q1 below); next task 5. The proposals were accepted by the user on 2026-12-02 ([p1-bugs.md](p1-bugs.md),
 Q1). Decision D1 answered on 2026-12-06: Power starts a Linux power tool.
 
 Covers these entries of BUGS.md: "Menu entries and tasks that lead nowhere" (P1), "Properites of My Computer not working" (P1),
@@ -41,7 +41,7 @@ VERSION): **this one**, [p2-bugs.md](p2-bugs.md), [wm-owned-windows.md](wm-owned
 | 1 | Properties of My Computer: XP's `sysdm.cpl` | done 2026-12-06 | bench | see git log (`prefix: My Computer's Properties`) | VERSION 30; "Registered to" from the account's full name |
 | 2 | View system information | done 2026-12-06 | bench | (task 1) | opens System Properties |
 | 3 | Publish to the Web, Order prints online: hide them by policy | done 2026-12-06 | bench | `prefix: no Publish to the Web...` | VERSION 31; before: Publish task shown in a folder; after: gone in a picture folder, Print pictures stays (task 8) |
-| 4 | A "Not implemented yet" stub for the missing DLLs; Power starts a Linux tool | open | - | - | D1: Linux tool |
+| 4 | A "Not implemented yet" stub for the missing DLLs; Power starts a Linux tool | stubs done 2026-12-06 (bench); Power's Linux tool waits for Q1 | bench | `xp-explorer: entries without an XP program...` | `notimpl.c` built as hnetwiz.dll, wzcdlg.dll, powercfg.cpl, ncpa.cpl; VERSION 32; Power shows the message for now |
 | 5 | Network entries: Properties of My Network Places, View network connections | open | - | - | |
 | 6 | Add a network place | open | - | - | |
 | 7 | E-mail this file | open | - | - | |
@@ -218,12 +218,26 @@ Accepted on 2026-12-02: Power shows the message. BUGS.md's P2 entry suggests a L
 
 Answer (user, 2026-12-06): **B, a Linux power tool.** Which one is chosen in task 4, step 3.
 
+### Q1 (asked 2026-12-06): which Linux power tool, task 4 step 3
+
+Found: nothing in the session applies GUI power settings. Display off is `dpms` in session.json (idle-watch.c sets DPMS
+itself and turns the X server's own off), the screen saver and lock are the session's (session/screen.py), and lid and
+suspend are logind's defaults (`logind-watch.c` only locks before suspend). `tlp` is installed on the EeePC with no GUI. A
+settings tool needs its daemon: `xfce4-power-manager` would take over DPMS, lid and suspend and fight the session's own
+idle-watch. Options: (A) leave the message for Power; (B) install `xfce4-power-manager` + its settings and start the daemon
+in the session (memory and a second idle logic on the Atom, to be measured); (C) own small tool: have Power open the
+session's own settings (`dpms` seconds and lid action in session.json) in a tiny dialog (new code). Until answered, Power
+shows the message.
+
 ## Findings
 
 - Task 1 (bench, 2026-12-06): System Properties has only General, Hardware and Advanced tabs (no Computer Name, Remote: XP's
   sysdm.cpl hides them without the matching services/policies; not worth chasing). Environment Variables works. **Hardware »
   Device Manager** shows "Unable to load the Device manager program file, devmgr.dll" (devmgr.dll is not in the prefix; not
   fixed here). Other buttons not clicked. The shell survived. "Registered to" shows the account's full name.
+- Task 4 (bench): the traced commands are `rundll32 hnetwiz.dll,HomeNetWizardRunDll` and
+  `rundll32 wzcdlg.dll,FlashConfigCreateNetwork` (My Network Places). Power Options and Network Connections now also show in
+  Control Panel's classic view, with XP's icons loaded from `C:\xp\tray`.
 - `extract.py --only cpl` needs 7z, which the dev host lacks: run it in a `w4w-bench:trixie` container as root (the mount of
   `.local/assets` refuses uid 1000 writes), into a scratch directory, and copy the new file over.
 

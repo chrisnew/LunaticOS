@@ -49,7 +49,7 @@ import xp_schemes
 ROOT = Path(__file__).resolve().parents[1]
 BRIDGE = ROOT / '.local/bridge'
 # Bumped when apply() changes; setup.sh applies it again on existing prefixes.
-VERSION = '31'
+VERSION = '32'
 MARKER = '.xp-extras'
 # What goes from .local/bridge to C:\xp\bin.
 HELPERS = ('xptray.exe', 'autoplay.exe', 'startmenu.exe', 'iexplore.exe', 'linux-links.exe', 'linux-launch.exe',
@@ -59,6 +59,12 @@ HELPERS = ('xptray.exe', 'autoplay.exe', 'startmenu.exe', 'iexplore.exe', 'linux
 # (xp-explorer/helpers/lunaticusers.c), Control Panel's User Accounts, which
 # opens XP's dialog in netplwiz.dll in place of XP's HTML panel.
 SYSTEM_HELPERS = ('nusrmgr.cpl',)
+# Stand-ins for XP programs LunaticOS lacks (xp-explorer/helpers/notimpl.c,
+# plans/dead-ends.md): "Not implemented yet", or a Linux program. They go into
+# the system directory only where no other file of the name is, and are
+# updated while the file there is still ours (it holds NOT_IMPLEMENTED).
+STAND_INS = ('hnetwiz.dll', 'wzcdlg.dll', 'powercfg.cpl', 'ncpa.cpl')
+NOT_IMPLEMENTED = 'Not implemented yet.'.encode('utf-16-le')
 # linuxcols.dll's column handler (xp-explorer/helpers/linuxcols.c), and the
 # property set of its columns.
 LINUX_COLUMNS = '{48E91554-B8E3-45CE-A5C9-E7E65E654FF0}'
@@ -715,6 +721,16 @@ def stage(prefix, xpx=None):
             temporary = target.with_name(f'.{helper}.new')
             shutil.copyfile(source, temporary)
             temporary.replace(target)
+    for name in STAND_INS:
+        source, target = BRIDGE / name, system / name
+        if not source.is_file() or not system.is_dir():
+            continue
+        if target.exists() and NOT_IMPLEMENTED not in target.read_bytes():
+            print(f'* {name} is there already ({target}): left alone', flush=True)
+        elif not same(source, target):
+            temporary = target.with_name(f'.{name}.new')
+            shutil.copyfile(source, temporary)
+            temporary.replace(target)
     for name in INTL + COM + NETWORK + PRINT + SYSTEM_PROPERTIES + (SHARING, SP2_STRINGS):
         source, target = prefix / 'drive_c/xp/native' / name, system / name
         if source.is_file() and not same(source, target):
@@ -740,7 +756,7 @@ def wanted(xpx, wine):
 def apply(prefix, wine):
     config = json.loads((prefix / 'xp-shell.json').read_text())
     assets = Path(config['assets'])
-    missing = [h for h in HELPERS + SYSTEM_HELPERS if not (BRIDGE / h).is_file()]
+    missing = [h for h in HELPERS + SYSTEM_HELPERS + STAND_INS if not (BRIDGE / h).is_file()]
     if missing:
         raise SystemExit(f'Missing {", ".join(missing)}: run bridge-wm/build.sh first')
     xpx = xp_explorer()
