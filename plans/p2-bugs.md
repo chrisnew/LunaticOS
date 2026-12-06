@@ -1,6 +1,6 @@
 # Plan: the P2 shell bugs of 2026-12-06
 
-Status (2026-12-06): task 1 done on the bench. Next: task 2. Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
+Status (2026-12-06): task 1 done on the bench; task 2 checked (no new stream files; the question about old files is open); task 3 partly (the player opens, cannot play yet). Next: task 4. Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
 
 Covers these P2 entries of BUGS.md: "Folder Options » View » Advanced settings: empty", "Alternate Data Streams are visible as
 regular files", "Windows Media Player ends at once", "My Recent Documents is always empty", "Help and Support Center does not
@@ -35,8 +35,8 @@ Order of the plans made on 2026-12-06 (one at a time: they all raise `prefix/ext
 | # | Task | Status | Where checked | Commit | Notes |
 |---|---|---|---|---|---|
 | 1 | Folder Options » View » Advanced settings | done 2026-12-06 | bench (w4w-cpl) | see git log | extras VERSION 36 |
-| 2 | Alternate Data Streams shown as files | open | - | - | probably fixed by Wine 0208 |
-| 3 | Windows Media Player ends at once | open | - | - | |
+| 2 | Alternate Data Streams shown as files | checked 2026-12-06 | bench | none | fixed by Wine 0208; old files: question open |
+| 3 | Windows Media Player ends at once | partly 2026-12-06 | bench | see git log | opens; playing fails (4th cause), stopped as the plan says |
 | 4 | My Recent Documents is always empty | open | - | - | cause not known |
 | 5 | Help and Support: our own pages | open | - | - | D1: B |
 | 6 | Showcase, BUGS.md, EeePC check | open | - | - | |
@@ -209,11 +209,25 @@ Answer (user, 2026-12-06): **B, our own Help and Support.** Built in task 5.
   are written by XP's own shell32 code from the rows, but I did not click them through). The bench container w4w-bench
   has an old image without the bridge's headers, so w4w-cpl was used.
 
+- 2026-12-06 (task 2): the bench's Wine (built 01:21) has 0208. `cmd /c "echo hi > C:\t\a.txt:s"` through session/wine.py
+  says "Invalid name." and leaves no `a.txt:s` file; a normal file works. The Thumbs.db and Properties » Summary checks were
+  not done (same ntdll check). No Wine without 0208 at hand to show the old effect. Old files: question for the user below.
+- 2026-12-06 (task 3), causes in order: (1) wmplayer.exe does not look beside itself for setup_wm.exe but in the current
+  directory and system32/syswow64 (+file trace): it is copied to syswow64 now. (2) wmp.inf's PerUserStub writes
+  `Preferences\AcceptedPrivacyStatement` 0 *after* our 1, so the first-run wizard (setup_wm) came up; our values now go
+  after the INF. And the player's window is HTML: without IE6's engine for wmplayer.exe (`AppDefaults\wmplayer.exe`
+  = IE_NATIVE) mshtml fails to load and the player ends with no window. (3) with a file, wmvcore.dll (native) imports
+  urlmon/wininet which are native-only there and not found (crash, c06d007e): urlmon and wininet are `native,builtin`
+  for wmplayer.exe. Now the player opens empty without a wizard from a reset state. (4) **Playing fails**: "Windows Media
+  Player cannot play the file" for XP's Logon Sound.wav; not followed (three causes done). Next idea: +quartz/+dshow
+  trace of what the player's graph builder asks for; may be a missing filter registration (wmp.inf's DLLs in WMP_REGISTER,
+  Wine's own quartz). Or hide the player (user's choice).
+
 ## To check on the EeePC
 
 1. Folder Options » View: the list; "Hide extensions" takes effect.
 2. `find ~ -xdev -name '*:*' -size 0 -type f` (read only): old stream files; and that no new one appears after a picture
    folder in Thumbnails view.
-3. Media Player: opens, plays a wave file with sound; a `.mp3` too.
+3. Media Player: opens (no wizard); playing is known to fail on the bench.
 4. My Recent Documents after opening a document.
 5. Help and Support from the Start menu and with F1 on the desktop.
