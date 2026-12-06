@@ -1,6 +1,6 @@
 # Plan: menu entries and tasks that lead nowhere (the last P1 bug)
 
-Status (2026-12-06): tasks 1-3 done on the bench; task 4 done except the Linux power tool (open question Q1 below); task 5 done on the bench; task 6 tried and waits for the user's choice (Q2 below); task 7 done on the bench; next task 8. The proposals were accepted by the user on 2026-12-02 ([p1-bugs.md](p1-bugs.md),
+Status (2026-12-06): tasks 1-3 done on the bench; task 4 done except the Linux power tool (open question Q1 below); task 5 done on the bench; task 6 tried and waits for the user's choice (Q2 below); task 7 done on the bench; task 8 done (message, see Findings); task 9 below. Waiting for the user: Q1, Q2, and the EeePC deploy. The proposals were accepted by the user on 2026-12-02 ([p1-bugs.md](p1-bugs.md),
 Q1). Decision D1 answered on 2026-12-06: Power starts a Linux power tool.
 
 Covers these entries of BUGS.md: "Menu entries and tasks that lead nowhere" (P1), "Properites of My Computer not working" (P1),
@@ -45,8 +45,8 @@ VERSION): **this one**, [p2-bugs.md](p2-bugs.md), [wm-owned-windows.md](wm-owned
 | 5 | Network entries: Properties of My Network Places, View network connections | done 2026-12-06 | bench | `xp-explorer: network connections open NetworkManager's editor` | EeePC uses NetworkManager (LOG.md: network-manager-gnome from before). VERSION 33. "View network connections" browses to `My Computer\Control Panel\{7007ACC7-...}`, not ShellExecute, so a `shell\open` verb does nothing: ncpa.cpl is also the in-process server of that CLSID and starts the editor when Explorer creates the folder, then fails as before |
 | 6 | Add a network place | tried 2026-12-06, waits for Q2 | bench | - | see Q2 |
 | 7 | E-mail this file | done 2026-12-06 | bench | `xp-explorer: E-mail this file says "Not implemented yet"` | VERSION 34. The task does CoCreateInstance(Mail Recipient, IDropTarget) then Drop; notimpl.c serves it (registered as wzcdlg.dll in syswow64) |
-| 8 | Print pictures: XP's photo printing wizard | open | - | - | |
-| 9 | Showcase, BUGS.md, EeePC check | open | - | - | |
+| 8 | Print pictures: XP's photo printing wizard | done 2026-12-06 (message) | bench | `xp-explorer: Print pictures says "Not implemented yet"` | VERSION 35. The real wizard opens and lists the CUPS printer, but its layout page stays empty: it needs mshtml (`couldn't load in-process dll ...mshtml.dll`), off in the session |
+| 9 | Showcase, BUGS.md, EeePC check | showcase and BUGS.md done 2026-12-06; EeePC check waits for the user | bench | - | |
 
 ### Task 1: Properties of My Computer
 
@@ -253,6 +253,9 @@ shell's task list changed: not possible without changing XP's files). Recommende
   Control Panel's classic view, with XP's icons loaded from `C:\xp\tray`.
 - Task 5 (bench): a Windows process cannot test for a Linux program with `sh -c 'command -v'` (the wait failed, exit 1):
   notimpl.c looks in Z:\usr\bin, /usr/local/bin and /bin instead. The Control Panel's listing does not start the editor.
+- Task 8 (bench, 2026-12-06): `photowiz.dll` from the CD (group `shell`), copied to syswow64 and `regsvr32`ed, opens the Photo
+  Printing Wizard from "Print pictures" and its printer page lists the CUPS PDF printer; the layout page ("Available layouts",
+  "Print preview") stays empty. The same mshtml cause as Q2: fixing it would fix both. Not kept: the CD change is reverted.
 - `extract.py --only cpl` needs 7z, which the dev host lacks: run it in a `w4w-bench:trixie` container as root (the mount of
   `.local/assets` refuses uid 1000 writes), into a scratch directory, and copy the new file over.
 
