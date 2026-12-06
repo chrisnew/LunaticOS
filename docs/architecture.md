@@ -380,6 +380,17 @@ supervisor (session/screen.py) ─► the agent: "hide" before the lock screen o
   `Applets\SysTray` `Services`. The volume icon's double click and "Adjust Audio Properties" open XP's Volume Control and
   Sounds and Audio Devices (the power icon's "Adjust Power Properties" XP's Power Options). Not passed on: the default
   Recording and MIDI devices, Speaker Settings, and Volume Control's balance (Linux keeps its left-right ratio).
+- Display Properties (XP's desk.cpl): Wine sets a mode through XRandR and XP asks "Do you want to keep these settings?". A
+  mode kept (`CDS_UPDATEREGISTRY`) goes from Wine (0224) to the helper, which records the X outputs' modes, rates and places in
+  `displays.json` in the session's state directory; at the next X11 logon the supervisor sets them again with `xrandr`
+  (`settings.py display-restore`, before the Welcome screen), as XP starts in the mode it saved. Outputs that are gone or lack
+  the mode keep theirs. A mode change drops the work area set before, as on Windows, so that XP's desktop fills the screen
+  again after it shrank and grew. The DPI under Advanced goes where XP keeps it, HKLM's hardware profile's `LogPixels`, and
+  applies from the next logon ("Restart now?" restarts Linux; logging off and on is enough). Its list comes from
+  `C:\windows\inf\font.inf`'s `[Font Sizes]`, so `prefix/extras.py` writes LunaticOS's own font.inf and layout.inf (no font
+  files: Wine picks its system fonts by the DPI), whose section deletes the user's value (HKCU) so that HKLM's is used.
+  `prefix/display.py --dpi` writes both. Not passed on: resolutions in the Wayland session (Wine only emulates the mode;
+  `session.json`'s `outputs` decide), and the Adapter and Monitor tabs under Advanced (refresh rates).
 - The Internet Time tab is not connected to Linux's time synchronization (NTP) yet.
 
 ## The Start menu of Linux apps (`session/linux_apps.py`)

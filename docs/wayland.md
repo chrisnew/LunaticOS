@@ -24,6 +24,8 @@ XP has no per-monitor DPI, so the XP shell has a single DPI. Match it to the sca
 - The outputs' scale and position are set by `"outputs"` in `session.json`, and Win32's primary monitor by `"primary"` (an output name).
   Example: `"outputs": {"HDMI-A-1": {"scale": 1.5}, "DP-1": {"scale": 1, "position": "2560,0"}}, "primary": "HDMI-A-1"`.
   `mode` (a value for `wlr-randr --mode`) can be given too. Output names are shown by `wlr-randr`.
+  A resolution changed in XP's Display Properties is only emulated inside Wine on Wayland: the output does not change and it
+  is not kept for the next logon (the X11 session changes the output and keeps it, [architecture.md](architecture.md)).
 
 ## Parts
 
