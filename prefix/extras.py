@@ -49,7 +49,7 @@ import xp_schemes
 ROOT = Path(__file__).resolve().parents[1]
 BRIDGE = ROOT / '.local/bridge'
 # Bumped when apply() changes; setup.sh applies it again on existing prefixes.
-VERSION = '49'
+VERSION = '50'
 MARKER = '.xp-extras'
 # What goes from .local/bridge to C:\xp\bin.
 HELPERS = ('xptray.exe', 'autoplay.exe', 'startmenu.exe', 'iexplore.exe', 'linux-links.exe', 'linux-launch.exe',
@@ -108,9 +108,11 @@ INTL_NATIVE = ('intl.cpl', 'input', 'syssetup', 'sfcfiles')
 # where XP's Control Panel finds them: Date and Time, Mouse and Keyboard (with
 # the Device Manager pages of their Hardware tabs), Power Options, Sounds and
 # Audio Devices with Volume Control, which Wine patch 0223 gives the system's
-# volume. Wine has none of its own.
+# volume; System Properties' Computer Name tab (netid.dll; sysdm.cpl itself is
+# SYSTEM_PROPERTIES), which Wine patch 0225 lets rename the Linux system. Wine
+# has none of its own.
 SETTINGS = ('timedate.cpl', 'main.cpl', 'devmgr.dll', 'powercfg.cpl', 'batmeter.dll', 'mmsys.cpl', 'mmdriver.inf',
-            'sndvol32.exe')
+            'sndvol32.exe', 'netid.dll')
 # XP's actxprxy.dll (assets/com): the proxies with which a COM call crosses
 # apartments, native in XP Explorer only. It covers every interface of Wine's
 # actxprxy and has the same class ID. Wine's lacks ITrayNotify and

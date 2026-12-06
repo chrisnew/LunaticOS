@@ -147,6 +147,9 @@ packages=(
     # My Network Places' Properties and View network connections open NetworkManager's connection
     # editor (nm-connection-editor): dead-ends.md task 5
     network-manager-gnome
+    # System Properties' Computer Name renames the computer (session/settings.py, Wine 0225):
+    # the new name resolves without /etc/hosts
+    libnss-myhostname
     locales
 )
 if [[ $wayland == yes ]]; then

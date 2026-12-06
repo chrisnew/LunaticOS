@@ -391,6 +391,13 @@ supervisor (session/screen.py) ─► the agent: "hide" before the lock screen o
   files: Wine picks its system fonts by the DPI), whose section deletes the user's value (HKCU) so that HKLM's is used.
   `prefix/display.py --dpi` writes both. Not passed on: resolutions in the Wayland session (Wine only emulates the mode;
   `session.json`'s `outputs` decide), and the Adapter and Monitor tabs under Advanced (refresh rates).
+- System Properties (XP's sysdm.cpl, with netid.dll for the Computer Name tab): a new computer name goes from Wine (0225)
+  to the helper and systemd-hostnamed (its static host name, which a DHCP host name does not override). Linux takes letters,
+  digits and hyphens only; for other names XP says the name is not valid. `/etc/hosts` keeps the old name, and
+  libnss-myhostname (`scripts/setup.sh`) resolves the new one. The computer description is Linux's "pretty" host name. Not
+  passed on: the workgroup (not given to Samba's `workgroup`), Hardware Profiles (shows a broken registry), Driver Signing and
+  Windows Update (open nothing), Device Manager (XP's mmc.exe is missing), and Startup and Recovery (no boot.ini, XP's page
+  stays grey).
 - The Internet Time tab is not connected to Linux's time synchronization (NTP) yet.
 
 ## The Start menu of Linux apps (`session/linux_apps.py`)
