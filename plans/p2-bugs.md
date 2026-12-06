@@ -1,6 +1,8 @@
 # Plan: the P2 shell bugs of 2026-12-06
 
-Status (2026-12-06): task 1 done on the bench; task 2 checked (no new stream files; the question about old files is open); task 3 partly (the player opens, cannot play yet); task 4: the add works (MruLongList), the Start menu list is still empty. Next: task 4's two open points, then task 5. Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
+Status (2026-12-07): tasks 1 and 2 done; task 3 parked (player opens, playback fails; user: leave it); task 4 parked (Explorer adds
+recent documents, the Start menu list is still empty; user: park it). Next: task 5 (Help and Support), then task 6. Commits on
+`master`: fff0a15, d30b4a8, 94d8742 (and plan commits). Nothing is deployed to the EeePC. Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
 
 Covers these P2 entries of BUGS.md: "Folder Options » View » Advanced settings: empty", "Alternate Data Streams are visible as
 regular files", "Windows Media Player ends at once", "My Recent Documents is always empty", "Help and Support Center does not
@@ -34,10 +36,10 @@ Order of the plans made on 2026-12-06 (one at a time: they all raise `prefix/ext
 
 | # | Task | Status | Where checked | Commit | Notes |
 |---|---|---|---|---|---|
-| 1 | Folder Options » View » Advanced settings | done 2026-12-06 | bench (w4w-cpl) | see git log | extras VERSION 36 |
-| 2 | Alternate Data Streams shown as files | checked 2026-12-06 | bench | none | fixed by Wine 0208; old files: question open |
-| 3 | Windows Media Player ends at once | partly 2026-12-06 | bench | see git log | opens; playing fails (4th cause), stopped as the plan says |
-| 4 | My Recent Documents is always empty | partly 2026-12-06 | bench | see git log | Explorer's add now works (MruLongList registered to shdocvw, as XP does); the Start menu still shows (Empty) |
+| 1 | Folder Options » View » Advanced settings | done 2026-12-06 | bench (w4w-cpl) | fff0a15 | extras VERSION 36 |
+| 2 | Alternate Data Streams shown as files | done 2026-12-07 | bench | none | fixed by Wine 0208; old files stay, the user removes them by hand (no setup step) |
+| 3 | Windows Media Player ends at once | parked 2026-12-07 | bench | d30b4a8 | opens; playing fails (4th cause); user: leave it as it is |
+| 4 | My Recent Documents is always empty | parked 2026-12-07 | bench | 94d8742 | Explorer's add works (MruLongList to shdocvw); Start menu shows (Empty), cause open, ideas in Findings; user: park it. Part 2 (WordPad/Notepad) not done |
 | 5 | Help and Support: our own pages | open | - | - | D1: B |
 | 6 | Showcase, BUGS.md, EeePC check | open | - | - | |
 
@@ -280,6 +282,6 @@ Answer (user, 2026-12-06): **B, our own Help and Support.** Built in task 5.
 1. Folder Options » View: the list; "Hide extensions" takes effect.
 2. `find ~ -xdev -name '*:*' -size 0 -type f` (read only): old stream files; and that no new one appears after a picture
    folder in Thumbnails view.
-3. Media Player: opens (no wizard); playing is known to fail on the bench.
-4. My Recent Documents after opening a document.
+3. Media Player: opens (no wizard); playing is known to fail on the bench (parked).
+4. My Recent Documents: after a double click, `Recent` holds the .lnk (the menu list is known to be empty, parked).
 5. Help and Support from the Start menu and with F1 on the desktop.
