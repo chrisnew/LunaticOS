@@ -1,6 +1,6 @@
 # Plan: the P2 shell bugs of 2026-12-06
 
-Status (2026-12-06): task 1 done on the bench; task 2 checked (no new stream files; the question about old files is open); task 3 partly (the player opens, cannot play yet); task 4 not fixed (earlier claim withdrawn, see Findings 2026-12-07). Next: task 4's two open points, then task 5. Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
+Status (2026-12-06): task 1 done on the bench; task 2 checked (no new stream files; the question about old files is open); task 3 partly (the player opens, cannot play yet); task 4: the add works (MruLongList), the Start menu list is still empty. Next: task 4's two open points, then task 5. Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
 
 Covers these P2 entries of BUGS.md: "Folder Options » View » Advanced settings: empty", "Alternate Data Streams are visible as
 regular files", "Windows Media Player ends at once", "My Recent Documents is always empty", "Help and Support Center does not
@@ -37,7 +37,7 @@ Order of the plans made on 2026-12-06 (one at a time: they all raise `prefix/ext
 | 1 | Folder Options » View » Advanced settings | done 2026-12-06 | bench (w4w-cpl) | see git log | extras VERSION 36 |
 | 2 | Alternate Data Streams shown as files | checked 2026-12-06 | bench | none | fixed by Wine 0208; old files: question open |
 | 3 | Windows Media Player ends at once | partly 2026-12-06 | bench | see git log | opens; playing fails (4th cause), stopped as the plan says |
-| 4 | My Recent Documents is always empty | partly 2026-12-06 | bench | see git log | **Start_TrackDocs was a false positive** (see Findings 2026-12-07); cause open |
+| 4 | My Recent Documents is always empty | partly 2026-12-06 | bench | see git log | Explorer's add now works (MruLongList registered to shdocvw, as XP does); the Start menu still shows (Empty) |
 | 5 | Help and Support: our own pages | open | - | - | D1: B |
 | 6 | Showcase, BUGS.md, EeePC check | open | - | - | |
 
@@ -260,6 +260,13 @@ Answer (user, 2026-12-06): **B, our own Help and Support.** Built in task 5.
   startmenu.exe, `CoCreateInstance(CLSID_MruLongList {53BD6B4E-3780-4693-AFC3-7161C2F3EE9C}, IID_IUnknown)` and print
   the HRESULT; then with `LoadWithoutCOM`. Wine's own shell32 writes the .lnk, so a patch routing XP's
   SHAddToRecentDocs to it is a last resort.
+
+- 2026-12-07 (task 4, **cause of the add found**): `CoCreateInstance(MruLongList)` in a probe (`tests/mru-create.c`)
+  returned CLASS_E_CLASSNOTAVAILABLE (0x80040111): the prefix registered `{53BD6B4E-…}` to shell32.dll (Wine's own
+  registration) but XP's native shell32 does not serve it; XP's shdocvw does (its REGINST). Registering it to shdocvw.dll
+  (`SERVERS` in xp-explorer/scripts/prefix.py, VERSION 41) fixes it: the probe gets 0 and a double click in My Documents
+  writes `Recent\h-test.lnk` and the `RecentDocs` MRU. **Still open:** Start » My Recent Documents shows "(Empty)",
+  also in a fresh session (stop/start) with the .lnk files and MRU there. Next: +file/+reg trace of the menu opening.
 
 ## To check on the EeePC
 
