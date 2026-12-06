@@ -1,6 +1,6 @@
 # Plan: menu entries and tasks that lead nowhere (the last P1 bug)
 
-Status (2026-12-06): tasks 1-3 done on the bench; task 4 done except the Linux power tool (open question Q1 below); next task 5. The proposals were accepted by the user on 2026-12-02 ([p1-bugs.md](p1-bugs.md),
+Status (2026-12-06): tasks 1-3 done on the bench; task 4 done except the Linux power tool (open question Q1 below); task 5 done on the bench; next task 6. The proposals were accepted by the user on 2026-12-02 ([p1-bugs.md](p1-bugs.md),
 Q1). Decision D1 answered on 2026-12-06: Power starts a Linux power tool.
 
 Covers these entries of BUGS.md: "Menu entries and tasks that lead nowhere" (P1), "Properites of My Computer not working" (P1),
@@ -42,7 +42,7 @@ VERSION): **this one**, [p2-bugs.md](p2-bugs.md), [wm-owned-windows.md](wm-owned
 | 2 | View system information | done 2026-12-06 | bench | (task 1) | opens System Properties |
 | 3 | Publish to the Web, Order prints online: hide them by policy | done 2026-12-06 | bench | `prefix: no Publish to the Web...` | VERSION 31; before: Publish task shown in a folder; after: gone in a picture folder, Print pictures stays (task 8) |
 | 4 | A "Not implemented yet" stub for the missing DLLs; Power starts a Linux tool | stubs done 2026-12-06 (bench); Power's Linux tool waits for Q1 | bench | `xp-explorer: entries without an XP program...` | `notimpl.c` built as hnetwiz.dll, wzcdlg.dll, powercfg.cpl, ncpa.cpl; VERSION 32; Power shows the message for now |
-| 5 | Network entries: Properties of My Network Places, View network connections | open | - | - | |
+| 5 | Network entries: Properties of My Network Places, View network connections | done 2026-12-06 | bench | `xp-explorer: network connections open NetworkManager's editor` | EeePC uses NetworkManager (LOG.md: network-manager-gnome from before). VERSION 33. "View network connections" browses to `My Computer\Control Panel\{7007ACC7-...}`, not ShellExecute, so a `shell\open` verb does nothing: ncpa.cpl is also the in-process server of that CLSID and starts the editor when Explorer creates the folder, then fails as before |
 | 6 | Add a network place | open | - | - | |
 | 7 | E-mail this file | open | - | - | |
 | 8 | Print pictures: XP's photo printing wizard | open | - | - | |
@@ -238,6 +238,8 @@ shows the message.
 - Task 4 (bench): the traced commands are `rundll32 hnetwiz.dll,HomeNetWizardRunDll` and
   `rundll32 wzcdlg.dll,FlashConfigCreateNetwork` (My Network Places). Power Options and Network Connections now also show in
   Control Panel's classic view, with XP's icons loaded from `C:\xp\tray`.
+- Task 5 (bench): a Windows process cannot test for a Linux program with `sh -c 'command -v'` (the wait failed, exit 1):
+  notimpl.c looks in Z:\usr\bin, /usr/local/bin and /bin instead. The Control Panel's listing does not start the editor.
 - `extract.py --only cpl` needs 7z, which the dev host lacks: run it in a `w4w-bench:trixie` container as root (the mount of
   `.local/assets` refuses uid 1000 writes), into a scratch directory, and copy the new file over.
 

@@ -49,7 +49,7 @@ import xp_schemes
 ROOT = Path(__file__).resolve().parents[1]
 BRIDGE = ROOT / '.local/bridge'
 # Bumped when apply() changes; setup.sh applies it again on existing prefixes.
-VERSION = '32'
+VERSION = '33'
 MARKER = '.xp-extras'
 # What goes from .local/bridge to C:\xp\bin.
 HELPERS = ('xptray.exe', 'autoplay.exe', 'startmenu.exe', 'iexplore.exe', 'linux-links.exe', 'linux-launch.exe',
@@ -64,6 +64,7 @@ SYSTEM_HELPERS = ('nusrmgr.cpl',)
 # the system directory only where no other file of the name is, and are
 # updated while the file there is still ours (it holds NOT_IMPLEMENTED).
 STAND_INS = ('hnetwiz.dll', 'wzcdlg.dll', 'powercfg.cpl', 'ncpa.cpl')
+NETWORK_CONNECTIONS = '{7007ACC7-3202-11D1-AAD2-00805FC1270E}'
 NOT_IMPLEMENTED = 'Not implemented yet.'.encode('utf-16-le')
 # linuxcols.dll's column handler (xp-explorer/helpers/linuxcols.c), and the
 # property set of its columns.
@@ -269,6 +270,12 @@ def registry(xpx, language='en'):
     for clsid, dll in xpx.SERVERS:
         r.add('HKCR\\CLSID\\' + clsid + '\\InprocServer32', None, dll)
         r.add('HKCR\\CLSID\\' + clsid + '\\InprocServer32', 'ThreadingModel', 'Apartment')
+    # The Network Connections folder, which "View network connections" browses to, has no XP
+    # server here: ncpa.cpl (xp-explorer/helpers/notimpl.c) starts the Linux connection editor
+    # when Explorer asks for it (dead-ends.md task 5).
+    netconn = 'HKCR\\CLSID\\' + NETWORK_CONNECTIONS + '\\InprocServer32'
+    r.add(netconn, None, r'C:\windows\syswow64\ncpa.cpl')
+    r.add(netconn, 'ThreadingModel', 'Apartment')
     # Linux permissions, owner, group and path in folder windows' Details view.
     linux_columns = 'HKCR\\CLSID\\' + LINUX_COLUMNS
     r.add(linux_columns, None, 'Linux columns')

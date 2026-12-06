@@ -142,6 +142,9 @@ packages=(
     # XP's printers are CUPS's, with a printer that makes PDFs and the Linux program
     # that adds printers (plans/printers.md). Without cups-browsed.
     cups cups-client printer-driver-cups-pdf system-config-printer
+    # My Network Places' Properties and View network connections open NetworkManager's connection
+    # editor (nm-connection-editor): dead-ends.md task 5
+    network-manager-gnome
     locales
 )
 if [[ $wayland == yes ]]; then

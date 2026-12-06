@@ -150,7 +150,7 @@ compile "$root/.local/bridge/lunaticsynth.dll" -std=gnu11 -shared -D_WIN32_WINNT
 # source under four names; prefix/extras.py installs each only where XP has none.
 for name in hnetwiz.dll wzcdlg.dll powercfg.cpl ncpa.cpl; do
     compile "$root/.local/bridge/$name" -std=gnu11 -shared "$helpers/notimpl.c" "$helpers/notimpl.def" \
-        -Wl,--kill-at -static-libgcc -luser32 -lshell32
+        -Wl,--kill-at -static-libgcc -luser32 -lshell32 -lole32 -luuid
 done
 # smb_share.py imports these two (plans/acl-overhaul.md, task 9): without them the share helper fails.
 install -m 644 "$root/session/posix_acl.py" "$root/session/wine_dacl.py" "$root/.local/bridge/"

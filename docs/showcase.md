@@ -321,6 +321,16 @@ Properties, with the CPU, memory and the account's name under "Registered to"
 
 *Bench, 2026-12-06.*
 
+## Network connections
+
+My Network Places » Properties and Network Tasks » View network connections (and Control Panel's Network Connections) open
+NetworkManager's connection editor, as a Linux window with an XP frame and a taskbar button. The wizards that XP builds
+on Microsoft's services say "Not implemented yet" ([plans/dead-ends.md](../plans/dead-ends.md)).
+
+<img src="images/showcase/network-connections.png" alt="My Network Places with NetworkManager's connection editor open in front of it" width="800" />
+
+*Bench, 2026-12-06.*
+
 ## Not pictured yet
 
 These are built and on the EeePC, and still need their picture, best taken there: My Network Places with the home network's

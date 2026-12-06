@@ -6,7 +6,8 @@
  *   hnetwiz.dll   "Set up a home or small office network" (HomeNetWizardRunDll)
  *   wzcdlg.dll    "Set up a wireless network ..." (FlashConfigCreateNetwork)
  *   powercfg.cpl  Power Options, which Display Properties' Power button runs
- *   ncpa.cpl      Network Connections, Properties of My Network Places
+ *   ncpa.cpl      Network Connections, Properties of My Network Places, and the
+ *                 server of XP's Network Connections folder (see DllGetClassObject)
  * What it does depends on the file's own name (see "programs"): it says "Not
  * implemented yet." in an information box, or, where a Linux program does the
  * job, starts that through /usr/bin/env, as iexplore.exe does, and says it only
@@ -19,6 +20,7 @@
 #include <windows.h>
 #include <cpl.h>
 #include <shellapi.h>
+#include <objbase.h>
 #include <stdio.h>
 #include <wchar.h>
 
@@ -63,8 +65,8 @@ static int which(void)
     return 0;
 }
 
-/* Run "/usr/bin/env -u WINEDEBUG -u WINEDLLOVERRIDES /bin/sh -c SCRIPT"; wait for it if WAIT. */
-static BOOL sh(const WCHAR *script, BOOL wait, DWORD *code)
+/* Run "/usr/bin/env -u WINEDEBUG -u WINEDLLOVERRIDES /bin/sh -c SCRIPT", as iexplore.exe does. */
+static BOOL sh(const WCHAR *script)
 {
     STARTUPINFOW startup = {.cb = sizeof(startup)};
     PROCESS_INFORMATION process;
@@ -74,28 +76,32 @@ static BOOL sh(const WCHAR *script, BOOL wait, DWORD *code)
                         &startup, &process))
         return FALSE;
     CloseHandle(process.hThread);
-    if (wait)
-    {
-        WaitForSingleObject(process.hProcess, 10000);
-        if (code && !GetExitCodeProcess(process.hProcess, code)) *code = 1;
-    }
     CloseHandle(process.hProcess);
     return TRUE;
+}
+
+/* Is the Linux program PROGRAM installed? Looked up in the usual directories, as the Unix
+ * PATH is not what a Windows process sees. */
+static BOOL installed(const WCHAR *program)
+{
+    static const WCHAR *const directories[] = {L"Z:\\usr\\bin\\", L"Z:\\usr\\local\\bin\\", L"Z:\\bin\\"};
+    for (int i = 0; i < (int)ARRAYSIZE(directories); i++)
+    {
+        WCHAR path[MAX_PATH];
+        swprintf(path, ARRAYSIZE(path), L"%ls%ls", directories[i], program);
+        if (GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES) return TRUE;
+    }
+    return FALSE;
 }
 
 static void run(HWND owner)
 {
     int i = which();
     WCHAR script[256];
-    DWORD code = 1;
-    if (programs[i].program)
+    if (programs[i].program && installed(programs[i].program))
     {
-        swprintf(script, ARRAYSIZE(script), L"command -v %ls >/dev/null", programs[i].program);
-        if (sh(script, TRUE, &code) && !code)
-        {
-            swprintf(script, ARRAYSIZE(script), L"exec %ls", programs[i].program);
-            if (sh(script, FALSE, NULL)) return;
-        }
+        swprintf(script, ARRAYSIZE(script), L"exec %ls", programs[i].program);
+        if (sh(script)) return;
     }
     MessageBoxW(owner, L"Not implemented yet.", programs[i].title, MB_OK | MB_ICONINFORMATION);
 }
@@ -147,4 +153,64 @@ LONG APIENTRY CPlApplet(HWND owner, UINT message, LPARAM param1, LPARAM param2)
         return TRUE;
     }
     return 0;
+}
+
+/* The Network Connections folder, {7007ACC7-3202-11D1-AAD2-00805FC1270E}, which
+ * "View network connections" in My Network Places browses to: XP's netshell.dll
+ * serves it and is not here, so the class had no server and the task did
+ * nothing. This server makes no folder: asked to create one it runs the same
+ * as the control panel item (the connection editor) and fails, as before, so
+ * the folder window does not open. Once per second at most: Explorer asks
+ * again when it retries. */
+static const GUID CLSID_NetworkConnections =
+    {0x7007ACC7, 0x3202, 0x11D1, {0xAA, 0xD2, 0x00, 0x80, 0x5F, 0xC1, 0x27, 0x0E}};
+
+static HRESULT WINAPI factory_query(IClassFactory *iface, REFIID riid, void **out)
+{
+    if (IsEqualIID(riid, &IID_IUnknown) || IsEqualIID(riid, &IID_IClassFactory))
+    {
+        *out = iface;
+        return S_OK;
+    }
+    *out = NULL;
+    return E_NOINTERFACE;
+}
+
+static ULONG WINAPI factory_ref(IClassFactory *iface)
+{
+    (void)iface;
+    return 2;
+}
+
+static HRESULT WINAPI factory_create(IClassFactory *iface, IUnknown *outer, REFIID riid, void **out)
+{
+    static DWORD last;
+    DWORD now = GetTickCount();
+    (void)iface; (void)riid;
+    *out = NULL;
+    if (outer) return CLASS_E_NOAGGREGATION;
+    if (!last || now - last > 1000) run(NULL);
+    last = now ? now : 1;
+    return E_FAIL;
+}
+
+static HRESULT WINAPI factory_lock(IClassFactory *iface, BOOL lock)
+{
+    (void)iface; (void)lock;
+    return S_OK;
+}
+
+static IClassFactoryVtbl factory_vtbl = {factory_query, factory_ref, factory_ref, factory_create, factory_lock};
+static IClassFactory factory = {&factory_vtbl};
+
+HRESULT WINAPI DllGetClassObject(REFCLSID clsid, REFIID riid, void **out)
+{
+    *out = NULL;
+    if (!IsEqualCLSID(clsid, &CLSID_NetworkConnections)) return CLASS_E_CLASSNOTAVAILABLE;
+    return factory_query(&factory, riid, out);
+}
+
+HRESULT WINAPI DllCanUnloadNow(void)
+{
+    return S_FALSE;
 }
