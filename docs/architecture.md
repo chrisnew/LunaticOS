@@ -283,8 +283,8 @@ everything else: nothing polls, so an idle machine is not woken up.
   instead of the X server's blanking timer. XP's tab writes `SCRNSAVE.EXE` to `system.ini` and reads it from the registry;
   `prefix/extras.py` sets up Windows' `IniFileMapping` for that entry, so that both are the registry.
 - **Idle time**: `session/idle-watch.c` (built as `.local/bridge/idle-watch`) sets XSync alarms on the server's `IDLETIME` counter
-  and writes `idle` and `active`. It turns the X server's own blanking off and sets the monitor's DPMS off time (`dpms` in
-  `session.json`). Players that call `XResetScreenSaver` (mpv, VLC, and Wine's dinput for a joystick) hold the screen saver off.
+  and writes `idle` and `active`. It turns the X server's own blanking off and sets the monitor's DPMS off time (from Power
+  Options, or `dpms` in `session.json` while the prefix has no power scheme), and reports `sleep` after the scheme's standby time. Players that call `XResetScreenSaver` (mpv, VLC, and Wine's dinput for a joystick) hold the screen saver off.
 - **The screen saver** is the chosen `.scr` run with `/s`. The path the tab stores names `system32`, which for that 32-bit program
   is `syswow64`; the supervisor translates it. One that ends by itself is not started again until the user has been active.
 - **The lock screen** (`greeter/xp-lock.c`, built as `.local/bridge/xp-lock`; in Python until 2026-12-06) is XP's Welcome screen as Fast User Switching shows it: the session's user with "N
@@ -363,6 +363,15 @@ supervisor (session/screen.py) ─► the agent: "hide" before the lock screen o
   (xinput) and xset; on Wayland it rewrites labwc's rc.xml (the session's copy, `WIN4WINE_LABWC_RC`) and sends SIGHUP. Linux
   programs get the same settings. At each logon the supervisor applies the prefix's registry values the same way
   (`settings.py input-prefix`).
+- Power Options (XP's powercfg.cpl and batmeter.dll): the schemes are XP's, from the user's HIVEDEF.INF and HIVESFT.INF
+  (`prefix/extras.py`); Wine 0222 keeps them in the registry as XP does. The session (`session/screen.py`) gives idle-watch the
+  chosen scheme's "Turn off monitor" and "System standby" times: the X server's DPMS turns the monitor off, and standby is
+  `systemctl suspend` (`hibernate` for hibernation), before which logind has the screen locked. On batteries the battery
+  values apply (decided when the scheme changes). Without a scheme, `session.json`'s `dpms` holds and the system does not
+  sleep. Standby and hibernation are offered only where Linux can do them (`/sys/power/state`, and swap for hibernation).
+  XP's Turn Off Computer's Stand By also asks logind. Not passed on: "Prompt for password when computer resumes from
+  standby" (the session locks after a suspend as `lock_on_suspend` says), the Hibernate tab's time after standby, and power
+  settings in the Wayland session (idle-watch does not run there).
 - The Internet Time tab is not connected to Linux's time synchronization (NTP) yet.
 
 ## The Start menu of Linux apps (`session/linux_apps.py`)

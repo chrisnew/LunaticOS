@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 221 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 222 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -375,6 +375,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 |---|---|---|---|
 | 0220 | ntdll, kernelbase, wineserver: XP's Date and Time changes the Linux clock and time zone. A change of the time (`SetLocalTime` and the others, two seconds or more) and of the zone go to the session's settings helper (`session/settings.py`; systemd-timedated and polkit). `SetDynamicTimeZoneInformation` is implemented. A running Wine notices a changed `/etc/localtime`. In the XP session a zone without daylight saving time gets daylight bias 0 and its standard name as the daylight name, as XP (it said "Tokyo (Daylight)") (from upstream win4wine, their 0213) | `WIN4WINE_SETTINGS` (the daylight fields: XP session) | no |
 | 0221 | user32, win32u: XP's Mouse and Keyboard change the Linux pointer speed, acceleration, button swap and key repeat. When one of these `SystemParametersInfo` values changes, the five values and a sequence number go to the session's settings helper (`session/settings.py`; xinput and xset on X, labwc's rc.xml on Wayland). The X server swaps the buttons, so Wine's key state no longer swaps them again. `SPI_SETMOUSESPEED` takes the speed from pvParam as Windows does (when uiParam is 0; XP's page set the speed to 0) (from upstream win4wine, their 0214) | `WIN4WINE_SETTINGS` (the pvParam speed: all) | maybe |
+| 0222 | powrprof, ntdll: XP's Power Options lists, changes, saves and deletes power schemes, and the session turns the monitor off and goes to standby as the chosen one says. The schemes are read and written in the registry as on XP (`HKCU\Control Panel\PowerCfg` and `HKLM\...\Controls Folder\PowerCfg`; Wine's were stubs and the page was empty). `ValidatePowerPolicies` is added, `IsPwrSuspendAllowed` allows any of S1–S3, `SystemPowerCapabilities` reports what Linux can do (`/sys/power/state`'s mem and disk, swap, lid, battery), and `SetSuspendState` (XP's Turn Off Computer's Stand By) asks logind through the settings helper. `session/screen.py` reads the monitor and standby times (from upstream win4wine, their 0215) | `WIN4WINE_SETTINGS` (the registry schemes: all, once a prefix has them) | maybe |
 
 ## Order
 
@@ -459,7 +460,7 @@ The sorting so far:
     messages, seen through a stand-in), 0194 (undocumented winspool exports, traced from XP's printui), 0211 (BusTypeFileBackedVirtual is
     documented; what is a disc image is our loop-device test), 0213 (a wizard with PSH_PROPTITLE keeps its page's title, and
     an untitled page the wizard's: inferred from XP's Create Shortcut and Add Network Place wizards; `tests/wizard-title.c` not
-    yet run on Windows), 0218 (the watermark's area repainted on a page change: a screenshot, no probe), 0221 (SPI_SETMOUSESPEED's pvParam would go on its own; the rest hands the values to our settings helper).
+    yet run on Windows), 0218 (the watermark's area repainted on a page change: a screenshot, no probe), 0221 (SPI_SETMOUSESPEED's pvParam would go on its own; the rest hands the values to our settings helper), 0222 (the registry-backed power schemes follow XP's documented layout and would go on their own; the capabilities and SetSuspendState go through our helper).
   - A general part would go on its own: 0017 (expanding the sound scheme's REG_EXPAND_SZ paths; expanding a SND_FILENAME
     path is not documented), 0114 (the API; the frame drawing is ours), 0116 (the padded border in SM_CXFRAME, measured on
     Windows 7; the rest serves our frame), 0118 (DTT_CALLBACK; DTT_COMPOSITED's opaque pixels are a guess, and a NULL check is

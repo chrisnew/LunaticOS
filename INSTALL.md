@@ -152,7 +152,7 @@ Restart the display manager (or reboot).
 | `lock_on_suspend` | `true` | with the lock screen: lock before the machine sleeps and when logind asks (`loginctl lock-session`) |
 | `permission_prompt` | `true` | when Linux wants an administrator's password (XP's User Accounts, `pkexec`, `systemctl` and other users of polkit), fade the desktop to grey and ask for it in a dialog of XP's look (XP shell, X11; needs `polkitd`). `false`: no prompt, and what needs a password is refused, so XP's User Accounts can then change nothing |
 | `huge_pages` | `true` | `false`: no transparent huge pages for the session's processes, which saves memory (about 10 MB in a short session, [measured on the EeePC](plans/performance.md#results-huge-pages-after-15-minutes)); what it does to games' speed is not known. The X server is not covered |
-| `dpms` | `0` | seconds idle after which the monitor goes off (the X server's power saving); `0` never. XP's Power Options do not set it |
+| `dpms` | `0` | seconds idle after which the monitor goes off (the X server's power saving); `0` never. used only while the prefix has no power scheme (normally XP's Power Options set the monitor's time and standby) |
 | `cursor_theme` | `win4wine-xp` | cursor theme; `null` for none |
 | `shutdown_command`, `reboot_command` | `systemctl --no-ask-password poweroff` / `reboot` | commands run by Turn Off Computer. The session ends as they run, so they must not ask for a password |
 | `outputs` | (none) | the Wayland session's settings per output, e.g. `{"HDMI-A-1": {"scale": 1.5}, "DP-1": {"scale": 1, "position": "2560,0"}}` (`mode` too; `wlr-randr` lists the names) |
