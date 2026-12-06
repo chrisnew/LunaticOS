@@ -33,6 +33,7 @@ import argparse
 import importlib.util
 import json
 import os
+import pwd
 from pathlib import Path
 import re
 import shutil
@@ -48,7 +49,7 @@ import xp_schemes
 ROOT = Path(__file__).resolve().parents[1]
 BRIDGE = ROOT / '.local/bridge'
 # Bumped when apply() changes; setup.sh applies it again on existing prefixes.
-VERSION = '29'
+VERSION = '30'
 MARKER = '.xp-extras'
 # What goes from .local/bridge to C:\xp\bin.
 HELPERS = ('xptray.exe', 'autoplay.exe', 'startmenu.exe', 'iexplore.exe', 'linux-links.exe', 'linux-launch.exe',
@@ -100,6 +101,10 @@ SHARING = 'ntshrui.dll'
 # Printers and Faxes calls printui.dll, whose functions are stubs in Wine, and
 # printui needs XP's compstui.dll for a printer's Properties.
 PRINT = ('printui.dll', 'compstui.dll')
+# XP's System Properties (assets/cpl): My Computer's Properties run
+# "rundll32 shell32,Control_RunDLL SYSDM.CPL", which looks in the 32-bit system
+# directory (dead-ends.md task 1).
+SYSTEM_PROPERTIES = ('sysdm.cpl',)
 SHARING_PAGE = '{f81e9010-6ea4-11ce-a7ff-00aa003ca9f6}'
 SHARING_COPY_HOOK = '{40dd6e20-7c17-11ce-a804-00aa003ca9f6}'
 # shgina.dll's Shell.LocalMachine, which ntshrui asks whether guests may come
@@ -189,6 +194,11 @@ def registry(xpx, language='en'):
     def word(text):
         return words.get(text, text)
     r = xpx.Reg()
+    # "Registered to" on System Properties' General tab: the account's name.
+    owner = pwd.getpwuid(os.getuid()).pw_gecos.split(',')[0] or pwd.getpwuid(os.getuid()).pw_name
+    for key in (r'HKLM\Software\Microsoft\Windows NT\CurrentVersion',
+                r'HKLM\Software\Wow6432Node\Microsoft\Windows NT\CurrentVersion'):
+        r.add(key, 'RegisteredOwner', owner)
     cu = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\'
     advanced = cu + r'Explorer\Advanced'
     # XP's Internet Explorer 6 (and the Linux browser stand-in, also named
@@ -701,7 +711,7 @@ def stage(prefix, xpx=None):
             temporary = target.with_name(f'.{helper}.new')
             shutil.copyfile(source, temporary)
             temporary.replace(target)
-    for name in INTL + COM + NETWORK + PRINT + (SHARING, SP2_STRINGS):
+    for name in INTL + COM + NETWORK + PRINT + SYSTEM_PROPERTIES + (SHARING, SP2_STRINGS):
         source, target = prefix / 'drive_c/xp/native' / name, system / name
         if source.is_file() and not same(source, target):
             temporary = target.with_name(f'.{name}.xp')

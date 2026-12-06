@@ -311,6 +311,16 @@ good. The desktop icon shows whether it is empty, and its menu has Empty Recycle
 
 *EeePC, 2026-11-28 (repo 05e7ff0).*
 
+## System Properties
+
+My Computer's Properties (desktop icon, Start menu, and System Tasks » View system information) open XP's own System
+Properties, with the CPU, memory and the account's name under "Registered to"
+([plans/dead-ends.md](../plans/dead-ends.md)).
+
+<img src="images/showcase/system-properties.png" alt="System Properties, General tab: Microsoft Windows XP Professional, Service Pack 3, registered to the account, with CPU and memory" width="420" />
+
+*Bench, 2026-12-06.*
+
 ## Not pictured yet
 
 These are built and on the EeePC, and still need their picture, best taken there: My Network Places with the home network's

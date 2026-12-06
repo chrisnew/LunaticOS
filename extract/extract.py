@@ -25,7 +25,7 @@ FILES = {
                      # DirectUser: draws the folder task pane (common tasks).
                      'duser.dll'), 'system32'),
     # XP's Display Properties (Themes, Desktop, Screen Saver, Appearance, Settings).
-    **dict.fromkeys(('desk.cpl', 'themeui.dll', 'deskadp.dll', 'deskmon.dll', 'logon.scr'), 'cpl'),
+    **dict.fromkeys(('desk.cpl', 'themeui.dll', 'deskadp.dll', 'deskmon.dll', 'logon.scr', 'sysdm.cpl'), 'cpl'),
     # XP's other screen savers, listed by the Screen Saver tab (prefix/extras.py
     # puts them in syswow64 with logon.scr, "Windows XP").
     **dict.fromkeys(('scrnsave.scr', 'ss3dfo.scr', 'ssbezier.scr', 'ssflwbox.scr', 'ssmarque.scr',
@@ -177,7 +177,7 @@ def missing_groups(output):
     """The ADDED_GROUPS an extraction made before them lacks."""
     def has(paths):
         return all((output / path).exists() for path in ((paths,) if isinstance(paths, str) else paths))
-    checks = {'cpl': 'cpl/desk.cpl', 'tray': ('tray/hotplug.dll', 'tray/winsrv.dll', 'tray/win32k.sys'),
+    checks = {'cpl': ('cpl/desk.cpl', 'cpl/sysdm.cpl'), 'tray': ('tray/hotplug.dll', 'tray/winsrv.dll', 'tray/win32k.sys'),
               'ie': 'ie/iexplore.exe',
               'wmp': 'wmp/wmplayer.exe', 'inf': 'inf/hivecls.inf', 'shell': 'shell/shimgvw.dll',
               'media': 'media', 'duser': 'system32/duser.dll', 'intl': 'intl/input.dll',

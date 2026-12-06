@@ -1,7 +1,7 @@
 # Plan: menu entries and tasks that lead nowhere (the last P1 bug)
 
-Status (2026-12-06): planned, nothing built. The proposals were accepted by the user on 2026-12-02 ([p1-bugs.md](p1-bugs.md),
-Q1). Next: task 1. Decision D1 answered on 2026-12-06: Power starts a Linux power tool.
+Status (2026-12-06): tasks 1 and 2 done on the bench (commit below); next task 3. The proposals were accepted by the user on 2026-12-02 ([p1-bugs.md](p1-bugs.md),
+Q1). Decision D1 answered on 2026-12-06: Power starts a Linux power tool.
 
 Covers these entries of BUGS.md: "Menu entries and tasks that lead nowhere" (P1), "Properites of My Computer not working" (P1),
 "My Computer » System Tasks » View system information not working" (P2) and "Properties of desktop » Screensaver » Power not
@@ -38,8 +38,8 @@ VERSION): **this one**, [p2-bugs.md](p2-bugs.md), [wm-owned-windows.md](wm-owned
 
 | # | Task | Status | Where checked | Commit | Notes |
 |---|---|---|---|---|---|
-| 1 | Properties of My Computer: XP's `sysdm.cpl` | open | - | - | |
-| 2 | View system information | open | - | - | probably done by task 1 |
+| 1 | Properties of My Computer: XP's `sysdm.cpl` | done 2026-12-06 | bench | see git log (`prefix: My Computer's Properties`) | VERSION 30; "Registered to" from the account's full name |
+| 2 | View system information | done 2026-12-06 | bench | (task 1) | opens System Properties |
 | 3 | Publish to the Web, Order prints online: hide them by policy | open | - | - | |
 | 4 | A "Not implemented yet" stub for the missing DLLs; Power starts a Linux tool | open | - | - | D1: Linux tool |
 | 5 | Network entries: Properties of My Network Places, View network connections | open | - | - | |
@@ -220,7 +220,12 @@ Answer (user, 2026-12-06): **B, a Linux power tool.** Which one is chosen in tas
 
 ## Findings
 
-_(none yet)_
+- Task 1 (bench, 2026-12-06): System Properties has only General, Hardware and Advanced tabs (no Computer Name, Remote: XP's
+  sysdm.cpl hides them without the matching services/policies; not worth chasing). Environment Variables works. **Hardware »
+  Device Manager** shows "Unable to load the Device manager program file, devmgr.dll" (devmgr.dll is not in the prefix; not
+  fixed here). Other buttons not clicked. The shell survived. "Registered to" shows the account's full name.
+- `extract.py --only cpl` needs 7z, which the dev host lacks: run it in a `w4w-bench:trixie` container as root (the mount of
+  `.local/assets` refuses uid 1000 writes), into a scratch directory, and copy the new file over.
 
 ## To check on the EeePC
 
