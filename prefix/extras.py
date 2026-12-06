@@ -252,8 +252,8 @@ def registry(xpx, language='en'):
     r.add(advanced, 'WebView', '1', 'REG_DWORD')
     r.add(advanced, 'Start_ShowRun', '1', 'REG_DWORD')
     r.add(advanced, 'Start_ShowNetPlaces', '1', 'REG_DWORD')
-    # XP's shell32 adds a document to My Recent Documents (SHAddToRecentDocs) only
-    # when this is 1; XP's setup writes it and this prefix did not.
+    # XP's setup writes this (Start menu: track recently opened documents). It did
+    # NOT fix My Recent Documents (plans/p2-bugs.md task 4): kept as XP has it.
     r.add(advanced, 'Start_TrackDocs', '1', 'REG_DWORD')
     # XP's own list of most used programs stays empty under Wine; the pins of
     # startmenu.exe recent stand in for it, without empty rows. StartMenuInit:

@@ -1,6 +1,6 @@
 # Plan: the P2 shell bugs of 2026-12-06
 
-Status (2026-12-06): task 1 done on the bench; task 2 checked (no new stream files; the question about old files is open); task 3 partly (the player opens, cannot play yet); task 4 partly (the .lnk is written by SHAddToRecentDocs; Explorer's double click adds none and the menu is empty). Next: task 4's two open points, then task 5. Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
+Status (2026-12-06): task 1 done on the bench; task 2 checked (no new stream files; the question about old files is open); task 3 partly (the player opens, cannot play yet); task 4 not fixed (earlier claim withdrawn, see Findings 2026-12-07). Next: task 4's two open points, then task 5. Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
 
 Covers these P2 entries of BUGS.md: "Folder Options » View » Advanced settings: empty", "Alternate Data Streams are visible as
 regular files", "Windows Media Player ends at once", "My Recent Documents is always empty", "Help and Support Center does not
@@ -37,7 +37,7 @@ Order of the plans made on 2026-12-06 (one at a time: they all raise `prefix/ext
 | 1 | Folder Options » View » Advanced settings | done 2026-12-06 | bench (w4w-cpl) | see git log | extras VERSION 36 |
 | 2 | Alternate Data Streams shown as files | checked 2026-12-06 | bench | none | fixed by Wine 0208; old files: question open |
 | 3 | Windows Media Player ends at once | partly 2026-12-06 | bench | see git log | opens; playing fails (4th cause), stopped as the plan says |
-| 4 | My Recent Documents is always empty | partly 2026-12-06 | bench | see git log | `Start_TrackDocs`=1 makes XP's shell32 write the .lnk; Explorer's open does not add one, and the menu stays (Empty) |
+| 4 | My Recent Documents is always empty | partly 2026-12-06 | bench | see git log | **Start_TrackDocs was a false positive** (see Findings 2026-12-07); cause open |
 | 5 | Help and Support: our own pages | open | - | - | D1: B |
 | 6 | Showcase, BUGS.md, EeePC check | open | - | - | |
 
@@ -244,6 +244,22 @@ Answer (user, 2026-12-06): **B, our own Help and Support.** Built in task 5.
   doing it); (2) Start » My Recent Documents shows "(Empty)" although `Recent\test.txt.lnk` exists (the menu may be
   built from the `RecentDocs` MRU, which the probe's add may fill differently, or cached from the session's start).
   Then task 4's part 2 (WordPad/Notepad with Wine's own shell32 and comdlg32).
+
+- 2026-12-07 (task 4, **correction**): the 2026-12-06 claim that `Start_TrackDocs`=1 fixes the API was wrong. The
+  `test.txt.lnk` the probe "wrote" had been made earlier by the builtin-shell32 run (`recent.exe`); with the .lnk deleted,
+  the native (`startmenu.exe`) probe writes none, TrackDocs or not, and `Start_TrackDocs` is never read in its +reg trace.
+  Two silent early exits in XP's native shell32, with the session traced (+reg,+file,+ole,+module,+seh):
+  (a) the probe (SHARD_PATHW): finds the file, parses the path (bind contexts, `AllowFileCLSIDJunctions`, Personal =
+  `H:\`) and stops: no `RecentDocs` key access, no .lnk. (b) Explorer's own add (SHARD_PIDL; double click in My
+  Documents): creates `RecentDocs`, reads `MaxRecentDocs`, reads `CLSID\{53BD6B4E-…}` (MruLongList) `InProcServer32`
+  (= `C:\windows\system32\shell32.dll`) and `LoadWithoutCOM` (absent), then calls CoUninitialize: no LoadLibrary, no
+  further registry or file access, no error. So creating shell32's own MruLongList object (or what runs on it) fails
+  silently there. No Wine err/fixme. Not found why. Candidates: the class registered for shell32 in the 32-bit view
+  vs. the 64-bit `C:\windows\system32\shell32.dll` (WOW64 redirect with a native override); `ThreadingModel` handling;
+  a Wine `DllGetClassObject`/`GetModuleHandle` behaviour with the native file. Next probe: from a 32-bit exe named
+  startmenu.exe, `CoCreateInstance(CLSID_MruLongList {53BD6B4E-3780-4693-AFC3-7161C2F3EE9C}, IID_IUnknown)` and print
+  the HRESULT; then with `LoadWithoutCOM`. Wine's own shell32 writes the .lnk, so a patch routing XP's
+  SHAddToRecentDocs to it is a last resort.
 
 ## To check on the EeePC
 
