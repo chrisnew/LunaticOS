@@ -42,6 +42,9 @@ def environment(base, config, shell):
     # "start C:\", Wine programs) to the shell's own explorer (Wine 0090), and
     # "control" opens XP's Control Panel through it (0210).
     env['WIN4WINE_FOLDER_SHELL'] = shell['command']
+    # Windows' settings dialogs change the Linux system's clock and time zone
+    # through this helper (Wine patch 0220).
+    env['WIN4WINE_SETTINGS'] = str(Path(__file__).resolve().with_name('settings.py'))
     # The prefix decides its architecture; the recovery prefix takes Wine's default.
     env.pop('WINEARCH', None)
     # "wine" in the session's prefix must be this Wine, not another one in

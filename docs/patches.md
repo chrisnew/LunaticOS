@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 219 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 220 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -20,6 +20,8 @@ Changes for the XP shell only take effect in processes that have the environment
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
+- 0220 and the patches after it that hand a setting to Linux only do so with `WIN4WINE_SETTINGS`, which the session sets to
+  `session/settings.py` (`session/wineenv.py`).
 - 0090 additionally needs `WIN4WINE_FOLDER_SHELL`, which the XP session sets to XP's explorer (`session/wineenv.py`), and 0210 builds on it.
 - `WIN4WINE_SHELL=reactos` (upstream's ReactOS shell session; nothing sets it here) makes 0067 leave out the parts meant for XP.
 - What is marked "XP session" only takes effect with `WIN4WINE_EXTERNAL_SHELL` set and `WIN4WINE_SHELL` unset (the XP shell session, the
@@ -364,6 +366,15 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0218 | comctl32: a Wizard97 page change repaints the sheet above its bottom line when the wizard has a watermark; only the header band was repainted, and the pages after XP's Add Network Place Wizard's welcome page kept strips of its watermark beside and below them. It belongs with 0001–0011 and has not been renumbered yet | no | maybe |
 | 0219 | urlmon: a UNC path to a server without dots (`\\laptop\Public`) is in the Local intranet zone while ZoneMap's `UNCAsIntranet` is on (the default; Wine registered it but did not read it); names with dots and addresses stay Internet. XP's My Network Places grouped such a place under "The Internet" (`tests/unc-zone.c`). It belongs with 0001–0011 and has not been renumbered yet | no | good |
 
+### XP's settings dialogs set up Linux (0220–; from upstream win4wine)
+
+The changes that XP's own Control Panel items make go to the Linux system through the session's settings helper
+(architecture.md, "XP's settings dialogs set up Linux").
+
+| No. | Contents | Opt-in | Upstream |
+|---|---|---|---|
+| 0220 | ntdll, kernelbase, wineserver: XP's Date and Time changes the Linux clock and time zone. A change of the time (`SetLocalTime` and the others, two seconds or more) and of the zone go to the session's settings helper (`session/settings.py`; systemd-timedated and polkit). `SetDynamicTimeZoneInformation` is implemented. A running Wine notices a changed `/etc/localtime`. In the XP session a zone without daylight saving time gets daylight bias 0 and its standard name as the daylight name, as XP (it said "Tokyo (Daylight)") (from upstream win4wine, their 0213) | `WIN4WINE_SETTINGS` (the daylight fields: XP session) | no |
+
 ## Order
 
 The groups go: fixes that need no opt-in → APIs XP's parts call → external shell foundation → working with the bridge → windows → text
@@ -468,4 +479,4 @@ The sorting so far:
   ordinals), 0157 (a batching hack for the Atom), 0177 (greys the sharing tab's firewall answer), 0164 and 0169 and 0170
   (LunaticOS's UDisks path), 0171, 0175 (the network provider is ours), 0179 and 0181 (they call LunaticOS's accounts provider,
   found through a registry value), 0180 (two undocumented functions with a XOR that is not XP's method; upstream would want the
-  real algorithm or nothing), 0198, and everything else with the opt-in, the dormant Windows 7 patches (0117, 0121–0127, 0129–0137) among them.
+  real algorithm or nothing), 0198, 0220 (hands the clock and zone to our settings helper), and everything else with the opt-in, the dormant Windows 7 patches (0117, 0121–0127, 0129–0137) among them.

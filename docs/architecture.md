@@ -343,6 +343,23 @@ supervisor (session/screen.py) ─► the agent: "hide" before the lock screen o
 - **What must not ask**: what the session does by itself, with nobody to answer, tells polkit so (`--no-ask-password` for
   `systemctl`, `--no-user-interaction` for `udisksctl`), including the power commands that run as the session ends.
 
+## XP's settings dialogs set up Linux (`session/settings.py`)
+
+- The shell's settings are made in Windows' own dialogs wherever possible: the real Control Panel items from the user's XP
+  media (`extract/extract.py`'s group `settings`, `prefix/extras.py`), whose changes Wine hands to Linux. As they come through
+  Windows APIs, any program that sets them the same way reaches Linux too.
+- The helper `session/settings.py` is named by `WIN4WINE_SETTINGS` (`session/wineenv.py`); only processes with it change the Linux
+  system. It asks systemd's services, and polkit asks for the administrator's password through the session's agent (the XP-style
+  prompt, "Administrator permission" above).
+- Date and Time (XP's timedate.cpl): a change of the clock (`SetLocalTime` and the others, two seconds or more) and of the time
+  zone (`SetTimeZoneInformation`, `SetDynamicTimeZoneInformation`) goes from Wine (0220) to the helper, and systemd-timedated
+  makes it. Windows' zone keys become IANA names through the Unicode CLDR table (`session/windows_zones.py`). Running Windows
+  programs notice a changed `/etc/localtime` and show the new zone's time.
+- The zones' names in the prefix are rewritten from Wine's English ones to the prefix language's (`prefix/tz-names.c`, built
+  by `bridge-wm/build.sh`), because XP's page finds the current zone by its name. The map's regions (MapID) come from the
+  user's HIVESFT.INF; a zone XP did not have takes the MapID of an XP zone with the same offset from UTC.
+- The Internet Time tab is not connected to Linux's time synchronization (NTP) yet.
+
 ## The Start menu of Linux apps (`session/linux_apps.py`)
 
 - Reads the XDG `applications` desktop entries and puts a shortcut for each app to show into the prefix's common Programs folder.
