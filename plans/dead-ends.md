@@ -1,6 +1,6 @@
 # Plan: menu entries and tasks that lead nowhere (the last P1 bug)
 
-Status (2026-12-06): tasks 1-3 done on the bench; task 4 done except the Linux power tool (open question Q1 below); task 5 done on the bench; task 6 tried and waits for the user's choice (Q2 below); task 7 done on the bench; task 8 done (message, see Findings); task 9 below. Q1 and Q2 answered 2026-12-06 (keep the message; leave Add a network place). Only the EeePC deploy and check wait for the user. The proposals were accepted by the user on 2026-12-02 ([p1-bugs.md](p1-bugs.md),
+Status (2026-12-06): tasks 1-3 done on the bench; task 4 done except the Linux power tool (open question Q1 below); task 5 done on the bench; task 6 tried and waits for the user's choice (Q2 below); task 7 done on the bench; task 8 done (message, see Findings); task 9 below. Q1 and Q2 answered 2026-12-06 (keep the message; leave Add a network place). Deploy to the EeePC started 2026-12-06 (user logged off, go-ahead given): checkout at 31186a3, `scripts/setup.sh --media ~/Images/en_windows_xp_...SP3...iso` running there, log `~/setup-dead-ends.log`; next: read the log, log the deploy in tools/eeepc/LOG.md, ask the user to log on and go through "To check on the EeePC". The proposals were accepted by the user on 2026-12-02 ([p1-bugs.md](p1-bugs.md),
 Q1). Decision D1 answered on 2026-12-06: Power starts a Linux power tool.
 
 Covers these entries of BUGS.md: "Menu entries and tasks that lead nowhere" (P1), "Properites of My Computer not working" (P1),
