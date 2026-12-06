@@ -95,6 +95,18 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-06: dead ends: System Properties, network editor, stand-ins (repo 31186a3)
+
+- **What:** checkout to 31186a3 and `scripts/setup.sh --media ~/Images/en_windows_xp_...sp3...iso` (log `~/setup-dead-ends.log`):
+  `network-manager-gnome` (nm-connection-editor), `sysdm.cpl` added to the extraction (group cpl), the bridge rebuilt
+  (`notimpl.c` as hnetwiz.dll, wzcdlg.dll, powercfg.cpl, ncpa.cpl), the prefix additions to version 35.
+- **Why:** [plans/dead-ends.md](../../plans/dead-ends.md): menu entries and tasks that led nowhere.
+- **Result:** prefix marker 35; the four stand-ins and sysdm.cpl are in syswow64; nm-connection-editor is installed. Not yet
+  tried in a session (the user was logged off); checks are listed in the plan.
+- **Undo:** `apt remove network-manager-gnome` (it was installed before win4wine, see 2026-11-23); delete the five files from
+  syswow64; check out an earlier commit and run setup again.
+- **Setup:** all of it is setup's own work.
+
 ### 2026-12-06: upstream win4wine's work, new Wine and setup (repo 89e4850)
 
 - **What:** logged off. Checkout `git checkout -B master fork/master` (`89e4850`, the sync of
