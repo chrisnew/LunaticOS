@@ -383,7 +383,9 @@ supervisor (session/screen.py) ─► the agent: "hide" before the lock screen o
 - Display Properties (XP's desk.cpl): Wine sets a mode through XRandR and XP asks "Do you want to keep these settings?". A
   mode kept (`CDS_UPDATEREGISTRY`) goes from Wine (0224) to the helper, which records the X outputs' modes, rates and places in
   `displays.json` in the session's state directory; at the next X11 logon the supervisor sets them again with `xrandr`
-  (`settings.py display-restore`, before the Welcome screen), as XP starts in the mode it saved. Outputs that are gone or lack
+  (`settings.py display-restore`, before the Welcome screen), as XP starts in the mode it saved. Before that the session probes the
+  outputs: after the X server's reset at logon an output has no EDID property until a probe, and Wine, which does not probe,
+  counted the monitor as one without EDID (Default_Monitor). Outputs that are gone or lack
   the mode keep theirs. A mode change drops the work area set before, as on Windows, so that XP's desktop fills the screen
   again after it shrank and grew. The DPI under Advanced goes where XP keeps it, HKLM's hardware profile's `LogPixels`, and
   applies from the next logon ("Restart now?" restarts Linux; logging off and on is enough). Its list comes from
