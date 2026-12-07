@@ -224,3 +224,4 @@
 0224-dlls-screen-resolution-to-linux.patch
 0225-dlls-computer-name-to-linux.patch
 0226-w32time-linux-ntp-service.patch
+0227-ntdll-time-set-turns-sync-off.patch

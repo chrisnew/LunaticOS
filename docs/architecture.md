@@ -414,6 +414,10 @@ supervisor (session/screen.py) ─► the agent: "hide" before the lock screen o
   the Linux settings (whether timedated synchronizes, timesyncd's server, the last synchronization and the poll interval) and
   turns Linux's NTP on or off when the page changes it (`settings.py ntp-status`, `ntp on|off`, `ntp-sync`; one polkit
   request). Update Now restarts systemd-timesyncd. Another server is not passed on to Linux.
+- A time set by hand in Date and Time while Linux synchronizes: systemd-timedated would refuse, as synchronization would turn
+  the clock back. The helper (`settings.py time`) turns Linux's synchronization off first and then sets the time (and turns it
+  on again if the time could not be set); Wine (0227) then sets the service's `Type` to NoSync, so Internet Time shows
+  synchronization off from then on. polkit asks twice (two separate actions).
 
 ## The Start menu of Linux apps (`session/linux_apps.py`)
 
