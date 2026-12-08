@@ -34,7 +34,7 @@ Order of the plans made on 2026-12-06 (one at a time: they raise `prefix/extras.
 | # | Task | Kind | Time box | Status | Commit | Notes |
 |---|---|---|---|---|---|---|
 | 1 | A defunct python3 stays in the session | fix | 1 h | **done** (2026-12-08, bench) | (this) | the zombie on the bench was `start.exe` (playsound's Wine); EeePC after a relogin |
-| 2 | `control desk.cpl` opens Wine's Display Settings | fix | 2 h | open | - | |
+| 2 | `control desk.cpl` opens Wine's Display Settings | fix | 2 h | **done** (2026-12-08, bench) | (this) | Wine 0210 extended; EeePC needs a new Wine |
 | 3 | Tidy up: 0166's header, LOG.md, BUGS.md | docs | 30 min | open | - | |
 | 4 | The Create Shortcut wizard is titled "Wizard" | look, fix if small | 2 h | open | - | |
 | 5 | WordPad shows no font name | look, fix if small | 2 h | open | - | |
@@ -87,6 +87,20 @@ and the Control Panel open XP's Display Properties.
    `control printers`: each opens XP's applet or what it opened before (none may get worse).
 
 Commit by area (`prefix: …` or `Wine 0210: …`).
+
+As built (2026-12-08, bench): the desktop's Properties run `C:\windows\rundll32.exe C:\windows\system32\shell32.dll,Control_RunDLL
+desk.cpl` (seen with `ps`): XP's shell32, and XP's comctl32 beside that rundll32 (0149). The 32-bit rundll32 in syswow64
+with the same arguments crashes in Wine's comctl32 v6, so a prefix-only fix (syswow64's control.exe, App Paths) was out.
+Wine 0210 now runs every `control APPLET` (and COLOR, DESKTOP …) that way in the XP session, as XP's own control.exe hands
+applets to rundll32; without `C:\windows\rundll32.exe` as before. Checked from the Run box: `control desk.cpl` XP's Display
+Properties; `desk.cpl,,3` its Settings tab (XP numbers the tabs without Themes: ,,2 is Appearance, which `control color`
+opens); `control intl.cpl`, `control appwiz.cpl` what the Control Panel opens; `control` and `control printers` unchanged;
+`main.cpl`, `mmsys.cpl`, `timedate.cpl` are not in the prefix and opened nothing before and after (Wine's own
+`Control_RunDLL` in the 64-bit rundll32 showed nothing either).
+
+Seen on the way: every session start on the fresh bench container `w4w-p3` opens the Linux "Network Connections" window
+(nm-connection-editor, the ncpa.cpl stand-in), and it leaves a `<defunct>` behind when closed. Not looked into here: recorded
+in BUGS.md (task 15).
 
 ### Task 3: tidy up 0166, LOG.md and BUGS.md
 
