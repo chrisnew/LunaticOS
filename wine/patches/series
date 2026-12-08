@@ -215,3 +215,4 @@
 0215-ntdll-external-xp-readonly-folders.patch
 0216-comctl32-page-fusion-context.patch
 0217-msxml3-load-dispatch.patch
+0218-comctl32-wizard-watermark-repaint.patch
