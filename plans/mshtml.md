@@ -1,26 +1,19 @@
 # mshtml for XP's shell tools
 
-Status (2026-12-08): **parked.** Built and checked on the bench: Print pictures (XP's photo wizard, prints) and Add a
+Status (2026-12-08): **parked** (the user stopped here, 2026-12-08). Tasks 1–5 and 7 done; task 6 open; task 3's details
+open. Built and checked on the bench: Print pictures (XP's photo wizard, prints) and Add a
 network place (since Wine 0216/0217, with 0213, 0218 and 0219 for the details). On the EeePC (01b8653, Wine and prefix
 deployed, LOG.md): **Add a network place works** with a real share (task 7 done, EeePC pictures in the showcase); Print
-pictures not checked there yet (task 6: no pictures in My Pictures; see below), and a new finding, Preview on a share's
-picture opens nothing.
+pictures not checked there yet (task 6: no pictures in My Pictures; see below). Preview on a share's picture opens nothing:
+tracked in BUGS.md (P2), outside this plan.
 
 To pick up, in this order (each needs the user: ask first, the EeePC is their live machine):
 
 1. (done 2026-12-08) Task 7: the user logs off; `wine/container-build.sh --deploy` the Wine with 0213/0216–0219, then the prefix additions
    as the `eeepc` skill says for a new Wine (LOG.md entry).
-2. Task 6 and task 7's check in one session after the user logs on: the shell's RSS fresh, Print pictures (layout page with
-   preview, print to PDF), RSS again and the wizard's start time; Add a network place to a real share. EeePC pictures in
-   place of the bench ones (showcase "Print pictures" and "Add a network place").
-Task 6's session check (2026-12-08, EeePC, after task 7): the shell's RSS 62.9 MB fresh, 81.4 MB with My Network Places
-and the share open, 97.4 MB with a third folder window. Print pictures was not reached: My Pictures has no pictures (only an
-empty Screenshots folder), and on the share's JPEG the context menu's **Print** is Office XP's Photo Editor (`PHOTOED.EXE /p`,
-Office's own association), which printed straight to the PDF printer (`~/PDF/Microsoft_Photo_Editor_-_25xp-job_7.pdf`).
-**New finding:** the context menu's **Preview** (XP's Picture and Fax Viewer) opens nothing on that file; the shell logs
-`Failed to marshal the interface {93f2f68c-1d1b-11d3-a30e-00c04f79abd1}`, no IRpcStubBuffer for IServiceProvider and
-`class {bf50b68e-29b8-4386-ae9c-9734d5117cd5} not registered`. Not looked into yet (a picture on a local folder not tried).
-
+2. Task 6: ask the user for a picture folder on the EeePC (My Pictures is empty) or leave to copy one there, then Picture
+   Tasks » Print pictures (layout page with preview, print to PDF), the shell's RSS before and after, the wizard's start
+   time, and an EeePC picture in place of the bench one (showcase "Print pictures"). Task 7's check is done.
 3. Task 3's open details (welcome text cut: no XP picture to compare; "Network Shortcuts" under Other Places), when wanted. The grouping is fixed (0219).
 
 XP's own wizards that need IE6's HTML engine (`mshtml.dll`) do nothing or stay empty, because the prefix turns mshtml off for
@@ -106,7 +99,7 @@ Later candidates: Help files (`hh.exe` with Wine's hhctrl hosting IE's mshtml), 
 | 3 | Add a network place: find why the wizard ends after the name page without creating the place. Then the small layout faults | done 2026-12-08 on the bench: Wine 0216, 0217, 0213 (changed), 0218, 0219 (zone grouping); the welcome text stays open (see "Task 3"). EeePC: needs a new Wine there (task 7) | bench |
 | 4 | Print pictures: XP's photowiz installed and registered | done 2026-12-08 | bench |
 | 5 | Showcase (Print pictures), BUGS.md (local), dead-ends.md pointers. IDEAS.md's "Print pictures with a small preview tool" is no longer needed: left to the user (their notes are uncommitted) | done 2026-12-08 | |
-| 6 | EeePC: deploy (setup.sh, which runs extract `--missing` and extras 44), Print pictures to a real printer or PDF, shell RSS before and after, the wizard's start time; then replace the bench picture | parked 2026-12-08: `scripts/setup.sh --media` exited 0 (log `~/setup-mshtml.log`, LOG.md entry), marker 44, photowiz.dll extracted and in syswow64; the session check is still to do (best together with task 7) | EeePC |
+| 6 | EeePC: deploy (setup.sh, which runs extract `--missing` and extras 44), Print pictures to a real printer or PDF, shell RSS before and after, the wizard's start time; then replace the bench picture | open (parked 2026-12-08): deployed (setup 3f370bb, then 01b8653 with the new Wine); shell RSS taken (62.9 MB fresh, see "Task 6's session check"); **Print pictures not tried yet**: needs pictures in My Pictures (it is empty there) or another picture folder, ask the user which | EeePC |
 | 7 | EeePC: Wine with 0213/0216–0219 (`container-build.sh --deploy`, user logged off), then Add a network place to a real share, and an EeePC picture for the showcase | done 2026-12-08: Wine deployed (01b8653, LOG.md); in the session the wizard opened in 2.4 s, took `\\futro\mntguest`, prefilled "mntguest on futro", showed its Completing page, listed the place under Local Network; Finish opened XP's "Connect to futro" password dialog (about 30 s later) and then the share with its picture. EeePC pictures in the showcase. Welcome text cut as on the bench | EeePC |
 
 ## Task 3: Add a network place (2026-12-08, bench `w4w-mshtml`)
