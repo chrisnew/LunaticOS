@@ -1,12 +1,11 @@
 # Taking upstream win4wine's work of 2026-12-06 to 12-08 into LunaticOS
 
-Status (2026-12-08): tasks 1–7 done on the bench, on branch `sync-1208` (worktree `.local/sync-1208`, based on `master`
-0c11d7f). Task 8: merge mark recorded on the branch; **waiting for the user** to say whether the branch goes onto `master` and
-`origin`, and whether to deploy to the EeePC (and what to do about the power scheme on batteries, below).
-The bench container `w4w-sync` runs from the worktree (its own Wine install and assets: the main checkout's are untouched).
-The worktree's `.local/assets` is the main one plus the groups `tray`, `com`, `settings` extracted from `.local/media/xp.iso`;
-the main checkout needs the same (`setup.sh` does it with `--missing`). Round 2 (XP Network Connections, task 9) is
-left for later: it needs upstream's Windows 7 and ReactOS network patches as a base.
+Status (2026-12-08): on `master` and `origin` (merge mark `313ea30`) and **deployed on the EeePC** (LOG.md entry
+"XP's settings applets set up Linux"): Wine 0220–0228, setup.sh with `--greeter` (packages, `tray`/`settings` extraction,
+extras 52, stage.py), LightDM restarted. The user chose option (c) for the power scheme (run the event plugged in).
+**Waiting for the user to log on** at the EeePC. Then task 8's checks: each applet against Linux (timedatectl, xinput,
+pactl, hostnamectl, nmcli), logon time and memory (two more Python starts, the W32Time and Workstation services), and EeePC
+pictures in place of the bench ones.
 
 ## Why
 
@@ -82,7 +81,10 @@ the others conflict mostly in docs (Japanese ↔ English), and in code in `prefi
   ours lacked: Performance Options' visual effects, the classic Start menu's options, HideMyComputerIcons.
 - Bench: `fe0cb18` adds xinput to `tools/bench/Dockerfile`.
 
-## Open question for the user (2026-12-08)
+## Decided by the user (2026-12-08): power scheme — option (c)
+
+XP's default stays; the event runs plugged in. The question as asked:
+
 
 XP's default power scheme, Home/Office Desk, is now real: **on batteries the monitor goes off after 5 minutes and the system
 goes to standby after 5 minutes** (plugged in: monitor after 20, no standby). At the event, on battery, the EeePC would sleep.
@@ -103,5 +105,5 @@ Pictures: [Control Panel](../docs/images/showcase/settings-control-panel.png),
 | 5 | TCP/IP Properties via NetworkManager | `8190c58` | settings_helper.py | ported 2026-12-08 |
 | 6 | Internet Time (0226), time by hand (0227), output probe, desk.cpl from Run (0228), test fix | `da8773c f899778 06e1242 c671308 69c863a 8f4d127` | tests | ported 2026-12-08; `f899778` folded into 0226, `8f4d127` into 0227 (the helper tests failed without it) |
 | 7 | Wine build, bench: every applet opens and changes what it should; screenshots | – | bench | done 2026-12-08 (bench `w4w-sync`): Wine builds (w32time, winepulse); Control Panel lists XP's Date and Time, Keyboard, Mouse, Power Options, Sounds, System; each opens as XP's dialog (Sounds: "No Audio Device", Internet Time: sync error, both as expected in a container); no helper errors in the logs. Changes reaching Linux are not testable in the container (no systemd, polkit, NetworkManager, pulse): EeePC. Pictured in docs/showcase.md, "XP's settings applets set up Linux" |
-| 8 | Merge mark, docs/upstream-sync.md row; EeePC (ask first) | – | EeePC | merge mark on the branch 2026-12-08; EeePC waits for the user |
+| 8 | Merge mark, docs/upstream-sync.md row; EeePC (ask first) | – | EeePC | merge mark `313ea30` pushed 2026-12-08; deployed 2026-12-08; checks after the user's logon |
 | 9 | Round 2: XP Network Connections (`6ba4a55` + the base patches it needs) | `6ba4a55` | – | later |

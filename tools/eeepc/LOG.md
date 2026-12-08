@@ -95,6 +95,23 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-08: XP's settings applets set up Linux, Wine 0220–0228, prefix additions 52 (repo 313ea30)
+
+- **What:** logged off. Checkout `git checkout -B master fork/master` (`01b8653` to `313ea30`); on the development machine
+  `wine/container-build.sh --deploy 192.168.1.9` from the worktree `.local/sync-1208` (debug build with Wine 0220–0228, same
+  patches as `master`; the Wine before it is `wine-install-old`); the prefix's `*.reg`, `system.ini` and `.xp-extras` (44)
+  saved in `.local/backup-2026-12-08-settings/`; `scripts/setup.sh --media
+  ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso --greeter`, which installed xinput,
+  libnss-myhostname (now `myhostname` in `/etc/nsswitch.conf`'s hosts) and libpulse-dev, extracted the groups `tray` and
+  `settings`, applied prefix additions 52 with `stage.py`, and reinstalled the greeter; `sudo systemctl restart lightdm`.
+- **Why:** the upstream sync of 2026-12-08 ([plans/upstream-sync-2026-12-08.md](../../plans/upstream-sync-2026-12-08.md)):
+  XP's Date and Time, Mouse, Keyboard, Power Options, Sounds, Display, System and TCP/IP Properties change the Linux system.
+- **Result:** setup ended without errors. Session not checked yet.
+- **Undo:** `.local/wine-install-old` back to `.local/wine-install`, the saved registry files back into the prefix (and
+  `.xp-extras`), `git checkout 01b8653`; `sudo apt remove xinput libnss-myhostname libpulse-dev` (removing
+  libnss-myhostname takes it out of nsswitch.conf).
+- **Setup:** all of it comes from `scripts/setup.sh` (packages, extraction groups, extras VERSION 52) and the Wine patches.
+
 ### 2026-12-08: Wine 0213, 0216–0219 for the Add Network Place Wizard (repo 01b8653)
 
 - **What:** logged off. Checkout `git checkout -B master fork/master` (`2c053e2`, then `01b8653`), and twice
