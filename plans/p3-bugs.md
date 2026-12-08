@@ -1,6 +1,7 @@
 # Plan: the P3 bugs of 2026-12-06
 
-Status (2026-12-06): planned; tasks 12 to 14 closed by the user's decisions (wontfix, recorded in BUGS.md). Next: task 1.
+Status (2026-12-08): tasks 1–5 and 9 built and checked on the bench (EeePC needs a deploy and a new Wine), 6 and 7 not
+reproduced, 8 left with its design recorded; 12 to 14 closed by the user's decisions. Next: task 10, 11, then 15.
 
 P3 means rare, minor, bench-only or a large job. So this plan is a triage: small fixes are built, unclear ones get a time-boxed
 look and a record, and large ones go to the user. Each task's **time box** is a limit: when it runs out, write what was found
@@ -33,15 +34,15 @@ Order of the plans made on 2026-12-06 (one at a time: they raise `prefix/extras.
 
 | # | Task | Kind | Time box | Status | Commit | Notes |
 |---|---|---|---|---|---|---|
-| 1 | A defunct python3 stays in the session | fix | 1 h | **done** (2026-12-08, bench) | (this) | the zombie on the bench was `start.exe` (playsound's Wine); EeePC after a relogin |
-| 2 | `control desk.cpl` opens Wine's Display Settings | fix | 2 h | **done** (2026-12-08, bench) | (this) | Wine 0210 extended; EeePC needs a new Wine |
-| 3 | Tidy up: 0166's header, LOG.md, BUGS.md | docs | 30 min | **done** (2026-12-08) | (this) | 0166 also got its missing `Upstream: good` line (its row already said good) |
-| 4 | The Create Shortcut wizard is titled "Wizard" | look, fix if small | 2 h | **done** (2026-12-08, bench) | (this) | new Wine 0213 (comctl32, `Upstream: maybe`); EeePC needs a new Wine |
-| 5 | WordPad shows no font name | look, fix if small | 2 h | **done** (2026-12-08, bench) | (this) | new Wine 0214 (riched20, `Upstream: good`); EeePC needs a new Wine |
+| 1 | A defunct python3 stays in the session | fix | 1 h | **done** (2026-12-08, bench) | 94ca1b7 | the zombie on the bench was `start.exe` (playsound's Wine); EeePC after a relogin |
+| 2 | `control desk.cpl` opens Wine's Display Settings | fix | 2 h | **done** (2026-12-08, bench) | f6cbc98 | Wine 0210 extended; EeePC needs a new Wine |
+| 3 | Tidy up: 0166's header, LOG.md, BUGS.md | docs | 30 min | **done** (2026-12-08) | 98225f0 | 0166 also got its missing `Upstream: good` line (its row already said good) |
+| 4 | The Create Shortcut wizard is titled "Wizard" | look, fix if small | 2 h | **done** (2026-12-08, bench) | c6a8fad | new Wine 0213 (comctl32, `Upstream: maybe`); EeePC needs a new Wine |
+| 5 | WordPad shows no font name | look, fix if small | 2 h | **done** (2026-12-08, bench) | 57ba036 | new Wine 0214 (riched20, `Upstream: good`); EeePC needs a new Wine |
 | 6 | My Computer keeps "Removable Disk" | fix | 2 h | **not reproduced** (2026-12-08, bench) | - | findings below; to the EeePC list (item 5) |
 | 7 | The desktop turns white without a wallpaper | look, fix if small | 2 h | **not reproduced** (2026-12-08, bench) | - | blue, as expected; the EeePC check (item 2) stays |
 | 8 | A balloon that replaces one has no shadow | look, fix if small | 2 h | **left, design recorded** (2026-12-08) | - | Wine 0033; the simple fix leaves a stale strip |
-| 9 | A new Briefcase shows a plain folder icon | bench look, then EeePC | 1 h | open | - | |
+| 9 | A new Briefcase shows a plain folder icon | bench look, then EeePC | 1 h | **done** (2026-12-08, bench) | (this) | new Wine 0215 (`Upstream: no`) and synceng.dll through setup; EeePC needs a new Wine and setup |
 | 10 | Sound Recorder opens a second window | EeePC | 30 min | open | - | |
 | 11 | Xorg crashes while closing down | research | 1 h | open | - | EeePC only |
 | 12 | Internet Explorer cannot open HTTPS sites | D1: wontfix | - | **done** (2026-12-06) | - | BUGS.md: wontfix |
@@ -253,6 +254,25 @@ folder for `desktop.ini` to count).
    record it and put the check on the EeePC list (task 15). Present with the system bit (0x4) and still plain: look at the
    `desktop.ini`'s `CLSID` and whether `syncui.dll`'s class is registered.
 
+As built (2026-12-08, bench): the bench's file system keeps xattrs (`desktop.ini` had `user.DOSATTRIB` 0x6), so it was not
+the cause. Two causes, both fixed:
+
+- **The folder lost its read-only attribute.** XP's syncui calls `SetFileAttributesW(folder, FILE_ATTRIBUTE_READONLY)` itself
+  (relay trace; so `UseSystemForSystemFolders` does not help), and the shell reads `desktop.ini` only in a read-only or system
+  folder. Wine drops READONLY on directories: a probe set 0x1 and read back 0x10. Upstream's 0121 already keeps it in
+  `user.DOSATTRIB` (Unix mode unchanged) for the Windows 7 shell; new **Wine 0215** extends `keep_directory_readonly()` to the
+  XP session. A separate patch rather than a change to 0121, so the dormant Windows 7 group (0121–0137) stays upstream's.
+  After it: `user.DOSATTRIB` 0x1 on the folder, the Briefcase icon; a plain New Folder gets no attribute; the Briefcase can be
+  deleted.
+- **Opening it did nothing.** syncui's class factory returned E_FAIL (`+ole`): syncui.dll loads `SYNCENG.DLL` (the Briefcase
+  engine) at run time, and the prefix lacked it. It is on the XP CD (`I386/SYNCENG.DL_`; it imports only DLLs the prefix has).
+  Setup: `synceng.dll` in `SYSTEM_FILES` of `prefix/xp_components.py`, `accessories/synceng.dll` in the accessories check of
+  `extract/extract.py` (so `--missing` gives existing extractions the file), `prefix/extras.py` VERSION 42. On the bench the file
+  was put into `.local/assets/accessories` by hand (no XP CD here; taken from the EeePC's ISO, read only), then `prefix`
+  installed it into `syswow64`, and the Briefcase opens in its own view (Briefcase menu, Sync Copy In and Status columns) with its
+  welcome wizard the first time.
+- No showcase entry: this restores expected behaviour.
+
 ### Task 10: Sound Recorder opens a second window (EeePC)
 
 The bench has no sound device; the second window is probably Sound Recorder's message about that. Put "Start Sound
@@ -323,7 +343,8 @@ _(none yet)_
 
 1. `ps -eo stat,args | grep defunct` after a relogin (task 1).
 2. Desktop background (None): does the real screen turn white? (task 7)
-3. New » Briefcase on the desktop: its icon; `getfattr -n user.DOSATTRIB` on it (task 9).
+3. After the new Wine and `setup.sh` (extracts synceng.dll, extras VERSION 42): New » Briefcase on the desktop shows the
+   Briefcase icon, `getfattr -n user.DOSATTRIB` on it gives 0x1, and it opens in the Briefcase's view (task 9).
 4. Sound Recorder: one window or two? (task 10)
 5. Plug a USB stick with My Computer open: does it show "Removable Disk (E:)" first, and does it keep that name? Does F5
    bring the label? (task 6)

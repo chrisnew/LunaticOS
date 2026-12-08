@@ -41,8 +41,9 @@ SYSTEM_FILES = {'notepad.exe': ('10', '11'), 'magnify.exe': ('11',), 'osk.exe': 
                 'mag_hook.dll': ('11',),
                 # Paint's MFC; Solitaire's, FreeCell's and Hearts' cards
                 'mfc42u.dll': ('11',), 'cards.dll': ('11',),
-                # New: Compressed (zipped) Folder and Briefcase
-                'zipfldr.dll': ('11',), 'syncui.dll': ('11',), 'syncapp.exe': ('11',),
+                # New: Compressed (zipped) Folder and Briefcase; syncui.dll loads
+                # the Briefcase's engine, synceng.dll, when a Briefcase opens
+                'zipfldr.dll': ('11',), 'syncui.dll': ('11',), 'syncapp.exe': ('11',), 'synceng.dll': ('11',),
                 # New: Shortcut, XP's Create Shortcut wizard (NewLinkHere), which
                 # Wine's appwiz.cpl lacks; under its own name, beside Wine's.
                 'appwiz.cpl': ('xp',)}

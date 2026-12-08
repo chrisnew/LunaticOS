@@ -212,3 +212,4 @@
 0212-uxtheme-theme-sys-metrics-of-handle.patch
 0213-comctl32-wizard-proptitle.patch
 0214-riched20-empty-face-name.patch
+0215-ntdll-external-xp-readonly-folders.patch
