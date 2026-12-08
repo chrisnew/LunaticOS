@@ -9,6 +9,21 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## XP's settings applets set up Linux
+
+Control Panel now holds XP's own Date and Time, Mouse, Keyboard, Power Options, Sounds and Audio Devices and System, and what
+they change reaches the Linux system through the permission prompt: the clock and time zone, network time, the pointer and key
+repeat, the monitor's off time and standby, the volume, the screen resolution and DPI kept across logons, and the computer's
+name. A network connection's TCP/IP Properties set its NetworkManager profile. Taken from upstream win4wine
+([plans/upstream-sync-2026-12-08.md](../plans/upstream-sync-2026-12-08.md); how it works: [architecture.md](architecture.md),
+"XP's settings dialogs set up Linux").
+
+<img src="images/showcase/settings-control-panel.png" alt="Control Panel in Classic View: Date and Time, Display, Keyboard, Mouse, Power Options, Sounds and Audio Devices, System and the other applets" width="800" />
+
+<img src="images/showcase/settings-time-zone.png" alt="Date and Time Properties, Time Zone tab, with XP's world map" width="404" /> <img src="images/showcase/settings-power-options.png" alt="Power Options Properties: the Home/Office Desk scheme's monitor, hard disk and standby times, plugged in and on batteries" width="404" />
+
+*Bench, 2026-12-08 (branch sync-1208).*
+
 ## Add a network place
 
 My Network Places » Network Tasks » **Add a network place** runs XP's own Add Network Place Wizard: it takes a share such as
