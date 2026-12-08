@@ -164,7 +164,10 @@ LONG APIENTRY CPlApplet(HWND owner, UINT message, LPARAM param1, LPARAM param2)
  * nothing. This server makes no folder: asked to create one it runs the same
  * as the control panel item (the connection editor) and fails, as before, so
  * the folder window does not open. Once per second at most: Explorer asks
- * again when it retries. */
+ * again when it retries. Only for a thread with a visible window, that is a
+ * folder window browsing to it: the Start menu creates the class from a
+ * background thread while it builds "Connect To", and the editor then opened at
+ * every login (dead-ends.md task 10). */
 static const GUID CLSID_NetworkConnections =
     {0x7007ACC7, 0x3202, 0x11D1, {0xAA, 0xD2, 0x00, 0x80, 0x5F, 0xC1, 0x27, 0x0E}};
 
@@ -269,6 +272,20 @@ static HRESULT WINAPI print_create(IClassFactory *iface, IUnknown *outer, REFIID
     return target_query(&print_target.iface, riid, out);
 }
 
+static BOOL CALLBACK find_visible(HWND window, LPARAM found)
+{
+    if (!IsWindowVisible(window)) return TRUE;
+    *(BOOL *)found = TRUE;
+    return FALSE;
+}
+
+static BOOL thread_has_window(void)
+{
+    BOOL found = FALSE;
+    EnumThreadWindows(GetCurrentThreadId(), find_visible, (LPARAM)&found);
+    return found;
+}
+
 static HRESULT WINAPI factory_create(IClassFactory *iface, IUnknown *outer, REFIID riid, void **out)
 {
     static DWORD last;
@@ -276,6 +293,7 @@ static HRESULT WINAPI factory_create(IClassFactory *iface, IUnknown *outer, REFI
     (void)iface; (void)riid;
     *out = NULL;
     if (outer) return CLASS_E_NOAGGREGATION;
+    if (!thread_has_window()) return E_FAIL;
     if (!last || now - last > 1000) run(NULL);
     last = now ? now : 1;
     return E_FAIL;

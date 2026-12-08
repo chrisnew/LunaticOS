@@ -49,7 +49,7 @@ import xp_schemes
 ROOT = Path(__file__).resolve().parents[1]
 BRIDGE = ROOT / '.local/bridge'
 # Bumped when apply() changes; setup.sh applies it again on existing prefixes.
-VERSION = '42'
+VERSION = '43'
 MARKER = '.xp-extras'
 # What goes from .local/bridge to C:\xp\bin.
 HELPERS = ('xptray.exe', 'autoplay.exe', 'startmenu.exe', 'iexplore.exe', 'linux-links.exe', 'linux-launch.exe',
@@ -252,6 +252,10 @@ def registry(xpx, language='en'):
     r.add(advanced, 'WebView', '1', 'REG_DWORD')
     r.add(advanced, 'Start_ShowRun', '1', 'REG_DWORD')
     r.add(advanced, 'Start_ShowNetPlaces', '1', 'REG_DWORD')
+    # No "Connect To" in the Start menu: building it opens the Network Connections folder,
+    # whose server here (ncpa.cpl) starts the Linux connection editor, which then opened at
+    # every login (dead-ends.md task 10). XP's Customize Start Menu calls it "Don't display".
+    r.add(advanced, 'Start_ShowNetConn', '0', 'REG_DWORD')
     # XP's setup writes this (Start menu: track recently opened documents). It did
     # NOT fix My Recent Documents (plans/p2-bugs.md task 4): kept as XP has it.
     r.add(advanced, 'Start_TrackDocs', '1', 'REG_DWORD')
