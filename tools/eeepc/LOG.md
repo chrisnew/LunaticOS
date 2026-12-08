@@ -861,6 +861,9 @@ system-config-printer` and what only they brought (`/var/log/apt/history.log`).
   `explorer.exe /desktop`, Wine's cursor clipping window, lay above XP's desktop.
 - **Result:** `extras.py --check` passes on the machine, and nothing was left running. `tests/clip-exit.c` passed on the
   bench; not yet checked in a session on the machine.
+- **Correction (2026-12-08):** the clipping window named under "Why" was not the cause of the unresponsive desktop icons:
+  that was a security zone check on My Documents, fixed in `prefix/extras.py` (BUGS.md). 0166 fixes another bug, found
+  on the way (`tests/clip-exit.c`).
 - **Undo:** logged off, `mv .local/wine-install .local/wine-install-0166 && mv .local/wine-install-old .local/wine-install`,
   copy the backup's `*.reg` and `.xp-extras` back into `.local/prefix` and `system.ini` into `drive_c/windows`, and
   `git checkout -B master 8ccc822`.

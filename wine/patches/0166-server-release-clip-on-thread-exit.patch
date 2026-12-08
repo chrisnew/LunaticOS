@@ -17,10 +17,13 @@ Change: when the foreground input is destroyed, reset the clip as
 set_foreground_input() does; the desktop thread then unmaps the window.
 Evidence: tests/clip-exit.c, with a child that is killed and one that exits:
 before, its 200x200 rectangle stayed and so did the mapped clipping window
-(32-bit); after, the whole screen again (32-bit and 64-bit) and no window. On
-the EeePC a 1024x600 clipping window of explorer.exe /desktop was found above
-XP's desktop.
+(32-bit); after, the whole screen again (32-bit and 64-bit) and no window.
+Not evidence: the 1024x600 clipping window of explorer.exe /desktop seen
+above XP's desktop on the EeePC (2026-11-28) was not why My Documents on the
+desktop took no clicks (that was a security zone check, fixed in the
+prefix); this patch was found while looking for it.
 Scope: all programs; only when the foreground thread's input goes away.
+Upstream: good: a general wineserver fix with no opt-in, small, with a probe that also runs on Windows.
 ---
  server/queue.c | 9 ++++++++-
  1 file changed, 8 insertions(+), 1 deletion(-)

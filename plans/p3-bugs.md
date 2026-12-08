@@ -35,7 +35,7 @@ Order of the plans made on 2026-12-06 (one at a time: they raise `prefix/extras.
 |---|---|---|---|---|---|---|
 | 1 | A defunct python3 stays in the session | fix | 1 h | **done** (2026-12-08, bench) | (this) | the zombie on the bench was `start.exe` (playsound's Wine); EeePC after a relogin |
 | 2 | `control desk.cpl` opens Wine's Display Settings | fix | 2 h | **done** (2026-12-08, bench) | (this) | Wine 0210 extended; EeePC needs a new Wine |
-| 3 | Tidy up: 0166's header, LOG.md, BUGS.md | docs | 30 min | open | - | |
+| 3 | Tidy up: 0166's header, LOG.md, BUGS.md | docs | 30 min | **done** (2026-12-08) | (this) | 0166 also got its missing `Upstream: good` line (its row already said good) |
 | 4 | The Create Shortcut wizard is titled "Wizard" | look, fix if small | 2 h | open | - | |
 | 5 | WordPad shows no font name | look, fix if small | 2 h | open | - | |
 | 6 | My Computer keeps "Removable Disk" | fix | 2 h | open | - | |
