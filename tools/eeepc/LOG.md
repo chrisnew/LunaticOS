@@ -95,6 +95,23 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-08: Wine 0213, 0216–0219 for the Add Network Place Wizard (repo 01b8653)
+
+- **What:** logged off. Checkout `git checkout -B master fork/master` (`2c053e2`, then `01b8653`), and twice
+  `wine/container-build.sh --deploy 192.168.1.9` from the development machine (debug build; the second with 0219), each
+  followed by the prefix additions as setup runs them after a Wine build (`/tmp/w4w-post-wine.sh`: `wineserver -k`,
+  `prefix/extras.py`, `session/linux_apps.py`, `xp-explorer/scripts/pins.py` in `xvfb-run`, `wineserver -k`/`-w`, then
+  `prefix/stage.py` in its own `xvfb-run`; logs `~/post-wine-0218.log`, `~/post-wine-0219.log`).
+- **Why:** XP's Add Network Place Wizard ended after its name page without creating the place
+  ([plans/mshtml.md](../../plans/mshtml.md) task 3/7): Wine ignored `PSP_USEFUSIONCONTEXT` (0216) and refused a DOMDocument as
+  `VT_DISPATCH` in msxml3 (0217); 0213 (titles), 0218 (watermark edges) and 0219 (UNC paths in the Local intranet zone)
+  fix its details.
+- **Result:** both prefix runs ended without errors ("post-wine done"). Session not checked yet.
+- **Undo:** `.local/wine-install-old` holds the Wine before the second deploy; for the one before both, check out `3f370bb`
+  and build its Wine (`wine/container-build.sh --deploy`), then the same prefix additions.
+- **Setup:** the patches are in `wine/patches/` (commits debb159, c812df6, 78cddf7, a3c1398, 01b8653); `scripts/setup.sh`
+  rebuilds Wine when the patches change and then runs the prefix additions.
+
 ### 2026-12-08: XP's wizards get IE6's engine, photowiz.dll, prefix additions 44 (repo 3f370bb)
 
 - **What:** logged off. Checkout `git checkout -B master fork/master` (`3f370bb`, [plans/mshtml.md](../../plans/mshtml.md)),

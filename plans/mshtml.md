@@ -98,7 +98,7 @@ Later candidates: Help files (`hh.exe` with Wine's hhctrl hosting IE's mshtml), 
 | 4 | Print pictures: XP's photowiz installed and registered | done 2026-12-08 | bench |
 | 5 | Showcase (Print pictures), BUGS.md (local), dead-ends.md pointers. IDEAS.md's "Print pictures with a small preview tool" is no longer needed: left to the user (their notes are uncommitted) | done 2026-12-08 | |
 | 6 | EeePC: deploy (setup.sh, which runs extract `--missing` and extras 44), Print pictures to a real printer or PDF, shell RSS before and after, the wizard's start time; then replace the bench picture | parked 2026-12-08: `scripts/setup.sh --media` exited 0 (log `~/setup-mshtml.log`, LOG.md entry), marker 44, photowiz.dll extracted and in syswow64; the session check is still to do (best together with task 7) | EeePC |
-| 7 | EeePC: Wine with 0213/0216–0219 (`container-build.sh --deploy`, user logged off), then Add a network place to a real share, and an EeePC picture for the showcase | in progress 2026-12-08: user said deploy; logged off; checkout at 2c053e2; Wine deploy and prefix additions running | EeePC |
+| 7 | EeePC: Wine with 0213/0216–0219 (`container-build.sh --deploy`, user logged off), then Add a network place to a real share, and an EeePC picture for the showcase | in progress 2026-12-08: user said deploy; logged off; checkout at 2c053e2; Wine (0213/0216–0218) deployed and prefix additions done (log `~/post-wine-0218.log`); checkout 01b8653, Wine with 0219 deployed, prefix additions done again (`~/post-wine-0219.log`, no errors); LOG.md entry. Next: the user logs on, then the check: Add a network place to a real share (and task 6's Print pictures and RSS), EeePC pictures | EeePC |
 
 ## Task 3: Add a network place (2026-12-08, bench `w4w-mshtml`)
 
