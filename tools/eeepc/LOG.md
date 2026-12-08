@@ -95,6 +95,18 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-08: the connection editor no longer opens at login, prefix additions 43 (repo 17831ab)
+
+- **What:** logged off. Checkout `git checkout -B master fork/master` (`17831ab`, [plans/dead-ends.md](../../plans/dead-ends.md)
+  task 10), then `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso`
+  (log `/tmp/setup-netconn.log`): the new `ncpa.cpl` stand-in and `Start_ShowNetConn` = 0 in the prefix.
+- **Why:** BUGS.md "NetworkManager's connection editor opens at every login": the Start menu created the Network Connections
+  class at login and its stand-in server started the editor.
+- **Result:** setup exited 0, no `error`/`Traceback` in its log; prefix marker 43; the value and the new `ncpa.cpl` are in
+  the prefix. Login check by the user: pending.
+- **Undo:** `git checkout -B master 41132f4` and `scripts/setup.sh` again won't lower the marker: delete `Start_ShowNetConn`
+  from `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced` by hand if needed.
+- **Setup:** `prefix/extras.py` (VERSION 43) and `xp-explorer/helpers/notimpl.c`, commit 17831ab.
 ### 2026-12-08: Wine 0153 extended, a new wallpaper position shows at once (repo 41132f4)
 
 - **What:** logged off. Checkout `git checkout -B master fork/master` (`41132f4`, [plans/p3-bugs.md](../../plans/p3-bugs.md)
