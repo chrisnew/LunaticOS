@@ -95,6 +95,23 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-08: the P3 bugs: Wine 0210, 0213–0215, synceng.dll, prefix additions 42 (repo 00478c5)
+
+- **What:** logged off. Checkout `git checkout -B master fork/master` (`00478c5`, [plans/p3-bugs.md](../../plans/p3-bugs.md)).
+  Wine with 0210 changed and 0213, 0214, 0215 added: `wine/container-build.sh --deploy 192.168.1.9` from the dev machine (debug
+  build; the previous install is `.local/wine-install-old`). Then setup's own steps by hand, as `scripts/setup.sh` runs them:
+  `extract/extract.py --missing .local/assets` said `accessories`, so `extract/extract.py --only=accessories
+  ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso .local/assets` (adds `synceng.dll`);
+  then the prefix additions in `xvfb-run` (`prefix/extras.py`, `session/linux_apps.py`, `xp-explorer/scripts/pins.py`),
+  `wineserver -k`/`-w`, and `prefix/stage.py` (script `.local/tmp/additions.sh`, log `.local/prefix.log`).
+- **Why:** the P3 bugs: `control desk.cpl` (0210), the Create Shortcut wizard's title (0213), WordPad's font name (0214), the
+  Briefcase (0215 and `synceng.dll`); the supervisor reaping its helpers needs the new login.
+- **Result:** `--missing` empty afterwards; `synceng.dll` in syswow64 (the same sha256 as on the bench), prefix marker 42.
+  Session checks: the plan's "To check on the EeePC".
+- **Undo:** `git checkout -B master 31fbc66` and the prefix additions again; Wine: swap `.local/wine-install-old` back.
+- **Setup:** all of it is setup's own work (`SYSTEM_FILES` in `prefix/xp_components.py`, the accessories check in
+  `extract/extract.py`, extras VERSION 42), commit 680ab4a.
+
 ### 2026-12-06: dead ends: System Properties, network editor, stand-ins (repo 31186a3)
 
 - **What:** checkout to 31186a3 and `scripts/setup.sh --media ~/Images/en_windows_xp_...sp3...iso` (log `~/setup-dead-ends.log`):

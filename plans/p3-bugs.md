@@ -2,7 +2,8 @@
 
 Status (2026-12-08): everything that can be done without the EeePC is done. Tasks 1–5 and 9 built and checked on the bench,
 6 and 7 not reproduced, 8 left with its design recorded, 11 researched (wontfix proposed), 12 to 14 closed by the user's
-decisions; BUGS.md updated. **Waiting for the user**: may the EeePC get the deploy below, and is task 11 wontfix?
+decisions; BUGS.md updated. Deployed to the EeePC 2026-12-08 (00478c5, new Wine, synceng.dll extracted, prefix additions 42; LOG.md). **Waiting for the
+user to log on** (the session needs their password); then the checks 1 to 8 below.
 
 P3 means rare, minor, bench-only or a large job. So this plan is a triage: small fixes are built, unclear ones get a time-boxed
 look and a record, and large ones go to the user. Each task's **time box** is a limit: when it runs out, write what was found
@@ -45,7 +46,7 @@ Order of the plans made on 2026-12-06 (one at a time: they raise `prefix/extras.
 | 8 | A balloon that replaces one has no shadow | look, fix if small | 2 h | **left, design recorded** (2026-12-08) | - | Wine 0033; the simple fix leaves a stale strip |
 | 9 | A new Briefcase shows a plain folder icon | bench look, then EeePC | 1 h | **done** (2026-12-08, bench) | 680ab4a | new Wine 0215 (`Upstream: no`) and synceng.dll through setup; EeePC needs a new Wine and setup |
 | 10 | Sound Recorder opens a second window | EeePC | 30 min | **on the EeePC list** (item 4) | - | needs the EeePC's sound device; nothing to do on the bench |
-| 11 | Xorg crashes while closing down | research | 1 h | **researched** (2026-12-08) | - | libpciaccess NULL dereference, known upstream; wontfix proposed (Findings) |
+| 11 | Xorg crashes while closing down | research | 1 h | **done: wontfix** (2026-12-08, the user's decision) | - | libpciaccess NULL dereference, known upstream; wait for a Debian 13 update (Findings) |
 | 12 | Internet Explorer cannot open HTTPS sites | D1: wontfix | - | **done** (2026-12-06) | - | BUGS.md: wontfix |
 | 13 | A web address typed into a folder window | D1: wontfix | - | **done** (2026-12-06) | - | BUGS.md: wontfix |
 | 14 | A new account gets no XP desktop | D2: leave it | - | **done** (2026-12-06) | - | BUGS.md: wontfix |
@@ -383,5 +384,5 @@ change needs the new login). Then items 1 to 5, and items 6 to 8:
 7. New » Shortcut: the wizard is titled "Create Shortcut" (task 4).
 8. WordPad: the font name and script boxes show Arial and Western (task 5).
 
-Questions for the user: (a) may this deploy run on the EeePC now (it needs a log off and ends every open program)? (b) task 11:
-close as wontfix (option 1 in Findings), or rebuild libpciaccess with the fix (option 2)?
+Answered 2026-12-08: (a) the user logged off; deploy approved and done the same day (Wine deployed, `extract.py
+--only=accessories` from the ISO gave `synceng.dll`, prefix additions and `stage.py` ran without errors). (b) task 11: wontfix, wait for a Debian 13 update.
