@@ -5,7 +5,7 @@
 # path (Ubuntu's) would apply in here too, and refuse gvfs's folder.
 FROM win4wine-wine-build:trixie
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        xvfb xauth xdotool x11-utils x11-apps x11-xserver-utils x11-xkb-utils xterm \
+        xvfb xauth xdotool x11-utils x11-apps x11-xserver-utils x11-xkb-utils xinput xterm \
         python3-xlib python3-gi python3-gi-cairo python3-cairo \
         gir1.2-glib-2.0 gir1.2-gtk-3.0 gir1.2-pango-1.0 gir1.2-gdkpixbuf-2.0 librsvg2-common \
         libxcb1-dev libxcb-composite0-dev libxcb-damage0-dev libxcb-shape0-dev libxcb-xtest0-dev \
