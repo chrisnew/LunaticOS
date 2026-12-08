@@ -1,7 +1,8 @@
 # mshtml for XP's shell tools
 
 Status: **built and checked on the bench (2026-12-08): Print pictures works; Add a network place opens but does not finish
-(task 3 open).** Next: task 6 (EeePC), and task 3 when the user wants it.
+(task 3 open, to be done in a fresh session).** Task 6: setup ran on the EeePC (3f370bb, extras 44, photowiz extracted);
+waiting for the user to log on, then Print pictures, the shell's RSS and an EeePC picture.
 
 XP's own wizards that need IE6's HTML engine (`mshtml.dll`) do nothing or stay empty, because the prefix turns mshtml off for
 every program except `iexplore.exe` and `wmplayer.exe` (`HKCU\Software\Wine\DllOverrides\mshtml` = "", and IE's DLLs native
@@ -83,7 +84,37 @@ Later candidates: Help files (`hh.exe` with Wine's hhctrl hosting IE's mshtml), 
 |---|---|---|---|
 | 1 | Overrides in `AppDefaults` for `rundll32.exe` and `xp-explorer.exe` (`prefix/extras.py` `wizards()`, VERSION 44) | done 2026-12-08 | bench |
 | 2 | netplwiz's `CLSID_PublishingWizard` from its REGINST | done 2026-12-08 | bench |
-| 3 | Add a network place: find why the wizard ends after the name page without creating the place (start from the volume query on `C:\`: what netplwiz asks of it, e.g. `GetVolumeInformation` flags; then a `+relay` on kernel32/shell32 builtins around it). Then the small layout faults | open | |
+| 3 | Add a network place: find why the wizard ends after the name page without creating the place (start from the volume query on `C:\`: what netplwiz asks of it, e.g. `GetVolumeInformation` flags; then a `+relay` on kernel32/shell32 builtins around it). Then the small layout faults | in progress 2026-12-08: cause found, two Wine changes work on the bench (uncommitted, see "Task 3") | bench |
 | 4 | Print pictures: XP's photowiz installed and registered | done 2026-12-08 | bench |
 | 5 | Showcase (Print pictures), BUGS.md (local), dead-ends.md pointers. IDEAS.md's "Print pictures with a small preview tool" is no longer needed: left to the user (their notes are uncommitted) | done 2026-12-08 | |
-| 6 | EeePC: deploy (setup.sh, which runs extract `--missing` and extras 44), Print pictures to a real printer or PDF, shell RSS before and after, the wizard's start time; then replace the bench picture | open | |
+| 6 | EeePC: deploy (setup.sh, which runs extract `--missing` and extras 44), Print pictures to a real printer or PDF, shell RSS before and after, the wizard's start time; then replace the bench picture | in progress 2026-12-08: `scripts/setup.sh --media` exited 0 (log `~/setup-mshtml.log`, LOG.md entry), marker 44, photowiz.dll extracted and in syswow64; waiting for a logon | EeePC |
+
+## Task 3: Add a network place (2026-12-08, bench `w4w-mshtml`)
+
+Started directly with `WINEDEBUG=+propsheet,+msxml python3 session/wine.py 'C:\windows\syswow64\rundll32.exe'
+netplwiz.dll,AddNetPlaceRunDll` (the 64-bit `rundll32.exe` does not find the entry point).
+
+Causes found (the volume query was a red herring):
+
+1. **The wizard ends after the name page**: its Next handler jumps to the Completing page (template 2001) with
+   `PSM_SETCURSEL(-1, hpage)`. That page is created only then, and `PROPSHEET_CreatePage` fails, so Wine removes the page and
+   the sheet ends (the silent `ExitProcess(0)`). Template 2001 holds a `SysLink`. Wine's comctl32 6 registers its classes under
+   versioned names, found only while a Common Controls 6 activation context is active. netplwiz's pages carry their manifest's
+   context (`PSP_USEFUSIONCONTEXT`, `hActCtx`; traced: every page has the same `hActCtx`), and Wine's propsheet ignored it
+   (listed as not implemented). Fix: comctl32 activates a page's `hActCtx` while it creates the page's dialog.
+2. **The name page is empty** (no address, no name prefilled) and the Completing page's link showed only `</a>`: netplwiz
+   passes its transfer manifest, a DOMDocument, as `VT_DISPATCH` to `IXMLDOMDocument::load`, and Wine's msxml3 refused
+   anything but `VT_UNKNOWN` ("VT type not supported (9)"). MSDN allows a DOMDocument object there. Fix: `VT_DISPATCH` takes
+   the `VT_UNKNOWN` path.
+
+With both: the name page shows "\\laptop\Public." and the name "Public on laptop", the Completing page shows the link,
+Finish creates XP's folder shortcut `Network Shortcuts\Public on laptop\` (`Desktop.ini`, `target.lnk`) and opens
+`\\Laptop\public` with its pictures. The `laptop.lnk` beside it is `session/network_places.py`'s mDNS shortcut, not the
+wizard's.
+
+Bench note: after `wine/container-build.sh`, `bench.sh prefix` is needed before trying the wizard. Otherwise wineboot's
+update registers Wine's `mshtml` classes again (`res://netplwiz.dll` then fails, and the wizard does not open).
+
+Still to do: turn both into patches (docs/patches.md, verdicts), the small faults (welcome text cut after "an FTP", the
+welcome picture's edge on later pages, empty window titles after the first page, the opened place's "Other Places" lists
+"Network Shortcuts" where XP shows My Network Places), the showcase picture, the commit.

@@ -95,6 +95,19 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-08: XP's wizards get IE6's engine, photowiz.dll, prefix additions 44 (repo 3f370bb)
+
+- **What:** logged off. Checkout `git checkout -B master fork/master` (`3f370bb`, [plans/mshtml.md](../../plans/mshtml.md)),
+  then `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso`
+  (log `~/setup-mshtml.log`): it extracted the `shell` group again (now with `photowiz.dll`) and ran the prefix additions 44:
+  `AppDefaults` for `rundll32.exe` and `xp-explorer.exe` with IE6's engine native (urlmon, wininet, mlang builtin),
+  photowiz.dll in syswow64 and registered, netplwiz's Publishing Wizard class.
+- **Why:** Print pictures said "Not implemented yet" and Add a network place did nothing: XP's wizards need mshtml, which
+  was off outside Internet Explorer.
+- **Result:** setup exited 0; prefix marker 44; `photowiz.dll` in `.local/assets/shell` and syswow64. Session not checked yet.
+- **Undo:** `git checkout -B master 17831ab` and `scripts/setup.sh` again won't lower the marker: delete the mshtml entries
+  under `HKCU\Software\Wine\AppDefaults\rundll32.exe\DllOverrides` and `...\xp-explorer.exe\DllOverrides` by hand.
+- **Setup:** `prefix/extras.py` (VERSION 44, `wizards()`) and `extract/extract.py` (`photowiz.dll`, `--missing`), commit 3f370bb.
 ### 2026-12-08: the connection editor no longer opens at login, prefix additions 43 (repo 17831ab)
 
 - **What:** logged off. Checkout `git checkout -B master fork/master` (`17831ab`, [plans/dead-ends.md](../../plans/dead-ends.md)
