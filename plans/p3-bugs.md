@@ -39,7 +39,7 @@ Order of the plans made on 2026-12-06 (one at a time: they raise `prefix/extras.
 | 4 | The Create Shortcut wizard is titled "Wizard" | look, fix if small | 2 h | **done** (2026-12-08, bench) | (this) | new Wine 0213 (comctl32, `Upstream: maybe`); EeePC needs a new Wine |
 | 5 | WordPad shows no font name | look, fix if small | 2 h | **done** (2026-12-08, bench) | (this) | new Wine 0214 (riched20, `Upstream: good`); EeePC needs a new Wine |
 | 6 | My Computer keeps "Removable Disk" | fix | 2 h | **not reproduced** (2026-12-08, bench) | - | findings below; to the EeePC list (item 5) |
-| 7 | The desktop turns white without a wallpaper | look, fix if small | 2 h | open | - | |
+| 7 | The desktop turns white without a wallpaper | look, fix if small | 2 h | **not reproduced** (2026-12-08, bench) | - | blue, as expected; the EeePC check (item 2) stays |
 | 8 | A balloon that replaces one has no shadow | look, fix if small | 2 h | open | - | Wine 0033 |
 | 9 | A new Briefcase shows a plain folder icon | bench look, then EeePC | 1 h | open | - | |
 | 10 | Sound Recorder opens a second window | EeePC | 30 min | open | - | |
@@ -206,6 +206,13 @@ registry has `Background` = `0 78 152` and an empty `Wallpaper`. Choosing a wall
    the process that called it; the others must re-read). A probe that sets `SPI_SETDESKWALLPAPER` to `""` and
    `SetSysColors(COLOR_BACKGROUND)` from another process reproduces it without the dialog.
 3. Fix in the patch the cause is in (update its header and `docs/patches.md`).
+
+Findings (2026-12-08, bench `w4w-p3`, a container made that day, Wine up to 0214): not reproduced. `control desk.cpl,,0`,
+(None), Apply: the desktop turned blue at once, and `xwd -root` in the container showed the same (0 78 152 at (600, 300)), so
+the composed screenshot and the root window agree. It stayed blue after OK, a folder window opened and closed, a desktop
+menu, and a log off and on. The registry then has `Wallpaper` empty and `Background` "0 78 152", as in the report. The
+white desktop was seen in an older container and Wine; what changed since is not known (0153 and 0212 are candidates).
+Left for the EeePC check (item 2).
 
 ### Task 8: a balloon that replaces one has no shadow
 
