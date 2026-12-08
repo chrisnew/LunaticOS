@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 215 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 216 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -16,7 +16,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211, 0212, and the `EndTask` of 0200), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216, and the `EndTask` of 0200), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -359,6 +359,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0213 | comctl32: a wizard whose header has `PSH_PROPTITLE` is titled with its page's title; Wine formatted it into the wizard template's caption "Wizard", so XP's Create Shortcut wizard (`PSH_WIZARD_LITE`) was titled "Wizard" (`tests/wizard-title.c`) | no | maybe |
 | 0214 | riched20: `EM_SETCHARFORMAT` with `CFM_FACE` and an empty face name gives the text Arial, as XP's msftedit and riched20 do (measured through their public messages); Wine stored "", and XP's WordPad showed empty font and script boxes (`tests/richedit-face.c`) | no | good |
 | 0215 | ntdll: in the XP session a folder keeps its read-only attribute (0121's way: in `user.DOSATTRIB`, the Unix mode unchanged, so it stays writable). XP's syncui makes a new Briefcase's folder read-only, and the shell reads a folder's desktop.ini, and so the Briefcase's class, only in a read-only or system folder; Wine dropped the attribute and New » Briefcase gave a plain folder | yes (XP session) | no |
+| 0216 | comctl32: a property sheet page with `PSP_USEFUSIONCONTEXT` is created in its activation context (`hActCtx`), as documented; Wine ignored it. XP's Add Network Place Wizard selects its Completing page, which holds a Common Controls 6 SysLink, from its own code outside its manifest's context: the page could not be created, Wine removed it and the wizard ended without creating the place (`tests/propsheet-actctx.c`). It belongs with 0001–0011 and has not been renumbered yet | no | good |
 
 ## Order
 
@@ -432,7 +433,8 @@ The sorting so far:
     own UDisks2 code), 0163 (volume arrival and removal, with DBTF_MEDIA as documented; not measured on Windows), 0165, 0166,
     0167, 0174 (an unreachable network drive), 0178, 0183 (GetInheritanceSource), 0191, 0192, 0195 (CPSFUNC_SET_RESULT), 0201,
     0204, 0206, 0207, 0209 (a CUPS job title's buffer size), 0212 (GetThemeSys* read the handle's theme, as documented),
-    0214 (an empty face name in EM_SETCHARFORMAT becomes Arial, measured with XP's msftedit).
+    0214 (an empty face name in EM_SETCHARFORMAT becomes Arial, measured with XP's msftedit), 0216 (PSP_USEFUSIONCONTEXT, as
+    documented).
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086

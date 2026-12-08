@@ -1,0 +1,82 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] comctl32: a page with PSP_USEFUSIONCONTEXT is created in its activation context
+
+Purpose: XP's Add Network Place Wizard (netplwiz.dll) reaches its
+Completing page and creates the network place.
+Windows behavior: documented for PROPSHEETPAGE: with PSP_USEFUSIONCONTEXT
+the page uses the activation context in hActCtx. XP's shell DLLs give
+their pages their manifest's context (Common Controls 6), so the pages'
+controls are Common Controls 6's wherever the page is created from.
+Wine before: the flag and hActCtx were ignored (listed as not
+implemented). Common Controls 6's classes are registered under versioned
+names and found only while such a context is active. netplwiz selects its
+Completing page, which holds a SysLink, with PSM_SETCURSEL from its own
+code, outside its context: the page's dialog could not be created, Wine
+removed the page and the wizard ended without creating anything.
+Change: the page's dialog is created with its hActCtx activated when the
+page has PSP_USEFUSIONCONTEXT (a PROPSHEETPAGE of version 3 or later).
+Evidence: tests/propsheet-actctx.c (32-bit and 64-bit, bench): a modeless
+wizard whose second page has a SysLink and PSP_USEFUSIONCONTEXT, selected
+with no context active: before, the page had no SysLink; after, PASS. The
+Add Network Place Wizard on the bench shows its Completing page and makes
+the place (with 0217). Not run on a real Windows yet.
+Scope: all programs; pages with PSP_USEFUSIONCONTEXT.
+Upstream: good: implements a documented flag that Wine listed as missing, small, with a probe that can become a conformance test.
+---
+ dlls/comctl32/propsheet.c | 25 ++++++++++++++++++++++++-
+ 1 file changed, 24 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/comctl32/propsheet.c b/dlls/comctl32/propsheet.c
+index d4656f5..3ab15a5 100644
+--- a/dlls/comctl32/propsheet.c
++++ b/dlls/comctl32/propsheet.c
+@@ -44,7 +44,6 @@
+  *     o PSH_USEPAGELANG
+  *     o PSH_USEPSTARTPAGE
+  *   - Page styles:
+- *     o PSP_USEFUSIONCONTEXT
+  *     o PSP_USEREFPARENT
+  */
+ 
+@@ -496,10 +495,32 @@ static LRESULT HPSP_get_template(HPROPSHEETPAGE hpsp)
+     return (LRESULT)hpsp->pspA.pszTemplate;
+ }
+ 
++/* A page with PSP_USEFUSIONCONTEXT is created in its activation context, so that its controls come from the comctl32
++ * its manifest names (XP's shell DLLs pass their manifest's context; the pages they add later are created from their
++ * own code, outside it). */
++static HANDLE HPSP_get_actctx(HPROPSHEETPAGE hpsp)
++{
++    if (hpsp->unicode)
++    {
++        if (hpsp->pspW.dwSize >= PROPSHEETPAGEW_V3_SIZE && hpsp->pspW.dwFlags & PSP_USEFUSIONCONTEXT)
++            return hpsp->pspW.hActCtx;
++    }
++    else if (hpsp->pspA.dwSize >= PROPSHEETPAGEA_V3_SIZE && hpsp->pspA.dwFlags & PSP_USEFUSIONCONTEXT)
++        return hpsp->pspA.hActCtx;
++    return NULL;
++}
++
+ static HWND HPSP_create_page(HPROPSHEETPAGE hpsp, DLGTEMPLATE *template, HWND parent)
+ {
++    HANDLE actctx = HPSP_get_actctx(hpsp);
++    ULONG_PTR cookie;
++    BOOL activated = FALSE;
+     HWND hwnd;
+ 
++    if (actctx && actctx != INVALID_HANDLE_VALUE)
++        activated = ActivateActCtx(actctx, &cookie);
++    TRACE("page %p, actctx %p, activated %d\n", hpsp, actctx, activated);
++
+     if (hpsp->unicode)
+     {
+         hwnd = CreateDialogIndirectParamW(hpsp->pspW.hInstance, template,
+@@ -511,6 +532,8 @@ static HWND HPSP_create_page(HPROPSHEETPAGE hpsp, DLGTEMPLATE *template, HWND pa
+                 parent, hpsp->pspA.pfnDlgProc, (LPARAM)&hpsp->pspA);
+     }
+ 
++    if (activated)
++        DeactivateActCtx(0, cookie);
+     return hwnd;
+ }
+ 
