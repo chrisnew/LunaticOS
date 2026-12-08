@@ -36,7 +36,7 @@ Order of the plans made on 2026-12-06 (one at a time: they raise `prefix/extras.
 | 1 | A defunct python3 stays in the session | fix | 1 h | **done** (2026-12-08, bench) | (this) | the zombie on the bench was `start.exe` (playsound's Wine); EeePC after a relogin |
 | 2 | `control desk.cpl` opens Wine's Display Settings | fix | 2 h | **done** (2026-12-08, bench) | (this) | Wine 0210 extended; EeePC needs a new Wine |
 | 3 | Tidy up: 0166's header, LOG.md, BUGS.md | docs | 30 min | **done** (2026-12-08) | (this) | 0166 also got its missing `Upstream: good` line (its row already said good) |
-| 4 | The Create Shortcut wizard is titled "Wizard" | look, fix if small | 2 h | open | - | |
+| 4 | The Create Shortcut wizard is titled "Wizard" | look, fix if small | 2 h | **done** (2026-12-08, bench) | (this) | new Wine 0213 (comctl32, `Upstream: maybe`); EeePC needs a new Wine |
 | 5 | WordPad shows no font name | look, fix if small | 2 h | open | - | |
 | 6 | My Computer keeps "Removable Disk" | fix | 2 h | open | - | |
 | 7 | The desktop turns white without a wallpaper | look, fix if small | 2 h | open | - | |
@@ -129,6 +129,21 @@ instead of "Create Shortcut". Not because of the file name. Its path box logs a 
    the same way (the fields seen with `+propsheet` traces) shows Wine's behaviour.
 3. If Wine is wrong: a Wine patch (skill `wine-patch`; that one is likely `Upstream: good`). If the cause is elsewhere,
    record it.
+
+As built (2026-12-08, bench): Explorer runs `C:\windows\system32\rundll32.exe C:\xp\native\xpappwiz.cpl,NewLinkHere
+PATH` (syswow64's rundll32 for the 32-bit Explorer); Wine's comctl32 v6 from winsxs builds the sheet (XP's comctl32 has no
+"Wizard" string; Wine's `IDD_WIZARD` template has it as its caption). `+propsheet` showed the header flags 0x400081:
+`PSH_WIZARD_LITE | PSH_NOAPPLYNOW | PSH_PROPTITLE`. With `PSH_PROPTITLE`, `PROPSHEET_SetTitleW` formats the page title into
+the sheet template's caption, "%s Properties" for a property sheet but "Wizard" for a wizard, which has no `%s`. New Wine
+0213 ignores `PSH_PROPTITLE` for wizards. Probe `tests/wizard-title.c` (in `tests/build.sh`): before, both wizards with the
+flag FAIL ("Wizard"); after, all four cases PASS, 32-bit and 64-bit. The real wizard is titled "Create Shortcut", and its
+next page "Select a Title for the Program". Verdict `maybe`: XP's behaviour is inferred from its own wizard, the probe has not
+run on a real XP. The wizard still draws classic (unthemed) buttons, and its path box's missing `CLSID_AutoComplete` is
+unchanged: not looked into.
+
+Note for probes on the bench: `tests/build.sh` ends with an error in the container (its font-parser step reads
+`.local/wine-upstream`, which is not copied), after the probes are built; a fresh headless prefix did not start there
+(`could not load kernel32.dll`), so the probe ran in the session's prefix with `session/wine.py`.
 
 ### Task 5: WordPad shows no font name
 

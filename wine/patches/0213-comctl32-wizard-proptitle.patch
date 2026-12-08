@@ -1,0 +1,41 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] comctl32: a wizard with PSH_PROPTITLE is titled with its page's title
+
+Purpose: XP's Create Shortcut wizard (New » Shortcut) is titled "Create
+Shortcut", and each further page with its own title, not "Wizard".
+XP behavior: the wizard's title bar shows the current page's title
+("Create Shortcut", then "Select a Title for the Program"). appwiz.cpl's
+NewLinkHere passes PSH_WIZARD_LITE | PSH_PROPTITLE | PSH_NOAPPLYNOW, so on
+XP PSH_PROPTITLE does not change a wizard's title.
+Wine before: PROPSHEET_SetTitleW honoured PSH_PROPTITLE for wizards too: it
+formatted the page's title into the sheet template's caption, which is
+"%s Properties" for a property sheet but "Wizard", with no %s, for a
+wizard, so every such wizard was titled "Wizard".
+Change: PSH_PROPTITLE only applies to property sheets, not to any wizard.
+Evidence: tests/wizard-title.c (32-bit and 64-bit, in the bench session):
+before, a wizard with PSH_PROPTITLE (PSH_WIZARD or PSH_WIZARD_LITE) was
+titled "Wizard"; after, "Page Title", its page's. A wizard without the flag
+and a property sheet with it ("Properties for Thing") are unchanged. XP's
+Create Shortcut wizard on the bench is titled "Create Shortcut" and then
+"Select a Title for the Program". Not run on a real XP yet.
+Scope: all programs; wizards whose header has PSH_PROPTITLE.
+Upstream: maybe: a small general fix with a probe, but what Windows does is inferred from XP's own wizard, not yet measured with the probe on Windows.
+---
+ dlls/comctl32/propsheet.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/comctl32/propsheet.c b/dlls/comctl32/propsheet.c
+index de369f6..d4656f5 100644
+--- a/dlls/comctl32/propsheet.c
++++ b/dlls/comctl32/propsheet.c
+@@ -2303,7 +2303,9 @@ static void PROPSHEET_SetTitleW(HWND hwndDlg, DWORD dwStyle, LPCWSTR lpszText)
+       return;
+     lpszText = szTitle;
+   }
+-  if (dwStyle & PSH_PROPTITLE)
++  /* A wizard's title is the page's or the caption itself: PSH_PROPTITLE
++   * would format it into the wizard template's caption ("Wizard"). */
++  if ((dwStyle & PSH_PROPTITLE) && !(dwStyle & INTRNL_ANY_WIZARD))
+   {
+     WCHAR* dest;
+     int lentitle = lstrlenW(lpszText);
