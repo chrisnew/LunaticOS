@@ -38,7 +38,7 @@ Order of the plans made on 2026-12-06 (one at a time: they raise `prefix/extras.
 | 3 | Tidy up: 0166's header, LOG.md, BUGS.md | docs | 30 min | **done** (2026-12-08) | (this) | 0166 also got its missing `Upstream: good` line (its row already said good) |
 | 4 | The Create Shortcut wizard is titled "Wizard" | look, fix if small | 2 h | **done** (2026-12-08, bench) | (this) | new Wine 0213 (comctl32, `Upstream: maybe`); EeePC needs a new Wine |
 | 5 | WordPad shows no font name | look, fix if small | 2 h | **done** (2026-12-08, bench) | (this) | new Wine 0214 (riched20, `Upstream: good`); EeePC needs a new Wine |
-| 6 | My Computer keeps "Removable Disk" | fix | 2 h | open | - | |
+| 6 | My Computer keeps "Removable Disk" | fix | 2 h | **not reproduced** (2026-12-08, bench) | - | findings below; to the EeePC list (item 5) |
 | 7 | The desktop turns white without a wallpaper | look, fix if small | 2 h | open | - | |
 | 8 | A balloon that replaces one has no shadow | look, fix if small | 2 h | open | - | Wine 0033 |
 | 9 | A new Briefcase shows a plain folder icon | bench look, then EeePC | 1 h | open | - | |
@@ -182,6 +182,16 @@ of the label until it is refreshed again.
    is a Linux program and cannot call the shell. Look at what XP sends at a mount (public docs) and send the same, once.
 3. Check: the label appears without a refresh; a stick plugged with no window open still works; no repeated refreshes.
 
+Findings (2026-12-08, bench, 30 min): not reproduced, so nothing built (a fix that cannot be seen failing first is not
+checked). With `removable` stopped, a plugged stick gets only `dosdevices/d::` (its device) and **no** D: in My Computer, even
+after F5: on the bench a stick has no drive before its mount, so "the second between a stick's drive letter and its mount"
+does not exist there. Mounting it by hand then (`udisksctl mount`) added "HOLIDAY (D:)" to the open My Computer at once, with
+AutoPlay and the balloon; with `removable` running, plugging while pressing F5 six times also ended with "HOLIDAY (D:)". A
+mount delay in the mock would only lengthen the time without a drive, so it was not added. Open questions for the EeePC:
+does a stick show "Removable Disk (E:)" before its mount there (a slower mount, or a letter kept from a stick plugged
+before), and does F5 then fix it? The fix the plan proposes (xptray.exe, on the mount's `DBT_DEVICEARRIVAL` with
+`DBTF_MEDIA`, sending `SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, "E:\\")` once) stays the candidate.
+
 ### Task 7: the desktop turns white without a wallpaper
 
 Bench only so far: Display Properties » Desktop » background (None) » Apply: the desktop turns white and stays white; the
@@ -291,3 +301,5 @@ _(none yet)_
 2. Desktop background (None): does the real screen turn white? (task 7)
 3. New » Briefcase on the desktop: its icon; `getfattr -n user.DOSATTRIB` on it (task 9).
 4. Sound Recorder: one window or two? (task 10)
+5. Plug a USB stick with My Computer open: does it show "Removable Disk (E:)" first, and does it keep that name? Does F5
+   bring the label? (task 6)
