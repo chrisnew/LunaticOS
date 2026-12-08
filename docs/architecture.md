@@ -350,17 +350,17 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
 - **What must not ask**: what the session does by itself, with nobody to answer, tells polkit so (`--no-ask-password` for
   `systemctl`, `--no-user-interaction` for `udisksctl`), including the power commands that run as the session ends.
 
-## XP's settings dialogs set up Linux (`session/settings.py`)
+## XP's settings dialogs set up Linux (`session/settings.c`)
 
 - The shell's settings are made in Windows' own dialogs wherever possible: the real Control Panel items from the user's XP
   media (`extract/extract.py`'s group `settings`, `prefix/extras.py`), whose changes Wine hands to Linux. As they come through
   Windows APIs, any program that sets them the same way reaches Linux too.
-- The helper `session/settings.py` is named by `WIN4WINE_SETTINGS` (`session/wineenv.py`); only processes with it change the Linux
+- The helper `session/settings.c` (`.local/bridge/settings`) is named by `WIN4WINE_SETTINGS` (`session/wineenv.py` and the supervisor); only processes with it change the Linux
   system. It asks systemd's services, and polkit asks for the administrator's password through the session's agent (the XP-style
   prompt, "Administrator permission" above).
 - Date and Time (XP's timedate.cpl): a change of the clock (`SetLocalTime` and the others, two seconds or more) and of the time
   zone (`SetTimeZoneInformation`, `SetDynamicTimeZoneInformation`) goes from Wine (0220) to the helper, and systemd-timedated
-  makes it. Windows' zone keys become IANA names through the Unicode CLDR table (`session/windows_zones.py`). Running Windows
+  makes it. Windows' zone keys become IANA names through the Unicode CLDR table (`session/windows-zones.h`). Running Windows
   programs notice a changed `/etc/localtime` and show the new zone's time.
 - The zones' names in the prefix are rewritten from Wine's English ones to the prefix language's (`prefix/tz-names.c`, built
   by `bridge-wm/build.sh`), because XP's page finds the current zone by its name. The map's regions (MapID) come from the
@@ -369,7 +369,7 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
   the button swap and the key repeat's delay and rate go from Wine (0221) to the helper. On X it sets libinput's properties
   (xinput) and xset; on Wayland it rewrites labwc's rc.xml (the session's copy, `WIN4WINE_LABWC_RC`) and sends SIGHUP. Linux
   programs get the same settings. At each logon the supervisor applies the prefix's registry values the same way
-  (`settings.py input-prefix`).
+  (`settings input-prefix`).
 - Power Options (XP's powercfg.cpl and batmeter.dll): the schemes are XP's, from the user's HIVEDEF.INF and HIVESFT.INF
   (`prefix/extras.py`); Wine 0222 keeps them in the registry as XP does. The session (`session/screen.c`) gives idle-watch the
   chosen scheme's "Turn off monitor" and "System standby" times: the X server's DPMS turns the monitor off, and standby is
@@ -390,7 +390,7 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
 - Display Properties (XP's desk.cpl): Wine sets a mode through XRandR and XP asks "Do you want to keep these settings?". A
   mode kept (`CDS_UPDATEREGISTRY`) goes from Wine (0224) to the helper, which records the X outputs' modes, rates and places in
   `displays.json` in the session's state directory; at the next X11 logon the supervisor sets them again with `xrandr`
-  (`settings.py display-restore`, before the Welcome screen), as XP starts in the mode it saved. Before that the session probes the
+  (`settings display-restore`, before the Welcome screen), as XP starts in the mode it saved. Before that the session probes the
   outputs: after the X server's reset at logon an output has no EDID property until a probe, and Wine, which does not probe,
   counted the monitor as one without EDID (Default_Monitor). Outputs that are gone or lack
   the mode keep theirs. A mode change drops the work area set before, as on Windows, so that XP's desktop fills the screen
@@ -410,7 +410,7 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
 - A network connection's Properties (XP's netshell.dll General page, and netcfgx.dll's Internet Protocol (TCP/IP)
   Properties with Advanced TCP/IP Settings' IP Settings and DNS): the tray helper (`xp-explorer/helpers/netprops.c`, part of
   xptray.exe) shows the dialogs from the user's XP files and reads and writes the NetworkManager profile's IPv4 settings
-  through the helper (`settings.py ipv4-get`, `ipv4-set`): DHCP or a manual address, subnet mask and default gateways, DNS
+  through the helper (`settings ipv4-get`, `ipv4-set`): DHCP or a manual address, subnet mask and default gateways, DNS
   servers, the connection's DNS suffix and the metric (gateways after the first become default routes). As on XP, TCP/IP's OK
   keeps nothing yet; closing the connection's Properties makes the change, with XP's checks and messages (netcfgx.dll's
   strings). The active device takes it at once (`nmcli device reapply`, else the connection comes up again). polkit asks for
@@ -421,10 +421,10 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
   connection's Wireless Networks tab, and IPv6.
 - Internet Time: Wine's own w32time.dll and Windows Time service (0226) stand for the Linux NTP client. At each start it takes
   the Linux settings (whether timedated synchronizes, timesyncd's server, the last synchronization and the poll interval) and
-  turns Linux's NTP on or off when the page changes it (`settings.py ntp-status`, `ntp on|off`, `ntp-sync`; one polkit
+  turns Linux's NTP on or off when the page changes it (`settings ntp-status`, `ntp on|off`, `ntp-sync`; one polkit
   request). Update Now restarts systemd-timesyncd. Another server is not passed on to Linux.
 - A time set by hand in Date and Time while Linux synchronizes: systemd-timedated would refuse, as synchronization would turn
-  the clock back. The helper (`settings.py time`) turns Linux's synchronization off first and then sets the time (and turns it
+  the clock back. The helper (`settings time`) turns Linux's synchronization off first and then sets the time (and turns it
   on again if the time could not be set); Wine (0227) then sets the service's `Type` to NoSync, so Internet Time shows
   synchronization off from then on. polkit asks twice (two separate actions).
 

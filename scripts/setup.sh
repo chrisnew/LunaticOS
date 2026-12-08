@@ -123,7 +123,7 @@ packages=(
     # extraction, prefix creation
     cabextract p7zip-full xvfb xauth
     # the session: X, the WM and tray bridge, recovery terminal, root cursor,
-    # Mouse Properties' settings (xinput, session/settings.py)
+    # Mouse Properties' settings (xinput, session/settings.c)
     xserver-xorg x11-xserver-utils x11-xkb-utils xinput xterm python3 python3-xlib
     # the WM, the tray bridge, the session's watches and the lock screen (bridge-wm/wm.c, tray.c,
     # session/*.c, greeter/xp-lock.c): bridge-wm/build.sh stops the setup without them
@@ -147,7 +147,7 @@ packages=(
     # My Network Places' Properties and View network connections open NetworkManager's connection
     # editor (nm-connection-editor): dead-ends.md task 5
     network-manager-gnome
-    # System Properties' Computer Name renames the computer (session/settings.py, Wine 0225):
+    # System Properties' Computer Name renames the computer (session/settings.c, Wine 0225):
     # the new name resolves without /etc/hosts
     libnss-myhostname
     locales
