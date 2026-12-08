@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 213 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 214 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -357,6 +357,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0211 | mountmgr: a disc image's drive (a loop device that is a CD or DVD drive) reports `BusTypeFileBackedVirtual` in its `STORAGE_DEVICE_DESCRIPTOR`, as a mounted ISO does on Windows (`ntddstor.h` gets `BusTypeVirtual` and `BusTypeFileBackedVirtual`). Safely Remove Hardware listed the computer's own CD drive as "Disc Image" (from upstream win4wine, their 0209) | no | maybe |
 | 0212 | uxtheme: `GetThemeSysColor` and the other `GetThemeSys*` functions read the theme file the handle belongs to, as on Windows. XP's Display Properties read the 31 colours of the style they apply from a handle of `OpenThemeDataFromFile` and save them after `SetSystemVisualStyle`; Wine gave the active theme's, so Windows Classic → Windows XP saved the classic colours and dialogs, menus and captions stayed grey under Luna (from upstream win4wine, their 0212) | no | good |
 | 0213 | comctl32: a wizard whose header has `PSH_PROPTITLE` is titled with its page's title; Wine formatted it into the wizard template's caption "Wizard", so XP's Create Shortcut wizard (`PSH_WIZARD_LITE`) was titled "Wizard" (`tests/wizard-title.c`) | no | maybe |
+| 0214 | riched20: `EM_SETCHARFORMAT` with `CFM_FACE` and an empty face name gives the text Arial, as XP's msftedit and riched20 do (measured through their public messages); Wine stored "", and XP's WordPad showed empty font and script boxes (`tests/richedit-face.c`) | no | good |
 
 ## Order
 
@@ -429,7 +430,8 @@ The sorting so far:
   - 0151 (each size of a two-size icon from its own image, measured on XP), 0155, 0161, 0162 (mountmgr's match rule, in Wine's
     own UDisks2 code), 0163 (volume arrival and removal, with DBTF_MEDIA as documented; not measured on Windows), 0165, 0166,
     0167, 0174 (an unreachable network drive), 0178, 0183 (GetInheritanceSource), 0191, 0192, 0195 (CPSFUNC_SET_RESULT), 0201,
-    0204, 0206, 0207, 0209 (a CUPS job title's buffer size), 0212 (GetThemeSys* read the handle's theme, as documented).
+    0204, 0206, 0207, 0209 (a CUPS job title's buffer size), 0212 (GetThemeSys* read the handle's theme, as documented),
+    0214 (an empty face name in EM_SETCHARFORMAT becomes Arial, measured with XP's msftedit).
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086

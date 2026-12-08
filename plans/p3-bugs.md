@@ -37,7 +37,7 @@ Order of the plans made on 2026-12-06 (one at a time: they raise `prefix/extras.
 | 2 | `control desk.cpl` opens Wine's Display Settings | fix | 2 h | **done** (2026-12-08, bench) | (this) | Wine 0210 extended; EeePC needs a new Wine |
 | 3 | Tidy up: 0166's header, LOG.md, BUGS.md | docs | 30 min | **done** (2026-12-08) | (this) | 0166 also got its missing `Upstream: good` line (its row already said good) |
 | 4 | The Create Shortcut wizard is titled "Wizard" | look, fix if small | 2 h | **done** (2026-12-08, bench) | (this) | new Wine 0213 (comctl32, `Upstream: maybe`); EeePC needs a new Wine |
-| 5 | WordPad shows no font name | look, fix if small | 2 h | open | - | |
+| 5 | WordPad shows no font name | look, fix if small | 2 h | **done** (2026-12-08, bench) | (this) | new Wine 0214 (riched20, `Upstream: good`); EeePC needs a new Wine |
 | 6 | My Computer keeps "Removable Disk" | fix | 2 h | open | - | |
 | 7 | The desktop turns white without a wallpaper | look, fix if small | 2 h | open | - | |
 | 8 | A balloon that replaces one has no shadow | look, fix if small | 2 h | open | - | Wine 0033 |
@@ -156,6 +156,17 @@ XP's WordPad shows empty font name and script boxes (should be Arial, Western); 
    shows whether the face name comes back empty or as a name WordPad does not list (e.g. "Tahoma" while the list has "Arial").
 3. Fix in Wine if its RichEdit returns something Windows does not (patch, judged for WineHQ); a prefix setting if it is a
    missing font substitute.
+
+As built (2026-12-08, bench): WordPad loads Wine's builtin msftedit (which imports riched20). Picking Arial from the list by
+hand fills the font box (the script box stays empty). A temporary trace in `EM_SETCHARFORMAT` showed what WordPad sends to a
+new document: `cbSize` 92, mask 0xf000001f (with `CFM_FACE`), 10 points and an **empty face name**; Wine stored "" (Wine's
+debug key Ctrl+W in a RichEdit shows the style: face empty). WordPad's own default comes from nowhere else (only
+`DEFAULT_GUI_FONT` for its bars; Wine answers "MS Shell Dlg" there as XP does). XP's own `MSFTEDIT.DL_` (read from the XP
+ISO on the EeePC, read-only; kept in `.local/xp-richedit`, not in Git) beside the probe with `WINEDLLOVERRIDES=msftedit=n`
+answers "Arial" for that call, for charsets 0, 204, 161, 128 and 2 and also over Times New Roman set before; XP's riched20
+also (through Wine's msftedit; on its own its window class does not come up under Wine). New Wine 0214 does the same in
+`handle_EM_SETCHARFORMAT`. `tests/richedit-face.c` (new, in `tests/build.sh`): FAIL before, PASS after, 32-bit and
+64-bit, and PASS with XP's DLL. WordPad's format bar now reads Arial, 10, Western.
 
 ### Task 6: My Computer keeps "Removable Disk"
 
