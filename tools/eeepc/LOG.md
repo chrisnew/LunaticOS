@@ -95,6 +95,18 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-08: Wine 0153 extended, a new wallpaper position shows at once (repo 41132f4)
+
+- **What:** logged off. Checkout `git checkout -B master fork/master` (`41132f4`, [plans/p3-bugs.md](../../plans/p3-bugs.md)
+  task 16). Wine with 0153 extended: `wine/container-build.sh --deploy 192.168.1.9` from the dev machine (debug build; the
+  previous install is `.local/wine-install-old`). Then the prefix additions as `scripts/setup.sh` runs them after a Wine build,
+  with the same script as the entry below (`.local/tmp/additions.sh`, log `.local/prefix.log`).
+- **Why:** BUGS.md "A new wallpaper position shows only after the next login" (Center → Stretch kept the centred picture).
+- **Result:** prefix additions ended without an error (`ADDITIONS-DONE`, no `error`/`Traceback` in `prefix.log`). In the
+  session: Center and Stretch in Display Properties show at once (the plan's check 9, passed).
+- **Undo:** `git checkout -B master 841830c`; Wine: swap `.local/wine-install-old` back.
+- **Setup:** a Wine patch only; `scripts/setup.sh` builds it from the series (commit 41132f4). Nothing else changed.
+
 ### 2026-12-08: the P3 bugs: Wine 0210, 0213–0215, synceng.dll, prefix additions 42 (repo 00478c5)
 
 - **What:** logged off. Checkout `git checkout -B master fork/master` (`00478c5`, [plans/p3-bugs.md](../../plans/p3-bugs.md)).

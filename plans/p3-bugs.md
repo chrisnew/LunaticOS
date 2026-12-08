@@ -1,8 +1,8 @@
 # Plan: the P3 bugs of 2026-12-06
 
-Status (2026-12-08): reopened for task 16, the new P3 "A new wallpaper position shows only after the next login" (found on
-the EeePC during task 15): **fixed on the bench** (Wine 0153 extended, `tests/wallpaper-style.c`); the EeePC needs a new Wine
-and a check (task 16). Tasks 1 to 15 are finished, deployed and checked on the EeePC.
+Status (2026-12-08): **finished** again. Task 16, the P3 "A new wallpaper position shows only after the next login" (found on
+the EeePC during task 15), is fixed (Wine 0153 extended), deployed and checked on the EeePC. Nothing left in this plan; the
+Network Connections window at login is [dead-ends.md](dead-ends.md) task 10.
 
 P3 means rare, minor, bench-only or a large job. So this plan is a triage: small fixes are built, unclear ones get a time-boxed
 look and a record, and large ones go to the user. Each task's **time box** is a limit: when it runs out, write what was found
@@ -50,7 +50,7 @@ Order of the plans made on 2026-12-06 (one at a time: they raise `prefix/extras.
 | 13 | A web address typed into a folder window | D1: wontfix | - | **done** (2026-12-06) | - | BUGS.md: wontfix |
 | 14 | A new account gets no XP desktop | D2: leave it | - | **done** (2026-12-06) | - | BUGS.md: wontfix |
 | 15 | BUGS.md and the EeePC | | | **done** (2026-12-08, EeePC) | - | results under "To check on the EeePC" |
-| 16 | A new wallpaper position shows only after the next login | fix | 2 h | **done** (2026-12-08, bench) | "Wine 0153: a new wallpaper position shows at once" | Wine 0153 extended (`Upstream: no`); EeePC needs a new Wine and check 9 |
+| 16 | A new wallpaper position shows only after the next login | fix | 2 h | **done** (2026-12-08, EeePC) | 41132f4 | Wine 0153 extended (`Upstream: no`); check 9 passed on the EeePC |
 
 ### Task 1: a defunct python3
 
@@ -413,6 +413,10 @@ change needs the new login). Then items 1 to 5, and items 6 to 8:
 Answered 2026-12-08: (a) the user logged off; deploy approved and done the same day (Wine deployed, `extract.py
 --only=accessories` from the ISO gave `synceng.dll`, prefix additions and `stage.py` ran without errors). (b) task 11: wontfix, wait for a Debian 13 update.
 
+Task 16 (asked 2026-12-08; answered the same day: the user logged off, deploy approved; Wine deployed, prefix additions done without errors; check 9 passed, see below): with the user logged off, `git fetch fork && git checkout -B master
+fork/master`, then `wine/container-build.sh --deploy 192.168.1.9` (0153 extended), a LOG.md entry, log on, then check 9.
+No setup step is needed: the change is in Wine only.
+
 ### Results on the EeePC (2026-12-08, after the user's login)
 
 1. Passed: no defunct process 33 s and 7.5 min after the login (with several programs started and closed).
@@ -427,3 +431,7 @@ Answered 2026-12-08: (a) the user logged off; deploy approved and done the same 
 8. Passed: WordPad shows Arial, 10, Western.
 
 Seen besides: the Network Connections window opened at the login again (known, plans/dead-ends.md task 10).
+
+9. Passed (2026-12-08, after the deploy of 41132f4 and a new login): Display Properties, Desktop, Bliss, Position Center +
+   Apply showed the blue bars at once; Stretch + OK filled the screen again at once. The user's setting is back to Stretch.
+   The Network Connections window opened at the login again (dead-ends.md task 10); it was closed for the check.
