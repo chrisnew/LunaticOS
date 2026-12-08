@@ -12,10 +12,12 @@ Microsoft.
 ## Add a network place
 
 My Network Places » Network Tasks » **Add a network place** runs XP's own Add Network Place Wizard: it takes a share such as
-`\\laptop\Public`, suggests the name "Public on laptop", creates the place in My Network Places and opens it at Finish
+`\\laptop\Public`, suggests the name "Public on laptop", creates the place in My Network Places (under Local Network) and opens it at Finish
 ([plans/mshtml.md](../plans/mshtml.md)).
 
 <img src="images/showcase/add-network-place-completing.png" alt="Add Network Place Wizard, Completing page: You have successfully created this network place: Public on laptop, with Open this network place when I click Finish ticked" width="586" />
+
+<img src="images/showcase/add-network-place-local-network.png" alt="My Network Places: Public on laptop under Local Network, the computer laptop under Unspecified" width="800" />
 
 *Bench, 2026-12-08 (repo a3c1398).*
 

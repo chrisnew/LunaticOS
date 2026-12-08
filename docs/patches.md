@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 218 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 219 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -16,7 +16,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0218, and the `EndTask` of 0200), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, and the `EndTask` of 0200), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -362,6 +362,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0216 | comctl32: a property sheet page with `PSP_USEFUSIONCONTEXT` is created in its activation context (`hActCtx`), as documented; Wine ignored it. XP's Add Network Place Wizard selects its Completing page, which holds a Common Controls 6 SysLink, from its own code outside its manifest's context: the page could not be created, Wine removed it and the wizard ended without creating the place (`tests/propsheet-actctx.c`). It belongs with 0001–0011 and has not been renumbered yet | no | good |
 | 0217 | msxml3: `IXMLDOMDocument::load` takes a DOMDocument passed as `VT_DISPATCH`, as documented (only `VT_UNKNOWN` was taken). XP's Add Network Place Wizard passes its transfer manifest so; its name page stayed empty (`tests/msxml-load-dispatch.c`). It belongs with 0001–0011 and has not been renumbered yet | no | good |
 | 0218 | comctl32: a Wizard97 page change repaints the sheet above its bottom line when the wizard has a watermark; only the header band was repainted, and the pages after XP's Add Network Place Wizard's welcome page kept strips of its watermark beside and below them. It belongs with 0001–0011 and has not been renumbered yet | no | maybe |
+| 0219 | urlmon: a UNC path to a server without dots (`\\laptop\Public`) is in the Local intranet zone while ZoneMap's `UNCAsIntranet` is on (the default; Wine registered it but did not read it); names with dots and addresses stay Internet. XP's My Network Places grouped such a place under "The Internet" (`tests/unc-zone.c`). It belongs with 0001–0011 and has not been renumbered yet | no | good |
 
 ## Order
 
@@ -436,7 +437,8 @@ The sorting so far:
     0167, 0174 (an unreachable network drive), 0178, 0183 (GetInheritanceSource), 0191, 0192, 0195 (CPSFUNC_SET_RESULT), 0201,
     0204, 0206, 0207, 0209 (a CUPS job title's buffer size), 0212 (GetThemeSys* read the handle's theme, as documented),
     0214 (an empty face name in EM_SETCHARFORMAT becomes Arial, measured with XP's msftedit), 0216 (PSP_USEFUSIONCONTEXT, as
-    documented), 0217 (IXMLDOMDocument::load from a DOMDocument as VT_DISPATCH, as documented).
+    documented), 0217 (IXMLDOMDocument::load from a DOMDocument as VT_DISPATCH, as documented), 0219 (UNCAsIntranet, which
+    Wine registers; the dot rule matches Wine's own test).
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086
