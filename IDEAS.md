@@ -22,6 +22,19 @@ Done and on the EeePC: [plans/iso-mount.md](plans/iso-mount.md). AutoRun is buil
 
 Linux apps pushing notifications need to be handled somehow.
 
+## E-mail this file through the Linux mail program
+
+File and Folder Tasks » "E-mail this file" (and Send To » Mail Recipient) only says "Not implemented yet" now
+([plans/dead-ends.md](plans/dead-ends.md), task 7). It could open a new message in the default Linux mail program
+(Thunderbird, or whatever `xdg-email` picks) with the file attached: `xdg-email --attach FILE`, started from notimpl.c's
+Mail Recipient drop target.
+
+## Print pictures with a small preview tool
+
+Picture Tasks » "Print pictures" only says "Not implemented yet" now: XP's photo printing wizard needs mshtml
+([plans/dead-ends.md](plans/dead-ends.md), task 8). A small tool of our own could show the selected pictures, let one choose
+the printer (CUPS, default selected) and a simple layout, and send them off.
+
 ## Network Neighborhood
 
 Maybe it’s possible to not just show Windows shares, but also do a network scan using avahi to show uPnP devices of any kind.

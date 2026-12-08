@@ -1,6 +1,6 @@
 # Plan: menu entries and tasks that lead nowhere (the last P1 bug)
 
-Status (2026-12-08): **task 10 done**: the connection editor no longer opens at login, checked by the user on the EeePC (deployed at 17831ab; View network connections still opens it). The plan's other EeePC checks (items 1-6) are still to be reported. Before (2026-12-06): tasks 1-3 done on the bench; task 4 done except the Linux power tool (open question Q1 below); task 5 done on the bench; task 6 tried and waits for the user's choice (Q2 below); task 7 done on the bench; task 8 done (message, see Findings); task 9 below. Q1 and Q2 answered 2026-12-06 (keep the message; leave Add a network place). Deploy to the EeePC started 2026-12-06 (user logged off, go-ahead given): checkout at 31186a3, `scripts/setup.sh --media ~/Images/en_windows_xp_...SP3...iso` finished OK (prefix marker 35, files and package there, logged in tools/eeepc/LOG.md); next: the user logs on and go through "To check on the EeePC". The proposals were accepted by the user on 2026-12-02 ([p1-bugs.md](p1-bugs.md),
+Status (2026-12-08): **finished.** Every task is checked by the user on the EeePC (deployed at 31186a3, task 10 at 17831ab): System Properties, View system information, the hidden picture tasks, the network entries, the "Not implemented yet" messages (Power, E-mail this file, Print pictures, the two Set up entries) and the connection editor no longer opening at login. Add a network place stays as it is (Q2). Follow-ups recorded in IDEAS.md: E-mail this file through the Linux mail program, Print pictures with a small preview tool. Nothing left in this plan. The proposals were accepted by the user on 2026-12-02 ([p1-bugs.md](p1-bugs.md),
 Q1). Decision D1 answered on 2026-12-06: Power starts a Linux power tool.
 
 Covers these entries of BUGS.md: "Menu entries and tasks that lead nowhere" (P1), "Properites of My Computer not working" (P1),
@@ -38,15 +38,15 @@ VERSION): **this one**, [p2-bugs.md](p2-bugs.md), [wm-owned-windows.md](wm-owned
 
 | # | Task | Status | Where checked | Commit | Notes |
 |---|---|---|---|---|---|
-| 1 | Properties of My Computer: XP's `sysdm.cpl` | done 2026-12-06 | bench | see git log (`prefix: My Computer's Properties`) | VERSION 30; "Registered to" from the account's full name |
-| 2 | View system information | done 2026-12-06 | bench | (task 1) | opens System Properties |
-| 3 | Publish to the Web, Order prints online: hide them by policy | done 2026-12-06 | bench | `prefix: no Publish to the Web...` | VERSION 31; before: Publish task shown in a folder; after: gone in a picture folder, Print pictures stays (task 8) |
-| 4 | A "Not implemented yet" stub for the missing DLLs; Power starts a Linux tool | done 2026-12-06 (Power keeps the message, Q1) | bench | `xp-explorer: entries without an XP program...` | `notimpl.c` built as hnetwiz.dll, wzcdlg.dll, powercfg.cpl, ncpa.cpl; VERSION 32; Power shows the message for now |
-| 5 | Network entries: Properties of My Network Places, View network connections | done 2026-12-06 | bench | `xp-explorer: network connections open NetworkManager's editor` | EeePC uses NetworkManager (LOG.md: network-manager-gnome from before). VERSION 33. "View network connections" browses to `My Computer\Control Panel\{7007ACC7-...}`, not ShellExecute, so a `shell\open` verb does nothing: ncpa.cpl is also the in-process server of that CLSID and starts the editor when Explorer creates the folder, then fails as before |
-| 6 | Add a network place | left as it is 2026-12-06 (Q2) | bench | - | see Q2 |
-| 7 | E-mail this file | done 2026-12-06 | bench | `xp-explorer: E-mail this file says "Not implemented yet"` | VERSION 34. The task does CoCreateInstance(Mail Recipient, IDropTarget) then Drop; notimpl.c serves it (registered as wzcdlg.dll in syswow64) |
-| 8 | Print pictures: XP's photo printing wizard | done 2026-12-06 (message) | bench | `xp-explorer: Print pictures says "Not implemented yet"` | VERSION 35. The real wizard opens and lists the CUPS printer, but its layout page stays empty: it needs mshtml (`couldn't load in-process dll ...mshtml.dll`), off in the session |
-| 9 | Showcase, BUGS.md, EeePC check | showcase and BUGS.md done 2026-12-06; EeePC check waits for the user | bench | - | |
+| 1 | Properties of My Computer: XP's `sysdm.cpl` | done 2026-12-06 | bench, EeePC 2026-12-08 | see git log (`prefix: My Computer's Properties`) | VERSION 30; "Registered to" from the account's full name |
+| 2 | View system information | done 2026-12-06 | bench, EeePC 2026-12-08 | (task 1) | opens System Properties |
+| 3 | Publish to the Web, Order prints online: hide them by policy | done 2026-12-06 | bench, EeePC 2026-12-08 | `prefix: no Publish to the Web...` | VERSION 31; before: Publish task shown in a folder; after: gone in a picture folder, Print pictures stays (task 8) |
+| 4 | A "Not implemented yet" stub for the missing DLLs; Power starts a Linux tool | done 2026-12-06 (Power keeps the message, Q1) | bench, EeePC 2026-12-08 | `xp-explorer: entries without an XP program...` | `notimpl.c` built as hnetwiz.dll, wzcdlg.dll, powercfg.cpl, ncpa.cpl; VERSION 32; Power shows the message for now |
+| 5 | Network entries: Properties of My Network Places, View network connections | done 2026-12-06 | bench, EeePC 2026-12-08 | `xp-explorer: network connections open NetworkManager's editor` | EeePC uses NetworkManager (LOG.md: network-manager-gnome from before). VERSION 33. "View network connections" browses to `My Computer\Control Panel\{7007ACC7-...}`, not ShellExecute, so a `shell\open` verb does nothing: ncpa.cpl is also the in-process server of that CLSID and starts the editor when Explorer creates the folder, then fails as before |
+| 6 | Add a network place | left as it is 2026-12-06 (Q2); skipped in the EeePC check | bench | - | see Q2 |
+| 7 | E-mail this file | done 2026-12-06 | bench, EeePC 2026-12-08 | `xp-explorer: E-mail this file says "Not implemented yet"` | VERSION 34. Idea for later (IDEAS.md): open the Linux mail program with the file attached. The task does CoCreateInstance(Mail Recipient, IDropTarget) then Drop; notimpl.c serves it (registered as wzcdlg.dll in syswow64) |
+| 8 | Print pictures: XP's photo printing wizard | done 2026-12-06 (message) | bench, EeePC 2026-12-08 | `xp-explorer: Print pictures says "Not implemented yet"` | VERSION 35. Idea for later (IDEAS.md): a small preview tool that prints to CUPS. The real wizard opens and lists the CUPS printer, but its layout page stays empty: it needs mshtml (`couldn't load in-process dll ...mshtml.dll`), off in the session |
+| 9 | Showcase, BUGS.md, EeePC check | done 2026-12-08 | bench, EeePC | - | The bookkeeping task: showcase and BUGS.md done 2026-12-06; the EeePC check passed 2026-12-08 (user) |
 | 10 | The connection editor opens at every login (BUGS.md, reported 2026-12-08) | done 2026-12-08 | bench, EeePC | `xp-explorer: the connection editor no longer opens at every login` | VERSION 43. Cause: the Start menu creates the Network Connections class at login (for "Connect To"), and task 5's server started the editor for any creation. As built: `Start_ShowNetConn` = 0, and the server starts the editor only for a thread with a visible window (see Findings) |
 
 ### Task 1: Properties of My Computer
@@ -271,6 +271,8 @@ shell's task list changed: not possible without changing XP's files). Recommende
   `.local/assets` refuses uid 1000 writes), into a scratch directory, and copy the new file over.
 
 ## To check on the EeePC
+
+All passed (user, 2026-12-08); item 4's Add a network place is left as it is (task 6).
 
 1. My Computer » Properties: System Properties, all tabs, "Registered to".
 2. My Computer » View system information.
