@@ -1,6 +1,6 @@
 # Plan: menu entries and tasks that lead nowhere (the last P1 bug)
 
-Status (2026-12-06): tasks 1-3 done on the bench; task 4 done except the Linux power tool (open question Q1 below); task 5 done on the bench; task 6 tried and waits for the user's choice (Q2 below); task 7 done on the bench; task 8 done (message, see Findings); task 9 below. Q1 and Q2 answered 2026-12-06 (keep the message; leave Add a network place). Deploy to the EeePC started 2026-12-06 (user logged off, go-ahead given): checkout at 31186a3, `scripts/setup.sh --media ~/Images/en_windows_xp_...SP3...iso` finished OK (prefix marker 35, files and package there, logged in tools/eeepc/LOG.md); next: the user logs on and go through "To check on the EeePC". The proposals were accepted by the user on 2026-12-02 ([p1-bugs.md](p1-bugs.md),
+Status (2026-12-08): **new P1 regression, task 10**: the connection editor opens at every login on the EeePC (probably task 5's ncpa.cpl CLSID server, see Findings); not started. Before (2026-12-06): tasks 1-3 done on the bench; task 4 done except the Linux power tool (open question Q1 below); task 5 done on the bench; task 6 tried and waits for the user's choice (Q2 below); task 7 done on the bench; task 8 done (message, see Findings); task 9 below. Q1 and Q2 answered 2026-12-06 (keep the message; leave Add a network place). Deploy to the EeePC started 2026-12-06 (user logged off, go-ahead given): checkout at 31186a3, `scripts/setup.sh --media ~/Images/en_windows_xp_...SP3...iso` finished OK (prefix marker 35, files and package there, logged in tools/eeepc/LOG.md); next: the user logs on and go through "To check on the EeePC". The proposals were accepted by the user on 2026-12-02 ([p1-bugs.md](p1-bugs.md),
 Q1). Decision D1 answered on 2026-12-06: Power starts a Linux power tool.
 
 Covers these entries of BUGS.md: "Menu entries and tasks that lead nowhere" (P1), "Properites of My Computer not working" (P1),
@@ -47,6 +47,7 @@ VERSION): **this one**, [p2-bugs.md](p2-bugs.md), [wm-owned-windows.md](wm-owned
 | 7 | E-mail this file | done 2026-12-06 | bench | `xp-explorer: E-mail this file says "Not implemented yet"` | VERSION 34. The task does CoCreateInstance(Mail Recipient, IDropTarget) then Drop; notimpl.c serves it (registered as wzcdlg.dll in syswow64) |
 | 8 | Print pictures: XP's photo printing wizard | done 2026-12-06 (message) | bench | `xp-explorer: Print pictures says "Not implemented yet"` | VERSION 35. The real wizard opens and lists the CUPS printer, but its layout page stays empty: it needs mshtml (`couldn't load in-process dll ...mshtml.dll`), off in the session |
 | 9 | Showcase, BUGS.md, EeePC check | showcase and BUGS.md done 2026-12-06; EeePC check waits for the user | bench | - | |
+| 10 | The connection editor opens at every login (BUGS.md, reported 2026-12-08) | open | EeePC (reported) | - | Probably task 5: ncpa.cpl starts the editor whenever the Network Connections CLSID is created; find who creates it at login (bench: `WINEDEBUG=+ole`), then start the editor only on an explicit open. Check on the bench that a fresh login opens no editor and View network connections still does |
 
 ### Task 1: Properties of My Computer
 
@@ -256,6 +257,9 @@ shell's task list changed: not possible without changing XP's files). Recommende
 - Task 8 (bench, 2026-12-06): `photowiz.dll` from the CD (group `shell`), copied to syswow64 and `regsvr32`ed, opens the Photo
   Printing Wizard from "Print pictures" and its printer page lists the CUPS PDF printer; the layout page ("Available layouts",
   "Print preview") stays empty. The same mshtml cause as Q2: fixing it would fix both. Not kept: the CD change is reverted.
+- Task 10 (EeePC, 2026-12-08, read-only look): the user's journal shows `nm-connection-editor` pid 1643 starting at 11:25:49,
+  a few seconds after login. `nm-applet` was not running. The only things in the repo that start the editor are xptray's
+  `CMD_NETWORK_SETTINGS` (only on clicks) and notimpl.c's `ncpa` entry, so task 5's CLSID server is the likely cause
 - `extract.py --only cpl` needs 7z, which the dev host lacks: run it in a `w4w-bench:trixie` container as root (the mount of
   `.local/assets` refuses uid 1000 writes), into a scratch directory, and copy the new file over.
 
