@@ -33,7 +33,7 @@ Order of the plans made on 2026-12-06 (one at a time: they raise `prefix/extras.
 
 | # | Task | Kind | Time box | Status | Commit | Notes |
 |---|---|---|---|---|---|---|
-| 1 | A defunct python3 stays in the session | fix | 1 h | open | - | |
+| 1 | A defunct python3 stays in the session | fix | 1 h | **done** (2026-12-08, bench) | (this) | the zombie on the bench was `start.exe` (playsound's Wine); EeePC after a relogin |
 | 2 | `control desk.cpl` opens Wine's Display Settings | fix | 2 h | open | - | |
 | 3 | Tidy up: 0166's header, LOG.md, BUGS.md | docs | 30 min | open | - | |
 | 4 | The Create Shortcut wizard is titled "Wizard" | look, fix if small | 2 h | open | - | |
@@ -63,6 +63,11 @@ with `self.spawn(...)` (`session/supervisor.py`: `smb_share.py --start`, `keyboa
 3. Check again: no `Z` after a minute, and log off/on on the bench still works (`bench.sh stop`, `start`).
 
 Commit: `supervisor: one-shot helpers that ended are reaped`. Takes effect on the EeePC after a relogin.
+
+As built (2026-12-08, bench): before the fix a `[start.exe] <defunct>` child of the supervisor (the startup sound's Wine)
+was there 5 s after the start. `Supervisor.reap()` runs in the main loop before each `wait()`, which now also wakes for every
+spawned process, so one that ends is reaped at once; its log file is closed with it. After the fix: no `Z` after 90 s
+(startmenu.exe at 30 s included), and an XP Log Off from the Start menu ended the session (`status.json`: stopped).
 
 ### Task 2: `control desk.cpl`
 

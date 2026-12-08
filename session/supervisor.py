@@ -427,7 +427,18 @@ class Session:
                                    start_new_session=True)
         self.logs.append(log)
         self.processes.append(process)
+        process.log = log
         return process
+
+    def reap(self):
+        """Forget the spawned processes that ended. poll() collects each one's
+        exit status, so that the one-shot helpers (sounds, keyboard.py,
+        smb_share.py, startmenu.exe) do not stay zombies until the session ends.
+        Those still running stay for halt()."""
+        for process in [p for p in self.processes if p.poll() is not None]:
+            self.processes.remove(process)
+            self.logs.remove(process.log)
+            process.log.close()
 
     def xp_assets(self):
         """The XP files the prefix was made from (xp-shell.json), or this checkout's."""
@@ -786,7 +797,9 @@ class Session:
                 # While the shell starts, its taskbar may get its class or
                 # size without an event this client sees; check every second.
                 next_due = self.run_due()
-                self.wait((self.wm, im, proxy, shell), next_due if ready and missing is None else 1)
+                self.reap()
+                # Every spawned process: one that ends wakes the loop, which reaps it.
+                self.wait((self.wm, im, proxy, shell, *self.processes), next_due if ready and missing is None else 1)
             if self.stopping:
                 break
             self.due = []  # the next shell's start plans them again
