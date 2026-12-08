@@ -132,13 +132,16 @@ FILES = {
 # console's raster Terminal fonts, which Wine does not have.
 WESTERN_FONTS = dict.fromkeys(('framd.ttf', 'framdit.ttf', 'arialbd.ttf', 'arialbi.ttf', 'ariali.ttf',
                                'micross.ttf', 'vgaoem.fon'), 'fonts')
-LANGUAGE_FILES = {'en': WESTERN_FONTS, 'de': {**WESTERN_FONTS, 'vga850.fon': 'fonts'}}
+# Japanese XP's MS Mincho (MS 明朝), which Japanese programs and documents ask
+# for; without it Wine gave them a font without Japanese.
+JAPANESE_FONTS = {'msmincho.ttc': 'fonts'}
+LANGUAGE_FILES = {'en': WESTERN_FONTS, 'de': {**WESTERN_FONTS, 'vga850.fon': 'fonts'}, 'ja': JAPANESE_FONTS}
 
 # Files that XP's setup installs under another name (LAYOUT.INF).
 RENAMED = {'classic.the': 'Windows Classic.theme'}
 # Groups a later version added; setup.sh adds them to an earlier extraction (--only).
 ADDED_GROUPS = ('cpl', 'tray', 'ie', 'wmp', 'inf', 'shell', 'media', 'duser', 'intl', 'themes',
-                'screensavers', 'com', 'network', 'credui', 'print', 'data', 'accessories', 'midi', 'settings')
+                'screensavers', 'com', 'network', 'credui', 'print', 'data', 'accessories', 'midi', 'settings', 'fonts')
 
 
 def setup_sources(paths):
@@ -201,8 +204,17 @@ def missing_groups(output):
               'accessories': ('accessories/accessor.inf', 'accessories/mspaint.exe', 'accessories/appwiz.cpl',
                               'accessories/synceng.dll'),
               'midi': 'midi/gm.dls', 'settings': ('settings/timedate.cpl', 'settings/main.cpl', 'settings/devmgr.dll',
-                           'settings/mmsys.cpl', 'settings/mmdriver.inf', 'settings/netid.dll')}
+                           'settings/mmsys.cpl', 'settings/mmdriver.inf', 'settings/netid.dll'),
+              'fonts': tuple(f'fonts/{name}' for name in language_files(output))}
     return [group for group in ADDED_GROUPS if not has(checks[group])]
+
+
+def language_files(output):
+    """The files of the extraction's language (LANGUAGE_FILES), or none when it is not known."""
+    try:
+        return LANGUAGE_FILES.get(media_language(output), {})
+    except (OSError, ValueError, SystemExit):
+        return {}
 
 
 def run(*args):
@@ -274,6 +286,8 @@ def extract(source, output, only=None):
                 group_files['duser.dll'] = 'system32'
             if 'media' in groups:
                 group_files.update(dict.fromkeys(sounds, 'media'))
+            if 'fonts' in groups:
+                group_files.update(language_files(output))
             copy(group_files)
             if 'accessories' in groups:
                 copy_accessories()

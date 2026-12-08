@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 228 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 229 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -16,7 +16,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, the `EndTask` of 0200 and the `SPI_SETMOUSESPEED` of 0221), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, the `EndTask` of 0200 and the `SPI_SETMOUSESPEED` of 0221), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -382,6 +382,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | 0226 | w32time: adds the Windows Time service (W32Time) and w32time.dll, standing for the Linux NTP client. In a session it copies the Linux settings (whether it synchronizes, the server, the last synchronization) to the registry at each start, and passes Date and Time's Internet Time on/off to Linux (`session/settings.c ntp`, polkit). Update Now restarts systemd-timesyncd. The status and config functions (MS-W32T's `W32TimeQueryStatus` and others) return what Windows 7 returns, as measured. Another server is not passed to Linux (it goes back to Linux's). The service runs in the svchost.exe of EventLog and LanmanWorkstation's group (upstream put it in AudioSrv's, which we lack). services.exe passes the session's `WIN4WINE_SETTINGS` to the services it starts, as Wine builds a service's environment from the registry only (from upstream win4wine, their 0237, with the change of their `f899778`) | no (reaching Linux: the session only) | no |
 | 0227 | ntdll: a time set by hand while Linux synchronizes with NTP: the settings helper (`settings time`) turns synchronization off first and then sets it (exit status 2), and NtSetSystemTime sets W32Time's `Parameters\Type` to NoSync, so that Internet Time shows synchronization off when next opened. systemd-timedated refused before, and Date and Time said it could not save the change (from upstream win4wine, their 0245) | `WIN4WINE_SETTINGS` | no |
 | 0228 | comctl32: in Common Controls 6 a property sheet's frame is created with its own manifest's context active; its pages are still created in the caller's (with `PSP_USEFUSIONCONTEXT`'s on top, 0216). XP's Display Properties run as `desk.cpl` by syswow64's rundll32 got the version 5 tab control that XP's comctl32 registered, and themeui crashed sending it version 6's messages. The prefix also opens Control Panel items (`cplfile`) with `C:\windows\rundll32.exe`, beside XP's Common Controls 6 (0149), as XP's Control Panel does (from upstream win4wine, their 0292) | no | maybe |
+| 0229 | gdi32 (Uniscribe): characters drawn from a fallback font stand on the string's baseline, also with `TA_TOP` and `TA_BOTTOM`. Before, the fallback run was drawn at the string's y, and in an edit control (`TA_TOP`) Japanese text (MS Gothic) beside Japanese XP's Notepad default font, FixedSys, stood too high (from upstream win4wine, their 0293) | no | maybe |
 
 ## Order
 
@@ -466,7 +467,8 @@ The sorting so far:
     messages, seen through a stand-in), 0194 (undocumented winspool exports, traced from XP's printui), 0211 (BusTypeFileBackedVirtual is
     documented; what is a disc image is our loop-device test), 0213 (a wizard with PSH_PROPTITLE keeps its page's title, and
     an untitled page the wizard's: inferred from XP's Create Shortcut and Add Network Place wizards; `tests/wizard-title.c` not
-    yet run on Windows), 0218 (the watermark's area repainted on a page change: a screenshot, no probe), 0221 (SPI_SETMOUSESPEED's pvParam would go on its own; the rest hands the values to our settings helper), 0222 (the registry-backed power schemes follow XP's documented layout and would go on their own; the capabilities and SetSuspendState go through our helper), 0225 (the name checks measured on XP, the workgroup functions and the shared svchost would go split up; the rename goes through our helper), 0228 (the frame in Common Controls 6's own context is inferred from XP's themeui, without a probe on Windows).
+    yet run on Windows), 0218 (the watermark's area repainted on a page change: a screenshot, no probe), 0221 (SPI_SETMOUSESPEED's pvParam would go on its own; the rest hands the values to our settings helper), 0222 (the registry-backed power schemes follow XP's documented layout and would go on their own; the capabilities and SetSuspendState go through our helper), 0225 (the name checks measured on XP, the workgroup functions and the shared svchost would go split up; the rename goes through our helper), 0228 (the frame in Common Controls 6's own context is inferred from XP's themeui, without a probe on Windows), 0229 (the
+    fallback font's baseline is inferred from Japanese XP's Notepad, not probed on Windows; needs a test).
   - A general part would go on its own: 0017 (expanding the sound scheme's REG_EXPAND_SZ paths; expanding a SND_FILENAME
     path is not documented), 0114 (the API; the frame drawing is ours), 0116 (the padded border in SM_CXFRAME, measured on
     Windows 7; the rest serves our frame), 0118 (DTT_CALLBACK; DTT_COMPOSITED's opaque pixels are a guess, and a NULL check is
