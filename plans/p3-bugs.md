@@ -40,7 +40,7 @@ Order of the plans made on 2026-12-06 (one at a time: they raise `prefix/extras.
 | 5 | WordPad shows no font name | look, fix if small | 2 h | **done** (2026-12-08, bench) | (this) | new Wine 0214 (riched20, `Upstream: good`); EeePC needs a new Wine |
 | 6 | My Computer keeps "Removable Disk" | fix | 2 h | **not reproduced** (2026-12-08, bench) | - | findings below; to the EeePC list (item 5) |
 | 7 | The desktop turns white without a wallpaper | look, fix if small | 2 h | **not reproduced** (2026-12-08, bench) | - | blue, as expected; the EeePC check (item 2) stays |
-| 8 | A balloon that replaces one has no shadow | look, fix if small | 2 h | open | - | Wine 0033 |
+| 8 | A balloon that replaces one has no shadow | look, fix if small | 2 h | **left, design recorded** (2026-12-08) | - | Wine 0033; the simple fix leaves a stale strip |
 | 9 | A new Briefcase shows a plain folder icon | bench look, then EeePC | 1 h | open | - | |
 | 10 | Sound Recorder opens a second window | EeePC | 30 min | open | - | |
 | 11 | Xorg crashes while closing down | research | 1 h | open | - | EeePC only |
@@ -225,6 +225,23 @@ of the screen under it, which must be repainted first.
    timer, or after the next `Expose`/damage of the area). Try it; check the first balloon's shadow is unchanged, the second
    one has one, and a moved menu or tooltip has no leftover strip.
 3. If it needs more than ~80 changed lines in 0033, stop: record the design and leave it.
+
+Findings (2026-12-08, bench, 1 h): reproduced with one USB stick (`bench.sh usb NAME plug`): the first balloon ("USB Mass
+Storage Device", window at (759,516)-(948,585)) has its shadow; the second ("...installed and ready to use") moves the same
+window to (685,516)-(948,585), `window_set_config` destroys the shadow, and none follows. Tried: on a move of a window that
+had a shadow, set `shadow_pending`, so that `X11DRV_WindowPosChanged` makes it again at once (7 lines). A debug trace showed
+it does (move, pending, create at the new rect), but the pictures show a dark leftover of the old tail's shadow in the
+taskbar under the second balloon: the new shadow copied the screen before the area was repainted, the risk the plan named.
+Reverted (0033 unchanged; the bench's Wine rebuilt clean).
+
+The design that would work: make the new shadow later, once what lies under it has been repainted. In winex11 that needs
+either a per-window deadline checked in the thread's event loop (`X11DRV_MsgWaitForMultipleObjectsEx`/`process_events`,
+with a list of windows whose shadow is due ~100-200 ms after the move) or waiting for the `Expose` events of the windows
+under the strips, which belong to other processes (the taskbar, the desktop) and are not seen by the balloon's thread. Either
+is well over the ~80 lines the plan allows, for a P3 that shows for a few seconds. Left open in BUGS.md.
+
+Seen on the way: the taskbar (`Shell_TrayWnd`) keeps `shadow_pending` for good (`may_drop_shadow` 1, `wants_drop_shadow`
+0), so `create_drop_shadow` runs, and returns at once, on each of its `WindowPosChanged`. Harmless, not changed.
 
 ### Task 9: a new Briefcase shows a plain folder icon (bench, then EeePC)
 
