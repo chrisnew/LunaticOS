@@ -9,6 +9,16 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Add a network place
+
+My Network Places » Network Tasks » **Add a network place** runs XP's own Add Network Place Wizard: it takes a share such as
+`\\laptop\Public`, suggests the name "Public on laptop", creates the place in My Network Places and opens it at Finish
+([plans/mshtml.md](../plans/mshtml.md)).
+
+<img src="images/showcase/add-network-place-completing.png" alt="Add Network Place Wizard, Completing page: You have successfully created this network place: Public on laptop, with Open this network place when I click Finish ticked" width="586" />
+
+*Bench, 2026-12-08 (repo a3c1398).*
+
 ## Print pictures
 
 Picture Tasks » **Print pictures** opens XP's own Photo Printing Wizard: it lists the CUPS printers, shows XP's layouts with a

@@ -1,7 +1,7 @@
 # mshtml for XP's shell tools
 
-Status: **built and checked on the bench (2026-12-08): Print pictures works; Add a network place opens but does not finish
-(task 3 open, to be done in a fresh session).** Task 6: setup ran on the EeePC (3f370bb, extras 44, photowiz extracted);
+Status: **built and checked on the bench (2026-12-08): Print pictures works; Add a network place works on the bench since
+Wine 0216/0217 (task 3 done; its open details below; EeePC needs the new Wine, task 7).** Task 6: setup ran on the EeePC (3f370bb, extras 44, photowiz extracted);
 waiting for the user to log on, then Print pictures, the shell's RSS and an EeePC picture.
 
 XP's own wizards that need IE6's HTML engine (`mshtml.dll`) do nothing or stay empty, because the prefix turns mshtml off for
@@ -47,7 +47,7 @@ Results in a fresh container (`w4w-mshtml`, made with `bench.sh up` from this ch
 | Tool | Process | Result |
 |---|---|---|
 | Photo Printing Wizard | `xp-explorer.exe` (the shell itself) | From Picture Tasks » Print pictures: lists the CUPS printer, **shows the layout list and print preview**, prints (CUPS job completed; the PDF holds the picture, full page and rotated), "You have successfully printed your pictures". Picture: [print-pictures-layout.png](../docs/images/showcase/print-pictures-layout.png) |
-| Add Network Place Wizard | `rundll32.exe` | From Network Tasks » Add a network place: opens, shows its HTML provider page ("Choose another network location" only: the online list at shell.windows.com is gone), takes `\\laptop\Public` and asks for a name. **Then it ends without the Completing page and creates nothing** in NetHood (`AppData\Roaming\Microsoft\Windows\Network Shortcuts`). See task 3 |
+| Add Network Place Wizard | `rundll32.exe` | From Network Tasks » Add a network place: opens, shows its HTML provider page ("Choose another network location" only: the online list at shell.windows.com is gone), takes `\\laptop\Public` and asks for a name. It ended there without the Completing page; **since Wine 0216/0217 it prefills "Public on laptop", shows its Completing page, creates the place** in NetHood (`AppData\Roaming\Microsoft\Windows\Network Shortcuts\Public on laptop\`) and opens it. See task 3 |
 | Web address typed into a folder window | `xp-explorer.exe` | Unchanged: still a download prompt (would need IE's urlmon; BUGS.md, wontfix) |
 
 Add a network place, what the traces show (`+file,+shell,+ole`, `+relay` on exit calls): after the name page the wizard
@@ -84,7 +84,8 @@ Later candidates: Help files (`hh.exe` with Wine's hhctrl hosting IE's mshtml), 
 |---|---|---|---|
 | 1 | Overrides in `AppDefaults` for `rundll32.exe` and `xp-explorer.exe` (`prefix/extras.py` `wizards()`, VERSION 44) | done 2026-12-08 | bench |
 | 2 | netplwiz's `CLSID_PublishingWizard` from its REGINST | done 2026-12-08 | bench |
-| 3 | Add a network place: find why the wizard ends after the name page without creating the place (start from the volume query on `C:\`: what netplwiz asks of it, e.g. `GetVolumeInformation` flags; then a `+relay` on kernel32/shell32 builtins around it). Then the small layout faults | in progress 2026-12-08: cause found, two Wine changes work on the bench (uncommitted, see "Task 3") | bench |
+| 3 | Add a network place: find why the wizard ends after the name page without creating the place. Then the small layout faults | done 2026-12-08 on the bench: Wine 0216, 0217, 0213 (changed), 0218; the welcome text and the zone grouping stay open (see "Task 3"). EeePC: needs a new Wine there (task 7) | bench |
+| 7 | EeePC: Wine with 0213/0216–0218 (`container-build.sh --deploy`, user logged off), then Add a network place to a real share, and an EeePC picture for the showcase | open: ask the user first | EeePC |
 | 4 | Print pictures: XP's photowiz installed and registered | done 2026-12-08 | bench |
 | 5 | Showcase (Print pictures), BUGS.md (local), dead-ends.md pointers. IDEAS.md's "Print pictures with a small preview tool" is no longer needed: left to the user (their notes are uncommitted) | done 2026-12-08 | |
 | 6 | EeePC: deploy (setup.sh, which runs extract `--missing` and extras 44), Print pictures to a real printer or PDF, shell RSS before and after, the wizard's start time; then replace the bench picture | in progress 2026-12-08: `scripts/setup.sh --media` exited 0 (log `~/setup-mshtml.log`, LOG.md entry), marker 44, photowiz.dll extracted and in syswow64; waiting for a logon | EeePC |
@@ -115,6 +116,21 @@ wizard's.
 Bench note: after `wine/container-build.sh`, `bench.sh prefix` is needed before trying the wizard. Otherwise wineboot's
 update registers Wine's `mshtml` classes again (`res://netplwiz.dll` then fails, and the wizard does not open).
 
-Still to do: turn both into patches (docs/patches.md, verdicts), the small faults (welcome text cut after "an FTP", the
-welcome picture's edge on later pages, empty window titles after the first page, the opened place's "Other Places" lists
-"Network Shortcuts" where XP shows My Network Places), the showcase picture, the commit.
+Committed: **Wine 0216** (comctl32, `PSP_USEFUSIONCONTEXT`; `tests/propsheet-actctx.c`) and **Wine 0217** (msxml3,
+`VT_DISPATCH`; `tests/msxml-load-dispatch.c`), both judged `good`. Each probe fails without its change and passes with it
+(32-bit and 64-bit, bench).
+
+The smaller faults:
+
+| Fault | Result |
+|---|---|
+| Name field not prefilled, address missing on the name page | Fixed by 0217 |
+| Empty window title (and taskbar button) after the first page | Fixed: **Wine 0213** changed: a wizard page without a title keeps the wizard's. netplwiz titles only its first page (`PSP_USETITLE`); the others have no title and empty template captions. `tests/wizard-title.c` got that case. What a wizard titled only by the header's `pszCaption` shows was "Wizard" before and after; left alone, as XP's answer is not known |
+| Welcome picture's edge on later pages | Fixed: **Wine 0218**: the sheet paints the watermark itself and Wine repainted only the header band on a page change; now everything above the bottom line. Verdict maybe (no probe) |
+| Name field at the page's left edge | Not a fault: netplwiz's template 2002 puts its controls at x 0 |
+| Welcome text cut | **Open.** Static 4514 is 242x50 DLU (81 px; measured: 6 lines of 13 px show, from y 107 to 185 on screen). The text (string 2021) wraps into 7 lines here: line 1 ends at "storage", "space." does not fit (text reaches x 535 of the static's 550). netplwiz does not resize the static (`+relay`: it only calls `SetDlgItemTextW`). Either XP's Tahoma advances are slightly narrower, so that the first paragraph takes 3 lines, or XP cuts it too. Needs a picture or measurement from a real XP |
+| Opened place: "Other Places" lists "Network Shortcuts" | **Open**, not looked at: the place opens through the NetHood folder shortcut, whose parent is the NetHood folder |
+| My Network Places groups "Public on laptop" under **The Internet** (new) | **Open.** XP shows a share under "Local Network". Likely cause: Wine's urlmon (builtin in the shell) maps `file://laptop/public` to the `file` protocol's default, the Internet zone (`map_security_uri_to_zone`: only drive letters are looked at), where Windows puts UNC paths in the Local intranet zone (ZoneMap `UNCAsIntranet`). Not proven that XP's grouping asks the zone: trace `+urlmon` in the shell first |
+
+Bench pictures: [add-network-place-completing.png](../docs/images/showcase/add-network-place-completing.png) (showcase
+"Add a network place").
