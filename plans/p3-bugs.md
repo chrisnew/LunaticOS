@@ -1,7 +1,8 @@
 # Plan: the P3 bugs of 2026-12-06
 
-Status (2026-12-08): tasks 1–5 and 9 built and checked on the bench (EeePC needs a deploy and a new Wine), 6 and 7 not
-reproduced, 8 left with its design recorded; 12 to 14 closed by the user's decisions. Next: task 10, 11, then 15.
+Status (2026-12-08): everything that can be done without the EeePC is done. Tasks 1–5 and 9 built and checked on the bench,
+6 and 7 not reproduced, 8 left with its design recorded, 11 researched (wontfix proposed), 12 to 14 closed by the user's
+decisions; BUGS.md updated. **Waiting for the user**: may the EeePC get the deploy below, and is task 11 wontfix?
 
 P3 means rare, minor, bench-only or a large job. So this plan is a triage: small fixes are built, unclear ones get a time-boxed
 look and a record, and large ones go to the user. Each task's **time box** is a limit: when it runs out, write what was found
@@ -42,13 +43,13 @@ Order of the plans made on 2026-12-06 (one at a time: they raise `prefix/extras.
 | 6 | My Computer keeps "Removable Disk" | fix | 2 h | **not reproduced** (2026-12-08, bench) | - | findings below; to the EeePC list (item 5) |
 | 7 | The desktop turns white without a wallpaper | look, fix if small | 2 h | **not reproduced** (2026-12-08, bench) | - | blue, as expected; the EeePC check (item 2) stays |
 | 8 | A balloon that replaces one has no shadow | look, fix if small | 2 h | **left, design recorded** (2026-12-08) | - | Wine 0033; the simple fix leaves a stale strip |
-| 9 | A new Briefcase shows a plain folder icon | bench look, then EeePC | 1 h | **done** (2026-12-08, bench) | (this) | new Wine 0215 (`Upstream: no`) and synceng.dll through setup; EeePC needs a new Wine and setup |
-| 10 | Sound Recorder opens a second window | EeePC | 30 min | open | - | |
-| 11 | Xorg crashes while closing down | research | 1 h | open | - | EeePC only |
+| 9 | A new Briefcase shows a plain folder icon | bench look, then EeePC | 1 h | **done** (2026-12-08, bench) | 680ab4a | new Wine 0215 (`Upstream: no`) and synceng.dll through setup; EeePC needs a new Wine and setup |
+| 10 | Sound Recorder opens a second window | EeePC | 30 min | **on the EeePC list** (item 4) | - | needs the EeePC's sound device; nothing to do on the bench |
+| 11 | Xorg crashes while closing down | research | 1 h | **researched** (2026-12-08) | - | libpciaccess NULL dereference, known upstream; wontfix proposed (Findings) |
 | 12 | Internet Explorer cannot open HTTPS sites | D1: wontfix | - | **done** (2026-12-06) | - | BUGS.md: wontfix |
 | 13 | A web address typed into a folder window | D1: wontfix | - | **done** (2026-12-06) | - | BUGS.md: wontfix |
 | 14 | A new account gets no XP desktop | D2: leave it | - | **done** (2026-12-06) | - | BUGS.md: wontfix |
-| 15 | BUGS.md and the EeePC | | | open | - | |
+| 15 | BUGS.md and the EeePC | | | BUGS.md **done** (2026-12-08); **waiting for the user**: deploy and EeePC checks | - | the question is under "To check on the EeePC" |
 
 ### Task 1: a defunct python3
 
@@ -337,7 +338,29 @@ Answer (user, 2026-12-06): **A, leave it** (wontfix).
 
 ## Findings
 
-_(none yet)_
+### Task 11: the Xorg crash at log off (2026-12-08, research only, EeePC untouched)
+
+A known bug, not ours: libpciaccess dereferences its global `pci_sys` while it is NULL in `pci_device_vgaarb_set_target`
+(`dev = pci_sys->vga_default_dev`; the faulting address 0x30 is that field's offset). It is reached through the X server's VGA
+arbiter lock (`xf86VGAarbiterLock`), from DPMS calls; at the end of a server the DPMS extension is closed in
+`CloseDownExtensions` after the PCI system was cleaned up, hence our backtrace. Old Intel GPUs with the `intel` driver hit it
+most (i945, our GMA 3150).
+
+- Reports: Debian #1111301 (libpciaccess0, NULL dereference; 0.18.1 from experimental did not fix it), Debian #1114853
+  (xserver-xorg-core 21.1.16, `xset -dpms` crashes Xorg the same way), upstream libpciaccess issue 25 with merge request !43
+  (return early when `pci_sys` is NULL); OpenBSD fixed its copy the same way in October 2025. No Debian 13 package has it yet.
+- Options:
+  1. **Leave it (proposed: wontfix).** It only happens while the server ends; LightDM starts the next one and the greeter as
+     usual, and nothing is lost. A Debian point release may bring the fix.
+  2. Rebuild `libpciaccess0` with the NULL check (as the intel driver is rebuilt in `tools/eeepc/xorg-intel/`) and hold it:
+     another self-built package on the EeePC, for a crash nobody sees.
+  3. DPMS off (`Option "DPMS" "false"`): avoids the path, but the screen would no longer power down when idle, which costs
+     battery on the netbook. Not worth it.
+  4. `modesetting` instead of `intel`: probably avoids the arbiter calls, but loses the DRI3/SNA set-up measured for speed
+     (LOG.md, 2026-11-26). Not worth it.
+- Sources: https://bugs.debian.org/1111301, https://bugs.debian.org/1114853,
+  https://gitlab.freedesktop.org/xorg/lib/libpciaccess/-/issues/25,
+  https://www.mail-archive.com/source-changes@openbsd.org/msg156970.html
 
 ## To check on the EeePC
 
@@ -348,3 +371,17 @@ _(none yet)_
 4. Sound Recorder: one window or two? (task 10)
 5. Plug a USB stick with My Computer open: does it show "Removable Disk (E:)" first, and does it keep that name? Does F5
    bring the label? (task 6)
+
+### The deploy these checks need (asked 2026-12-08, not yet answered)
+
+With the user logged off on the EeePC: `git fetch fork && git checkout -B master fork/master`, then
+`wine/container-build.sh --deploy 192.168.1.9` (Wine 0210, 0213, 0214, 0215; the dev build), then `scripts/setup.sh` (it adds
+`synceng.dll` to the extraction from the XP ISO and applies extras VERSION 42), a LOG.md entry, and log on (task 1's supervisor
+change needs the new login). Then items 1 to 5, and items 6 to 8:
+
+6. Start » Run » `control desk.cpl` and `control printers` open XP's Display Properties and Printers and Faxes (task 2).
+7. New » Shortcut: the wizard is titled "Create Shortcut" (task 4).
+8. WordPad: the font name and script boxes show Arial and Western (task 5).
+
+Questions for the user: (a) may this deploy run on the EeePC now (it needs a log off and ends every open program)? (b) task 11:
+close as wontfix (option 1 in Findings), or rebuild libpciaccess with the fix (option 2)?
