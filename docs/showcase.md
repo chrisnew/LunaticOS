@@ -12,14 +12,15 @@ Microsoft.
 ## Add a network place
 
 My Network Places » Network Tasks » **Add a network place** runs XP's own Add Network Place Wizard: it takes a share such as
-`\\laptop\Public`, suggests the name "Public on laptop", creates the place in My Network Places (under Local Network) and opens it at Finish
+`\\futro\mntguest`, suggests the name "mntguest on futro", creates the place in My Network Places, where it is listed under
+Local Network, and opens it at Finish, after XP's password dialog when the share needs one
 ([plans/mshtml.md](../plans/mshtml.md)).
 
-<img src="images/showcase/add-network-place-completing.png" alt="Add Network Place Wizard, Completing page: You have successfully created this network place: Public on laptop, with Open this network place when I click Finish ticked" width="586" />
+<img src="images/showcase/add-network-place-completing.png" alt="Add Network Place Wizard, Completing page: You have successfully created this network place: mntguest on futro, with Open this network place when I click Finish ticked" width="586" />
 
-<img src="images/showcase/add-network-place-local-network.png" alt="My Network Places: Public on laptop under Local Network, the computer laptop under Unspecified" width="800" />
+<img src="images/showcase/add-network-place-local-network.png" alt="My Network Places: mntguest on futro under Local Network; the computers futro and mainframe64, My Web Sites on MSN and two web pages under Unspecified" width="1024" />
 
-*Bench, 2026-12-08 (repo a3c1398).*
+*EeePC, 2026-12-08 (repo 0c11d7f).*
 
 ## Print pictures
 
