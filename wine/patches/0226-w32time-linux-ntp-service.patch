@@ -38,7 +38,14 @@ registry goes back to Linux's. W32TimeSyncNow runs settings.py ntp-sync
 (systemd-timesyncd restarted). The status functions report Linux's: the
 last synchronization, the next (from timesyncd's poll interval) and the
 server. Outside a session the status comes from systemd-timesyncd's
-files. Tests (they pass on Windows 7).
+files. services.exe gives a service started in a session the session's
+WIN4WINE_SETTINGS: Wine builds a service's environment from the registry
+only (CreateEnvironmentBlock without inheritance), so W32Time ran outside
+the session's settings and Internet Time never reached Linux (found on
+the EeePC 2026-12-09; the trace said "in session 0"). No other WIN4WINE_
+variable is passed: the opt-in stays off in a service's Windows side.
+Evidence: tests (they pass on Windows 7); on the bench W32Time's trace
+says "in session 1" and it runs settings.py ntp-status at its start.
 Scope: every prefix (a prefix gets the service with its next update);
 the Linux settings only in a win4wine session.
 Upstream: no: a new DLL and service that stand for the Linux NTP client through our settings helper; the MS-W32T status functions measured on Windows 7 could be a start for Wine's own w32time
@@ -46,15 +53,16 @@ Upstream: no: a new DLL and service that stand for the Linux NTP client through 
  configure                      |   3 +
  configure.ac                   |   2 +
  dlls/w32time/Makefile.in       |   5 +
- dlls/w32time/main.c            | 685 +++++++++++++++++++++++++++++++++
+ dlls/w32time/main.c            | 685 +++++++++++++++++++++++++++++++++++++++++
  dlls/w32time/tests/Makefile.in |   5 +
- dlls/w32time/tests/w32time.c   | 223 +++++++++++
+ dlls/w32time/tests/w32time.c   | 223 ++++++++++++++
  dlls/w32time/w32time.spec      |  29 ++
  loader/wine.inf.in             |  28 ++
- 8 files changed, 980 insertions(+)
+ programs/services/services.c   |  17 +
+ 9 files changed, 997 insertions(+)
 
 diff --git a/configure b/configure
-index df9ece5..e73a8e6 100755
+index df9ece5..e73a8e6 100644
 --- a/configure
 +++ b/configure
 @@ -1496,6 +1496,7 @@ enable_virtdisk
@@ -1138,3 +1146,31 @@ index 7699b90..3f15cc0 100644
  [FontCacheService]
  AddReg=FontCacheServiceKeys
  Description="Windows Font Cache Service"
+diff --git a/programs/services/services.c b/programs/services/services.c
+index 04bb2ba..39dd35a 100644
+--- a/programs/services/services.c
++++ b/programs/services/services.c
+@@ -1090,6 +1090,23 @@ found:
+             RtlInitUnicodeString( &value, val );
+             RtlSetEnvironmentVariable( (WCHAR **)&environment, &name, &value );
+         }
++        /* win4wine: a service started in a session finds the session's
++         * settings helper (W32Time, patch 0226), which a block made from
++         * the registry leaves out */
++        if (environment && GetEnvironmentVariableW( L"WIN4WINE_SETTINGS", NULL, 0 ))
++        {
++            UNICODE_STRING name = RTL_CONSTANT_STRING(L"WIN4WINE_SETTINGS");
++            UNICODE_STRING value;
++            DWORD size = GetEnvironmentVariableW( L"WIN4WINE_SETTINGS", NULL, 0 );
++            WCHAR *helper = malloc( size * sizeof(WCHAR) );
++
++            if (helper && GetEnvironmentVariableW( L"WIN4WINE_SETTINGS", helper, size ) == size - 1)
++            {
++                RtlInitUnicodeString( &value, helper );
++                RtlSetEnvironmentVariable( (WCHAR **)&environment, &name, &value );
++            }
++            free( helper );
++        }
+         CloseHandle(token);
+     }
+ 
