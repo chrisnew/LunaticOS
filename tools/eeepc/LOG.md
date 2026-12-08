@@ -103,7 +103,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - **Why:** BUGS.md "NetworkManager's connection editor opens at every login": the Start menu created the Network Connections
   class at login and its stand-in server started the editor.
 - **Result:** setup exited 0, no `error`/`Traceback` in its log; prefix marker 43; the value and the new `ncpa.cpl` are in
-  the prefix. Login check by the user: pending.
+  the prefix. After logging on (user): the editor does not open by itself; View network connections still opens it.
 - **Undo:** `git checkout -B master 41132f4` and `scripts/setup.sh` again won't lower the marker: delete `Start_ShowNetConn`
   from `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced` by hand if needed.
 - **Setup:** `prefix/extras.py` (VERSION 43) and `xp-explorer/helpers/notimpl.c`, commit 17831ab.
