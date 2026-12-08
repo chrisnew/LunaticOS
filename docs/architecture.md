@@ -410,7 +410,10 @@ supervisor (session/screen.py) ─► the agent: "hide" before the lock screen o
   check boxes, Install, Uninstall, Configure, "Show icon in notification area when connected", TCP/IP's Alternate
   Configuration, WINS and Options, the DNS settings for all connections (suffix search, DNS registration), the wireless
   connection's Wireless Networks tab, and IPv6.
-- The Internet Time tab is not connected to Linux's time synchronization (NTP) yet.
+- Internet Time: Wine's own w32time.dll and Windows Time service (0226) stand for the Linux NTP client. At each start it takes
+  the Linux settings (whether timedated synchronizes, timesyncd's server, the last synchronization and the poll interval) and
+  turns Linux's NTP on or off when the page changes it (`settings.py ntp-status`, `ntp on|off`, `ntp-sync`; one polkit
+  request). Update Now restarts systemd-timesyncd. Another server is not passed on to Linux.
 
 ## The Start menu of Linux apps (`session/linux_apps.py`)
 
