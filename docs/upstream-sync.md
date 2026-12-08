@@ -11,6 +11,7 @@ Each sync ends with a merge commit of `upstream/master` (`git merge -s ours`: th
 
 | Date | Upstream's `master` taken up to | What came in | Plan |
 |---|---|---|---|
+| 2026-12-08 | `ce8cfd6` (Merge pull request #34 from mikuta0407/settings-parity) | 46 of upstream's own commits read; ported: XP's settings applets reaching Linux through `session/settings.py` (Date and Time, Mouse and Keyboard, Power Options, Sounds, Display, System Properties, TCP/IP Properties, Internet Time; their Wine 0213–0218, 0237, 0245, 0292 as our 0220–0228), Folder Options' Advanced lists, GTK's cursor theme, small fixes. XP's Network Connections (`6ba4a55`) later | [plans/upstream-sync-2026-12-08.md](../plans/upstream-sync-2026-12-08.md) |
 | 2026-12-06 | `9989e4f` (Merge pull request #24, light-helpers; same tree as `a539582`) | 83 of upstream's own commits read; ported: small session and bridge fixes, changes to Wine 0049, 0094, 0102, 0152, 0153, 0194, new Wine 0208–0212, our words in the XP's language, wm.py retired, the tray, the session's watches, the polkit agent and the lock screen in C | [plans/upstream-sync-2026-12-06.md](../plans/upstream-sync-2026-12-06.md) |
 
 ## Not taken
@@ -30,4 +31,5 @@ message:
 Upstream numbers our patches in its own order, so the same patch has two numbers. `tools/upstream-sync.py numbers` lists every
 patch whose number differs, matched by file name. Their new patches get the next free numbers here, in the order they came,
 and their commit messages, headers and comments are rewritten to our numbers. On 2026-12-06: their 0205 → 0208, 0206 → 0209,
-0208 → 0210, 0209 → 0211, 0212 → 0212; their 0196 is our 0194.
+0208 → 0210, 0209 → 0211, 0212 → 0212; their 0196 is our 0194. On 2026-12-08: their 0213–0218 → 0220–0225, 0237 → 0226,
+0245 → 0227, 0292 → 0228.
