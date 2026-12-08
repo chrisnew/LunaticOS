@@ -25,7 +25,7 @@ chronological record [history/investigations.md](history/investigations.md) (sec
 | uxtheme | Wine | The user's Luna theme file is drawn by Wine's uxtheme. XP's theme service is not installed |
 | user32.dll (as data) | XP (icons only) | Gives apps' default icons and message box icons XP's look. Placed as `C:\xp\res\user32-xp.dll` and only its resources are read (patch 0141; the cursors are extracted from it too) |
 | kernel32, ntdll, user32, gdi32 etc. | Wine | The base that runs on Linux |
-| mshtml | XP's in iexplore.exe (Internet Explorer 6), disabled everywhere else | No Gecko. The registry disables it, not the environment, which would beat IE's per-program setting |
+| mshtml | XP's (Internet Explorer 6) in iexplore.exe, wmplayer.exe, rundll32.exe and XP's explorer; disabled everywhere else | No Gecko. The registry disables it, not the environment, which would beat the per-program setting. In rundll32.exe and XP's explorer, urlmon, wininet and mlang stay Wine's: IE's are not on their search path, and IE's urlmon lacks what Wine's own DLLs call ([plans/mshtml.md](../plans/mshtml.md)) |
 | mscoree | Disabled | .NET is out of scope |
 
 XP's DLLs are used **only in the xp-explorer.exe process** (AppDefaults). If the whole session used XP's DLLs, even Wine's

@@ -32,8 +32,9 @@ def environment(base, config, shell):
     # writes a Linux launcher (NAME.desktop) beside it, into the prefix's
     # Desktop folder, which the shell shows as a desktop item of its own.
     # No Mono and no Gecko. In XP's prefix the registry disables mshtml (for
-    # every program but iexplore.exe, which gets XP's): an override here would
-    # beat it and leave Internet Explorer 6 without its HTML engine.
+    # every program but those that get IE6's: iexplore.exe, wmplayer.exe,
+    # rundll32.exe and XP Explorer): an override here would beat it and leave
+    # them without their HTML engine.
     disabled = 'mscoree' if shell['module'] == 'xp-explorer' else 'mscoree,mshtml'
     env = dict(base, WINEPREFIX=str(prefix), WIN4WINE_EXTERNAL_SHELL='1',
                WINEDLLOVERRIDES=f'explorer=b;{shell["module"]}=n;{disabled}=;uxtheme=b;winemenubuilder.exe=d')

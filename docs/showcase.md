@@ -9,6 +9,16 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Print pictures
+
+Picture Tasks » **Print pictures** opens XP's own Photo Printing Wizard: it lists the CUPS printers, shows XP's layouts with a
+print preview, and prints. Its layout page is HTML, so XP's Explorer now loads Internet Explorer 6's engine when a wizard asks
+for it ([plans/mshtml.md](../plans/mshtml.md)).
+
+<img src="images/showcase/print-pictures-layout.png" alt="Photo Printing Wizard, Layout Selection: Full Page Prints with full page fax and photo print, and a print preview of the rolling green hills picture" width="566" />
+
+*Bench, 2026-12-08.*
+
 ## Accessories, games and the New menu
 
 XP's own accessories and games are installed from the user's CD, with XP's Start menu items: Paint, Calculator, Notepad,
