@@ -167,12 +167,36 @@ def set_time(seconds):
     return 1
 
 
+def same_clock(a, b, years=2):
+    """Whether IANA zones A and B give the same UTC offset from now on (every
+    six hours over YEARS): a Windows zone stands for several of them."""
+    from datetime import datetime, timedelta, timezone
+    from zoneinfo import ZoneInfo
+    try:
+        first, second = ZoneInfo(a), ZoneInfo(b)
+    except (ValueError, OSError):
+        return False
+    moment = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    for _ in range(years * 365 * 4):
+        if moment.astimezone(first).utcoffset() != moment.astimezone(second).utcoffset():
+            return False
+        moment += timedelta(hours=6)
+    return True
+
+
 def set_timezone(key):
     zone = ZONES.get(key) or LEGACY.get(key)
     zone = RENAMED.get(zone, zone)
     if not zone:
         log(f'no Linux time zone for {key!r}')
         return False
+    # The table has one IANA zone per Windows key (CLDR's main one: "FLE
+    # Standard Time" is Kyiv). A system on Sofia, which XP shows as the same
+    # zone, keeps its own when XP applies that zone again.
+    current = get_property(TIMEDATE, 'Timezone')
+    if isinstance(current, str) and current and (current == zone or same_clock(current, zone)):
+        log(f'{key!r}: keeping {current} (the same clock as {zone})')
+        return True
     return timedate('SetTimezone', 'sb', zone, 'true')
 
 
