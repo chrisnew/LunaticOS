@@ -102,8 +102,8 @@ A Win32 process running on Wine. For each Linux window it creates a Win32 window
 - It does not wake periodically. It wakes on change notifications of the IPC directory and on Win32 WinEvents (foreground, minimize,
   window creation and destruction, title changes).
 - In the XP session, a thread of its own follows XP's input languages (`HKCU\Keyboard Layout`) and runs
-  `session/keyboard.py apply` after each change, which sets the XKB layout. It gets the script's path as the proxy's second
-  argument.
+  `.local/bridge/keyboard apply` (`session/keyboard.c`) after each change, which sets the XKB layout. It gets the program's path
+  as the proxy's second argument.
 - Once, just after it starts, it sends the taskbar a `WM_SIZE` of its current size, so that the XP shell lays out its children itself.
 
 ## IPC (files between the WM, the proxy and the tray broker)
@@ -246,7 +246,7 @@ the same (upstream win4wine rewrote it). `tests/tray_host.py` checks it with Sta
 ## The session (`session/supervisor.c`)
 
 - Startup order: XP's logon screen → WM (waited for until it sets `_NET_SUPPORTING_WM_CHECK`, at most 3 s) → tray → fcitx5 →
-  updating the prefix (`prefix/stage.py`), with the keyboard layout (`session/keyboard.py apply`) set beside it; both end before
+  updating the prefix (`prefix/stage.py`), with the keyboard layout (`.local/bridge/keyboard apply`, `session/keyboard.c`) set beside it; both end before
   the shell starts → proxy → the XP shell. No Wine starts before the shell, except by `stage.py` to update the prefix after a
   new Wine, and it stops that one: Wine's desktop process keeps the environment of the program that started it.
 - Once the taskbar is up, the screen saver and lock screen, the permission prompt's agent and the USB sticks start at once. The

@@ -18,7 +18,7 @@ XP's Map Network Drive and Disconnect dialogs and a network provider of ours
 Samba (ntshrui.dll, lunaticshare.dll, smb_share.py); Control Panel's User
 Accounts, which opens XP's accounts dialog (our nusrmgr.cpl); and XP's Regional
 and Language Options, whose input languages the session's keyboard layout follows
-(session/keyboard.py); and XP's database components, ADO and the Jet 4.0 engine,
+(session/keyboard.c); and XP's database components, ADO and the Jet 4.0 engine,
 for programs with an Access database (plans/jet.md); XP's accessories and games
 (Paint, Calculator, WordPad, Solitaire, Pinball ...) from the INFs of XP's
 optional components, and the New menu's items (prefix/xp_components.py,
@@ -980,8 +980,7 @@ def apply(prefix, wine):
         for text in keyboard_layouts(assets):
             regedit(wine, prefix, text)
     # The Linux system's layout becomes XP's input language, once.
-    subprocess.run([sys.executable, str(ROOT / 'session/keyboard.py'), 'seed', str(prefix), '--wine', wine],
-                   check=False)
+    subprocess.run([str(ROOT / '.local/bridge/keyboard'), 'seed', str(prefix), '--wine', wine], check=False)
     # With the wineserver stopped (KnownDlls), XP's files go in place.
     stop(wine, prefix)
     stage(prefix, xpx)
