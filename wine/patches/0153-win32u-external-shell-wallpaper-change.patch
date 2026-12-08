@@ -24,19 +24,59 @@ wallpaper, fills itself with the desktop colour, and paints the wallpaper
 again only after that message (the Windows XP theme over Windows Classic
 stayed plain otherwise; Display Properties sets the wallpaper without
 SPIF_SENDCHANGE).
-Scope: external shell opt-in only. PaintDesktop (0049) loads the bitmap
-again only when the path changes, so a new WallpaperStyle with the same
-picture still shows from the next login.
+A new position (WallpaperStyle, TileWallpaper) comes with the same picture,
+and PaintDesktop (0049) loaded the bitmap and the style again only when the
+path changed: Center to Stretch showed from the next login. win32u now
+counts each wallpaper it is told of in a process (a Wine-private
+NtUserCallNoParam code returns the count), and PaintDesktop loads the
+wallpaper and its style again when the count has changed. It is one call
+per paint, with no registry read.
+Evidence: tests/wallpaper-style.c on the bench (Bliss 800x600 on 1024x600):
+Center, then Stretch with the same picture; the pixel right of the centred
+picture stayed the picture before (FAIL), and is the desktop colour, then
+the picture, with the change (PASS). Display Properties, Desktop, Position
+Center, Apply: the desktop showed blue bars at once, Stretch filled it again.
+Scope: external shell opt-in only.
 Upstream: no: behind the opt-in, for the external XP shell's desktop.
 ---
+ dlls/user32/desktop.c        |  9 ++++++++-
  dlls/win32u/message.c        |  3 +++
- dlls/win32u/sysparams.c      | 25 +++++++++++++++++++++++++
+ dlls/win32u/sysparams.c      | 33 +++++++++++++++++++++++++++++++++
  dlls/win32u/win32u_private.h |  1 +
- include/ntuser.h             |  1 +
- 4 files changed, 30 insertions(+)
+ include/ntuser.h             |  2 ++
+ 5 files changed, 47 insertions(+), 1 deletion(-)
 
+diff --git a/dlls/user32/desktop.c b/dlls/user32/desktop.c
+index 163b7d3..7c8a98c 100644
+--- a/dlls/user32/desktop.c
++++ b/dlls/user32/desktop.c
+@@ -35,6 +35,7 @@ static SIZE bitmapSize;
+ static BOOL fTileWallPaper;
+ static int scaled_wallpaper;
+ static WCHAR loaded_wallpaper[MAX_PATH];
++static LONG loaded_wallpaper_serial;
+ 
+ 
+ /***********************************************************************
+@@ -147,9 +148,15 @@ BOOL paint_desktop_area( HDC hdc, const RECT *area )
+         if (win4wine_external_shell())
+         {
+             WCHAR wallpaper[MAX_PATH];
++            /* A new WallpaperStyle comes with the same picture: win32u's serial
++             * says that the wallpaper was set again (0153). */
++            LONG serial = NtUserCallNoParam( NtUserCallNoParam_GetDeskWallpaperSerial );
+             if (SystemParametersInfoW( SPI_GETDESKWALLPAPER, MAX_PATH, wallpaper, 0 ) &&
+-                wcscmp( wallpaper, loaded_wallpaper ))
++                (wcscmp( wallpaper, loaded_wallpaper ) || serial != loaded_wallpaper_serial))
++            {
+                 init_wallpaper( wallpaper );
++                loaded_wallpaper_serial = serial;
++            }
+         }
+ 
+         /* Paint desktop pattern (only if wall paper does not cover everything) */
 diff --git a/dlls/win32u/message.c b/dlls/win32u/message.c
-index b87c436a..863042a0 100644
+index b87c436..863042a 100644
 --- a/dlls/win32u/message.c
 +++ b/dlls/win32u/message.c
 @@ -2290,6 +2290,9 @@ static LRESULT handle_internal_message( HWND hwnd, UINT msg, WPARAM wparam, LPAR
@@ -50,10 +90,22 @@ index b87c436a..863042a0 100644
          set_window_pixel_format( hwnd, wparam, lparam );
          return 0;
 diff --git a/dlls/win32u/sysparams.c b/dlls/win32u/sysparams.c
-index dc544366..32eff790 100644
+index dc54436..81f5301 100644
 --- a/dlls/win32u/sysparams.c
 +++ b/dlls/win32u/sysparams.c
-@@ -5973,6 +5973,29 @@ static BOOL update_desktop_wallpaper(void)
+@@ -5966,13 +5966,41 @@ void sysparams_init(void)
+     if (win4wine_external_shell()) NtUserSetProcessDpiAwarenessContext( NTUSER_DPI_SYSTEM_AWARE, 0 );
+ }
+ 
++/* win4wine: raised whenever this process learns of a new wallpaper, so that
++ * PaintDesktop also loads a new WallpaperStyle with the same picture. */
++static LONG desk_wallpaper_serial;
++
+ static BOOL update_desktop_wallpaper(void)
+ {
+     /* FIXME: move implementation from user32 */
+     entry_DESKWALLPAPER.hdr.loaded = entry_DESKPATTERN.hdr.loaded = FALSE;
++    InterlockedIncrement( &desk_wallpaper_serial );
      return TRUE;
  }
  
@@ -83,7 +135,7 @@ index dc544366..32eff790 100644
  /***********************************************************************
   *	     NtUserSystemParametersInfoForDpi   (win32u.@)
   */
-@@ -6140,10 +6163,12 @@ BOOL WINAPI NtUserSystemParametersInfo( UINT action, UINT val, void *ptr, UINT w
+@@ -6140,10 +6168,12 @@ BOOL WINAPI NtUserSystemParametersInfo( UINT action, UINT val, void *ptr, UINT w
      case SPI_SETDESKWALLPAPER:
          if (!ptr || set_entry( &entry_DESKWALLPAPER, val, ptr, winini ))
              ret = update_desktop_wallpaper();
@@ -96,8 +148,18 @@ index dc544366..32eff790 100644
          break;
      case SPI_GETKEYBOARDDELAY:
          ret = get_entry( &entry_KEYBOARDDELAY, val, ptr );
+@@ -7542,6 +7572,9 @@ ULONG_PTR WINAPI NtUserCallNoParam( ULONG code )
+         display_mode_changed( FALSE );
+         return TRUE;
+ 
++    case NtUserCallNoParam_GetDeskWallpaperSerial:
++        return ReadNoFence( &desk_wallpaper_serial );
++
+     case NtUserCallNoParam_WorkAreaChanged:
+     {
+         static const WCHAR emptyW[1];
 diff --git a/dlls/win32u/win32u_private.h b/dlls/win32u/win32u_private.h
-index edcb470e..5d406bc6 100644
+index edcb470..5d406bc 100644
 --- a/dlls/win32u/win32u_private.h
 +++ b/dlls/win32u/win32u_private.h
 @@ -156,6 +156,7 @@ extern HBRUSH get_55aa_brush(void);
@@ -109,7 +171,7 @@ index edcb470e..5d406bc6 100644
  extern RECT get_display_rect( const WCHAR *display );
  extern UINT get_win_monitor_dpi( HWND hwnd, UINT *raw_dpi );
 diff --git a/include/ntuser.h b/include/ntuser.h
-index 99cc2d10..8fef5504 100644
+index 99cc2d1..d72b093 100644
 --- a/include/ntuser.h
 +++ b/include/ntuser.h
 @@ -685,6 +685,7 @@ enum wine_internal_message
@@ -120,3 +182,11 @@ index 99cc2d10..8fef5504 100644
      WM_WINE_FIRST_DRIVER_MSG = 0x80001000,  /* range of messages reserved for the USER driver */
      WM_WINE_CLIPCURSOR = 0x80001ff0, /* internal driver notification messages */
      WM_WINE_SETCURSOR,
+@@ -1113,6 +1114,7 @@ enum
+     NtUserExitingThread,
+     NtUserThreadDetach,
+     NtUserCallNoParam_WorkAreaChanged,
++    NtUserCallNoParam_GetDeskWallpaperSerial,
+ };
+ 
+ static inline HWND NtUserGetDesktopWindow(void)

@@ -1,7 +1,8 @@
 # Plan: the P3 bugs of 2026-12-06
 
-Status (2026-12-08): **finished**. Everything is deployed and checked on the EeePC. Follow-up: the new P3 "A new wallpaper
-position shows only after the next login" (BUGS.md), for a later plan.
+Status (2026-12-08): reopened for task 16, the new P3 "A new wallpaper position shows only after the next login" (found on
+the EeePC during task 15): **fixed on the bench** (Wine 0153 extended, `tests/wallpaper-style.c`); the EeePC needs a new Wine
+and a check (task 16). Tasks 1 to 15 are finished, deployed and checked on the EeePC.
 
 P3 means rare, minor, bench-only or a large job. So this plan is a triage: small fixes are built, unclear ones get a time-boxed
 look and a record, and large ones go to the user. Each task's **time box** is a limit: when it runs out, write what was found
@@ -49,6 +50,7 @@ Order of the plans made on 2026-12-06 (one at a time: they raise `prefix/extras.
 | 13 | A web address typed into a folder window | D1: wontfix | - | **done** (2026-12-06) | - | BUGS.md: wontfix |
 | 14 | A new account gets no XP desktop | D2: leave it | - | **done** (2026-12-06) | - | BUGS.md: wontfix |
 | 15 | BUGS.md and the EeePC | | | **done** (2026-12-08, EeePC) | - | results under "To check on the EeePC" |
+| 16 | A new wallpaper position shows only after the next login | fix | 2 h | **done** (2026-12-08, bench) | "Wine 0153: a new wallpaper position shows at once" | Wine 0153 extended (`Upstream: no`); EeePC needs a new Wine and check 9 |
 
 ### Task 1: a defunct python3
 
@@ -311,6 +313,29 @@ D2 (leave it): nothing to build.
 1. BUGS.md: each task's result (fixed, untested with the commit; or the findings and "wontfix" where the user agreed).
 2. Ask the user once for the EeePC list below, and to deploy what was built.
 
+### Task 16: a new wallpaper position shows only after the next login (bench, then EeePC)
+
+Found on the EeePC on 2026-12-08 (task 15, check 2): Display Properties, Desktop, Bliss with Position Center → Stretch, OK:
+the registry got `WallpaperStyle` 2, the desktop stayed centred until the next login.
+
+- Cause: PaintDesktop in the shell's process (0049's `paint_desktop_area`) loads the bitmap, and reads `WallpaperStyle` and
+  `TileWallpaper`, only when the wallpaper's path changes. 0153 does tell the shell's thread that the wallpaper was set
+  (`WM_WINE_DESKWALLPAPER`), but that runs in win32u, which cannot reach user32's cache; with the same picture the path is the
+  same, so nothing was loaded again. 0153's own Scope line had already noted this.
+- Fix (folded into Wine 0153): win32u raises a per-process count in `update_desktop_wallpaper` (every SPI_SETDESKWALLPAPER or
+  pattern in this process, and the reload 0153 makes in the shell's thread); a Wine-private `NtUserCallNoParam` code returns
+  it, and `paint_desktop_area` loads the wallpaper again when the count changed. One syscall per paint, no registry read per
+  paint (a `GetProfileInt` per paint would cost several wineserver calls on each desktop exposure). WoW64 passes
+  NtUserCallNoParam through unchanged.
+- Check: `tests/wallpaper-style.c` (in `tests/build.sh`) sets Center, then Stretch, with the configured picture as Display
+  Properties does, reads the pixel at 1020,300 and restores the setting. Bench, old Wine: `FAIL` (the pixel stayed the
+  picture, efa887); new Wine: `PASS` (984e00, the desktop colour, then efa887). Display Properties by hand on the bench:
+  Center + Apply showed the blue bars at once, Stretch + OK filled the screen again.
+- Bench notes: the bench's Xvfb kept a `win4wine-splash` window ("Saving your settings...") from an earlier session's log-off,
+  with no process left; `xkill -id` removed it. The wine-mono prompt at the first start after `sync` was cancelled.
+  `container-build.sh` refuses an unfolded edit to lines of an earlier patch (its series check reverses the patches), so the
+  change was folded into 0153 before the build.
+
 ## Decisions
 
 ### D1: Internet Explorer 6 and the web
@@ -370,6 +395,9 @@ most (i945, our GMA 3150).
 4. Sound Recorder: one window or two? (task 10)
 5. Plug a USB stick with My Computer open: does it show "Removable Disk (E:)" first, and does it keep that name? Does F5
    bring the label? (task 6)
+
+9. Task 16, after a new Wine with the extended 0153: Display Properties, Desktop, Position Center, Apply: blue bars at once;
+   Stretch, OK: the picture fills the screen at once. (Or `tests/wallpaper-style.c` in the session: PASS.)
 
 ### The deploy these checks need (asked 2026-12-08, not yet answered)
 
