@@ -208,7 +208,7 @@ crisp on every output; set the DPI to the scale of the output you mostly use (14
 greeter/install.sh --remove                     # stop using the Welcome screen (back to LightDM's previous greeter)
 sudo rm /usr/share/xsessions/xp-shell.desktop /usr/local/bin/xp-shell-session   # unregister the session
 sudo rm /usr/share/wayland-sessions/xp-shell-wayland.desktop /usr/local/bin/xp-shell-wayland-session   # and the Wayland one
-python3 session/linux_apps.py .local/prefix --wine .local/wine-install/bin/wine --remove   # remove the Start menu entries it made
+.local/bridge/linux-apps .local/prefix --wine .local/wine-install/bin/wine --remove   # remove the Start menu entries it made
 sudo rm -f /etc/X11/xorg.conf.d/20-win4wine-shadowfb.conf   # remove the virtual machine's X setting (from the next start of X)
 sudo python3 session/samba_setup.py --undo       # Samba's smb.conf as it was, without the polkit rule
 python3 session/smb_share.py --clear             # the entries on the folders above shares (as the user)

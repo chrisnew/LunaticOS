@@ -14,7 +14,7 @@
 #                                           the bridge (the session must be stopped;
 #                                           prefix additions: "prefix NAME")
 #   tools/bench/bench.sh prefix NAME        run the prefix additions again (extras.py,
-#                                           linux_apps.py, pins.py) and then stage.py,
+#                                           linux-apps, pins.py) and then stage.py,
 #                                           as setup.sh does
 #   tools/bench/bench.sh start NAME [DEBUG] Xvfb and the session; waits for the XP shell.
 #                                           DEBUG goes to session.json's "debug". Samba
@@ -174,7 +174,7 @@ xv() { xvfb-run -a -s '-screen 0 1024x600x24' "$@"; }
     xv python3 prefix/create.py .local/assets "$P" --home "$HOME" --wine "$W"
     WINEPREFIX=$P WINE=$W xv python3 prefix/display.py --theme luna --menu xp
     WINEPREFIX=$P $S -w || true
-    xv bash -ec 'python3 prefix/extras.py "$1" --wine "$2"; python3 session/linux_apps.py "$1" --wine "$2"
+    xv bash -ec 'python3 prefix/extras.py "$1" --wine "$2"; .local/bridge/linux-apps "$1" --wine "$2"
         python3 xp-explorer/scripts/pins.py "$1" --wine "$2"' _ "$P" "$W"
     WINEPREFIX=$P $S -k || true
     WINEPREFIX=$P $S -w || true
@@ -192,7 +192,7 @@ EOF
 prefix)
     as_user <<'EOF'
 WINEPREFIX=$P $S -k 2>/dev/null || true
-xvfb-run -a -s '-screen 0 1024x600x24' bash -ec "python3 prefix/extras.py $P --wine $W; python3 session/linux_apps.py $P --wine $W;
+xvfb-run -a -s '-screen 0 1024x600x24' bash -ec "python3 prefix/extras.py $P --wine $W; .local/bridge/linux-apps $P --wine $W;
     python3 xp-explorer/scripts/pins.py $P --wine $W" > ~/prefix.log 2>&1 || { tail -30 ~/prefix.log; exit 1; }
 WINEPREFIX=$P $S -k 2>/dev/null || true
 WINEPREFIX=$P $S -w || true

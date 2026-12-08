@@ -26,7 +26,7 @@ earlier sessions: reuse one with `start` rather than making another.
 | Changed | Do |
 |---|---|
 | session, bridge, xp-explorer sources, prefix scripts | `stop`, `sync` (copies the checkout, rebuilds the bridge), `start` |
-| prefix additions (`prefix/extras.py`, `linux_apps.py`, `pins.py`) | `stop`, `sync`, `prefix`, `start` |
+| prefix additions (`prefix/extras.py`, `.local/bridge/linux-apps`, `pins.py`) | `stop`, `sync`, `prefix`, `start` |
 | Wine | `stop`, `wine/container-build.sh` (the bench sees the new install at once), `prefix`, `start`. Without `prefix` the new Wine's classes stay registered over XP's (pictures lose their thumbnails) |
 | `prefix/create.py` or a clean state wanted | `rm`, then `up` |
 

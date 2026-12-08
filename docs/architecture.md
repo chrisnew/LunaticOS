@@ -428,7 +428,7 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
   on again if the time could not be set); Wine (0227) then sets the service's `Type` to NoSync, so Internet Time shows
   synchronization off from then on. polkit asks twice (two separate actions).
 
-## The Start menu of Linux apps (`session/linux_apps.py`)
+## The Start menu of Linux apps (`session/linux-apps.c`)
 
 - Reads the XDG `applications` desktop entries and puts a shortcut for each app to show into the prefix's common Programs folder.
   Names get ` (Linux)` appended, and apps are put into XP folders (Accessories, Internet and so on) by their Categories.
