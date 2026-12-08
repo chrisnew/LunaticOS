@@ -39,7 +39,7 @@ XP has no per-monitor DPI, so the XP shell has a single DPI. Match it to the sca
 | `wayland/patches/labwc/0001` | `xwayland-scale.c` (running Xwayland in output pixels) and `win4wine.c` (bridge-wm's role) |
 | `wayland/labwc/` | labwc's configuration (Alt+F4 as the only key, an empty menu, frames in colours close to XP's Luna) |
 | `wayland/session.sh` | Chooses the IPC location (`WIN4WINE_IPC`), starts labwc and runs the supervisor inside it. When the supervisor exits, the session ends |
-| `session/supervisor.py` | Inside labwc it does not start bridge-wm; it sets up the outputs with `wlr-randr` and writes the primary monitor's name to `primary` in the IPC directory. Wine is given `WIN4WINE_COMPOSITED` (Wine's 0123 leaves translucent windows to the compositor) |
+| `session/supervisor.c` | Inside labwc it does not start bridge-wm; it sets up the outputs with `wlr-randr` and writes the primary monitor's name to `primary` in the IPC directory. Wine is given `WIN4WINE_COMPOSITED` (Wine's 0123 leaves translucent windows to the compositor) |
 | Wine 0033, 0088 | Under Xwayland the screen cannot be read from the root window, so XP's shadows are drawn as translucent black windows (0033), and the grey log off screen is built from each window's contents (0088) |
 
 ## Running Xwayland in output pixels (`xwayland-scale.c`)

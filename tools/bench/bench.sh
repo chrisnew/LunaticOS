@@ -225,7 +225,7 @@ EOF
     docker exec -d -u tester -w "$checkout" -e HOME=$home -e USER=tester -e LANG=en_US.UTF-8 \
         -e XDG_RUNTIME_DIR=$runtime -e DISPLAY=:5 "$name" \
         sh -c 'exec dbus-run-session -- sh -c "printf %s \"Secret ^1\" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
-            exec python3 session/supervisor.py" > ~/supervisor.log 2>&1'
+            exec .local/bridge/supervisor" > ~/supervisor.log 2>&1'
     as_user <<'EOF'
 for i in $(seq 180); do
     grep -q '"state": "xp-shell"' ~/.local/state/win4wine/status.json 2>/dev/null && { echo "XP shell up after ${i} s"; exit 0; }
@@ -236,8 +236,8 @@ EOF
     ;;
 stop)
     as_user <<'EOF'
-pkill -TERM -f '[s]ession/supervisor.py' || true
-for i in $(seq 20); do pgrep -f '[s]ession/supervisor.py' >/dev/null || break; sleep 0.5; done
+pkill -TERM -x supervisor || true
+for i in $(seq 20); do pgrep -x supervisor >/dev/null || break; sleep 0.5; done
 WINEPREFIX=$P $S -k 2>/dev/null || true
 WINEPREFIX=$P timeout 30 $S -w 2>/dev/null || true
 # dbus-run-session's daemons stay behind; each holds inotify instances, and after

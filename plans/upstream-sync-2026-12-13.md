@@ -1,0 +1,123 @@
+# Taking upstream win4wine's work of 2026-12-08 to 12-13 into LunaticOS
+
+Status (2026-12-13): **decisions D1–D3 answered** (D1 take the C session, D2 take w4w, D3 no Windows 2000). D4 answered (b). Task 2 (group A) in work, in upstream's order.
+
+## Why
+
+Asked by the user on 2026-12-13 ("Please sync LunaticOS with upstream"). How: skill `upstream-sync`, record in
+docs/upstream-sync.md. Previous sync: plans/upstream-sync-2026-12-08.md (merge mark `ce8cfd6`, our merge `313ea30`).
+
+## What upstream has (read 2026-12-13, `upstream/master` = `c64de10`, tag v0.19.0)
+
+184 commits since the last merge mark, **152 of them upstream's own** (`python3 tools/upstream-sync.py list`). One-line list
+with sizes: produced by the loop in this plan's history (`git show --shortstat` per commit). Five large movements:
+
+1. **The session in C instead of Python** (2026-12-08/09): supervisor, keyboard, settings helper, win4wine-wine, Linux apps,
+   shell verbs, My Network Places, network drives and sharing, User Accounts, Samba setup, the Welcome/logon/log-off screens,
+   the permission prompt, X cursor themes. `greeter/` and `session/` have no Python left. Their supervisor takes ~4 MB.
+2. **The tools in Go** (`w4w/`, 2026-12-12): one static binary `.local/bin/w4w` replaces extract/, prefix/, xp-explorer's
+   scripts, check-staged, patch-state, share-rights …; 469d155 removes 14 500 lines of Python. setup.sh downloads w4w from
+   upstream's releases or builds it with Go 1.24. No Python left in upstream outside `tests/`.
+3. **A Windows 2000 shell** (2026-12-12, from their PR #14), next to ReactOS and Windows 7, with Wine 0353–0359 and more.
+4. **Windows 7 and ReactOS** work (Personalization, themes, pointer schemes, screen savers, User Accounts, network map …).
+5. **Releases**: tags v0.18.0/v0.19.0, a prebuilt Wine from GitHub Actions that setup.sh downloads, patches renumbered into
+   topical groups three times (c098950, fcdaf3a, 3366325, bda8181).
+
+How far our Python moved from theirs (diff of ours against `10cd153^`, their last Python state): our additions are small in
+the session (supervisor.py +39, settings.py +32, wine.py +18, wineenv.py +15, screen.py +10) and larger in the setup tools
+(prefix/extras.py +317, extract/extract.py +55, xp-explorer/scripts/prefix.py +24, registry.py +10; prefix/xp_components.py
+is ours only). Everything else on the minus side is their other shells.
+
+## Sorting
+
+### A. Session in C — **decision D1**
+
+Take (XP parts): `10cd153` supervisor, `bff45a3` keyboard, `11ef9ed`, `023bddc` settings helper (p8), `28ae401`
+win4wine-wine, `82a8bb7` Linux apps, `cae7e1a` shell verbs (p1), `156c9c3` Network Places, `cfadf77` network drives and
+sharing (p1), `ef05a47` User Accounts and Repair (p1), `a74d8a4` Samba setup, `2286891` Welcome drawing library,
+`73245c3` logon/log-off screens, `3510193` LightDM Welcome, `5b2c6b4` permission prompt, `65ae129` Python prompt gone,
+`0dc2cf2` cursor themes, `902a3ee` greeter without Python, `9b9efec` setup reruns move the session off Python,
+`e2e4e14` setup drops Python drawing packages.
+Skip (other shells / Wayland): `4925f14`, `3fc6713`, `829cd12`, `689cc15`, `63148c6`, `e85a5b0`, `29178c9`.
+Our own lines to carry into the C (see "How far" above): supervisor, settings, wine, wineenv, screen.
+
+### B. Tools in Go (`w4w`) — **decision D2**
+
+`23cee54` `0db2e15` `a1d6011` `9fc8967` `02be92d` `571938b` `5e2d407` `2c2431a` `65c7725` `31c67e9` `16bee64` `9e627a8`
+`0dd727d` `31c134b` `9d0f9fe` `2de00c6` `0632da8` `469d155` `8f3127c` `b3ca015`. Skip the other shells' ports
+(`b31ec89`, `3c9fcbf`, `86f0e27`, `6069dfc`, `47be74c`, `60f4407`, `1ebf91c`, `66b6b43`) and release downloads.
+Taking it means: Go in setup.sh (Debian 13 has golang-go 1.24; build from source, not upstream's release binary, since
+ours differs), our extras.py/extract.py/prefix.py additions ported to Go, CLAUDE.md's "Every fix reaches a fresh install"
+table, the skills and our tools (tools/bench, tools/eeepc, tools/upstream-sync.py, check-staged hook) moved to the new names.
+
+### C. Windows 2000 shell — **decision D3** (recommended: not taken, like ReactOS and Windows 7)
+
+`82c9db7` `bc52714` `3a74947` `ccaa73a` `7d90b02` `b1fc86f` `46e976d` `3bfa400` `f612afa` `4ee1823` `24abd76` `afa6252`
+`edc9aba` `e5f62ec` `8629435` `e5ee38d` `5d4ed8a` `e55847c` `01ae8b4` `191e3a7` `ab44ee8` `35343c6` `b6ec316` `70fe254`.
+
+### D. Wine changes that help XP too (take; each checked on the bench)
+
+`de53211` LR_LOADTRANSPARENT on RLE bitmaps, `38f8b47` WM_SETFONT and integral-height list boxes, `6080ec7` sizing from the
+pointer / taskbar pointer outside the work area, `583aca7` desktop pattern set in another process, `081aeec` icons choose
+and shrink images as Windows, `88fe164` classic caption gradient, `5cbc43b` gradients step (XP part only), `c70d15a`
+system colours reach other processes on XP, `d5731a1` Wine 0043 input languages without error boxes, `fd54061` Wine 0200
+(bitmaps from a surrogate; compare with our 0200), `70ab276` Wine 0201 part only, `166a6bb`, `3a5664c` XP's security zone
+names from the media, `b7bd464` pointer schemes on XP, `e2e907b` EUDC editor (XP part), `2f4a6a8` Mouse/Keyboard Hardware
+tabs list Linux devices, `9d484a7` MessageBeep part.
+
+### E. Small XP and session fixes (take)
+
+`0b09111` patch-state copies binary patches' files, `3daad7f` WM full screen on its own monitor, `e1e9e51` Task Manager
+keys / keyboard after a minimize / time zone kept, `60ce812` remove proxy.c.orig and wm.c.orig, `8e3275e` window snapping
+on by default, `61e0a69` XP runs its own Command Prompt, `3e40053` Japanese XP's Notepad FixedSys (cheap, low priority),
+`0454896` (if tests/jet.c is ours). Later, if wanted: `07ddbd7` Wine with GStreamer (may help the parked wmplayer question in
+plans/p2-bugs.md task 3; costs packages and size), `6ffa1ae` XComposite.
+
+### F. Not taken
+
+- Windows 7 and ReactOS: `3301390` `6458fbb` `c2961d4` `8333f04` `2a3ecb4` `90b99ca` `9d6c722` `6e9c8a8` `20e927f`
+  `7c78c35` `c6d917d` `438d1fe` `7d7cfd7` `ebf0ea4` `1480dc2` `453d486` `0073280` `b9bee78` `1d3d93a` `c7e7a38` `a37e96a`
+  `c113b01` `1b3d5ae` `4a23e13` `8a45a53` `5563a10` `9d4838f`.
+- Their numbering and bookkeeping: `c098950` `fcdaf3a` `3366325` `bda8181` (renumbering; `numbers` keeps matching by
+  name), `34ad70c` (their import of our patches).
+- Releases and prebuilt Wine (ours has our own patches): `ac09c13` `9bfcf97` `b201083` `bde010b` `ca60307`.
+- README/INSTALL rewrites around four shells: `1c7a6a9` `d7afd60` `21d78b4` `f0a07d6` `cdf0771` `f0e0750` `ea7f333`
+  `4733080` `c64de10` (read for XP facts, written into ours by hand where useful).
+
+## Decisions (asked and answered 2026-12-13)
+
+- **D1 — session in C (A)?** Take: lower memory and faster helper starts on the Atom (one C supervisor ~4 MB instead of a
+  Python interpreter per helper), and future upstream session work lands in C; costs carrying our ~115 lines of session
+  changes into C and moving our bench tools. Skip: we keep Python, and every later upstream session fix must be translated
+  back from C. *Recommended: take.* **Answer: take it.**
+- **D2 — tools in Go (B)?** Take: no Python at all, future syncs of extract/prefix work apply directly; costs Go in setup,
+  porting ~400 lines of our setup-tool additions, and rewriting CLAUDE.md, skills and tools around `w4w`. Skip (for now):
+  setup keeps Python; upstream's later prefix/extract fixes must be translated from Go. Little runtime gain on the EeePC
+  (setup-time tools), except the prefix staging at login.
+  **Answer: take it.** w4w is built from source here (Go from Debian), never downloaded from upstream's releases.
+- **D3 — Windows 2000 shell (C)?** *Recommended: not taken*, like the other non-XP shells. **Answer: not taken.**
+
+- **D4 — the other shells' code inside the C and Go we take.** A trial cherry-pick of `10cd153` (2026-12-13, undone) shows
+  their C keeps ReactOS/Windows 7 branches throughout (supervisor.c's shell table, screen.c's Windows 7 power plans, the
+  lock screens; later commits add Windows 2000), and w4w has packages per shell. Our own changes in the three Python files
+  `10cd153` replaces are only that (XP only) plus reaping zombies, which their C already does.
+  - (a) *Strip them*, as we did in Python in `2fc82b8`: the code stays XP-only, but every port and every later sync
+    conflicts wherever they touch those branches (most of their work is on the other shells).
+  - (b) *Keep their code, disable the shells*: only XP in the shell table, the other shells' w4w commands and greeters not
+    built or installed; their files and branches stay as dead code. Ports and later syncs mostly apply as they are.
+  *Recommended: (b)* — the sync cost of (a) repeats with every sync, and the dead code costs nothing at run time.
+  **Answer: (b), keep and disable.** How it is applied: code files take their content as of the ported commit, other-shell
+  branches included; commits only about other shells are still skipped, so a later conflict in a shared file is resolved
+  by taking their file and putting back only our own lines. Files we had deleted that only serve other shells (xp.sh,
+  prefix/reactos.py, greeter/shell-lock.py, tests/reactos_*.py) stay deleted until a port needs them.
+
+## Tasks
+
+| # | Task | Status |
+|---|---|---|
+| 1 | Groups D and E: XP Wine fixes and small fixes, one commit each, bench | after task 2 (their order) |
+| 2 | Group A: session in C, our session lines carried over, bench, tests | in work |
+| 3 | Group B: w4w, our setup-tool lines carried over, setup.sh, docs, skills | waiting |
+| 4 | Wine build, bench check of new patches | — |
+| 5 | EeePC deploy (ask first), memory/start time measured against before | — |
+| 6 | Merge mark `-s ours` up to `c64de10`, row in docs/upstream-sync.md | — |

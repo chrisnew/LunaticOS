@@ -18,7 +18,7 @@ To just use LunaticOS, `scripts/setup.sh` from [INSTALL.md](../INSTALL.md) is en
 | `wine/` | The Wine it is based on (`upstream.env`), the patches (`patches/` and `series`), the build (`build.sh`), applying the patches (`patch-state.py`) |
 | `bridge-wm/` | The X11 WM (`wm.c`), the Win32 proxy (`proxy.c`), the tray broker (`tray.c`), a tool for investigations (`inspect.c`) |
 | `wayland/` | The Wayland session: labwc and wlroots versions (`upstream.env`), patches (`patches/`), the build (`build.sh`), labwc's configuration (`labwc/`), startup (`session.sh`) |
-| `session/` | Starting and watching the session (`supervisor.py`), the resident helpers in C (`*.c`, built by `bridge-wm/build.sh`), the Start menu of Linux apps (`linux_apps.py`), My Network Places (`network-places.c`, which runs `network_places.py`), mounting USB sticks (`removable.c`), `win4wine-wine` for use outside the session (`wine.py`; the Wine environment is in `wineenv.py`), registering the session |
+| `session/` | Starting and watching the session (`supervisor.c`; screen savers and the lock screen in `screen.c`), the resident helpers in C (`*.c`, built by `bridge-wm/build.sh`), the Start menu of Linux apps (`linux_apps.py`), My Network Places (`network-places.c`, which runs `network_places.py`), mounting USB sticks (`removable.c`), `win4wine-wine` for use outside the session (`wine.py`; the Wine environment is in `wineenv.py`), registering the session |
 | `prefix/` | Creating the prefix (`create.py`), updating it (`stage.py`), appearance and DPI (`display.py`), registry settings (registry profiles) |
 | `extract/` | Taking only the needed files from the ISO (`extract.py`), detecting the XP language (`media.py`) |
 | `greeter/` | The XP Welcome screen for LightDM, the log on/log off screens, XP's cursors |
@@ -151,7 +151,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/xterm_redraw.py`, `tests/wm_latency.py` | Redrawing and latency |
 | `tests/wayland_compositor.py` | The Wayland session's labwc without Wine (nested, scale 1.5): X space, work area, IPC, frame mapping, stacking order, maximizing, always on top. Pass `DISPLAY` (Xvfb) and `LABWC` |
 | `tests/tray_host.py` | The tray broker (StatusNotifierItem and XEmbed) |
-| `tests/screen_guard.py` | When the supervisor starts the screen saver and the lock screen (`session/screen.py`), and how the polkit agent gives way to them, with stand-ins; no X, no Wine. In the bench, `tools/bench/agent-mock.py` stands in for polkitd (skill `bench`) |
+| `tests/screen_guard.py` | When the supervisor starts the screen saver and the lock screen (`session/screen.c`), and how the polkit agent gives way to them, with stand-ins; no X, no Wine. In the bench, `tools/bench/agent-mock.py` stands in for polkitd (skill `bench`) |
 | `tests/idle_watch.py IDLE_WATCH` | `session/idle-watch.c` on an Xvfb: idle and active, `XResetScreenSaver`, DPMS, no wakeups while idle |
 | `tests/logind_watch.py` | `session/logind-watch.c` with a stand-in for logind on a private bus: `Lock` and the delayed sleep |
 | `tests/polkit_agent.py` | The permission prompt's polkit agent (`session/polkit-agent.c`, [plans/uac.md](../plans/uac.md)): the queue, every way a request ends, `hide`, the users, the prompt's input and the log, with a made-up prompt and a stand-in for polkitd on a private bus; no X, no root |
@@ -159,7 +159,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/permission_prompt.py [ASSETS]` | The permission prompt apart from its window (`greeter/permission.py`): the fade against the Welcome screen's, the layout at 96 and 120 DPI, polkit's texts drawn as plain text, input, every end of an attempt with a made-up helper, and that the password goes nowhere but into the helper's stdin; no X. In the bench, `tools/bench/helper-mock.py` stands in for the helper |
 | `tests/linux_apps.py` | The Start menu of Linux apps |
 | `tests/samefile.py` | How `prefix/stage.py` tells that a staged file is unchanged without reading it (`prefix/samefile.py`): changed, replaced and missing files, a size and mtime that were put back, a broken store; no Wine, no X |
-| `tests/logoff.py` | What a log off ends beside the session's own parts (`session/logoff.py`): whose login session may be ended, and real processes that end, ignore SIGTERM, are spared or pass it on to a child; no Wine, no X, no logind |
+| `tests/logoff.py` | What a log off ends beside the session's own parts (`session/logoff.c`): whose login session may be ended, and real processes that end, ignore SIGTERM, are spared or pass it on to a child; no Wine, no X, no logind |
 | `tests/iso_mount.py` | Mounting a disc image (`session/iso_mount.py`) with a stand-in for `udisksctl`; no Wine, no loop devices |
 | `tests/settings_helper.py` | The settings helper (`session/settings.py`) that XP's settings dialogs reach Linux through: its commands against stand-in `timedatectl` and the other tools, without root or Wine |
 | `tests/removable.py` | Mounting sticks and cards as they come (`session/removable.c`): which file systems are mounted and when, unlocking and locking, with a stand-in UDisks2 on a private bus and a made-up `xptray.exe` |
@@ -234,7 +234,7 @@ machine ("Every fix reaches a fresh install" in [CLAUDE.md](../CLAUDE.md)). By h
 To change appearance and DPI, stop the session and run `prefix/display.py --theme luna|classic --menu xp|classic --dpi N`
 (`--theme` also changes the wallpaper, as XP's themes do: none for classic, Bliss for luna). N is, as in XP, 96 (Normal),
 120 (Large size), or a custom 19–480. The session passes the same DPI to Linux apps (`Xft.dpi`, fontconfig, the cursor size,
-and GTK's `GDK_SCALE` at 192 and above; `session/dpi.py`). The Welcome screen's DPI is set by `"dpi"` in
+and GTK's `GDK_SCALE` at 192 and above; `session/dpi.c`). The Welcome screen's DPI is set by `"dpi"` in
 `/etc/win4wine/greeter.json` (in XP, too, it is a machine-wide setting).
 
 ## Importing from an existing XP hive

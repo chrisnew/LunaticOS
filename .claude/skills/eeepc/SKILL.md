@@ -49,7 +49,7 @@ $E insession probe.sh                          # a script from here, run inside 
    | prefix additions (`extras.py` VERSION) | as for Wine, without the build |
 
    A Wine install copied while a session runs waits in `.local/wine-install.incoming`. Run `--deploy` again after logging out.
-4. Wait for the session with a background loop on `pgrep -f session/supervisor.py` (or `status.json` saying `xp-shell`), not
+4. Wait for the session with a background loop on `pgrep -x supervisor` (or `status.json` saying `xp-shell`), not
    with sleeps.
 
 ## Traces

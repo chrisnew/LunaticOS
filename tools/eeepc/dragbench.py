@@ -18,7 +18,7 @@ def procs():
         try: cmd = (e / 'cmdline').read_bytes().replace(b'\0', b' ').decode('utf-8', 'replace')
         except OSError: continue
         for key, pat in (('wm', 'bridge-wm/wm.py'), ('wm', '.local/bridge/wm --ipc'), ('proxy', 'proxy.exe'), ('wineserver', 'bin/wineserver'),
-                         ('Xorg', 'Xorg'), ('xterm', 'xterm'), ('xp-explorer', 'xp-explorer.exe'), ('supervisor', 'supervisor.py'),
+                         ('Xorg', 'Xorg'), ('xterm', 'xterm'), ('xp-explorer', 'xp-explorer.exe'), ('supervisor', '.local/bridge/supervisor'),
                          ('tray', 'tray.py'), ('tray', '.local/bridge/tray --ipc')):
             if pat in cmd and 'dragbench' not in cmd: found[key] = int(e.name)
     return found

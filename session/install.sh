@@ -14,7 +14,7 @@ fi
 as_root() { if [[ $EUID -eq 0 ]]; then "$@"; else sudo "$@"; fi; }
 wrapper=$(mktemp)
 trap 'rm -f "$wrapper"' EXIT
-printf '#!/bin/bash\nexec python3 %q "$@"\n' "$root/session/supervisor.py" > "$wrapper"
+printf '#!/bin/bash\nexec %q "$@"\n' "$root/.local/bridge/supervisor" > "$wrapper"
 as_root install -Dm755 "$wrapper" /usr/local/bin/xp-shell-session
 as_root install -Dm644 "$root/session/xp-shell.desktop" /usr/share/xsessions/xp-shell.desktop
 printf 'Installed Xsession. Configuration: ~/.config/win4wine/session.json\n'

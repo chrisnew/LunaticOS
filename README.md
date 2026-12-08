@@ -49,7 +49,7 @@ Everything in pictures: [docs/showcase.md](docs/showcase.md).
 
 ```text
 LightDM ─ XP Welcome greeter (greeter/)
-   └─ XP Shell session (session/supervisor.py)
+   └─ XP Shell session (session/supervisor.c)
         ├─ Wine 11.0 + patches (wine/patches/)
         │    └─ XP's explorer.exe, shell32.dll, … (extracted from your ISO)
         ├─ bridge-wm: an X11 WM + Win32 proxy windows (bridge-wm/)

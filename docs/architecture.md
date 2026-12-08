@@ -6,7 +6,7 @@ What LunaticOS is made of and how the parts connect. Why it was done this way is
 
 ```text
 Display manager (LightDM)
- └─ session/supervisor.py ............. starts and watches the session
+ └─ session/supervisor.c ............. starts and watches the session
       ├─ bridge-wm/wm.c ............... the X11 window manager (WM)
       ├─ bridge-wm/tray.c ............. broker for Linux tray icons
       ├─ fcitx5 ....................... Japanese input
@@ -243,7 +243,7 @@ the same (upstream win4wine rewrote it). `tests/tray_host.py` checks it with Sta
 - The proxy shows the icons in XP's notification area with `Shell_NotifyIconW`. That they arrive in a form XP's Explorer can read is
   thanks to patch 0034.
 
-## The session (`session/supervisor.py`)
+## The session (`session/supervisor.c`)
 
 - Startup order: XP's logon screen → WM (waited for until it sets `_NET_SUPPORTING_WM_CHECK`, at most 3 s) → tray → fcitx5 →
   updating the prefix (`prefix/stage.py`), with the keyboard layout (`session/keyboard.py apply`) set beside it; both end before
@@ -259,7 +259,7 @@ the same (upstream win4wine rewrote it). `tests/tray_host.py` checks it with Sta
 - XP's log off and shut down (patch 0024 writes the request to a file) show the log off screen and end the session.
   Shut down and restart run `shutdown_command` and `reboot_command` from `session.json`.
 - At the end of a session, after Wine and its own helpers, the supervisor sends SIGTERM to every other process of logind's login
-  session (`session/logoff.py`) and waits at most 5 s, while the X server is still there: XP ends every program at a log off. A
+  session (`session/logoff.c`) and waits at most 5 s, while the X server is still there: XP ends every program at a log off. A
   Linux program that left its process group would otherwise only go when the X server does (Redshift's icon did, and left its
   `redshift` behind at each log off). A program meant to outlive the session belongs in a systemd user service. Nothing is
   ended unless the session is X11, the supervisor comes from its first process and draws on its display (not over ssh, from a
@@ -267,17 +267,19 @@ the same (upstream win4wine rewrote it). `tests/tray_host.py` checks it with Sta
 - Environment: the session's Wine goes first in the `PATH` of Wine and of Linux apps. The Japanese input variables (`XMODIFIERS` and
   others), the font settings (`linux_font`'s fontconfig), the DPI settings ("DPI" below) and the cursor theme are set as well.
   The variables for Wine programs (the prefix, opt-ins such as `WIN4WINE_EXTERNAL_SHELL`, `WINEDLLOVERRIDES`, the locale) are put
-  together by `session/wineenv.py`. `win4wine-wine` (`session/wine.py`, installed into `~/.local/bin`) uses the same, so Windows programs
+  together by the supervisor (`environment()` in `session/supervisor.c`). `win4wine-wine` (`session/wine.py`, installed into
+  `~/.local/bin`) puts together the same with `session/wineenv.py` (a change goes into both), so Windows programs
   started from outside the session look and behave as in the session (without the opt-in they get Wine's standard look). Inside the
   session, plain `wine` is started.
   `WIN4WINE_FOLDER_SHELL` names XP's explorer: Wine's `explorer.exe` (`explorer C:\path`, `start C:\`) hands the folders it opens
   to the shell's window (0090), and `control` and `control printers` open XP's Control Panel and Printers and Faxes (0210).
+- The supervisor is a C program of a few MB, like the helpers it starts, and reaps each child as it ends.
 - It does not wake periodically (only while waiting for the taskbar at startup does it check once a second). Logs go to
   `~/.local/state/win4wine/`; at each start the previous one becomes `*.log.1`. Wine logs only errors by default
   (`WINEDEBUG=+timestamp,fixme-all`, inherited by every Windows program in the session). To investigate, choose Wine channels with
   `"debug"` in `session.json` (e.g. `"+timestamp,+seh,+loaddll"`).
 
-## Screen savers and the lock screen (`session/screen.py`)
+## Screen savers and the lock screen (`session/screen.c`)
 
 Only in the XP shell's X11 session. The supervisor starts it once the shell is up, and sleeps on its pipes and processes with
 everything else: nothing polls, so an idle machine is not woken up.
@@ -307,7 +309,7 @@ everything else: nothing polls, so an idle machine is not woken up.
   drawing take about 2 s on the EeePC. It loads the XP files, draws the screen once off screen and waits for `start` on its
   stdin. It holds no X connection while it waits, so nothing wakes it, and it reads the keyboard layout, the screen's size and
   the number of programs when it locks. If it dies, a lock screen is started when one is asked for.
-- The supervisor and the lock screen talk over its stdin and stdout (`session/screen.py` lists the words). While the screen is
+- The supervisor and the lock screen talk over its stdin and stdout (`session/screen.c` lists the words). While the screen is
   locked a screen saver may start over it: the lock screen lets go of the grabs and takes them back when it ends.
 - A lock screen that dies without unlocking (exit status 0) is started again. One that fails three times without ever locking is
   given up, so that a broken one does not restart for ever.
@@ -322,7 +324,7 @@ asks for an administrator's password ([plans/uac.md](../plans/uac.md)). Only in 
 program ─► polkitd ─► session/polkit-agent.c ─► greeter/xp-permission.py ─► polkit-agent-helper-1 ─► PAM
              ▲         (Gio, one at a time)        (fades, draws, asks)          (setuid root)         │
              └───────────────────────── "this user has proven who they are" ◄──────────────────────────┘
-supervisor (session/screen.py) ─► the agent: "hide" before the lock screen or a screen saver, "show" after it
+supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or a screen saver, "show" after it
 ```
 
 - **Who decides**: polkit takes an approval only from its own setuid helper, which has PAM check the password. Our agent and
@@ -369,7 +371,7 @@ supervisor (session/screen.py) ─► the agent: "hide" before the lock screen o
   programs get the same settings. At each logon the supervisor applies the prefix's registry values the same way
   (`settings.py input-prefix`).
 - Power Options (XP's powercfg.cpl and batmeter.dll): the schemes are XP's, from the user's HIVEDEF.INF and HIVESFT.INF
-  (`prefix/extras.py`); Wine 0222 keeps them in the registry as XP does. The session (`session/screen.py`) gives idle-watch the
+  (`prefix/extras.py`); Wine 0222 keeps them in the registry as XP does. The session (`session/screen.c`) gives idle-watch the
   chosen scheme's "Turn off monitor" and "System standby" times: the X server's DPMS turns the monitor off, and standby is
   `systemctl suspend` (`hibernate` for hibernation), before which logind has the screen locked. On batteries the battery
   values apply (decided when the scheme changes). Without a scheme, `session.json`'s `dpms` holds and the system does not
@@ -995,7 +997,7 @@ Center is not installed; in its place:
   the screen with just the large "welcome" that XP shows while starting. Without the greeter installed, it draws from this checkout's
   `.local/assets`.
 - `greeter/cursors.py` makes XP's cursors into an X cursor theme (`win4wine-xp`) from the user's user32.dll.
-  The session hands it to Linux programs in `XCURSOR_THEME`, and to GTK also through XSETTINGS (`session/xsettings.py`,
+  The session hands it to Linux programs in `XCURSOR_THEME`, and to GTK also through XSETTINGS (`session/xsettings.c`,
   `Gtk/CursorThemeName`): GTK prefers a cursor theme in the user's `~/.config/gtk-3.0/settings.ini` (KDE Plasma and others
   write one) over `XCURSOR_THEME`, but XSETTINGS over that. If another XSETTINGS manager runs, it is left to that one.
 
@@ -1003,7 +1005,7 @@ Center is not installed; in its place:
 
 - As in XP, DPI is set by `HKCU\Control Panel\Desktop\LogPixels` in the prefix (`prefix/display.py --dpi`).
 - The XP shell and Wine apps draw at that DPI themselves (patch 0061 makes them system DPI aware).
-- The supervisor passes the same value to Linux apps (`session/dpi.py`): `Xft.dpi`, fontconfig's dpi, `XCURSOR_SIZE`, and at 192 and
+- The supervisor passes the same value to Linux apps (`session/dpi.c`): `Xft.dpi`, fontconfig's dpi, `XCURSOR_SIZE`, and at 192 and
   above GTK's `GDK_SCALE`.
 - The Welcome screen's DPI is set by `dpi` in `/etc/win4wine/greeter.json` (in XP, too, it is a machine-wide setting).
 
@@ -1014,7 +1016,7 @@ Center is not installed; in its place:
   "Standard", as in XP.
 - With ClearType, patch 0062 draws the XP shell's and Wine apps' text the same way XP does.
   Sizes with embedded bitmaps, such as MS UI Gothic's (up to 22 pixels), do not get ClearType, as in XP.
-- The supervisor also tells Linux apps to draw with RGB subpixels (`session/dpi.py`: `Xft.rgba`, fontconfig's `rgba`).
+- The supervisor also tells Linux apps to draw with RGB subpixels (`session/dpi.c`: `Xft.rgba`, fontconfig's `rgba`).
   Wayland apps (GTK and others) follow their own settings (GNOME's `font-rgba-order` and the like).
 - The Welcome screen does not change.
 
