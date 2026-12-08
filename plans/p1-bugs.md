@@ -1,7 +1,9 @@
 # Plan: the P1 bugs of 2026-12-02
 
-Status (2026-12-02, evening): bugs 1-5, 7, 8 and Ctrl+Shift+Esc are **done**: the user checked them on the EeePC, all work.
-Next: build the approved proposals of bug 6.
+Status (2026-12-08): **finished here.** Bugs 1-5, 7, 8 and Ctrl+Shift+Esc are done (checked by the user on the EeePC,
+2026-12-02; their patches and WM grabs are still in place on 2026-12-08). Bug 6 moved to its own plan,
+[dead-ends.md](dead-ends.md), where it was built on 2026-12-06 and where its follow-ups are tracked (task 10: the connection
+editor opening at every login, a new P1 from 2026-12-08).
 
 The list and the order are BUGS.md, "Priorities (2026-12-02)". Rules (from the user's request): find the cause and reproduce
 on the bench before fixing; one commit per fix on `master`, pushed to `origin`; a fix reaches every install through
@@ -16,7 +18,7 @@ A bug that needs a decision or the EeePC: write the findings and options here, g
 | 3 | The desktop has an empty "/" folder | **done** (2026-12-02) | bench, EeePC | e038c64 | checked by the user |
 | 4 | The classic window decoration flashes when switching windows | **done** (2026-12-02) | bench, EeePC | 9ae96ce | checked by the user |
 | 5 | Win+D makes the wallpaper flicker | **done** (2026-12-02) | bench, EeePC | 6a0edb2 | checked by the user |
-| 6 | Properties of My Computer; menu entries and tasks that lead nowhere | approved, not built (Q1, 2026-12-02) | bench | - | Build the proposals of Q1 in a later session |
+| 6 | Properties of My Computer; menu entries and tasks that lead nowhere | moved to [dead-ends.md](dead-ends.md) (built there 2026-12-06) | bench | - | Proposals of Q1; follow-ups in dead-ends.md |
 | 7 | Windows XP logo screen saver shows only black | **done** (2026-12-02) | bench, EeePC | 985e286, 71a0537 | checked by the user |
 | 8 | Desktop clicks are ignored after its context menu | **done** (2026-12-02) | bench, EeePC | Wine 0205 | checked by the user |
 
