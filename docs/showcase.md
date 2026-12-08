@@ -20,9 +20,14 @@ name. A network connection's TCP/IP Properties set its NetworkManager profile. T
 
 <img src="images/showcase/settings-control-panel.png" alt="Control Panel in Classic View: Date and Time, Display, Keyboard, Mouse, Power Options, Sounds and Audio Devices, System and the other applets" width="800" />
 
-<img src="images/showcase/settings-time-zone.png" alt="Date and Time Properties, Time Zone tab, with XP's world map" width="404" /> <img src="images/showcase/settings-power-options.png" alt="Power Options Properties: the Home/Office Desk scheme's monitor, hard disk and standby times, plugged in and on batteries" width="404" />
-
 *Bench, 2026-12-08 (branch sync-1208).*
+
+<img src="images/showcase/settings-time-zone.png" alt="Date and Time Properties, Time Zone tab: (UTC+02:00) Helsinki, Kyiv, Riga, Sofia, Tallinn, Vilnius over XP's world map" width="404" /> <img src="images/showcase/settings-permission-timezone.png" alt="Administrator permission: Linux needs your permission to continue, Authentication is required to set the system timezone, Program busctl, Action Set system timezone, with user name and password" width="330" />
+
+<img src="images/showcase/settings-internet-time.png" alt="Date and Time Properties, Internet Time tab: Automatically synchronize with time.windows.com, The time has been successfully synchronized" width="404" /> <img src="images/showcase/settings-power-options.png" alt="Power Options Properties with the Hibernate tab: the Home/Office Desk scheme's monitor, hard disk, standby and hibernate times, plugged in and on batteries" width="404" />
+
+*EeePC, 2026-12-08 (repo 9c91ef7). Applying the time zone asks for the password through the permission prompt; Internet
+Time is Linux's network time; the Hibernate tab is there because Linux can hibernate on this machine.*
 
 ## Add a network place
 
