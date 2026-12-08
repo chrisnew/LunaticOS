@@ -1,9 +1,7 @@
 # Plan: the P3 bugs of 2026-12-06
 
-Status (2026-12-08): everything that can be done without the EeePC is done. Tasks 1–5 and 9 built and checked on the bench,
-6 and 7 not reproduced, 8 left with its design recorded, 11 researched (wontfix proposed), 12 to 14 closed by the user's
-decisions; BUGS.md updated. Deployed to the EeePC 2026-12-08 (00478c5, new Wine, synceng.dll extracted, prefix additions 42; LOG.md). **Waiting for the
-user to log on** (the session needs their password); then the checks 1 to 8 below.
+Status (2026-12-08): deployed and checked on the EeePC; every task is closed except item 5 of "To check on the EeePC" (a USB
+stick, task 6), which needs the user at the machine. **Waiting for the user**: plug a stick in with My Computer open?
 
 P3 means rare, minor, bench-only or a large job. So this plan is a triage: small fixes are built, unclear ones get a time-boxed
 look and a record, and large ones go to the user. Each task's **time box** is a limit: when it runs out, write what was found
@@ -41,16 +39,16 @@ Order of the plans made on 2026-12-06 (one at a time: they raise `prefix/extras.
 | 3 | Tidy up: 0166's header, LOG.md, BUGS.md | docs | 30 min | **done** (2026-12-08) | 98225f0 | 0166 also got its missing `Upstream: good` line (its row already said good) |
 | 4 | The Create Shortcut wizard is titled "Wizard" | look, fix if small | 2 h | **done** (2026-12-08, bench) | c6a8fad | new Wine 0213 (comctl32, `Upstream: maybe`); EeePC needs a new Wine |
 | 5 | WordPad shows no font name | look, fix if small | 2 h | **done** (2026-12-08, bench) | 57ba036 | new Wine 0214 (riched20, `Upstream: good`); EeePC needs a new Wine |
-| 6 | My Computer keeps "Removable Disk" | fix | 2 h | **not reproduced** (2026-12-08, bench) | - | findings below; to the EeePC list (item 5) |
-| 7 | The desktop turns white without a wallpaper | look, fix if small | 2 h | **not reproduced** (2026-12-08, bench) | - | blue, as expected; the EeePC check (item 2) stays |
+| 6 | My Computer keeps "Removable Disk" | fix | 2 h | **not reproduced** (2026-12-08, bench); EeePC check waits for the user | - | findings below; EeePC list item 5 |
+| 7 | The desktop turns white without a wallpaper | look, fix if small | 2 h | **not reproduced** (2026-12-08, bench and EeePC) | - | blue on both; BUGS.md: wontfix |
 | 8 | A balloon that replaces one has no shadow | look, fix if small | 2 h | **left, design recorded** (2026-12-08) | - | Wine 0033; the simple fix leaves a stale strip |
 | 9 | A new Briefcase shows a plain folder icon | bench look, then EeePC | 1 h | **done** (2026-12-08, bench) | 680ab4a | new Wine 0215 (`Upstream: no`) and synceng.dll through setup; EeePC needs a new Wine and setup |
-| 10 | Sound Recorder opens a second window | EeePC | 30 min | **on the EeePC list** (item 4) | - | needs the EeePC's sound device; nothing to do on the bench |
+| 10 | Sound Recorder opens a second window | EeePC | 30 min | **not a bug** (2026-12-08, EeePC) | - | one window on the EeePC; the bench's second window was its missing sound device |
 | 11 | Xorg crashes while closing down | research | 1 h | **done: wontfix** (2026-12-08, the user's decision) | - | libpciaccess NULL dereference, known upstream; wait for a Debian 13 update (Findings) |
 | 12 | Internet Explorer cannot open HTTPS sites | D1: wontfix | - | **done** (2026-12-06) | - | BUGS.md: wontfix |
 | 13 | A web address typed into a folder window | D1: wontfix | - | **done** (2026-12-06) | - | BUGS.md: wontfix |
 | 14 | A new account gets no XP desktop | D2: leave it | - | **done** (2026-12-06) | - | BUGS.md: wontfix |
-| 15 | BUGS.md and the EeePC | | | BUGS.md **done** (2026-12-08); **waiting for the user**: deploy and EeePC checks | - | the question is under "To check on the EeePC" |
+| 15 | BUGS.md and the EeePC | | | **done** (2026-12-08, EeePC) except item 5 | - | results under "To check on the EeePC" |
 
 ### Task 1: a defunct python3
 
@@ -386,3 +384,18 @@ change needs the new login). Then items 1 to 5, and items 6 to 8:
 
 Answered 2026-12-08: (a) the user logged off; deploy approved and done the same day (Wine deployed, `extract.py
 --only=accessories` from the ISO gave `synceng.dll`, prefix additions and `stage.py` ran without errors). (b) task 11: wontfix, wait for a Debian 13 update.
+
+### Results on the EeePC (2026-12-08, after the user's login)
+
+1. Passed: no defunct process 33 s and 7.5 min after the login (with several programs started and closed).
+2. Passed: background (None) turns the desktop blue on the real screen. Restoring Bliss also showed at once (Wine 0153 confirmed),
+   but a change of Position alone (Center → Stretch) was not shown until the next login: new P3 entry in BUGS.md ("A new
+   wallpaper position shows only after the next login"). The user's setting is back to Bliss, Stretch (in the registry).
+3. Passed: the Briefcase icon, `user.DOSATTRIB` 0x1, its view and welcome wizard. The test Briefcase was deleted again.
+4. Passed: Sound Recorder opens one window.
+5. **Open**: needs the user to plug in a USB stick.
+6. Passed: `control desk.cpl` opens XP's Display Properties, `control printers` Printers and Faxes.
+7. Passed: the wizard is titled "Create Shortcut" (cancelled; no file left).
+8. Passed: WordPad shows Arial, 10, Western.
+
+Seen besides: the Network Connections window opened at the login again (known, plans/dead-ends.md task 10).
