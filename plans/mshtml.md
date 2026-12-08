@@ -1,8 +1,18 @@
 # mshtml for XP's shell tools
 
-Status: **built and checked on the bench (2026-12-08): Print pictures works; Add a network place works on the bench since
-Wine 0216/0217 (task 3 done; its open details below; EeePC needs the new Wine, task 7).** Task 6: setup ran on the EeePC (3f370bb, extras 44, photowiz extracted);
-waiting for the user to log on, then Print pictures, the shell's RSS and an EeePC picture.
+Status (2026-12-08): **parked.** Built and checked on the bench: Print pictures (XP's photo wizard, prints) and Add a
+network place (since Wine 0216/0217, with 0213 and 0218 for the details). On the EeePC: only the prefix part (3f370bb,
+`scripts/setup.sh`, extras 44, photowiz extracted; LOG.md entry); nothing tried there in a session yet, and its Wine has none
+of 0213/0216–0218 yet, so Add a network place still ends after the name page there.
+
+To pick up, in this order (each needs the user: ask first, the EeePC is their live machine):
+
+1. Task 7: the user logs off; `wine/container-build.sh --deploy` the Wine with 0213/0216–0218, then the prefix additions
+   as the `eeepc` skill says for a new Wine (LOG.md entry).
+2. Task 6 and task 7's check in one session after the user logs on: the shell's RSS fresh, Print pictures (layout page with
+   preview, print to PDF), RSS again and the wizard's start time; Add a network place to a real share. EeePC pictures in
+   place of the bench ones (showcase "Print pictures" and "Add a network place").
+3. Task 3's open details (welcome text cut, "The Internet" grouping, "Network Shortcuts" under Other Places), when wanted.
 
 XP's own wizards that need IE6's HTML engine (`mshtml.dll`) do nothing or stay empty, because the prefix turns mshtml off for
 every program except `iexplore.exe` and `wmplayer.exe` (`HKCU\Software\Wine\DllOverrides\mshtml` = "", and IE's DLLs native
@@ -85,10 +95,10 @@ Later candidates: Help files (`hh.exe` with Wine's hhctrl hosting IE's mshtml), 
 | 1 | Overrides in `AppDefaults` for `rundll32.exe` and `xp-explorer.exe` (`prefix/extras.py` `wizards()`, VERSION 44) | done 2026-12-08 | bench |
 | 2 | netplwiz's `CLSID_PublishingWizard` from its REGINST | done 2026-12-08 | bench |
 | 3 | Add a network place: find why the wizard ends after the name page without creating the place. Then the small layout faults | done 2026-12-08 on the bench: Wine 0216, 0217, 0213 (changed), 0218; the welcome text and the zone grouping stay open (see "Task 3"). EeePC: needs a new Wine there (task 7) | bench |
-| 7 | EeePC: Wine with 0213/0216–0218 (`container-build.sh --deploy`, user logged off), then Add a network place to a real share, and an EeePC picture for the showcase | open: ask the user first | EeePC |
 | 4 | Print pictures: XP's photowiz installed and registered | done 2026-12-08 | bench |
 | 5 | Showcase (Print pictures), BUGS.md (local), dead-ends.md pointers. IDEAS.md's "Print pictures with a small preview tool" is no longer needed: left to the user (their notes are uncommitted) | done 2026-12-08 | |
-| 6 | EeePC: deploy (setup.sh, which runs extract `--missing` and extras 44), Print pictures to a real printer or PDF, shell RSS before and after, the wizard's start time; then replace the bench picture | in progress 2026-12-08: `scripts/setup.sh --media` exited 0 (log `~/setup-mshtml.log`, LOG.md entry), marker 44, photowiz.dll extracted and in syswow64; waiting for a logon | EeePC |
+| 6 | EeePC: deploy (setup.sh, which runs extract `--missing` and extras 44), Print pictures to a real printer or PDF, shell RSS before and after, the wizard's start time; then replace the bench picture | parked 2026-12-08: `scripts/setup.sh --media` exited 0 (log `~/setup-mshtml.log`, LOG.md entry), marker 44, photowiz.dll extracted and in syswow64; the session check is still to do (best together with task 7) | EeePC |
+| 7 | EeePC: Wine with 0213/0216–0218 (`container-build.sh --deploy`, user logged off), then Add a network place to a real share, and an EeePC picture for the showcase | open: ask the user first | EeePC |
 
 ## Task 3: Add a network place (2026-12-08, bench `w4w-mshtml`)
 
