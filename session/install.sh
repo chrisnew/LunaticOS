@@ -1,7 +1,7 @@
 #!/bin/bash
 # install.sh [--wayland LABWC] : the X11 session, and with a labwc built by
 # wayland/build.sh also the Wayland session.
-# Also, per user, ~/.local/bin/win4wine-wine (session/wine.py).
+# Also, per user, ~/.local/bin/win4wine-wine (session/wine.c).
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
 [[ $root != *$'\n'* ]] || exit 1
@@ -20,7 +20,7 @@ as_root install -Dm644 "$root/session/xp-shell.desktop" /usr/share/xsessions/xp-
 printf 'Installed Xsession. Configuration: ~/.config/win4wine/session.json\n'
 # win4wine-wine: "wine" as the session runs it, for terminals outside the
 # session. Per user, as it runs this user's checkout and session.json.
-printf '#!/bin/bash\nexec python3 %q "$@"\n' "$root/session/wine.py" > "$wrapper"
+printf '#!/bin/bash\nexec %q "$@"\n' "$root/.local/bridge/win4wine-wine" > "$wrapper"
 install -Dm755 "$wrapper" "$HOME/.local/bin/win4wine-wine"
 printf 'Installed ~/.local/bin/win4wine-wine\n'
 if [[ -n $labwc ]]; then

@@ -267,8 +267,8 @@ the same (upstream win4wine rewrote it). `tests/tray_host.py` checks it with Sta
 - Environment: the session's Wine goes first in the `PATH` of Wine and of Linux apps. The Japanese input variables (`XMODIFIERS` and
   others), the font settings (`linux_font`'s fontconfig), the DPI settings ("DPI" below) and the cursor theme are set as well.
   The variables for Wine programs (the prefix, opt-ins such as `WIN4WINE_EXTERNAL_SHELL`, `WINEDLLOVERRIDES`, the locale) are put
-  together by the supervisor (`environment()` in `session/supervisor.c`). `win4wine-wine` (`session/wine.py`, installed into
-  `~/.local/bin`) puts together the same with `session/wineenv.py` (a change goes into both), so Windows programs
+  together by `session/shells.c`, which both the supervisor and `win4wine-wine` (`session/wine.c`, installed into
+  `~/.local/bin`) use, so Windows programs
   started from outside the session look and behave as in the session (without the opt-in they get Wine's standard look). Inside the
   session, plain `wine` is started.
   `WIN4WINE_FOLDER_SHELL` names XP's explorer: Wine's `explorer.exe` (`explorer C:\path`, `start C:\`) hands the folders it opens
@@ -355,7 +355,7 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
 - The shell's settings are made in Windows' own dialogs wherever possible: the real Control Panel items from the user's XP
   media (`extract/extract.py`'s group `settings`, `prefix/extras.py`), whose changes Wine hands to Linux. As they come through
   Windows APIs, any program that sets them the same way reaches Linux too.
-- The helper `session/settings.c` (`.local/bridge/settings`) is named by `WIN4WINE_SETTINGS` (`session/wineenv.py` and the supervisor); only processes with it change the Linux
+- The helper `session/settings.c` (`.local/bridge/settings`) is named by `WIN4WINE_SETTINGS` (`session/shells.c`); only processes with it change the Linux
   system. It asks systemd's services, and polkit asks for the administrator's password through the session's agent (the XP-style
   prompt, "Administrator permission" above).
 - Date and Time (XP's timedate.cpl): a change of the clock (`SetLocalTime` and the others, two seconds or more) and of the time

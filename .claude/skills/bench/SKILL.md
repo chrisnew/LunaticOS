@@ -48,10 +48,10 @@ $B drive w4w-bench windows                            # titles of the viewable w
   change from run to run.
 - `wait TITLE` returns when a window with that title maps. That is before it takes keyboard input, and a prompt can carry the
   same title (Notepad's "create a new file?"): add a `sleep 1`, and check with a shot.
-- Programs from a script: `bench.sh sh NAME <<'EOF'` with `nohup python3 session/wine.py 'C:\xp\xp-explorer.exe' 'Z:\usr\bin'
+- Programs from a script: `bench.sh sh NAME <<'EOF'` with `nohup .local/bridge/win4wine-wine 'C:\xp\xp-explorer.exe' 'Z:\usr\bin'
   > /tmp/open.log 2>&1 < /dev/null &`. Quote the heredoc (`'EOF'`) so backslashes survive. `$P` is the prefix and `$W` the
   wine binary in there.
-- Programs started with `session/wine.py` from outside lack the supervisor's `WIN4WINE_*_REQUEST` variables (log off, lock).
+- Programs started with `.local/bridge/win4wine-wine` from outside lack the supervisor's `WIN4WINE_*_REQUEST` variables (log off, lock).
   Start those through the session (Start, Run).
 - A fresh session hides bugs of the long-running shell. Close and reopen folder windows before concluding "works here".
 
@@ -62,7 +62,7 @@ The image has MinGW. To build the probes and run one in the session:
 ```sh
 tools/bench/bench.sh sh w4w-bench <<'EOF'
 WIN4WINE_PROBES=/tmp/probes tests/build.sh
-python3 session/wine.py 'Z:\tmp\probes\alt-tab-test.exe'
+.local/bridge/win4wine-wine 'Z:\tmp\probes\alt-tab-test.exe'
 EOF
 ```
 
@@ -91,7 +91,7 @@ EOF
 ```
 
 `tests/hung-window.c` is a program that hangs (`start`, `click`, `key`, `move`, `menu`, `close`, `busy`, `dialog`; see its
-head) for a number of seconds or for good. Start it in the session (`nohup python3 session/wine.py 'Z:\tmp\probes\hung-window-test.exe'
+head) for a number of seconds or for good. Start it in the session (`nohup .local/bridge/win4wine-wine 'Z:\tmp\probes\hung-window-test.exe'
 start 20 Title > /tmp/hung.log 2>&1 &`), then click it: its ghost shows 5 s after it hung, and `/tmp/hung.log` says when it
 answers again. `hung.tsv` and `ghosts.tsv` in the IPC directory and `proxy.log` say what the WM and the proxy saw. To see
 where a process waits, `$W winedbg --command $'attach 0xPID\nbt all\ndetach\nquit'` (PIDs from `winedbg --command 'info proc'`).
@@ -141,7 +141,7 @@ tools/bench/bench.sh sh w4w-smb <<'EOF'
 export $(tr '\0' '\n' < /proc/$(pgrep -x supervisor | head -1)/environ | grep '^DBUS_SESSION_BUS_ADDRESS=')
 secret-tool clear protocol smb
 WIN4WINE_PROBES=/tmp/probes tests/build.sh >/dev/null
-python3 session/wine.py 'Z:\tmp\probes\netdrive-test.exe'
+.local/bridge/win4wine-wine 'Z:\tmp\probes\netdrive-test.exe'
 EOF
 ```
 

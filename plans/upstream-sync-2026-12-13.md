@@ -111,6 +111,18 @@ plans/p2-bugs.md task 3; costs packages and size), `6ffa1ae` XComposite.
   by taking their file and putting back only our own lines. Files we had deleted that only serve other shells (xp.sh,
   prefix/reactos.py, greeter/shell-lock.py, tests/reactos_*.py) stay deleted until a port needs them.
 
+## Progress of task 2 (group A), in upstream's order
+
+| Theirs | Ours | Notes |
+|---|---|---|
+| `10cd153` supervisor in C | `4d42a54` (+ `853fdfd` bench skill) | supervisor refuses non-XP shells; install.sh points xp-shell-session at `.local/bridge/supervisor` — **an existing install needs setup.sh again** |
+| `bff45a3` keyboard in C | `a9ba0e7` | |
+| `11ef9ed` docs | in `a9ba0e7` | our patches.md row changed there |
+| `023bddc` settings helper in C | `f3b1115` | our zone fix taken from their `e1e9e51` port now |
+
+Follow-ups found on the way: `tools/eeepc/login-time.py` imports the Python supervisor to time each step; it needs a new
+way (status.json and log times) before the EeePC measurement in task 5.
+
 ## Tasks
 
 | # | Task | Status |

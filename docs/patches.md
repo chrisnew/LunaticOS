@@ -21,8 +21,8 @@ Changes for the XP shell only take effect in processes that have the environment
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
 - 0220 and the patches after it that hand a setting to Linux only do so with `WIN4WINE_SETTINGS`, which the session sets to
-  `.local/bridge/settings` (`session/settings.c`; `session/wineenv.py` and the supervisor).
-- 0090 additionally needs `WIN4WINE_FOLDER_SHELL`, which the XP session sets to XP's explorer (`session/wineenv.py`), and 0210 builds on it.
+  `.local/bridge/settings` (`session/settings.c`; `session/shells.c`).
+- 0090 additionally needs `WIN4WINE_FOLDER_SHELL`, which the XP session sets to XP's explorer (`session/shells.c`), and 0210 builds on it.
 - `WIN4WINE_SHELL=reactos` (upstream's ReactOS shell session; nothing sets it here) makes 0067 leave out the parts meant for XP.
 - What is marked "XP session" only takes effect with `WIN4WINE_EXTERNAL_SHELL` set and `WIN4WINE_SHELL` unset (the XP shell session, the
   only one LunaticOS has).
