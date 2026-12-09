@@ -1,8 +1,9 @@
 # Plan: Xorg crashes when the screen powers off (P1 bug 10)
 
-Status (2026-12-10): **fixed and checked with `xset` on the EeePC.** libpciaccess0 0.17-3+w4w1 installed and held; the old
-X server crashed on `xset dpms force off` as before, the new one survives every DPMS change. Left to see in normal use: the
-session's 20-minute timer and a clean log off (task 3, last two checks). Nothing else open.
+Status (2026-12-10): **fixed, checked on the EeePC.** libpciaccess0 0.17-3+w4w1 installed and held. In the user's session
+(logged in 00:29, X pid 4065) XP's 20-minute timer turned the monitor off at 00:50:03 and Xorg stayed up (checked every 30 s
+until 00:51:34, no backtrace). Left: a log off without signal 11 in `/var/log/lightdm/x-0.log` (needs sudo to read), at the
+next log off.
 
 ## Why
 
@@ -42,7 +43,7 @@ same cause.
 |---|---|---|
 | 1 | `tools/eeepc/libpciaccess/build.sh`: Debian 13's libpciaccess 0.17-3 + `pci-sys-refcount.patch` (upstream 0b8b5f2c) → `.local/libpciaccess/libpciaccess0_0.17-3+w4w1_amd64.deb` | **done** 2026-12-10, builds (dev machine) |
 | 2 | EeePC: copy the .deb, `sudo apt install ./libpciaccess0_*.deb`, `sudo apt-mark hold libpciaccess0`, log off and on; LOG.md entry (What, Why, Result, Undo: `apt-mark unhold`, reinstall `0.17-3+b3`) and a row in its "State" table next to the X driver | **done** 2026-12-10 (EeePC): installed and held, LOG.md entry and State row. X not restarted yet (Q2) |
-| 3 | Check: `xset dpms force off` then a key (or 20 idle minutes); Xorg survives, `Xorg.0.log` has no backtrace. Log off: `/var/log/lightdm/x-0.log` has no "signal 11". Then BUGS.md: both entries fixed, P1 item 10 fixed | **done** 2026-12-10 (EeePC, greeter's X): old server crashed on `force off` (pid 3641, `Xorg.0.log.old`), new server (4065) survived `force off`, `force on`, `+dpms`, `force standby`, `-dpms`. **Not yet seen:** the 20-minute timer in a session, a log off without signal 11; check `/var/log/lightdm/x-0.log*` after the next log off |
+| 3 | Check: `xset dpms force off` then a key (or 20 idle minutes); Xorg survives, `Xorg.0.log` has no backtrace. Log off: `/var/log/lightdm/x-0.log` has no "signal 11". Then BUGS.md: both entries fixed, P1 item 10 fixed | **done** 2026-12-10 (EeePC, greeter's X): old server crashed on `force off` (pid 3641, `Xorg.0.log.old`), new server (4065) survived `force off`, `force on`, `+dpms`, `force standby`, `-dpms`. Session (2026-12-10): monitor Off at 00:50:03, 20 min after the logon, Xorg 4065 up through 00:51:34. **Not yet seen:** a log off without signal 11; check `/var/log/lightdm/x-0.log*` after the next log off |
 | 4 | tools/eeepc/README.md: a paragraph on the rebuilt libpciaccess beside the intel driver's | **done** 2026-12-10 |
 
 ## Questions
