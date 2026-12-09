@@ -1,7 +1,9 @@
 # Plan: Xorg crashes when the screen powers off (P1 bug 10)
 
-Status (2026-12-10): **cause found, fix built, waiting for the user** to allow installing it on the EeePC (question Q1
-below). Next: task 2 (install, LOG.md entry), then task 3 (wait 20 idle minutes, log off).
+Status (2026-12-10): **fix installed on the EeePC, not yet in use.** libpciaccess0 0.17-3+w4w1 is installed and held
+(00:26, LOG.md). The running Xorg (only the greeter, since the 23:34 crash) still has the old library loaded, and LightDM
+keeps that server for the next session, so a logon alone does not bring the fix in. **Open: Q2**, how X gets restarted.
+Then task 3.
 
 ## Why
 
@@ -40,16 +42,24 @@ same cause.
 | # | What | Status |
 |---|---|---|
 | 1 | `tools/eeepc/libpciaccess/build.sh`: Debian 13's libpciaccess 0.17-3 + `pci-sys-refcount.patch` (upstream 0b8b5f2c) → `.local/libpciaccess/libpciaccess0_0.17-3+w4w1_amd64.deb` | **done** 2026-12-10, builds (dev machine) |
-| 2 | EeePC: copy the .deb, `sudo apt install ./libpciaccess0_*.deb`, `sudo apt-mark hold libpciaccess0`, log off and on; LOG.md entry (What, Why, Result, Undo: `apt-mark unhold`, reinstall `0.17-3+b3`) and a row in its "State" table next to the X driver | waiting for Q1 |
+| 2 | EeePC: copy the .deb, `sudo apt install ./libpciaccess0_*.deb`, `sudo apt-mark hold libpciaccess0`, log off and on; LOG.md entry (What, Why, Result, Undo: `apt-mark unhold`, reinstall `0.17-3+b3`) and a row in its "State" table next to the X driver | **done** 2026-12-10 (EeePC): installed and held, LOG.md entry and State row. X not restarted yet (Q2) |
 | 3 | Check: `xset dpms force off` then a key (or 20 idle minutes); Xorg survives, `Xorg.0.log` has no backtrace. Log off: `/var/log/lightdm/x-0.log` has no "signal 11". Then BUGS.md: both entries fixed, P1 item 10 fixed | open |
 | 4 | tools/eeepc/README.md: a paragraph on the rebuilt libpciaccess beside the intel driver's | open |
 
 ## Questions
 
-### Q1 (open, 2026-12-10): install the rebuilt libpciaccess0 on the EeePC?
+### Q1 (answered 2026-12-10: A, install and hold, then test with `xset dpms force off`): install the rebuilt libpciaccess0 on the EeePC?
 
 - **A (proposed):** install and hold it (task 2). Fixes both crashes at the root. Undo is one reinstall. A Debian point
   release with the fix would need `apt-mark unhold` to come in (noted in LOG.md).
 - B: leave the package; screen.py never sends `dpms` on this machine (a session setting). The screen then never powers off,
   and the log-off crash stays.
 - C: the `modesetting` driver instead of `intel`: loses the DRI3/SNA set-up measured for speed (LOG.md, 2026-11-26).
+
+### Q2 (open, 2026-12-10): restart X on the EeePC
+
+Reproducing first (`xset dpms force off` on the greeter's X server with the old library, expecting the crash, then again on
+the new server) was refused by the auto-mode permission check: it deliberately crashes a process on the live machine.
+Options: (a) the user allows `sudo systemctl restart lightdm` (nobody is logged in, only the greeter runs), then the test
+on the greeter's new X server; (b) the user reboots or restarts LightDM and says so; (c) the user allows the
+reproduce-then-fix test above, which also shows that the check can fail.

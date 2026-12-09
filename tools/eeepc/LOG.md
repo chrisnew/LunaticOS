@@ -42,6 +42,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Kernel module | `ntsync` in `/etc/modules` | Loads ntsync at boot. `/dev/ntsync` comes up `crw-rw-rw-`, so no udev rule is needed | 2026-11-26 |
 | APT | `/etc/apt/sources.list.d/debian-backports.sources` (trixie-backports, main non-free-firmware) | The kernel | 2026-11-26 |
 | X driver | `xserver-xorg-video-intel 2:2.99.917+git20210115-1+w4w1`, built by [xorg-intel/build.sh](xorg-intel/build.sh) with `sna-gen3-dri3.patch`; **held** with `apt-mark hold` | DRI3 on the GMA 3150, so OpenGL runs on the GPU instead of llvmpipe | 2026-11-26 |
+| X library | `libpciaccess0 0.17-3+w4w1`, built by [libpciaccess/build.sh](libpciaccess/build.sh) with upstream's reference count (0b8b5f2c); **held** with `apt-mark hold` | libdrm_intel, in Xorg through the intel driver, freed the server's PCI state; DPMS changes and the log off crashed Xorg | 2026-12-10 |
 | X config | `/etc/X11/xorg.conf.d/20-intel.conf`: `Driver "intel"`, `Option "DRI" "3"` | The patched driver gives gen3 DRI3 only when asked | 2026-11-26 |
 | X config | `/etc/X11/xorg.conf.d/10-nodpms.conf`: blanking, standby, suspend and off times 0; `DPMS` false on LVDS1 | The screen never blanks (see "Not yet explained") | ? |
 | X config | `/etc/X11/xorg.conf.d/50-touchpad.conf`: `NaturalScrolling` true, `Tapping` on for the touchpad | Natural scrolling, and tap to click (a double tap is a double click) | 2026-11-27 |
@@ -94,6 +95,20 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-12-10: libpciaccess0 rebuilt with a reference count, held (repo ab9046c)
+
+- **What:** on the development machine `tools/eeepc/libpciaccess/build.sh`; then `scp` of
+  `.local/libpciaccess/libpciaccess0_0.17-3+w4w1_amd64.deb` to `/tmp`, `sudo apt-get install -y
+  /tmp/libpciaccess0_0.17-3+w4w1_amd64.deb`, `sudo apt-mark hold libpciaccess0`.
+- **Why:** Xorg crashed at the DPMS Off timer (2026-12-09 10:41 and 23:34, `Segmentation fault at address 0x30`,
+  `pci_device_vgaarb_set_target`) and at every log off. libdrm_intel's aperture probe calls `pci_system_init()` and
+  `pci_system_cleanup()` in the Xorg process and frees the server's `pci_sys` ([plans/xorg-dpms-crash.md](../../plans/xorg-dpms-crash.md)).
+- **Result:** installed 00:26, `dpkg -l` shows `hi 0.17-3+w4w1`. Not yet in use: the running X server (greeter only, since the
+  23:34 crash) still has the old library loaded. Not measured yet.
+- **Undo:** `sudo apt-mark unhold libpciaccess0 && sudo apt install --reinstall libpciaccess0=0.17-3+b3`, then restart X.
+- **Setup:** this machine's own: only the `intel` DDX (rebuilt for this GPU, `xorg-intel/`) brings libdrm_intel into Xorg;
+  Debian's default `modesetting` does not.
 
 ### 2026-12-09: Wine 0226 fix, services get the settings helper (repo 0820d49)
 
