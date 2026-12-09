@@ -84,7 +84,7 @@ mdns() {
         avahi-daemon --check 2>/dev/null || { rm -f /run/avahi-daemon/pid; avahi-daemon --daemonize --no-drop-root --no-chroot; }"
 }
 
-# Samba for XP's folder sharing, set up as setup.sh does (session/samba_setup.py),
+# Samba for XP's folder sharing, set up as setup.sh does (.local/bridge/samba-setup),
 # with a stand-in for systemd, which starts and stops it (systemctl-mock.py).
 samba() {
     docker exec "$name" test -x /usr/sbin/smbd || return 0
@@ -94,7 +94,7 @@ samba() {
             echo \$! > /run/systemctl-mock.pid
             for i in \$(seq 50); do grep -q serving /tmp/systemctl-mock.log && break; sleep 0.1; done; }
         id -nG tester | grep -qw sambashare || usermod -aG sambashare tester
-        python3 -I $checkout/session/samba_setup.py --user tester >/dev/null"
+        $checkout/.local/bridge/samba-setup --user tester >/dev/null"
 }
 
 # CUPS with a PDF printer (the default, files in ~/PDF) and a paused one that keeps its

@@ -50,7 +50,7 @@ If it fails, just run it again: finished steps are skipped. Everything it builds
 ## 2. What the script does
 
 1. Installs packages (Wine's build dependencies, Xorg, python3-xlib, fcitx5 + Mozc, UDisks2 for mounting disc images and USB sticks, gvfs and Samba for network drives and sharing, CUPS for printing, …), and LightDM if there is no display manager.
-   It sets Samba up for XP's folder sharing (`session/samba_setup.py`): in `/etc/samba/smb.conf` the `[homes]`,
+   It sets Samba up for XP's folder sharing (`.local/bridge/samba-setup`, `session/samba-setup.c`): in `/etc/samba/smb.conf` the `[homes]`,
    `[printers]` and `[print$]` shares are switched off and **visitors from the network, guests or with an account, act as `lunatic-net`**, a system account made for them (no login, no home folder). It gets only what others may read or change, so what is private to you stays closed. Visitors reach only the folders you share from XP (never your home folder itself, and no files whose names start with a dot); a polkit rule lets the XP session start and stop Samba, which no longer starts at boot.
    It also lets XP's User Accounts change accounts (`.local/bridge/account-setup`): a root-owned copy of the program of
    `session/account-root.c` at `/usr/local/libexec/win4wine-account`, which polkit runs only after an administrator's password, asked for by the
@@ -210,9 +210,9 @@ sudo rm /usr/share/xsessions/xp-shell.desktop /usr/local/bin/xp-shell-session   
 sudo rm /usr/share/wayland-sessions/xp-shell-wayland.desktop /usr/local/bin/xp-shell-wayland-session   # and the Wayland one
 .local/bridge/linux-apps .local/prefix --wine .local/wine-install/bin/wine --remove   # remove the Start menu entries it made
 sudo rm -f /etc/X11/xorg.conf.d/20-win4wine-shadowfb.conf   # remove the virtual machine's X setting (from the next start of X)
-sudo python3 session/samba_setup.py --undo       # Samba's smb.conf as it was, without the polkit rule
+sudo .local/bridge/samba-setup --undo            # Samba's smb.conf as it was, without the polkit rule
 .local/bridge/smb-share --clear                   # the entries on the folders above shares (as the user)
-sudo userdel lunatic-net                         # the account visitors act as, made by samba_setup.py
+sudo userdel lunatic-net                         # the account visitors act as, made by samba-setup
 sudo .local/bridge/account-setup --undo           # the account helper and its polkit action
 sudo gpasswd -d $USER sambashare                  # no more folder sharing
 sudo gpasswd -d $USER lpadmin                     # managing printers asks for a password again

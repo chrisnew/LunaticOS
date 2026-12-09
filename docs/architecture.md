@@ -760,7 +760,7 @@ ntshrui.dll ─► netapi32 NetShare* ─► lunaticshare.dll ─► reads /var/
   there are shares. It keeps running after a log off, as XP's shares stay.
 - **Every visitor acts as the account `lunatic-net`** (`force user`), a guest and one who logs on with an account's password
   alike, so that a folder that is private on the user's side is closed to the visitors too (plans/acl-overhaul.md,
-  decision 1). `samba_setup.py` makes the account, a system account with its own group only. XP's Simple File Sharing also
+  decision 1). `samba-setup` makes the account, a system account with its own group only. XP's Simple File Sharing also
   treats every visitor alike. The forced user is never Samba's `guest account` as well: Samba would then take the guest's
   files for the forced user's, and nobody could overwrite a file. Reading only, unless "Allow network users to change my
   files" is ticked; the folder's Linux permissions still apply. Names Samba refuses, among them any Linux user's, get XP's
@@ -776,7 +776,7 @@ ntshrui.dll ─► netapi32 NetShare* ─► lunaticshare.dll ─► reads /var/
   `shares.log` at each logon, and can still be removed. The tab gives Everyone rights on a folder even when its share is
   refused; Wine patch 0185 keeps it from doing that to the home folder. **Names that start with a dot are out of visitors'
   reach** in every share (`veto files`), and a folder with such files in it cannot be deleted by a visitor.
-- **The set-up** (`session/samba_setup.py`, run by `scripts/setup.sh` with sudo): Samba's `[homes]`, `[printers]` and
+- **The set-up** (`.local/bridge/samba-setup`, `session/samba-setup.c`, run by `scripts/setup.sh` with sudo once the bridge is built): Samba's `[homes]`, `[printers]` and
   `[print$]` off, every visitor as `lunatic-net` (the script makes that account if it is missing), visitors cannot set extended attributes (so none can store an access list for Wine), dot files hidden, a polkit rule that lets the active local session start and stop `smbd` and `nmbd`, and
   neither at boot. `--undo` takes it back.
 - **What the tab needs before it offers anything** (`prefix/extras.py`): `ForceGuest` (Simple File Sharing), a Windows
