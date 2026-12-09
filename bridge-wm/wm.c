@@ -1513,13 +1513,28 @@ static void focus(xcb_window_t w)
     redraw_native(w);
 }
 
-/* Focus the most recently managed client that is shown, or nothing. */
+/* Focus the most recently managed client that is shown, or else XP's
+ * desktop, or nothing. On the root window no Wine thread gets a key, so
+ * the Windows key would open no Start menu until the desktop was clicked
+ * (after minimizing or closing the only window). */
 static void focus_visible(void)
 {
     for (int i = client_count - 1; i >= 0; i--)
         if (clients[i]->kind == KIND_NORMAL && !clients[i]->hidden)
         {
             focus(clients[i]->id);
+            return;
+        }
+    for (int i = 0; i < client_count; i++)
+        if (clients[i]->kind == KIND_DESKTOP)
+        {
+            /* No task is active, but _NET_ACTIVE_WINDOW names the desktop:
+             * Win32's foreground follows it (the foreground window's thread
+             * in winex11 sets it, past Wine's foreground lock). With 0 the
+             * minimized window stayed the foreground window and took the
+             * keys. A click on the desktop activates it in Win32 itself. */
+            focus_shell(clients[i]->id, XCB_CURRENT_TIME);
+            set_one(root, A._NET_ACTIVE_WINDOW, XCB_ATOM_WINDOW, clients[i]->id);
             return;
         }
     xcb_set_input_focus(conn, REVERT_TO_POINTER_ROOT, root, XCB_CURRENT_TIME);

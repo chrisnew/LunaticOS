@@ -1,7 +1,8 @@
 # Plan: the P2 shell bugs of 2026-12-06
 
-Status (2026-12-10): task 7 (Windows key after minimizing the only window) added and in progress; tasks 1 and 2 done; task 3 parked (player opens, playback fails; user: leave it); task 4 parked (Explorer adds
-recent documents, the Start menu list is still empty; user: park it). task 5 (Help and Support) done on the bench 2026-12-10. Task 6: showcase and BUGS.md done 2026-12-10; deploying to the EeePC (user agreed 2026-12-10; 911087c, logged off): bridge, `ie` group, prefix additions 53. Then the user logs on and goes through "To check on the EeePC". Commits on
+Status (2026-12-10): task 7 (Windows key after minimizing the only window) done on the bench, to be deployed to the EeePC
+(the user agreed); task 8 (found on the way, older) proposed, waits for the user; tasks 1 and 2 done; task 3 parked (player opens, playback fails; user: leave it); task 4 parked (Explorer adds
+recent documents, the Start menu list is still empty; user: park it). task 5 (Help and Support) done on the bench 2026-12-10. Task 6: showcase and BUGS.md done 2026-12-10; deployed to the EeePC 2026-12-10 (911087c, logged off; LOG.md d7342a7): bridge, `ie` group, prefix additions 53, `--check` passes. **Waiting for the user** to log on and go through "To check on the EeePC". Commits on
 `master`: fff0a15, d30b4a8, 94d8742 (and plan commits). Nothing is deployed to the EeePC. Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
 
 Covers these P2 entries of BUGS.md: "Folder Options » View » Advanced settings: empty", "Alternate Data Streams are visible as
@@ -42,7 +43,8 @@ Order of the plans made on 2026-12-06 (one at a time: they all raise `prefix/ext
 | 4 | My Recent Documents is always empty | parked 2026-12-07 | bench | 94d8742 | Explorer's add works (MruLongList to shdocvw); Start menu shows (Empty), cause open, ideas in Findings; user: park it. Part 2 (WordPad/Notepad) not done |
 | 5 | Help and Support: our own pages | done 2026-12-10 | bench (w4w-p3) | 6fba4c9 | D1: B; extras VERSION 53, `ie` group gains mshta.exe; [pictures](../docs/showcase.md#help-and-support) |
 | 6 | Showcase, BUGS.md, EeePC check | showcase and BUGS.md done 2026-12-10; EeePC check waits for the user | - | - | showcase: Folder Options (2026-12-06) and Help and Support; tasks 3 and 4 parked, nothing new to picture |
-| 7 | Windows key dead after minimizing the only window | in progress 2026-12-10 | - | - | added 2026-12-10 at the user's request; reproduce on the bench (w4w-p3) first |
+| 7 | Windows key dead after minimizing the only window | done 2026-12-10 on the bench; EeePC check next | bench (w4w-p3) | (this commit) | WM: desktop gets focus and `_NET_ACTIVE_WINDOW`; proxy: minimized foreground frame passes to the desktop |
+| 8 | Minimizing a Linux window leaves the window below without the keyboard | proposed 2026-12-10, waits for the user | - | - | found during task 7, older than it; cause known (frames never get `WM_STATE`) |
 
 ### Task 1: Folder Options » View » Advanced settings
 
@@ -230,6 +232,45 @@ gives it to the desktop (`focus_shell`). Related: 783ead3 (closing the last Linu
 Done when: the checks above pass on the bench. Commit: `wm: …` (or `proxy:`), BUGS.md "fixed, untested". Picture: none (a fix
 that restores expected behaviour).
 
+**As built (2026-12-10, bench w4w-p3):**
+
+- Step 1: focuswatch showed the X focus going to `0x21f`, **the root window**, at the minimize, `_NET_ACTIVE_WINDOW` 0, and no
+  activation request from Wine. Wine's `SW_MINIMIZE` (`show_window`) activates no other window; it leaves that to the WM.
+- First try, X focus to the desktop (`focus_shell`): no Start menu. With `_NET_ACTIVE_WINDOW` in `_NET_SUPPORTED`, winex11's
+  `set_focus` does **not** set the Win32 foreground on `WM_TAKE_FOCUS` (and ignores one with time 0 against the foreground's
+  focus time). Win32's foreground follows `_NET_ACTIVE_WINDOW` instead, applied by the foreground window's own thread
+  (`X11DRV_GetWindowStateUpdates`, `set_foreground_window(…, internal)`). With 0 there the minimized Notepad stayed the
+  foreground window and got the key.
+- A request to the proxy to call `SetForegroundWindow(Progman)` was refused: Wine 11's server has a foreground lock
+  (`set_foreground_window` returns ACCESS_DENIED to a process that is not the foreground and has older input). 783ead3 only
+  worked because the proxy owned the closing frame.
+- Fix: `focus_visible` (bridge-wm/wm.c), with no shown window, gives the desktop the X focus and names it in
+  `_NET_ACTIVE_WINDOW` (`active` stays 0: no task; a click on the desktop still writes 0, as `tests/wm_integration.py`
+  expects). Enough for Wine windows. For a Linux window the foreground is its frame, whose thread never applies the property
+  (task 8's cause), so `pass_foreground` (bridge-wm/proxy.c) also hands a **minimized** foreground frame to the desktop when no
+  other window can be activated; the proxy owns that foreground, so the lock lets it.
+- Checked on the bench (failed before the fix: shots of the desktop with no Start menu): Notepad alone, minimize, Windows key:
+  Start menu; Escape, Notepad restored from the taskbar takes typing; minimize, Alt+F4: "Turn off computer"; a lone xterm
+  minimized: Windows key opens the Start menu, restored it takes typing; Notepad minimized over an xterm: the xterm takes
+  typing; Alt+F4 on an xterm over Notepad: Notepad takes typing (783ead3 still works); closing the last window: Windows key
+  opens the Start menu. `tests/wm_steps.py` PASS (no `--record`), `tests/wm_integration.py` PASS.
+- Not fixed: an xterm minimized over Notepad leaves Notepad without the keyboard (task 8; also with the code before this task).
+
+### Task 8 (proposed): minimizing a Linux window leaves the window below without the keyboard
+
+Found 2026-12-10 during task 7; older than it (checked with 911087c's WM and proxy). BUGS.md has the entry.
+
+Cause: the WM never sets `WM_STATE` on the proxy's frames (`manage_window` returns early for `KIND_PROXY`), so winex11 waits
+for each frame's Normal state for good, and while it waits, the frame's thread skips `_NET_ACTIVE_WINDOW` updates. A minimized
+frame that was the foreground stays it; the X focus is on Notepad, but the keys go to the frame's thread.
+
+Options (not decided; ask the user before starting):
+
+| Option | What it means |
+|---|---|
+| A. `WM_STATE` on frames | The WM sets `WM_STATE` Normal when it maps a frame and Iconic when it hides it, so winex11's state machine finishes and Wine's own sync works for frames. The right fix, but it changes how every frame's state looks to Wine: the proxy's minimize and restore paths ("wait for X11 to acknowledge") must be checked again. |
+| B. The proxy follows the WM's choice | The WM writes the hwnd it activated after a minimize (Wine windows carry `_WIN4WINE_HWND`); the proxy, which owns the frame's foreground, calls `SetForegroundWindow` on it. Narrow, but one more IPC path. |
+
 ## Decisions
 
 ### D1: what replaces Help and Support?
@@ -337,3 +378,5 @@ Answer (user, 2026-12-06): **B, our own Help and Support.** Built in task 5.
 4. My Recent Documents: after a double click, `Recent` holds the .lnk (the menu list is known to be empty, parked).
 5. Help and Support from the Start menu, with F1 on the desktop and from a folder's Help menu: our pages, the icon, a task
    (Display Properties); a second start brings the same window forward. After `setup.sh`, `.local/assets/ie/mshta.exe` exists.
+6. Task 7: Notepad alone, minimize it, Windows key: the Start menu opens; the same with a lone xterm; Notepad restored from the
+   taskbar takes typing.

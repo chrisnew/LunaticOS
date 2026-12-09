@@ -858,17 +858,36 @@ static BOOL CALLBACK next_active_candidate(HWND hwnd, LPARAM param)
     return FALSE;
 }
 
+static BOOL minimized_frame(HWND hwnd)
+{
+    unsigned i;
+    for (i = 0; i < MAX_CLIENTS; ++i)
+        if (clients[i].xid && clients[i].seen && clients[i].hwnd == hwnd) return IsIconic(hwnd);
+    return FALSE;
+}
+
 /* A Linux window that had the keyboard was closed: its frame is still the
  * foreground window. Destroying it would have Wine activate the window
  * below the frame in Win32's order, often the desktop, while the WM gives
  * the X focus to the next window: the desktop's activation came last and
- * no window had the keyboard. Hand the foreground over first, as XP does. */
+ * no window had the keyboard. Hand the foreground over first, as XP does.
+ *
+ * Or it was minimized, and no other window is shown: the WM then gives the
+ * desktop the X focus and names it in _NET_ACTIVE_WINDOW, but the frame's
+ * thread, busy with the click on its minimize button, does not follow, and
+ * the frame stayed the foreground window: the Windows key opened no Start
+ * menu. The proxy owns the foreground, so Wine lets it pass it on. With
+ * other windows shown, the WM's choice is left to stand. */
 static void pass_foreground(void)
 {
     struct next_active next = {0};
     HWND foreground = GetForegroundWindow();
-    if (!foreground || !closing_frame(foreground)) return;
+    BOOL minimized;
+    if (!foreground) return;
+    minimized = minimized_frame(foreground);
+    if (!minimized && !closing_frame(foreground)) return;
     EnumWindows(next_active_candidate, (LPARAM)&next);
+    if (next.found && minimized) return;
     if (!next.found) next.found = FindWindowW(L"Progman", NULL);
     if (next.found) SetForegroundWindow(next.found);
 }
