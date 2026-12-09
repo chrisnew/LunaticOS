@@ -31,6 +31,12 @@ Section "Device"
 EndSection
 ```
 
+The intel DDX brings libdrm_intel into Xorg, whose aperture probe calls `pci_system_init()` and `pci_system_cleanup()` of its
+own. Debian 13's libpciaccess 0.17 has no reference count, so that frees the server's PCI state, and every later DPMS change and
+the log off crashed Xorg (`address 0x30`, `pci_device_vgaarb_set_target`). `libpciaccess/build.sh` builds Debian's package with
+upstream's fix (0b8b5f2c) into `.local/libpciaccess/`; it is installed and held on the EeePC since 2026-12-10
+([plans/xorg-dpms-crash.md](../../plans/xorg-dpms-crash.md)).
+
 Measured 2026-11-26, AoE 2 in a game, 10 s with `top`: with llvmpipe the game took 295% (llvmpipe threads 192%, main thread 75%,
 wined3d 13%), wineserver 7.5%, Xorg 13%. With the patched DDX (and Wine with ntsync, kernel 7.3.4): the game 124% (main thread 68%,
 wined3d 45%), wineserver 17%, Xorg 21%, PulseAudio 15%; the CPUs 48% idle against 17%.

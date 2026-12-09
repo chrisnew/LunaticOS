@@ -104,8 +104,11 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - **Why:** Xorg crashed at the DPMS Off timer (2026-12-09 10:41 and 23:34, `Segmentation fault at address 0x30`,
   `pci_device_vgaarb_set_target`) and at every log off. libdrm_intel's aperture probe calls `pci_system_init()` and
   `pci_system_cleanup()` in the Xorg process and frees the server's `pci_sys` ([plans/xorg-dpms-crash.md](../../plans/xorg-dpms-crash.md)).
-- **Result:** installed 00:26, `dpkg -l` shows `hi 0.17-3+w4w1`. Not yet in use: the running X server (greeter only, since the
-  23:34 crash) still has the old library loaded. Not measured yet.
+- **Result:** installed 00:26, `dpkg -l` shows `hi 0.17-3+w4w1`. The running X server (greeter only, since the 23:34 crash)
+  still mapped the old library (`(deleted)` in its maps): `xset dpms force off` on it crashed it as before (address 0x30, the
+  user agreed to the reproduction), and LightDM started a new one. On the new server (library mapped, not deleted): `xset dpms
+  force off`, `force on`, `+dpms`, `force standby`, `-dpms` each 3 s apart, the same Xorg pid throughout, no backtrace in
+  `Xorg.0.log`. The session's 20-minute timer and a log off: not seen yet.
 - **Undo:** `sudo apt-mark unhold libpciaccess0 && sudo apt install --reinstall libpciaccess0=0.17-3+b3`, then restart X.
 - **Setup:** this machine's own: only the `intel` DDX (rebuilt for this GPU, `xorg-intel/`) brings libdrm_intel into Xorg;
   Debian's default `modesetting` does not.

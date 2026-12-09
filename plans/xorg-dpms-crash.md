@@ -1,9 +1,8 @@
 # Plan: Xorg crashes when the screen powers off (P1 bug 10)
 
-Status (2026-12-10): **fix installed on the EeePC, not yet in use.** libpciaccess0 0.17-3+w4w1 is installed and held
-(00:26, LOG.md). The running Xorg (only the greeter, since the 23:34 crash) still has the old library loaded, and LightDM
-keeps that server for the next session, so a logon alone does not bring the fix in. **Open: Q2**, how X gets restarted.
-Then task 3.
+Status (2026-12-10): **fixed and checked with `xset` on the EeePC.** libpciaccess0 0.17-3+w4w1 installed and held; the old
+X server crashed on `xset dpms force off` as before, the new one survives every DPMS change. Left to see in normal use: the
+session's 20-minute timer and a clean log off (task 3, last two checks). Nothing else open.
 
 ## Why
 
@@ -43,8 +42,8 @@ same cause.
 |---|---|---|
 | 1 | `tools/eeepc/libpciaccess/build.sh`: Debian 13's libpciaccess 0.17-3 + `pci-sys-refcount.patch` (upstream 0b8b5f2c) → `.local/libpciaccess/libpciaccess0_0.17-3+w4w1_amd64.deb` | **done** 2026-12-10, builds (dev machine) |
 | 2 | EeePC: copy the .deb, `sudo apt install ./libpciaccess0_*.deb`, `sudo apt-mark hold libpciaccess0`, log off and on; LOG.md entry (What, Why, Result, Undo: `apt-mark unhold`, reinstall `0.17-3+b3`) and a row in its "State" table next to the X driver | **done** 2026-12-10 (EeePC): installed and held, LOG.md entry and State row. X not restarted yet (Q2) |
-| 3 | Check: `xset dpms force off` then a key (or 20 idle minutes); Xorg survives, `Xorg.0.log` has no backtrace. Log off: `/var/log/lightdm/x-0.log` has no "signal 11". Then BUGS.md: both entries fixed, P1 item 10 fixed | open |
-| 4 | tools/eeepc/README.md: a paragraph on the rebuilt libpciaccess beside the intel driver's | open |
+| 3 | Check: `xset dpms force off` then a key (or 20 idle minutes); Xorg survives, `Xorg.0.log` has no backtrace. Log off: `/var/log/lightdm/x-0.log` has no "signal 11". Then BUGS.md: both entries fixed, P1 item 10 fixed | **done** 2026-12-10 (EeePC, greeter's X): old server crashed on `force off` (pid 3641, `Xorg.0.log.old`), new server (4065) survived `force off`, `force on`, `+dpms`, `force standby`, `-dpms`. **Not yet seen:** the 20-minute timer in a session, a log off without signal 11; check `/var/log/lightdm/x-0.log*` after the next log off |
+| 4 | tools/eeepc/README.md: a paragraph on the rebuilt libpciaccess beside the intel driver's | **done** 2026-12-10 |
 
 ## Questions
 
@@ -56,7 +55,7 @@ same cause.
   and the log-off crash stays.
 - C: the `modesetting` driver instead of `intel`: loses the DRI3/SNA set-up measured for speed (LOG.md, 2026-11-26).
 
-### Q2 (open, 2026-12-10): restart X on the EeePC
+### Q2 (answered 2026-12-10: (c), reproduce on the old server, then test the new one)
 
 Reproducing first (`xset dpms force off` on the greeter's X server with the old library, expecting the crash, then again on
 the new server) was refused by the auto-mode permission check: it deliberately crashes a process on the live machine.
