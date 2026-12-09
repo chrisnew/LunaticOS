@@ -6,7 +6,7 @@ reaches Linux: volume, Mouse, Keyboard, Power Options (2026-12-09 00:10–00:20)
 Internet Time off and on through the permission prompt (2026-12-09 10:48, after Wine 0226's fix). **Next:** task 9 (XP
 Network Connections) later, when the user asks. **Open, P1 in BUGS.md for the next bug-fixing session (the user's decision,
 2026-12-09):** since the sync, 20 idle minutes crash Xorg on the EeePC and end the session (DPMS now on, libpciaccess bug;
-"As built", task 8).
+"As built", task 8). Worked on in [xorg-dpms-crash.md](xorg-dpms-crash.md) since 2026-12-10.
 
 ## Why
 

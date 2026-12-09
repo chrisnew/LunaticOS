@@ -1,0 +1,55 @@
+# Plan: Xorg crashes when the screen powers off (P1 bug 10)
+
+Status (2026-12-10): **cause found, fix built, waiting for the user** to allow installing it on the EeePC (question Q1
+below). Next: task 2 (install, LOG.md entry), then task 3 (wait 20 idle minutes, log off).
+
+## Why
+
+BUGS.md, P1 item 10: since the upstream sync of 2026-12-08 ([upstream-sync-2026-12-08.md](upstream-sync-2026-12-08.md), As
+built, task 8) idle-watch turns DPMS on from XP's power scheme (monitor off after 20 min plugged in). On the EeePC the DPMS
+Off transition crashes Xorg (`Segmentation fault at address 0x30` in `pci_device_vgaarb_set_target`), which ends the session
+with every program. Seen 2026-12-09 10:41 and again 23:34 (`/var/log/Xorg.0.log.old`, uptime 3060 s, the same backtrace).
+The crash at every log off (BUGS.md, "Xorg crashes while closing down", wontfix in [p3-bugs.md](p3-bugs.md) task 11) has the
+same cause.
+
+## How to work (read first)
+
+- Read CLAUDE.md and the skill `eeepc`. **Ask before touching the EeePC** (installing, holding, logging off).
+- Every change on the EeePC gets a `tools/eeepc/LOG.md` entry (stage only your own lines with `tools/stage-edit.py`).
+- BUGS.md is not in Git: edit the status there, never `git add` it.
+
+## Findings (2026-12-10, from the sources; EeePC only read)
+
+- p3-bugs task 11 thought `pci_sys` was cleaned up only at the server's end. Wrong: the X server never calls
+  `pci_system_cleanup()` (none in xserver 21.1.16's tree). **libdrm_intel does**: `drm_intel_probe_agp_aperture_size()`
+  (`intel/intel_bufmgr.c`, libdrm 2.4.124) calls `pci_system_init()`, probes 00:02.0 and calls `pci_system_cleanup()`. It runs
+  in the Xorg process (the intel DDX links libdrm_intel; `/proc/$(pgrep Xorg)/maps` on the EeePC shows `libdrm_intel.so.1`
+  and `libdril_dri.so`). libpciaccess 0.17 has no reference count, so that cleanup frees the server's own `pci_sys`.
+- From then on every `xf86VGAarbiterLock()` dereferences NULL: `xf86DPMS()` takes it for each DPMS change (the timer's Off,
+  `xset -dpms`), and the close-down takes it at log off. `vga_no_arb` is 0 because the kernel arbiter opened, so the lock is
+  not skipped with one GPU.
+- Before the sync the EeePC never changed DPMS (`/etc/X11/xorg.conf.d/10-nodpms.conf`), so only the log off crashed.
+- **Upstream fix:** libpciaccess commit `0b8b5f2c` ("Make pci_system_{init,cleanup} use reference counting", MR !43, closes
+  issues 6 and 25). Debian #1114853 (our GPU, 8086:a011, intel driver): a user backported it and `xset -dpms` no longer
+  crashes; another ran it five weeks with no side effects. Debian 13 still ships 0.17-3 without it.
+- Only installs with the `intel` DDX load libdrm_intel into Xorg. Debian's default for this GPU is `modesetting`. So the fix
+  belongs to this machine's hardware set-up, like the rebuilt intel driver (`tools/eeepc/xorg-intel/`), not to `setup.sh`.
+
+## Tasks
+
+| # | What | Status |
+|---|---|---|
+| 1 | `tools/eeepc/libpciaccess/build.sh`: Debian 13's libpciaccess 0.17-3 + `pci-sys-refcount.patch` (upstream 0b8b5f2c) → `.local/libpciaccess/libpciaccess0_0.17-3+w4w1_amd64.deb` | **done** 2026-12-10, builds (dev machine) |
+| 2 | EeePC: copy the .deb, `sudo apt install ./libpciaccess0_*.deb`, `sudo apt-mark hold libpciaccess0`, log off and on; LOG.md entry (What, Why, Result, Undo: `apt-mark unhold`, reinstall `0.17-3+b3`) and a row in its "State" table next to the X driver | waiting for Q1 |
+| 3 | Check: `xset dpms force off` then a key (or 20 idle minutes); Xorg survives, `Xorg.0.log` has no backtrace. Log off: `/var/log/lightdm/x-0.log` has no "signal 11". Then BUGS.md: both entries fixed, P1 item 10 fixed | open |
+| 4 | tools/eeepc/README.md: a paragraph on the rebuilt libpciaccess beside the intel driver's | open |
+
+## Questions
+
+### Q1 (open, 2026-12-10): install the rebuilt libpciaccess0 on the EeePC?
+
+- **A (proposed):** install and hold it (task 2). Fixes both crashes at the root. Undo is one reinstall. A Debian point
+  release with the fix would need `apt-mark unhold` to come in (noted in LOG.md).
+- B: leave the package; screen.py never sends `dpms` on this machine (a session setting). The screen then never powers off,
+  and the log-off crash stays.
+- C: the `modesetting` driver instead of `intel`: loses the DRI3/SNA set-up measured for speed (LOG.md, 2026-11-26).
