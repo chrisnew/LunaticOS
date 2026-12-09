@@ -117,7 +117,7 @@ helper account-setup session/account-setup.c glib-2.0
 helper samba-setup session/samba-setup.c glib-2.0
 # Its shortcuts in My Network Places, written after each change.
 helper network-shortcuts session/network-shortcuts.c gio-2.0 -I"$root/session" "$root/session/w4w.c" -lm
-# The lock screen, XP's Welcome screen drawn as greeter/welcome.py draws it.
+# XP's lock screen, its Welcome screen (greeter/welcome.c).
 helper xp-lock greeter/xp-lock.c "pangocairo gdk-pixbuf-2.0 x11 xcursor" -I"$root/greeter" \
     "$root/greeter/welcome.c" "$root/greeter/res.c" -ldl -lpthread -lm
 # XP's Welcome screen while the shell starts and its log-off screen while the
@@ -133,7 +133,7 @@ helper cursor-theme greeter/cursors.c "glib-2.0 cairo" -I"$root/greeter" "$root/
 helper xp-permission greeter/permission.c "pangocairo gdk-pixbuf-2.0 x11 xcursor" -I"$root/greeter" -I"$root/session" \
     "$root/greeter/permission-xp.c" "$root/greeter/luna.c" "$root/greeter/welcome.c" "$root/greeter/res.c" \
     "$root/greeter/xwin.c" "$root/session/w4w.c" -ldl -lpthread -lm
-# The Welcome screen's drawing (greeter/welcome.c) alone, for tests/welcome_render.py.
+# The Welcome screen's drawing (greeter/welcome.c) alone, for tests/greeter_layout.py and xp_greeter.py.
 helper welcome-render tests/welcome-render.c "pangocairo gdk-pixbuf-2.0" -I"$root/greeter" -I"$root/session" \
     "$root/greeter/welcome.c" "$root/greeter/res.c" "$root/session/w4w.c" -lm
 # The session's supervisor, with its screen savers, lock screen and permission
