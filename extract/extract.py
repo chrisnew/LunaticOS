@@ -41,8 +41,9 @@ FILES = {
                      'hotplug.dll', 'newdev.dll', 'winsrv.dll', 'win32k.sys', 'netcfgx.dll', 'nettcpip.inf',
                      'netmscli.inf', 'netserv.inf', 'netpschd.inf'), 'tray'),
     # Internet Explorer 6 for the desktop's Internet icon, installed beside its
-    # iexplore.exe (prefix/extras.py), never over Wine's system DLLs.
-    **dict.fromkeys(('iexplore.exe', 'mshtml.dll', 'mshtmled.dll', 'mshtmler.dll', 'mshtml.tlb', 'jscript.dll',
+    # iexplore.exe (prefix/extras.py), never over Wine's system DLLs; and
+    # mshta.exe, which shows LunaticOS's Help and Support pages with its engine.
+    **dict.fromkeys(('iexplore.exe', 'mshta.exe', 'mshtml.dll', 'mshtmled.dll', 'mshtmler.dll', 'mshtml.tlb', 'jscript.dll',
                      'vbscript.dll', 'urlmon.dll', 'wininet.dll', 'mlang.dll', 'msls31.dll', 'iepeers.dll',
                      'imgutil.dll', 'pngfilt.dll', 'msrating.dll', 'dxtrans.dll', 'dxtmsft.dll',
                      'iedkcs32.dll'), 'ie'),
@@ -190,7 +191,7 @@ def missing_groups(output):
     def has(paths):
         return all((output / path).exists() for path in ((paths,) if isinstance(paths, str) else paths))
     checks = {'cpl': ('cpl/desk.cpl', 'cpl/sysdm.cpl'), 'tray': ('tray/hotplug.dll', 'tray/winsrv.dll', 'tray/win32k.sys', 'tray/netcfgx.dll', 'tray/nettcpip.inf'),
-              'ie': 'ie/iexplore.exe',
+              'ie': ('ie/iexplore.exe', 'ie/mshta.exe'),
               'wmp': 'wmp/wmplayer.exe', 'inf': 'inf/hivecls.inf', 'shell': ('shell/shimgvw.dll', 'shell/photowiz.dll'),
               'media': 'media', 'duser': 'system32/duser.dll', 'intl': 'intl/input.dll',
               'themes': 'themes/Windows Classic.theme', 'screensavers': 'screensavers/ssstars.scr',

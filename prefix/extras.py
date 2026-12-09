@@ -49,7 +49,7 @@ import xp_schemes
 ROOT = Path(__file__).resolve().parents[1]
 BRIDGE = ROOT / '.local/bridge'
 # Bumped when apply() changes; setup.sh applies it again on existing prefixes.
-VERSION = '52'
+VERSION = '53'
 MARKER = '.xp-extras'
 # What goes from .local/bridge to C:\xp\bin.
 HELPERS = ('xptray.exe', 'autoplay.exe', 'startmenu.exe', 'iexplore.exe', 'linux-links.exe', 'linux-launch.exe',
@@ -59,8 +59,11 @@ HELPERS = ('xptray.exe', 'autoplay.exe', 'startmenu.exe', 'iexplore.exe', 'linux
 # (xp-explorer/helpers/lunaticusers.c), Control Panel's User Accounts, which
 # opens XP's dialog in netplwiz.dll in place of XP's HTML panel; and our
 # systray.exe (xp-explorer/helpers/systray.c), which Sounds and Audio Devices
-# runs to show the volume icon.
-SYSTEM_HELPERS = ('nusrmgr.cpl', 'systray.exe')
+# runs to show the volume icon; and our helpctr.exe (xp-explorer/helpers/helpctr.c),
+# which the Start menu's Help and Support and F1 run: it opens our help pages.
+SYSTEM_HELPERS = ('nusrmgr.cpl', 'systray.exe', 'helpctr.exe')
+# LunaticOS's Help and Support pages (xp-explorer/help), to C:\xp\help.
+HELP = ROOT / 'xp-explorer/help'
 # Stand-ins for XP programs LunaticOS lacks (xp-explorer/helpers/notimpl.c,
 # plans/dead-ends.md): "Not implemented yet", or a Linux program. They go into
 # the system directory only where no other file of the name is, and are
@@ -791,6 +794,8 @@ def copy_files(assets, prefix):
     (xp / 'bin').mkdir(parents=True, exist_ok=True)
     for helper in HELPERS:
         shutil.copyfile(BRIDGE / helper, xp / 'bin' / helper)
+    shutil.copytree(HELP, xp / 'help', dirs_exist_ok=True)
+    shutil.copyfile(ROOT / 'resources/help.ico', xp / 'help/help.ico')
     if (assets / 'tray').is_dir():
         shutil.copytree(assets / 'tray', xp / 'tray', dirs_exist_ok=True)
     native = xp / 'native'

@@ -1,7 +1,7 @@
 # Plan: the P2 shell bugs of 2026-12-06
 
-Status (2026-12-07): tasks 1 and 2 done; task 3 parked (player opens, playback fails; user: leave it); task 4 parked (Explorer adds
-recent documents, the Start menu list is still empty; user: park it). Next: task 5 (Help and Support), then task 6. Commits on
+Status (2026-12-10): tasks 1 and 2 done; task 3 parked (player opens, playback fails; user: leave it); task 4 parked (Explorer adds
+recent documents, the Start menu list is still empty; user: park it). task 5 (Help and Support) done on the bench 2026-12-10. Next: task 6 (showcase, BUGS.md, then the EeePC check of tasks 1-5). Commits on
 `master`: fff0a15, d30b4a8, 94d8742 (and plan commits). Nothing is deployed to the EeePC. Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
 
 Covers these P2 entries of BUGS.md: "Folder Options » View » Advanced settings: empty", "Alternate Data Streams are visible as
@@ -40,7 +40,7 @@ Order of the plans made on 2026-12-06 (one at a time: they all raise `prefix/ext
 | 2 | Alternate Data Streams shown as files | done 2026-12-07 | bench | none | fixed by Wine 0208; old files stay, the user removes them by hand (no setup step) |
 | 3 | Windows Media Player ends at once | parked 2026-12-07 | bench | d30b4a8 | opens; playing fails (4th cause); user: leave it as it is |
 | 4 | My Recent Documents is always empty | parked 2026-12-07 | bench | 94d8742 | Explorer's add works (MruLongList to shdocvw); Start menu shows (Empty), cause open, ideas in Findings; user: park it. Part 2 (WordPad/Notepad) not done |
-| 5 | Help and Support: our own pages | open | - | - | D1: B |
+| 5 | Help and Support: our own pages | done 2026-12-10 | bench (w4w-p3) | see git log | D1: B; extras VERSION 53, `ie` group gains mshta.exe; [pictures](../docs/showcase.md#help-and-support) |
 | 6 | Showcase, BUGS.md, EeePC check | open | - | - | |
 
 ### Task 1: Folder Options » View » Advanced settings
@@ -177,6 +177,28 @@ The Start menu's Help and Support, F1 on the desktop and Explorer's Help menu st
 Done when: all the ways in open our Help and Support on the bench, and a re-run of `prefix` keeps it. Commit:
 `xp-explorer: Help and Support opens LunaticOS's own help pages`. Picture: yes (the start page, one topic).
 
+**As built (2026-12-10):**
+
+- All four ways in run `"C:\windows\system32\helpctr.exe" -FromStartHelp` (Findings). Ours is `xp-explorer/helpers/helpctr.c`,
+  in `SYSTEM_HELPERS` (syswow64). It brings an open window forward (FindWindow on mshta's class and the title) or starts
+  `%ProgramFiles%\Internet Explorer\mshta.exe C:\xp\help\helpctr.hta`; without mshta or the pages it says to run setup again.
+- Option (a) worked: XP's `mshta.exe` (`ie` group in `extract/extract.py`, and `missing_groups()` checks it, so an existing
+  extraction gets it through `--missing`) beside IE6's engine, with `AppDefaults\mshta.exe` = NATIVE + IE_NATIVE
+  (`ie_registry` in `xp-explorer/scripts/prefix.py`).
+- The pages (`xp-explorer/help/`, copied to `C:\xp\help` by `copy_files`): the HTA has the banner and Back, Forward, Home; the
+  pages are in an iframe. Two surprises: a link in the HTA itself opens in IE, and the iframe's `history.back()` does nothing
+  in an HTA, so the frame keeps its own list (and Alt+Left/Right/Home). IE6 without a doctype does not pass the body's font
+  size into tables (`table, td` in help.css). "Pick a task" opens desk.cpl, printers, nusrmgr.cpl and sysdm.cpl through
+  `Shell.Application` (the iframe has `application="yes"`).
+- Our own icon, `resources/help.ico` (blue ball with a question mark, `resources/help-icon.py`, after the icon guide), for the
+  title bar and taskbar.
+- Checked on the bench (w4w-p3): Start menu, F1 on the desktop; topic links, Back, Forward, Alt+Left; all four tasks; a second
+  start, also from a minimized window, brings the one window forward (one mshta); every page fits 820x540 without a
+  horizontal scroll bar. F1 in a folder and the Help menu were traced to the same command line, not clicked again with ours.
+- Found on the way: after minimizing the only window the Windows key does nothing (also with Notepad); a new P2 in BUGS.md,
+  in no plan yet.
+- `problems.htm` lists open bugs a visitor may meet: keep it in step with BUGS.md.
+
 ### Task 6: showcase, BUGS.md and the EeePC
 
 1. `docs/showcase.md`: sections for what is new on screen (Folder Options' list, the player, the Recent Documents menu, Help
@@ -277,6 +299,11 @@ Answer (user, 2026-12-06): **B, our own Help and Support.** Built in task 5.
   `.lnk` made by Wine's builtin shell32 (`test.txt.lnk` is one: it is listed in Recent and also not shown); (c) desktop.ini
   in Recent (150 bytes, `stage.py`) turns the folder into a special folder that the menu enumerates another way.
 
+- 2026-12-10 (task 5, step 1): on the bench (w4w-sync) the Start menu's Help and Support, F1 on the desktop, F1 in a folder
+  window and a folder's Help » Help and Support Center all run `"C:\windows\system32\helpctr.exe" -FromStartHelp` (a
+  logging stand-in in syswow64 recorded each; the shell is 32-bit, so syswow64). Without the file: "Windows cannot find
+  'helpctr.exe'". Other XP callers pass `-url hcp://...`; our helper opens its start page for any arguments.
+
 ## To check on the EeePC
 
 1. Folder Options » View: the list; "Hide extensions" takes effect.
@@ -284,4 +311,5 @@ Answer (user, 2026-12-06): **B, our own Help and Support.** Built in task 5.
    folder in Thumbnails view.
 3. Media Player: opens (no wizard); playing is known to fail on the bench (parked).
 4. My Recent Documents: after a double click, `Recent` holds the .lnk (the menu list is known to be empty, parked).
-5. Help and Support from the Start menu and with F1 on the desktop.
+5. Help and Support from the Start menu, with F1 on the desktop and from a folder's Help menu: our pages, the icon, a task
+   (Display Properties); a second start brings the same window forward. After `setup.sh`, `.local/assets/ie/mshta.exe` exists.

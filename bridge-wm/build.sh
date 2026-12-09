@@ -168,3 +168,5 @@ compile "$root/.local/bridge/nusrmgr.cpl" -std=gnu11 -shared "$helpers/lunaticus
 # XP's systray.exe, which Sounds and Audio Devices runs to show the volume icon
 # (xptray.exe's); in the system directory too.
 compile "$root/.local/bridge/systray.exe" -std=gnu11 "$helpers/systray.c" -mwindows -luser32 -ladvapi32
+# Help and Support (Start menu, F1): opens our help pages (xp-explorer/help) in XP's mshta.exe.
+compile "$root/.local/bridge/helpctr.exe" -std=gnu11 "$helpers/helpctr.c" -mwindows -luser32 -lshell32

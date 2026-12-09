@@ -131,8 +131,10 @@ def save_shortcut(wine, prefix, env, link, target, arguments='', directory='', i
 
 def ie_registry(r):
     r.add(r'HKCU\Software\Wine\DllOverrides', 'iexplore.exe', 'native')
-    for dll in NATIVE + IE_NATIVE:
-        r.add(r'HKCU\Software\Wine\AppDefaults\iexplore.exe\DllOverrides', dll, 'native')
+    # mshta.exe, beside it, shows Help and Support's pages (helpers/helpctr.c).
+    for program in ('iexplore.exe', 'mshta.exe'):
+        for dll in NATIVE + IE_NATIVE:
+            r.add(rf'HKCU\Software\Wine\AppDefaults\{program}\DllOverrides', dll, 'native')
     # IE6's engine registers itself with regsvr32 (install_ie); an environment
     # override would also reach Wine's 64-bit helpers, which have no native DLLs.
     for dll in IE_NATIVE:

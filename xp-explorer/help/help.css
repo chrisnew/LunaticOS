@@ -1,0 +1,52 @@
+/* LunaticOS Help and Support: the frame (helpctr.hta) and the pages. IE6's CSS only. */
+
+html, body { height: 100%; }
+body { margin: 0; font-family: Tahoma, Verdana, sans-serif; font-size: 9pt; color: #000; background: #fff; }
+/* IE6 without a doctype: tables do not take the body's font. */
+table, td { font-family: Tahoma, Verdana, sans-serif; font-size: 9pt; }
+
+/* The frame: banner, toolbar and the pages below. */
+body.frame { overflow: hidden; background: #fff; }
+table.frame { width: 100%; height: 100%; }
+td.banner { height: 46px; padding: 0 14px; color: #fff; background: #0a246a;
+  filter: progid:DXImageTransform.Microsoft.Gradient(GradientType=1, StartColorStr='#0a246a', EndColorStr='#3a6ea5'); }
+td.banner-title { font-family: Trebuchet MS, Tahoma, sans-serif; font-size: 17pt; color: #fff; white-space: nowrap; }
+td.banner-name { font-family: Trebuchet MS, Tahoma, sans-serif; font-size: 12pt; font-style: italic; color: #ffd76e;
+  text-align: right; white-space: nowrap; }
+td.toolbar { height: 26px; padding: 0 8px; background: #d6dff7; border-bottom: 1px solid #7a96df; white-space: nowrap; }
+a.tool { color: #000; text-decoration: none; padding: 3px 8px; margin-right: 2px; border: 1px solid #d6dff7; }
+a.tool:hover { border: 1px solid #316ac5; background: #c1d2ee; }
+span.arrow { color: #2a8c1e; font-weight: bold; }
+span.tool-gap { color: #7a96df; padding: 0 4px; }
+td.content { height: 100%; }
+
+/* The pages. */
+body.page { margin: 0; }
+div.page { padding: 12px 18px 18px 18px; }
+h1 { font-family: Trebuchet MS, Tahoma, sans-serif; font-size: 14pt; font-weight: normal; color: #0a246a;
+  margin: 0 0 10px 0; padding-bottom: 4px; border-bottom: 1px solid #a6b9e6; }
+h2 { font-size: 9pt; color: #0a246a; margin: 14px 0 4px 0; }
+p { margin: 0 0 8px 0; line-height: 140%; }
+ul { margin-top: 0; margin-bottom: 8px; }
+li { margin-bottom: 4px; line-height: 135%; }
+a { color: #0033cc; }
+a:hover { color: #e66a00; }
+.note { background: #fffbe0; border: 1px solid #e6d58a; padding: 6px 8px; margin: 8px 0; }
+.small { color: #555; }
+table.keys { border-collapse: collapse; margin-bottom: 8px; }
+table.keys td { padding: 3px 10px 3px 0; vertical-align: top; border-bottom: 1px solid #e3e8f5; }
+td.key { white-space: nowrap; font-weight: bold; color: #0a246a; }
+span.k { font-weight: bold; }
+
+/* The start page: topics on the left, assistance and tasks on the right. */
+table.home { width: 100%; }
+td.home-left { width: 50%; padding: 12px 8px 12px 14px; vertical-align: top; }
+td.home-right { width: 50%; padding: 12px 14px 12px 8px; vertical-align: top; }
+div.box { border: 1px solid #a6b9e6; margin-bottom: 12px; background: #fff; }
+div.box-title { font-weight: bold; font-size: 9pt; color: #fff; padding: 4px 8px; background: #3a6ea5;
+  filter: progid:DXImageTransform.Microsoft.Gradient(GradientType=1, StartColorStr='#3a6ea5', EndColorStr='#7ba2e7'); }
+div.box-body { padding: 6px 8px 4px 8px; background: #f3f6fd; }
+div.item { padding: 3px 0 4px 0; }
+span.bullet { color: #2a8c1e; font-weight: bold; padding-right: 4px; }
+div.tip { border: 1px solid #a6b9e6; padding: 6px 8px; background: #fff; }
+div.tip-title { font-weight: bold; color: #0a246a; margin-bottom: 3px; }

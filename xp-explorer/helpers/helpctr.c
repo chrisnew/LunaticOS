@@ -1,0 +1,51 @@
+/* Help and Support Center for the XP shell: LunaticOS's own help pages.
+ *
+ * XP's Start menu, F1 on the desktop or in a folder window and a folder's
+ * Help menu all run "C:\windows\system32\helpctr.exe -FromStartHelp" (32-bit:
+ * syswow64, where prefix/extras.py puts this file). XP's own Help and Support
+ * Center is not installed; this opens ours, C:\xp\help\helpctr.hta, in XP's
+ * mshta.exe beside IE6's engine (plans/p2-bugs.md, task 5). A window that is
+ * open already comes forward instead of a second one. Its arguments
+ * (-FromStartHelp, -url hcp://...) are ignored: it always opens the start page.
+ * Usage: helpctr.exe [any XP arguments] */
+#ifndef UNICODE
+#define UNICODE
+#endif
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <shlobj.h>
+#include <wchar.h>
+
+#define TITLE L"Help and Support Center"
+#define PAGES L"C:\\xp\\help\\helpctr.hta"
+
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, WCHAR *command_line, int show)
+{
+    WCHAR program[MAX_PATH], line[2 * MAX_PATH];
+    STARTUPINFOW startup = {.cb = sizeof(startup)};
+    PROCESS_INFORMATION process;
+    HWND window = FindWindowW(L"HTML Application Host Window Class", TITLE);
+    (void)instance; (void)previous; (void)command_line; (void)show;
+
+    if (window)
+    {
+        if (IsIconic(window)) ShowWindow(window, SW_RESTORE);
+        SetForegroundWindow(window);
+        return 0;
+    }
+    if (FAILED(SHGetFolderPathW(NULL, CSIDL_PROGRAM_FILES, NULL, SHGFP_TYPE_CURRENT, program)))
+        wcscpy(program, L"C:\\Program Files");
+    wcscat(program, L"\\Internet Explorer\\mshta.exe");
+    if (GetFileAttributesW(program) == INVALID_FILE_ATTRIBUTES || GetFileAttributesW(PAGES) == INVALID_FILE_ATTRIBUTES)
+    {
+        MessageBoxW(NULL, L"Help and Support is not installed. Run LunaticOS's setup again to add it.", TITLE,
+                    MB_OK | MB_ICONINFORMATION);
+        return 1;
+    }
+    swprintf(line, sizeof(line) / sizeof(*line), L"\"%ls\" \"%ls\"", program, PAGES);
+    if (!CreateProcessW(program, line, NULL, NULL, FALSE, 0, NULL, NULL, &startup, &process))
+        return 1;
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    return 0;
+}

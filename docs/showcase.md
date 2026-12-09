@@ -374,6 +374,19 @@ on Microsoft's services say "Not implemented yet" ([plans/dead-ends.md](../plans
 
 *Bench, 2026-12-06.*
 
+## Help and Support
+
+Help and Support in the Start menu, F1 and a folder's Help menu open LunaticOS's own Help and Support Center: what LunaticOS
+is, the keyboard shortcuts, Linux programs, the Windows programs that run, sharing, USB sticks, printing and the known
+problems, with tasks that open Control Panel. The pages are ours, shown by XP's own HTML application host and IE6's engine;
+the icon is ours too, drawn after the [icon guide](../XP-Style%20Icon%20Guide.md) ([plan](../plans/p2-bugs.md), task 5).
+
+<img src="images/showcase/help-start-page.png" alt="Help and Support Center with the LunaticOS banner, Back, Forward and Home, Pick a Help topic on the left, Ask for assistance, Pick a task and Did you know? on the right" width="800" />
+
+<img src="images/showcase/help-keyboard.png" alt="The Keyboard shortcuts page of Help and Support: Win, Win+D, Win+E, Win+R, Win+L, Alt+Tab, Alt+F4, Ctrl+Alt+Del, Ctrl+Shift+Esc, F1 and the volume keys" width="640" />
+
+*Bench, 2026-12-10.*
+
 ## Folder Options » View » Advanced settings
 
 The list that XP's shell32.dll builds from its own registration (Files and Folders, Hidden files and folders, …) is

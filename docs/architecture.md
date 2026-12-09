@@ -965,6 +965,22 @@ Synth". Wine has no software synth for `midiOut`: its MIDI devices are the ALSA 
   every start and offers to repair them when they are missing.
 - `tests/midi-synth.c` checks it (PASS or FAIL, also on a real XP).
 
+## Help and Support (`xp-explorer/helpers/helpctr.c`, `xp-explorer/help/`)
+
+XP's Start menu (Help and Support), F1 on the desktop or in a folder window and a folder's Help » Help and Support Center
+all run `"C:\windows\system32\helpctr.exe" -FromStartHelp` (syswow64 for the 32-bit shell). XP's own Help and Support
+Center is not installed; in its place:
+
+- `helpctr.exe` (built by `bridge-wm/build.sh`, put in syswow64 by `prefix/extras.py`, `SYSTEM_HELPERS`) brings an open
+  "Help and Support Center" window forward, or starts XP's `mshta.exe` (from the CD's `ie` group, beside IE6's engine in
+  `Program Files\Internet Explorer`, with the same native DLL overrides as `iexplore.exe`) on `C:\xp\help\helpctr.hta`.
+  Its arguments are ignored.
+- The pages are ours, in `xp-explorer/help/` (copied to `C:\xp\help`): plain HTML and CSS that IE6 shows. The HTA holds
+  the banner and a Back, Forward and Home bar; the pages are in its iframe (`application="yes"`, so "Pick a task" may use
+  `Shell.Application` to open Control Panel items). A link in the HTA itself would open in Internet Explorer, and the
+  iframe's own history does not move in an HTA, so the frame keeps its own list of pages.
+- The icon is ours, `resources/help.ico` (drawn by `resources/help-icon.py` after the icon guide).
+
 ## The login screen (`greeter/`)
 
 - `greeter/xp-greeter.py` is a LightDM greeter. It reads images and strings as PE resources from the user's XP logonui.exe, msgina.dll,
