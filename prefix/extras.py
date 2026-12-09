@@ -12,7 +12,7 @@ Properties' Customize Notifications needs; Linux permissions, owner, group and
 path as columns and in the task pane's Details section of folder windows, and
 "Open in Linux Terminal" on folders, drives and folder windows' backgrounds
 (linuxcols.dll, linux-launch.exe); "Mount" on .iso files, which makes a disc
-image a CD drive (linux-launch.exe, iso_mount.py); network drives over SMB, with
+image a CD drive (linux-launch.exe, iso-mount); network drives over SMB, with
 XP's Map Network Drive and Disconnect dialogs and a network provider of ours
 (lunaticnp.dll, smb_connect.py); XP's Sharing tab, which shares folders through
 Samba (ntshrui.dll, lunaticshare.dll, smb_share.py); Control Panel's User
@@ -49,12 +49,14 @@ import xp_schemes
 ROOT = Path(__file__).resolve().parents[1]
 BRIDGE = ROOT / '.local/bridge'
 # Bumped when apply() changes; setup.sh applies it again on existing prefixes.
-VERSION = '54'
+VERSION = '55'
 MARKER = '.xp-extras'
 # What goes from .local/bridge to C:\xp\bin.
 HELPERS = ('xptray.exe', 'autoplay.exe', 'startmenu.exe', 'iexplore.exe', 'linux-links.exe', 'linux-launch.exe',
-           'linuxcols.dll', 'iso_mount.py', 'iso-disc.ico', 'lunaticnp.dll', 'smb_connect.py', 'lunaticshare.dll',
+           'linuxcols.dll', 'iso-mount', 'iso-disc.ico', 'lunaticnp.dll', 'smb_connect.py', 'lunaticshare.dll',
            'smb_share.py', 'posix_acl.py', 'wine_dacl.py', 'lunaticaccounts.dll', 'account.py', 'lunaticsynth.dll')
+# The Python helpers that C programs took over, taken out of C:\xp\bin.
+OLD_HELPERS = ('iso_mount.py',)
 # What goes from .local/bridge to the system directory: our nusrmgr.cpl
 # (xp-explorer/helpers/lunaticusers.c), Control Panel's User Accounts, which
 # opens XP's dialog in netplwiz.dll in place of XP's HTML panel; and our
@@ -814,7 +816,9 @@ def copy_files(assets, prefix):
     xp = prefix / 'drive_c/xp'
     (xp / 'bin').mkdir(parents=True, exist_ok=True)
     for helper in HELPERS:
-        shutil.copyfile(BRIDGE / helper, xp / 'bin' / helper)
+        shutil.copy(BRIDGE / helper, xp / 'bin' / helper)
+    for old in OLD_HELPERS:
+        (xp / 'bin' / old).unlink(missing_ok=True)
     shutil.copytree(HELP, xp / 'help', dirs_exist_ok=True)
     shutil.copyfile(ROOT / 'resources/help.ico', xp / 'help/help.ico')
     if (assets / 'tray').is_dir():
@@ -929,7 +933,8 @@ def stage(prefix, xpx=None):
         source, target = BRIDGE / helper, folder / helper
         if source.is_file() and target.parent.is_dir() and not same(source, target):
             temporary = target.with_name(f'.{helper}.new')
-            shutil.copyfile(source, temporary)
+            # With its mode: the Linux helpers are programs.
+            shutil.copy(source, temporary)
             temporary.replace(target)
     for name in STAND_INS:
         source, target = BRIDGE / name, system / name

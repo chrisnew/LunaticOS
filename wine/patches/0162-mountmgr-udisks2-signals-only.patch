@@ -2,7 +2,7 @@ From: Claude <noreply@anthropic.com>
 Subject: [PATCH] mountmgr: ask for UDisks2's own property changes only
 
 Purpose: other programs' D-Bus signals no longer cost CPU time while UDisks2
-runs (it is what mounts disc images for the XP shell, session/iso_mount.py).
+runs (it is what mounts disc images for the shells, session/iso-mount.c).
 Windows behavior: not applicable.
 Wine before: the match rule for PropertiesChanged had no sender, so every
 property change of any service on the system bus reached mountmgr.sys, and
@@ -15,6 +15,7 @@ Evidence: on the EeePC (Atom N550) one ssh login made systemd send about 26
 such signals; over 10 logins udisksd used 3.2 s of CPU time, dbus-daemon
 1.3 s and winedevice.exe 0.57 s.
 Scope: all programs; only the signals mountmgr receives change.
+Upstream: good: mountmgr's match rule in Wine's own UDisks2 code, with no opt-in and nothing of LunaticOS; measured on the EeePC
 ---
  dlls/mountmgr.sys/dbus.c | 4 +++-
  1 file changed, 3 insertions(+), 1 deletion(-)

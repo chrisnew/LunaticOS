@@ -160,7 +160,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/linux_apps.py` | The Start menu of Linux apps |
 | `tests/samefile.py` | How `prefix/stage.py` tells that a staged file is unchanged without reading it (`prefix/samefile.py`): changed, replaced and missing files, a size and mtime that were put back, a broken store; no Wine, no X |
 | `tests/logoff.py` | What a log off ends beside the session's own parts (`session/logoff.c`): whose login session may be ended, and real processes that end, ignore SIGTERM, are spared or pass it on to a child; no Wine, no X, no logind |
-| `tests/iso_mount.py` | Mounting a disc image (`session/iso_mount.py`) with a stand-in for `udisksctl`; no Wine, no loop devices |
+| `tests/iso_mount.py` | Mounting a disc image (`session/iso-mount.c`) with a stand-in for `udisksctl`; no Wine, no loop devices |
 | `tests/settings_helper.py` | The settings helper (`session/settings.c`) that XP's settings dialogs reach Linux through: its commands against stand-in `timedatectl` and the other tools, without root or Wine |
 | `tests/removable.py` | Mounting sticks and cards as they come (`session/removable.c`): which file systems are mounted and when, unlocking and locking, with a stand-in UDisks2 on a private bus and a made-up `xptray.exe` |
 | `tests/hotplug-probe.c` | The removable drives, `WM_DEVICECHANGE` messages and eject as a Windows program sees them; in the bench with `tools/bench/udisks-mock.py` (skill `bench`) |
