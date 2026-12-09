@@ -14,8 +14,8 @@ path as columns and in the task pane's Details section of folder windows, and
 (linuxcols.dll, linux-launch.exe); "Mount" on .iso files, which makes a disc
 image a CD drive (linux-launch.exe, iso-mount); network drives over SMB, with
 XP's Map Network Drive and Disconnect dialogs and a network provider of ours
-(lunaticnp.dll, smb_connect.py); XP's Sharing tab, which shares folders through
-Samba (ntshrui.dll, lunaticshare.dll, smb_share.py); Control Panel's User
+(lunaticnp.dll, smb-connect); XP's Sharing tab, which shares folders through
+Samba (ntshrui.dll, lunaticshare.dll, smb-share); Control Panel's User
 Accounts, which opens XP's accounts dialog (our nusrmgr.cpl); and XP's Regional
 and Language Options, whose input languages the session's keyboard layout follows
 (session/keyboard.c); and XP's database components, ADO and the Jet 4.0 engine,
@@ -49,14 +49,14 @@ import xp_schemes
 ROOT = Path(__file__).resolve().parents[1]
 BRIDGE = ROOT / '.local/bridge'
 # Bumped when apply() changes; setup.sh applies it again on existing prefixes.
-VERSION = '55'
+VERSION = '56'
 MARKER = '.xp-extras'
 # What goes from .local/bridge to C:\xp\bin.
 HELPERS = ('xptray.exe', 'autoplay.exe', 'startmenu.exe', 'iexplore.exe', 'linux-links.exe', 'linux-launch.exe',
-           'linuxcols.dll', 'iso-mount', 'iso-disc.ico', 'lunaticnp.dll', 'smb_connect.py', 'lunaticshare.dll',
-           'smb_share.py', 'posix_acl.py', 'wine_dacl.py', 'lunaticaccounts.dll', 'account.py', 'lunaticsynth.dll')
+           'linuxcols.dll', 'iso-mount', 'iso-disc.ico', 'lunaticnp.dll', 'smb-connect', 'lunaticshare.dll',
+           'smb-share', 'lunaticaccounts.dll', 'account.py', 'lunaticsynth.dll')
 # The Python helpers that C programs took over, taken out of C:\xp\bin.
-OLD_HELPERS = ('iso_mount.py',)
+OLD_HELPERS = ('iso_mount.py', 'smb_connect.py', 'smb_share.py', 'posix_acl.py', 'wine_dacl.py')
 # What goes from .local/bridge to the system directory: our nusrmgr.cpl
 # (xp-explorer/helpers/lunaticusers.c), Control Panel's User Accounts, which
 # opens XP's dialog in netplwiz.dll in place of XP's HTML panel; and our

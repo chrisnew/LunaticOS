@@ -82,6 +82,14 @@ helper polkit-agent session/polkit-agent.c gio-unix-2.0
 helper removable session/removable.c gio-unix-2.0
 # My Network Places: mDNS and SSDP, and network-shortcuts on a change.
 helper network-places session/network-places.c gio-unix-2.0
+# The helpers of the network provider and the share provider (linuxnp.dll,
+# linuxshare.dll), which prefix/extras.py puts beside them in C:\xp\bin: SMB
+# shares mounted with gvfs, and folders shared with Samba's usershares.
+helper smb-connect session/smb-connect.c gio-2.0 -I"$root/session" "$root/session/request.c" \
+    "$root/session/w4w.c" -lm
+# (GIO again after request.c, which alone uses it here.)
+helper smb-share session/smb-share.c gio-2.0 -I"$root/session" "$root/session/request.c" \
+    "$root/session/w4w.c" -lgio-2.0 -lgobject-2.0 -lglib-2.0 -lm
 # Its shortcuts in My Network Places, written after each change.
 helper network-shortcuts session/network-shortcuts.c gio-2.0 -I"$root/session" "$root/session/w4w.c" -lm
 # The lock screen, XP's Welcome screen drawn as greeter/welcome.py draws it.
@@ -155,16 +163,14 @@ compile "$root/.local/bridge/iexplore.exe" -std=gnu11 "$helpers/iexplore.c" -mwi
 compile "$root/.local/bridge/linuxcols.dll" -std=gnu11 -shared "$helpers/linuxcols.c" "$helpers/linuxcols.def" \
     -Wl,--kill-at -static-libgcc -lole32 -loleaut32 -ladvapi32 -lshell32 -luser32 -luuid
 # XP's network drives: a network provider that mounts SMB shares with gvfs, and
-# its helper beside it (session/smb_connect.py).
+# its helper beside it (smb-connect, above).
 compile "$root/.local/bridge/lunaticnp.dll" -std=gnu11 -shared "$helpers/lunaticnp.c" "$helpers/lunaticnp.def" \
     -Wl,--kill-at -static-libgcc
-install -m 644 "$root/session/smb_connect.py" "$root/.local/bridge/smb_connect.py"
 # XP's folder sharing: the provider Wine's netapi32 passes shares to (patch
-# 0176), and its helper beside it (session/smb_share.py).
+# 0176), and its helper beside it (smb-share, above).
 compile "$root/.local/bridge/lunaticshare.dll" -std=gnu11 -shared "$helpers/lunaticshare.c" "$helpers/lunaticshare.def" \
     -Wl,--kill-at -static-libgcc -lnetapi32 -ladvapi32 \
     -loleaut32 -luuid
-install -m 644 "$root/session/smb_share.py" "$root/.local/bridge/smb_share.py"
 # A MIDI output device on DirectMusic's synth with XP's gm.dls, which winmm
 # loads from Drivers32 (Wine patch 0207, plans/accessories.md).
 compile "$root/.local/bridge/lunaticsynth.dll" -std=gnu11 -shared -D_WIN32_WINNT=0x0602 "$helpers/lunaticsynth.c" \
@@ -175,8 +181,6 @@ for name in hnetwiz.dll wzcdlg.dll ncpa.cpl; do
     compile "$root/.local/bridge/$name" -std=gnu11 -shared "$helpers/notimpl.c" "$helpers/notimpl.def" \
         -Wl,--kill-at -static-libgcc -luser32 -lshell32 -lole32 -luuid
 done
-# smb_share.py imports these two (plans/acl-overhaul.md, task 9): without them the share helper fails.
-install -m 644 "$root/session/posix_acl.py" "$root/session/wine_dacl.py" "$root/.local/bridge/"
 # XP's User Accounts: the provider Wine's netapi32 passes accounts to (patch 0179), and
 # its helper beside it (session/account.py), which runs the root helper through pkexec.
 compile "$root/.local/bridge/lunaticaccounts.dll" -std=gnu11 -shared "$helpers/lunaticaccounts.c" \

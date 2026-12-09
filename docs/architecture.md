@@ -16,7 +16,7 @@ Display manager (LightDM)
       ├─ session/network-places.c ..... devices on the local network in My Network Places
       ├─ session/removable.c .......... mounts USB sticks and memory cards
       ├─ session/netdrive-watch.c ..... takes network drives off line while their computer is away
-      ├─ session/smb_share.py --start . starts Samba if folders are shared, then ends
+      ├─ session/smb-share.c --start .. starts Samba if folders are shared, then ends
       ├─ proxy.exe (on Wine) .......... stand-ins for Linux windows, and their XP frames
       └─ xp-explorer.exe (on Wine) .... the XP shell (explorer.exe extracted from the ISO)
                     ↑ ↓  files in the IPC directory (WM ⇄ proxy ⇄ tray)
@@ -30,7 +30,7 @@ Preparation builds the following:
 | `wine/build.sh` | Fetches Wine 11.0, applies `wine/patches/` and builds it ([patches.md](patches.md)). |
 | `prefix/create.py`, `prefix/stage.py` | Create the Wine prefix for XP and install XP's DLLs, the COM registrations and the registry settings (registry profiles). Settings follow XP's language (Japanese: the MS UI Gothic font profile and MS Gothic for the console; English: classic Tahoma, Microsoft Sans Serif for MS Shell Dlg, Terminal for the console). The language is recorded as `language` in `xp-shell.json`. A file found equal to its source is remembered in `.staged.json` in the prefix (`prefix/samefile.py`) with both files' size, times and inode, and compared again only when one of these changes; deleting `.staged.json` is always safe. |
 | `bridge-wm/build.sh` | Builds proxy.exe and the other Win32 helper programs (`.local/bridge`). |
-| `prefix/extras.py` | Installs into the XP session's prefix the additions taken from the XP Explorer of [AshesTom's fork](https://github.com/AshesTom/win4wine) (XP icons in the notification area, Display Properties, sounds, Internet Explorer 6, Windows Media Player 9 and more), XP's [database components](../plans/jet.md) (ADO, OLE DB, DAO and the Jet 4.0 engine from the CD, unmodified, where XP's `MDAC.INF` puts them, registered as XP's setup does, and `native,builtin` for `msado15`, `oledb32`, `msdaps` and `msdasql`; 32-bit programs only), XP's [accessories and games](../plans/accessories.md) (`prefix/xp_components.py`: Paint, Calculator, Notepad, WordPad, Solitaire, Pinball and the rest, installed from the INFs of XP's optional components on the CD, with their files, registry and Start menu items) and the New menu's items (HIVECLS.INF's ShellNew keys, the templates, and XP's Create Shortcut wizard as `C:\xp\native\xpappwiz.cpl`, since Wine's `appwiz.cpl` lacks it), XP's `actxprxy.dll` in XP Explorer (the COM proxies that Taskbar Properties' Customize Notifications needs), XP's security zone values for running items (without them XP's shell drops clicks on the desktop's My Documents), the classes, names and icons of file types from the ISO's HIVECLS.INF and XP's shell32.dll (Wine registers `.dll`, `.txt` and others not at all or without an icon; only values the prefix lacks are added) and this fork's [Linux columns](#linux-columns-in-xps-folder-windows-xp-explorerhelperslinuxcolsc), [Open in Linux Terminal](#open-in-linux-terminal-sessionlinux-launchc), [Mount for disc images](#disc-images-sessioniso-mountc), [network drives](#network-drives-and-browsing-xp-explorerhelperslunaticnpc-sessionsmb_connectpy) and [folder sharing](#sharing-folders-xp-explorerhelperslunaticsharec-sessionsmb_sharepy), with the code in `xp-explorer/scripts/`. The colour schemes of Display Properties (New Schemes), which XP creates at the first logon, are built by `prefix/xp_schemes.py` from the ISO's HIVEDEF.INF and themeui.dll. When they change, bump `VERSION` and setup.sh installs them again. |
+| `prefix/extras.py` | Installs into the XP session's prefix the additions taken from the XP Explorer of [AshesTom's fork](https://github.com/AshesTom/win4wine) (XP icons in the notification area, Display Properties, sounds, Internet Explorer 6, Windows Media Player 9 and more), XP's [database components](../plans/jet.md) (ADO, OLE DB, DAO and the Jet 4.0 engine from the CD, unmodified, where XP's `MDAC.INF` puts them, registered as XP's setup does, and `native,builtin` for `msado15`, `oledb32`, `msdaps` and `msdasql`; 32-bit programs only), XP's [accessories and games](../plans/accessories.md) (`prefix/xp_components.py`: Paint, Calculator, Notepad, WordPad, Solitaire, Pinball and the rest, installed from the INFs of XP's optional components on the CD, with their files, registry and Start menu items) and the New menu's items (HIVECLS.INF's ShellNew keys, the templates, and XP's Create Shortcut wizard as `C:\xp\native\xpappwiz.cpl`, since Wine's `appwiz.cpl` lacks it), XP's `actxprxy.dll` in XP Explorer (the COM proxies that Taskbar Properties' Customize Notifications needs), XP's security zone values for running items (without them XP's shell drops clicks on the desktop's My Documents), the classes, names and icons of file types from the ISO's HIVECLS.INF and XP's shell32.dll (Wine registers `.dll`, `.txt` and others not at all or without an icon; only values the prefix lacks are added) and this fork's [Linux columns](#linux-columns-in-xps-folder-windows-xp-explorerhelperslinuxcolsc), [Open in Linux Terminal](#open-in-linux-terminal-sessionlinux-launchc), [Mount for disc images](#disc-images-sessioniso-mountc), [network drives](#network-drives-and-browsing-xp-explorerhelperslunaticnpc-sessionsmb-connectc) and [folder sharing](#sharing-folders-xp-explorerhelperslunaticsharec-sessionsmb-sharec), with the code in `xp-explorer/scripts/`. The colour schemes of Display Properties (New Schemes), which XP creates at the first logon, are built by `prefix/xp_schemes.py` from the ISO's HIVEDEF.INF and themeui.dll. When they change, bump `VERSION` and setup.sh installs them again. |
 
 ## How the XP shell runs
 
@@ -677,18 +677,18 @@ would hear nothing. Ours is built to look like it.
   `"removable": {"forget_autoplay": true}` the session forgets it at each logon.
 - `autoplay.exe PATH [--disc]` tries a folder as a stick (or a disc).
 
-## Network drives and browsing (`xp-explorer/helpers/lunaticnp.c`, `session/smb_connect.py`)
+## Network drives and browsing (`xp-explorer/helpers/lunaticnp.c`, `session/smb-connect.c`)
 
 XP's **Map Network Drive** and **Disconnect Network Drive** connect `\\SERVER\share` to a letter ([plan](../plans/samba.md)).
 The dialogs are XP's own: Wine's `mpr.dll` hands them to XP's `mprui.dll` (patch 0172), which shows `netplwiz.dll`'s.
 
 ```text
-XP's dialogs ─► mpr WNetAddConnection3W ─► lunaticnp.dll ─► smb_connect.py ─► gio mount smb://SERVER/share
-                                              │                  └─► dosdevices/unc/SERVER/share ─► gvfs's FUSE folder
+XP's dialogs ─► mpr WNetAddConnection3W ─► lunaticnp.dll ─► smb-connect ─► gio mount smb://SERVER/share
+                                              │               └─► dosdevices/unc/SERVER/share ─► gvfs's FUSE folder
                                               └─► mountmgr: Y: ─► unc/SERVER/share, a network drive
 
 XP's folders ─► mpr WNetOpenEnumW ─► lunaticnp.dll ─┬─► computers.txt (session/network-shortcuts.c): the workgroup
-                                                    └─► smb_connect.py ─► gvfs smb://SERVER/: its shares
+                                                    └─► smb-connect ─► gvfs smb://SERVER/: its shares
 ```
 
 - **The provider** is `C:\xp\bin\lunaticnp.dll`, registered as "Microsoft Windows Network" in
@@ -722,7 +722,7 @@ Map Network Drive wizard. Wine patch 0175 passes the shell's questions to the pr
   `NetGetJoinInformation` names this computer's). Its computers are those that announce `_smb._tcp`, read from
   `C:\xp\network-places\computers.txt`, which [My Network Places](#my-network-places-sessionnetwork-placesc-sessionnetwork-shortcutsc) writes: no
   second scan, and none with it switched off. XP shows each with its comment, "Visitor's laptop (laptop)".
-- **A computer's shares** come from gvfs's own browsing (`smb://SERVER/`), through `smb_connect.py`, with each share's comment
+- **A computer's shares** come from gvfs's own browsing (`smb://SERVER/`), through `smb-connect`, with each share's comment
   and without hidden ones (`$`). gvfs has the keyring and the same logon as the mounts. It offers no anonymous logon there and
   takes no empty password, so a computer that asks is told a user it does not know, which Samba ("map to guest = Bad User")
   and Windows with its Guest account take for a guest.
@@ -737,7 +737,7 @@ Map Network Drive wizard. Wine patch 0175 passes the shell's questions to the pr
   as `\\NAME` they open. gvfs lists the shares of a computer that has just left from its memory; opening one then fails after
   about 20 s. Errors show as "Network error (53)" where XP says it in words.
 
-## Sharing folders (`xp-explorer/helpers/lunaticshare.c`, `session/smb_share.py`)
+## Sharing folders (`xp-explorer/helpers/lunaticshare.c`, `session/smb-share.c`)
 
 XP's **Sharing** tab of a folder's or drive's Properties, "Sharing and Security..." on its menu and "Share this folder" in
 the task pane share it with the network, and XP's hand marks its icon ([plan](../plans/samba.md)). The tab is XP's own,
@@ -746,12 +746,12 @@ the task pane share it with the network, and XP's hand marks its icon ([plan](..
 
 ```text
 ntshrui.dll ─► netapi32 NetShare* ─► lunaticshare.dll ─► reads /var/lib/samba/usershares
-              (Wine patch 0176)             └─► smb_share.py ─► net usershare add/delete
-                                                       └─► systemctl start/stop smbd nmbd
+              (Wine patch 0176)             └─► smb-share ─► net usershare add/delete
+                                                    └─► systemctl start/stop smbd nmbd
 ```
 
 - **A share is a Samba usershare**, a file that Samba reads as it changes; no root is involved. `lunaticshare.dll` lists
-  them by reading the files, since the shell asks for every folder it shows; only a change starts `smb_share.py` (through
+  them by reading the files, since the shell asks for every folder it shows; only a change starts `smb-share` (through
   `linuxhelper.h`, as the network provider starts its helper). A share made on the Linux side (`net usershare add`) shows in
   XP too.
 - **Paths**: a usershare names a Linux folder. The Windows path it was shared by is kept in
@@ -765,13 +765,13 @@ ntshrui.dll ─► netapi32 NetShare* ─► lunaticshare.dll ─► reads /var/
   files for the forced user's, and nobody could overwrite a file. Reading only, unless "Allow network users to change my
   files" is ticked; the folder's Linux permissions still apply. Names Samba refuses, among them any Linux user's, get XP's
   error.
-- **Visitors pass through the folders above a share by an entry for `lunatic-net`** (`smb_share.py`, task 9 of
+- **Visitors pass through the folders above a share by an entry for `lunatic-net`** (`smb-share`, task 9 of
   plans/acl-overhaul.md): execute only, on each folder above the share that they cannot pass already. A folder that is private,
   or belongs to another user, is refused instead (`ACCESS_DENIED`). The entries are kept in
   `~/.local/state/win4wine/share-entries.json` with the shares that need them: a delete takes away what nothing needs, and logon
   puts back what is missing (after a `chmod 700` of the home folder, say) and takes away the entries of folders that have become
   private, with a line in `shares.log`.
-- **The home folder is never shared**, nor a folder it is in (`smb_share.py`): keys and passwords are in it. My Documents is
+- **The home folder is never shared**, nor a folder it is in (`smb-share`): keys and passwords are in it. My Documents is
   that folder, so XP says "Access denied" there; folders in it can be shared. A share of it made before is named in
   `shares.log` at each logon, and can still be removed. The tab gives Everyone rights on a folder even when its share is
   refused; Wine patch 0185 keeps it from doing that to the home folder. **Names that start with a dot are out of visitors'
@@ -835,7 +835,7 @@ checks, for Windows programs, Linux programs and Samba alike. The XP list itself
   target folder passes on, so a file moved out of a private folder is no longer private, as on XP.
 - **The home folder** (0185): a list that would open it up to the group or others is refused, and neither its mode nor its
   stored list changes. A share below it makes it 0710, which lets visitors pass through and keeps the group out
-  (`sshd` accepts that, see [the set-up](#sharing-folders-xp-explorerhelperslunaticsharec-sessionsmb_sharepy)).
+  (`sshd` accepts that, see [the set-up](#sharing-folders-xp-explorerhelperslunaticsharec-sessionsmb-sharec)).
 - **Limits**: a file closed on Linux inside a folder that is already closed looks like any other file in it, so sharing
   the folder opens it, as XP would. Passing rights on takes a moment in a big folder. On ext4 without `ea_inode`, a stored
   list over about 4 KB cannot be kept, and the rights are set without it.

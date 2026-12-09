@@ -30,6 +30,7 @@ Evidence: tests/file_acl.py --task 13 on the bench (C26, C27, C29 to C31);
 tests/recycle.c, netshare.c, inherit-source.c and home-rights.c pass.
 Scope: only the XP shell session. The Windows 7 session shows stored lists as
 before.
+Upstream: no: behind the opt-in, for the XP session's access lists (with 0120)
 ---
  server/change.c |  11 +--
  server/fd.c     |  12 ++-
@@ -128,7 +129,7 @@ index a9bdfaa..da3d017 100644
      return unix_acl_to_sd( st, &acl, user, group );
  }
  
-+/* whether an entry of an ACL only lets a user or group pass through: smb_share.py gives the visitors such an entry on
++/* whether an entry of an ACL only lets a user or group pass through: smb-share gives the visitors such an entry on
 + * the folders above a share.  Windows lets everyone pass, so XP's lists have nothing to say about it. */
 +static int only_passes( const struct unix_acl_entry *e )
 +{
