@@ -4,8 +4,9 @@ Status (2026-12-09): **tasks 1–8 done**, on `master`/`origin` and on the EeePC
 Upstream has nothing new since the merge (`ce8cfd6`, fetched 2026-12-09 10:15). On the EeePC every applet of the series
 reaches Linux: volume, Mouse, Keyboard, Power Options (2026-12-09 00:10–00:20), Date and Time's zone (2026-12-08), and
 Internet Time off and on through the permission prompt (2026-12-09 10:48, after Wine 0226's fix). **Next:** task 9 (XP
-Network Connections) later, when the user asks. **Open, for another session (the user's decision, 2026-12-09):** since the
-sync, 20 idle minutes crash Xorg on the EeePC and end the session (DPMS now on, libpciaccess bug; "As built", task 8).
+Network Connections) later, when the user asks. **Open, P1 in BUGS.md for the next bug-fixing session (the user's decision,
+2026-12-09):** since the sync, 20 idle minutes crash Xorg on the EeePC and end the session (DPMS now on, libpciaccess bug;
+"As built", task 8).
 
 ## Why
 
@@ -97,7 +98,7 @@ the others conflict mostly in docs (Japanese ↔ English), and in code in `prefi
   running server. Before the sync the EeePC never got there: `/etc/X11/xorg.conf.d/10-nodpms.conf` sets every time to 0.
   Now idle-watch sends `dpms` from XP's power scheme (`xset q`: Off 1200, DPMS Enabled). Options: rebuild libpciaccess with
   upstream's NULL check (MR !43, p3-bugs task 11 option 2), have screen.py leave DPMS alone where Xorg cannot take it, or
-  modesetting. The user takes it up in another session (2026-12-09); noted in BUGS.md.
+  modesetting. The user's decision (2026-12-09): a P1 bug in BUGS.md (P1 list, item 10), for the next bug-fixing session.
 - 0228's cplfile command needed extras VERSION 52 (their commit did not raise it).
 - No pulse server in a fresh install's package list (as upstream): with none running Wine falls back to ALSA.
 
