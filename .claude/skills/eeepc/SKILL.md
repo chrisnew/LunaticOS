@@ -68,8 +68,7 @@ their paths still exist (`tools/eeepc/README.md`). The backups of 2026-11-30 are
 To see what a path's Linux permissions and XP's list say, `python3 tools/show-rights.py PATH...` (it changes nothing).
 
 The permission prompt ([plans/uac.md](../../../plans/uac.md)): `tools/eeepc/prompt-time.py`, piped to the EeePC's Python over
-ssh while the user tries things, prints how long each prompt took to show; `tools/eeepc/prompt-profile.py` times the steps
-of its start there on an Xvfb, without touching the screen. Their heads have the commands.
+ssh while the user tries things, prints how long each prompt took to show. Its head has the command.
 
 `tools/eeepc/acl-walk-time.py PROBE [--files 5000]` times what the Sharing tab does to a big folder (rights passed on,
 Wine patch 0190). `PROBE` is `file-acl-test.exe`, built here (`tests/build.sh`) and copied over. It changes only the

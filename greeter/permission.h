@@ -61,6 +61,9 @@ struct Dialog {
     double preview[3];
     /* A part that could not be drawn (NULL when all were there). */
     const char *(*problem)(Dialog *dialog);
+    /* Where the part NAME is ("message", "program", "action", "user", "password", "error", "ok", "cancel",
+     * "close"), from the dialog's corner; FALSE when the look has no such part. For the tests. */
+    gboolean (*place)(Dialog *dialog, const Prompt *prompt, const char *name, Rect *rect);
 };
 
 /* The looks: NULL with *PROBLEM (to be freed) when the files lack something. */

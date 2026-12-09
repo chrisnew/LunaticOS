@@ -237,6 +237,23 @@ static void fade(Dialog *dialog, guint8 *data, int width, int height)
     }
 }
 
+/* Where the part NAME is, for the tests (permission.c's "place"). */
+static gboolean place(Dialog *dialog, const Prompt *prompt, const char *name, Rect *rect)
+{
+    static const struct {
+        const char *name;
+        int rect;
+    } places[] = {{"message", R_MESSAGE}, {"program", R_PROGRAM}, {"action", R_ACTION}, {"user", R_USER},
+                  {"password", R_PASSWORD}, {"error", R_ERROR}, {"ok", R_OK}, {"cancel", R_CANCEL}};
+    (void)prompt;
+    for (gsize i = 0; i < G_N_ELEMENTS(places); i++)
+        if (!strcmp(name, places[i].name)) {
+            *rect = ((XpDialog *)dialog)->rects[places[i].rect];
+            return TRUE;
+        }
+    return FALSE;
+}
+
 static const char *problem_of(Dialog *dialog)
 {
     return luna_missing(((XpDialog *)dialog)->luna);
@@ -250,7 +267,7 @@ Dialog *xp_dialog(const char *assets, int dpi, char **problem)
     gsize size_of;
     const guint8 *data;
 
-    x->base = (Dialog){size, target, draw, fade, {58 / 255.0, 110 / 255.0, 165 / 255.0}, problem_of};
+    x->base = (Dialog){size, target, draw, fade, {58 / 255.0, 110 / 255.0, 165 / 255.0}, problem_of, place};
     x->dpi = dpi;
     for (int i = 0; i < R_COUNT; i++)
         x->rects[i] = (Rect){dpi_px(RECTS[i].x, dpi), dpi_px(RECTS[i].y, dpi), dpi_px(RECTS[i].w, dpi),

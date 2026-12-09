@@ -73,7 +73,7 @@ FILES = {
     # Properties' Computer Name tab, netid.dll (sysdm.cpl itself is in 'cpl').
     **dict.fromkeys(('timedate.cpl', 'main.cpl', 'devmgr.dll', 'mmsys.cpl', 'mmdriver.inf', 'netid.dll'), 'settings'),
     # XP's "Enter Network Password" dialog, whose banner of keys the permission
-    # prompt draws (greeter/permission.py).
+    # prompt draws (greeter/permission.c).
     'credui.dll': 'credui',
     # XP's Printers and Faxes: its folder, queue and property windows, which
     # Wine's printui.dll does not have (prefix/extras.py, plans/printers.md).

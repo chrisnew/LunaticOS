@@ -1101,6 +1101,34 @@ static void drive(void)
             g_free(text);
             g_strfreev(words);
             continue;
+        } else if (!strcmp(command, "place")) {
+            /* Where a part is, from the preview's corner too. */
+            Rect r;
+            int w, h;
+            dialog->size(dialog, &prompt, &w, &h);
+            if (dialog->place && dialog->place(dialog, &prompt, a, &r))
+                printf("{\"rect\": [%d, %d, %d, %d], \"origin\": [%d, %d]}\n", r.x, r.y, r.w, r.h,
+                       MAX(0, floor_div(1024 - w, 2)), MAX(0, floor_div(600 - h, 2)));
+            else
+                puts("null");
+            fflush(stdout);
+            g_strfreev(words);
+            continue;
+        } else if (!strcmp(command, "fade")) {
+            /* The screen behind the dialog: a row of pixels in hexadecimal, and what becomes of it. */
+            gsize length = strlen(a) / 8 * 4;
+            guint8 *data = g_malloc(length + 1);
+            for (gsize i = 0; i < length; i++)
+                data[i] = (guint8)(g_ascii_xdigit_value(a[2 * i]) << 4 | g_ascii_xdigit_value(a[2 * i + 1]));
+            dialog->fade(dialog, data, (int)(length / 4), 1);
+            putchar('"');
+            for (gsize i = 0; i < length; i++)
+                printf("%02x", data[i]);
+            puts("\"");
+            fflush(stdout);
+            g_free(data);
+            g_strfreev(words);
+            continue;
         } else if (!strcmp(command, "target")) {
             printf("%s\n", target_name(dialog->target(dialog, &prompt, atoi(a), atoi(b))));
             fflush(stdout);
@@ -1133,28 +1161,6 @@ static void wake(int number)
     }
 }
 
-/* Whose files ASSETS are: "reactos" (extract/reactos.py's manifest names it),
- * "win7" (extract/win7.py's, with aero.msstyles) or "xp". */
-static const char *shell_of(const char *assets)
-{
-    char *manifest = g_build_filename(assets, "manifest.json", NULL), *text = NULL;
-    char *aero = g_build_filename(assets, "themes/Aero/aero.msstyles", NULL);
-    const char *shell = "xp";
-
-    if (g_file_get_contents(manifest, &text, NULL, NULL)) {
-        Json *data = json_parse(text, NULL);
-        if (data && data->type == J_OBJECT && json_get(data, "reactos"))
-            shell = "reactos";
-        json_free(data);
-    }
-    if (!strcmp(shell, "xp") && g_file_test(aero, G_FILE_TEST_IS_REGULAR))
-        shell = "win7";
-    g_free(text);
-    g_free(aero);
-    g_free(manifest);
-    return shell;
-}
-
 int main(int argc, char **argv)
 {
     int dpi = 96;
@@ -1174,7 +1180,6 @@ int main(int argc, char **argv)
     };
     GOptionContext *context = g_option_context_new(NULL);
     GError *error = NULL;
-    char **original = g_strdupv(argv);
 
     g_option_context_set_summary(context, "Ask for an administrator's password, over the faded screen.");
     g_option_context_add_main_entries(context, entries, NULL);
@@ -1208,37 +1213,8 @@ int main(int argc, char **argv)
     }
     char *problem = NULL;
     const char *why = NULL;
-    const char *shell = assets ? shell_of(assets) : "xp";
-    if (assets && strcmp(shell, "xp")) {
-        /* ReactOS's and Windows 7's looks are still the Python program's. */
-        char *self = g_file_read_link("/proc/self/exe", NULL), *bridge = g_path_get_dirname(self ? self : ".");
-        char *script = g_build_filename(bridge, "..", "..", "greeter", "xp-permission.py", NULL);
-        int in[2];
-        char **command = strv_new("python3", script, NULL);
-        strv_extend(&command, original + 1);
-        /* The line read goes back onto its stdin, before what follows. */
-        if (pipe(in) == 0) {
-            pid_t feeder = fork();
-            if (feeder == 0) {
-                char bytes[4096];
-                ssize_t n;
-                close(in[0]);
-                if (write(in[1], line->str, line->len) < 0)
-                    _exit(0);
-                while ((n = read(STDIN_FILENO, bytes, sizeof(bytes))) > 0)
-                    if (write(in[1], bytes, n) < 0)
-                        break;
-                _exit(0);
-            }
-            close(in[1]);
-            dup2(in[0], STDIN_FILENO);
-        }
-        signal(SIGTERM, SIG_DFL);
-        execvp(command[0], command);
-        permission_log("failed: cannot start %s", script);
-        say("failed");
-        return 0;
-    }
+    /* LunaticOS: XP's look only. Upstream draws ReactOS's and Windows 7's here too, for their files
+     * (plans/upstream-sync-2026-12-13.md, D4). */
     if (!assets)
         why = WELCOME_CONFIG " names no files";
     Request *request = why ? NULL : request_parse(line->str, &why);
