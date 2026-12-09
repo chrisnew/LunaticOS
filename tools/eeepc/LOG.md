@@ -109,7 +109,8 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   user agreed to the reproduction), and LightDM started a new one. On the new server (library mapped, not deleted): `xset dpms
   force off`, `force on`, `+dpms`, `force standby`, `-dpms` each 3 s apart, the same Xorg pid throughout, no backtrace in
   `Xorg.0.log`. In the user's session (logon 00:29, Xorg 4065, `xset q`: Off 1200) the monitor went off at 00:50:03 and Xorg stayed
-  up (polled every 30 s until 00:51:34, no backtrace). A log off: not seen yet.
+  up (polled every 30 s until 00:51:34, no backtrace). Log off at 00:53: LightDM's SIGTERM ended Xorg 4065 with return value 0 (`x-0.log.old`: "Server terminated
+  successfully (0)"); before, every log off since 2026-12-01 ended in signal 11.
 - **Undo:** `sudo apt-mark unhold libpciaccess0 && sudo apt install --reinstall libpciaccess0=0.17-3+b3`, then restart X.
 - **Setup:** this machine's own: only the `intel` DDX (rebuilt for this GPU, `xorg-intel/`) brings libdrm_intel into Xorg;
   Debian's default `modesetting` does not.
