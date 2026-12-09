@@ -5,6 +5,8 @@
 #                                (extract/extract.py's output), then make it LightDM's greeter;
 #                                SESSION is the default session (xp-shell, or xp-shell-wayland)
 #   greeter/install.sh --remove  go back to the greeter LightDM used before
+#   greeter/install.sh --update  replace the Python greeter an earlier version (before 2026-12-13)
+#                                installed with the C one, with the files it has already
 # With XP's greeter the XP session can also lock the screen (/etc/pam.d/win4wine-lock).
 # Restart LightDM afterwards. Without the XP files the greeter starts lightdm-gtk-greeter.
 set -euo pipefail
@@ -17,7 +19,25 @@ if [[ ${1:-} == --remove ]]; then
     printf 'Removed %s; LightDM uses its previous greeter after a restart.\n' "$seat"
     exit 0
 fi
-assets=${1:?Usage: greeter/install.sh ASSETS [SESSION] | --remove}
+if [[ ${1:-} == --update ]]; then
+    # scripts/setup.sh runs this every time, also without --greeter. The C greeter
+    # reads the same copied files. (LunaticOS: XP's greeter only; upstream also
+    # updates ReactOS's and Windows 7's.)
+    [[ -d $share/code ]] || exit 0
+    desktop=/usr/share/xgreeters/xp-greeter.desktop
+    if grep -q "^Exec=$share/code/" "$desktop" 2>/dev/null; then
+        [[ -x $root/.local/bridge/xp-greeter ]] ||
+            { printf '%s is not built: run bridge-wm/build.sh first\n' "$root/.local/bridge/xp-greeter" >&2; exit 1; }
+        sudo install -Dm755 "$root/.local/bridge/xp-greeter" /usr/local/libexec/win4wine-xp-greeter
+        sudo install -Dm644 "$root/greeter/xp-greeter.desktop" "$desktop"
+        printf 'Updated %s to the C greeter\n' "$desktop"
+    fi
+    # The lock screen checks the password with it.
+    sudo install -Dm644 "$root/greeter/win4wine-lock.pam" /etc/pam.d/win4wine-lock
+    sudo rm -rf "$share/code"
+    exit 0
+fi
+assets=${1:?Usage: greeter/install.sh ASSETS [SESSION] | --remove | --update}
 for f in system32/logonui.exe system32/msgina.dll system32/winlogon.exe fonts/msgothic.ttc; do
     [[ -f $assets/$f ]] || { printf 'Missing %s: extract again with extract/extract.py\n' "$assets/$f" >&2; exit 1; }
 done
@@ -28,7 +48,7 @@ sudo install -d -m755 "$share/assets/system32" "$share/assets/fonts" "$share/ass
     "$share/assets/themes/Luna"
 # The greeter itself, where LightDM's user can run it; an earlier version's scripts go.
 sudo install -Dm755 "$root/.local/bridge/xp-greeter" /usr/local/libexec/win4wine-xp-greeter
-sudo rm -f "$share"/code/{xp-greeter,welcomeinput}.py
+sudo rm -rf "$share/code"
 # The session's lock screen (greeter/xp-lock.c) checks the password with this.
 sudo install -Dm644 "$root/greeter/win4wine-lock.pam" /etc/pam.d/win4wine-lock
 sudo install -m644 "$assets"/system32/{logonui.exe,msgina.dll,winlogon.exe} "$share/assets/system32/"

@@ -134,7 +134,8 @@ plans/p2-bugs.md task 3; costs packages and size), `6ffa1ae` XComposite.
 | `5b2c6b4` permission prompt in C | `6f18d79` | **our shield** drawn in permission-xp.c instead of their padlock; render test compares with our permission.py (128 pictures pass); polkit-test.sh builds the C prompt and tells prompts apart by process (a new prompt can get the old window's X id) |
 | `65ae129` Python prompt removed | `dc699fe` | C prompt draws XP only (its Python fallback for other shells removed); test taken from theirs with our shield's check instead of the padlock's; prompt-profile.py removed |
 | `0dc2cf2` cursor themes in C | `da0a777` | the theme is byte for byte our cursors.py's (77 files); other shells' branches unused (D4) |
-| `902a3ee` greeter without Python | (this commit) | welcome.py, xpres.py and their comparison tests removed; greeter_layout.py gives the Python version's 48 results exactly (37 of them differ from XP's measured boxes, as before) |
+| `902a3ee` greeter without Python | `e5c5ad3` | welcome.py, xpres.py and their comparison tests removed; greeter_layout.py gives the Python version's 48 results exactly (37 of them differ from XP's measured boxes, as before) |
+| `9b9efec` setup moves old installs off Python | (this commit) | `greeter/install.sh --update` for XP's greeter only, run by every setup; session/install.sh already rewrote xp-shell-session each run (ours kept); INSTALL.md says to rerun setup after a pull |
 
 Patches a port touches get the `Upstream:` header line from their row if they lack it (197 lacked one on
 2026-12-13; the hook refuses otherwise): 0162 (good), 0189 (no) so far.

@@ -464,6 +464,9 @@ EOF
 fi
 
 step 'Login screen and cursors'
+# A Python Welcome screen of an earlier version (before 2026-12-13) becomes the C one,
+# also when this run has no --greeter.
+"$root/greeter/install.sh" --update
 if [[ $greeter == yes ]]; then
     "$root/greeter/install.sh" "$assets" "$([[ $wayland == yes ]] && echo xp-shell-wayland || echo xp-shell)"
     if [[ -n $dpi ]]; then

@@ -47,6 +47,11 @@ scripts/setup.sh --media /path/to/WindowsXPSP3.iso --greeter
 
 If it fails, just run it again: finished steps are skipped. Everything it builds stays in `.local/` of this checkout.
 
+**After every `git pull`, run `scripts/setup.sh` again before logging out.** Since 2026-12-13 the session, the Welcome
+screen, the lock screen and the password prompt are C programs, and their Python versions (`session/supervisor.py` and
+others) are gone. Pulling alone leaves the login screen's session pointing at a file that no longer exists, and it ends at
+once. Setup rewrites the session and replaces a Python Welcome screen with the C one, also without `--greeter`.
+
 ## 2. What the script does
 
 1. Installs packages (Wine's build dependencies, Xorg, python3-xlib, fcitx5 + Mozc, UDisks2 for mounting disc images and USB sticks, gvfs and Samba for network drives and sharing, CUPS for printing, …), and LightDM if there is no display manager.
