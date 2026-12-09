@@ -997,8 +997,8 @@ Center is not installed; in its place:
 - XP's screens while logging on and logging off are shown inside the session by `.local/bridge/xp-splash` (`greeter/xp-splash.c`). Until the shell has started it is
   the screen with just the large "welcome" that XP shows while starting. Without the greeter installed, it draws from this checkout's
   `.local/assets`.
-- `greeter/cursors.py` makes XP's cursors into an X cursor theme (`win4wine-xp`) from the user's user32.dll.
-  The session hands it to Linux programs in `XCURSOR_THEME`, and to GTK also through XSETTINGS (`session/xsettings.c`,
+- `greeter/cursors.c` (`.local/bridge/cursor-theme`) makes XP's cursors into an X cursor theme (`win4wine-xp`) from the
+  user's user32.dll. The session hands it to Linux programs in `XCURSOR_THEME`, and to GTK also through XSETTINGS (`session/xsettings.c`,
   `Gtk/CursorThemeName`): GTK prefers a cursor theme in the user's `~/.config/gtk-3.0/settings.ini` (KDE Plasma and others
   write one) over `XCURSOR_THEME`, but XSETTINGS over that. If another XSETTINGS manager runs, it is left to that one.
 

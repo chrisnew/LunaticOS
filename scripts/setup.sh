@@ -479,7 +479,7 @@ EOF
 else
     # XP's cursors for the session only; LightDM, if any, keeps its own greeter.
     theme=$(mktemp -d)
-    python3 "$root/greeter/cursors.py" "$assets/resources/user32.dll" "$theme/win4wine-xp"
+    "$local/bridge/cursor-theme" "$assets/resources/user32.dll" "$theme/win4wine-xp"
     sudo rm -rf /usr/share/icons/win4wine-xp
     sudo cp -r "$theme/win4wine-xp" /usr/share/icons/
     sudo chmod -R a+rX /usr/share/icons/win4wine-xp
