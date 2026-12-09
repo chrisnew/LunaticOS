@@ -95,7 +95,7 @@ def run():
                   GLib.Variant('(su)', (AUTHORITY, 0)), None, Gio.DBusCallFlags.NONE, -1, None)
 
     helper = shlex.join([sys.executable, str(ROOT / 'tools/bench/helper-mock.py')])
-    prompt = [sys.executable, str(ROOT / 'greeter/xp-permission.py'), '--dpi', args.dpi, '--assets', args.assets,
+    prompt = [str(ROOT / '.local/bridge/xp-permission'), '--dpi', args.dpi, '--assets', args.assets,
               '--helper', helper]
     if args.lock_request:
         prompt += ['--lock-request', args.lock_request]

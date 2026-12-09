@@ -605,14 +605,17 @@ class Screen:
         return status == self.X.AlreadyGrabbed
 
     def prompt(self):
-        """Wait for the prompt to take input; its window."""
+        """Wait for the prompt to take input; its window and process, for gone()."""
         window = wait_for(self.window, 'the prompt')
         wait_for(self.grabbed, 'the prompt to hold the keyboard')
         time.sleep(0.5)
-        return window
+        return window, prompts()
 
-    def gone(self, window):
-        wait_for(lambda: self.window() != window, 'the prompt to close')
+    def gone(self, prompt):
+        # The next prompt's window can have the same ID (a new X client gets the
+        # IDs of the one that just left), so the process tells them apart.
+        window, pids = prompt
+        wait_for(lambda: self.window() != window or not set(pids) & set(prompts()), 'the prompt to close')
 
     def drive(self, *actions):
         subprocess.run([sys.executable, '-B', str(ROOT / 'tools/eeepc/drive.py'), *actions], check=True,
@@ -640,6 +643,18 @@ def processes(word):
     for path in Path('/proc').glob('[0-9]*/cmdline'):
         try:
             if word.encode() in path.read_bytes() and alive(path.parent.name):
+                found.append(int(path.parent.name))
+        except OSError:
+            pass
+    return found
+
+
+def prompts():
+    """The prompt's processes (.local/bridge/xp-permission)."""
+    found = []
+    for path in Path('/proc').glob('[0-9]*/comm'):
+        try:
+            if path.read_text().strip() == 'xp-permission' and alive(path.parent.name):
                 found.append(int(path.parent.name))
         except OSError:
             pass
@@ -677,7 +692,7 @@ def real_typed_at_once(b):
     """Typed as soon as it holds the keyboard, while it may still be loading
     what it needs to read the keys."""
     process = b.pkexec()
-    window = wait_for(b.screen.window, 'the prompt')
+    window = wait_for(b.screen.window, 'the prompt'), prompts()
     wait_for(b.screen.grabbed, 'the prompt to hold the keyboard')
     b.screen.enter(PASSWORD)
     b.approved(process)
@@ -692,7 +707,7 @@ def real_wrong_then_right(b):
     b.screen.shot('3-checking')
     b.screen.checked()
     b.screen.shot('4-wrong')
-    equal((process.poll(), b.screen.window()), (None, window), 'the prompt stays')
+    equal((process.poll(), b.screen.window()), (None, window[0]), 'the prompt stays')
     b.screen.enter(PASSWORD)
     b.approved(process)
 
@@ -739,11 +754,11 @@ def real_second_administrator(b):
 def real_two_requests(b):
     first, second = b.pkexec(), b.pkexec()
     window = b.screen.prompt()
-    equal(len(processes('xp-permission.py')), 1, 'prompts at once')
+    equal(len(prompts()), 1, 'prompts at once')
     b.screen.enter(PASSWORD)
     b.screen.gone(window)
     b.screen.prompt()
-    equal(len(processes('xp-permission.py')), 1, 'prompts at once')
+    equal(len(prompts()), 1, 'prompts at once')
     equal(sum(p.poll() is None for p in (first, second)), 1, 'one request still waits')
     b.screen.enter(PASSWORD)
     b.approved(first)

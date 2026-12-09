@@ -2,7 +2,7 @@
 """A made-up polkit-agent-helper-1 for trying the permission prompt where there
 is no polkit (the bench's session), as the prompt's --helper:
 
-  python3 greeter/xp-permission.py --assets .local/assets \\
+  .local/bridge/xp-permission --assets .local/assets \\
       --helper 'python3 tools/bench/helper-mock.py' < request.json
 
 The password is "Secret ^1", for any user, or the argument after the command

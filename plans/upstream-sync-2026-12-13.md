@@ -126,12 +126,20 @@ plans/p2-bugs.md task 3; costs packages and size), `6ffa1ae` XComposite.
 | `e85a5b0` disc opens in the folder shell | `cf5808f` | taken for XP too (same linux-launch.c) |
 | `156c9c3` network shortcuts in C | `438992a` | |
 | `cfadf77` network drives and sharing in C | `4bfad1b` | C keeps our names (lunatic-net, lunaticos-guest, lunatic*.dll); extras VERSION 56 |
+| `ef05a47` User Accounts in C | `2fa138c` | org.lunaticos.account, 50-lunaticos-accounts.rules kept; setup.sh runs `account-setup`; extras VERSION 57; polkit-test.sh builds the C helpers; win4wine-network (Repair) built but unused |
+| `a74d8a4` Samba setup in C | `b7539af` | our smb.conf markers and names; setup.sh runs `samba-setup` |
+| `2286891` Welcome library | `afd86ba` | |
+| `73245c3` logon/log-off screens in C | `addcf91` | w7-splash.py stays deleted; Dockerfile gets imagemagick (xp_splash test) |
+| `3510193` LightDM greeter in C | `bf7d1d3` | tests/greeter_session.py not taken (shell choice) |
+| `5b2c6b4` permission prompt in C | (this commit) | **our shield** drawn in permission-xp.c instead of their padlock; render test compares with our permission.py (128 pictures pass); polkit-test.sh builds the C prompt and tells prompts apart by process (a new prompt can get the old window's X id) |
 
 Patches a port touches get the `Upstream:` header line from their row if they lack it (197 lacked one on
 2026-12-13; the hook refuses otherwise): 0162 (good), 0189 (no) so far.
 
 Follow-ups found on the way: `tools/eeepc/login-time.py` imports the Python supervisor to time each step; it needs a new
 way (status.json and log times) before the EeePC measurement in task 5.
+`tools/eeepc/prompt-profile.py` profiles the Python prompt's start; it goes with the Python prompt (`65ae129`), as
+`prompt-time.py` (which now matches `xp-permission`) times the C one on the screen.
 
 ## Tasks
 

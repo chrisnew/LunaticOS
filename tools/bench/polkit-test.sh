@@ -1,10 +1,11 @@
 #!/bin/bash
 # The permission prompt's agent (session/polkit-agent.c) against the real
 # polkit, first with a made-up prompt, then with the real one
-# (greeter/xp-permission.py) on Xvfb and polkit's own helper. It runs in a
-# throwaway container of the bench's image with polkitd and pkexec installed,
-# prints PASS or FAIL for each check and exits with 1 on any FAIL. The
-# container is removed at the end, also after a failure.
+# (greeter/permission.c, .local/bridge/xp-permission) on Xvfb and polkit's
+# own helper. It runs in a throwaway container of the bench's image with
+# polkitd and pkexec installed, prints PASS or FAIL for each check and exits
+# with 1 on any FAIL. The container is removed at the end, also after a
+# failure.
 #
 #   tools/bench/polkit-test.sh [SHOTS]    SHOTS: a folder for screenshots of
 #                                         the real prompt's states
@@ -49,6 +50,11 @@ docker exec -w "$checkout" "$name" sh -ec 'flags="-std=gnu11 -O2 -Wall -Wextra -
     gcc $flags -o .local/bridge/account-setup session/account-setup.c $(pkg-config --cflags --libs glib-2.0)
     gcc $flags -o .local/bridge/win4wine-account session/account-root.c
     gcc $flags -o .local/bridge/win4wine-network session/network-root.c'
+# The prompt, as bridge-wm/build.sh builds it.
+docker exec -w "$checkout" "$name" sh -ec 'flags="-std=gnu11 -O2 -Wall -Wextra -Wno-unused-parameter"
+    gcc $flags -o .local/bridge/xp-permission greeter/permission.c greeter/permission-xp.c greeter/luna.c \
+        greeter/welcome.c greeter/res.c greeter/xwin.c session/w4w.c -Igreeter -Isession \
+        $(pkg-config --cflags --libs pangocairo gdk-pixbuf-2.0 x11 xcursor) -ldl -lpthread -lm'
 docker exec "$name" chown -R tester "$checkout/.local"
 status=0
 docker exec -w "$checkout" "$name" python3 -B tools/bench/polkit-test.py || status=$?

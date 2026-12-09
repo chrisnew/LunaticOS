@@ -168,7 +168,7 @@ removes itself (it installs `polkitd`, `pkexec` and the agent's build tools, so 
 (they need `.local/assets` with `credui`). It prints PASS or FAIL for each check. `polkit-test.sh DIR` saves screenshots of
 the prompt's states there; `KEEP=1` leaves the container.
 
-The prompt itself (`greeter/xp-permission.py`) shows in the session with `python3 tools/bench/prompt.py` (from `bench.sh sh`,
+The prompt itself (`.local/bridge/xp-permission`) shows in the session with `python3 tools/bench/prompt.py` (from `bench.sh sh`,
 in the background: `> /tmp/answer 2>&1 &`): a made-up request, and `tools/bench/helper-mock.py` for polkit's helper, whose
 password is "Secret ^1". `--users a,b`, `--password` and `--lock-request` change that; its output is the prompt's answer.
 Only the screenshot of `shot` is needed to see it; type with `drive`.

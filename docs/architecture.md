@@ -314,16 +314,16 @@ everything else: nothing polls, so an idle machine is not woken up.
 - A lock screen that dies without unlocking (exit status 0) is started again. One that fails three times without ever locking is
   given up, so that a broken one does not restart for ever.
 
-## Administrator permission (`session/polkit-agent.c`, `greeter/xp-permission.py`)
+## Administrator permission (`session/polkit-agent.c`, `greeter/permission.c`)
 
 When something on the Linux side needs administrator rights through polkit (XP's User Accounts, `pkexec`, `systemctl` and
 other D-Bus services), the desktop fades to XP's grey and a dialog in XP's look says which program wants to do what, and
 asks for an administrator's password ([plans/uac.md](../plans/uac.md)). Only in the XP shell's X11 session.
 
 ```text
-program ─► polkitd ─► session/polkit-agent.c ─► greeter/xp-permission.py ─► polkit-agent-helper-1 ─► PAM
-             ▲         (Gio, one at a time)        (fades, draws, asks)          (setuid root)         │
-             └───────────────────────── "this user has proven who they are" ◄──────────────────────────┘
+program ─► polkitd ─► session/polkit-agent.c ─► greeter/permission.c ─► polkit-agent-helper-1 ─► PAM
+             ▲         (Gio, one at a time)      (fades, draws, asks)       (setuid root)         │
+             └─────────────────────── "this user has proven who they are" ◄───────────────────────┘
 supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or a screen saver, "show" after it
 ```
 
@@ -333,10 +333,10 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
 - **The agent** registers for the login session, takes calls from polkitd's own bus name only, shows one prompt at a time
   (further requests wait, for 120 s at most) and ends one that polkit cancels. Its log (`polkit.log`) names the action, the
   program and the outcome, never polkit's cookie or message.
-- **The prompt** is a process per request, drawn with cairo from the user's XP files (credui's banner of keys, Luna's frame,
-  buttons and fields, Tahoma; the title and the shield are ours). Its window is above everything (`_WIN4WINE_LOCK`) and it
-  holds the keyboard and the pointer; the password box takes input only while it has both. The password goes into the
-  helper's stdin and nowhere else. polkit's texts may come from any program: they are drawn as plain text, without control
+- **The prompt** (`.local/bridge/xp-permission`; `greeter/permission-xp.c` draws it with `greeter/luna.c`) is a process per
+  request, drawn with cairo from the user's XP files (credui's banner of keys, Luna's frame, buttons and fields, Tahoma; the
+  title and the shield are ours). Its window is above everything (`_WIN4WINE_LOCK`) and it holds the keyboard and the
+  pointer; the password box takes input only while it has both. The password goes into the helper's stdin and nowhere else. polkit's texts may come from any program: they are drawn as plain text, without control
   and bidirectional characters, cut to fit. It ends by itself after 120 s without input, on a change of the screen's size and
   when a lock screen shows.
 - **The lock screen and the screen saver come first.** Two windows must never read a password at once: the supervisor has the

@@ -58,7 +58,7 @@ def prompt_age():
     """Seconds since the prompt's own process started, or None."""
     for path in Path('/proc').glob('[0-9]*/cmdline'):
         try:
-            if b'xp-permission.py' not in path.read_bytes():
+            if b'xp-permission' not in path.read_bytes():
                 continue
             rest = (path.parent / 'stat').read_text().rsplit(')', 1)[1].split()
         except OSError:

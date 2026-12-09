@@ -31,7 +31,7 @@ def main():
     parser.add_argument('--lock-request', help="the session's, for Win+L")
     args = parser.parse_args()
     helper = [sys.executable, str(HELPER)] + ([args.password] if args.password else [])
-    command = [sys.executable, str(ROOT / 'greeter/xp-permission.py'), '--assets', str(ROOT / '.local/assets'),
+    command = [str(ROOT / '.local/bridge/xp-permission'), '--assets', str(ROOT / '.local/assets'),
                '--helper', shlex.join(helper)]
     if args.lock_request:
         command += ['--lock-request', args.lock_request]

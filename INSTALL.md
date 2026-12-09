@@ -198,7 +198,7 @@ crisp on every output; set the DPI to the scale of the output you mostly use (14
   Update, then run `scripts/setup.sh --media ISO --theme luna` (or `classic`) again.
 - The password prompt ("Administrator permission") ends by itself after 120 s without input, and Escape cancels it. Should
   it not close, press Ctrl+Alt+F2 for a text console (or use a shell already open over ssh), log in and run
-  `pkill -f xp-permission.py`; Ctrl+Alt+F7 goes back. What it did is in `polkit.log`. To switch it off, set
+  `pkill -x xp-permission`; Ctrl+Alt+F7 goes back. What it did is in `polkit.log`. To switch it off, set
   `"permission_prompt": false` and log on again; until it is set back, XP's User Accounts cannot change anything.
 - If the Welcome screen does not appear: `/var/log/lightdm/seat0-greeter.log`. When something it needs is missing, it falls back to LightDM's usual greeter.
 
