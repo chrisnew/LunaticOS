@@ -1,7 +1,7 @@
 # Plan: the P2 shell bugs of 2026-12-06
 
 Status (2026-12-10): tasks 1 and 2 done; task 3 parked (player opens, playback fails; user: leave it); task 4 parked (Explorer adds
-recent documents, the Start menu list is still empty; user: park it). task 5 (Help and Support) done on the bench 2026-12-10. Next: task 6 (showcase, BUGS.md, then the EeePC check of tasks 1-5). Commits on
+recent documents, the Start menu list is still empty; user: park it). task 5 (Help and Support) done on the bench 2026-12-10. Task 6: showcase and BUGS.md done 2026-12-10; **waiting for the user** to agree to deploy to the EeePC and go through "To check on the EeePC". Commits on
 `master`: fff0a15, d30b4a8, 94d8742 (and plan commits). Nothing is deployed to the EeePC. Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
 
 Covers these P2 entries of BUGS.md: "Folder Options » View » Advanced settings: empty", "Alternate Data Streams are visible as
@@ -40,8 +40,8 @@ Order of the plans made on 2026-12-06 (one at a time: they all raise `prefix/ext
 | 2 | Alternate Data Streams shown as files | done 2026-12-07 | bench | none | fixed by Wine 0208; old files stay, the user removes them by hand (no setup step) |
 | 3 | Windows Media Player ends at once | parked 2026-12-07 | bench | d30b4a8 | opens; playing fails (4th cause); user: leave it as it is |
 | 4 | My Recent Documents is always empty | parked 2026-12-07 | bench | 94d8742 | Explorer's add works (MruLongList to shdocvw); Start menu shows (Empty), cause open, ideas in Findings; user: park it. Part 2 (WordPad/Notepad) not done |
-| 5 | Help and Support: our own pages | done 2026-12-10 | bench (w4w-p3) | see git log | D1: B; extras VERSION 53, `ie` group gains mshta.exe; [pictures](../docs/showcase.md#help-and-support) |
-| 6 | Showcase, BUGS.md, EeePC check | open | - | - | |
+| 5 | Help and Support: our own pages | done 2026-12-10 | bench (w4w-p3) | 6fba4c9 | D1: B; extras VERSION 53, `ie` group gains mshta.exe; [pictures](../docs/showcase.md#help-and-support) |
+| 6 | Showcase, BUGS.md, EeePC check | showcase and BUGS.md done 2026-12-10; EeePC check waits for the user | - | - | showcase: Folder Options (2026-12-06) and Help and Support; tasks 3 and 4 parked, nothing new to picture |
 
 ### Task 1: Folder Options » View » Advanced settings
 
