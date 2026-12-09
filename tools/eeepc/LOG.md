@@ -96,6 +96,30 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-10: Help and Support, prefix additions 53 (repo 911087c)
+
+- **What:** logged off. Checkout `git checkout -B master fork/master` (`0820d49` to `911087c`); the prefix's `*.reg` and
+  `.xp-extras` (52) saved in `.local/backup-before-extras53/`; `bridge-wm/build.sh`; then as `scripts/setup.sh` runs them:
+
+  ```sh
+  TMPDIR=$PWD/.local/tmp python3 extract/extract.py --only=ie \
+      ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso .local/assets
+  xvfb-run -a -s '-screen 0 1280x800x24' sh -c 'p=$PWD/.local/prefix w=$PWD/.local/wine-install/bin/wine
+      python3 prefix/extras.py $p --wine $w && python3 session/linux_apps.py $p --wine $w &&
+      python3 xp-explorer/scripts/pins.py $p --wine $w' > .local/extras53.log 2>&1
+  wineserver -k; wineserver -w
+  xvfb-run -a -s '-screen 0 1280x800x24' python3 prefix/stage.py $p --wine $w > .local/stage53.log 2>&1
+  ```
+
+- **Why:** [plans/p2-bugs.md](../../plans/p2-bugs.md) task 5: Help and Support (Start menu, F1) said "Windows cannot find
+  'helpctr.exe'"; now our `helpctr.exe` opens LunaticOS's own pages in XP's `mshta.exe` (extracted with the `ie` group).
+- **Result:** extraction of `ie` (19 files, now with `mshta.exe`); additions and stage 448 s in all, exit status 0;
+  `.xp-extras` says 53 and `extras.py --check` passes; `helpctr.exe` in syswow64, `mshta.exe` beside IE6, `C:\xp\help` there.
+  Session not checked yet.
+- **Undo:** the saved registry files and `.xp-extras` back into the prefix, `git checkout 0820d49`; delete
+  `drive_c/windows/syswow64/helpctr.exe` and `drive_c/xp/help`.
+- **Setup:** all of it from `scripts/setup.sh` (`extract.py`'s `ie` group via `--missing`, extras VERSION 53), repo 6fba4c9.
+
 ### 2026-12-10: libpciaccess0 rebuilt with a reference count, held (repo ab9046c)
 
 - **What:** on the development machine `tools/eeepc/libpciaccess/build.sh`; then `scp` of

@@ -1,12 +1,12 @@
 # Plan: the P2 shell bugs of 2026-12-06
 
-Status (2026-12-10): tasks 1 and 2 done; task 3 parked (player opens, playback fails; user: leave it); task 4 parked (Explorer adds
-recent documents, the Start menu list is still empty; user: park it). task 5 (Help and Support) done on the bench 2026-12-10. Task 6: showcase and BUGS.md done 2026-12-10; **waiting for the user** to agree to deploy to the EeePC and go through "To check on the EeePC". Commits on
+Status (2026-12-10): task 7 (Windows key after minimizing the only window) added and in progress; tasks 1 and 2 done; task 3 parked (player opens, playback fails; user: leave it); task 4 parked (Explorer adds
+recent documents, the Start menu list is still empty; user: park it). task 5 (Help and Support) done on the bench 2026-12-10. Task 6: showcase and BUGS.md done 2026-12-10; deploying to the EeePC (user agreed 2026-12-10; 911087c, logged off): bridge, `ie` group, prefix additions 53. Then the user logs on and goes through "To check on the EeePC". Commits on
 `master`: fff0a15, d30b4a8, 94d8742 (and plan commits). Nothing is deployed to the EeePC. Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
 
 Covers these P2 entries of BUGS.md: "Folder Options » View » Advanced settings: empty", "Alternate Data Streams are visible as
 regular files", "Windows Media Player ends at once", "My Recent Documents is always empty", "Help and Support Center does not
-work". The other P2 entries are in [dead-ends.md](dead-ends.md) (View system information, Power) and
+work", and (task 7, added 2026-12-10) "After minimizing the only window, the Windows key does nothing". The other P2 entries are in [dead-ends.md](dead-ends.md) (View system information, Power) and
 [wm-owned-windows.md](wm-owned-windows.md) (the two WM bugs).
 
 Order of the plans made on 2026-12-06 (one at a time: they all raise `prefix/extras.py`'s VERSION): [dead-ends.md](dead-ends.md),
@@ -42,6 +42,7 @@ Order of the plans made on 2026-12-06 (one at a time: they all raise `prefix/ext
 | 4 | My Recent Documents is always empty | parked 2026-12-07 | bench | 94d8742 | Explorer's add works (MruLongList to shdocvw); Start menu shows (Empty), cause open, ideas in Findings; user: park it. Part 2 (WordPad/Notepad) not done |
 | 5 | Help and Support: our own pages | done 2026-12-10 | bench (w4w-p3) | 6fba4c9 | D1: B; extras VERSION 53, `ie` group gains mshta.exe; [pictures](../docs/showcase.md#help-and-support) |
 | 6 | Showcase, BUGS.md, EeePC check | showcase and BUGS.md done 2026-12-10; EeePC check waits for the user | - | - | showcase: Folder Options (2026-12-06) and Help and Support; tasks 3 and 4 parked, nothing new to picture |
+| 7 | Windows key dead after minimizing the only window | in progress 2026-12-10 | - | - | added 2026-12-10 at the user's request; reproduce on the bench (w4w-p3) first |
 
 ### Task 1: Folder Options » View » Advanced settings
 
@@ -205,6 +206,29 @@ Done when: all the ways in open our Help and Support on the bench, and a re-run 
    and Support), pictures in `docs/images/showcase/` (skill `screenshots`).
 2. BUGS.md: each entry "fixed, untested (commit)".
 3. Ask the user to deploy and to go through "To check on the EeePC"; record the deploy in `tools/eeepc/LOG.md`.
+
+### Task 7: the Windows key after minimizing the only window
+
+Added 2026-12-10 (user). BUGS.md: "After minimizing the only window, the Windows key does nothing". Win+R `notepad`, minimize
+Notepad with its title bar button, press the Windows key: nothing; a click on the desktop brings it back. Seen with Help and
+Support too.
+
+What is known before starting: the WM grabs the Windows key (`shell_key` in `bridge-wm/wm.c`); unless a Linux window has the
+keyboard it replays the key to the X focus, and Wine 0029 opens the Start menu in the Wine process that gets it. After the
+minimize the X focus is on an unnamed window and `_NET_ACTIVE_WINDOW` is 0. The WM's `minimize` calls `focus_visible`, which
+with no other shown window gives the X focus to the **root** window, where no Wine thread gets the key. A click on the desktop
+gives it to the desktop (`focus_shell`). Related: 783ead3 (closing the last Linux window, fixed in the proxy).
+
+1. Reproduce on the bench with `tools/eeepc/focuswatch.py` running during the minimize: which window gets the focus, in what
+   order, and whether Wine asks to activate something (a `_NET_ACTIVE_WINDOW` request) before or after the WM's own choice.
+2. Fix: with nothing left to show, the keyboard goes where XP puts it (the desktop, as `lock_gone` and 783ead3 already do),
+   not to the root. Check both the WM and what Wine itself activates, so that neither undoes the other.
+3. Check on the bench (it must fail before): Notepad, minimize, Windows key opens the Start menu; the same with a Linux window
+   (xterm) as the only one; with two windows, minimizing the top one still activates the other; Alt+F4 after the minimize
+   opens "Shut Down Windows". `tests/wm_steps.py` still passes (`--record` only for a deliberate change).
+
+Done when: the checks above pass on the bench. Commit: `wm: …` (or `proxy:`), BUGS.md "fixed, untested". Picture: none (a fix
+that restores expected behaviour).
 
 ## Decisions
 
