@@ -1,28 +1,11 @@
 # Taking upstream win4wine's work of 2026-12-06 to 12-08 into LunaticOS
 
-Status (2026-12-09): on `master`/`origin` and deployed on the EeePC (checkout `9c91ef7`). Upstream has nothing new since
-the merge (`ce8cfd6`, fetched 2026-12-09). Task 8 on the EeePC, 2026-12-08 (seen in its screenshots): Sounds and Audio
-Devices (Volume tab: "PulseAudio Output"), Mouse, System (General, Computer Name: `cr-eeepc`), Date and Time, Internet Time
-(synchronized with time.windows.com) and Power Options (with the Hibernate tab, swap is there) open as XP's dialogs; setting
-the time zone asks through the permission prompt. Found there: applying XP's FLE zone made Linux's zone Europe/Kyiv; fixed in
-`9c91ef7` (the helper keeps a current zone with the same offsets), zone Europe/Sofia and NTP on afterwards (read 2026-12-09).
-The volume icon is not missing: XP hides it behind the tray's chevron (as before the sync). EeePC pictures replace the bench
-ones (Time Zone, Power Options) and add Internet Time and the permission prompt (docs/showcase.md, uncommitted).
-Checked on the EeePC 2026-12-09 00:10–00:20 (session of the user's logon, every value put back): **volume** slider and Mute
-reach PulseAudio (13 → 14 %, mute yes/no) and a change made with pactl moves the slider; the tray's volume icon opens XP's
-Volume Control; **Mouse** button swap sets libinput Left Handed 1/0, pointer speed sets Accel Speed 0 → 0.6 at once;
-**Keyboard** repeat delay sets `xset` 500 → 750 ms on Apply; **Power Options** plugged-in monitor 20 → 25 min sets DPMS Off
-1200 → 1500 s, about a minute after Apply (screen.py reads the registry files, which the wineserver writes late).
-**Bug: Internet Time off does not reach Linux.** Unticking and Apply leave `Parameters\Type=NoSync` and W32Time's Start
-automatic, but no prompt shows and timedated's NTP stays on; no `settings.py` process runs at all (ps sampled every 0.2 s),
-not even `ntp-status`. The svchost (`-k LocalServiceNetworkRestricted`) has w32time.dll loaded and WIN4WINE_SETTINGS in its
-environment; `settings.py ntp-status` by hand works. **Cause** (bench trace `+w32time`: "starting service, in session 0"):
-services.exe builds a service's environment from the registry only (CreateEnvironmentBlock without inheritance), so
-W32Time's Windows side never saw `WIN4WINE_SETTINGS` (its Unix environment has it, which misled). The same gap is in
-upstream's series. **Fixed in 0226** (`3370b39`, pushed): services.exe passes `WIN4WINE_SETTINGS` (only that one: the
-opt-in would switch on a dozen core-DLL changes in every service); on the bench the trace says "in session 1" and the
-helper runs. **Next:** deploy that Wine on the EeePC (needs the user logged off, then a logon; ask first), then Internet
-Time off/on in the session: timedated's NTP must follow, with the permission prompt (the user's password). Then task 8 done.
+Status (2026-12-09): **tasks 1–8 done**, on `master`/`origin` and on the EeePC (checkout `0820d49`, Wine `3370b39`).
+Upstream has nothing new since the merge (`ce8cfd6`, fetched 2026-12-09 10:15). On the EeePC every applet of the series
+reaches Linux: volume, Mouse, Keyboard, Power Options (2026-12-09 00:10–00:20), Date and Time's zone (2026-12-08), and
+Internet Time off and on through the permission prompt (2026-12-09 10:48, after Wine 0226's fix). **Next:** task 9 (XP
+Network Connections) later, when the user asks. **Open, for another session (the user's decision, 2026-12-09):** since the
+sync, 20 idle minutes crash Xorg on the EeePC and end the session (DPMS now on, libpciaccess bug; "As built", task 8).
 
 ## Why
 
@@ -91,6 +74,30 @@ the others conflict mostly in docs (Japanese ↔ English), and in code in `prefi
   (measure). Their 0225 makes services.exe share svchost.exe and starts the Workstation service (check memory).
 - 0226's w32time.inf hunks are anchored on LanmanWorkstation (EventLog's svchost group) instead of their AudioSrv (their
   Windows 7 patch 0227, not ours). The service is auto-start: a check for a new process at logon.
+- **Task 8 on the EeePC.** 2026-12-08: setup with Wine 0220–0228 (LOG.md); XP's FLE zone made Linux's zone Europe/Kyiv,
+  fixed in `9c91ef7` (the helper keeps a current zone with the same offsets). 2026-12-09 00:10–00:20, every value put back:
+  volume slider and Mute reach PulseAudio and pactl moves the slider; Mouse's button swap sets libinput Left Handed, pointer
+  speed Accel Speed; Keyboard's repeat delay sets `xset` on Apply; Power Options' monitor time sets DPMS Off about a minute
+  after Apply (screen.py reads the registry files, which the wineserver writes late). The volume icon sits behind the tray's
+  chevron, as before.
+- **Internet Time needed a fix of ours, Wine 0226 (`3370b39`).** services.exe builds a service's environment from the
+  registry only (CreateEnvironmentBlock without inheritance), so W32Time never saw `WIN4WINE_SETTINGS` (trace `+w32time`:
+  "in session 0"); unticking and Apply left `Parameters\Type=NoSync` but started no helper. Upstream's series has the same
+  gap. services.exe now passes that one variable (not the whole opt-in, which would switch on a dozen core-DLL changes in
+  every service). On the EeePC 2026-12-09 (LOG.md entry): Apply runs `settings.py ntp off`, the permission prompt asks
+  ("Turn network time synchronization on or off"), and after the password timedated logs "Set NTP to be disabled" and stops
+  timesyncd (10:48:40); ticked again, "Set NTP to be enabled" and timesyncd synchronizes (10:49:46). Zone Europe/Sofia
+  throughout. The tab shows Linux's server, `2.debian.pool.ntp.org`.
+- **The password has to come within ~20 s.** At 10:22 polkitd cancelled the request ~22 s after the prompt showed, before
+  a password was typed (polkit.log "cancelled by polkit", journal "FAILED to authenticate"). settings.py's busctl waits
+  120 s, so the limit is likely sd-bus's 25 s default between timedated and polkit (not checked). Not fixed.
+- **Found: since the sync, 20 idle minutes end the session on the EeePC.** Xorg crashed at 10:41:35, 20 min after the last
+  input: the DPMS Off timer (`bl_power` written, then `Segmentation fault at address 0x30` in `pci_device_vgaarb_set_target`),
+  the libpciaccess bug p3-bugs task 11 (wontfix) knew only at log off; Debian #1114853 already says `xset -dpms` crashes a
+  running server. Before the sync the EeePC never got there: `/etc/X11/xorg.conf.d/10-nodpms.conf` sets every time to 0.
+  Now idle-watch sends `dpms` from XP's power scheme (`xset q`: Off 1200, DPMS Enabled). Options: rebuild libpciaccess with
+  upstream's NULL check (MR !43, p3-bugs task 11 option 2), have screen.py leave DPMS alone where Xorg cannot take it, or
+  modesetting. The user takes it up in another session (2026-12-09); noted in BUGS.md.
 - 0228's cplfile command needed extras VERSION 52 (their commit did not raise it).
 - No pulse server in a fresh install's package list (as upstream): with none running Wine falls back to ALSA.
 
@@ -122,5 +129,5 @@ Pictures: [Control Panel](../docs/images/showcase/settings-control-panel.png),
 | 5 | TCP/IP Properties via NetworkManager | `8190c58` | settings_helper.py | ported 2026-12-08 |
 | 6 | Internet Time (0226), time by hand (0227), output probe, desk.cpl from Run (0228), test fix | `da8773c f899778 06e1242 c671308 69c863a 8f4d127` | tests | ported 2026-12-08; `f899778` folded into 0226, `8f4d127` into 0227 (the helper tests failed without it) |
 | 7 | Wine build, bench: every applet opens and changes what it should; screenshots | – | bench | done 2026-12-08 (bench `w4w-sync`): Wine builds (w32time, winepulse); Control Panel lists XP's Date and Time, Keyboard, Mouse, Power Options, Sounds, System; each opens as XP's dialog (Sounds: "No Audio Device", Internet Time: sync error, both as expected in a container); no helper errors in the logs. Changes reaching Linux are not testable in the container (no systemd, polkit, NetworkManager, pulse): EeePC. Pictured in docs/showcase.md, "XP's settings applets set up Linux" |
-| 8 | Merge mark, docs/upstream-sync.md row; EeePC (ask first) | – | EeePC | merge mark `313ea30` pushed 2026-12-08; deployed 2026-12-08; 2026-12-09 on the EeePC: volume, mouse, keyboard, power reach Linux; Internet Time did not (fixed in 0226, `3370b39`, bench), EeePC deploy and check open |
+| 8 | Merge mark, docs/upstream-sync.md row; EeePC (ask first) | – | EeePC | merge mark `313ea30` pushed 2026-12-08; deployed 2026-12-08; 2026-12-09 on the EeePC: volume, mouse, keyboard, power reach Linux; Internet Time did not (fixed in 0226, `3370b39`, bench); **done 2026-12-09 (EeePC)**: 0226 deployed, Internet Time off/on reaches timedated (As built) |
 | 9 | Round 2: XP Network Connections (`6ba4a55` + the base patches it needs) | `6ba4a55` | – | later |

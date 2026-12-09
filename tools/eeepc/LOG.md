@@ -95,6 +95,24 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-09: Wine 0226 fix, services get the settings helper (repo 0820d49)
+
+- **What:** logged off. Checkout `git fetch fork && git checkout -B master fork/master` (`9c91ef7` to `0820d49`); on the
+  development machine `wine/container-build.sh --deploy 192.168.1.9` from the worktree `.local/sync-1208` (debug build at
+  `3370b39`, the same patches as `master`; the Wine before it is `wine-install-old`, the one of 2026-12-08). Then the prefix
+  additions as `scripts/setup.sh` runs them after a Wine build: `wineserver -k`, in `xvfb-run` `prefix/extras.py`,
+  `session/linux_apps.py`, `xp-explorer/scripts/pins.py` (prefix and `--wine .local/wine-install/bin/wine`), `wineserver -k`
+  and `-w`, then `prefix/stage.py` in its own `xvfb-run`. Log in `/tmp/w4w-additions.log` there.
+- **Why:** XP's Internet Time turned off did not reach timedated: services.exe gave W32Time an environment from the registry
+  only, without `WIN4WINE_SETTINGS` ([plans/upstream-sync-2026-12-08.md](../../plans/upstream-sync-2026-12-08.md), task 8).
+  Wine 0226 now passes that one variable to services.
+- **Result:** every step exited 0 in 690 s; `extras.py --check` passes (VERSION 52). In the session (logged on 10:45):
+  Internet Time unticked and Apply asks through the permission prompt, and timedated stops timesyncd (10:48:40); ticked
+  again, it starts and synchronizes (10:49:46); zone Europe/Sofia. The first session (10:19) ended at 10:41 in an Xorg crash
+  at DPMS Off, see BUGS.md (not caused by this change: the sync turned DPMS on).
+- **Undo:** `.local/wine-install-old` back to `.local/wine-install`, `git checkout 9c91ef7`, then the same prefix additions.
+- **Setup:** Wine patch 0226 (`3370b39`), built by `scripts/setup.sh`; the additions are its step after a Wine build.
+
 ### 2026-12-08: XP's settings applets set up Linux, Wine 0220–0228, prefix additions 52 (repo 313ea30)
 
 - **What:** logged off. Checkout `git checkout -B master fork/master` (`01b8653` to `313ea30`); on the development machine
