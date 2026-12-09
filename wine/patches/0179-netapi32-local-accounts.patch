@@ -22,12 +22,13 @@ every name was taken.
 Change: in processes of the XP shell the local computer's account functions call
 the DLL that AccountProvider of HKLM\Software\win4wine names
 (LunaticOS's xp-explorer/helpers/lunaticaccounts.c, which reads the Linux users
-and changes them through session/account.py). NetUserSetInfo is new.
+and changes them through session/account.c). NetUserSetInfo is new.
 Evidence: tests/accounts.c in the XP session on the bench (the reads, and with
 WIN4WINE_ACCOUNT_TEST=1 the changes), and tests/accounts-provider.c, which calls
 the provider itself.
 Scope: opt-in (WIN4WINE_EXTERNAL_SHELL), only with a provider registered; other
 programs keep the old behaviour.
+Upstream: no: behind the opt-in, it hands XP's User Accounts to our own account provider DLL
 ---
  dlls/netapi32/netapi32.c    | 107 ++++++++++++++++++++++++++++++++++++++++++++
  dlls/netapi32/netapi32.spec |   2 +-

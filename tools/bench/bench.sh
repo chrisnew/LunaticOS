@@ -114,7 +114,7 @@ usermod -aG lpadmin tester
 CUPS
 }
 
-# XP's User Accounts: the root helper, installed as session/account_setup.py does, and run
+# XP's User Accounts: the root helper, installed by .local/bridge/account-setup, and run
 # through a stand-in for polkit's pkexec (pkexec-mock.py), which has no polkit here. tester is
 # in sudo, as the EeePC's user is.
 accounts() {
@@ -125,7 +125,7 @@ accounts() {
             echo \$! > /run/pkexec-mock.pid
             for i in \$(seq 50); do grep -q serving /tmp/pkexec-mock.log && break; sleep 0.1; done; }
         id -nG tester | grep -qw sudo || usermod -aG sudo,users tester
-        python3 -I $checkout/session/account_setup.py --user tester >/dev/null"
+        $checkout/.local/bridge/account-setup --user tester >/dev/null"
 }
 
 copy_checkout() {

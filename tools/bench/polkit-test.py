@@ -58,8 +58,10 @@ def start_polkitd():
 
 
 def account_setup(name):
-    subprocess.run([sys.executable, '-B', str(ROOT / 'session' / name), '--user', USER], check=True,
-                   stdout=subprocess.DEVNULL)
+    """The account set-up: the Python one of an earlier commit (NAME, in session/), or
+    None for today's, .local/bridge/account-setup (session/account-setup.c)."""
+    command = [sys.executable, '-B', str(ROOT / 'session' / name)] if name else [str(ROOT / '.local/bridge/account-setup')]
+    subprocess.run([*command, '--user', USER], check=True, stdout=subprocess.DEVNULL)
 
 
 def system():
@@ -90,7 +92,7 @@ def system():
                                   'LANG': 'en_US.UTF-8'})
     for line in tests.stdout:
         if line == 'UPGRADE\n':
-            account_setup('account_setup.py')
+            account_setup(None)
             assert not ACCOUNT_RULE.exists(), 'the set-up left the rule'
             # The action allows only a local active session: this copy of it
             # asks anyone what it asks such a session.
@@ -483,7 +485,7 @@ def agent_ends(b):
 
 
 def one_permission_for_a_wizard(b):
-    """The changes of XP's Add wizard through session/account.py, polkit and the
+    """The changes of XP's Add wizard through .local/bridge/account (session/account.c), polkit and the
     root helper: one prompt, and another one after the keeper has ended."""
     directory = b.directory / 'accounts'
     (directory / 'bin').mkdir(parents=True)
@@ -505,12 +507,12 @@ def one_permission_for_a_wizard(b):
         path, result = directory / f'request{len(count)}', directory / f'result{len(count)}'
         path.write_text(''.join(f'{k}={v}\n' for k, v in {**request, 'result': result}.items()))
         with open(directory / 'account.log', 'ab') as log:
-            return subprocess.Popen([sys.executable, '-I', str(ROOT / 'session/account.py'), str(path)],
+            return subprocess.Popen([str(ROOT / '.local/bridge/account'), str(path)],
                                     env=environment, stdin=subprocess.DEVNULL, stdout=log, stderr=log), result
 
     def answer(started):
         process, result = started
-        equal(process.wait(timeout=60), 0, 'account.py')
+        equal(process.wait(timeout=60), 0, 'account')
         return result.read_text().split('\n')[:2]
 
     def serve_keeper():

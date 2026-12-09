@@ -346,7 +346,7 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
 - **What it protects against**: people at the machine who do not know a password. **Not** programs that already run as the
   user: on X11 they can read the keyboard, send keys and draw a dialog that looks like this one. Vista's secure desktop has
   no counterpart here, and `sudo` in a terminal has the same limits.
-- **One prompt for a wizard**: XP's User Accounts shares one permission among its changes ([below](#accounts-xp-explorerhelperslunaticaccountsc-sessionaccountpy-sessionaccount_rootpy)).
+- **One prompt for a wizard**: XP's User Accounts shares one permission among its changes ([below](#accounts-xp-explorerhelperslunaticaccountsc-sessionaccountc-sessionaccount-rootc)).
 - **What must not ask**: what the session does by itself, with nobody to answer, tells polkit so (`--no-ask-password` for
   `systemctl`, `--no-user-interaction` for `udisksctl`), including the power commands that run as the session ends.
 
@@ -788,7 +788,7 @@ ntshrui.dll ─► netapi32 NetShare* ─► lunaticshare.dll ─► reads /var/
   network users to change my files" does not reach files that were closed on Linux, dot files and files with several hard
   links. In a writable share, visitors can rename a private folder, although they cannot open it, which XP does not allow.
   A folder reached only through a network drive cannot be shared. Windows 10 and later refuse guests
-  unless told otherwise: their users log on with an account made in XP's User Accounts ([below](#accounts-xp-explorerhelperslunaticaccountsc-sessionaccountpy-sessionaccount_rootpy)).
+  unless told otherwise: their users log on with an account made in XP's User Accounts ([below](#accounts-xp-explorerhelperslunaticaccountsc-sessionaccountc-sessionaccount-rootc)).
   A folder on a stick or disc cannot be shared if udisks2 mounted it below `/media/USER`: that folder belongs to root, and
   visitors cannot pass through it. Copy the folder into My Documents and share the copy.
 
@@ -840,7 +840,7 @@ checks, for Windows programs, Linux programs and Samba alike. The XP list itself
   the folder opens it, as XP would. Passing rights on takes a moment in a big folder. On ext4 without `ea_inode`, a stored
   list over about 4 KB cannot be kept, and the rights are set without it.
 
-## Accounts (`xp-explorer/helpers/lunaticaccounts.c`, `session/account.py`, `session/account_root.py`)
+## Accounts (`xp-explorer/helpers/lunaticaccounts.c`, `session/account.c`, `session/account-root.c`)
 
 XP's **User Accounts** (`netplwiz.dll`, `control userpasswords2` in Run) lists the computer's accounts, adds and removes
 them, changes their full name and type, and resets their passwords. They are Linux users with Samba accounts.
@@ -855,7 +855,7 @@ has no setting for its tabs. `control userpasswords2` in Run starts the dialog w
 
 ```
 netplwiz ─► netapi32 NetUser*, NetLocalGroup* (0179) ─► lunaticaccounts.dll ─┬─ reads Z:\etc\passwd and Z:\etc\group
-         └► advapi32 LookupAccountSid, Name (0181) ───────────┘              └─ changes: account.py ─► pkexec ─►
+         └► advapi32 LookupAccountSid, Name (0181) ───────────┘              └─ changes: account ─► pkexec ─►
                                                                                 /usr/local/libexec/win4wine-account (root)
 ```
 
@@ -870,13 +870,14 @@ netplwiz ─► netapi32 NetUser*, NetLocalGroup* (0179) ─► lunaticaccounts.
 - **New accounts are for sharing only**: their shell is `nologin`. They open the shared folders with their password, but
   cannot log on at the logon screen (which leaves them out), over SSH or on a console, since an account of its own has no XP
   desktop yet ([plans/samba.md](../plans/samba.md), decision 12).
-- **The root helper**: pkexec runs only a root-owned copy of `session/account_root.py` (`session/account_setup.py` installs
-  it, with its polkit action). polkit runs it only for the active local session and only after an administrator's password,
+- **The root helper**: pkexec runs only a root-owned copy of `.local/bridge/win4wine-account` (`session/account-root.c`, built
+  with only the C library and hardened; `.local/bridge/account-setup`, `session/account-setup.c`, installs it with its polkit
+  action, and with it `win4wine-network`, the root helper of XP's Network Connections' Repair, which LunaticOS does not use yet). polkit runs it only for the active local session and only after an administrator's password,
   which the [permission prompt](#administrator-permission-sessionpolkit-agentc-greeterxp-permissionpy) asks for. It checks every name and argument, runs no shell, takes passwords on stdin (from the DLL they
   travel in a file in `/run/user/UID`, deleted as it is read), and refuses to remove the account in use or the last
   administrator who can log on.
-- **One password for a wizard**: every change is an `account.py` of its own, and polkit asks each new parent of pkexec
-  again, while XP's Add wizard makes five calls at Finish. So the first `account.py` forks a **keeper**, which runs pkexec for
+- **One password for a wizard**: every change is an `account` (`session/account.c`) of its own, and polkit asks each new parent of pkexec
+  again, while XP's Add wizard makes five calls at Finish. So the first `account` forks a **keeper**, which runs pkexec for
   all of them, one at a time; the action is `auth_admin_keep`, which polkit remembers for one parent for a while. The
   others hand their request over on a socket in `/run/user/UID` (mode 0600, made under a lock file; the keeper checks the
   caller's uid and the request itself) and wait, so that one can say that the change may have been made if the keeper dies.

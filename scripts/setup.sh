@@ -216,11 +216,6 @@ fi
 if LC_ALL=C lpoptions -p PDF -l 2>/dev/null | grep -q '^TitlePref/.*: \*0'; then
     sudo lpadmin -p PDF -o TitlePref-default=1 || true
 fi
-# XP's User Accounts changes accounts through a root copy of session/account_root.py,
-# which polkit runs after an administrator's password (session/account_setup.py).
-if ! sudo python3 "$root/session/account_setup.py" --user "$(id -un)" --check; then
-    sudo python3 "$root/session/account_setup.py" --user "$(id -un)"
-fi
 if [[ $greeter == yes && $(cat /etc/X11/default-display-manager 2>/dev/null) != /usr/sbin/lightdm ]]; then
     printf 'Making LightDM the display manager (it was %s)\n' "$(cat /etc/X11/default-display-manager 2>/dev/null || echo none)"
     echo /usr/sbin/lightdm | sudo tee /etc/X11/default-display-manager >/dev/null
@@ -273,6 +268,15 @@ fi
 step 'Bridge'
 "$root/bridge-wm/build.sh" || { printf 'Building .local/bridge failed\n' >&2; exit 1; }
 printf 'Built .local/bridge\n'
+
+# XP's User Accounts changes accounts, and Network Connections repairs a
+# connection, through root copies of .local/bridge/win4wine-account and
+# win4wine-network (session/account-root.c, session/network-root.c), which
+# polkit runs after an administrator's password. account-setup
+# (session/account-setup.c) installs them, now that they are built.
+if ! sudo "$local/bridge/account-setup" --user "$(id -un)" --check; then
+    sudo "$local/bridge/account-setup" --user "$(id -un)"
+fi
 
 labwc=$local/labwc-install/bin/labwc
 if [[ $wayland == yes ]]; then

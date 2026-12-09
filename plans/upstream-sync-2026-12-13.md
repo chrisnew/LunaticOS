@@ -119,6 +119,16 @@ plans/p2-bugs.md task 3; costs packages and size), `6ffa1ae` XComposite.
 | `bff45a3` keyboard in C | `a9ba0e7` | |
 | `11ef9ed` docs | in `a9ba0e7` | our patches.md row changed there |
 | `023bddc` settings helper in C | `f3b1115` | our zone fix taken from their `e1e9e51` port now |
+| `3e40053` Japanese Notepad | `674a1fb` | their Wine 0293 → our **0229** (maybe); extras VERSION 54 |
+| `28ae401` win4wine-wine in C | `03a606e` | `shell_find()` finds XP only (supervisor and win4wine-wine) |
+| `82a8bb7` Linux apps in C | `cc8a276` | |
+| `cae7e1a` iso-mount in C | `9baccce` | shell-verbs.c kept, not built (D4); extras VERSION 55 |
+| `e85a5b0` disc opens in the folder shell | `cf5808f` | taken for XP too (same linux-launch.c) |
+| `156c9c3` network shortcuts in C | `438992a` | |
+| `cfadf77` network drives and sharing in C | `4bfad1b` | C keeps our names (lunatic-net, lunaticos-guest, lunatic*.dll); extras VERSION 56 |
+
+Patches a port touches get the `Upstream:` header line from their row if they lack it (197 lacked one on
+2026-12-13; the hook refuses otherwise): 0162 (good), 0189 (no) so far.
 
 Follow-ups found on the way: `tools/eeepc/login-time.py` imports the Python supervisor to time each step; it needs a new
 way (status.json and log times) before the EeePC measurement in task 5.

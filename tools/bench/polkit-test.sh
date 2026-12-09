@@ -31,6 +31,9 @@ tar -C "$root" --exclude=__pycache__ -cf - session greeter tools/bench tools/eee
 # The account set-up as it was while it wrote a rule, for the upgrade from it.
 git -C "$root" show "$old_setup:session/account_setup.py" |
     docker exec -i "$name" sh -c "cat > $checkout/session/account_setup_old.py"
+# with the root helper it installed from beside itself (Python then; session/account-root.c now)
+git -C "$root" show "$old_setup:session/account_root.py" |
+    docker exec -i "$name" sh -c "cat > $checkout/session/account_root.py"
 echo "container $name: installing polkit"
 docker exec "$name" sh -c 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -yq \
     --no-install-recommends polkitd pkexec gcc pkg-config libglib2.0-dev' >/tmp/polkit-test-apt.$$ 2>&1 ||
@@ -39,6 +42,13 @@ rm -f /tmp/polkit-test-apt.$$
 # The agent, as bridge-wm/build.sh builds it.
 docker exec -w "$checkout" "$name" sh -c 'mkdir -p .local/bridge && gcc -std=gnu11 -O2 -Wall -Wextra -Wno-unused-parameter \
     -o .local/bridge/polkit-agent session/polkit-agent.c $(pkg-config --cflags --libs gio-unix-2.0)'
+# XP's User Accounts: its helper, the root helpers and their set-up, as bridge-wm/build.sh builds them.
+docker exec -w "$checkout" "$name" sh -ec 'flags="-std=gnu11 -O2 -Wall -Wextra -Wno-unused-parameter"
+    gcc $flags -o .local/bridge/account session/account.c session/request.c session/w4w.c -Isession \
+        $(pkg-config --cflags --libs gio-2.0) -lm
+    gcc $flags -o .local/bridge/account-setup session/account-setup.c $(pkg-config --cflags --libs glib-2.0)
+    gcc $flags -o .local/bridge/win4wine-account session/account-root.c
+    gcc $flags -o .local/bridge/win4wine-network session/network-root.c'
 docker exec "$name" chown -R tester "$checkout/.local"
 status=0
 docker exec -w "$checkout" "$name" python3 -B tools/bench/polkit-test.py || status=$?
