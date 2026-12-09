@@ -991,7 +991,7 @@ Center is not installed; in its place:
 
 ## The login screen (`greeter/`)
 
-- `greeter/xp-greeter.py` is a LightDM greeter. It reads images and strings as PE resources from the user's XP logonui.exe, msgina.dll,
+- `greeter/xp-greeter.c` (`.local/bridge/xp-greeter`, installed as `/usr/local/libexec/win4wine-xp-greeter`) is a LightDM greeter, drawn on its own X window without GTK. It reads images and strings as PE resources from the user's XP logonui.exe, msgina.dll,
   winlogon.exe and others (no code is run). `greeter/welcome.py` draws the screen with cairo and Pango.
 - If needed files are missing, it switches to the ordinary greeter (lightdm-gtk-greeter) before connecting to LightDM.
 - XP's screens while logging on and logging off are shown inside the session by `.local/bridge/xp-splash` (`greeter/xp-splash.c`). Until the shell has started it is
