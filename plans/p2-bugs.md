@@ -45,7 +45,7 @@ Order of the plans made on 2026-12-06 (one at a time: they all raise `prefix/ext
 | 5 | Help and Support: our own pages | done 2026-12-10 | bench (w4w-p3) | 6fba4c9 | D1: B; extras VERSION 53, `ie` group gains mshta.exe; [pictures](../docs/showcase.md#help-and-support) |
 | 6 | Showcase, BUGS.md, EeePC check | showcase and BUGS.md done 2026-12-10; EeePC check waits for the user | - | - | showcase: Folder Options (2026-12-06) and Help and Support; tasks 3 and 4 parked, nothing new to picture |
 | 7 | Windows key dead after minimizing the only window | done 2026-12-10 on the bench; deployed to the EeePC (648cc7e, bridge built), check after the next login | bench (w4w-p3) | 648cc7e | WM: desktop gets focus and `_NET_ACTIVE_WINDOW`; proxy: minimized foreground frame passes to the desktop |
-| 8 | Minimizing a Linux window leaves the window below without the keyboard | done 2026-12-10 on the bench (option A); EeePC deploy waits for the user | bench (w4w-p3) | this task's `wm:` commit | found during task 7, older than it; cause known (frames never get `WM_STATE`) |
+| 8 | Minimizing a Linux window leaves the window below without the keyboard | done 2026-12-10 on the bench (option A); EeePC deploy waits for the user | bench (w4w-p3) | eb8ee90 | found during task 7, older than it; cause known (frames never get `WM_STATE`) |
 
 ### Task 1: Folder Options » View » Advanced settings
 
