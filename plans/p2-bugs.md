@@ -2,9 +2,9 @@
 
 Status (2026-12-10): task 7 (Windows key after minimizing the only window) done on the bench (648cc7e) and deployed to the
 EeePC (checkout at 648cc7e, `bridge-wm/build.sh` run while logged off); **waits for the user's next login** for the check
-("To check on the EeePC", item 6); task 8 (found on the way, older) proposed, waits for the user; tasks 1 and 2 done; task 3 parked (player opens, playback fails; user: leave it); task 4 parked (Explorer adds
+("To check on the EeePC", item 6); task 8 (found on the way, older) proposed, **waits for the user's choice** of fix A (recommended) or B (see task 8); tasks 1 and 2 done; task 3 parked (player opens, playback fails; user: leave it); task 4 parked (Explorer adds
 recent documents, the Start menu list is still empty; user: park it). task 5 (Help and Support) done on the bench 2026-12-10. Task 6: showcase and BUGS.md done 2026-12-10; deployed to the EeePC 2026-12-10 (911087c, logged off; LOG.md d7342a7): bridge, `ie` group, prefix additions 53, `--check` passes. **Waiting for the user** to log on and go through "To check on the EeePC". Commits on
-`master`: fff0a15, d30b4a8, 94d8742 (and plan commits). Nothing is deployed to the EeePC. Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
+`master`: fff0a15, d30b4a8, 94d8742, 6fba4c9, 648cc7e (and plan commits). Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
 
 Covers these P2 entries of BUGS.md: "Folder Options » View » Advanced settings: empty", "Alternate Data Streams are visible as
 regular files", "Windows Media Player ends at once", "My Recent Documents is always empty", "Help and Support Center does not
