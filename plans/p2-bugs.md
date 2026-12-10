@@ -1,10 +1,6 @@
 # Plan: the P2 shell bugs of 2026-12-06
 
-Status (2026-12-10): task 7 (Windows key after minimizing the only window) done on the bench (648cc7e) and deployed to the
-EeePC (checkout at 648cc7e, `bridge-wm/build.sh` run while logged off); **waits for the user's next login** for the check
-("To check on the EeePC", item 6); task 8 (found on the way, older): fix A (user's choice) done on the bench 2026-12-10 and deployed to the EeePC 2026-12-10 (checkout eb7ee9d, `bridge-wm/build.sh` while logged off); **waits for the user's login**, then Claude drives items 6 and 7 of "To check on the EeePC" (user agreed); tasks 1 and 2 done; task 3 parked (player opens, playback fails; user: leave it); task 4 parked (Explorer adds
-recent documents, the Start menu list is still empty; user: park it). task 5 (Help and Support) done on the bench 2026-12-10. Task 6: showcase and BUGS.md done 2026-12-10; deployed to the EeePC 2026-12-10 (911087c, logged off; LOG.md d7342a7): bridge, `ie` group, prefix additions 53, `--check` passes. **Waiting for the user** to log on and go through "To check on the EeePC". Commits on
-`master`: fff0a15, d30b4a8, 94d8742, 6fba4c9, 648cc7e (and plan commits). Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
+Status (2026-12-10): tasks 7 (Windows key after minimizing the only window) and 8 (the window below a minimized Linux window without the keyboard; fix A, the user's choice) **done and checked on the EeePC** 2026-12-10 (checkout eb7ee9d, WM rebuilt; Claude drove it after the user's login, items 6 and 7 of "To check on the EeePC" pass). Tasks 1 and 2 done; task 3 parked (player opens, playback fails; user: leave it); task 4 parked (Explorer adds recent documents, the Start menu list is still empty; user: park it); task 5 (Help and Support) done on the bench 2026-12-10. Task 6: showcase and BUGS.md done 2026-12-10; deployed to the EeePC 2026-12-10 (911087c; LOG.md d7342a7): bridge, `ie` group, prefix additions 53, `--check` passes. **Next: items 1 to 5 of "To check on the EeePC"** (tasks 1, 2, 5; 3 and 4 parked), not yet gone through: by the user, or by Claude if the user asks. Commits on `master`: fff0a15, d30b4a8, 94d8742, 6fba4c9, 648cc7e, eb8ee90 (and plan commits). Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
 
 Covers these P2 entries of BUGS.md: "Folder Options » View » Advanced settings: empty", "Alternate Data Streams are visible as
 regular files", "Windows Media Player ends at once", "My Recent Documents is always empty", "Help and Support Center does not
@@ -44,8 +40,8 @@ Order of the plans made on 2026-12-06 (one at a time: they all raise `prefix/ext
 | 4 | My Recent Documents is always empty | parked 2026-12-07 | bench | 94d8742 | Explorer's add works (MruLongList to shdocvw); Start menu shows (Empty), cause open, ideas in Findings; user: park it. Part 2 (WordPad/Notepad) not done |
 | 5 | Help and Support: our own pages | done 2026-12-10 | bench (w4w-p3) | 6fba4c9 | D1: B; extras VERSION 53, `ie` group gains mshta.exe; [pictures](../docs/showcase.md#help-and-support) |
 | 6 | Showcase, BUGS.md, EeePC check | showcase and BUGS.md done 2026-12-10; EeePC check waits for the user | - | - | showcase: Folder Options (2026-12-06) and Help and Support; tasks 3 and 4 parked, nothing new to picture |
-| 7 | Windows key dead after minimizing the only window | done 2026-12-10 on the bench; deployed to the EeePC (648cc7e, bridge built), check after the next login | bench (w4w-p3) | 648cc7e | WM: desktop gets focus and `_NET_ACTIVE_WINDOW`; proxy: minimized foreground frame passes to the desktop |
-| 8 | Minimizing a Linux window leaves the window below without the keyboard | done 2026-12-10 on the bench (option A); deployed to the EeePC 2026-12-10 (eb7ee9d, bridge built), check after the next login | bench (w4w-p3) | eb8ee90 | found during task 7, older than it; cause known (frames never get `WM_STATE`) |
+| 7 | Windows key dead after minimizing the only window | done 2026-12-10 on the bench; done on the EeePC 2026-12-10 (checked with eb7ee9d after login) | bench (w4w-p3), EeePC | 648cc7e | WM: desktop gets focus and `_NET_ACTIVE_WINDOW`; proxy: minimized foreground frame passes to the desktop |
+| 8 | Minimizing a Linux window leaves the window below without the keyboard | done 2026-12-10 on the bench (option A); done on the EeePC 2026-12-10 (eb7ee9d) | bench (w4w-p3), EeePC | eb8ee90 | found during task 7, older than it; cause known (frames never get `WM_STATE`) |
 
 ### Task 1: Folder Options » View » Advanced settings
 
@@ -257,7 +253,7 @@ that restores expected behaviour).
   opens the Start menu. `tests/wm_steps.py` PASS (no `--record`), `tests/wm_integration.py` PASS.
 - Not fixed: an xterm minimized over Notepad leaves Notepad without the keyboard (task 8; also with the code before this task).
 
-### Task 8 (done on the bench 2026-12-10): minimizing a Linux window leaves the window below without the keyboard
+### Task 8 (done, EeePC 2026-12-10): minimizing a Linux window leaves the window below without the keyboard
 
 Found 2026-12-10 during task 7; older than it (checked with 911087c's WM and proxy). BUGS.md has the entry.
 
@@ -310,8 +306,11 @@ As built (bench, w4w-p3, 2026-12-10; `bridge-wm/wm.c`, `docs/architecture.md`):
 - Not changed: the Alt+Tab switcher (a proxy window that is not a frame) still gets no answer, as before.
 - Task 7's proxy part (`pass_foreground` for a minimized frame) stays; with the frame's state answered it may no longer be
   needed, not tested without it.
-- Next: deploy to the EeePC with the user's OK (bridge rebuild, then `pkill -x wm` or a new login) and check item 7 of
-  "To check on the EeePC".
+- EeePC, 2026-12-10 (eb7ee9d, WM rebuilt while logged off, the user logged in, Claude drove it): Notepad alone minimized,
+  Windows key: Start menu; the same for a lone xterm (task 7). Notepad with the xterm over it, xterm minimized with its button:
+  Notepad active, its button pressed, typing goes into it (task 8). The xterm restored from the taskbar and with Alt+Tab takes
+  typing; maximized, minimized while maximized, restored maximized from the taskbar, un-maximized, takes typing; Alt+F4 on it
+  gives Notepad the keyboard. Notepad closed without saving afterwards.
 
 ## Decisions
 
@@ -420,7 +419,7 @@ Answer (user, 2026-12-06): **B, our own Help and Support.** Built in task 5.
 4. My Recent Documents: after a double click, `Recent` holds the .lnk (the menu list is known to be empty, parked).
 5. Help and Support from the Start menu, with F1 on the desktop and from a folder's Help menu: our pages, the icon, a task
    (Display Properties); a second start brings the same window forward. After `setup.sh`, `.local/assets/ie/mshta.exe` exists.
-6. Task 7 (deployed 2026-12-10, 648cc7e, takes effect at the next login): Notepad alone, minimize it, Windows key: the Start menu opens; the same with a lone xterm; Notepad restored from the
+6. **Passed 2026-12-10 (eb7ee9d).** Task 7: Notepad alone, minimize it, Windows key: the Start menu opens; the same with a lone xterm; Notepad restored from the
    taskbar takes typing.
-7. Task 8 (deployed 2026-12-10, eb7ee9d, takes effect at the next login): Notepad with an xterm over it, minimize the xterm with its button: Notepad looks active and takes
+7. **Passed 2026-12-10 (eb7ee9d).** Task 8: Notepad with an xterm over it, minimize the xterm with its button: Notepad looks active and takes
    typing; restore the xterm from the taskbar and with Alt+Tab: it takes typing; maximize, minimize and restore it.
