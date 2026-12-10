@@ -2,7 +2,7 @@
 
 Status (2026-12-10): task 7 (Windows key after minimizing the only window) done on the bench (648cc7e) and deployed to the
 EeePC (checkout at 648cc7e, `bridge-wm/build.sh` run while logged off); **waits for the user's next login** for the check
-("To check on the EeePC", item 6); task 8 (found on the way, older): fix A (user's choice) done on the bench 2026-12-10, **not deployed: waits for the user's OK to deploy** (with task 7's login check); tasks 1 and 2 done; task 3 parked (player opens, playback fails; user: leave it); task 4 parked (Explorer adds
+("To check on the EeePC", item 6); task 8 (found on the way, older): fix A (user's choice) done on the bench 2026-12-10 and deployed to the EeePC 2026-12-10 (checkout eb7ee9d, `bridge-wm/build.sh` while logged off); **waits for the user's login**, then Claude drives items 6 and 7 of "To check on the EeePC" (user agreed); tasks 1 and 2 done; task 3 parked (player opens, playback fails; user: leave it); task 4 parked (Explorer adds
 recent documents, the Start menu list is still empty; user: park it). task 5 (Help and Support) done on the bench 2026-12-10. Task 6: showcase and BUGS.md done 2026-12-10; deployed to the EeePC 2026-12-10 (911087c, logged off; LOG.md d7342a7): bridge, `ie` group, prefix additions 53, `--check` passes. **Waiting for the user** to log on and go through "To check on the EeePC". Commits on
 `master`: fff0a15, d30b4a8, 94d8742, 6fba4c9, 648cc7e (and plan commits). Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
 
@@ -45,7 +45,7 @@ Order of the plans made on 2026-12-06 (one at a time: they all raise `prefix/ext
 | 5 | Help and Support: our own pages | done 2026-12-10 | bench (w4w-p3) | 6fba4c9 | D1: B; extras VERSION 53, `ie` group gains mshta.exe; [pictures](../docs/showcase.md#help-and-support) |
 | 6 | Showcase, BUGS.md, EeePC check | showcase and BUGS.md done 2026-12-10; EeePC check waits for the user | - | - | showcase: Folder Options (2026-12-06) and Help and Support; tasks 3 and 4 parked, nothing new to picture |
 | 7 | Windows key dead after minimizing the only window | done 2026-12-10 on the bench; deployed to the EeePC (648cc7e, bridge built), check after the next login | bench (w4w-p3) | 648cc7e | WM: desktop gets focus and `_NET_ACTIVE_WINDOW`; proxy: minimized foreground frame passes to the desktop |
-| 8 | Minimizing a Linux window leaves the window below without the keyboard | done 2026-12-10 on the bench (option A); EeePC deploy waits for the user | bench (w4w-p3) | eb8ee90 | found during task 7, older than it; cause known (frames never get `WM_STATE`) |
+| 8 | Minimizing a Linux window leaves the window below without the keyboard | done 2026-12-10 on the bench (option A); deployed to the EeePC 2026-12-10 (eb7ee9d, bridge built), check after the next login | bench (w4w-p3) | eb8ee90 | found during task 7, older than it; cause known (frames never get `WM_STATE`) |
 
 ### Task 1: Folder Options » View » Advanced settings
 
@@ -422,5 +422,5 @@ Answer (user, 2026-12-06): **B, our own Help and Support.** Built in task 5.
    (Display Properties); a second start brings the same window forward. After `setup.sh`, `.local/assets/ie/mshta.exe` exists.
 6. Task 7 (deployed 2026-12-10, 648cc7e, takes effect at the next login): Notepad alone, minimize it, Windows key: the Start menu opens; the same with a lone xterm; Notepad restored from the
    taskbar takes typing.
-7. Task 8 (not deployed yet): Notepad with an xterm over it, minimize the xterm with its button: Notepad looks active and takes
+7. Task 8 (deployed 2026-12-10, eb7ee9d, takes effect at the next login): Notepad with an xterm over it, minimize the xterm with its button: Notepad looks active and takes
    typing; restore the xterm from the taskbar and with Alt+Tab: it takes typing; maximize, minimize and restore it.
