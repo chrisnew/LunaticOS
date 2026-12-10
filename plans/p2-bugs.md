@@ -1,6 +1,6 @@
 # Plan: the P2 shell bugs of 2026-12-06
 
-Status (2026-12-10): tasks 7 (Windows key after minimizing the only window) and 8 (the window below a minimized Linux window without the keyboard; fix A, the user's choice) **done and checked on the EeePC** 2026-12-10 (checkout eb7ee9d, WM rebuilt; Claude drove it after the user's login, items 6 and 7 of "To check on the EeePC" pass). Tasks 1 and 2 done; task 3 parked (player opens, playback fails; user: leave it); task 4 parked (Explorer adds recent documents, the Start menu list is still empty; user: park it); task 5 (Help and Support) done on the bench 2026-12-10. Task 6: showcase and BUGS.md done 2026-12-10; deployed to the EeePC 2026-12-10 (911087c; LOG.md d7342a7): bridge, `ie` group, prefix additions 53, `--check` passes. **Next: items 1 to 5 of "To check on the EeePC"** (tasks 1, 2, 5; 3 and 4 parked), not yet gone through: by the user, or by Claude if the user asks. Commits on `master`: fff0a15, d30b4a8, 94d8742, 6fba4c9, 648cc7e, eb8ee90 (and plan commits). Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
+Status (2026-12-10): **finished on the EeePC 2026-12-10**, apart from the parked tasks 3 and 4. Tasks 1, 2 and 5 checked there on 2026-12-10 (checkout eb7ee9d, prefix additions 53; Claude drove it after the user's OK): items 1 to 5 of "To check on the EeePC" pass; tasks 7 and 8 (items 6, 7) passed earlier the same day. Task 3 parked (the player opens, playback fails; user: leave it); found on the EeePC: Start » Run `wmplayer` says it cannot find the player (App Paths, see item 3; not fixed, asks the user). Task 4 parked (Explorer adds recent documents, the Start menu list is still empty; user: park it). Commits on `master`: fff0a15, d30b4a8, 94d8742, 6fba4c9, 648cc7e, eb8ee90 (and plan commits). Decision D1 answered on 2026-12-06: our own Help and Support pages (option B). **Next:** the user decides whether Run `wmplayer` is fixed now (in task 3) or waits with the parked player; then the next plan in order, [wm-owned-windows.md](wm-owned-windows.md) (task 1).
 
 Covers these P2 entries of BUGS.md: "Folder Options » View » Advanced settings: empty", "Alternate Data Streams are visible as
 regular files", "Windows Media Player ends at once", "My Recent Documents is always empty", "Help and Support Center does not
@@ -34,12 +34,12 @@ Order of the plans made on 2026-12-06 (one at a time: they all raise `prefix/ext
 
 | # | Task | Status | Where checked | Commit | Notes |
 |---|---|---|---|---|---|
-| 1 | Folder Options » View » Advanced settings | done 2026-12-06 | bench (w4w-cpl) | fff0a15 | extras VERSION 36 |
-| 2 | Alternate Data Streams shown as files | done 2026-12-07 | bench | none | fixed by Wine 0208; old files stay, the user removes them by hand (no setup step) |
-| 3 | Windows Media Player ends at once | parked 2026-12-07 | bench | d30b4a8 | opens; playing fails (4th cause); user: leave it as it is |
-| 4 | My Recent Documents is always empty | parked 2026-12-07 | bench | 94d8742 | Explorer's add works (MruLongList to shdocvw); Start menu shows (Empty), cause open, ideas in Findings; user: park it. Part 2 (WordPad/Notepad) not done |
-| 5 | Help and Support: our own pages | done 2026-12-10 | bench (w4w-p3) | 6fba4c9 | D1: B; extras VERSION 53, `ie` group gains mshta.exe; [pictures](../docs/showcase.md#help-and-support) |
-| 6 | Showcase, BUGS.md, EeePC check | showcase and BUGS.md done 2026-12-10; EeePC check waits for the user | - | - | showcase: Folder Options (2026-12-06) and Help and Support; tasks 3 and 4 parked, nothing new to picture |
+| 1 | Folder Options » View » Advanced settings | done 2026-12-06; done on the EeePC 2026-12-10 (eb7ee9d) | bench (w4w-cpl), EeePC | fff0a15 | extras VERSION 36 |
+| 2 | Alternate Data Streams shown as files | done 2026-12-07; done on the EeePC 2026-12-10 (eb7ee9d) | bench, EeePC | none | fixed by Wine 0208; old files stay, the user removes them by hand (no setup step) |
+| 3 | Windows Media Player ends at once | parked 2026-12-07 | bench, EeePC (opens, 2026-12-10) | d30b4a8 | opens; playing fails (4th cause); user: leave it as it is. EeePC: Run `wmplayer` does not find it (item 3) |
+| 4 | My Recent Documents is always empty | parked 2026-12-07 | bench, EeePC (2026-12-10: .lnk made, menu empty) | 94d8742 | Explorer's add works (MruLongList to shdocvw); Start menu shows (Empty), cause open, ideas in Findings; user: park it. Part 2 (WordPad/Notepad) not done |
+| 5 | Help and Support: our own pages | done 2026-12-10; done on the EeePC 2026-12-10 (eb7ee9d) | bench (w4w-p3), EeePC | 6fba4c9 | D1: B; extras VERSION 53, `ie` group gains mshta.exe; [pictures](../docs/showcase.md#help-and-support) |
+| 6 | Showcase, BUGS.md, EeePC check | done 2026-12-10 (EeePC check: items 1 to 7 pass) | EeePC | - | showcase: Folder Options (2026-12-06) and Help and Support; tasks 3 and 4 parked, nothing new to picture |
 | 7 | Windows key dead after minimizing the only window | done 2026-12-10 on the bench; done on the EeePC 2026-12-10 (checked with eb7ee9d after login) | bench (w4w-p3), EeePC | 648cc7e | WM: desktop gets focus and `_NET_ACTIVE_WINDOW`; proxy: minimized foreground frame passes to the desktop |
 | 8 | Minimizing a Linux window leaves the window below without the keyboard | done 2026-12-10 on the bench (option A); done on the EeePC 2026-12-10 (eb7ee9d) | bench (w4w-p3), EeePC | eb8ee90 | found during task 7, older than it; cause known (frames never get `WM_STATE`) |
 
@@ -410,15 +410,42 @@ Answer (user, 2026-12-06): **B, our own Help and Support.** Built in task 5.
   logging stand-in in syswow64 recorded each; the shell is 32-bit, so syswow64). Without the file: "Windows cannot find
   'helpctr.exe'". Other XP callers pass `-url hcp://...`; our helper opens its start page for any arguments.
 
+- 2026-12-10 (EeePC check): `tools/eeepc/drive.py type` drops `(` and `)` on the EeePC's German layout (the address bar got
+  `Program Files x86`); `chord Shift_L+8` / `Shift_L+9` type them. Likely `type_char` picks a level-0 keypad key for the
+  keysym (`min` by level); not fixed.
+
 ## To check on the EeePC
 
 1. Folder Options » View: the list; "Hide extensions" takes effect.
+   **Passed 2026-12-10 (eb7ee9d).** Explorer » Tools » Folder Options » View shows XP's tree (Files and Folders, Hidden files and
+   folders, Managing pairs of Web pages …). "Hide extensions for known file types" unticked, Apply: `H:\Pictures` shows
+   `25xp.jpg`, `994286.jpeg`; ticked again, Apply: `25xp`, `994286`. Left ticked, as found.
 2. `find ~ -xdev -name '*:*' -size 0 -type f` (read only): old stream files; and that no new one appears after a picture
    folder in Thumbnails view.
+   2026-12-10, read only: 8 files, all `Thumbs.db:encryptable`, dated 2026-11-27 to 2026-12-02 (`~/Pictures`, the
+   prefix's `Web/Wallpaper`, `AppData/Local/Microsoft` and SimCity 2000's `Bitmaps`, and the same in the two `~/w4w-perf`
+   copies); the Wine install is of 2026-12-08, so none is new. **Passed 2026-12-10 (eb7ee9d).** A picture folder without a
+   `Thumbs.db` (`C:\Program Files (x86)\Microsoft Office\Office10\Samples`, nine BMPs) in Thumbnails view: Explorer wrote
+   `Thumbs.db` (32 KB) and no `Thumbs.db:encryptable`; no stream file in `~` newer than the check. The folder is back in Tiles
+   view; its new `Thumbs.db` stays (the cache the check makes). Old files: still the user's to remove by hand.
 3. Media Player: opens (no wizard); playing is known to fail on the bench (parked).
+   **Passed 2026-12-10 (eb7ee9d)**, with a finding. Started from Run by its path (`"C:\Program Files (x86)\Windows Media
+   Player\wmplayer.exe"`), the player opens in 2 s on Now Playing ("Opening..."), no wizard; playing not tried (parked).
+   **Found:** Start » Run `wmplayer` says "Windows cannot find 'wmplayer'". The prefix's `App Paths\wmplayer.exe` (from wmp.inf,
+   `%16422%\%MP2_FOLDER%`) holds the literal text `%ProgramFiles%\Windows Media Player\wmplayer.exe` as REG_SZ, only in the
+   64-bit view (none under Wow6432Node); likely cause, not confirmed. Also an old stray folder `Program Files\Windows Media
+   Player\%ProgramFiles%` (2026-11-23). Not fixed: the user decides (status line).
 4. My Recent Documents: after a double click, `Recent` holds the .lnk (the menu list is known to be empty, parked).
+   **Passed 2026-12-10 (eb7ee9d).** A double click on `H:\Quake2\license.txt` opened Notepad and made `license.lnk` and
+   `Quake2.lnk` (12:26) in `Recent`; Start » My Recent Documents still shows (Empty), as known (task 4 parked).
 5. Help and Support from the Start menu, with F1 on the desktop and from a folder's Help menu: our pages, the icon, a task
    (Display Properties); a second start brings the same window forward. After `setup.sh`, `.local/assets/ie/mshta.exe` exists.
+   2026-12-10, read only: `mshta.exe` is there (29184 bytes, 2026-12-10 01:13). **Passed 2026-12-10 (eb7ee9d).** Start menu »
+   Help and Support: our start page in 5.6 s, our icon in the title bar and on the taskbar button; Keyboard shortcuts opens,
+   Back returns; "Change the desktop background or screen saver" opens Display Properties (cancelled). Minimized, then F1 on
+   the desktop: the same window comes back in 0.8 s (one mshta.exe, one taskbar button). Closed, then a folder's Help » Help
+   and Support Center: opens in 2.5 s. (The first click on the Start menu item, right after its pointer left the My Recent
+   Documents submenu, only moved the highlight; the second opened it.)
 6. **Passed 2026-12-10 (eb7ee9d).** Task 7: Notepad alone, minimize it, Windows key: the Start menu opens; the same with a lone xterm; Notepad restored from the
    taskbar takes typing.
 7. **Passed 2026-12-10 (eb7ee9d).** Task 8: Notepad with an xterm over it, minimize the xterm with its button: Notepad looks active and takes
