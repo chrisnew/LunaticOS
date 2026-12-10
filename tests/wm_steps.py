@@ -230,6 +230,32 @@ try:
     dump('a maximized by message')
     message(frame, '_NET_WM_STATE', [0, atom('_NET_WM_STATE_MAXIMIZED_VERT'), atom('_NET_WM_STATE_MAXIMIZED_HORZ')])
     dump('a restored through its frame')
+    # Wine's requests for a frame wait for its WM_STATE, which says what the
+    # WM does with the frame: a frame minimized in Win32 (XIconifyWindow)
+    # takes its client with it and is answered Iconic.
+    message(frame, 'WM_CHANGE_STATE', [3])
+    dump('a minimized through its frame')
+    # Restored in Win32 (the taskbar restores the frame): Wine goes from
+    # Iconic through XWithdrawWindow (WM_STATE deleted) to XMapWindow, which
+    # restores the client and is answered Normal.
+    frame.unmap()
+    withdraw = protocol.event.UnmapNotify(window=frame, event=root, from_configure=False)
+    root.send_event(withdraw, event_mask=X.SubstructureRedirectMask | X.SubstructureNotifyMask)
+    dump('minimized frame withdrawn by Wine')
+    frame.map()
+    dump('frame mapped again by Wine, a restored')
+    # Minimized and restored by the WM: the frame follows, Normal again.
+    command(f'minimize {a.id:x}\n')
+    command(f'activate {a.id:x}\n')
+    dump('a minimized and activated, its frame Normal')
+    # A shown frame withdrawn by Wine (it still took it for Iconic): it stays
+    # unmapped, even through a sync, until Wine maps it again.
+    frame.unmap()
+    root.send_event(withdraw, event_mask=X.SubstructureRedirectMask | X.SubstructureNotifyMask)
+    frames(f'1234 {a.id:x} 4 4 30 4 0 0\n')
+    dump('shown frame withdrawn by Wine')
+    frame.map()
+    dump('shown frame mapped again by Wine')
 
     message(a, '_NET_WM_STATE', [1, atom('_NET_WM_STATE_FULLSCREEN')])
     dump('a full screen')

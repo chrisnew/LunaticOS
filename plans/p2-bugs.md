@@ -2,7 +2,7 @@
 
 Status (2026-12-10): task 7 (Windows key after minimizing the only window) done on the bench (648cc7e) and deployed to the
 EeePC (checkout at 648cc7e, `bridge-wm/build.sh` run while logged off); **waits for the user's next login** for the check
-("To check on the EeePC", item 6); task 8 (found on the way, older) proposed, **waits for the user's choice** of fix A (recommended) or B (see task 8); tasks 1 and 2 done; task 3 parked (player opens, playback fails; user: leave it); task 4 parked (Explorer adds
+("To check on the EeePC", item 6); task 8 (found on the way, older): fix A (user's choice) done on the bench 2026-12-10, **not deployed: waits for the user's OK to deploy** (with task 7's login check); tasks 1 and 2 done; task 3 parked (player opens, playback fails; user: leave it); task 4 parked (Explorer adds
 recent documents, the Start menu list is still empty; user: park it). task 5 (Help and Support) done on the bench 2026-12-10. Task 6: showcase and BUGS.md done 2026-12-10; deployed to the EeePC 2026-12-10 (911087c, logged off; LOG.md d7342a7): bridge, `ie` group, prefix additions 53, `--check` passes. **Waiting for the user** to log on and go through "To check on the EeePC". Commits on
 `master`: fff0a15, d30b4a8, 94d8742, 6fba4c9, 648cc7e (and plan commits). Decision D1 answered on 2026-12-06: our own Help and Support pages (option B).
 
@@ -45,7 +45,7 @@ Order of the plans made on 2026-12-06 (one at a time: they all raise `prefix/ext
 | 5 | Help and Support: our own pages | done 2026-12-10 | bench (w4w-p3) | 6fba4c9 | D1: B; extras VERSION 53, `ie` group gains mshta.exe; [pictures](../docs/showcase.md#help-and-support) |
 | 6 | Showcase, BUGS.md, EeePC check | showcase and BUGS.md done 2026-12-10; EeePC check waits for the user | - | - | showcase: Folder Options (2026-12-06) and Help and Support; tasks 3 and 4 parked, nothing new to picture |
 | 7 | Windows key dead after minimizing the only window | done 2026-12-10 on the bench; deployed to the EeePC (648cc7e, bridge built), check after the next login | bench (w4w-p3) | 648cc7e | WM: desktop gets focus and `_NET_ACTIVE_WINDOW`; proxy: minimized foreground frame passes to the desktop |
-| 8 | Minimizing a Linux window leaves the window below without the keyboard | proposed 2026-12-10, waits for the user | - | - | found during task 7, older than it; cause known (frames never get `WM_STATE`) |
+| 8 | Minimizing a Linux window leaves the window below without the keyboard | done 2026-12-10 on the bench (option A); EeePC deploy waits for the user | bench (w4w-p3) | this task's `wm:` commit | found during task 7, older than it; cause known (frames never get `WM_STATE`) |
 
 ### Task 1: Folder Options » View » Advanced settings
 
@@ -257,7 +257,7 @@ that restores expected behaviour).
   opens the Start menu. `tests/wm_steps.py` PASS (no `--record`), `tests/wm_integration.py` PASS.
 - Not fixed: an xterm minimized over Notepad leaves Notepad without the keyboard (task 8; also with the code before this task).
 
-### Task 8 (proposed): minimizing a Linux window leaves the window below without the keyboard
+### Task 8 (done on the bench 2026-12-10): minimizing a Linux window leaves the window below without the keyboard
 
 Found 2026-12-10 during task 7; older than it (checked with 911087c's WM and proxy). BUGS.md has the entry.
 
@@ -265,12 +265,53 @@ Cause: the WM never sets `WM_STATE` on the proxy's frames (`manage_window` retur
 for each frame's Normal state for good, and while it waits, the frame's thread skips `_NET_ACTIVE_WINDOW` updates. A minimized
 frame that was the foreground stays it; the X focus is on Notepad, but the keys go to the frame's thread.
 
-Options (not decided; ask the user before starting):
+Options (user chose **A** on 2026-12-10):
 
 | Option | What it means |
 |---|---|
 | A. `WM_STATE` on frames | The WM sets `WM_STATE` Normal when it maps a frame and Iconic when it hides it, so winex11's state machine finishes and Wine's own sync works for frames. The right fix, but it changes how every frame's state looks to Wine: the proxy's minimize and restore paths ("wait for X11 to acknowledge") must be checked again. |
 | B. The proxy follows the WM's choice | The WM writes the hwnd it activated after a minimize (Wine windows carry `_WIN4WINE_HWND`); the proxy, which owns the frame's foreground, calls `SetForegroundWindow` on it. Narrow, but one more IPC path. |
+
+Design (2026-12-10). Today winex11 sends one map request per frame and then waits for its `WM_STATE` for good; every later
+request it would make for the frame is held back by that wait (`window_set_wm_state`: "another map/unmap WM_STATE update is
+pending"). With `WM_STATE` set, those requests start to flow, and the WM must answer each one, or Wine waits again:
+
+- The WM stays the authority: a frame's `WM_STATE` says what the WM does with it: Normal while the WM maps it, Iconic while
+  it hides it because its client is minimized, none before it is ready. `sync_frames` writes it when that changes.
+- Wine's map request (MapRequest), iconify request (`WM_CHANGE_STATE` Iconic) and withdraw request (synthetic `UnmapNotify`)
+  for a frame are each answered with a `WM_STATE` write. An iconify request minimizes the frame's client (the frame minimized in
+  Win32 means its window is minimized). A withdraw is answered by deleting `WM_STATE`; the map request that follows maps the
+  frame again if its client is shown.
+- Where the answer differs from Wine's request, Wine takes the WM's value as its own ("mismatch" in `handle_state_change`), so
+  the two never fight; Wine may then send the frame `SC_MINIMIZE`/`SC_RESTORE`, which the proxy turns into WM commands.
+- To check: minimize and restore of a framed xterm (button, taskbar, Alt+Tab), no frame flicker on restore; the task 7 checks;
+  task 8's case; maximize and restore of a frame; `tests/wm_steps.py`, `tests/wm_integration.py`.
+
+As built (bench, w4w-p3, 2026-12-10; `bridge-wm/wm.c`, `docs/architecture.md`):
+
+- `frame_state()` writes a frame's `WM_STATE`: `sync_frames` writes Normal/Iconic when that changes, `minimize()` writes Iconic.
+- Differs from the design: a withdraw is not answered with the WM's state. Answering Normal let `sync_frames` map the frame
+  again at once, and Wine's following `XMapWindow` on a mapped window made no map request, so it waited for good (seen after
+  Alt+Tab: the map request at serial 342 was answered only 10 s later by the next minimize). Now a withdraw (synthetic
+  `UnmapNotify`) unmaps the frame, deletes `WM_STATE` and marks it `frame_withdrawn`; `sync_frames` leaves it unmapped, and
+  `manage_window` answers Wine's map request: it restores the client if the frame was Iconic (the taskbar and Alt+Tab restore
+  the frame in Win32, which goes Iconic -> Withdrawn -> Normal), maps the frame if the client is shown and writes the state.
+  First try also answered Iconic to the restore's withdraw before the WM had restored the client (`mismatch WM_STATE 0x3`),
+  which could minimize the xterm again on a slow machine.
+- `WM_CHANGE_STATE` Iconic on a frame (Win32 minimized it) minimizes its client and is answered Iconic.
+- Checked on the bench, reproduced first with 648cc7e's WM (typing after minimizing the xterm went nowhere, its button stayed
+  pressed): Notepad with an xterm over it, minimize the xterm: Notepad active, takes typing; the xterm restored from the taskbar
+  takes typing; both minimized: Windows key opens the Start menu; Notepad minimized last: the same (a lone minimized xterm with
+  the first build: the same); Alt+Tab restores the minimized xterm; maximize, minimize while maximized, restore from the
+  taskbar (maximized again), un-maximize, typing works; Alt+F4 on the xterm over Notepad: Notepad takes typing. The `+x11drv`
+  trace of the proxy shows every request for the frame answered as asked (map, iconify, withdraw, map, `_NET_WM_STATE`
+  maximize, which also flows now), no mismatch. `tests/wm_steps.py` recorded anew (frames now carry `WM_STATE`; six new steps
+  for minimize through the frame, withdraw and map, nothing else changed), `tests/wm_integration.py` PASS.
+- Not changed: the Alt+Tab switcher (a proxy window that is not a frame) still gets no answer, as before.
+- Task 7's proxy part (`pass_foreground` for a minimized frame) stays; with the frame's state answered it may no longer be
+  needed, not tested without it.
+- Next: deploy to the EeePC with the user's OK (bridge rebuild, then `pkill -x wm` or a new login) and check item 7 of
+  "To check on the EeePC".
 
 ## Decisions
 
@@ -381,3 +422,5 @@ Answer (user, 2026-12-06): **B, our own Help and Support.** Built in task 5.
    (Display Properties); a second start brings the same window forward. After `setup.sh`, `.local/assets/ie/mshta.exe` exists.
 6. Task 7 (deployed 2026-12-10, 648cc7e, takes effect at the next login): Notepad alone, minimize it, Windows key: the Start menu opens; the same with a lone xterm; Notepad restored from the
    taskbar takes typing.
+7. Task 8 (not deployed yet): Notepad with an xterm over it, minimize the xterm with its button: Notepad looks active and takes
+   typing; restore the xterm from the taskbar and with Alt+Tab: it takes typing; maximize, minimize and restore it.

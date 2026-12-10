@@ -149,6 +149,11 @@ same directory and then renamed, so readers never see a half-written file. Each 
 - To maximize, the proxy really maximizes the stand-in with `ShowWindow(SW_MAXIMIZE)`, and the WM sizes the Linux window to "the work
   area minus the frame's margins" (as in XP, the outer border goes off screen).
 - Minimizing hides the frame and the window together.
+- The WM maps and hides frames itself, and their `WM_STATE` says what it does with them: Normal while shown, Iconic while hidden
+  with their minimized window. winex11 waits for that answer to each of its requests for a frame (map, iconify, withdraw), and
+  while it waits, the frame's thread ignores `_NET_ACTIVE_WINDOW`. Without it, a minimized frame stayed Win32's foreground
+  window and took the keys meant for the window below. A frame that Win32 minimizes or restores (the taskbar and Alt+Tab act on
+  the frame) takes its Linux window along; a frame that Wine withdraws stays unmapped until Wine maps it again.
 - The frame looks active only while the Linux window has the X keyboard ("active" in `windows.tsv`). The proxy switches the frame's look
   directly with `WM_NCACTIVATE`: like Windows, Wine refuses SetForegroundWindow from a process that did not receive the last input,
   and input goes to the Linux window, so the stand-in often cannot become the Win32 foreground window.
