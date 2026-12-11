@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 229 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 230 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -383,6 +383,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | 0227 | ntdll: a time set by hand while Linux synchronizes with NTP: the settings helper (`settings time`) turns synchronization off first and then sets it (exit status 2), and NtSetSystemTime sets W32Time's `Parameters\Type` to NoSync, so that Internet Time shows synchronization off when next opened. systemd-timedated refused before, and Date and Time said it could not save the change (from upstream win4wine, their 0245) | `WIN4WINE_SETTINGS` | no |
 | 0228 | comctl32: in Common Controls 6 a property sheet's frame is created with its own manifest's context active; its pages are still created in the caller's (with `PSP_USEFUSIONCONTEXT`'s on top, 0216). XP's Display Properties run as `desk.cpl` by syswow64's rundll32 got the version 5 tab control that XP's comctl32 registered, and themeui crashed sending it version 6's messages. The prefix also opens Control Panel items (`cplfile`) with `C:\windows\rundll32.exe`, beside XP's Common Controls 6 (0149), as XP's Control Panel does (from upstream win4wine, their 0292) | no | maybe |
 | 0229 | gdi32 (Uniscribe): characters drawn from a fallback font stand on the string's baseline, also with `TA_TOP` and `TA_BOTTOM`. Before, the fallback run was drawn at the string's y, and in an edit control (`TA_TOP`) Japanese text (MS Gothic) beside Japanese XP's Notepad default font, FixedSys, stood too high (from upstream win4wine, their 0293) | no | maybe |
+| 0230 | win32u, user32: MessageBeep plays the sound scheme's event of its type (Default Beep, Critical Stop, Question, Exclamation, Asterisk) through a user32 callback (`NtUserSoundEvent`, with its WoW64 thunk) and winmm's `PlaySoundW`, instead of the X bell, while beeps are on; a message box plays its icon's sound when shown. The bell rings only when the callback fails. From upstream win4wine's 0320 | yes (XP session) | maybe |
 
 ## Order
 
@@ -475,7 +476,8 @@ The sorting so far:
     in our shadow code), 0128 (expanding a REG_EXPAND_SZ LocalServer32; the rest has the opt-in), 0147 (win32u's small icon
     from the resource; the caption is our themed frame), 0188 (the documented walk; its owner and dot file rules are our
     policy), 0193 (the guard against libcups' loop on a full backlog, and an import without an answer deleting nothing; the 3 s
-    polling thread is a design upstream may not want), 0199 (opening `\\COMPUTER\printer`; the deletion in CUPS has the opt-in).
+    polling thread is a design upstream may not want), 0199 (opening `\\COMPUTER\printer`; the deletion in CUPS has the opt-in), 0230 (MessageBeep playing
+    the scheme's event is documented and right for every app; the XP-session check would go, and it needs a test).
   - Large, or upstream may want another design: 0007 (a real race, fixed with a process-wide lock around every theme blit),
     0094 and 0097 (stubs and new DLLs for Windows 7's shell: one function at a time, for a program that needs it), 0095
     (RegisterMessagePumpHook, after ReactOS), 0102 (MUI files: check Wine and Wine Staging first), 0105, 0106 and 0108 (they

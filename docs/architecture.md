@@ -388,6 +388,10 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
   `Applets\SysTray` `Services`. The volume icon's double click and "Adjust Audio Properties" open XP's Volume Control and
   Sounds and Audio Devices (the power icon's "Adjust Power Properties" XP's Power Options). Not passed on: the default
   Recording and MIDI devices, Speaker Settings, and Volume Control's balance (Linux keeps its left-right ratio).
+- The sound scheme's own sounds: the supervisor plays them with `playsound.exe` (`session/playsound.c`) as XP does. The first
+  logon since the machine started (the kernel's boot id, compared with `boot-id` in the state folder) plays `SystemStart`,
+  later ones `WindowsLogon`; a log off plays `WindowsLogoff`, a shut down or restart `SystemExit`. Message boxes and
+  `MessageBeep` play the scheme's sound of their type (`SystemHand` and the others) instead of the X bell (0230).
 - Display Properties (XP's desk.cpl): Wine sets a mode through XRandR and XP asks "Do you want to keep these settings?". A
   mode kept (`CDS_UPDATEREGISTRY`) goes from Wine (0224) to the helper, which records the X outputs' modes, rates and places in
   `displays.json` in the session's state directory; at the next X11 logon the supervisor sets them again with `xrandr`
