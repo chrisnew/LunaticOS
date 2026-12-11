@@ -61,8 +61,9 @@ fitted into its frame (`_NET_FRAME_EXTENTS`) is not placed again. A WM that ends
   (`_NET_WM_STATE_ABOVE`) and the windows they own go above the taskbar. Among themselves they keep the order
   their program asked for (the XP logo screen saver's logo is a topmost window over its topmost black one), and above the lock
   screen all of a screen saver's windows go, in that order.
-- Gives full screen (`_NET_WM_STATE_FULLSCREEN`): a Linux window that asks for it (or maps with it) covers the whole screen without a
-  border, and leaves it for the rectangle it had. Its XP frame stays at that rectangle under it (`geometry.tsv` gives the proxy that
+- Gives full screen (`_NET_WM_STATE_FULLSCREEN`): a Linux window that asks for it (or maps with it) covers, without a border, the
+  monitor it was on before (the RandR monitor it overlaps most, or the nearest; one made with `xrandr --setmonitor` counts as
+  one), and leaves it for the rectangle it had. Its XP frame stays at that rectangle under it (`geometry.tsv` gives the proxy that
   one), so its taskbar button stays, and frame moves, the proxy's `geometry` commands and the window's own requests do not move it
   meanwhile; maximizing or restoring it then changes only the rectangle it returns to. Wine sizes its own full screen windows. As on
   XP, the active full screen window (Linux or Wine), with the windows it owns, covers the taskbar; topmost windows stay above it.

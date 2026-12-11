@@ -128,7 +128,7 @@ packages=(
     # the WM, the tray bridge, the session's programs, the lock screen, the Welcome screen
     # and the permission prompt, all in C (bridge-wm/*.c, session/*.c, greeter/*.c):
     # bridge-wm/build.sh stops the setup without them
-    libxcb1-dev libxcb-composite0-dev libxcb-damage0-dev libxcb-shape0-dev libxcb-xtest0-dev
+    libxcb1-dev libxcb-composite0-dev libxcb-damage0-dev libxcb-shape0-dev libxcb-xtest0-dev libxcb-randr0-dev
     libglib2.0-dev libgdk-pixbuf-2.0-dev libcairo2-dev libpango1.0-dev librsvg2-common
     # prefix creation and media extraction (prefix/, extract/; the wallpaper is converted
     # with GdkPixbuf)

@@ -8,7 +8,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
         xvfb xauth xdotool x11-utils x11-apps x11-xserver-utils x11-xkb-utils xinput xterm \
         python3-xlib python3-gi python3-gi-cairo python3-cairo \
         gir1.2-glib-2.0 gir1.2-gtk-3.0 gir1.2-pango-1.0 gir1.2-gdkpixbuf-2.0 librsvg2-common \
-        libxcb1-dev libxcb-composite0-dev libxcb-damage0-dev libxcb-shape0-dev libxcb-xtest0-dev \
+        libxcb1-dev libxcb-composite0-dev libxcb-damage0-dev libxcb-shape0-dev libxcb-xtest0-dev libxcb-randr0-dev \
         libglib2.0-dev libgdk-pixbuf-2.0-dev libcairo2-dev libpango1.0-dev libx11-dev libxcursor-dev pkg-config \
         cabextract p7zip-full locales dbus procps libgl1-mesa-dri mesa-utils udisks2 \
         libglib2.0-bin gvfs gvfs-backends gvfs-fuse smbclient samba gnome-keyring libsecret-tools iproute2 \

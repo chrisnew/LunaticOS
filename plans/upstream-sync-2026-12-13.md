@@ -146,7 +146,9 @@ Wine changes are compiled per module when ported (`patch-edit.py make`) and trie
 | Theirs | Ours | Notes |
 |---|---|---|
 | `2f4a6a8` Hardware tabs | — | task 1b (needs parts of their 0211/0274) |
-| `d5731a1` Wine 0043 input languages | (this commit) | XP only; our 0043 verdict no (opt-in); bench check in task 4: Text Services and Input Languages, change the default and remove a layout, no error box |
+| `d5731a1` Wine 0043 input languages | `d59f1df` | XP only; our 0043 verdict no (opt-in); bench check in task 4: Text Services and Input Languages, change the default and remove a layout, no error box |
+| `0b09111` patch-state and binary patches | `8a22a8c` | |
+| `3daad7f` WM full screen on its own monitor | (this commit) | Windows 7's Start-button overlays not taken; libxcb-randr0-dev in setup.sh, Dockerfile, debian.sh; wm_steps passes; a two-monitor check needs the EeePC with an external monitor or a real session (Xvfb's setmonitor did not take) |
 
 Patches a port touches get the `Upstream:` header line from their row if they lack it (197 lacked one on
 2026-12-13; the hook refuses otherwise): 0162 (good), 0189 (no) so far.
