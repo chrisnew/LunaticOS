@@ -124,17 +124,17 @@ packages=(
     cabextract p7zip-full xvfb xauth
     # the session: X, the WM and tray bridge, recovery terminal, root cursor,
     # Mouse Properties' settings (xinput, session/settings.c)
-    xserver-xorg x11-xserver-utils x11-xkb-utils xinput xterm python3 python3-xlib
-    # the WM, the tray bridge, the session's watches and the lock screen (bridge-wm/wm.c, tray.c,
-    # session/*.c, greeter/xp-lock.c): bridge-wm/build.sh stops the setup without them
+    xserver-xorg x11-xserver-utils x11-xkb-utils xinput xterm
+    # the WM, the tray bridge, the session's programs, the lock screen, the Welcome screen
+    # and the permission prompt, all in C (bridge-wm/*.c, session/*.c, greeter/*.c):
+    # bridge-wm/build.sh stops the setup without them
     libxcb1-dev libxcb-composite0-dev libxcb-damage0-dev libxcb-shape0-dev libxcb-xtest0-dev
-    libglib2.0-dev libgdk-pixbuf-2.0-dev libcairo2-dev libpango1.0-dev
-    python3-gi gir1.2-glib-2.0 gir1.2-gdkpixbuf-2.0 librsvg2-common
+    libglib2.0-dev libgdk-pixbuf-2.0-dev libcairo2-dev libpango1.0-dev librsvg2-common
+    # prefix creation and media extraction (prefix/, extract/; the wallpaper is converted
+    # with GdkPixbuf)
+    python3 python3-gi gir1.2-glib-2.0 gir1.2-gdkpixbuf-2.0
     # My Network Places: mDNS (session/network-places.c)
     avahi-daemon
-    # the password prompt for administrator rights (greeter/permission.c),
-    # which polkit's agent (session/polkit-agent.c) shows; packages polkitd below
-    python3-cairo python3-gi-cairo gir1.2-pango-1.0 gir1.2-gtk-3.0
     # "Mount" on .iso files (session/iso-mount.c) and USB sticks (session/removable.c),
     # without a password in the session
     udisks2 polkitd pkexec libpam-systemd
@@ -165,7 +165,8 @@ if [[ $wayland == yes ]]; then
     )
 fi
 if [[ $greeter == yes ]]; then
-    packages+=(lightdm lightdm-gtk-greeter gir1.2-lightdm-1 gir1.2-gtk-3.0 python3-gi-cairo)
+    # (the Welcome screen loads liblightdm-gobject; lightdm-gtk-greeter is its fallback)
+    packages+=(lightdm lightdm-gtk-greeter liblightdm-gobject-1-0)
 elif [[ ! -e /etc/X11/default-display-manager ]]; then
     # No display manager yet: LightDM with its usual login screen.
     packages+=(lightdm lightdm-gtk-greeter)

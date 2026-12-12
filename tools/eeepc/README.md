@@ -75,6 +75,10 @@ What is left: `set_context_attribute` and `replay_batch` 2.3% each, and `read_hp
 
 ## Driving the session and looking at it
 
+The tools that talk to X (drive.py, shot.py, the watches) need python3-xlib on the machine. Setup no longer installs it
+(the session is C since 2026-12-13); the EeePC has it from before, and `sudo apt-get install python3-xlib` brings it to
+another one.
+
 | Tool | What it does |
 |---|---|
 | `eee.sh drive\|shot\|sample\|insession\|x ...` | From the development machine: drive.py, a PNG screenshot here, sample.py, a script run inside the logind session (through Start, Run and `linux-launch.exe`, for polkit), a command there |
