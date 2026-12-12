@@ -51,7 +51,7 @@ wine/patch-edit.py sync                      # checks that the series gives the 
   places that agree: the header's `Upstream:` line, the row's Upstream column and the lists in that section. The pre-commit
   hook refuses the commit otherwise. Judging is not sending: nothing goes to WineHQ unless the user asks. Say the verdict in
   your report to the user, and when a fix you are writing could be general, say so before it ends up behind the opt-in. Renumbering also means fixing the numbers cited elsewhere (`grep -rn 0123 docs plans tests`).
-- `python3 wine/patch-state.py SOURCE wine/patches --apply` against an unmodified Wine checks the whole series. After adding
+- `"$(w4w/build.sh --path)" patch-state SOURCE wine/patches --apply` against an unmodified Wine checks the whole series. After adding
   files or reordering, build once from configure in a fresh source and build directory (docs/development.md).
 
 ## Testing

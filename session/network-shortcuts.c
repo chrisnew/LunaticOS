@@ -52,7 +52,7 @@
 #define BROWSER "C:\\xp\\bin\\iexplore.exe"
 #define SHELL32 "C:\\windows\\system32\\shell32.dll"
 /* A copy of linux-links.exe under the name whose shell32 is XP's
- * (prefix/extras.py): only XP's makes a shortcut to \\HOST that opens. */
+ * (w4w extras): only XP's makes a shortcut to \\HOST that opens. */
 #define WRITER "network-links.exe"
 #define MAX_COMPUTERS 200
 

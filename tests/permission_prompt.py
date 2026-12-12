@@ -8,7 +8,7 @@ helper.
 
     tests/permission_prompt.py ASSETS...
 
-Each ASSETS is the output of extract/extract.py, with credui.dll and
+Each ASSETS is the output of `w4w extract`, with credui.dll and
 luna.msstyles. It runs .local/bridge/xp-permission (bridge-wm/build.sh), or
 $WIN4WINE_XP_PERMISSION.
 """

@@ -144,7 +144,7 @@ image)
 up)
     wine_install=$(realpath -m -- "${W4W_BENCH_WINE:-$root/.local/wine-install}")
     [[ -x $wine_install/bin/wine && -d $root/.local/assets ]] ||
-        { echo "Needs $wine_install (wine/container-build.sh) and .local/assets (extract/extract.py)" >&2; exit 1; }
+        { echo "Needs $wine_install (wine/container-build.sh) and .local/assets (w4w extract)" >&2; exit 1; }
     docker image inspect "$image" >/dev/null 2>&1 || "$0" image
     device=(); [[ -e /dev/ntsync ]] && device=(--device /dev/ntsync)
     # FUSE for gvfs, which mounts network shares: fusermount3 needs the capability
@@ -167,15 +167,17 @@ up)
     docker exec "$name" install -m 644 "$checkout/greeter/win4wine-lock.pam" /etc/pam.d/win4wine-lock
     as_user <<'EOF'
 bridge-wm/build.sh > ~/bridge-build.log 2>&1 || { tail -20 ~/bridge-build.log; exit 1; }
+w4w/build.sh > ~/w4w-build.log 2>&1 || { tail -20 ~/w4w-build.log; exit 1; }
+B=$PWD/.local/bin/w4w
 mkdir -p ~/.config/win4wine
 printf '{"wine": "%s", "prefix": "%s", "locale": "en_US.UTF-8"}\n' "$W" "$P" > ~/.config/win4wine/session.json
 xv() { xvfb-run -a -s '-screen 0 1024x600x24' "$@"; }
 {
-    xv python3 prefix/create.py .local/assets "$P" --home "$HOME" --wine "$W"
-    WINEPREFIX=$P WINE=$W xv python3 prefix/display.py --theme luna --menu xp
+    xv "$B" create .local/assets "$P" --home "$HOME" --wine "$W"
+    WINEPREFIX=$P WINE=$W xv "$B" display --theme luna --menu xp
     WINEPREFIX=$P $S -w || true
-    xv bash -ec 'python3 prefix/extras.py "$1" --wine "$2"; .local/bridge/linux-apps "$1" --wine "$2"
-        python3 xp-explorer/scripts/pins.py "$1" --wine "$2"' _ "$P" "$W"
+    xv bash -ec '"$3" extras "$1" --wine "$2"; .local/bridge/linux-apps "$1" --wine "$2"
+        "$3" pins "$1" --wine "$2"' _ "$P" "$W" "$B"
     WINEPREFIX=$P $S -k || true
     WINEPREFIX=$P $S -w || true
 } > ~/prefix.log 2>&1 || { tail -30 ~/prefix.log; exit 1; }
@@ -186,18 +188,20 @@ sync)
     copy_checkout
     as_user <<'EOF'
 bridge-wm/build.sh > ~/bridge-build.log 2>&1 || { tail -20 ~/bridge-build.log; exit 1; }
+w4w/build.sh > ~/w4w-build.log 2>&1 || { tail -20 ~/w4w-build.log; exit 1; }
 echo synced
 EOF
     ;;
 prefix)
     as_user <<'EOF'
 WINEPREFIX=$P $S -k 2>/dev/null || true
-xvfb-run -a -s '-screen 0 1024x600x24' bash -ec "python3 prefix/extras.py $P --wine $W; .local/bridge/linux-apps $P --wine $W;
-    python3 xp-explorer/scripts/pins.py $P --wine $W" > ~/prefix.log 2>&1 || { tail -30 ~/prefix.log; exit 1; }
+B=$PWD/.local/bin/w4w
+xvfb-run -a -s '-screen 0 1024x600x24' bash -ec "$B extras $P --wine $W; .local/bridge/linux-apps $P --wine $W;
+    $B pins $P --wine $W" > ~/prefix.log 2>&1 || { tail -30 ~/prefix.log; exit 1; }
 WINEPREFIX=$P $S -k 2>/dev/null || true
 WINEPREFIX=$P $S -w || true
 # XP's registry profile after a Wine update, which the additions have just made
-xvfb-run -a -s '-screen 0 1024x600x24' python3 prefix/stage.py $P --wine $W >> ~/prefix.log 2>&1 ||
+xvfb-run -a -s '-screen 0 1024x600x24' $B stage $P --wine $W >> ~/prefix.log 2>&1 ||
     { tail -30 ~/prefix.log; exit 1; }
 echo 'prefix additions done'
 EOF

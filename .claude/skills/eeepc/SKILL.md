@@ -45,7 +45,7 @@ $E insession probe.sh                          # a script from here, run inside 
    |---|---|
    | proxy, xp-explorer, xptray (bridge) | `bridge-wm/build.sh` there; reload with `pkill -x proxy.exe` **only after checking no Windows program is open** (the shell restarts and ends them all). Never `pkill -f` with a pattern that is in the ssh command line: it kills the ssh shell |
    | WM, supervisor, session scripts | the user logs off and on (the session ends when the WM exits). A WM change is checked with `tests/wm_steps.py` |
-   | Wine | the user logs off; here `wine/container-build.sh --deploy HOST`; then there the prefix additions as `scripts/setup.sh` runs them after a Wine build: `prefix/extras.py`, `.local/bridge/linux-apps`, `xp-explorer/scripts/pins.py` in `xvfb-run`, then `wineserver -k` and `-w`, then `prefix/stage.py PREFIX --wine WINE` in an `xvfb-run` of its own (XP's registry profile, which would else keep the next login waiting; about 9 minutes in all). A session needs the user's password: ask them to log on |
+   | Wine | the user logs off; here `wine/container-build.sh --deploy HOST`; then there the prefix additions as `scripts/setup.sh` runs them after a Wine build: `.local/bin/w4w extras`, `.local/bridge/linux-apps`, `.local/bin/w4w pins` in `xvfb-run`, then `wineserver -k` and `-w`, then `.local/bin/w4w stage PREFIX --wine WINE` in an `xvfb-run` of its own (XP's registry profile, which would else keep the next login waiting; about 9 minutes in all). A session needs the user's password: ask them to log on |
    | prefix additions (`extras.py` VERSION) | as for Wine, without the build |
 
    A Wine install copied while a session runs waits in `.local/wine-install.incoming`. Run `--deploy` again after logging out.
@@ -59,13 +59,13 @@ Per-process Wine channels: `"debug": "+timestamp,fixme-all,xp-explorer.exe:+file
 process. Summarise it with `tools/eeepc/servertrace.py` and `slice.py`.
 
 Shares made before task 9 of plans/acl-overhaul.md: visitors act as `lunatic-net` now, so a file that others cannot read is
-closed to them. `tools/share-rights.py SHARE` lists them; `--fix` gives the rights after asking once per share (never without
+closed to them. `.local/bin/w4w share-rights SHARE` lists them; `--fix` gives the rights after asking once per share (never without
 an answer of y). Run it with the user: a 0600 file may be meant to stay closed.
 
 Before any change to rights on the EeePC, save them: `getfacl` does not save Wine's stored lists, so
-`tools/eeepc/dacl-backup.py save FILE [FOLDER]` (default: the home folder) saves them, and `restore FILE` puts them back where
+`.local/bin/w4w dacl-backup save FILE [FOLDER]` (default: the home folder) saves them, and `restore FILE` puts them back where
 their paths still exist (`tools/eeepc/README.md`). The backups of 2026-11-30 are in `~/acl-backup-dacl.txt`.
-To see what a path's Linux permissions and XP's list say, `python3 tools/show-rights.py PATH...` (it changes nothing).
+To see what a path's Linux permissions and XP's list say, `.local/bin/w4w show-rights PATH...` (it changes nothing).
 
 The permission prompt ([plans/uac.md](../../../plans/uac.md)): `tools/eeepc/prompt-time.py`, piped to the EeePC's Python over
 ssh while the user tries things, prints how long each prompt took to show. Its head has the command.

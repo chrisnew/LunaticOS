@@ -36,7 +36,7 @@ remotes the old name `win4wine` stays (`~/.config/win4wine`, `WIN4WINE_*`, X ato
 - Windows binaries are used as extracted; they are never modified. Differences are handled in Wine patches and in our own parts.
 - Microsoft binaries are never disassembled. Behaviour is studied with traces of public APIs, public docs and our own probes.
 - No Microsoft files, extracted files or prefixes in Git: they live in `localres/` and `.local/`. The pre-commit hook
-  (`scripts/check-staged.py`, enabled with `git config core.hooksPath .githooks`) refuses them.
+  (`w4w check-staged`, enabled with `git config core.hooksPath .githooks`) refuses them.
 - Never ship a change made directly in `.local/wine-upstream`: every Wine change is a patch in `wine/patches/`, in the format and
   place [docs/patches.md](docs/patches.md) describes, and the patch table there is updated with it.
 
@@ -56,9 +56,9 @@ Debian 13 with the user's XP media, and when run again on an existing install. R
 | What the fix needs | Where it goes |
 |---|---|
 | A Debian package | `packages` in `scripts/setup.sh`, with a comment that says what needs it; also `tools/bench/Dockerfile` if the bench needs it |
-| System settings (`/etc`, services, groups, polkit, udev) | `scripts/setup.sh`, or a `session/*_setup.py` that it runs. Either way the step can run again safely, checks first (`--check`) and can be undone (`--undo`) |
-| A file from the XP media (a DLL or runtime that the prefix lacks but `I386/` has, such as Jet and MDAC) | `FILES` in `extract/extract.py` (existing extractions get it through `--missing`), installed by `prefix/extras.py` |
-| A registry value or a file in the prefix | `prefix/extras.py` or `prefix/registry.py`, with its `VERSION` raised so that existing prefixes get it |
+| System settings (`/etc`, services, groups, polkit, udev) | `scripts/setup.sh`, or a `session/*-setup.c` that it runs (built into `.local/bridge`). Either way the step can run again safely, checks first (`--check`) and can be undone (`--undo`) |
+| A file from the XP media (a DLL or runtime that the prefix lacks but `I386/` has, such as Jet and MDAC) | `files` in `w4w/internal/extract` (`w4w extract`; existing extractions get it through `--missing`), installed by `w4w/internal/extras` |
+| A registry value or a file in the prefix | `w4w/internal/extras` or `w4w/internal/registry` (Go, `w4w/README.md`), with extras' `Version` raised so that existing prefixes get it |
 | A change in Wine's behaviour | a patch (skill `wine-patch`) |
 | Something that neither Debian nor the XP media has | ask the user first. Setup may take it from media the user supplies, never from Git |
 

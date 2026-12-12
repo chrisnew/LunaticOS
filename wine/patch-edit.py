@@ -44,6 +44,12 @@ def git(*args, cwd=source, data=None, env=None, check=True):
                           env=env, check=check).stdout
 
 
+def w4w():
+    """The checkout's w4w (w4w/build.sh builds it, in a container where Go is missing)."""
+    return subprocess.run([str(root / 'w4w/build.sh'), '--path'], capture_output=True, text=True,
+                          check=True).stdout.strip()
+
+
 def snapshot():
     """The tree of every file in the source, changed or new (not ignored), as a git tree id."""
     with tempfile.NamedTemporaryFile(dir=source / '.git', prefix='win4wine-index.') as index:
@@ -188,10 +194,10 @@ elif command == 'sync':
                     or (source / p).exists() and (source / p).read_bytes() != (made / p).read_bytes()]
         if left:
             sys.exit('not in the series yet (fold or new first): ' + ', '.join(left))
-    subprocess.run([sys.executable, str(root / 'wine/patch-state.py'), str(source), str(patches), '--apply'], check=True)
+    subprocess.run([w4w(), 'patch-state', str(source), str(patches), '--apply'], check=True)
     # A patch that was missing has just been applied, and the source then differs from what the series gives
     # only if a later patch conflicts: patch-state.py has stopped with an error in that case.
-    digest = subprocess.run([sys.executable, str(root / 'wine/patch-state.py'), '--digest', str(patches)],
+    digest = subprocess.run([w4w(), 'patch-state', '--digest', str(patches)],
                             capture_output=True, text=True, check=True).stdout.strip()
     (source / '.git/win4wine-patches').write_text(digest + '\n')
     base_file.unlink(missing_ok=True)

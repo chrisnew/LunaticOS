@@ -1,5 +1,4 @@
-// Package sharerights is `w4w share-rights`, the port of
-// tools/share-rights.py: lets visitors read what was shared before task 9
+// Package sharerights is `w4w share-rights`: lets visitors read what was shared before task 9
 // of plans/acl-overhaul.md: lists, and with --fix gives it the rights.
 package sharerights
 

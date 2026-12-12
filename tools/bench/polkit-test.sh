@@ -23,7 +23,7 @@ old_setup=f2658e8   # the last commit whose account_setup.py writes the rule
 [[ $# -le 1 && ${1:-} != -* ]] || { sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 2; }
 shots=${1:-}
 [[ -f $root/.local/assets/credui/credui.dll ]] ||
-    { echo 'Needs .local/assets with credui/credui.dll (extract/extract.py --only credui)' >&2; exit 1; }
+    { echo 'Needs .local/assets with credui/credui.dll (w4w extract --only credui)' >&2; exit 1; }
 docker image inspect "$image" >/dev/null 2>&1 || "$root/tools/bench/bench.sh" image
 [[ -n ${KEEP:-} ]] || trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
 docker run -d --init --name "$name" -v "$root/.local/assets:/opt/assets:ro" "$image" sleep infinity >/dev/null

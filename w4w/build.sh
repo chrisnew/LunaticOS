@@ -5,11 +5,32 @@
 #   w4w/build.sh --path   build quietly and print the binary's path, for the
 #                         scripts that run it (w4w="$(w4w/build.sh --path)");
 #                         without Go, an earlier build is used as it is
+#
+# Without Go but with Docker (the development machine, docs/development.md),
+# it builds in a Debian 13 container with Debian's golang-go (image
+# win4wine-go:trixie, made on first use); the binary is static.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$here")
 binary="$root/.local/bin/w4w"
 if ! command -v go >/dev/null 2>&1; then
+    if command -v docker >/dev/null 2>&1; then
+        mkdir -p "$root/.local/bin" "$root/.local/go-cache"
+        if ! docker image inspect win4wine-go:trixie >/dev/null 2>&1; then
+            printf 'FROM debian:trixie\nRUN apt-get update && apt-get install -y --no-install-recommends golang-go && rm -rf /var/lib/apt/lists/*\n' |
+                docker build -q -t win4wine-go:trixie - >/dev/null
+        fi
+        # Files it writes belong to this user: rootless Docker maps the
+        # container's root to this user; a daemon running as root needs this user's IDs.
+        user=
+        docker info --format '{{.SecurityOptions}}' | grep -q rootless || user="--user $(id -u):$(id -g)"
+        # shellcheck disable=SC2086
+        docker run --rm $user -e HOME=/tmp -e GOCACHE="$root/.local/go-cache/build" -e GOTOOLCHAIN=local \
+            -e CGO_ENABLED=0 -v "$root:$root" -w "$here" win4wine-go:trixie \
+            go build -trimpath -o "$binary.$$" . && mv -f "$binary.$$" "$binary"
+        if [ "${1:-}" = --path ]; then echo "$binary"; else echo "Built $binary (in a container)"; fi
+        exit 0
+    fi
     if [ "${1:-}" = --path ] && [ -x "$binary" ]; then
         echo "$binary"
         exit 0

@@ -26,9 +26,9 @@ earlier sessions: reuse one with `start` rather than making another.
 | Changed | Do |
 |---|---|
 | session, bridge, xp-explorer sources, prefix scripts | `stop`, `sync` (copies the checkout, rebuilds the bridge), `start` |
-| prefix additions (`prefix/extras.py`, `.local/bridge/linux-apps`, `pins.py`) | `stop`, `sync`, `prefix`, `start` |
+| prefix additions (`w4w extras`, `.local/bridge/linux-apps`, `w4w pins`) | `stop`, `sync`, `prefix`, `start` |
 | Wine | `stop`, `wine/container-build.sh` (the bench sees the new install at once), `prefix`, `start`. Without `prefix` the new Wine's classes stay registered over XP's (pictures lose their thumbnails) |
-| `prefix/create.py` or a clean state wanted | `rm`, then `up` |
+| `w4w create` or a clean state wanted | `rm`, then `up` |
 
 `start NAME '+timestamp,warn+seh'` sets session.json's `"debug"` (Wine channels; `+server` traces the wineserver). `logs NAME`
 prints the ends of the session's logs.
@@ -147,7 +147,7 @@ EOF
 
 **Sharing from XP** needs no `smb`: `start` sets Samba up in the session's container as `setup.sh` does
 (`.local/bridge/samba-setup`: every visitor acts as `lunatic-net`) and runs `tools/bench/systemctl-mock.py` for systemd, which the
-container does not have (its log, `/tmp/systemctl-mock.log`, shows Samba started and stopped; polkit is not tested). To see the rights a share left, `python3 tools/show-rights.py PATH...` prints each path's mode, POSIX ACLs and stored list, and changes nothing.
+container does not have (its log, `/tmp/systemctl-mock.log`, shows Samba started and stopped; polkit is not tested). To see the rights a share left, `.local/bin/w4w show-rights PATH...` prints each path's mode, POSIX ACLs and stored list, and changes nothing.
 From the laptop: `docker exec NAME-laptop smbclient -N -L //NAME`. `tests/netshare.c` checks the Win32 side.
 
 **Accounts** (XP's User Accounts, `control userpasswords2`) are set up by `start` too: `.local/bridge/account-setup` installs the root

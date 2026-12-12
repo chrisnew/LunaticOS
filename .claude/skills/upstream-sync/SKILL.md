@@ -46,7 +46,7 @@ One commit of ours per commit of theirs (or per fix, when they made one fix in s
     list, and the verdict lists go in the same commit. The pre-commit hook refuses it otherwise.
   - A patch that uses a function from one we skipped needs its own copy of it (their 0209 → our 0211 on 2026-12-06).
   - Check the whole series on a clean tree before building: `git -C .local/wine-upstream worktree add --detach DIR HEAD`,
-    `python3 wine/patch-state.py DIR wine/patches --apply`, then `git -C .local/wine-upstream worktree remove --force DIR`.
+    `"$(w4w/build.sh --path)" patch-state DIR wine/patches --apply`, then `git -C .local/wine-upstream worktree remove --force DIR`.
 - **Setup:** a new package goes into `scripts/setup.sh` and, if the bench builds or runs it, `tools/bench/Dockerfile`; install it
   by hand in running bench containers (`docker exec NAME apt-get install ...`). CLAUDE.md's "Every fix reaches a fresh
   install" holds for ported work too.

@@ -2,7 +2,7 @@
  *
  * XP's Start menu, F1 on the desktop or in a folder window and a folder's
  * Help menu all run "C:\windows\system32\helpctr.exe -FromStartHelp" (32-bit:
- * syswow64, where prefix/extras.py puts this file). XP's own Help and Support
+ * syswow64, where w4w extras puts this file). XP's own Help and Support
  * Center is not installed; this opens ours, C:\xp\help\helpctr.hta, in XP's
  * mshta.exe beside IE6's engine (plans/p2-bugs.md, task 5). A window that is
  * open already comes forward instead of a second one. Its arguments

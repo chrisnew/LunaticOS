@@ -2,7 +2,7 @@
 # Make LightDM show XP's Welcome screen (greeter/xp-greeter.c, built by bridge-wm/build.sh).
 #   greeter/install.sh ASSETS [SESSION]
 #                                copy the greeter and the XP files it reads from ASSETS
-#                                (extract/extract.py's output), then make it LightDM's greeter;
+#                                (w4w extract's output), then make it LightDM's greeter;
 #                                SESSION is the default session (xp-shell, or xp-shell-wayland)
 #   greeter/install.sh --remove  go back to the greeter LightDM used before
 #   greeter/install.sh --update  replace the Python greeter an earlier version (before 2026-12-13)
@@ -39,7 +39,7 @@ if [[ ${1:-} == --update ]]; then
 fi
 assets=${1:?Usage: greeter/install.sh ASSETS [SESSION] | --remove | --update}
 for f in system32/logonui.exe system32/msgina.dll system32/winlogon.exe fonts/msgothic.ttc; do
-    [[ -f $assets/$f ]] || { printf 'Missing %s: extract again with extract/extract.py\n' "$assets/$f" >&2; exit 1; }
+    [[ -f $assets/$f ]] || { printf 'Missing %s: extract again with w4w extract\n' "$assets/$f" >&2; exit 1; }
 done
 # LightDM runs the greeter as its own user, which cannot read a private home or checkout.
 [[ -x $root/.local/bridge/xp-greeter ]] ||

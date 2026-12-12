@@ -84,7 +84,7 @@ helper removable session/removable.c gio-unix-2.0
 # My Network Places: mDNS and SSDP, and network-shortcuts on a change.
 helper network-places session/network-places.c gio-unix-2.0
 # The helpers of the network provider and the share provider (linuxnp.dll,
-# linuxshare.dll), which prefix/extras.py puts beside them in C:\xp\bin: SMB
+# linuxshare.dll), which w4w extras puts beside them in C:\xp\bin: SMB
 # shares mounted with gvfs, and folders shared with Samba's usershares.
 helper smb-connect session/smb-connect.c gio-2.0 -I"$root/session" "$root/session/request.c" \
     "$root/session/w4w.c" -lm
@@ -144,7 +144,7 @@ helper supervisor session/supervisor.c "xcb glib-2.0" -I"$root/session" "$root/s
     "$root/session/dpi.c" "$root/session/logoff.c" "$root/session/xsettings.c" "$root/session/shells.c" \
     "$root/session/w4w.c" -lm
 # The keyboard layout of XP's input languages (session/keyboard.c), for the
-# supervisor, proxy.exe, the Wayland session and prefix/extras.py.
+# supervisor, proxy.exe, the Wayland session and w4w extras.
 helper keyboard session/keyboard.c glib-2.0 -I"$root/session" "$root/session/w4w.c" -lm
 # What Windows' settings dialogs change on the Linux system (session/settings.c),
 # which Wine runs (WIN4WINE_SETTINGS) and the supervisor at logon.
@@ -171,7 +171,7 @@ compile "$root/.local/bridge/proxy.exe" "$root/bridge-wm/proxy.c" "$root/bridge-
 compile "$root/.local/bridge/inspect.exe" "$root/bridge-wm/inspect.c" -luser32 -lgdi32 -lole32 -lshell32 -luuid
 compile "$root/.local/bridge/menu-settings.exe" "$root/prefix/menu-settings.c" -lshell32
 compile "$root/.local/bridge/theme-settings.exe" "$root/prefix/theme-settings.c" -luxtheme
-# The time zones' names in the prefix's language and XP's map regions (prefix/extras.py).
+# The time zones' names in the prefix's language and XP's map regions (w4w extras).
 compile "$root/.local/bridge/tz-names.exe" "$root/prefix/tz-names.c" -ladvapi32
 compile "$root/.local/bridge/wallpaper-convert.exe" -municode "$root/prefix/wallpaper-convert.c" -lole32 -luuid -lwindowscodecs
 # Linux applications in the XP Start menu (session/linux-apps.c).
@@ -181,7 +181,7 @@ compile "$root/.local/bridge/linux-launch.exe" "$root/session/linux-launch.c" "$
     -mwindows -luser32 -lshell32
 rm -f "$root/.local/bridge/linux-launch.res"
 # Its helper for "Mount" on disc images (--mount-iso) is iso-mount above.
-# The icon of .iso files (prefix/extras.py).
+# The icon of .iso files (w4w extras).
 install -m 644 "$root/resources/iso-disc.ico" "$root/.local/bridge/iso-disc.ico"
 compile "$root/.local/bridge/linux-links.exe" "$root/session/linux-links.c" -lole32 -lshell32 -luuid
 # XP's logon and log off sounds (session/supervisor.c).
@@ -218,7 +218,7 @@ compile "$root/.local/bridge/lunaticshare.dll" -std=gnu11 -shared "$helpers/luna
 compile "$root/.local/bridge/lunaticsynth.dll" -std=gnu11 -shared -D_WIN32_WINNT=0x0602 "$helpers/lunaticsynth.c" \
     "$helpers/lunaticsynth.def" -Wl,--kill-at -static-libgcc -lwinmm -lole32 -luuid
 # Stand-ins for XP programs that LunaticOS lacks (plans/dead-ends.md): one
-# source under three names; prefix/extras.py installs each only where XP has none.
+# source under three names; w4w extras installs each only where XP has none.
 for name in hnetwiz.dll wzcdlg.dll ncpa.cpl; do
     compile "$root/.local/bridge/$name" -std=gnu11 -shared "$helpers/notimpl.c" "$helpers/notimpl.def" \
         -Wl,--kill-at -static-libgcc -luser32 -lshell32 -lole32 -luuid
@@ -228,7 +228,7 @@ done
 compile "$root/.local/bridge/lunaticaccounts.dll" -std=gnu11 -shared "$helpers/lunaticaccounts.c" \
     "$helpers/lunaticaccounts.def" -Wl,--kill-at -static-libgcc -lnetapi32 -ladvapi32
 # Control Panel's User Accounts: a stand-in for XP's nusrmgr.cpl that opens the dialog
-# above (prefix/extras.py puts it in the system directory).
+# above (w4w extras puts it in the system directory).
 compile "$root/.local/bridge/nusrmgr.cpl" -std=gnu11 -shared "$helpers/lunaticusers.c" "$helpers/lunaticusers.def" \
     -Wl,--kill-at -static-libgcc -luser32
 # XP's systray.exe, which Sounds and Audio Devices runs to show the volume icon

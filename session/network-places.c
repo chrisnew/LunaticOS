@@ -1440,7 +1440,7 @@ int main(int argc, char **argv)
         return status < 0 ? 1 : status;
     iexplore = g_build_filename(argv[1], "drive_c/xp/bin/iexplore.exe", NULL);
     if (!g_file_test(iexplore, G_FILE_TEST_IS_REGULAR)) {
-        fprintf(stderr, "XP Explorer's additions are missing (prefix/extras.py)\n");
+        fprintf(stderr, "XP Explorer's additions are missing (w4w extras)\n");
         return 1;
     }
     g_free(iexplore);
