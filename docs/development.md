@@ -15,14 +15,14 @@ To just use LunaticOS, `scripts/setup.sh` from [INSTALL.md](../INSTALL.md) is en
 | Path | Contents |
 |---|---|
 | `resources/` | Our own icons (`.ico`, with their SVG), drawn after [XP-Style Icon Guide.md](../XP-Style%20Icon%20Guide.md) |
-| `wine/` | The Wine it is based on (`upstream.env`), the patches (`patches/` and `series`), the build (`build.sh`), applying the patches (`patch-state.py`) |
+| `wine/` | The Wine it is based on (`upstream.env`), the patches (`patches/` and `series`), the build (`build.sh`) |
 | `bridge-wm/` | The X11 WM (`wm.c`), the Win32 proxy (`proxy.c`), the tray broker (`tray.c`), a tool for investigations (`inspect.c`) |
 | `wayland/` | The Wayland session: labwc and wlroots versions (`upstream.env`), patches (`patches/`), the build (`build.sh`), labwc's configuration (`labwc/`), startup (`session.sh`) |
 | `session/` | Starting and watching the session (`supervisor.c`; screen savers and the lock screen in `screen.c`), the resident helpers in C (`*.c`, built by `bridge-wm/build.sh`), the Start menu of Linux apps (`linux-apps.c`), My Network Places (`network-places.c`, which runs `network-shortcuts.c`), mounting USB sticks (`removable.c`), `win4wine-wine` for use outside the session (`wine.c`; the Wine environment is `shells.c`, the supervisor's too), registering the session |
-| `prefix/` | Creating the prefix (`create.py`), updating it (`stage.py`), appearance and DPI (`display.py`), registry settings (registry profiles) |
-| `extract/` | Taking only the needed files from the ISO (`extract.py`), detecting the XP language (`media.py`) |
+| `w4w/` | The tools in Go, `w4w` (built by `w4w/build.sh` as `.local/bin/w4w`): taking only the needed files from the ISO (`w4w extract`), detecting the XP language (`w4w media`), creating the prefix (`w4w create`), updating it (`w4w stage`), the additions (`w4w extras`), appearance and DPI (`w4w display`), registry settings (registry profiles), applying the patches (`w4w patch-state`), the pre-commit check (`w4w check-staged`) and tools used by hand (`w4w dacl-backup`, `w4w show-rights`, `w4w share-rights`). More in [w4w/README.md](../w4w/README.md) |
+| `prefix/` | Helpers that run in the prefix (`theme-settings.c` and others, built by `bridge-wm/build.sh`) |
 | `greeter/` | The XP Welcome screen for LightDM, the log on/log off screens, XP's cursors |
-| `scripts/` | Installing everything (`setup.sh`), the development chroot (`debian.sh`), the pre-commit check |
+| `scripts/` | Installing everything (`setup.sh`), the development chroot (`debian.sh`) |
 | `tools/` | The bench session in Docker (`bench/`), driving, measuring and deploying to the EeePC (`eeepc/`), `stage-edit.py` |
 | `tests/` | Integration tests, and probes of public APIs (C) that run both on Wine and on a real XP |
 | `localres/`, `.local/` | ISOs, extracted files, prefixes, builds, logs, screenshots. **Not tracked by Git** |
@@ -33,7 +33,7 @@ To just use LunaticOS, `scripts/setup.sh` from [INSTALL.md](../INSTALL.md) is en
 git config core.hooksPath .githooks
 ```
 
-The pre-commit check (`scripts/check-staged.py`) refuses files under `localres/` and `.local/`, PE files, registry hives, fonts
+The pre-commit check (`w4w check-staged`) refuses files under `localres/` and `.local/`, PE files, registry hives, fonts
 and binaries containing NUL bytes (even with `git add -f`). The only exceptions are PNGs in `docs/images/` and its folders
 (screenshots, see [showcase.md](showcase.md)) and our own icons, `.ico` files in `resources/`.
 
@@ -54,7 +54,7 @@ tools/bench/bench.sh sync NAME                  # after a change: copy the check
 ```
 
 - `wine/container-build.sh` makes the image `win4wine-wine-build:trixie` the first time; `tools/bench/bench.sh image` builds
-  the bench's image on top of it. The bench needs `.local/wine-install` and `.local/assets` (`extract/extract.py`).
+  the bench's image on top of it. The bench needs `.local/wine-install` and `.local/assets` (`w4w extract`).
 - `bench.sh --help` lists all its commands (`sh NAME < SCRIPT` runs a script in the session, `logs`, `stop`, `rm`). The bench
   is for seeing and testing a change; speed is only measured on the EeePC.
 - Tests that need X but no session run in a throwaway bench container on a copy of the checkout, for example the WM's:
@@ -84,13 +84,14 @@ Inside the chroot, build like this:
 ```sh
 cd /work
 ./wine/build.sh > .local/wine-build.log 2>&1    # fetch, patch and build Wine
-# to watch progress: scripts/progress.py .local/wine-build.log Wine -- ./wine/build.sh
+# to watch progress: .local/bin/w4w progress .local/wine-build.log Wine -- ./wine/build.sh
 ./bridge-wm/build.sh                            # .local/bridge (proxy.exe, linux-launch.exe, ...)
 ./tests/build.sh                                # the probes
-./extract/extract.py localres/WindowsXPSP3.iso .local/assets
+./w4w/build.sh                                  # .local/bin/w4w (the tools in Go)
+.local/bin/w4w extract localres/WindowsXPSP3.iso .local/assets
 Xvfb :95 -screen 0 1280x800x24 -nolisten tcp > .local/xvfb.log 2>&1 &
 export DISPLAY=:95 WINE=/work/.local/wine-install/bin/wine
-./prefix/create.py .local/assets .local/prefix-dev --home /home/builder --wine "$WINE"
+.local/bin/w4w create .local/assets .local/prefix-dev --home /home/builder --wine "$WINE"
 ```
 
 - `wine/build.sh` takes `WINE_SOURCE`, `WINE_BUILD`, `WINE_INSTALL` and `JOBS` for the locations and the number of parallel jobs.
@@ -110,7 +111,7 @@ export DISPLAY=:95 WINE=/work/.local/wine-install/bin/wine
   with `W4W_BENCH_WINE=$PWD/.local/wine-install-release tools/bench/bench.sh up NAME`.
 - After changing a patch, check it with a build **from configure, in a fresh source and build directory**. A reused build
   directory keeps old objects, and you will miss omissions (such as a header that was not registered).
-- `extract.py` and `create.py` stop if the output already exists. To redo one, create it under a different name.
+- `w4w extract` and `w4w create` stop if the output already exists. To redo one, create it under a different name.
 - `wayland/build.sh` fetches labwc, fetches wlroots and libsfdo as subprojects, patches them and links them statically
   (`LABWC_SOURCE`, `LABWC_BUILD`, `LABWC_INSTALL`, `JOBS`). The chroot needs the packages of `scripts/setup.sh --wayland`.
   To test it nested, run `wayland/session.sh LABWC --config CONFIG` on the chroot's Xvfb with
@@ -119,10 +120,10 @@ export DISPLAY=:95 WINE=/work/.local/wine-install/bin/wine
 ## Patches
 
 ```sh
-python3 wine/patch-state.py SOURCE wine/patches --apply   # do they all apply to an unmodified Wine 11.0?
+.local/bin/w4w patch-state SOURCE wine/patches --apply   # do they all apply to an unmodified Wine 11.0?
 ```
 
-The labwc and wlroots patches can be checked with the same tool (`wine/patch-state.py SOURCE wayland/patches/labwc --apply`;
+The labwc and wlroots patches can be checked with the same tool (`.local/bin/w4w patch-state SOURCE wayland/patches/labwc --apply`;
 for wlroots, apply `wayland/patches/wlroots` to `SOURCE/subprojects/wlroots`).
 
 The list, order, format and the opt-in check are in [patches.md](patches.md). Never ship a change made directly in
@@ -159,7 +160,6 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/permission_prompt.py ASSETS...` | What the permission prompt (`greeter/permission.c`, `.local/bridge/xp-permission`) draws, through its previews of XP's files: polkit's texts drawn as plain text in their places, every state, the sizes at 96 to 144 DPI, the dimmed screen, and missing files; no X |
 | `tests/permission_drive.py ASSETS` | The prompt's input and its talk with polkit's helper, driven through lines: the keyboard, the pointer, every end of an attempt with a made-up helper, and that the password goes nowhere but into the helper's stdin; no X. In the bench, `tools/bench/helper-mock.py` stands in for the helper |
 | `tests/linux_apps.py` | The Start menu of Linux apps |
-| `tests/samefile.py` | How `prefix/stage.py` tells that a staged file is unchanged without reading it (`prefix/samefile.py`): changed, replaced and missing files, a size and mtime that were put back, a broken store; no Wine, no X |
 | `tests/logoff.py` | What a log off ends beside the session's own parts (`session/logoff.c`): whose login session may be ended, and real processes that end, ignore SIGTERM, are spared or pass it on to a child; no Wine, no X, no logind |
 | `tests/iso_mount.py` | Mounting a disc image (`session/iso-mount.c`) with a stand-in for `udisksctl`; no Wine, no loop devices |
 | `tests/settings_helper.py` | The settings helper (`session/settings.c`) that XP's settings dialogs reach Linux through: its commands against stand-in `timedatectl` and the other tools, without root or Wine |
@@ -170,8 +170,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/netdrive.c` | Network drives as a Windows program sees them (Wine patch 0171 and `lunaticnp.dll`): mapping, universal names, passwords, open files, remembered drives. In the bench with `bench.sh smb` (skill `bench`) |
 | `tests/smb_share.py` | Sharing a folder (`session/smb-share.c`): names, folders, what `net usershare` refuses, Samba started with a share and stopped with the last, the entries that visitors pass through on the folders above (task 9), with stand-ins for `net` and `systemctl`; real folders and ACLs in a temporary folder, so in the bench |
 | `tests/samba_setup.py` | Samba's set-up for sharing (`session/samba-setup.c`): `smb.conf` changed and restored, the polkit rule, the account lunatic-net (made through a stand-in); on a made-up root folder |
-| `tests/share_rights.py` | `tools/share-rights.py`: the files and folders of a share that visitors cannot read, and the rights given after an answer; in a temporary folder (the bench, it changes modes) |
-| `tests/dacl_backup.py` | `tools/eeepc/dacl-backup.py`: the stored access lists (`user.wine.dacl`) of a temporary folder are saved, changed and put back; needs `user.*` attributes (the bench) |
+| `tests/dacl_backup.py` | `w4w dacl-backup`: the stored access lists (`user.wine.dacl`) of a temporary folder are saved, changed and put back; needs `user.*` attributes (the bench) |
 | `tests/posix_acl.py` | Linux's POSIX ACLs (`tests/lib/posix_acl.py`, the tests' copy of what smb-share does) on temporary folders: the mask, named users, `can_pass`, default ACLs and the umask; no root, skipped without ACL support |
 | `tests/wine_dacl.py` | Wine's stored access list (`tests/lib/wine_dacl.py`): built and read back, broken lists refused, the attribute on a file; no Wine |
 | `tests/file-acl.c`, `tests/file_acl.py PROBE [--task N]` | Access lists of files and folders as Windows programs set and read them (the probe answers commands; the driver runs the cases of [plans/acl-overhaul.md](../plans/acl-overhaul.md#task-3-the-test-file-acl-before-any-wine-change) and checks the modes, default ACLs and stored lists). Bench only (skill `bench`), with the session running and `WINE`, `WINEPREFIX` set |
@@ -192,8 +191,10 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/linuxcols.py` | The plain C part of XP Explorer's Linux columns: the permissions as `ls -l` writes them, user and group names, the paths left alone (host gcc; no Wine, no X) |
 | `tests/recovery_integration.py CONFIG.json` | Switching over when the shell crashes |
 | `tests/greeter_layout.py ASSETS`, `tests/cursor_theme.py ASSETS` | The Welcome screen's layout as `greeter/welcome.c` draws it (through `.local/bridge/welcome-render`; 96, 120 and 144 DPI) against the boxes measured on XP, the cursors (32 and 64) |
-| `tests/patch_state.py`, `tests/font_*.py`, `tests/workarea.py`, `tests/dpi_settings.py` | Unit tests |
-| `tests/xp_language.py [ja=ASSETS] [en=ASSETS]` | The registry settings that differ between Japanese and English XP, and detecting the language of extracted files |
+| `tests/font_parser.py`, `tests/workarea.py`, `tests/dpi_settings.py` | Unit tests |
+| `cd w4w && go test ./...` | The unit tests of `w4w` (here, without Go: the `docker run` in [w4w/README.md](../w4w/README.md)). No Wine: a fake `wine` (`internal/testkit`) checks the arguments and .reg files it gets: the registry profiles' values per language (`internal/registry`), detecting the language of extracted files (`internal/media`), a new prefix's font settings and `w4w display` (`internal/create`, `internal/display`), applying the patches (`internal/patchstate`), a share's rights (`internal/sharerights`), how `w4w stage` tells that a staged file is unchanged without reading it (`internal/samefile`), and more |
+| `tests/xp_language.py [ja=ASSETS] [en=ASSETS]` | Whether `w4w media` detects the language of extracted files; skipped without ASSETS |
+| `tests/extraction_integration.py [ASSETS]` | `w4w extract` from an installed Windows directory; skipped without ASSETS |
 | `tests/stat-lx-probe.c` | `NtQueryInformationByName` (Wine patch 0160) in the session's Wine, to compare with `stat`; 32-bit and 64-bit |
 | `tests/ole-clipboard-thread.c` | The OLE clipboard after the thread that used it first has ended (Wine patch 0161): `ole-clipboard-thread-test.exe` prints PASS; 32-bit and 64-bit |
 | `tests/uniscribe-thread.c` | Threads making Uniscribe's font caches at the same time (Wine patch 0165): `uniscribe-thread-test.exe` prints PASS; 32-bit and 64-bit |
@@ -220,19 +221,19 @@ The launcher scripts that `session/install.sh` installs point at this checkout, 
 ## Updating an existing setup
 
 Running `scripts/setup.sh` again with the same options is the general way to update: it adds missing packages, the files
-that `extract.py` gained, the prefix additions of a raised `VERSION` and the system settings, and skips everything else.
+that `w4w extract` gained, the prefix additions of a raised `VERSION` and the system settings, and skips everything else.
 So everything a fix needs on the machine, including what a third-party program needs, goes into it, never only into one
 machine ("Every fix reaches a fresh install" in [CLAUDE.md](../CLAUDE.md)). By hand, step by step:
 
 1. Stop the session and make sure wineserver has exited.
 2. Replace the Wine install.
-3. Run `./prefix/stage.py --wine "$WINE" "$WINEPREFIX"`. It checks whether wine.inf changed and runs wineboot, re-registers
+3. Run `.local/bin/w4w stage --wine "$WINE" "$WINEPREFIX"`. It checks whether wine.inf changed and runs wineboot, re-registers
    XP's COM servers, applies the registry profiles and places XP's DLLs. It also runs automatically when the session starts,
    which then waits for it (minutes on a slow machine). `scripts/setup.sh` runs it after the prefix additions, and so does
    `tools/bench/bench.sh prefix`.
 4. Rebuild the bridge with `bridge-wm/build.sh` and start the session again.
 
-To change appearance and DPI, stop the session and run `prefix/display.py --theme luna|classic --menu xp|classic --dpi N`
+To change appearance and DPI, stop the session and run `.local/bin/w4w display --theme luna|classic --menu xp|classic --dpi N`
 (`--theme` also changes the wallpaper, as XP's themes do: none for classic, Bliss for luna). N is, as in XP, 96 (Normal),
 120 (Large size), or a custom 19–480. The session passes the same DPI to Linux apps (`Xft.dpi`, fontconfig, the cursor size,
 and GTK's `GDK_SCALE` at 192 and above; `session/dpi.c`). The Welcome screen's DPI is set by `"dpi"` in
@@ -240,9 +241,9 @@ and GTK's `GDK_SCALE` at 192 and above; `session/dpi.c`). The Welcome screen's D
 
 ## Importing from an existing XP hive
 
-Install `python3-hivex` and convert read-only. Only the namespace CLSIDs and a limited set of NLS values are handled;
+The hives are read read-only and converted (`w4w hive-to-reg`, without hivex). Only the namespace CLSIDs and a limited set of NLS values are handled;
 services, drivers, logon and product information are not carried over.
 
 ```sh
-./prefix/hive-to-reg.py --software .../SOFTWARE --system .../SYSTEM --output .local/shell-hive.reg
+.local/bin/w4w hive-to-reg --software .../SOFTWARE --system .../SYSTEM --output .local/shell-hive.reg
 ```

@@ -13,8 +13,8 @@
 #   tools/bench/bench.sh sync NAME          copy the checkout's files again and rebuild
 #                                           the bridge (the session must be stopped;
 #                                           prefix additions: "prefix NAME")
-#   tools/bench/bench.sh prefix NAME        run the prefix additions again (extras.py,
-#                                           linux-apps, pins.py) and then stage.py,
+#   tools/bench/bench.sh prefix NAME        run the prefix additions again (w4w extras,
+#                                           linux-apps, w4w pins) and then w4w stage,
 #                                           as setup.sh does
 #   tools/bench/bench.sh start NAME [DEBUG] Xvfb and the session; waits for the XP shell.
 #                                           DEBUG goes to session.json's "debug". Samba

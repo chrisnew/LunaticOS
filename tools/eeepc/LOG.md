@@ -17,7 +17,7 @@ machine (a new Wine install, a relogin).
   - **Why:** the problem it solves, as seen on the machine (a log line, a `top` reading, a symptom).
   - **Result:** what was measured afterwards, with the numbers and how they were taken. If nothing was measured, say so.
   - **Undo:** how to go back.
-  - **Setup:** the commit and the step in `scripts/setup.sh` (or `extract.py`, `extras.py`, `registry.py`) that brings the same
+  - **Setup:** the commit and the step in `scripts/setup.sh` (or `w4w extract`, `w4w extras`, `w4w/internal/registry`) that brings the same
     change to a fresh install. Or, when it is this machine's own (its hardware, the user's preferences, tools used to work on
     it), say so and why. A fix for a bug or for a third-party program is never this machine's own: see "Every fix reaches a
     fresh install" in [CLAUDE.md](../../CLAUDE.md). An entry for a fix that setup does not bring yet says "**Setup: not yet**"

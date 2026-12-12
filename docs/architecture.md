@@ -26,11 +26,11 @@ Preparation builds the following:
 
 | Part | Role |
 |---|---|
-| `extract/extract.py` | Takes only the needed files from the ISO (or an XP Windows directory) into `.local/assets`. No network is used. `extract/media.py` decides XP's language (Japanese or English) from the language of shell32.dll's resources; for English XP it also extracts the fonts only the English edition has. XP in other languages is treated as English (untested). |
+| `w4w extract` | Takes only the needed files from the ISO (or an XP Windows directory) into `.local/assets`. No network is used. `w4w media` decides XP's language (Japanese or English) from the language of shell32.dll's resources; for English XP it also extracts the fonts only the English edition has. XP in other languages is treated as English (untested). |
 | `wine/build.sh` | Fetches Wine 11.0, applies `wine/patches/` and builds it ([patches.md](patches.md)). |
-| `prefix/create.py`, `prefix/stage.py` | Create the Wine prefix for XP and install XP's DLLs, the COM registrations and the registry settings (registry profiles). Settings follow XP's language (Japanese: the MS UI Gothic font profile and MS Gothic for the console; English: classic Tahoma, Microsoft Sans Serif for MS Shell Dlg, Terminal for the console). The language is recorded as `language` in `xp-shell.json`. A file found equal to its source is remembered in `.staged.json` in the prefix (`prefix/samefile.py`) with both files' size, times and inode, and compared again only when one of these changes; deleting `.staged.json` is always safe. |
+| `w4w create`, `w4w stage` | Create the Wine prefix for XP and install XP's DLLs, the COM registrations and the registry settings (registry profiles). Settings follow XP's language (Japanese: the MS UI Gothic font profile and MS Gothic for the console; English: classic Tahoma, Microsoft Sans Serif for MS Shell Dlg, Terminal for the console). The language is recorded as `language` in `xp-shell.json`. A file found equal to its source is remembered in `.staged.json` in the prefix (`w4w/internal/samefile`) with both files' size, times and inode, and compared again only when one of these changes; deleting `.staged.json` is always safe. |
 | `bridge-wm/build.sh` | Builds proxy.exe and the other Win32 helper programs (`.local/bridge`). |
-| `prefix/extras.py` | Installs into the XP session's prefix the additions taken from the XP Explorer of [AshesTom's fork](https://github.com/AshesTom/win4wine) (XP icons in the notification area, Display Properties, sounds, Internet Explorer 6, Windows Media Player 9 and more), XP's [database components](../plans/jet.md) (ADO, OLE DB, DAO and the Jet 4.0 engine from the CD, unmodified, where XP's `MDAC.INF` puts them, registered as XP's setup does, and `native,builtin` for `msado15`, `oledb32`, `msdaps` and `msdasql`; 32-bit programs only), XP's [accessories and games](../plans/accessories.md) (`prefix/xp_components.py`: Paint, Calculator, Notepad, WordPad, Solitaire, Pinball and the rest, installed from the INFs of XP's optional components on the CD, with their files, registry and Start menu items) and the New menu's items (HIVECLS.INF's ShellNew keys, the templates, and XP's Create Shortcut wizard as `C:\xp\native\xpappwiz.cpl`, since Wine's `appwiz.cpl` lacks it), XP's `actxprxy.dll` in XP Explorer (the COM proxies that Taskbar Properties' Customize Notifications needs), XP's security zone values for running items (without them XP's shell drops clicks on the desktop's My Documents), the classes, names and icons of file types from the ISO's HIVECLS.INF and XP's shell32.dll (Wine registers `.dll`, `.txt` and others not at all or without an icon; only values the prefix lacks are added) and this fork's [Linux columns](#linux-columns-in-xps-folder-windows-xp-explorerhelperslinuxcolsc), [Open in Linux Terminal](#open-in-linux-terminal-sessionlinux-launchc), [Mount for disc images](#disc-images-sessioniso-mountc), [network drives](#network-drives-and-browsing-xp-explorerhelperslunaticnpc-sessionsmb-connectc) and [folder sharing](#sharing-folders-xp-explorerhelperslunaticsharec-sessionsmb-sharec), with the code in `xp-explorer/scripts/`. The colour schemes of Display Properties (New Schemes), which XP creates at the first logon, are built by `prefix/xp_schemes.py` from the ISO's HIVEDEF.INF and themeui.dll. When they change, bump `VERSION` and setup.sh installs them again. |
+| `w4w extras` | Installs into the XP session's prefix the additions taken from the XP Explorer of [AshesTom's fork](https://github.com/AshesTom/win4wine) (XP icons in the notification area, Display Properties, sounds, Internet Explorer 6, Windows Media Player 9 and more), XP's [database components](../plans/jet.md) (ADO, OLE DB, DAO and the Jet 4.0 engine from the CD, unmodified, where XP's `MDAC.INF` puts them, registered as XP's setup does, and `native,builtin` for `msado15`, `oledb32`, `msdaps` and `msdasql`; 32-bit programs only), XP's [accessories and games](../plans/accessories.md) (`w4w/internal/xpcomponents`: Paint, Calculator, Notepad, WordPad, Solitaire, Pinball and the rest, installed from the INFs of XP's optional components on the CD, with their files, registry and Start menu items) and the New menu's items (HIVECLS.INF's ShellNew keys, the templates, and XP's Create Shortcut wizard as `C:\xp\native\xpappwiz.cpl`, since Wine's `appwiz.cpl` lacks it), XP's `actxprxy.dll` in XP Explorer (the COM proxies that Taskbar Properties' Customize Notifications needs), XP's security zone values for running items (without them XP's shell drops clicks on the desktop's My Documents), the classes, names and icons of file types from the ISO's HIVECLS.INF and XP's shell32.dll (Wine registers `.dll`, `.txt` and others not at all or without an icon; only values the prefix lacks are added) and this fork's [Linux columns](#linux-columns-in-xps-folder-windows-xp-explorerhelperslinuxcolsc), [Open in Linux Terminal](#open-in-linux-terminal-sessionlinux-launchc), [Mount for disc images](#disc-images-sessioniso-mountc), [network drives](#network-drives-and-browsing-xp-explorerhelperslunaticnpc-sessionsmb-connectc) and [folder sharing](#sharing-folders-xp-explorerhelperslunaticsharec-sessionsmb-sharec), with the code in `w4w/internal/extras` and `w4w/internal/xpprefix`. The colour schemes of Display Properties (New Schemes), which XP creates at the first logon, are built by `w4w/internal/xpschemes` from the ISO's HIVEDEF.INF and themeui.dll. When they change, raise its `Version` and setup.sh installs them again. |
 
 ## How the XP shell runs
 
@@ -247,8 +247,8 @@ the same (upstream win4wine rewrote it). `tests/tray_host.py` checks it with Sta
 ## The session (`session/supervisor.c`)
 
 - Startup order: XP's logon screen → WM (waited for until it sets `_NET_SUPPORTING_WM_CHECK`, at most 3 s) → tray → fcitx5 →
-  updating the prefix (`prefix/stage.py`), with the keyboard layout (`.local/bridge/keyboard apply`, `session/keyboard.c`) set beside it; both end before
-  the shell starts → proxy → the XP shell. No Wine starts before the shell, except by `stage.py` to update the prefix after a
+  updating the prefix (`w4w stage`), with the keyboard layout (`.local/bridge/keyboard apply`, `session/keyboard.c`) set beside it; both end before
+  the shell starts → proxy → the XP shell. No Wine starts before the shell, except by `w4w stage` to update the prefix after a
   new Wine, and it stops that one: Wine's desktop process keeps the environment of the program that started it.
 - Once the taskbar is up, the screen saver and lock screen, the permission prompt's agent and the USB sticks start at once. The
   rest waits, so that the desktop is usable sooner: the Linux apps' Start menu after 5 s, network drives after 10 s, Samba after
@@ -289,7 +289,7 @@ everything else: nothing polls, so an idle machine is not woken up.
   and `ScreenSaverIsSecure` in `HKCU\Control Panel\Desktop`. The supervisor reads them from the prefix's `user.reg` and watches it
   with inotify (the wineserver writes it within half a minute of a change). Wine patch 0158 makes "active" the user's setting
   instead of the X server's blanking timer. XP's tab writes `SCRNSAVE.EXE` to `system.ini` and reads it from the registry;
-  `prefix/extras.py` sets up Windows' `IniFileMapping` for that entry, so that both are the registry.
+  `w4w extras` sets up Windows' `IniFileMapping` for that entry, so that both are the registry.
 - **Idle time**: `session/idle-watch.c` (built as `.local/bridge/idle-watch`) sets XSync alarms on the server's `IDLETIME` counter
   and writes `idle` and `active`. It turns the X server's own blanking off and sets the monitor's DPMS off time (from Power
   Options, or `dpms` in `session.json` while the prefix has no power scheme), and reports `sleep` after the scheme's standby time. Players that call `XResetScreenSaver` (mpv, VLC, and Wine's dinput for a joystick) hold the screen saver off.
@@ -354,7 +354,7 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
 ## XP's settings dialogs set up Linux (`session/settings.c`)
 
 - The shell's settings are made in Windows' own dialogs wherever possible: the real Control Panel items from the user's XP
-  media (`extract/extract.py`'s group `settings`, `prefix/extras.py`), whose changes Wine hands to Linux. As they come through
+  media (`w4w extract`'s group `settings`, `w4w extras`), whose changes Wine hands to Linux. As they come through
   Windows APIs, any program that sets them the same way reaches Linux too.
 - The helper `session/settings.c` (`.local/bridge/settings`) is named by `WIN4WINE_SETTINGS` (`session/shells.c`); only processes with it change the Linux
   system. It asks systemd's services, and polkit asks for the administrator's password through the session's agent (the XP-style
@@ -372,10 +372,10 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
   programs get the same settings. At each logon the supervisor applies the prefix's registry values the same way
   (`settings input-prefix`).
   The Pointers tab's schemes are ACCESSOR.INF's `MousePoint` component (the schemes and their cursors in
-  `C:\windows\Cursors`, installed by `prefix/xp_components.py`); a scheme chosen there changes the pointers of running
+  `C:\windows\Cursors`, installed by `w4w/internal/xpcomponents`); a scheme chosen there changes the pointers of running
   programs at once (patch 0241). XP's Windows Default has empty values, which keep the session's X cursor theme.
 - Power Options (XP's powercfg.cpl and batmeter.dll): the schemes are XP's, from the user's HIVEDEF.INF and HIVESFT.INF
-  (`prefix/extras.py`); Wine 0222 keeps them in the registry as XP does. The session (`session/screen.c`) gives idle-watch the
+  (`w4w extras`); Wine 0222 keeps them in the registry as XP does. The session (`session/screen.c`) gives idle-watch the
   chosen scheme's "Turn off monitor" and "System standby" times: the X server's DPMS turns the monitor off, and standby is
   `systemctl suspend` (`hibernate` for hibernation), before which logind has the screen locked. On batteries the battery
   values apply (decided when the scheme changes). Without a scheme, `session.json`'s `dpms` holds and the system does not
@@ -404,9 +404,9 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
   the mode keep theirs. A mode change drops the work area set before, as on Windows, so that XP's desktop fills the screen
   again after it shrank and grew. The DPI under Advanced goes where XP keeps it, HKLM's hardware profile's `LogPixels`, and
   applies from the next logon ("Restart now?" restarts Linux; logging off and on is enough). Its list comes from
-  `C:\windows\inf\font.inf`'s `[Font Sizes]`, so `prefix/extras.py` writes LunaticOS's own font.inf and layout.inf (no font
+  `C:\windows\inf\font.inf`'s `[Font Sizes]`, so `w4w extras` writes LunaticOS's own font.inf and layout.inf (no font
   files: Wine picks its system fonts by the DPI), whose section deletes the user's value (HKCU) so that HKLM's is used.
-  `prefix/display.py --dpi` writes both. Not passed on: resolutions in the Wayland session (Wine only emulates the mode;
+  `w4w display --dpi` writes both. Not passed on: resolutions in the Wayland session (Wine only emulates the mode;
   `session.json`'s `outputs` decide), and the Adapter and Monitor tabs under Advanced (refresh rates).
 - System Properties (XP's sysdm.cpl, with netid.dll for the Computer Name tab): a new computer name goes from Wine (0225)
   to the helper and systemd-hostnamed (its static host name, which a DHCP host name does not override). Linux takes letters,
@@ -471,7 +471,7 @@ ends (only the C watch stays; until 2026-12-06 the Python program did it all).
   change of addresses, UPnP devices that do not answer again go too.
 - **Writing**: changes are collected for 3 s (at most 10) and written by one `linux-links.exe` run, since each starts Wine.
   Removing a file needs no Wine; Explorer notices it. It runs as `network-links.exe`, a copy whose `shell32` is XP's
-  (`prefix/extras.py`): a shortcut to `\\HOST` that Wine's `shell32` made opens nothing.
+  (`w4w extras`): a shortcut to `\\HOST` that Wine's `shell32` made opens nothing.
 - **Computers with shares** are also listed in `C:\xp\network-places\computers.txt`, a line of name and comment each, for
   the network provider's workgroup. The name is the announced host name where that is a plain one, else the address; the
   comment is the name of the service where it says more (a Mac's "Anna's MacBook").
@@ -489,7 +489,7 @@ ends (only the C watch stays; until 2026-12-06 the Python program did it all).
   [plans/network-places.md](../plans/network-places.md#grouping-and-columns)). Shares are not listed there themselves: a
   computer's shortcut opens them ([Browsing](#browsing)).
 - XP's `HIVESFT.INF` also adds a namespace item whose class nothing here registers, an item without a name; the prefix leaves
-  it out (`xp-explorer/scripts/prefix.py`).
+  it out (`w4w/internal/xpprefix`).
 
 ## Linux columns in XP's folder windows (`xp-explorer/helpers/linuxcols.c`)
 
@@ -498,7 +498,7 @@ Details view (right click on the column header, or View → Choose Details), and
 task pane. Wine's own shell32 does not use column handlers, so only XP's Explorer has them. It only reads.
 
 - **The handler** is a 32-bit in-process COM server, `C:\xp\bin\linuxcols.dll`, with `IColumnProvider`, listed under
-  `HKCR\Folder\shellex\ColumnHandlers`. `prefix/extras.py` copies and registers it. The DLL's second class is the context menu
+  `HKCR\Folder\shellex\ColumnHandlers`. `w4w extras` copies and registers it. The DLL's second class is the context menu
   handler of [Open in Linux Terminal](#open-in-linux-terminal-sessionlinux-launchc).
 - **Mode, user and group** come from `NtQueryInformationByName` with `FileStatLxInformation` (Wine patch 0160): a path conversion
   and `lstat()`. A symbolic link shows itself (`l`, its own owner), as `ls -l` does. Without the patch only the path is filled in.
@@ -508,7 +508,7 @@ task pane. Wine's own shell32 does not use column handlers, so only XP's Explore
   `/proc` and `/run/user/*/gvfs` are left empty. (Wine hides `/dev`, `/proc` and `/sys` from folder listings anyway.)
 - **Filled in the background** (`SHCOLSTATE_SLOW`): XP's own task asks from its thread, for the visible rows, and again after
   scrolling or F5. Nothing wakes afterwards. Sorting by one of these columns asks for every item on the view's thread.
-- **The Details section** reads a property list from the value `Details` of the item's type; `extras.py` sets it on `*` and
+- **The Details section** reads a property list from the value `Details` of the item's type; `w4w extras` sets it on `*` and
   `Directory`. XP reads a property ID only after a space (`{FMTID} 6`; after a comma it takes 0), and it shows a property it
   does not know without a name. So the handler has the four columns twice: the second set is hidden (`SHCOLSTATE_HIDDEN`,
   not in the column menus), and its values carry the name (`Owner: root`). The path there has zero width spaces after `/`, `_`,
@@ -522,7 +522,7 @@ Folders and drives that exist on the Linux file system offer **Open in Linux Ter
 (`x-terminal-emulator`, else `xterm`) in that folder, with an XP frame and a taskbar button from the WM.
 
 - **The menu item** comes from a context menu handler (`IShellExtInit` and `IContextMenu`), the second class of
-  `C:\xp\bin\linuxcols.dll` (`xp-explorer/helpers/linuxcols.c`), registered by `prefix/extras.py` under
+  `C:\xp\bin\linuxcols.dll` (`xp-explorer/helpers/linuxcols.c`), registered by `w4w extras` under
   `ContextMenuHandlers` of `Directory`, `Drive` and `Directory\Background`. So it is on a folder or drive (in a folder window,
   the Folders tree, the desktop and the File menu), and on the background of a folder window or the desktop, for that folder.
   It starts `linux-launch.exe --terminal "PATH"`.
@@ -548,7 +548,7 @@ A double click on an `.iso` file mounts it on the Linux side, and it becomes a C
 from `D:`) with the disc's label. Linux does the mounting (the kernel's loop device and iso9660 or UDF driver, through
 UDisks2); Wine does not read the file.
 
-- **The association** is written by `prefix/extras.py`: `.iso` becomes the class `win4wine.isoimage` ("Disc Image File",
+- **The association** is written by `w4w extras`: `.iso` becomes the class `win4wine.isoimage` ("Disc Image File",
   the icon [resources/iso-disc.ico](../resources/iso-disc.ico)) unless a program has given it a class of its own. Its default verb, **Mount**, runs
   `linux-launch.exe --mount-iso "PATH"`.
 - **The work** is done by `C:\xp\bin\iso-mount` (`session/iso-mount.c`), which the launcher starts from beside itself with the
@@ -787,7 +787,7 @@ ntshrui.dll ─► netapi32 NetShare* ─► lunaticshare.dll ─► reads /var/
 - **The set-up** (`.local/bridge/samba-setup`, `session/samba-setup.c`, run by `scripts/setup.sh` with sudo once the bridge is built): Samba's `[homes]`, `[printers]` and
   `[print$]` off, every visitor as `lunatic-net` (the script makes that account if it is missing), visitors cannot set extended attributes (so none can store an access list for Wine), dot files hidden, a polkit rule that lets the active local session start and stop `smbd` and `nmbd`, and
   neither at boot. `--undo` takes it back.
-- **What the tab needs before it offers anything** (`prefix/extras.py`): `ForceGuest` (Simple File Sharing), a Windows
+- **What the tab needs before it offers anything** (`w4w extras`): `ForceGuest` (Simple File Sharing), a Windows
   Firewall that allows file sharing (Wine patch 0177), guests allowed (`Shell.LocalMachine`, which `lunaticshare.dll`
   provides in place of XP's `shgina.dll`), and read access as a new share's default (`LanmanServer\DefaultSecurity`). The
   box "Allow network users to change my files" reads a share's access with `GetEffectiveRightsFromAclW` (0178). The tab
@@ -854,7 +854,7 @@ XP's **User Accounts** (`netplwiz.dll`, `control userpasswords2` in Run) lists t
 them, changes their full name and type, and resets their passwords. They are Linux users with Samba accounts.
 
 Control Panel's **User Accounts** and the user picture in the Start menu open the same dialog. XP opens its HTML panel there (`nusrmgr.cpl`), which does not work
-here ([plans/samba.md](../plans/samba.md), part C), so `prefix/extras.py` puts a `nusrmgr.cpl` of ours in the system
+here ([plans/samba.md](../plans/samba.md), part C), so `w4w extras` puts a `nusrmgr.cpl` of ours in the system
 directory (`xp-explorer/helpers/lunaticusers.c`): an applet with the name, description and icon of XP's `shell32.dll` that
 starts `rundll32 netplwiz.dll,UsersRunDll`. What the caller asks for beyond that is ignored. The applet then takes the
 dialog's **Advanced** tab away (stored passwords, the .NET Passport wizard, Local Users and Groups, Ctrl+Alt+Delete at
@@ -909,8 +909,8 @@ XP's **Printers and Faxes** is XP's own, with CUPS behind it ([plans/printers.md
 printers, marks the default and follows CUPS while it is open, and Windows programs print to them. A printer's Properties,
 Printing Preferences and test page work, and so do the queue window and its pause, resume and cancel.
 
-- **XP's `printui.dll` and `compstui.dll`**, unmodified, native in `xp-explorer.exe` only (`extract.py`'s group `print`,
-  `prefix/extras.py`). Shell32 calls 12 functions of `printui.dll` that are stubs in Wine, with undocumented parameters, so
+- **XP's `printui.dll` and `compstui.dll`**, unmodified, native in `xp-explorer.exe` only (`w4w extract`'s group `print`,
+  `w4w extras`). Shell32 calls 12 functions of `printui.dll` that are stubs in Wine, with undocumented parameters, so
   we do not write them: the first, `RegisterPrintNotify`, crashed the shell. With Wine's `compstui.dll`, a printer's
   Properties opened nothing (tried with a prototype). **Wine's `winspool.drv` stays**: it is what talks to CUPS.
 - **No Add Printer wizard.** It stops because Wine's `ntprint.dll` lacks `PSetupFreeMem`, and XP's would install Windows
@@ -951,7 +951,7 @@ letter, a number), and the index `INFO2` there keeps where it came from and when
 the owner and access list it was made with. Wine on its own makes an access list up from the Unix mode, so Wine 0120 keeps the
 one XP set in the extended attribute `user.wine.dacl`.
 
-The prefix's registry profile (`prefix/registry.py`) adds what XP's setup registers for the bin and Wine's prefix lacks: the
+The prefix's registry profile (`w4w/internal/registry`) adds what XP's setup registers for the bin and Wine's prefix lacks: the
 bin's own context menu and property sheet handlers (Empty Recycle Bin, its settings) and the `empty` and `full` icons that
 the shell switches the desktop icon between.
 
@@ -966,7 +966,7 @@ XP plays MIDI (Media Player, Pinball's music, the MCI sequencer, games of the ti
 Synth". Wine has no software synth for `midiOut`: its MIDI devices are the ALSA sequencer's, and a netbook has none.
 [plans/accessories.md](../plans/accessories.md) has the background.
 
-- `lunaticsynth.dll` (built by `bridge-wm/build.sh`, installed to `C:\xp\bin` by `prefix/extras.py`) is a winmm MIDI driver
+- `lunaticsynth.dll` (built by `bridge-wm/build.sh`, installed to `C:\xp\bin` by `w4w extras`) is a winmm MIDI driver
   (`DriverProc`, `modMessage`) named "GS Wavetable SW Synth" (`MOD_SWSYNTH`). It plays through DirectMusic: Wine's `dmsynth`
   with DirectMusic's default GM collection, which `HKLM\Software\Microsoft\DirectMusic\GMFilePath` points at XP's own
   `gm.dls` (extracted from the CD into `.local/assets/midi`, copied to `system32\drivers` and `syswow64\drivers`).
@@ -987,7 +987,7 @@ XP's Start menu (Help and Support), F1 on the desktop or in a folder window and 
 all run `"C:\windows\system32\helpctr.exe" -FromStartHelp` (syswow64 for the 32-bit shell). XP's own Help and Support
 Center is not installed; in its place:
 
-- `helpctr.exe` (built by `bridge-wm/build.sh`, put in syswow64 by `prefix/extras.py`, `SYSTEM_HELPERS`) brings an open
+- `helpctr.exe` (built by `bridge-wm/build.sh`, put in syswow64 by `w4w extras`, `SYSTEM_HELPERS`) brings an open
   "Help and Support Center" window forward, or starts XP's `mshta.exe` (from the CD's `ie` group, beside IE6's engine in
   `Program Files\Internet Explorer`, with the same native DLL overrides as `iexplore.exe`) on `C:\xp\help\helpctr.hta`.
   Its arguments are ignored.
@@ -1013,7 +1013,7 @@ Center is not installed; in its place:
 
 ## DPI
 
-- As in XP, DPI is set by `HKCU\Control Panel\Desktop\LogPixels` in the prefix (`prefix/display.py --dpi`).
+- As in XP, DPI is set by `HKCU\Control Panel\Desktop\LogPixels` in the prefix (`w4w display --dpi`).
 - The XP shell and Wine apps draw at that DPI themselves (patch 0061 makes them system DPI aware).
 - The supervisor passes the same value to Linux apps (`session/dpi.c`): `Xft.dpi`, fontconfig's dpi, `XCURSOR_SIZE`, and at 192 and
   above GTK's `GDK_SCALE`.
@@ -1022,7 +1022,7 @@ Center is not installed; in its place:
 ## Font smoothing (ClearType)
 
 - XP's "Standard" and "ClearType" for "Use the following method to smooth edges of screen fonts" are set by `FontSmoothing` and
-  `FontSmoothingType` (1 or 2) in the prefix's `HKCU\Control Panel\Desktop` (`prefix/display.py --font-smoothing`). The default is
+  `FontSmoothingType` (1 or 2) in the prefix's `HKCU\Control Panel\Desktop` (`w4w display --font-smoothing`). The default is
   "Standard", as in XP.
 - With ClearType, patch 0062 draws the XP shell's and Wine apps' text the same way XP does.
   Sizes with embedded bitmaps, such as MS UI Gothic's (up to 22 pixels), do not get ClearType, as in XP.

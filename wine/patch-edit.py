@@ -196,7 +196,7 @@ elif command == 'sync':
             sys.exit('not in the series yet (fold or new first): ' + ', '.join(left))
     subprocess.run([w4w(), 'patch-state', str(source), str(patches), '--apply'], check=True)
     # A patch that was missing has just been applied, and the source then differs from what the series gives
-    # only if a later patch conflicts: patch-state.py has stopped with an error in that case.
+    # only if a later patch conflicts: w4w patch-state has stopped with an error in that case.
     digest = subprocess.run([w4w(), 'patch-state', '--digest', str(patches)],
                             capture_output=True, text=True, check=True).stdout.strip()
     (source / '.git/win4wine-patches').write_text(digest + '\n')

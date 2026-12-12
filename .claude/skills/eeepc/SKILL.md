@@ -46,7 +46,7 @@ $E insession probe.sh                          # a script from here, run inside 
    | proxy, xp-explorer, xptray (bridge) | `bridge-wm/build.sh` there; reload with `pkill -x proxy.exe` **only after checking no Windows program is open** (the shell restarts and ends them all). Never `pkill -f` with a pattern that is in the ssh command line: it kills the ssh shell |
    | WM, supervisor, session scripts | the user logs off and on (the session ends when the WM exits). A WM change is checked with `tests/wm_steps.py` |
    | Wine | the user logs off; here `wine/container-build.sh --deploy HOST`; then there the prefix additions as `scripts/setup.sh` runs them after a Wine build: `.local/bin/w4w extras`, `.local/bridge/linux-apps`, `.local/bin/w4w pins` in `xvfb-run`, then `wineserver -k` and `-w`, then `.local/bin/w4w stage PREFIX --wine WINE` in an `xvfb-run` of its own (XP's registry profile, which would else keep the next login waiting; about 9 minutes in all). A session needs the user's password: ask them to log on |
-   | prefix additions (`extras.py` VERSION) | as for Wine, without the build |
+   | prefix additions (`w4w extras`, its `Version`) | as for Wine, without the build |
 
    A Wine install copied while a session runs waits in `.local/wine-install.incoming`. Run `--deploy` again after logging out.
 4. Wait for the session with a background loop on `pgrep -x supervisor` (or `status.json` saying `xp-shell`), not
@@ -93,8 +93,8 @@ To run `wine` there with a session process's environment (from `/proc/PID/enviro
   [tools/eeepc/LOG.md](../../../tools/eeepc/LOG.md) in the same session: what, why, result, undo, setup. Its head says how.
 - **A fix made here by hand is not finished until `scripts/setup.sh` brings it** to a fresh install and to an existing one
   ("Every fix reaches a fresh install" in `CLAUDE.md`). That includes what a third-party program needed: a package, a DLL from the
-  XP CD, a registry value, a service setting. Put the step in setup (or `extract.py`, `extras.py` with its VERSION raised,
-  `registry.py`), then bring the EeePC to it by running that step from the commit, not by repeating the hand edit. Only the
+  XP CD, a registry value, a service setting. Put the step in setup (or `w4w extract`, `w4w extras` with its `Version` raised,
+  `w4w/internal/registry`), then bring the EeePC to it by running that step from the commit, not by repeating the hand edit. Only the
   machine's own hardware, the user's preferences and the tools for working on it stay out of setup.
 - Measurements go into `tools/eeepc/README.md` (or the feature's plan) with the date, the repo commit and how they were taken.
 - A feature that is now on the EeePC gets its picture taken there (`screenshots` skill).

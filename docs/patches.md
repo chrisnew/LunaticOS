@@ -1,7 +1,7 @@
 # Wine patches
 
 `wine/patches/` holds 241 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
-`wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
+`wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
 Renumberings and a table from earlier numbers are in [history/patch-history.md](history/patch-history.md).
@@ -386,7 +386,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | 0230 | win32u, user32: MessageBeep plays the sound scheme's event of its type (Default Beep, Critical Stop, Question, Exclamation, Asterisk) through a user32 callback (`NtUserSoundEvent`, with its WoW64 thunk) and winmm's `PlaySoundW`, instead of the X bell, while beeps are on; a message box plays its icon's sound when shown. The bell rings only when the callback fails. From upstream win4wine's 0320 | yes (XP session) | maybe |
 | 0231 | comctl32: a list view keeps the item positions it gets (`LVM_SETITEMPOSITION`) before its first paint: it lays the items out then, as the first paint would, instead of arranging every item over them at the paint. Measured on Windows with `tests/listview-positions.c`, which fails without it. From upstream win4wine's 0201 | no | good |
 | 0232 | user32: `LoadImage` with `LR_LOADTRANSPARENT` takes a run-length encoded bitmap's first pixel from its first run (or absolute run), not from the run's length byte, so the right palette entry becomes the window colour. Found with Windows 2000's System Properties, whose computer picture stood on a magenta square. From upstream win4wine's 0366 | no | good |
-| 0233 | urlmon: the standard security zones' names and descriptions (zones 0 to 4) come from the registry, where `prefix/extras.py` writes those of XP's own urlmon.dll (its REGINST, in the media's language), as on Windows; before, Internet Options and the folder windows' status bar showed Wine's translations. From upstream win4wine's 0368 | yes (XP session) | no |
+| 0233 | urlmon: the standard security zones' names and descriptions (zones 0 to 4) come from the registry, where `w4w extras` writes those of XP's own urlmon.dll (its REGINST, in the media's language), as on Windows; before, Internet Options and the folder windows' status bar showed Wine's translations. From upstream win4wine's 0368 | yes (XP session) | no |
 | 0234 | user32, comctl32: `WM_SETFONT` fits a list box without `LBS_NOINTEGRALHEIGHT` to its new item height, in user32 and in comctl32 v6's copy, as measured on XP; a dialog template's list box no longer keeps the system font's height. Found with Windows 2000's Date and Time, whose AM/PM box hung below the time. From upstream win4wine's 0369 | no | good |
 | 0235 | win32u: while a window is sized, each step's rectangle comes from where the pointer took the border, not from the one `WM_SIZING` returned the step before (`WM_MOVING`'s still carries over); a window outside the work area when the drag starts (the unlocked taskbar) may take the pointer into the rest of the monitor. Measured on XP with probes; XP's taskbar now grows and shrinks a row at a time. From upstream win4wine's 0372 | no | maybe |
 | 0236 | win32u: `GradientFill`'s rectangles into 32 and 24 bpp surfaces step each channel in 16.16 fixed point with the step rounded down, as measured on XP (every pixel of six runs); Wine's exact interpolation was a unit too bright at some points. Found with Windows 2000's caption. From upstream win4wine's 0375 | no | maybe |
@@ -424,7 +424,7 @@ ones (e.g. 0070–0072 build on 0069's frame drawing). New patches also go where
 - Put it where it fits in a group and renumber. A change that fixes an existing patch goes into that patch.
 - Limit behaviour meant for the XP shell with `win4wine_external_shell()`. Fixes of documented Win32 behaviour that are also right for
   ordinary Wine apps are not put behind the opt-in (treated like 0001–0015).
-- Check that they all apply to an unmodified Wine 11.0 with `python3 wine/patch-state.py <source> wine/patches --apply`.
+- Check that they all apply to an unmodified Wine 11.0 with `.local/bin/w4w patch-state <source> wine/patches --apply`.
 - In the WoW64 build PE modules exist for both i386 and x86_64. Structures passed between processes must have fixed handle widths and
   sizes (0034). Floating point results on the Unix side must round the same in 32-bit and 64-bit (0033).
 - After adding new files, or after reordering, build from configure in a fresh source and build directory to check. A reused build directory
@@ -434,7 +434,7 @@ ones (e.g. 0070–0072 build on 0069's frame drawing). New patches also go where
 
 Nothing is sent to WineHQ unless the user decides to, but every Wine patch is judged for it. A new patch, and an existing one
 whose change is changed, is judged from its diff in the commit that makes it: the `Upstream:` line of its header, its row's Upstream
-column and its number in the lists below say the same. `scripts/check-staged.py` (the pre-commit hook) refuses a staged new or
+column and its number in the lists below say the same. `w4w check-staged` (the pre-commit hook) refuses a staged new or
 changed patch without the header line, or whose row still says "not judged". On 2026-12-02 the patches still "not judged" or "maybe"
 were judged again from their headers, and the small ones also from their diffs; the rest keep the first sorting, made from their
 rows. Before sending one, read its diff and evidence again, and check it against Wine's master.

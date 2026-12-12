@@ -34,9 +34,9 @@ own management processes and the recovery path would depend on them ("Override �
 ## The Wine prefix
 
 - A dedicated prefix is created for the XP shell. COM registrations and registry values are written by the project itself, only
-  those confirmed to be needed (the registry profiles in `prefix/registry.py`); a real XP registry is never copied wholesale
+  those confirmed to be needed (the registry profiles in `w4w/internal/registry`); a real XP registry is never copied wholesale
   (investigation 6).
-- When its version changes, Wine updates the prefix and writes its registrations back, so `prefix/stage.py` looks for the update
+- When its version changes, Wine updates the prefix and writes its registrations back, so `w4w stage` looks for the update
   marker and reinstalls XP's DLLs and registrations (investigation 13).
 - The prefix is 64-bit (WoW64). XP's DLLs go in `syswow64`, and the XP shell's registrations are written on the 32-bit side only
   ("64bit（WoW64）対応", 64-bit support).
