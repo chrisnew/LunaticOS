@@ -59,7 +59,7 @@ RUN echo 'deb http://deb.debian.org/debian trixie-backports main' > /etc/apt/sou
         libx11-dev libxext-dev libxrender-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev \
         libfreetype-dev libfontconfig-dev libgnutls28-dev libgl-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev libcups2-dev \
         gcc-mingw-w64-i686 gcc-mingw-w64-x86-64 \
-        python3 \
+        golang-go \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -t trixie-backports linux-libc-dev \
     && grep -q NTSYNC_IOC_EVENT_READ /usr/include/linux/ntsync.h \
     && rm -rf /var/lib/apt/lists/*
@@ -102,7 +102,7 @@ rm -rf wine-install-old
 [ ! -d wine-install ] || mv wine-install wine-install-old
 mv wine-install.incoming wine-install
 '
-remote_patches=$(ssh "$host" "cd $checkout && python3 wine/patch-state.py --digest wine/patches")
+remote_patches=$(ssh "$host" "cd $checkout && \"\$(w4w/build.sh --path)\" patch-state --digest wine/patches")
 [[ $remote_patches == "$patches" ]] ||
     printf 'Note: %s:%s has another patch series (another commit); its setup.sh will want to rebuild\n' "$host" "$checkout" >&2
 status=0

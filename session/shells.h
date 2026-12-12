@@ -9,11 +9,11 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-/* The prefix is made for one of them (prefix/create.py, prefix/reactos.py,
- * prefix/win7.py); its staging step runs before each start. */
+/* The prefix is made for one of them (w4w create; the other shells' commands,
+ * w4w reactos and w4w win7, are not taken); its staging step runs before each start. */
 typedef struct {
     const char *key, *marker, *module, *command;
-    const char *stage[2];
+    const char *stage[2]; /* w4w COMMAND [SUBCOMMAND] PREFIX --wine WINE */
     const char *welcome; /* the screen over the shell's start and the session's end */
     bool folders;
     const char *name, *switcher;

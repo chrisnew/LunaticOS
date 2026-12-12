@@ -83,18 +83,6 @@ command -v apt-get >/dev/null || { printf 'LunaticOS is set up on Debian 13 (tri
 if ! grep -q '^VERSION_CODENAME=trixie' /etc/os-release; then
     printf 'Warning: written for Debian 13 (trixie); this is %s\n' "$(. /etc/os-release; echo "$PRETTY_NAME")" >&2
 fi
-# Access lists longer than about 4 KB (plans/acl-overhaul.md, task 5) are kept only on a file system
-# with ea_inode: ext4 without it refuses an attribute that big. A warning, not an error: a home folder
-# on another file system works, with shorter lists. Checked without root, with a temporary file.
-if ! python3 -I - "$HOME" <<'EOF' 2>/dev/null
-import os, sys, tempfile
-with tempfile.NamedTemporaryFile(dir=sys.argv[1]) as f:
-    os.setxattr(f.fileno(), 'user.lunaticos-probe', b'x' * 8000)
-EOF
-then
-    printf 'Warning: the file system of %s cannot keep extended attributes of 8 KB. Ext4 needs\n' "$HOME" >&2
-    printf '         the ea_inode feature for the long access lists of shared folders: see INSTALL.md.\n' >&2
-fi
 step() { printf '\n=== %s\n' "$*"; }
 # Japanese input (session.json "input_method": "fcitx5"), only for Japanese
 # XP: the packages also start fcitx5 in the other desktops of the machine
@@ -130,9 +118,9 @@ packages=(
     # bridge-wm/build.sh stops the setup without them
     libxcb1-dev libxcb-composite0-dev libxcb-damage0-dev libxcb-shape0-dev libxcb-xtest0-dev libxcb-randr0-dev
     libglib2.0-dev libgdk-pixbuf-2.0-dev libcairo2-dev libpango1.0-dev librsvg2-common
-    # prefix creation and media extraction (prefix/, extract/; the wallpaper is converted
-    # with GdkPixbuf)
-    python3 python3-gi gir1.2-glib-2.0 gir1.2-gdkpixbuf-2.0
+    # w4w (w4w/: prefix creation, media extraction and the build helpers), built
+    # from source with Debian's Go by w4w/build.sh
+    golang-go
     # My Network Places: mDNS (session/network-places.c)
     avahi-daemon
     # "Mount" on .iso files (session/iso-mount.c) and USB sticks (session/removable.c),
@@ -232,10 +220,24 @@ make_locale() {
     fi
 }
 
+step 'Tools'
+# Prefix creation, media extraction and the build helpers (w4w/, in Go), built
+# from this checkout's source with Debian's Go (golang-go, above): never a
+# downloaded binary, since ours differs from upstream's.
+w4w=$local/bin/w4w
+"$root/w4w/build.sh"
+# Access lists longer than about 4 KB (plans/acl-overhaul.md, task 5) are kept only on a file system
+# with ea_inode: ext4 without it refuses an attribute that big. A warning, not an error: a home folder
+# on another file system works, with shorter lists. Checked without root, with a temporary file.
+if ! "$w4w" xattr-probe "$HOME"; then
+    printf 'Warning: the file system of %s cannot keep extended attributes of 8 KB. Ext4 needs\n' "$HOME" >&2
+    printf '         the ea_inode feature for the long access lists of shared folders: see INSTALL.md.\n' >&2
+fi
+
 step 'Wine'
 wine=$local/wine-install/bin/wine
 # The patches of this checkout; a build records those it was made with.
-patches=$(python3 "$root/wine/patch-state.py" --digest "$root/wine/patches")
+patches=$("$w4w" patch-state --digest "$root/wine/patches")
 if [[ -n $prebuilt ]]; then
     [[ -f $prebuilt/lib/wine/x86_64-windows/win4wine-controls.dll && -x $prebuilt/bin/wine ]] ||
         { printf '%s is not a Wine install built by wine/build.sh\n' "$prebuilt" >&2; exit 1; }
@@ -256,7 +258,7 @@ else
     fi
     printf 'Building Wine with %s jobs (log: .local/wine-build.log); this takes a long time\n' "$jobs"
     # Optimised, without debug symbols (wine/build.sh)
-    JOBS=$jobs WIN4WINE_RELEASE=1 python3 "$root/scripts/progress.py" "$local/wine-build.log" Wine -- "$root/wine/build.sh" ||
+    JOBS=$jobs WIN4WINE_RELEASE=1 "$w4w" progress "$local/wine-build.log" Wine -- "$root/wine/build.sh" ||
         { tail -20 "$local/wine-build.log" >&2; printf 'Wine build failed; see .local/wine-build.log\n' >&2; exit 1; }
     "$wine" --version
 fi
@@ -283,13 +285,13 @@ fi
 labwc=$local/labwc-install/bin/labwc
 if [[ $wayland == yes ]]; then
     step 'Wayland compositor'
-    labwc_patches=$(python3 "$root/wine/patch-state.py" --digest "$root/wayland/patches/labwc" "$root/wayland/patches/wlroots")
+    labwc_patches=$("$w4w" patch-state --digest "$root/wayland/patches/labwc" "$root/wayland/patches/wlroots")
     if [[ -x $labwc && $(cat "$local/labwc-install/win4wine-patches" 2>/dev/null) == "$labwc_patches" ]]; then
         printf 'Built: %s\n' "$("$labwc" --version)"
     else
         [[ ! -x $labwc ]] || printf 'The patches changed since the last build; rebuilding what they touch\n'
         printf 'Building labwc and wlroots (log: .local/labwc-build.log)\n'
-        JOBS=$jobs python3 "$root/scripts/progress.py" "$local/labwc-build.log" labwc -- "$root/wayland/build.sh" ||
+        JOBS=$jobs "$w4w" progress "$local/labwc-build.log" labwc -- "$root/wayland/build.sh" ||
             { tail -20 "$local/labwc-build.log" >&2; printf 'labwc build failed; see .local/labwc-build.log\n' >&2; exit 1; }
         "$labwc" --version
     fi
@@ -302,16 +304,16 @@ if [[ -f $assets/manifest.json ]]; then
 else
     # 7z needs room for the whole medium; keep it out of a small /tmp.
     mkdir -p "$local/tmp"
-    TMPDIR=$local/tmp python3 "$root/extract/extract.py" "$media" "$assets"
+    TMPDIR=$local/tmp "$w4w" extract "$media" "$assets"
 fi
 # Files that XP Explorer's additions brought, for an extraction made before them.
-read -r -a added <<< "$(python3 "$root/extract/extract.py" --missing "$assets")"
+read -r -a added <<< "$("$w4w" extract --missing "$assets")"
 if ((${#added[@]})); then
     printf 'Adding %s to the extraction\n' "${added[*]}"
     mkdir -p "$local/tmp"
-    TMPDIR=$local/tmp python3 "$root/extract/extract.py" "${added[@]/#/--only=}" "$media" "$assets"
+    TMPDIR=$local/tmp "$w4w" extract "${added[@]/#/--only=}" "$media" "$assets"
 fi
-lang=$(python3 "$root/extract/media.py" --warn "$assets")
+lang=$("$w4w" media --warn "$assets")
 case $lang in
     ja) locale=ja_JP.UTF-8; name=Japanese ;;
     de) locale=de_DE.UTF-8; name=German ;;
@@ -326,7 +328,7 @@ if [[ -f $prefix/xp-shell.json ]]; then
     printf 'Created already: %s\n' "$prefix"
 else
     [[ ! -e $prefix ]] || { printf '%s exists but is incomplete; move it away and run again\n' "$prefix" >&2; exit 1; }
-    xvfb-run -a -s '-screen 0 1280x800x24' python3 "$root/prefix/create.py" "$assets" "$prefix" \
+    xvfb-run -a -s '-screen 0 1280x800x24' "$w4w" create "$assets" "$prefix" \
         --home "$HOME" --wine "$wine" > "$local/prefix.log" 2>&1 ||
         { tail -20 "$local/prefix.log" >&2; printf 'Prefix creation failed; see .local/prefix.log\n' >&2; exit 1; }
     printf 'Created %s\n' "$prefix"
@@ -336,7 +338,7 @@ fi
 [[ ! -f $prefix/.theme-pending ]] || theme_given=yes
 if [[ $theme_given == yes ]]; then
     WINEPREFIX=$prefix WINE=$wine xvfb-run -a -s '-screen 0 1280x800x24' \
-        python3 "$root/prefix/display.py" --theme "$theme" --menu "$([[ $theme == luna ]] && echo xp || echo classic)" \
+        "$w4w" display --theme "$theme" --menu "$([[ $theme == luna ]] && echo xp || echo classic)" \
         >> "$local/prefix.log" 2>&1 ||
         { tail -20 "$local/prefix.log" >&2; printf 'Setting the theme failed; see .local/prefix.log\n' >&2; exit 1; }
     WINEPREFIX=$prefix "$(dirname "$wine")/wineserver" -w 2>/dev/null || true
@@ -344,32 +346,32 @@ if [[ $theme_given == yes ]]; then
     printf 'Theme: %s\n' "$theme"
 fi
 if [[ -n $dpi ]]; then
-    WINEPREFIX=$prefix WINE=$wine python3 "$root/prefix/display.py" --dpi "$dpi" >> "$local/prefix.log" 2>&1 ||
+    WINEPREFIX=$prefix WINE=$wine "$w4w" display --dpi "$dpi" >> "$local/prefix.log" 2>&1 ||
         { tail -20 "$local/prefix.log" >&2; printf 'Setting the DPI failed; see .local/prefix.log\n' >&2; exit 1; }
     WINEPREFIX=$prefix "$(dirname "$wine")/wineserver" -w 2>/dev/null || true
     printf 'DPI: %s\n' "$dpi"
 fi
 if [[ -n $smoothing ]]; then
-    WINEPREFIX=$prefix WINE=$wine python3 "$root/prefix/display.py" --font-smoothing "$smoothing" \
+    WINEPREFIX=$prefix WINE=$wine "$w4w" display --font-smoothing "$smoothing" \
         >> "$local/prefix.log" 2>&1 ||
         { tail -20 "$local/prefix.log" >&2; printf 'Setting the font smoothing failed; see .local/prefix.log\n' >&2; exit 1; }
     WINEPREFIX=$prefix "$(dirname "$wine")/wineserver" -w 2>/dev/null || true
     printf 'Font smoothing: %s\n' "$smoothing"
 fi
-# XP Explorer's additions (prefix/extras.py): the notification area's
+# XP Explorer's additions (w4w extras): the notification area's
 # network, battery and volume icons, the folder task pane, Display
 # Properties, XP's sounds, IE6, Windows Media Player, the Start menu's
 # left column, XP's database components (ADO and Jet 4.0, for programs
 # with an Access database) and Regional and Language Options, whose input
 # languages start as the system's keyboard layout. Again when they change or after
 # a Wine build.
-if ! python3 "$root/prefix/extras.py" "$prefix" --check "$wine"; then
+if ! "$w4w" extras "$prefix" --check "$wine"; then
     printf 'Adding the XP Explorer additions (log: .local/prefix.log)\n'
     WINEPREFIX=$prefix "$(dirname "$wine")/wineserver" -k 2>/dev/null || true
     xvfb-run -a -s '-screen 0 1280x800x24' bash -c '
-        python3 "$1/prefix/extras.py" "$2" --wine "$3" &&
+        "$1/.local/bin/w4w" extras "$2" --wine "$3" &&
         "$1/.local/bridge/linux-apps" "$2" --wine "$3" &&
-        python3 "$1/xp-explorer/scripts/pins.py" "$2" --wine "$3"' _ "$root" "$prefix" "$wine" \
+        "$1/.local/bin/w4w" pins "$2" --wine "$3"' _ "$root" "$prefix" "$wine" \
         >> "$local/prefix.log" 2>&1 ||
         { tail -20 "$local/prefix.log" >&2; printf 'The XP Explorer additions failed; see .local/prefix.log\n' >&2; exit 1; }
     WINEPREFIX=$prefix "$(dirname "$wine")/wineserver" -k 2>/dev/null || true
@@ -377,7 +379,7 @@ if ! python3 "$root/prefix/extras.py" "$prefix" --check "$wine"; then
     # The additions update the prefix after a Wine build, so XP's registry
     # profile is outdated now. Write it here, as the login would (it takes
     # minutes on a slow machine); their Wine has ended.
-    xvfb-run -a -s '-screen 0 1280x800x24' python3 "$root/prefix/stage.py" "$prefix" --wine "$wine" \
+    xvfb-run -a -s '-screen 0 1280x800x24' "$w4w" stage "$prefix" --wine "$wine" \
         >> "$local/prefix.log" 2>&1 ||
         { tail -20 "$local/prefix.log" >&2; printf 'The XP Explorer additions failed; see .local/prefix.log\n' >&2; exit 1; }
     printf 'Added\n'
@@ -387,42 +389,9 @@ fi
 
 step 'Session'
 config=${XDG_CONFIG_HOME:-$HOME/.config}/win4wine/session.json
-if [[ -f $config ]]; then
-    # Kept, with the Wine and the language of the prefix (a new prefix may be
-    # made with another Wine, or be in another language)
-    python3 - "$config" "$locale" "$wine" <<'EOF'
-import json, sys
-config, locale, wine = sys.argv[1:]
-settings = json.load(open(config))
-changes = []
-if settings.get('wine') != wine:
-    settings['wine'] = wine
-    changes.append(f'Wine {wine}')
-if settings.get('locale') != locale:
-    settings['locale'] = locale
-    if locale.startswith('ja'):
-        settings['input_method'] = 'fcitx5'
-    else:
-        settings.pop('input_method', None)
-    changes.append(f'locale {locale}')
-if changes:
-    open(config, 'w').write(json.dumps(settings, indent=2) + '\n')
-    print(f'Updated {config}: {", ".join(changes)}')
-else:
-    print(f'Keeping {config}')
-EOF
-else
-    mkdir -p "$(dirname "$config")"
-    python3 - "$config" "$wine" "$prefix" "$locale" <<'EOF'
-import json, sys
-config, wine, prefix, locale = sys.argv[1:]
-settings = {'wine': wine, 'prefix': prefix, 'locale': locale}
-if locale.startswith('ja'):
-    settings['input_method'] = 'fcitx5'
-open(config, 'w').write(json.dumps(settings, indent=2) + '\n')
-EOF
-    printf 'Wrote %s\n' "$config"
-fi
+# Kept, with the Wine and the language of the prefix (a new prefix may be made
+# with another Wine, or be in another language); written if there is none.
+"$w4w" session-config "$config" "$wine" "$prefix" xp "$locale"
 if [[ $wayland == yes ]]; then
     "$root/session/install.sh" --wayland "$labwc"
 else
@@ -472,13 +441,7 @@ if [[ $greeter == yes ]]; then
     "$root/greeter/install.sh" "$assets" "$([[ $wayland == yes ]] && echo xp-shell-wayland || echo xp-shell)"
     if [[ -n $dpi ]]; then
         # XP's Welcome screen takes the machine's DPI.
-        sudo python3 - "$dpi" <<'EOF'
-import json, sys
-path = '/etc/win4wine/greeter.json'
-config = json.load(open(path))
-config['dpi'] = int(sys.argv[1])
-open(path, 'w').write(json.dumps(config) + '\n')
-EOF
+        sudo "$w4w" greeter-dpi /etc/win4wine/greeter.json "$dpi"
     fi
 else
     # XP's cursors for the session only; LightDM, if any, keeps its own greeter.

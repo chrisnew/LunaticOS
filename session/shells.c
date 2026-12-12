@@ -4,12 +4,12 @@
 #include <string.h>
 
 const Shell SHELLS[] = {
-    { "xp", "xp-shell.json", "xp-explorer", "C:\\xp\\xp-explorer.exe", { "prefix/stage.py", NULL },
+    { "xp", "xp-shell.json", "xp-explorer", "C:\\xp\\xp-explorer.exe", { "stage", NULL },
       "xp-splash", true, NULL, NULL, "session.json" },
-    { "reactos", "reactos-shell.json", "ros-explorer", "C:\\ros\\ros-explorer.exe", { "prefix/reactos.py", "stage" },
+    { "reactos", "reactos-shell.json", "ros-explorer", "C:\\ros\\ros-explorer.exe", { "reactos", "stage" },
       NULL, true, "reactos", "reactos", "reactos-session.json" },
-    /* Experimental: Windows 7's x64 explorer (prefix/win7.py). */
-    { "win7", "win7-shell.json", "w7-explorer", "C:\\w7\\w7-explorer.exe", { "prefix/win7.py", "stage" },
+    /* Experimental: Windows 7's x64 explorer (w4w win7, not taken: dormant). */
+    { "win7", "win7-shell.json", "w7-explorer", "C:\\w7\\w7-explorer.exe", { "win7", "stage" },
       "greeter/w7-splash.py", true, "win7", "win7", "win7-session.json" },
 };
 const size_t SHELL_COUNT = G_N_ELEMENTS(SHELLS);
