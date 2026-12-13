@@ -1,0 +1,259 @@
+# XP's Search Companion with Rover
+
+Status (2026-12-13): **planned, nothing built yet.** Next: task 1 (fetch the files from the CD on the EeePC). Open decisions:
+none until task 3 (D1 and D2 are answered by the results, see "Decisions").
+
+Start » Search (and F3, and the toolbar's Search button) shows XP's **older search pane** ("Search for Files and Folders",
+"Containing text", "Search Options >>": the Windows 2000 look), not XP's **Search Companion** with Rover the dog, its
+"What do you want to search for?" links and its balloon. The goal: the Search Companion as on a real XP, with Rover, on the
+EeePC, fast enough to show at the event.
+
+## Findings (2026-12-13)
+
+- The EeePC's screen (Search open in the shell) shows the older pane. XP's own `shell32.dll` draws it; Wine draws none of
+  it. Real XP shows the same pane when the Search Companion is turned off (`HKCU\Software\Microsoft\Windows\CurrentVersion\
+  Explorer\CabinetState`, `"Use Search Asst"="no"`).
+- The Search Companion is not part of shell32. XP's setup installs it separately, and **none of it is in the prefix**: the
+  EeePC's live prefix (`~/win4wine/.local/prefix`) has no `C:\windows\srchasst`, no `C:\windows\msagent`, and no registry
+  entry that names `srchasst`, `srchui` or `agentsvr`. `w4w extract` takes none of these files.
+- Not checked yet: by which class or setting shell32/shdocvw decide between the two panes. Task 2 finds it with traces.
+  The working assumption: the Search Companion's class cannot be created, so XP falls back to the older pane.
+
+What XP's setup does, from the SP3 CD (`en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso`, on the
+EeePC in `~/Images`; its INFs were unpacked into the scratchpad on 2026-12-13 and are not kept):
+
+| Part | INF | What it does |
+|---|---|---|
+| Search Companion files | `SRCHASST.INF` `[DefaultInstall]` (SYSSETUP.INF runs it: `srchasst.inf,DefaultInstall`) | Copies `msgr3en.dll`, `nls302en.lex`, `srchctls.dll`, `srchui.dll` to `%windir%\srchasst\`; `courtney.acs`, `earl.acs`, `rover.acs` to `%windir%\srchasst\chars\`; 30 `.xml`/`.xsl` files (`[SearchAssistantCacheFiles]`: `balloon.xsl` … `lcltechy.xml`) to `%windir%\srchasst\mui\0409\` (the folder is the LCID, `[Strings] LCID`) |
+| Its registration | `SYSSETUP.INF` line 1151: `25,%SRCHASST%,srchui.dll,2` | Flag 2 = `DllInstall` only (no `DllRegisterServer`), in `%windir%\srchasst` |
+| Microsoft Agent (Rover is an Agent character) | `SYSSETUP.INF` lines 1179–1186 | `DllRegisterServer` of `agentctl.dll`, `agentdp2.dll`, `agentdpv.dll`, `agentmpx.dll`, `mslwvtts.dll`, `agtintl.dll`, `agentsr.dll`, `agentpsh.dll` in `%windir%\msagent`. `AGTINST.INF` (Agent's own, older) also runs `AgentSvr.exe /regserver` |
+| MUI entries | `HIVESYS.INF` 8136, 9072 | `Nls\MUILanguages\RCV2\srchui.dll` and `agentdpv.dll`: resource checksums, probably not needed |
+
+Files on the CD (`I386/`, compressed `*.XX_`, LAYOUT.INF names): `SRCHUI.DL_` (726 KB unpacked), `SRCHCTLS.DL_`,
+`MSGR3EN.DL_` (3.1 MB), `NLS302EN.LE_` (4.4 MB), `ROVER.AC_` (1.9 MB), `COURTNEY.AC_`, `EARL.AC_`, `SRCHASST.IN_`, the
+30 XML/XSL files (for example `INTRO.XM_`, `BALLOON.XS_`), `AGENTSVR.EX_`, `AGENTCTL.DL_`, `AGENTDP2.DL_`, `AGENTDPV.DL_`,
+`AGENTMPX.DL_`, `AGENTANM.DL_`, `AGENTSR.DL_`, `AGENTPSH.DL_`, `AGTINTL.DL_`, `AGTCTL15.TL_`. `mslwvtts.dll` was not found
+in LAYOUT.INF: task 1 checks.
+
+What the Search Companion needs at run time (to be confirmed in tasks 2 and 3):
+
+- IE6's HTML engine in the shell: already there. `w4w/internal/extras` `ieEngineHosts` gives `xp-explorer.exe` IE's
+  `mshtml`, `jscript` and the rest natively since plans/mshtml.md.
+- An XML parser with XSLT: its pages are XML turned into HTML with XSL. Wine's builtin `msxml3` first; XP's `msxml3.dll`
+  (`MSXML3.DL_`, `MSXML3R.DL_`) is on the CD as a fallback for `xp-explorer.exe` only.
+- Microsoft Agent for Rover: `AgentSvr.exe`, an out-of-process COM server, draws the character in a shaped window without a
+  frame. The WM and proxy must leave that window without an XP frame and off the taskbar.
+
+## Risks
+
+- A crash in srchui, mshtml or msxml inside `xp-explorer.exe` ends the whole shell (the supervisor restarts it, closing
+  every folder window).
+- Speed: the Search Companion was slow to open even on real XP hardware. On the Atom N550, with Wine's XSLT, it may take
+  seconds. Measured in task 7.
+- Agent's animation costs CPU while Rover idles (he scratches, sleeps, wags). Measured in task 7.
+- Wine bugs in msxml3's XSLT or in shaped windows would need Wine patches (skill `wine-patch`).
+
+## Decisions
+
+Both are asked only once their task has results. Write the numbers into the table before asking.
+
+### D1 (after task 3): if the Search Companion works but Rover does not (or Agent is too costly)
+
+| Option | What it means |
+|---|---|
+| A. Search Companion without a character | XP's own setting "Without an animated screen character" (Change preferences); setup turns it on. Looks like XP, no Agent |
+| B. Keep the older pane | `"Use Search Asst"="no"`; no change visible |
+| C. Patch Wine until Rover works | Time-boxed; the plan says how long |
+
+### D2 (after task 7): EeePC speed
+
+If the Search Companion takes more than about 3 s to open on the EeePC, or Rover idling costs more than about 5 % CPU:
+ask the user whether to ship it, ship it without the character (D1 A), or keep the older pane.
+
+## Tasks
+
+| # | Task | Status | Where |
+|---|---|---|---|
+| 1 | Fetch the files from the CD on the EeePC into `.local/search-research/` (read only there) | open | here + EeePC (read only) |
+| 2 | Bench by hand: Search Companion files and `srchui` `DllInstall` in a bench prefix; does the pane show? Find out what shell32 asks for | open | bench |
+| 3 | Bench by hand: Microsoft Agent; does Rover show, framed or not, on the taskbar or not? | open | bench |
+| 4 | Fixes the tasks 2–3 found (Wine patches, WM/proxy rules), each its own commit | open (maybe none) | bench |
+| 5 | Into setup: `w4w extract` groups `search` and `agent`, `w4w extras` installs and registers them, `Version` raised | open | bench |
+| 6 | Showcase: bench pictures, `docs/showcase.md` section | open | bench |
+| 7 | EeePC (ask the user first): `setup.sh`, open time, CPU with Rover idle, shell RSS; EeePC pictures replace the bench ones | open | EeePC |
+
+### Task 1: the files from the CD
+
+The XP CD is only on the EeePC. Reading it there changes nothing (no question to the user needed). `7z x -so` streams one
+file to stdout.
+
+```sh
+cd ~/Work/private/win4wine            # the checkout
+mkdir -p .local/search-research/cd
+ISO='~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso'
+ssh 192.168.1.9 "7z l $ISO" | grep -i -E 'I386/(SRCHUI|SRCHCTLS|MSGR3EN|NLS302EN|ROVER|COURTNEY|EARL|SRCHASST|AGENT|AGT|MSLWVTTS|MSXML3)' \
+    | awk '{print $NF}' > .local/search-research/cd-list.txt
+for x in BALLOON.XS_ BAR.XS_ CHARCHSR.XM_ CHARCTXT.XM_ ERROR.XM_ FINISH.XM_ INDXSVC.XM_ INETFIND.XM_ INETOPTS.XM_ \
+         INETPREF.XM_ INETSRCH.XM_ INTENTS.XM_ INTRO.XM_ LCLADV.XM_ LCLADVD.XM_ LCLADVDF.XM_ LCLADVMM.XM_ LCLCOMP.XM_ \
+         LCLDATE.XM_ LCLDOCS.XM_ LCLKWRDS.XM_ LCLLOOK.XM_ LCLMM.XM_ LCLMODE.XM_ LCLOTHER.XM_ LCLPROG.XM_ LCLRFINE.XM_ \
+         LCLSIZE.XM_ LCLSRCH.XM_ LCLTECHY.XM_; do echo "I386/$x"; done >> .local/search-research/cd-list.txt
+wc -l .local/search-research/cd-list.txt
+while read -r f; do
+    ssh -n 192.168.1.9 "7z x -so $ISO '$f'" > ".local/search-research/cd/$(basename "$f")"
+done < .local/search-research/cd-list.txt
+ls -l .local/search-research/cd | awk '$5 == 0 {print "EMPTY:", $NF}'
+```
+
+Expected: about 52 lines in `cd-list.txt` (AGENT* nine, AGT* two, SRCH* three, MSXML3* two, three characters, MSGR3EN,
+NLS302EN, 30 XML/XSL), no `EMPTY:` line. If a name in the 30 is missing on the CD (empty file), note it here and go on.
+Note here whether `MSLWVTTS` is on the CD.
+
+Unpack them (the bench image has `cabextract`; files that are not compressed are copied as they are):
+
+```sh
+mkdir -p .local/search-research/files
+docker run --rm -v "$PWD/.local/search-research:/r" w4w-bench:trixie sh -ec '
+    cd /r/cd; for f in *; do cabextract -q -L -d /r/files "$f" 2>/dev/null || cp "$f" /r/files/$(echo "$f" | tr A-Z a-z); done'
+ls -ln .local/search-research/files | head -70
+```
+
+Expected (sizes from LAYOUT.INF): `srchui.dll` 726078, `srchctls.dll` 58434, `rover.acs` 1861820, `agentsvr.exe` 256512,
+`agentctl.dll` 214016, `intro.xml` 563, `balloon.xsl` 34671. Owned by your user; if root, `sudo chown -R "$USER"
+.local/search-research`.
+
+**Done when** the files are there with these sizes. Nothing to commit (`.local/` is not in Git); update this plan
+(`plans: search companion task 1, the CD's files`).
+
+### Task 2: the Search Companion pane on the bench, by hand
+
+1. A fresh container: `tools/bench/bench.sh up w4w-search`, then `tools/bench/bench.sh start w4w-search`. Before anything
+   else, a reference picture: Start » Search (or `drive w4w-search key F3` with the desktop focused, then shot). Expected: the
+   older pane, as on the EeePC.
+2. Copy the files into the prefix as SRCHASST.INF does. `docker cp` the files in, then in `bench.sh sh w4w-search`:
+
+   ```sh
+   docker cp .local/search-research/files w4w-search:/tmp/srch
+   tools/bench/bench.sh sh w4w-search <<'EOF'
+   S="$P/drive_c/windows/srchasst"
+   mkdir -p "$S/chars" "$S/mui/0409"
+   cp /tmp/srch/srchui.dll /tmp/srch/srchctls.dll /tmp/srch/msgr3en.dll /tmp/srch/nls302en.lex "$S/"
+   cp /tmp/srch/rover.acs /tmp/srch/courtney.acs /tmp/srch/earl.acs "$S/chars/"
+   cp /tmp/srch/*.xml /tmp/srch/*.xsl "$S/mui/0409/"
+   ls -R "$S" | head -50
+   EOF
+   ```
+
+3. Registration, with a registry diff so that task 5 can write it as static entries:
+
+   ```sh
+   tools/bench/bench.sh stop w4w-search
+   tools/bench/bench.sh sh w4w-search <<'EOF'
+   cp "$P/system.reg" /tmp/system-before.reg; cp "$P/user.reg" /tmp/user-before.reg
+   WINEDEBUG=+ole "$W" 'C:\windows\syswow64\regsvr32.exe' /n /i 'C:\windows\srchasst\srchui.dll' 2> /tmp/regsvr.log; echo "exit $?"
+   "$S" -w
+   diff /tmp/system-before.reg "$P/system.reg" | grep '^>' | head -100
+   EOF
+   ```
+
+   Expected: exit 0 and new `CLSID` keys whose `InprocServer32` is `srchui.dll`. If regsvr32 fails, look at
+   `/tmp/regsvr.log` (the last `err:`/`fixme:` lines) and note it here; then try `xpreg.Reginst` as `wizards()` does for
+   photowiz (srchui may carry a `REGINST` resource): `7z l /tmp/srch/srchui.dll` in the container lists its resources
+   (a `.rsrc/REGINST/…` line if there is one).
+4. `tools/bench/bench.sh start w4w-search '+ole,+msxml'`, open Search as in step 1, shot.
+   - **Search Companion shows** (a blue pane with "What do you want to search for?" and links): note what works (click
+     "All files and folders", type a name, Search; results appear?). Go to task 3.
+   - **The older pane still shows**: find what shell32 asked for. In the shell's log (`tools/bench/bench.sh logs w4w-search`,
+     or the file under `~/.local/state/win4wine/` in the container) look for `CoCreateInstance` of a class that fails
+     (`ole:...CoGetClassObject ... class {…} not registered` or `0x80040154`) right when Search opens. Note the CLSID here and
+     search for it in `system.reg` and in the CD's INFs (unpack `HIVECLS.IN_` and `HIVESFT.IN_` as in task 1). Also check
+     the prefix has no `"Use Search Asst"` value: `grep -n 'Search Asst' "$P/user.reg"`.
+   - **A blank or broken pane, or the shell crashes**: note the last `err:` lines and the `+msxml` messages (XSLT faults show
+     there). Then try XP's msxml3 for the shell only: copy `msxml3.dll` and `msxml3r.dll` to `C:\windows\syswow64`?
+     **No**: that replaces Wine's for every program. Instead put them in `C:\windows\srchasst\` and set
+     `HKCU\Software\Wine\AppDefaults\xp-explorer.exe\DllOverrides` `msxml3`=`native,builtin`; note the result.
+   - **Stop and write down** what was found in "Task 2 results" below, if the cause is a Wine bug (an `err:`/`fixme:` that
+     names a missing function or a refused argument) or if nothing above explains it. Fixing Wine is task 4.
+
+**Done when** "Task 2 results" says which pane shows, with a picture in the scratchpad named here, what the registration
+added, and, if it does not work, the cause or the last thing seen. Commit the plan (`plans: search companion task 2 …`).
+
+### Task 3: Microsoft Agent and Rover on the bench, by hand
+
+Only after task 2 shows the Search Companion.
+
+1. Copy the Agent files: `mkdir -p "$P/drive_c/windows/msagent"`, copy every `agent*.dll`, `agentsvr.exe`, `agtintl.dll`,
+   `agtctl15.tlb` (and `mslwvtts.dll` if task 1 found it) there.
+2. Register, again with a registry diff (as task 2 step 3): `regsvr32` (32-bit, `C:\windows\syswow64\regsvr32.exe`) each
+   of `agentctl.dll agentdp2.dll agentdpv.dll agentmpx.dll agtintl.dll agentsr.dll agentpsh.dll` in `C:\windows\msagent`,
+   then `"$W" 'C:\windows\msagent\agentsvr.exe' /regserver`. Note each exit code.
+3. Start the session, open Search. Expected: Rover appears at the pane's foot, animated. Check, and note each:
+   - Rover's window has **no XP frame** and **no taskbar button** (`drive w4w-search windows` lists it? a shot of the
+     taskbar). If it is framed or on the taskbar, note its class and styles (`xprop` on it in the container) for task 4.
+   - The area around Rover is transparent (the desktop or the window shows through), not a black or white box.
+   - Rover answers a click (his menu), and the pane's links still work.
+   - `ps` in the container: `agentsvr.exe` runs while Search is open; note whether it ends when the window closes.
+4. Rough CPU on the bench with Rover idle for 60 s: `top -b -n 2 -d 30` in the container, the `agentsvr.exe` and
+   `xp-explorer.exe` lines. A hint only; the number that counts is the EeePC's (task 7).
+
+**Done when** "Task 3 results" has the answers above and a picture. If Rover cannot be made to show without Wine or WM work,
+note the cause and ask D1 (update this plan first).
+
+### Task 4: fixes
+
+One commit per fix, each with its test or probe:
+
+- Wine: skill `wine-patch` (new patch in `wine/patches/`, header with `Upstream:` verdict, row in `docs/patches.md`).
+- WM or proxy (frame or taskbar button on Rover's window): `bridge-wm/wm.c` and `tests/wm_steps.py`.
+
+If a fix would take more than a day of work, stop and ask (D1).
+
+### Task 5: into setup
+
+Only what tasks 2–4 proved works goes in.
+
+1. `w4w/internal/extract/extract.go`: in `files`, with a comment that names this plan, a group `search` (`srchui.dll`,
+   `srchctls.dll`, `msgr3en.dll`, `nls302en.lex`, the three `.acs`, the 30 XML/XSL files, `srchasst.inf`) and a group
+   `agent` (the Agent files of task 3). Add both to `AddedGroups` and to the `checks` of `missingGroups()`
+   (`"search": {"search/srchui.dll", "search/rover.acs", "search/intro.xml"}`, `"agent": {"agent/agentsvr.exe",
+   "agent/agentctl.dll"}`). Better than a fixed list of the 30: read `[SearchAssistantCacheFiles]` from `srchasst.inf`, as
+   `xpcomponents` reads its INFs; decide while writing it and note the choice here.
+2. `w4w/internal/extras/extras.go`: a function that copies them as SRCHASST.INF does (folders as in task 2; the `mui\0409`
+   folder from the media's language: `0409` for English, `0411` for Japanese), and one for Agent; the registry entries
+   from the diffs of tasks 2 and 3 as static `.reg` text (the way `wizards()` writes photowiz's), so setup does not run
+   regsvr32. Skip both when the extraction lacks the files, as `wizards()` does. Raise `Version`.
+3. Any `AppDefaults` override task 2 needed (msxml3) next to `ieEngineHosts`.
+4. Tests: `w4w/build.sh` and `go test ./...` in `w4w` (as `docs/development.md` says). Then on the bench a **fresh**
+   container from this checkout with the files in `.local/assets/search` and `.local/assets/agent` (unpack as in task 1 into
+   those folders): `bench.sh up w4w-search2`, open Search, the Search Companion and Rover show with no step by hand.
+   Run `extras` a second time (`bench.sh prefix w4w-search2`): no error, nothing doubled.
+5. `docs/design.md` (a row or line for the Search Companion) and `docs/architecture.md` if the prefix layout section lists
+   folders.
+
+**Done when** the fresh container shows it. Commits: `extract: XP's Search Companion and Microsoft Agent` and `extras: XP's
+Search Companion with Rover`.
+
+### Task 6: showcase
+
+Skill `screenshots`: a picture of Search with Rover (and one of a search's results with Rover's balloon), a section in
+`docs/showcase.md`, linked from this plan. Commit with task 5 or right after it.
+
+### Task 7: the EeePC
+
+Ask the user first: it needs `git fetch fork && git checkout -B master fork/master` and `scripts/setup.sh --media` with the
+XP CD (the ISO in `~/Images`) on their live machine, and a logout/login. Then (skill `eeepc`):
+
+1. Setup's output names `search` and `agent` in `--missing`; LOG.md entry with a "Setup:" line.
+2. Open time: from the key F3 (or Start » Search) to Rover's first frame; three runs, first and later ones apart.
+3. CPU with Rover idle for 60 s: `tools/eeepc/eee.sh sample` (the `agentsvr.exe` and `xp-explorer.exe` rows).
+4. Shell RSS before Search and after it closed (`/proc/PID/status`, `VmRSS` of `xp-explorer.exe`).
+5. EeePC pictures replace the bench ones (skill `screenshots`).
+
+If the numbers pass D2's limits: mark the plan finished. Otherwise ask D2 (plan updated first).
+
+## Task 2 results
+
+(empty)
+
+## Task 3 results
+
+(empty)
