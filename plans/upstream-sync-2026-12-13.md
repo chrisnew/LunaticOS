@@ -156,7 +156,8 @@ Wine changes are compiled per module when ported (`patch-edit.py make`) and trie
 | `fd54061` Wine 0200 (theirs): bitmaps from a surrogate, one surrogate per class | — | not taken: found with Windows 7's Personalization (thumbnails from a DllSurrogate); XP's shell makes its thumbnails in process. A general COM fix (rpcss, combase), but one hunk builds on their 0167, which we never took; take both together if an XP program ever needs it |
 | `70ab276` their 0201 list view positions (0328–0330 are Windows 7's) | `f2ad610` | our **0231** (good); `tests/listview-positions.c` fails with the current Wine on the bench, to pass with task 4's build |
 | `de53211` their 0366 LR_LOADTRANSPARENT on RLE bitmaps | `84305d6` | our **0232** (good); general, found with Windows 2000 |
-| `3a5664c` security zones' names from the media (XP part) | (this commit) | their 0368 → our **0233** (no, XP session only); extras VERSION 58 writes XP's urlmon REGINST names; bench: the names are in HKCU and HKLM |
+| `3a5664c` security zones' names from the media (XP part) | `61981cd` | their 0368 → our **0233** (no, XP session only); extras VERSION 58 writes XP's urlmon REGINST names; bench: the names are in HKCU and HKLM |
+| `38f8b47` WM_SETFONT fits an integral height list box | (this commit) | their 0369 → our **0234** (good, every program); user32 and comctl32_v6 compile; checked on the bench in task 4 |
 
 Patches a port touches get the `Upstream:` header line from their row if they lack it (197 lacked one on
 2026-12-13; the hook refuses otherwise): 0162 (good), 0189 (no) so far.
