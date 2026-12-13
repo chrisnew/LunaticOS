@@ -12,8 +12,6 @@ import (
 	"strings"
 
 	"win4wine/w4w/internal/exit"
-	"win4wine/w4w/internal/extractwin2k"
-	"win4wine/w4w/internal/extractwin7"
 	"win4wine/w4w/internal/pyjson"
 	"win4wine/w4w/internal/xattr"
 )
@@ -173,23 +171,6 @@ func XattrProbe(args []string) int {
 	defer os.Remove(name)
 	if err := xattr.Set(name, "user.win4wine-probe", []byte(strings.Repeat("x", 8000)), true); err != nil {
 		return 1
-	}
-	return 0
-}
-
-// ExtractVersion is `w4w extract-version win7|win2k`: the EXTRACT_VERSION
-// of that extractor, which media.json records.
-func ExtractVersion(args []string) int {
-	if len(args) != 1 {
-		panic(usage("w4w extract-version win7|win2k"))
-	}
-	switch args[0] {
-	case "win7":
-		fmt.Println(extractwin7.ExtractVersion)
-	case "win2k":
-		fmt.Println(extractwin2k.ExtractVersion)
-	default:
-		panic(usage("w4w extract-version win7|win2k"))
 	}
 	return 0
 }

@@ -12,9 +12,6 @@ import (
 	"win4wine/w4w/internal/display"
 	"win4wine/w4w/internal/exit"
 	"win4wine/w4w/internal/extract"
-	"win4wine/w4w/internal/extractreactos"
-	"win4wine/w4w/internal/extractwin2k"
-	"win4wine/w4w/internal/extractwin7"
 	"win4wine/w4w/internal/extras"
 	"win4wine/w4w/internal/hivetoreg"
 	"win4wine/w4w/internal/manifests"
@@ -23,13 +20,10 @@ import (
 	"win4wine/w4w/internal/patchstate"
 	"win4wine/w4w/internal/pins"
 	"win4wine/w4w/internal/progress"
-	"win4wine/w4w/internal/reactos"
 	"win4wine/w4w/internal/scripttools"
 	"win4wine/w4w/internal/sharerights"
 	"win4wine/w4w/internal/showrights"
 	"win4wine/w4w/internal/stage"
-	"win4wine/w4w/internal/win2k"
-	"win4wine/w4w/internal/win7"
 	"win4wine/w4w/internal/xpcomponents"
 	"win4wine/w4w/internal/xpmedia"
 	"win4wine/w4w/internal/xpnetwork"
@@ -46,9 +40,6 @@ type command struct {
 
 var commands = []command{
 	{"extract", "extract/extract.py", extract.Main},
-	{"extract-win7", "extract/win7.py", extractwin7.Main},
-	{"extract-win2k", "extract/win2k.py", extractwin2k.Main},
-	{"extract-reactos", "extract/reactos.py", extractreactos.Main},
 	{"media", "extract/media.py", media.Main},
 	{"manifests", "extract/manifests.py", manifests.Main},
 	{"create", "prefix/create.py", create.Main},
@@ -57,9 +48,6 @@ var commands = []command{
 	{"display", "prefix/display.py", display.Main},
 	{"migrate", "prefix/migrate.py", migrate.Main},
 	{"hive-to-reg", "prefix/hive-to-reg.py", hivetoreg.Main},
-	{"win7", "prefix/win7.py", win7.Main},
-	{"reactos", "prefix/reactos.py", reactos.Main},
-	{"win2k", "prefix/win2k.py", win2k.Main},
 	{"xp-components", "prefix/xp_components.py", xpcomponents.Main},
 	{"xp-network", "prefix/xp_network.py", xpnetwork.Main},
 	{"xp-schemes", "prefix/xp_schemes.py", xpschemes.Main},
@@ -78,7 +66,6 @@ var commands = []command{
 	{"xp-session-config", "xp.sh's session settings", scripttools.XPSessionConfig},
 	{"greeter-dpi", "scripts/setup.sh's greeter DPI", scripttools.GreeterDPI},
 	{"xattr-probe", "scripts/setup.sh's ea_inode check", scripttools.XattrProbe},
-	{"extract-version", "EXTRACT_VERSION of extract/win7.py, win2k.py", scripttools.ExtractVersion},
 }
 
 func usage() {
