@@ -154,7 +154,8 @@ Wine changes are compiled per module when ported (`patch-edit.py make`) and trie
 | `0454896` tests/jet.c without a plan reference | — | not taken: we have plans/jet.md |
 | `60ce812` remove proxy.c.orig and wm.c.orig | — | nothing to do: the .orig files came with e1e9e51, not taken |
 | `fd54061` Wine 0200 (theirs): bitmaps from a surrogate, one surrogate per class | — | not taken: found with Windows 7's Personalization (thumbnails from a DllSurrogate); XP's shell makes its thumbnails in process. A general COM fix (rpcss, combase), but one hunk builds on their 0167, which we never took; take both together if an XP program ever needs it |
-| `70ab276` their 0201 list view positions (0328–0330 are Windows 7's) | (this commit) | our **0231** (good); `tests/listview-positions.c` fails with the current Wine on the bench, to pass with task 4's build |
+| `70ab276` their 0201 list view positions (0328–0330 are Windows 7's) | `f2ad610` | our **0231** (good); `tests/listview-positions.c` fails with the current Wine on the bench, to pass with task 4's build |
+| `de53211` their 0366 LR_LOADTRANSPARENT on RLE bitmaps | (this commit) | our **0232** (good); general, found with Windows 2000 |
 
 Patches a port touches get the `Upstream:` header line from their row if they lack it (197 lacked one on
 2026-12-13; the hook refuses otherwise): 0162 (good), 0189 (no) so far.

@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 231 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 232 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -16,7 +16,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, the `EndTask` of 0200 and the `SPI_SETMOUSESPEED` of 0221), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, the `EndTask` of 0200 and the `SPI_SETMOUSESPEED` of 0221), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -385,6 +385,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | 0229 | gdi32 (Uniscribe): characters drawn from a fallback font stand on the string's baseline, also with `TA_TOP` and `TA_BOTTOM`. Before, the fallback run was drawn at the string's y, and in an edit control (`TA_TOP`) Japanese text (MS Gothic) beside Japanese XP's Notepad default font, FixedSys, stood too high (from upstream win4wine, their 0293) | no | maybe |
 | 0230 | win32u, user32: MessageBeep plays the sound scheme's event of its type (Default Beep, Critical Stop, Question, Exclamation, Asterisk) through a user32 callback (`NtUserSoundEvent`, with its WoW64 thunk) and winmm's `PlaySoundW`, instead of the X bell, while beeps are on; a message box plays its icon's sound when shown. The bell rings only when the callback fails. From upstream win4wine's 0320 | yes (XP session) | maybe |
 | 0231 | comctl32: a list view keeps the item positions it gets (`LVM_SETITEMPOSITION`) before its first paint: it lays the items out then, as the first paint would, instead of arranging every item over them at the paint. Measured on Windows with `tests/listview-positions.c`, which fails without it. From upstream win4wine's 0201 | no | good |
+| 0232 | user32: `LoadImage` with `LR_LOADTRANSPARENT` takes a run-length encoded bitmap's first pixel from its first run (or absolute run), not from the run's length byte, so the right palette entry becomes the window colour. Found with Windows 2000's System Properties, whose computer picture stood on a magenta square. From upstream win4wine's 0366 | no | good |
 
 ## Order
 
@@ -461,7 +462,7 @@ The sorting so far:
     0214 (an empty face name in EM_SETCHARFORMAT becomes Arial, measured with XP's msftedit), 0216 (PSP_USEFUSIONCONTEXT, as
     documented), 0217 (IXMLDOMDocument::load from a DOMDocument as VT_DISPATCH, as documented), 0219 (UNCAsIntranet, which
     Wine registers; the dot rule matches Wine's own test), 0231 (list view positions set before the first paint, measured
-    on Windows with a probe).
+    on Windows with a probe), 0232 (LR_LOADTRANSPARENT's first pixel of an RLE bitmap, as documented; needs a test).
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086
