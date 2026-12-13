@@ -308,3 +308,6 @@ Other packages ported (2026-12-13), compared with the Python where no Wine is ne
   Windows 7's games); `tools/eeepc/login-time.py run`, which still imports the Python supervisor (its `copy` and
   `processes` modes work), belongs to plans/performance.md; the comments in Wine 0141, 0154, 0172 and 0233 that name
   `prefix/extras.py`; the classic Rose preview's blue caption in Display Properties.
+- **User, 2026-12-13 (after the sync):** take the three left-over features too, in a plan of their own for a fresh session:
+  their 0296 (Hardware tabs list Linux mice and keyboards, with the parts of their 0211, 0274, 0221 and 0265 it needs) and
+  07ddbd7 / 6ffa1ae (Wine built with GStreamer and XComposite). A prompt for that session was handed to the user.
