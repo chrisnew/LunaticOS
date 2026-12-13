@@ -123,11 +123,6 @@ def main(case, *args):
             elif kind == 'save':
                 samefile.save()
         samefile.save()
-    elif case == 'network':
-        # TRAY [win2k]
-        import xp_network
-        components = xp_network.WIN2K_COMPONENTS if args[1:] == ('win2k',) else xp_network.COMPONENTS
-        out(repr(xp_network.registry(args[0], components)) + '\n')
     elif case == 'registry':
         # LANGUAGE EXISTS(0/1)
         import registry
@@ -142,9 +137,8 @@ def main(case, *args):
     elif case == 'fields':
         import xpreg
         import xp_components
-        import xp_network
         for line in Path(args[0]).read_text(encoding='latin-1').splitlines():
-            out(json.dumps([xpreg.fields(line), xp_components.fields(line), xp_network.fields(line),
+            out(json.dumps([xpreg.fields(line), xp_components.fields(line),
                             xp_components.strip(line)]) + '\n')
     else:
         raise SystemExit(f'unknown case {case}')

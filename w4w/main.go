@@ -26,7 +26,6 @@ import (
 	"win4wine/w4w/internal/stage"
 	"win4wine/w4w/internal/xpcomponents"
 	"win4wine/w4w/internal/xpmedia"
-	"win4wine/w4w/internal/xpnetwork"
 	"win4wine/w4w/internal/xpprefix"
 	"win4wine/w4w/internal/xpreg"
 	"win4wine/w4w/internal/xpschemes"
@@ -49,7 +48,6 @@ var commands = []command{
 	{"migrate", "prefix/migrate.py", migrate.Main},
 	{"hive-to-reg", "prefix/hive-to-reg.py", hivetoreg.Main},
 	{"xp-components", "prefix/xp_components.py", xpcomponents.Main},
-	{"xp-network", "prefix/xp_network.py", xpnetwork.Main},
 	{"xp-schemes", "prefix/xp_schemes.py", xpschemes.Main},
 	{"xp-prefix", "xp-explorer/scripts/prefix.py", xpprefix.Main},
 	{"pins", "xp-explorer/scripts/pins.py", pins.Main},

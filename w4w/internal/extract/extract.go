@@ -20,7 +20,6 @@ import (
 	"win4wine/w4w/internal/pypath"
 	"win4wine/w4w/internal/pystr"
 	"win4wine/w4w/internal/textenc"
-	"win4wine/w4w/internal/winerun"
 	"win4wine/w4w/internal/xpcomponents"
 )
 
@@ -68,7 +67,7 @@ var files = concat(
 		// DirectUser: draws the folder task pane (common tasks).
 		"duser.dll"), "system32"),
 	// XP's Display Properties (Themes, Desktop, Screen Saver, Appearance, Settings).
-	fromKeys(keys("desk.cpl", "themeui.dll", "deskadp.dll", "deskmon.dll", "logon.scr"), "cpl"),
+	fromKeys(keys("desk.cpl", "themeui.dll", "deskadp.dll", "deskmon.dll", "logon.scr", "sysdm.cpl"), "cpl"),
 	// XP's other screen savers, listed by the Screen Saver tab (prefix/extras.py
 	// puts them in syswow64 with logon.scr, "Windows XP").
 	fromKeys(keys("scrnsave.scr", "ss3dfo.scr", "ssbezier.scr", "ssflwbox.scr", "ssmarque.scr",
@@ -84,8 +83,9 @@ var files = concat(
 		"hotplug.dll", "newdev.dll", "winsrv.dll", "win32k.sys", "netcfgx.dll", "nettcpip.inf",
 		"netmscli.inf", "netserv.inf", "netpschd.inf"), "tray"),
 	// Internet Explorer 6 for the desktop's Internet icon, installed beside its
-	// iexplore.exe (prefix/extras.py), never over Wine's system DLLs.
-	fromKeys(keys("iexplore.exe", "mshtml.dll", "mshtmled.dll", "mshtmler.dll", "mshtml.tlb", "jscript.dll",
+	// iexplore.exe (prefix/extras.py), never over Wine's system DLLs; and
+	// mshta.exe, which shows LunaticOS's Help and Support pages with its engine.
+	fromKeys(keys("iexplore.exe", "mshta.exe", "mshtml.dll", "mshtmled.dll", "mshtmler.dll", "mshtml.tlb", "jscript.dll",
 		"vbscript.dll", "urlmon.dll", "wininet.dll", "mlang.dll", "msls31.dll", "iepeers.dll",
 		"imgutil.dll", "pngfilt.dll", "msrating.dll", "dxtrans.dll", "dxtmsft.dll",
 		"iedkcs32.dll"), "ie"),
@@ -103,31 +103,22 @@ var files = concat(
 	// keyboard layouts (prefix/extras.py).
 	fromKeys(keys("intl.cpl", "input.dll", "syssetup.dll", "sfcfiles.dll", "intl.inf", "hivesys.inf"), "intl"),
 	// XP's "Map Network Drive" and "Disconnect Network Drives" dialogs, which
-	// Wine's mpr.dll asks mprui.dll for (patch 0223), and what mprui loads that
+	// Wine's mpr.dll asks mprui.dll for (patch 0172), and what mprui loads that
 	// Wine does not have; and XP's Sharing tab, ntshrui.dll (prefix/extras.py).
 	fromKeys(keys("mprui.dll", "netplwiz.dll", "netui0.dll", "netui1.dll", "netui2.dll", "netrap.dll",
 		"ntshrui.dll"), "network"),
 	// XP's own settings dialogs for the Control Panel, whose changes reach the
-	// Linux system through Wine patch 0249 and session/settings.c (prefix/extras.py).
-	// Date and Time; Mouse and Keyboard, which load devmgr.dll (Hardware tab,
-	// whose devices Wine patch 0318 matches against msmouse.inf and
-	// keyboard.inf, under input.inf's USB input device; their class icons are
-	// XP's setupapi.dll's, which the prefix keeps apart from Wine's);
+	// Linux system through Wine patch 0220 and session/settings.c (prefix/extras.py).
+	// Date and Time; Mouse and Keyboard, which load devmgr.dll (Hardware tab);
 	// Sounds and Audio Devices, which reads its devices' list from mmdriver.inf
 	// (and opens Volume Control, sndvol32.exe of the tray group); System
-	// Properties, whose Computer Name tab is netid.dll.
-	fromKeys(keys("timedate.cpl", "main.cpl", "devmgr.dll", "mmsys.cpl", "mmdriver.inf", "sysdm.cpl", "netid.dll",
-		"msmouse.inf", "keyboard.inf", "input.inf", "setupapi.dll"), "settings"),
-	// XP's Network Connections folder (netshell.dll and netcfgx.dll of the tray
-	// group) and what netshell.dll loads that Wine does not have: the wired
-	// and wireless authentication DLLs of SP3 (prefix/extras.py).
-	fromKeys(keys("dot3api.dll", "dot3dlg.dll", "onex.dll", "eappcfg.dll", "eappprxy.dll", "wzcsapi.dll"),
-		"connections"),
+	// Properties' Computer Name tab, netid.dll (sysdm.cpl itself is in 'cpl').
+	fromKeys(keys("timedate.cpl", "main.cpl", "devmgr.dll", "mmsys.cpl", "mmdriver.inf", "netid.dll"), "settings"),
 	// XP's "Enter Network Password" dialog, whose banner of keys the permission
 	// prompt draws (greeter/permission.c).
 	group("credui", "credui.dll"),
 	// XP's Printers and Faxes: its folder, queue and property windows, which
-	// Wine's printui.dll does not have (prefix/extras.py).
+	// Wine's printui.dll does not have (prefix/extras.py, plans/printers.md).
 	fromKeys(keys("printui.dll", "compstui.dll"), "print"),
 	// XP's registry defaults (sounds, Explorer settings, file types and their
 	// icons), read by prefix/extras.py.
@@ -137,7 +128,7 @@ var files = concat(
 	group("com", "actxprxy.dll"),
 	// Image thumbnails and previews in folder windows (and Windows Picture and Fax Viewer).
 	group("shell", "shimgvw.dll"),
-	// XP's Photo Printing Wizard, Picture Tasks' "Print pictures" (prefix/extras.py).
+	// XP's Photo Printing Wizard, Picture Tasks' "Print pictures" (prefix/extras.py, plans/mshtml.md).
 	group("shell", "photowiz.dll"),
 	// XP's Windows Classic theme for Display Properties (CLASSIC.THE_ on the CD).
 	group("themes", "classic.the"),
@@ -155,7 +146,7 @@ var files = concat(
 		"pnkflowr.bmp", "redflowr.bmp", "skater.bmp", "snwflake.bmp", "soccer.bmp"), "pictures"),
 	// XP's database components, which many programs of its time expect: ADO and
 	// OLE DB (MDAC 2.8, as MDAC.INF lists them), DAO and the Jet 4.0 engine
-	// (prefix/extras.py).
+	// (prefix/extras.py, plans/jet.md).
 	fromKeys(keys("msado15.dll", "msader15.dll", "msador15.dll", "msadomd.dll", "msadox.dll", "msadrh15.dll",
 		"msjro.dll", "msado20.tlb", "msado21.tlb", "msado25.tlb", "msado26.tlb", "msado27.tlb",
 		"msadce.dll", "msadcer.dll", "msadcf.dll", "msadcfr.dll", "msadco.dll", "msadcor.dll",
@@ -167,7 +158,8 @@ var files = concat(
 		"msexcl40.dll", "msltus40.dll", "mspbde40.dll", "mstext40.dll", "msxbde40.dll",
 		"expsrv.dll", "vbajet32.dll"), "data"),
 	// XP's accessories and games: the INFs of its optional components, from which
-	// copy_accessories() takes the files they install (prefix/xp_components.py).
+	// copy_accessories() takes the files they install (prefix/xp_components.py,
+	// plans/accessories.md).
 	fromKeys(accessories(), "accessories"),
 	// XP's General MIDI sound set (Roland GS), for MIDI and DirectMusic.
 	group("midi", "gm.dls"),
@@ -201,15 +193,10 @@ var languageFiles = map[string][]file{
 	"ja": group("fonts", "msmincho.ttc"),
 }
 
-// serviceCab is SERVICE_PACK_CAB: the service pack's cabinet, which holds
-// the files that SP3 added and the medium has nowhere else (wzcsapi.dll).
-const serviceCab = "sp3.cab"
-
 // AddedGroups are ADDED_GROUPS: groups a later version added; setup.sh adds
 // them to an earlier extraction (--only).
 var AddedGroups = []string{"cpl", "tray", "ie", "wmp", "inf", "shell", "media", "duser", "intl", "themes",
-	"screensavers", "com", "network", "credui", "print", "settings", "connections", "fonts", "data", "accessories",
-	"midi"}
+	"screensavers", "com", "network", "credui", "print", "data", "accessories", "midi", "settings", "fonts"}
 
 // mediaFiles are XP's sounds: what LAYOUT.INF installs into %windir%\Media
 // (directory 26), with the names setup gives them, in LAYOUT.INF's order.
@@ -288,34 +275,25 @@ func languageFilesOf(output string) (out []file) {
 
 // missingGroups are the AddedGroups an extraction made before them lacks.
 func missingGroups(output string) []string {
-	connections := []string{}
-	for name, g := range filesMap().All() {
-		if g == "connections" {
-			connections = append(connections, "connections/"+name)
-		}
-	}
 	fonts := []string{}
 	for _, f := range languageFilesOf(output) {
 		fonts = append(fonts, "fonts/"+f.name)
 	}
 	checks := map[string][]string{
-		"cpl":  {"cpl/desk.cpl"},
+		"cpl":  {"cpl/desk.cpl", "cpl/sysdm.cpl"},
 		"tray": {"tray/hotplug.dll", "tray/winsrv.dll", "tray/win32k.sys", "tray/netcfgx.dll", "tray/nettcpip.inf"},
-		"ie":   {"ie/iexplore.exe"}, "wmp": {"wmp/wmplayer.exe"}, "inf": {"inf/hivecls.inf"},
+		"ie":   {"ie/iexplore.exe", "ie/mshta.exe"}, "wmp": {"wmp/wmplayer.exe"}, "inf": {"inf/hivecls.inf"},
 		"shell": {"shell/shimgvw.dll", "shell/photowiz.dll"},
 		"media": {"media"}, "duser": {"system32/duser.dll"}, "intl": {"intl/input.dll"},
 		"themes": {"themes/Windows Classic.theme"}, "screensavers": {"screensavers/ssstars.scr"},
 		"com": {"com/actxprxy.dll"}, "network": {"network/ntshrui.dll"}, "credui": {"credui/credui.dll"},
 		"print": {"print/printui.dll", "print/compstui.dll"},
 		"settings": {"settings/timedate.cpl", "settings/main.cpl", "settings/devmgr.dll",
-			"settings/mmsys.cpl", "settings/mmdriver.inf", "settings/sysdm.cpl", "settings/netid.dll",
-			"settings/msmouse.inf", "settings/keyboard.inf", "settings/input.inf",
-			"settings/setupapi.dll"},
-		"connections": connections,
-		"fonts":       fonts,
-		"data":        {"data/msado15.dll", "data/msjet40.dll", "data/msjetoledb40.dll"},
+			"settings/mmsys.cpl", "settings/mmdriver.inf", "settings/netid.dll"},
+		"fonts": fonts,
+		"data":  {"data/msado15.dll", "data/msjet40.dll", "data/msjetoledb40.dll"},
 		"accessories": {"accessories/accessor.inf", "accessories/mspaint.exe", "accessories/appwiz.cpl",
-			"accessories/eudcedit.exe", "accessories/banana.ani"},
+			"accessories/synceng.dll", "accessories/banana.ani"},
 		"midi": {"midi/gm.dls"},
 	}
 	var out []string
@@ -388,7 +366,6 @@ func (x *extractor) copyOne(name, group string) {
 		return len(pypath.Parts(matches[i])) < len(pypath.Parts(matches[j]))
 	})
 	if len(matches) == 0 {
-		x.fromCabinet(name, group)
 		return
 	}
 	original := matches[0]
@@ -420,39 +397,6 @@ func (x *extractor) copyOne(name, group string) {
 		CopyFile(original, target)
 	}
 	x.manifest = append(x.manifest, Entry(Rel(target, x.output), Rel(original, x.media), FileSHA256(target)))
-}
-
-func (x *extractor) fromCabinet(name, group string) {
-	cabinet := ""
-	for i, p := range x.paths {
-		if x.lower[i] == serviceCab {
-			cabinet = p
-			break
-		}
-	}
-	if cabinet == "" {
-		return
-	}
-	stage := filepath.Join(x.root, "cabinet")
-	if Exists(stage) {
-		Must(os.RemoveAll(stage))
-	}
-	Must(os.Mkdir(stage, 0o777))
-	_, err := winerun.Run(winerun.Opts{Quiet: true}, "cabextract", "-q", "-F", name, "-d", stage, cabinet)
-	Must(err)
-	var expanded []string
-	for _, p := range IterDir(stage) {
-		if pystr.Lower(Name(p)) == name {
-			expanded = append(expanded, p)
-		}
-	}
-	if len(expanded) == 0 {
-		return
-	}
-	target := pypath.Join(x.output, group, name)
-	MkdirAll(filepath.Dir(target))
-	CopyFile(expanded[0], target)
-	x.manifest = append(x.manifest, Entry(Rel(target, x.output), Rel(cabinet, x.media)+":"+name, FileSHA256(target)))
 }
 
 func (x *extractor) copyAccessories() {

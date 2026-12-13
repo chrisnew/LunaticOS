@@ -106,6 +106,9 @@ func Reginst(path, encoding string) (string, error) {
 
 // Fields are the comma-separated fields of an INF line, with quotes and a
 // trailing comment removed; two quotes in a quoted field are one (batfile's
+// quotedString is a [Strings] value in quotes, perhaps followed by a comment.
+var quotedString = regexp.MustCompile(`^"([^"]*)"\s*(;.*)?$`)
+
 // command is "%1" %*).
 func Fields(line string) []string {
 	var out []string
@@ -312,7 +315,13 @@ func HiveEntries(text, root string, prefixes []string, o Options) string {
 			section = pystr.Lower(pystr.StripChars(line, "[]"))
 		} else if section == "strings" && strings.Contains(line, "=") && !strings.HasPrefix(line, ";") {
 			key, value, _ := strings.Cut(line, "=")
-			strs[pystr.Lower(pystr.Strip(key))] = strings.Join(Fields(value), ",")
+			value = pystr.Strip(value)
+			// A quoted value may be followed by a comment (shell32's DESC_ strings).
+			if m := quotedString.FindStringSubmatch(value); m != nil {
+				strs[pystr.Lower(pystr.Strip(key))] = m[1]
+			} else {
+				strs[pystr.Lower(pystr.Strip(key))] = pystr.StripChars(value, `"`)
+			}
 		}
 	}
 	for k, v := range o.Extra {

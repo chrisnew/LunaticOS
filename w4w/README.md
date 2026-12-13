@@ -62,7 +62,7 @@ hive, manifests, ...) export Go versions of the functions others call.
 To compare libraries: `python3 testdata/libcmp.py CASE ARGS...` against
 `go run ./testdata/libcmp CASE ARGS...` (cases: resource-ids, string-table,
 payloads, languages, reginst, hive-entries, hive-entries-reginst, convert,
-hive-export, manifests, components, components-install, network, registry,
+hive-export, manifests, components, components-install, registry,
 fields, samefile). Add cases there for what you port.
 
 ## Shared helpers

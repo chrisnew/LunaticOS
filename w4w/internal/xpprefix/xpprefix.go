@@ -206,8 +206,11 @@ func SaveShortcut(wine, prefix string, env []string, link, target, arguments, di
 // IERegistry is ie_registry(r).
 func IERegistry(r *Reg) *Reg {
 	r.Add(`HKCU\Software\Wine\DllOverrides`, "iexplore.exe", "native")
-	for _, dll := range append(append([]string(nil), Native...), IENative...) {
-		r.Add(`HKCU\Software\Wine\AppDefaults\iexplore.exe\DllOverrides`, dll, "native")
+	// mshta.exe, beside it, shows Help and Support's pages (helpers/helpctr.c).
+	for _, program := range []string{"iexplore.exe", "mshta.exe"} {
+		for _, dll := range append(append([]string(nil), Native...), IENative...) {
+			r.Add(`HKCU\Software\Wine\AppDefaults\`+program+`\DllOverrides`, dll, "native")
+		}
 	}
 	// IE6's engine registers itself with regsvr32 (install_ie); an environment
 	// override would also reach Wine's 64-bit helpers, which have no native DLLs.
@@ -442,7 +445,7 @@ func Stage(prefix string) {
 	if pyshutil.IsFile(filepath.Join(system, "rundll32.exe")) && !pyshutil.IsFile(filepath.Join(windows, "rundll32.exe")) {
 		must(pyshutil.CopyFile(filepath.Join(system, "rundll32.exe"), filepath.Join(windows, "rundll32.exe")))
 	}
-	// ... and with XP's common controls 6 beside it, which Wine patch 0153 lets
+	// ... and with XP's common controls 6 beside it, which Wine patch 0149 lets
 	// shell processes load from their own folder: Luna tabs and buttons.
 	xpControls := filepath.Join(prefix, "drive_c/xp/comctl32.dll")
 	if pyshutil.IsFile(xpControls) && pyshutil.IsFile(filepath.Join(prefix, ".patched-wine")) {
@@ -648,7 +651,7 @@ func XPDefaults(assets, prefix, wine string, folders bool) {
 	}
 	texts = append(texts, r.Text())
 	// XP's system icons (IDI_APPLICATION and the message box icons) are read
-	// from XP's user32.dll as data (win4wine patch 0145), under a name that is
+	// from XP's user32.dll as data (win4wine patch 0141), under a name that is
 	// not taken for the loaded user32.
 	user32 := filepath.Join(assets, "resources/user32.dll")
 	if pyshutil.IsFile(user32) {
@@ -661,7 +664,7 @@ func XPDefaults(assets, prefix, wine string, folders bool) {
 	// script, which only its DllRegisterServer applies, as XP's setup ran it.
 	if pyshutil.IsFile(shimgvw) {
 		// It writes a printto command only where there is none, and Wine before
-		// patch 0164 stored half of it: those go first.
+		// patch 0167 stored half of it: those go first.
 		var b strings.Builder
 		b.WriteString("Windows Registry Editor Version 5.00\r\n\r\n")
 		for _, progid := range imageProgID {
@@ -968,7 +971,7 @@ func create(assets, prefix, wine string) error {
 		must(pyshutil.CopyTree(filepath.Join(assets, "themes"), themes, true))
 	}
 	// XP's common controls 6 (SP3's 6.0.2600.5512): XP's taskbar and toolbars need it.
-	// With win4wine's Wine (patch 0153) XP Explorer takes it from beside itself and
+	// With win4wine's Wine (patch 0149) XP Explorer takes it from beside itself and
 	// the assembly goes in winsxs as win4wine does; with a stock Wine, XP's v6
 	// replaces comctl32 in syswow64 for XP Explorer (stage() drops Wine's x86 v6).
 	for _, manifest := range pyshutil.Rglob(filepath.Join(assets, "sxs"), "controls.man") {

@@ -1,6 +1,6 @@
 # Taking upstream win4wine's work of 2026-12-08 to 12-13 into LunaticOS
 
-Status (2026-12-13): **decisions D1–D3 answered** (D1 take the C session, D2 take w4w, D3 no Windows 2000). D4 answered (b). Task 2 (group A) done on the bench; task 1 (groups D and E) done 2026-12-13 (patches 0234–0241, compiled per module); task 1b (Hardware tabs) put off, too large for this sync; next task 3 (w4w, with `61e0a69`).
+Status (2026-12-13): **decisions D1–D3 answered** (D1 take the C session, D2 take w4w, D3 no Windows 2000). D4 answered (b). Task 2 (group A) done on the bench; task 1 (groups D and E) done 2026-12-13 (patches 0234–0241, compiled per module); task 1b (Hardware tabs) put off, too large for this sync; task 3 (w4w) in work: the Go is in, our Python's changes are being ported into it (table "Progress of task 3").
 
 ## Why
 
@@ -177,6 +177,20 @@ Follow-ups found on the way: `tools/eeepc/login-time.py` imports the Python supe
 way (status.json and log times) before the EeePC measurement in task 5.
 `tools/eeepc/prompt-profile.py` profiled the Python prompt's start; it went with the Python prompt (`65ae129`), as
 `prompt-time.py` (which now matches `xp-permission`) times the C one on the screen.
+
+## Progress of task 3 (group B, w4w), in upstream's order
+
+| Theirs | Ours | Notes |
+|---|---|---|
+| `23cee54` `0db2e15` `a1d6011` `9fc8967` `02be92d` `571938b` `5e2d407` `2c2431a` `65c7725` `31c67e9` `16bee64` `9e627a8` `0dd727d` `31c134b` `9d0f9fe` | `1093969` … `d83bba7` | cherry-picked; only w4w/ files. 31c134b's README section on shellprefix (Windows 7/ReactOS) left out |
+| — | `4c1b7db` w4w: only XP's commands | the foundation's stubs for extract-win7/win2k/reactos and win7/reactos/win2k, and `extract-version`, removed (D4: their ports are skipped). gofmt, vet, test on amd64; 386 and arm64 build (Debian 13's golang-go 1.24.4 in image `win4wine-go:trixie`, built from a two-line Dockerfile: debian:trixie + golang-go) |
+| not taken | | `b31ec89` `3c9fcbf` `86f0e27` `6069dfc` `47be74c` `5563a10` `60f4407` `1ebf91c` (other shells' ports), `b201083` (release downloads), `bda8181` (their renumbering) |
+| — | (this commit) | our Python's changes since `23cee54^` ported into the Go (`git diff 23cee54^ master -- FILE`): extras (RegisteredOwner, Help and Support, ncpa stand-in, Start_ShowNetConn, sysdm.cpl, advanced_options, lunatic* names, VERSION 59; without Network Connections, device INFs, EUDC), extract (our FILES and checks), media, xp_components (MousePoint), xp-explorer prefix.py, xpreg, check-staged (our verdict checks), share/show-rights, display, stage. Then: Python and Go on two new bench prefixes, compared (files, registry) |
+| next | | `2de00c6` run w4w (setup.sh, golang-go in setup.sh and tools/bench/Dockerfile, w4w/build.sh), `0632da8` tests to Go, `469d155` remove the Python, `8f3127c` docs, `b3ca015`, `61e0a69`; our tools (bench.sh, eeepc tools, tools/upstream-sync.py, wine/patch-edit.py, the pre-commit hook) and CLAUDE.md's table to the w4w names |
+
+Building w4w here: `docker run --rm -e GOCACHE=/src/.local/go-cache/build -e GOTOOLCHAIN=local -e CGO_ENABLED=0 -v $PWD:/src -w /src/w4w win4wine-go:trixie go build -trimpath -o /src/.local/bin/w4w .` (rootless Docker: the files stay the user's). The XP ISO is here as `.local/media/xp.iso`: `extract --missing` gives the bench's assets MousePoint's cursors for task 4.
+
+Other packages ported (2026-12-13), compared with the Python where no Wine is needed: extract (an extraction of xp.iso by both is identical, 500 files; `--missing` alike), xp-components (665 lines identical), xpreg (hive_entries on the HIVE*.INF and accessor.inf, REGINST of shell32 and urlmon identical), check-staged (10 cases, same status and messages), xpprefix (mshta.exe overrides, our patch numbers; needs Wine to compare), display (XP only), sharerights (help text), xpnetwork removed (ours has no xp_network.py). extras ported too (VERSION 59, RegisteredOwner, help, ncpa, Start_ShowNetConn, sysdm.cpl, advanced_options, lunatic* names; without Network Connections, device INFs, EUDC): registry() for en and ja and advanced_options identical to the Python. Whole w4w: gofmt, vet, test, 386 and arm64 pass; built to .local/bin/w4w. Compared on the bench (w4w-sync, ~/cmp): a new prefix made by the Python (create, display, extras, linux-apps, pins) and one made by w4w give the same output, the same files (only the shortcuts' embedded folder times differ) and the same registry (only the random MachineGuid, ContainerId and VideoID differ). Committed as "w4w: LunaticOS's changes to the Python, in the Go". media keeps their extra Windows 7 helpers (harmless); xpprefix's accessoryLink gives ours' paths on English media.
 
 ## Tasks
 

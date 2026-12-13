@@ -1,6 +1,6 @@
 // Package xpcomponents is `w4w xp-components`, the port of
 // prefix/xp_components.py: XP's accessories and games, installed from XP's
-// own INFs.
+// own INFs (plans/accessories.md).
 //
 // XP's setup installs them as optional components: ACCESSOR.INF
 // (Calculator, Character Map, Paint, the New menu's templates, wallpapers,
@@ -63,11 +63,9 @@ type SyssetupSection struct {
 	Files   []string
 }
 
-// SyssetupItems: eudcedit.exe (Private Character Editor) is in Accessories
-// on Japanese XP; English XP's SYSSETUP.INF takes it out of the Start menu
-// again.
+// SyssetupItems are SYSSETUP.INF's Start menu sections and the programs taken from each.
 var SyssetupItems = []SyssetupSection{
-	{"Accessories", []string{"cmd.exe", "notepad.exe", "eudcedit.exe"}},
+	{"Accessories", []string{"cmd.exe", "notepad.exe"}},
 	{"Accessibility", []string{"magnify.exe", "osk.exe"}},
 }
 
@@ -81,16 +79,16 @@ type SystemFile struct {
 // SystemFiles: Notepad is in both the Windows folder and system32.
 var SystemFiles = []SystemFile{
 	{"notepad.exe", []string{"10", "11"}}, {"magnify.exe", []string{"11"}}, {"osk.exe", []string{"11"}},
-	// Private Character Editor (every XP has it)
-	{"eudcedit.exe", []string{"11"}},
 	// On-Screen Keyboard's switch input library and its helper
 	{"msswch.dll", []string{"11"}}, {"msswchx.exe", []string{"11"}},
 	// Magnifier's hook
 	{"mag_hook.dll", []string{"11"}},
 	// Paint's MFC; Solitaire's, FreeCell's and Hearts' cards
 	{"mfc42u.dll", []string{"11"}}, {"cards.dll", []string{"11"}},
-	// New: Compressed (zipped) Folder and Briefcase
+	// New: Compressed (zipped) Folder and Briefcase; syncui.dll loads
+	// the Briefcase's engine, synceng.dll, when a Briefcase opens
 	{"zipfldr.dll", []string{"11"}}, {"syncui.dll", []string{"11"}}, {"syncapp.exe", []string{"11"}},
+	{"synceng.dll", []string{"11"}},
 	// New: Shortcut, XP's Create Shortcut wizard (NewLinkHere), which
 	// Wine's appwiz.cpl lacks; under its own name, beside Wine's.
 	{"appwiz.cpl", []string{"xp"}},
@@ -117,13 +115,13 @@ var Classes = []string{"Briefcase", `CLSID\{85BBD920-42A0-1069-A2E4-08002B30309D
 // Register is what XP's setup registers (SYSSETUP.INF's RegisterDlls) for the New menu.
 var Register = []string{"zipfldr.dll"}
 
-// MIDI: XP's General MIDI sound set, DirectMusic's default collection, and
-// our synth driver on DirectMusic, which winmm loads from Drivers32 (Wine
-// patch 0266) and the MIDI Mapper uses by its name.
+// MIDI (plans/accessories.md): XP's General MIDI sound set, DirectMusic's
+// default collection, and our synth driver on DirectMusic, which winmm loads
+// from Drivers32 (Wine patch 0207) and the MIDI Mapper uses by its name.
 const (
 	GM          = "midi/gm.dls"
 	GMPath      = `C:\windows\system32\drivers\gm.dls`
-	SynthDriver = `C:\xp\bin\swsynth.dll`
+	SynthDriver = `C:\xp\bin\lunaticsynth.dll`
 	SynthName   = "GS Wavetable SW Synth"
 	Programs    = `C:\ProgramData\Microsoft\Windows\Start Menu\Programs`
 	flagDelete  = 0x2
@@ -389,7 +387,7 @@ func SyssetupItemsOf(inf *Inf) []*Item {
 				folder = s.Section
 			}
 			out = append(out, &Item{Name: inf.Expand(e.Key), Folder: folder, Directory: "11", File: parts[1],
-				Tip: inf.Expand(parts[4])})
+				Tip: parts[4]})
 		}
 	}
 	return out

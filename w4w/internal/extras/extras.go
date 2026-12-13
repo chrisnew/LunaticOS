@@ -13,9 +13,11 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	osuser "os/user"
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -32,7 +34,6 @@ import (
 	"win4wine/w4w/internal/textenc"
 	"win4wine/w4w/internal/winerun"
 	"win4wine/w4w/internal/xpcomponents"
-	"win4wine/w4w/internal/xpnetwork"
 	"win4wine/w4w/internal/xpprefix"
 	"win4wine/w4w/internal/xpreg"
 	"win4wine/w4w/internal/xpschemes"
@@ -54,14 +55,15 @@ path as columns and in the task pane's Details section of folder windows, and
 (linuxcols.dll, linux-launch.exe); "Mount" on .iso files, which makes a disc
 image a CD drive (linux-launch.exe, iso-mount); network drives over SMB, with
 XP's Map Network Drive and Disconnect dialogs and a network provider of ours
-(linuxnp.dll, smb-connect); XP's Sharing tab, which shares folders through
-Samba (ntshrui.dll, linuxshare.dll, smb-share); Control Panel's User
+(lunaticnp.dll, smb-connect); XP's Sharing tab, which shares folders through
+Samba (ntshrui.dll, lunaticshare.dll, smb-share); Control Panel's User
 Accounts, which opens XP's accounts dialog (our nusrmgr.cpl); and XP's Regional
 and Language Options, whose input languages the session's keyboard layout follows
 (session/keyboard.c); and XP's database components, ADO and the Jet 4.0 engine,
-for programs with an Access database; XP's accessories and games (Paint,
-Calculator, WordPad, Solitaire, Pinball ...) from the INFs of XP's optional
-components, and the New menu's items (prefix/xp_components.py). This applies them to a prefix made by prefix/create.py, with
+for programs with an Access database (plans/jet.md); XP's accessories and games
+(Paint, Calculator, WordPad, Solitaire, Pinball ...) from the INFs of XP's
+optional components, and the New menu's items (prefix/xp_components.py,
+plans/accessories.md). This applies them to a prefix made by prefix/create.py, with
 xp-explorer/scripts/prefix.py's own code, and again when they change.
 
   extras.py PREFIX --wine WINE      apply (scripts/setup.sh runs it)
@@ -76,7 +78,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "54"
+const Version = "59"
 
 // Marker is the file that records the applied version.
 const Marker = ".xp-extras"
@@ -84,28 +86,33 @@ const Marker = ".xp-extras"
 var (
 	// What goes from .local/bridge to C:\xp\bin.
 	helpers = []string{"xptray.exe", "autoplay.exe", "startmenu.exe", "iexplore.exe", "linux-links.exe", "linux-launch.exe",
-		"linuxcols.dll", "iso-mount", "iso-disc.ico", "linuxnp.dll", "smb-connect", "linuxshare.dll",
-		"smb-share", "linuxaccounts.dll", "account", "swsynth.dll"}
+		"linuxcols.dll", "iso-mount", "iso-disc.ico", "lunaticnp.dll", "smb-connect", "lunaticshare.dll",
+		"smb-share", "lunaticaccounts.dll", "account", "lunaticsynth.dll"}
 	// The Python helpers that C programs took over, taken out of C:\xp\bin.
 	oldHelpers = []string{"iso_mount.py", "smb_connect.py", "smb_share.py", "posix_acl.py", "wine_dacl.py",
 		"account.py"}
 	// What goes from .local/bridge to the system directory: our nusrmgr.cpl
-	// (xp-explorer/helpers/linuxusers.c), Control Panel's User Accounts, which
-	// opens XP's dialog in netplwiz.dll in place of XP's HTML panel; and our
+	// (xp-explorer/helpers/lunaticusers.c), Control Panel's User Accounts, which
+	// opens XP's dialog in netplwiz.dll in place of XP's HTML panel; our
 	// systray.exe (xp-explorer/helpers/systray.c), which Sounds and Audio Devices
-	// runs to show the volume icon.
-	systemHelpers = []string{"nusrmgr.cpl", "systray.exe"}
-	// Stand-ins for XP programs the prefix lacks (xp-explorer/helpers/notimpl.c):
-	// "Not implemented yet". They go into the system directory only where no other
-	// file of the name is, and are updated while the file there is still ours (it
-	// holds NOT_IMPLEMENTED). Set up a home or small office network (hnetwiz.dll)
-	// and Set up a wireless network (wzcdlg.dll).
-	standIns = []string{"hnetwiz.dll", "wzcdlg.dll"}
+	// runs to show the volume icon; and our helpctr.exe (xp-explorer/helpers/helpctr.c),
+	// which the Start menu's Help and Support and F1 run: it opens our help pages.
+	systemHelpers = []string{"nusrmgr.cpl", "systray.exe", "helpctr.exe"}
+	// Stand-ins for XP programs LunaticOS lacks (xp-explorer/helpers/notimpl.c,
+	// plans/dead-ends.md): "Not implemented yet", or a Linux program. They go into
+	// the system directory only where no other file of the name is, and are
+	// updated while the file there is still ours (it holds NOT_IMPLEMENTED).
+	// XP's own Power Options (SETTINGS) replaced the powercfg.cpl stand-in.
+	standIns = []string{"hnetwiz.dll", "wzcdlg.dll", "ncpa.cpl"}
 )
 
+// help is LunaticOS's Help and Support pages (xp-explorer/help), to C:\xp\help.
+func help() string { return filepath.Join(root(), "xp-explorer/help") }
+
 const (
-	mailRecipient = "{9E56BE60-C50F-11CF-9A2C-00A0C90A90CE}"
-	photoPrinting = "{60FD46DE-F830-4894-A628-6FA81BC0190D}"
+	networkConnections = "{7007ACC7-3202-11D1-AAD2-00805FC1270E}"
+	mailRecipient      = "{9E56BE60-C50F-11CF-9A2C-00A0C90A90CE}"
+	photoPrinting      = "{60FD46DE-F830-4894-A628-6FA81BC0190D}"
 	// XP's Photo Printing Wizard (assets/shell), in syswow64, and the class of
 	// netplwiz's Add Network Place Wizard ("Shell Publishing Wizard Object"), which
 	// netplwiz registers in its REGINST only (Wine's regsvr32 does not apply it).
@@ -129,15 +136,14 @@ const (
 	sharingPage     = "{f81e9010-6ea4-11ce-a7ff-00aa003ca9f6}"
 	sharingCopyHook = "{40dd6e20-7c17-11ce-a804-00aa003ca9f6}"
 	// shgina.dll's Shell.LocalMachine, which ntshrui asks whether guests may come
-	// in: linuxshare.dll's.
-	localMachine   = "{60664caf-af0d-0005-a300-5c7d25ff22a0}"
-	connectionTray = "{7007ACCF-3202-11D1-AAD2-00805FC1270E}"
+	// in: lunaticshare.dll's.
+	localMachine = "{60664caf-af0d-0005-a300-5c7d25ff22a0}"
 	// XP's SP2 strings (assets/tray), in the system directory where XP's shell32
 	// looks for them: a network drive's name, "share on 'server'", among them.
 	sp2Strings = "xpsp2res.dll"
-	// Our network provider (xp-explorer/helpers/linuxnp.c): its service key, and
+	// Our network provider (xp-explorer/helpers/lunaticnp.c): its service key, and
 	// the name XP's ntlanman.dll has, which XP's shell shows.
-	networkProvider = "linuxnp"
+	networkProvider = "lunaticnp"
 	// Where XP has an icon handler that this prefix lacks: shell32's TrueType icon
 	// for fontext.dll's, and a screen saver's own icon, as a program's.
 	trueTypeIcon = `%SystemRoot%\system32\shell32.dll,-156`
@@ -147,7 +153,7 @@ const (
 )
 
 var (
-	// IE6's engine (assets/ie) for XP's wizards that show HTML:
+	// IE6's engine (assets/ie) for XP's wizards that show HTML (plans/mshtml.md):
 	// Add a network place (netplwiz.dll, started through rundll32) and Print
 	// pictures (photowiz.dll, in XP Explorer's own process).
 	ieEngineHosts = []string{"rundll32.exe", "xp-explorer.exe"}
@@ -170,12 +176,15 @@ var (
 	// in rundll32 and in XP Explorer, whose Control Panel lists it.
 	intl       = []string{"intl.cpl", "input.dll", "syssetup.dll", "sfcfiles.dll"}
 	intlNative = []string{"intl.cpl", "input", "syssetup", "sfcfiles"}
-	// XP's own settings dialogs (assets/settings), in the 32-bit system directory.
+	// XP's own settings dialogs (assets/settings), in the 32-bit system directory
+	// where XP's Control Panel finds them: Date and Time, Mouse and Keyboard (with
+	// the Device Manager pages of their Hardware tabs), Power Options, Sounds and
+	// Audio Devices with Volume Control, which Wine patch 0223 gives the system's
+	// volume; System Properties' Computer Name tab (netid.dll; sysdm.cpl itself is
+	// SYSTEM_PROPERTIES), which Wine patch 0225 lets rename the Linux system. Wine
+	// has none of its own.
 	settings = []string{"timedate.cpl", "main.cpl", "devmgr.dll", "powercfg.cpl", "batmeter.dll", "mmsys.cpl", "mmdriver.inf",
-		"sndvol32.exe", "sysdm.cpl", "netid.dll"}
-	// The INFs of the mouse and keyboard devices that Wine patch 0318 makes of the
-	// Linux ones, out of Wine's own driver search (input.inf is Wine's name too).
-	deviceInfs = []string{"msmouse.inf", "keyboard.inf", "input.inf"}
+		"sndvol32.exe", "netid.dll"}
 	// XP's actxprxy.dll (assets/com): the proxies with which a COM call crosses
 	// apartments, native in XP Explorer only.
 	com            = []string{"actxprxy.dll"}
@@ -185,13 +194,11 @@ var (
 	network = []string{"mprui.dll", "netplwiz.dll", "netui0.dll", "netui1.dll", "netui2.dll", "netrap.dll"}
 	// XP's printer windows (assets/print), native in XP Explorer only.
 	printDLLs = []string{"printui.dll", "compstui.dll"}
-	// XP's Network Connections folder, in the 32-bit system directory.
-	connectionsDLLs = []string{"netshell.dll", "netcfgx.dll", "dot3api.dll", "dot3dlg.dll", "onex.dll", "eappcfg.dll",
-		"eappprxy.dll", "wzcsapi.dll"}
-	connectionsNative = []string{"netcfgx", "wzcsapi"}
-	netmanClasses     = []string{"{BA126AD1-2166-11D1-B1D0-00805FC1270E}", "{BA126AE5-2166-11D1-B1D0-00805FC1270E}",
-		"{BA126ADB-2166-11D1-B1D0-00805FC1270E}", "{BA126AD8-2166-11D1-B1D0-00805FC1270E}"}
-	// XP's database components (assets/data): where XP's MDAC.INF puts them,
+	// XP's System Properties (assets/cpl): My Computer's Properties run
+	// "rundll32 shell32,Control_RunDLL SYSDM.CPL", which looks in the 32-bit system
+	// directory (dead-ends.md task 1).
+	systemProperties = []string{"sysdm.cpl"}
+	// XP's database components (assets/data, plans/jet.md): where XP's MDAC.INF puts them,
 	// below Common Files; every other file of the group goes into the system
 	// directory.
 	dataFolders = []struct {
@@ -216,6 +223,8 @@ var (
 	// Those that Wine has too: XP's, where they are (32-bit).
 	dataOverrides = []string{"msado15", "oledb32", "msdaps", "msdasql"}
 	// File types that take XP's class, name and icon from its HIVECLS.INF.
+	// .bfc, .doc and .wav: the New menu lists Briefcase, WordPad Document and Wave
+	// Sound only with a named class (plans/accessories.md).
 	fileTypes = []string{".ani", ".bat", ".bfc", ".cmd", ".cur", ".dll", ".doc", ".drv", ".fon", ".hlp", ".ico", ".inf", ".ini",
 		".log", ".otf", ".pnf", ".reg", ".scr", ".sys", ".ttc", ".ttf", ".txt", ".wav"}
 	fileTypeIcons  = map[string]string{"ttffile": trueTypeIcon, "ttcfile": trueTypeIcon, "otffile": trueTypeIcon, "scrfile": "%1"}
@@ -267,6 +276,17 @@ func xpExplorer() {
 	xpprefix.Bin = bridge()
 }
 
+// registeredOwner is the account's name: the first field of its GECOS, or its
+// login name (pwd.getpwuid(os.getuid())).
+func registeredOwner() string {
+	u, err := osuser.LookupId(strconv.Itoa(os.Getuid()))
+	must(err)
+	if u.Name != "" {
+		return u.Name
+	}
+	return u.Username
+}
+
 // win4wine's own words in the registry, which XP has not: the prefix's
 // language (xp-shell.json), English when it has none of these.
 var words = map[string]map[string]string{
@@ -286,9 +306,15 @@ func registry(language string) *xpprefix.Reg {
 		return text
 	}
 	r := xpprefix.NewReg()
+	// "Registered to" on System Properties' General tab: the account's name.
+	owner := registeredOwner()
+	for _, key := range []string{`HKLM\Software\Microsoft\Windows NT\CurrentVersion`,
+		`HKLM\Software\Wow6432Node\Microsoft\Windows NT\CurrentVersion`} {
+		r.Add(key, "RegisteredOwner", owner)
+	}
 	cu := `HKCU\Software\Microsoft\Windows\CurrentVersion\`
 	// "Publish this folder to the Web" and "Order prints online" lead to
-	// Microsoft's online services, which are gone.
+	// Microsoft's online services, which are gone (dead-ends.md task 3).
 	for _, name := range []string{"NoPublishingWizard", "NoOnlinePrintsWizard"} {
 		r.Add(cu+`Policies\Explorer`, name, "1", "REG_DWORD")
 	}
@@ -312,9 +338,6 @@ func registry(language string) *xpprefix.Reg {
 	// Everywhere else Wine's own proxies, though XP's file is in syswow64. An
 	// extraction without it leaves XP Explorer with Wine's too.
 	r.Add(`HKCU\Software\Wine\DllOverrides`, "actxprxy", "builtin")
-	// The device classes' icons (their Icon, -id) are XP's setupapi.dll's (Wine
-	// patch 0318; extras() places it).
-	r.Add(`HKLM\Software\Wine\Setupapi`, "ClassIcons", `C:\xp\res\setupapi.dll`)
 	r.Add(`HKCU\Software\Wine\AppDefaults\xp-explorer.exe\DllOverrides`, "actxprxy", "native,builtin")
 	for _, t := range trayInterfaces {
 		r.Add(`HKCR\Interface\`+t[0], def, t[1])
@@ -342,8 +365,12 @@ func registry(language string) *xpprefix.Reg {
 	r.Add(advanced, "WebView", "1", "REG_DWORD")
 	r.Add(advanced, "Start_ShowRun", "1", "REG_DWORD")
 	r.Add(advanced, "Start_ShowNetPlaces", "1", "REG_DWORD")
-	// XP's shell32 adds a document to My Recent Documents (SHAddToRecentDocs) only
-	// when this is 1; XP's setup writes it and this prefix did not.
+	// No "Connect To" in the Start menu: building it opens the Network Connections folder,
+	// whose server here (ncpa.cpl) starts the Linux connection editor, which then opened at
+	// every login (dead-ends.md task 10). XP's Customize Start Menu calls it "Don't display".
+	r.Add(advanced, "Start_ShowNetConn", "0", "REG_DWORD")
+	// XP's setup writes this (Start menu: track recently opened documents). It did
+	// NOT fix My Recent Documents (plans/p2-bugs.md task 4): kept as XP has it.
 	r.Add(advanced, "Start_TrackDocs", "1", "REG_DWORD")
 	// XP's own list of most used programs stays empty under Wine; the pins of
 	// startmenu.exe recent stand in for it, without empty rows. StartMenuInit:
@@ -359,7 +386,8 @@ func registry(language string) *xpprefix.Reg {
 	r.AddMulti(associations, "CutList", []string{"Application File", "MFC Application"})
 	// A Control Panel item opened by its file (Run's desk.cpl, a shortcut) runs
 	// where XP's Control Panel and desktop run it: C:\windows\rundll32.exe,
-	// beside XP's common controls 6 (Wine patch 0153).
+	// beside XP's common controls 6 (Wine patch 0149). system32's had version
+	// 5 and gave Display Properties a second, Windows 95-style Settings page.
 	r.Add(`HKCR\cplfile\shell\cplopen\command`, def, `C:\windows\rundll32.exe shell32.dll,Control_RunDLL "%1",%*`)
 	// XP's .theme files name their visual style with %ResourceDir%.
 	r.Add(`HKLM\System\CurrentControlSet\Control\Session Manager\Environment`, "ResourceDir",
@@ -370,15 +398,21 @@ func registry(language string) *xpprefix.Reg {
 		r.Add(`HKCR\CLSID\`+s.CLSID+`\InprocServer32`, def, s.DLL)
 		r.Add(`HKCR\CLSID\`+s.CLSID+`\InprocServer32`, "ThreadingModel", "Apartment")
 	}
+	// The Network Connections folder, which "View network connections" browses to, has no XP
+	// server here: ncpa.cpl (xp-explorer/helpers/notimpl.c) starts the Linux connection editor
+	// when Explorer asks for it (dead-ends.md task 5).
+	netconn := `HKCR\CLSID\` + networkConnections + `\InprocServer32`
+	r.Add(netconn, def, `C:\windows\syswow64\ncpa.cpl`)
+	r.Add(netconn, "ThreadingModel", "Apartment")
 	// "E-mail this file" drops the files on XP's Mail Recipient (sendmail.dll, not here):
-	// the stand-in answers with "Not implemented yet."
+	// the same helper answers with "Not implemented yet." (dead-ends.md task 7).
 	mail := `HKCR\CLSID\` + mailRecipient
 	r.Add(mail, def, "Mail Recipient")
 	r.Add(mail+`\InprocServer32`, def, `C:\windows\syswow64\wzcdlg.dll`)
 	r.Add(mail+`\InprocServer32`, "ThreadingModel", "Apartment")
 	// "Print pictures" drops the pictures on XP's Photo Printing Wizard (photowiz.dll). Without
-	// it in the extraction, the same helper answers with "Not implemented yet.";
-	// wizards() registers XP's over it.
+	// it in the extraction, the same helper answers with "Not implemented yet." (dead-ends.md
+	// task 8); wizards() registers XP's over it.
 	photos := `HKCR\CLSID\` + photoPrinting
 	r.Add(photos, def, "DropTarget Object for Photo Printing Wizard")
 	r.Add(photos+`\InprocServer32`, def, `C:\windows\syswow64\wzcdlg.dll`)
@@ -416,12 +450,12 @@ func registry(language string) *xpprefix.Reg {
 	// Network drives: Wine's mpr.dll loads the providers of this list.
 	service := `HKLM\System\CurrentControlSet\Services\` + networkProvider
 	r.Add(service+`\NetworkProvider`, "Name", "Microsoft Windows Network")
-	r.Add(service+`\NetworkProvider`, "ProviderPath", `C:\xp\bin\linuxnp.dll`)
+	r.Add(service+`\NetworkProvider`, "ProviderPath", `C:\xp\bin\lunaticnp.dll`)
 	r.Add(`HKLM\System\CurrentControlSet\Control\NetworkProvider\Order`, "ProviderOrder", networkProvider)
 	if language == "ja" {
 		// Japanese text in a font without it (Notepad's FixedSys): Windows
 		// takes the characters from MS Gothic; Wine's Uniscribe, which edit
-		// controls draw with, from SimSun, which the prefix lacks (Wine 0185
+		// controls draw with, from SimSun, which the prefix lacks (Wine 0229
 		// puts the text on the line's baseline). The scripts' tags: hani, kana.
 		for _, tag := range []string{"696e6168", "616e616b"} {
 			r.Add(`HKCU\Software\Wine\Uniscribe\Fallback`, tag, "MS Gothic")
@@ -430,79 +464,10 @@ func registry(language string) *xpprefix.Reg {
 	return r
 }
 
-// connectionFile is where the extraction has one of CONNECTIONS: the tray
-// group or its own ("" none).
-func connectionFile(assets, name string) string {
-	for _, group := range []string{"tray", "connections"} {
-		if p := filepath.Join(assets, group, name); pyshutil.IsFile(p) {
-			return p
-		}
-	}
-	return ""
-}
-
-func networkRegistry(assets string) string {
-	text, ok, err := xpnetwork.Registry(filepath.Join(assets, "tray"), nil)
-	must(err)
-	if !ok {
-		return ""
-	}
-	return text
-}
-
-// hasConnections is whether XP's Network Connections folder can be set up:
-// all its files and the network INFs (prefix/xp_network.py).
-func hasConnections(assets string) bool {
-	for _, name := range connectionsDLLs {
-		if connectionFile(assets, name) == "" {
-			return false
-		}
-	}
-	return networkRegistry(assets) != ""
-}
-
-func connectionsRegistry() *xpprefix.Reg {
-	r := xpprefix.NewReg()
-	for _, dll := range connectionsNative {
-		r.Add(`HKCU\Software\Wine\AppDefaults\xp-explorer.exe\DllOverrides`, dll, "native")
-	}
-	for _, clsid := range netmanClasses {
-		key := `HKCR\CLSID\` + clsid + `\InprocServer32`
-		r.Add(key, def, "netman.dll")
-		r.Add(key, "ThreadingModel", "Both")
-		r.Add(key, "LocalServerInProcess", "")
-	}
-	r.Add(`HKLM\Software\Microsoft\Windows\CurrentVersion\ShellServiceObjectDelayLoad`, "Network.ConnectionTray",
-		connectionTray)
-	// The New Connection Wizard makes Remote Access (dial-up, VPN, PPPoE)
-	// connections, which have nothing under them here (Wine's rasapi32): XP's
-	// own policy leaves it out of the folder, for administrators too (as
-	// measured on XP SP3).
-	policies := `HKCU\Software\Policies\Microsoft\Windows\Network Connections`
-	r.Add(policies, "NC_NewConnectionWizard", "0", "REG_DWORD")
-	r.Add(policies, "NC_EnableAdminProhibits", "1", "REG_DWORD")
-	return r
-}
-
 // env is dict(os.environ, WINEPREFIX=prefix, WINEDEBUG='-all', MORE...)
 // without WINEARCH.
 func env(prefix string, more ...string) []string {
 	return winerun.Unset(winerun.Env(nil, append([]string{"WINEPREFIX=" + prefix, "WINEDEBUG=-all"}, more...)...), "WINEARCH")
-}
-
-// connections is XP's Network Connections folder: netshell.dll's and
-// netcfgx.dll's own registrations, the classes and overrides of
-// connections_registry, and XP's network components (prefix/xp_network.py),
-// with the files already in syswow64 (stage).
-func connections(assets, prefix, wine string) {
-	e := env(prefix)
-	xputil.Run(e, false, 0, wine, `C:\windows\syswow64\regsvr32.exe`, "/s", `C:\windows\syswow64\netshell.dll`)
-	// XP's netcfgx.dll registers the components' notify objects, TCP/IP's
-	// (its Properties) among them; Wine's own registers none.
-	xputil.Run(winerun.Env(e, "WINEDLLOVERRIDES=netcfgx=n"), false, 0, wine, `C:\windows\syswow64\regsvr32.exe`, "/s",
-		`C:\windows\syswow64\netcfgx.dll`)
-	regedit(wine, prefix, connectionsRegistry().Text())
-	regedit(wine, prefix, networkRegistry(assets))
 }
 
 func module(dll string) map[string]string {
@@ -598,7 +563,7 @@ func sharingRegistry() *xpprefix.Reg {
 	r.Add(`HKCR\Directory\shellex\CopyHookHandlers\Sharing`, def, sharingCopyHook)
 	key := `HKCR\CLSID\` + localMachine
 	r.Add(key, def, "Shell Local Machine")
-	r.Add(key+`\InprocServer32`, def, `C:\xp\bin\linuxshare.dll`)
+	r.Add(key+`\InprocServer32`, def, `C:\xp\bin\lunaticshare.dll`)
 	r.Add(key+`\InprocServer32`, "ThreadingModel", "Apartment")
 	// The shell asks it whether a folder is shared.
 	r.Add(`HKCR\Network\SharingHandler`, def, sharing)
@@ -608,17 +573,17 @@ func sharingRegistry() *xpprefix.Reg {
 	r.Add(`HKLM\System\CurrentControlSet\Control\Lsa`, "ForceGuest", "1", "REG_DWORD")
 	r.Add(`HKLM\System\CurrentControlSet\Services\LanmanServer\DefaultSecurity`, "SrvsvcDefaultShareInfo",
 		hex.EncodeToString(readOnlyShare), "REG_BINARY")
-	// Wine's netapi32 passes the shares to ours (patch 0226).
-	r.Add(`HKLM\Software\win4wine`, "ShareProvider", `C:\xp\bin\linuxshare.dll`)
+	// Wine's netapi32 passes the shares to ours (patch 0176).
+	r.Add(`HKLM\Software\win4wine`, "ShareProvider", `C:\xp\bin\lunaticshare.dll`)
 	return r
 }
 
 // accountsRegistry: Wine's netapi32 passes XP's User Accounts over the Linux
-// users to ours (patch 0229): linuxaccounts.dll, which the account helper
+// users to ours (patch 0179): lunaticaccounts.dll, which the account helper
 // of session/account.c serves.
 func accountsRegistry() *xpprefix.Reg {
 	r := xpprefix.NewReg()
-	r.Add(`HKLM\Software\win4wine`, "AccountProvider", `C:\xp\bin\linuxaccounts.dll`)
+	r.Add(`HKLM\Software\win4wine`, "AccountProvider", `C:\xp\bin\lunaticaccounts.dll`)
 	return r
 }
 
@@ -961,6 +926,14 @@ func lastRunes(s string, n int) string {
 	return string(r)
 }
 
+// advancedOptions is Folder Options » View » Advanced settings: the rows XP's
+// shell32.dll registers itself (its REGINST's [RegAdvancedOptions]), as .reg text.
+func advancedOptions(assets string) string {
+	shell32 := reginst(filepath.Join(assets, "system32/shell32.dll"), "")
+	return xpreg.HiveEntries(shell32, "HKLM", []string{`Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\Folder`},
+		xpreg.Options{Extra: map[string]string{"_SYS_MOD_PATH": `%SystemRoot%\system32\shell32.dll`}})
+}
+
 // installComponents is XP's accessories and games, and the New menu (xp_components).
 func installComponents(assets, prefix, wine string) {
 	e := env(prefix)
@@ -1004,25 +977,12 @@ func installComponents(assets, prefix, wine string) {
 	// The same for MIDI Sequence (MIDFile, .mid and .rmi), but with Media Player
 	// 5.1's command (HIVECLS.INF's for MPlayer): Windows Media Player 9 does
 	// not start here (BUGS.md), and Media Player 5.1 plays MIDI through the
-	// synth (swsynth.dll) and closes at the end.
+	// synth (lunaticsynth.dll) and closes at the end.
 	verbs.Add(`HKCR\MIDFile\shell`, def, "play")
 	verbs.Add(`HKCR\MIDFile\shell\play`, def, "&Play")
 	verbs.Add(`HKCR\MIDFile\shell\play\command`, def, `mplay32.exe /play /close "%L"`)
 	verbs.Add(`HKCR\MIDFile\shell\open`, def, "&Open")
 	verbs.Add(`HKCR\MIDFile\shell\open\command`, def, `mplay32.exe "%L"`)
-	// The EUDC registration XP carries, as prefix/win2k.py plants it: the
-	// code ranges under Nls\Codepage (without them eudcedit.exe exits at
-	// startup) and the default EUDC font of each Far East code page (where
-	// the editor saves and from which text draws the user's characters).
-	eudcRange := `HKLM\SYSTEM\CurrentControlSet\Control\Nls\Codepage\EUDCCodeRange`
-	for _, cr := range [][2]string{{"932", "F040-F9FC"}, {"936", "AAA1-AFFE,F8A1-FEFE,A140-A7A0"},
-		{"949", "C9A1-C9FE,FEA1-FEFE"}, {"950", "FA40-FEFE,8E40-A0FE,8140-8DFE,C6A1-C8FE"},
-		{"Unicode", "E000-F8FF"}} {
-		verbs.Add(eudcRange, cr[0], cr[1])
-	}
-	for _, codepage := range []string{"932", "936", "949", "950"} {
-		verbs.Add(`HKCU\EUDC\`+codepage, "SystemDefaultEUDCFont", `C:\windows\fonts\EUDC.TTE`)
-	}
 	regedit(wine, prefix, verbs.Text())
 	copies, items, err := xpcomponents.Install(assets, prefix, user(prefix),
 		func(text string) error { regedit(wine, prefix, text); return nil }, links, register)
@@ -1247,6 +1207,8 @@ func copyFiles(assets, prefix string) {
 	for _, old := range oldHelpers {
 		must(pyshutil.Unlink(filepath.Join(xp, "bin", old)))
 	}
+	must(pyshutil.CopyTree(help(), filepath.Join(xp, "help"), true))
+	must(pyshutil.CopyFile(filepath.Join(root(), "resources/help.ico"), filepath.Join(xp, "help/help.ico")))
 	if pyshutil.IsDir(filepath.Join(assets, "tray")) {
 		must(pyshutil.CopyTree(filepath.Join(assets, "tray"), filepath.Join(xp, "tray"), true))
 	}
@@ -1299,11 +1261,6 @@ func copyFiles(assets, prefix string) {
 	if pyshutil.IsFile(filepath.Join(assets, "tray", sp2Strings)) {
 		copyIf(filepath.Join(assets, "tray", sp2Strings), filepath.Join(native, sp2Strings))
 	}
-	if hasConnections(assets) {
-		for _, name := range connectionsDLLs {
-			copyIf(connectionFile(assets, name), filepath.Join(native, name))
-		}
-	}
 	for _, name := range settings {
 		// Power Options and its battery meter come with the tray (stobject.dll).
 		for _, group := range []string{"settings", "tray"} {
@@ -1314,17 +1271,6 @@ func copyFiles(assets, prefix string) {
 		}
 	}
 	writeInfs(windows)
-	for _, name := range deviceInfs {
-		if pyshutil.IsFile(filepath.Join(assets, "settings", name)) {
-			must(os.MkdirAll(filepath.Join(windows, "inf/win4wine"), 0o777))
-			copyIf(filepath.Join(assets, "settings", name), filepath.Join(windows, "inf/win4wine", name))
-		}
-	}
-	// XP's setupapi.dll, for the device classes' icons only (registry()).
-	if pyshutil.IsFile(filepath.Join(assets, "settings/setupapi.dll")) {
-		must(os.MkdirAll(filepath.Join(filepath.Dir(windows), "xp/res"), 0o777))
-		copyIf(filepath.Join(assets, "settings/setupapi.dll"), filepath.Join(filepath.Dir(windows), "xp/res/setupapi.dll"))
-	}
 	if pyshutil.IsFile(filepath.Join(assets, "intl/input.dll")) {
 		for _, name := range intl {
 			copyIf(filepath.Join(assets, "intl", name), filepath.Join(native, name))
@@ -1336,7 +1282,7 @@ func copyFiles(assets, prefix string) {
 		must(pyshutil.CopyTree(filepath.Join(assets, "data"), filepath.Join(xp, "data"), true))
 	}
 	// Ours, so that XP Explorer's stage() keeps the common controls 6 assembly
-	// in winsxs and puts XP's comctl32 beside rundll32 (Wine patch 0153).
+	// in winsxs and puts XP's comctl32 beside rundll32 (Wine patch 0149).
 	must(xputil.WriteText(filepath.Join(prefix, ".patched-wine"), "1\n"))
 }
 
@@ -1443,7 +1389,7 @@ func Stage(prefix string) {
 			must(os.Rename(temporary, target))
 		}
 	}
-	for _, name := range concat(intl, com, network, printDLLs, settings, connectionsDLLs, []string{sharing, sp2Strings, photoWizard}) {
+	for _, name := range concat(intl, com, network, printDLLs, systemProperties, settings, []string{sharing, sp2Strings, photoWizard}) {
 		source, target := filepath.Join(prefix, "drive_c/xp/native", name), filepath.Join(system, name)
 		if pyshutil.IsFile(source) && !samefile.Same(source, target) {
 			temporary := filepath.Join(system, "."+name+".xp")
@@ -1518,6 +1464,7 @@ func apply(prefix, wine string) error {
 	regedit(wine, prefix, removals())
 	regedit(wine, prefix, registry(language).Text())
 	regedit(wine, prefix, xpprefix.XPRegistrations(assets))
+	regedit(wine, prefix, advancedOptions(assets))
 	if pyshutil.IsFile(filepath.Join(assets, "network", sharing)) {
 		regedit(wine, prefix, sharingRegistry().Text())
 	}
@@ -1585,13 +1532,6 @@ func apply(prefix, wine string) error {
 	addFileTypes(assets, prefix, wine)
 	stop(wine, prefix)
 	Stage(prefix)
-	if hasConnections(assets) {
-		fmt.Println("* XP's Network Connections")
-		connections(assets, prefix, wine)
-		stop(wine, prefix)
-	} else {
-		fmt.Println("* Left out: XP's Network Connections folder, whose files were not all extracted")
-	}
 	must(xputil.WriteText(filepath.Join(prefix, Marker), wanted(wine)+"\n"))
 	return nil
 }

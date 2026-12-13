@@ -62,20 +62,8 @@ func Main(args []string) int {
 	if err != nil {
 		panic(err)
 	}
-	reactos := isFile(pypath.Join(prefix, "reactos-shell.json"))
-	win7 := isFile(pypath.Join(prefix, "win7-shell.json"))
-	win2k := isFile(pypath.Join(prefix, "win2k-shell.json"))
-	if !reactos && !win7 && !win2k && !isFile(pypath.Join(prefix, "xp-shell.json")) {
+	if !isFile(pypath.Join(prefix, "xp-shell.json")) {
 		return exit.Report("", exit.Fail("Not a dedicated XP prefix"))
-	}
-	if reactos && (theme != "" || menu != "" || smoothing != "") {
-		return exit.Report("", exit.Fail("The ReactOS shell has the classic look and Start menu only; give --dpi alone"))
-	}
-	if win7 && (theme != "" || menu != "" || smoothing != "") {
-		return exit.Report("", exit.Fail("The Windows 7 shell has its own look, Start menu and ClearType; give --dpi alone"))
-	}
-	if win2k && (theme != "" || menu != "" || smoothing != "" || rendering != "") {
-		return exit.Report("", exit.Fail("For a Windows 2000 prefix, give --dpi alone"))
 	}
 	if theme == "luna" && !isFile(pypath.Join(prefix, "drive_c/windows/Resources/Themes/Luna/luna.msstyles")) {
 		return exit.Report("", exit.Fail("Luna must be extracted from your local XP media first"))
@@ -90,9 +78,6 @@ func Main(args []string) int {
 		wine = "wine"
 	}
 	env := winerun.Env(nil, "WINEDLLOVERRIDES=explorer,shell32,shdocvw,browseui,shlwapi,uxtheme=b;mscoree,mshtml=")
-	if win2k {
-		env = winerun.Env(env, "WIN4WINE_EXTERNAL_SHELL=1", "WIN4WINE_SHELL=win2k")
-	}
 	run := func(e []string, cmd ...string) {
 		if _, err := winerun.Run(winerun.Opts{Env: e, Check: true}, cmd...); err != nil {
 			panic(err)

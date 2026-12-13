@@ -22,7 +22,6 @@ import (
 	"win4wine/w4w/internal/samefile"
 	"win4wine/w4w/internal/textenc"
 	"win4wine/w4w/internal/xpcomponents"
-	"win4wine/w4w/internal/xpnetwork"
 	"win4wine/w4w/internal/xpreg"
 )
 
@@ -243,18 +242,6 @@ func main() {
 			}
 		}
 		samefile.Save()
-	case "network":
-		components := xpnetwork.Components
-		if len(args) > 1 && args[1] == "win2k" {
-			components = xpnetwork.Win2kComponents
-		}
-		text, ok, err := xpnetwork.Registry(args[0], components)
-		check(err)
-		if ok {
-			fmt.Println(pystr.Repr(text))
-		} else {
-			fmt.Println("None")
-		}
 	case "registry":
 		var calls [][]string
 		run := func(a ...string) error { calls = append(calls, registry.ShellView(a)); return nil }
@@ -276,7 +263,7 @@ func main() {
 		check(err)
 		for _, line := range pystr.SplitLines(textenc.Latin1(data)) {
 			fmt.Println(pyjson.Dumps([]any{list(xpreg.Fields(line)), list(xpcomponents.Fields(line)),
-				list(xpnetwork.Fields(line)), xpcomponents.Strip(line)}))
+				xpcomponents.Strip(line)}))
 		}
 	default:
 		fmt.Fprintln(os.Stderr, "unknown case", os.Args[1])
