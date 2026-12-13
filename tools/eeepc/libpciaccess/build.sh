@@ -10,7 +10,11 @@
 # (Debian #1114853, #1111301).
 #
 # Install it on the EeePC with `sudo apt install ./libpciaccess0_*.deb`,
-# `sudo apt-mark hold libpciaccess0`, and restart X (log out). Undo:
+# `sudo apt-mark hold libpciaccess0`, and restart X (log out). Its
+# libpciaccess-dev, built beside it, is what setup.sh's Wine build packages
+# need there (libgstreamer-plugins-base1.0-dev → libdrm-dev → libpciaccess-dev
+# wants Debian's own libpciaccess0): `sudo apt install ./libpciaccess-dev_*.deb`
+# and hold it too. Undo:
 # `sudo apt-mark unhold libpciaccess0 && sudo apt install --reinstall
 # libpciaccess0=<Debian's version>`.
 set -euo pipefail
@@ -41,5 +45,5 @@ docker run --rm "${user[@]}" -e HOME=/tmp -v "$here:/patch:ro" -v "$out:/out" -w
         DEBFULLNAME=win4wine DEBEMAIL=win4wine@localhost dch --local +w4w "Reference count pci_system_init/cleanup (upstream 0b8b5f2c)" >/dev/null
         dpkg-buildpackage -b -uc -us -j"$(nproc)" >/tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
         rm -f /out/*.deb
-        cp ../libpciaccess0_*.deb /out/
+        cp ../libpciaccess0_*.deb ../libpciaccess-dev_*.deb /out/
         ls /out'
