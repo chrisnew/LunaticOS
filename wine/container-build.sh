@@ -102,8 +102,10 @@ rm -rf wine-install-old
 [ ! -d wine-install ] || mv wine-install wine-install-old
 mv wine-install.incoming wine-install
 '
-remote_patches=$(ssh "$host" "cd $checkout && \"\$(w4w/build.sh --path)\" patch-state --digest wine/patches")
-[[ $remote_patches == "$patches" ]] ||
+# Only for a note, so it needs nothing there but git (no w4w: a machine not yet
+# set up again may have no Go): the patches' tree in its checkout against ours.
+remote_tree=$(ssh "$host" "cd $checkout && git rev-parse HEAD:wine/patches" 2>/dev/null || true)
+[[ $remote_tree == "$(git -C "$root" rev-parse HEAD:wine/patches)" ]] ||
     printf 'Note: %s:%s has another patch series (another commit); its setup.sh will want to rebuild\n' "$host" "$checkout" >&2
 status=0
 ssh "$host" sh -s -- "$checkout" "$patches" "$kind" <<<"$swap" || status=$?
