@@ -1,7 +1,8 @@
 # XP's Search Companion with Rover
 
-Status (2026-12-13): **planned, nothing built yet.** Next: task 1 (fetch the files from the CD on the EeePC). Open decisions:
-none until task 3 (D1 and D2 are answered by the results, see "Decisions").
+Status (2026-12-13): **planned, nothing built yet.** Next: task 1 (fetch the files from the CD on the EeePC). Decisions
+answered by the user (2026-12-13): D1 **patch Wine** until Rover works; D2 **decided by the user after task 7**, from the
+numbers and from trying it on the EeePC themselves. No question is open.
 
 Start » Search (and F3, and the toolbar's Search button) shows XP's **older search pane** ("Search for Files and Folders",
 "Containing text", "Search Options >>": the Windows 2000 look), not XP's **Search Companion** with Rover the dog, its
@@ -55,20 +56,22 @@ What the Search Companion needs at run time (to be confirmed in tasks 2 and 3):
 
 ## Decisions
 
-Both are asked only once their task has results. Write the numbers into the table before asking.
+### D1: if the Search Companion works but Rover does not
 
-### D1 (after task 3): if the Search Companion works but Rover does not (or Agent is too costly)
+Answer (user, 2026-12-13): **C, patch Wine** until Rover works. No time box was set: there is no fall-back to A or B
+without asking the user again.
 
 | Option | What it means |
 |---|---|
 | A. Search Companion without a character | XP's own setting "Without an animated screen character" (Change preferences); setup turns it on. Looks like XP, no Agent |
 | B. Keep the older pane | `"Use Search Asst"="no"`; no change visible |
-| C. Patch Wine until Rover works | Time-boxed; the plan says how long |
+| **C. Patch Wine until Rover works (chosen)** | Task 4: Wine patches (and WM rules) until Rover shows as on XP |
 
-### D2 (after task 7): EeePC speed
+### D2: EeePC speed
 
-If the Search Companion takes more than about 3 s to open on the EeePC, or Rover idling costs more than about 5 % CPU:
-ask the user whether to ship it, ship it without the character (D1 A), or keep the older pane.
+Answer (user, 2026-12-13): **benchmark it, then the user decides** after trying it on the EeePC: ship it as it is, ship it
+without the character (D1 A), or keep the older pane. No numeric limits decide it; task 7 measures (open time, CPU with
+Rover idle, shell RSS), writes the numbers here, and then asks the user to try Search on the EeePC and make the call.
 
 ## Tasks
 
@@ -196,7 +199,7 @@ Only after task 2 shows the Search Companion.
    `xp-explorer.exe` lines. A hint only; the number that counts is the EeePC's (task 7).
 
 **Done when** "Task 3 results" has the answers above and a picture. If Rover cannot be made to show without Wine or WM work,
-note the cause and ask D1 (update this plan first).
+note the cause and go on with task 4 (D1: patch Wine).
 
 ### Task 4: fixes
 
@@ -205,7 +208,8 @@ One commit per fix, each with its test or probe:
 - Wine: skill `wine-patch` (new patch in `wine/patches/`, header with `Upstream:` verdict, row in `docs/patches.md`).
 - WM or proxy (frame or taskbar button on Rover's window): `bridge-wm/wm.c` and `tests/wm_steps.py`.
 
-If a fix would take more than a day of work, stop and ask (D1).
+D1 says patch Wine until Rover works. Stop and ask only when the cause lies in a Microsoft binary that cannot be studied
+with public APIs (CLAUDE.md: no disassembly), or when the fix would need a change outside Wine and the bridge.
 
 ### Task 5: into setup
 
@@ -248,12 +252,17 @@ XP CD (the ISO in `~/Images`) on their live machine, and a logout/login. Then (s
 4. Shell RSS before Search and after it closed (`/proc/PID/status`, `VmRSS` of `xp-explorer.exe`).
 5. EeePC pictures replace the bench ones (skill `screenshots`).
 
-If the numbers pass D2's limits: mark the plan finished. Otherwise ask D2 (plan updated first).
+Then (D2) write the numbers into "Task 7 results", update the status line, and ask the user to try Search on the EeePC
+and decide: ship as it is, without the character, or the older pane. Their answer finishes the plan (or adds a task).
 
 ## Task 2 results
 
 (empty)
 
 ## Task 3 results
+
+(empty)
+
+## Task 7 results
 
 (empty)
