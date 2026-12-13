@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 238 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 239 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -16,7 +16,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, the `EndTask` of 0200 and the `SPI_SETMOUSESPEED` of 0221), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, the `EndTask` of 0200 and the `SPI_SETMOUSESPEED` of 0221), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -392,6 +392,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | 0236 | win32u: `GradientFill`'s rectangles into 32 and 24 bpp surfaces step each channel in 16.16 fixed point with the step rounded down, as measured on XP (every pixel of six runs); Wine's exact interpolation was a unit too bright at some points. Found with Windows 2000's caption. From upstream win4wine's 0375 | no | maybe |
 | 0237 | user32: of an icon group's images nearest in size and depth, a colour lookup takes the one with more colours (`bColorCount`, 0 counting as 256) and a monochrome one the one with fewer, whatever their order, as measured on XP with `LookupIconIdFromDirectoryEx` (36 lookups). Found with FreeCell's 8-colour icon. From upstream win4wine's 0376 | no | good |
 | 0238 | user32: a shrunken icon's colour plane is the area-weighted average of the source pixels, not one `StretchDIBits` under `BLACKONWHITE`, which crushed most colours to black; exact against XP at 2:1, close at other ratios. Small icons of programs with only a 32x32 image (FreeCell, Minesweeper) were black silhouettes. From upstream win4wine's 0377 (yuyukkuri's PR #14) | no | maybe |
+| 0239 | win32u: a classic caption's solid part behind the icon is as wide as the caption bar is high, and its gradient ends 2 pixels later, as measured on XP (a classic caption through `SetWindowTheme`) and on Windows 2000. From upstream win4wine's 0378 | no | good |
 
 ## Order
 
@@ -470,7 +471,8 @@ The sorting so far:
     Wine registers; the dot rule matches Wine's own test), 0231 (list view positions set before the first paint, measured
     on Windows with a probe), 0232 (LR_LOADTRANSPARENT's first pixel of an RLE bitmap, as documented; needs a test),
     0234 (WM_SETFONT fits an integral height list box, as measured on XP; needs a test), 0237 (an icon group's tie broken by
-    the colour count, as measured on XP with LookupIconIdFromDirectoryEx; needs a test).
+    the colour count, as measured on XP with LookupIconIdFromDirectoryEx; needs a test), 0239 (the classic caption's
+    gradient edges, measured on XP and Windows 2000).
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086
