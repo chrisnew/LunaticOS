@@ -167,6 +167,23 @@ var files = concat(
 	fromKeys(accessories(), "accessories"),
 	// XP's General MIDI sound set (Roland GS), for MIDI and DirectMusic.
 	group("midi", "gm.dls"),
+	// XP's Search Companion (plans/search-companion.md): srchasst.inf and the
+	// files it copies, which `w4w extras` puts where it says, and XP's msxml3,
+	// for XP Explorer only: the companion's pages are WD-xsl, which Wine's
+	// msxml3 cannot transform. Names of an English XP; other languages' differ.
+	fromKeys(keys("srchasst.inf", "srchui.dll", "srchctls.dll", "msgr3en.dll", "nls302en.lex",
+		"rover.acs", "courtney.acs", "earl.acs",
+		"balloon.xsl", "bar.xsl", "charchsr.xml", "charctxt.xml", "error.xml", "finish.xml", "indxsvc.xml",
+		"inetfind.xml", "inetopts.xml", "inetpref.xml", "inetsrch.xml", "intents.xml", "intro.xml", "lcladv.xml",
+		"lcladvd.xml", "lcladvdf.xml", "lcladvmm.xml", "lclcomp.xml", "lcldate.xml", "lcldocs.xml", "lclkwrds.xml",
+		"lcllook.xml", "lclmm.xml", "lclmode.xml", "lclother.xml", "lclprog.xml", "lclrfine.xml", "lclsize.xml",
+		"lclsrch.xml", "lcltechy.xml", "msxml3.dll", "msxml3r.dll"), "search"),
+	// Microsoft Agent, which draws the Search Companion's Rover (`w4w extras`
+	// installs it in %windir%\msagent, as XP's setup does), with its English,
+	// German and Japanese resources.
+	fromKeys(keys("agentsvr.exe", "agentanm.dll", "agentctl.dll", "agentdp2.dll", "agentdpv.dll", "agentmpx.dll",
+		"agentpsh.dll", "agentsr.dll", "agtctl15.tlb", "agtintl.dll", "mslwvtts.dll",
+		"agt0409.dll", "agt0407.dll", "agt0411.dll"), "agent"),
 	group("themes/Luna/Shell/NormalColor", "blue_ss.dll"),
 	group("themes/Luna/Shell/Homestead", "home_ss.dll"),
 	group("themes/Luna/Shell/Metallic", "metal_ss.dll"),
@@ -200,7 +217,7 @@ var languageFiles = map[string][]file{
 // AddedGroups are ADDED_GROUPS: groups a later version added; setup.sh adds
 // them to an earlier extraction (--only).
 var AddedGroups = []string{"cpl", "tray", "ie", "wmp", "inf", "shell", "media", "duser", "intl", "themes",
-	"screensavers", "com", "network", "credui", "print", "data", "accessories", "midi", "settings", "fonts"}
+	"screensavers", "com", "network", "credui", "print", "data", "accessories", "midi", "settings", "fonts", "search", "agent"}
 
 // mediaFiles are XP's sounds: what LAYOUT.INF installs into %windir%\Media
 // (directory 26), with the names setup gives them, in LAYOUT.INF's order.
@@ -297,6 +314,9 @@ func missingGroups(output string) []string {
 			"settings/msmouse.inf", "settings/keyboard.inf", "settings/input.inf", "settings/setupapi.dll"},
 		"fonts": fonts,
 		"data":  {"data/msado15.dll", "data/msjet40.dll", "data/msjetoledb40.dll"},
+		"search": {"search/srchasst.inf", "search/srchui.dll", "search/rover.acs", "search/intro.xml",
+			"search/msxml3.dll"},
+		"agent": {"agent/agentsvr.exe", "agent/agentdpv.dll"},
 		"accessories": {"accessories/accessor.inf", "accessories/mspaint.exe", "accessories/appwiz.cpl",
 			"accessories/synceng.dll", "accessories/banana.ani", "accessories/cmd.exe"},
 		"midi": {"midi/gm.dls"},
