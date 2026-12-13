@@ -160,7 +160,8 @@ Wine changes are compiled per module when ported (`patch-edit.py make`) and trie
 | `38f8b47` WM_SETFONT fits an integral height list box | `1b4ed47` | their 0369 → our **0234** (good, every program); user32 and comctl32_v6 compile; checked on the bench in task 4 |
 | `6080ec7` size windows from the pointer; the taskbar's pointer may leave the work area | `8e56948` | their 0372 → our **0235** (maybe, every program); win32u compiles; task 4: XP's taskbar unlocked, sized a row at a time both ways |
 | `583aca7` their 0373: the shell's desktop shows a pattern set in another process | — | not taken: only Windows 2000's Display Properties sets patterns (XP's has none), and it builds on their desktop.c, which differs from ours |
-| `5cbc43b` their 0374 Windows 2000 menu bar, 0375 gradient steps | (this commit) | 0374 not taken (Windows 2000 shell only); 0375 → our **0236** (maybe, every program); win32u compiles |
+| `5cbc43b` their 0374 Windows 2000 menu bar, 0375 gradient steps | `718e138` | 0374 not taken (Windows 2000 shell only); 0375 → our **0236** (maybe, every program); win32u compiles |
+| `081aeec` their 0376 icon colour count, 0377 icon shrink by averaging | (this commit) | our **0237** (good) and **0238** (maybe), every program; user32 compiles; task 4: FreeCell's and Minesweeper's small icons in XP's Start menu and taskbar |
 
 Patches a port touches get the `Upstream:` header line from their row if they lack it (197 lacked one on
 2026-12-13; the hook refuses otherwise): 0162 (good), 0189 (no) so far.

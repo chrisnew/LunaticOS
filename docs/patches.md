@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 236 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 238 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -16,7 +16,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, the `EndTask` of 0200 and the `SPI_SETMOUSESPEED` of 0221), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, the `EndTask` of 0200 and the `SPI_SETMOUSESPEED` of 0221), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -390,6 +390,8 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | 0234 | user32, comctl32: `WM_SETFONT` fits a list box without `LBS_NOINTEGRALHEIGHT` to its new item height, in user32 and in comctl32 v6's copy, as measured on XP; a dialog template's list box no longer keeps the system font's height. Found with Windows 2000's Date and Time, whose AM/PM box hung below the time. From upstream win4wine's 0369 | no | good |
 | 0235 | win32u: while a window is sized, each step's rectangle comes from where the pointer took the border, not from the one `WM_SIZING` returned the step before (`WM_MOVING`'s still carries over); a window outside the work area when the drag starts (the unlocked taskbar) may take the pointer into the rest of the monitor. Measured on XP with probes; XP's taskbar now grows and shrinks a row at a time. From upstream win4wine's 0372 | no | maybe |
 | 0236 | win32u: `GradientFill`'s rectangles into 32 and 24 bpp surfaces step each channel in 16.16 fixed point with the step rounded down, as measured on XP (every pixel of six runs); Wine's exact interpolation was a unit too bright at some points. Found with Windows 2000's caption. From upstream win4wine's 0375 | no | maybe |
+| 0237 | user32: of an icon group's images nearest in size and depth, a colour lookup takes the one with more colours (`bColorCount`, 0 counting as 256) and a monochrome one the one with fewer, whatever their order, as measured on XP with `LookupIconIdFromDirectoryEx` (36 lookups). Found with FreeCell's 8-colour icon. From upstream win4wine's 0376 | no | good |
+| 0238 | user32: a shrunken icon's colour plane is the area-weighted average of the source pixels, not one `StretchDIBits` under `BLACKONWHITE`, which crushed most colours to black; exact against XP at 2:1, close at other ratios. Small icons of programs with only a 32x32 image (FreeCell, Minesweeper) were black silhouettes. From upstream win4wine's 0377 (yuyukkuri's PR #14) | no | maybe |
 
 ## Order
 
@@ -467,7 +469,8 @@ The sorting so far:
     documented), 0217 (IXMLDOMDocument::load from a DOMDocument as VT_DISPATCH, as documented), 0219 (UNCAsIntranet, which
     Wine registers; the dot rule matches Wine's own test), 0231 (list view positions set before the first paint, measured
     on Windows with a probe), 0232 (LR_LOADTRANSPARENT's first pixel of an RLE bitmap, as documented; needs a test),
-    0234 (WM_SETFONT fits an integral height list box, as measured on XP; needs a test).
+    0234 (WM_SETFONT fits an integral height list box, as measured on XP; needs a test), 0237 (an icon group's tie broken by
+    the colour count, as measured on XP with LookupIconIdFromDirectoryEx; needs a test).
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086
@@ -478,7 +481,8 @@ The sorting so far:
     an untitled page the wizard's: inferred from XP's Create Shortcut and Add Network Place wizards; `tests/wizard-title.c` not
     yet run on Windows), 0218 (the watermark's area repainted on a page change: a screenshot, no probe), 0221 (SPI_SETMOUSESPEED's pvParam would go on its own; the rest hands the values to our settings helper), 0222 (the registry-backed power schemes follow XP's documented layout and would go on their own; the capabilities and SetSuspendState go through our helper), 0225 (the name checks measured on XP, the workgroup functions and the shared svchost would go split up; the rename goes through our helper), 0228 (the frame in Common Controls 6's own context is inferred from XP's themeui, without a probe on Windows), 0229 (the
     fallback font's baseline is inferred from Japanese XP's Notepad, not probed on Windows; needs a test), 0236 (the gradient
-    step measured on XP only; Wine's dib tests hash gradients and pass on today's Windows, so they must be run with it).
+    step measured on XP only; Wine's dib tests hash gradients and pass on today's Windows, so they must be run with it), 0238
+    (the icon shrink matches XP exactly only at 2:1).
   - A general part would go on its own: 0017 (expanding the sound scheme's REG_EXPAND_SZ paths; expanding a SND_FILENAME
     path is not documented), 0114 (the API; the frame drawing is ours), 0116 (the padded border in SM_CXFRAME, measured on
     Windows 7; the rest serves our frame), 0118 (DTT_CALLBACK; DTT_COMPOSITED's opaque pixels are a guess, and a NULL check is

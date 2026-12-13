@@ -234,3 +234,5 @@
 0234-user32-listbox-setfont-integral-height.patch
 0235-win32u-sizing-from-pointer.patch
 0236-win32u-gradient-fixed-step.patch
+0237-user32-icon-color-count.patch
+0238-user32-icon-shrink-average.patch
