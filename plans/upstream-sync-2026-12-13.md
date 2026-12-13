@@ -1,6 +1,6 @@
 # Taking upstream win4wine's work of 2026-12-08 to 12-13 into LunaticOS
 
-Status (2026-12-13): **decisions D1–D4 answered** (D1 take the C session, D2 take w4w, D3 no Windows 2000, D4 (b) only XP runs). Tasks 1, 2 and 3 done (bench); task 1b (Hardware tabs) put off; task 4 done on the bench (Wine built, new patches checked); **task 5 (EeePC deploy, approved by the user) in work**.
+Status (2026-12-13): **decisions D1–D4 answered** (D1 take the C session, D2 take w4w, D3 no Windows 2000, D4 (b) only XP runs). Tasks 1, 2 and 3 done (bench); task 1b (Hardware tabs) put off; task 4 done on the bench (Wine built, new patches checked); task 5 done on the EeePC (2026-12-13); **task 6 (merge mark) in work**.
 
 ## Why
 
@@ -207,8 +207,8 @@ Other packages ported (2026-12-13), compared with the Python where no Wine is ne
 | 1b | `2f4a6a8` Hardware tabs list Linux mice and keyboards (their Wine 0296): its own port | **put off** 2026-12-13, not in this sync: a trial on the tree (undone) left rejects in devinst.c, misc.c and stubs.c, because their 0296 (2444 lines) builds on about 2900 lines of their Windows 7 device patches we never took: 0211 Devices and Printers (1810, CM_Get_DevNode_Status_Ex in devinst.c, the class image lists), 0274 network components (815, class install parameters), 0221 (203) and 0265 (65), and pSetupLoadIndirectString. Worth a plan of its own (XP's Mouse and Keyboard Hardware tabs); docs/upstream-sync.md lists it as not taken yet |
 | 3 | Group B: w4w, our setup-tool lines carried over, setup.sh, docs, skills | **done** 2026-12-13 on the bench (`1093969` … `686f133`, table "Progress of task 3"); w4w built from source with Debian's golang-go (`w4w/build.sh`, in a container here) |
 | 4 | Wine build, bench check of new patches; showcase pictures of what is visible (pointer schemes, classic caption, gradients, icons, XP's Command Prompt) | **done** 2026-12-13 on the bench ("Progress of task 4"); 0235 and 0230 to check on the EeePC; showcase pictures to be taken on the EeePC after the deploy |
-| 5 | EeePC deploy (ask first), memory/start time measured against before | **approved** by the user 2026-12-13 ("Feel free to deploy to the EeePc"); waits for task 4's build and bench check |
-| 6 | Merge mark `-s ours` up to `c64de10`, row in docs/upstream-sync.md | — |
+| 5 | EeePC deploy (ask first), memory/start time measured against before | **done** 2026-12-13 on the EeePC (repo d3a65e3, "Progress of task 5"): setup.sh, C greeter, session up; 0235 works (the user), the logon sound plays at 13 % volume; 10.2 s to the taskbar, 370 MB PSS (408 before); showcase pictures taken there |
+| 6 | Merge mark `-s ours` up to `c64de10`, row in docs/upstream-sync.md | in work (the user's go-ahead 2026-12-13) |
 
 ## Progress of task 4 (Wine build and bench check)
 
@@ -277,3 +277,26 @@ Other packages ported (2026-12-13), compared with the Python where no Wine is ne
 - **Next: the user logs on** (the session needs their password). Then: the session starts (C supervisor); sounds (0230);
   taskbar resizing by hand (0235); pointer scheme, Command Prompt; the start time from the log files to the taskbar and
   `login-time.py processes` after 14.8 minutes, against tools/eeepc/README.md's table; showcase pictures there.
+- 2026-12-13, the user logged on: **no sound heard** at the logon (0230, being looked into); **taskbar resizing works** (0235,
+  passed); the machine is free for the measurements and pictures (the screen saver may start); the merge mark (task 6) has
+  the user's go-ahead.
+- **Sound (0230):** the supervisor played `WindowsLogon` at 16:03:25 (its boot-id stamp was written then), PulseAudio had
+  started at 16:03:13, and `playsound.exe WindowsLogon` run again by hand in the session's environment makes a stream that
+  reaches the sink (`pactl list short sink-inputs`, the sink RUNNING). The sink's volume is 13 % (−53 dB), so the sound most
+  likely played too quietly to hear. Nothing to fix in the sync; the volume is the user's.
+- **Start time:** Welcome screen 16:03:15.31 (welcome.log made) to the taskbar 16:03:25.49 (`status.json` `xp-shell`):
+  **10.2 s** (the warm logins before: 9.3–10.1 s). The first login after setup.sh and a LightDM restart.
+- **Memory at 14.8 minutes** (16:18:13, one folder window, the screen saver kept off with a 1 px pointer move every 3
+  minutes): **370 MB PSS** without `login-time.py` (408 MB at the last measurement), `free` used 654 MB (715), 40 processes,
+  `AnonHugePages` 96 MB. Largest: redshift-gtk 95.8 (the user's), xp-explorer.exe 57.7, wineserver 43.9, pulseaudio 28.7,
+  xptray.exe 16.0, proxy.exe 15.5, xp-lock 13.9 (C; `xp-lock.py` was 33.5), tray 9.3 (C; `tray.py` was 30.7), supervisor
+  7.6. In tools/eeepc/README.md's table.
+- **Showcase** (EeePC, 2026-12-13): [Mouse pointer schemes](../docs/showcase.md#mouse-pointer-schemes)
+  (`pointer-schemes-list.png`, `pointer-schemes-dinosaur.png`; selected and cancelled, the user's scheme stays Windows Default),
+  [Colour schemes reach open windows](../docs/showcase.md#colour-schemes-reach-open-windows)
+  (`classic-scheme-running-window.png`; Windows Classic style and Rose applied, then Windows XP style and Default (blue) applied
+  again, as they were), [XP's own Command Prompt](../docs/showcase.md#xps-own-command-prompt) (`command-prompt.png`).
+  An Alt+F4 that reached the desktop opened Turn off computer; cancelled.
+- Finding, not followed up: Display Properties' preview draws a blue active caption for the classic Rose scheme (bench and
+  EeePC), while the real windows take Rose's colours. Not seen before because classic schemes were not tried; whether the
+  old Wine does the same is not known.

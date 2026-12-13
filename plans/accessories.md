@@ -122,7 +122,7 @@ and from a 32-bit process its DIRID 11 is `syswow64`. So setup reads the INFs it
 - Also needed beyond the INFs: `msswch.dll` and `msswchx.exe` (On-Screen Keyboard), `mag_hook.dll` (Magnifier).
 - **Command Prompt** (2026-12-13, upstream 61e0a69): XP's own `cmd.exe` is extracted with the accessories (`--missing`
   takes it on an older extraction), installed as a system file and made native, as Notepad (extras `Version` 60). Before,
-  SYSSETUP.INF's Command Prompt item opened Wine's.
+  SYSSETUP.INF's Command Prompt item opened Wine's. Pictured: [docs/showcase.md](../docs/showcase.md#xps-own-command-prompt).
 
 ## As built (tasks 5 and 6, MIDI)
 

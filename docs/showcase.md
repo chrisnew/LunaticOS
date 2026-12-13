@@ -9,6 +9,37 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Mouse pointer schemes
+
+Control Panel » Mouse » **Pointers** offers XP's own pointer schemes from the CD (3D-Bronze, Conductor, Dinosaur, Hands,
+Magnified, Old Fashioned, Variations, Windows Animated and the rest), installed from XP's ACCESSOR.INF. Taken from upstream win4wine (Wine 0241, [plans/upstream-sync-2026-12-13.md](../plans/upstream-sync-2026-12-13.md)).
+
+<img src="images/showcase/pointer-schemes-list.png" alt="Mouse Properties, Pointers tab, the Scheme list open: (None), 3D-Bronze, 3D-White, Conductor, Dinosaur, Hands 1, Hands 2, Magnified, Old Fashioned, Variations, Windows Animated and Windows Default, each a system scheme" width="404" />
+
+<img src="images/showcase/pointer-schemes-dinosaur.png" alt="Mouse Properties, Pointers tab with the Dinosaur scheme: a yellow arrow for Normal Select and dinosaurs for Working In Background and Busy" width="404" />
+
+*EeePC, 2026-12-13 (repo d3a65e3).*
+
+## Colour schemes reach open windows
+
+Display Properties » Appearance: a new style or colour scheme now changes the windows that are already open at once, as on
+XP, not only the ones opened afterwards; in Windows Classic style the title bars have XP's colour gradient. Here Notepad was
+open before Windows Classic style with the Rose scheme was applied. Taken from upstream win4wine (Wine 0239 and 0240,
+[plans/upstream-sync-2026-12-13.md](../plans/upstream-sync-2026-12-13.md)).
+
+<img src="images/showcase/classic-scheme-running-window.png" alt="The desktop in Windows Classic style with the Rose colour scheme: Display Properties on its Appearance tab, an already open Notepad with a pink-grey frame and an inactive grey gradient caption, and the taskbar and Start button in the classic look" width="800" />
+
+*EeePC, 2026-12-13 (repo d3a65e3).*
+
+## XP's own Command Prompt
+
+Accessories » **Command Prompt** (or Start » Run » `cmd`) runs XP's own `cmd.exe` from the CD instead of Wine's, with XP's
+banner and `ver`. Taken from upstream win4wine ([plans/accessories.md](../plans/accessories.md), "Command Prompt").
+
+<img src="images/showcase/command-prompt.png" alt="Command Prompt window C:\windows\system32\cmd.exe: Microsoft Windows XP [Version 5.1.2600], the output of ver and of dir C:\ with Program Files, ProgramData, users, windows and xp" width="668" />
+
+*EeePC, 2026-12-13 (repo d3a65e3).*
+
 ## XP's settings applets set up Linux
 
 Control Panel now holds XP's own Date and Time, Mouse, Keyboard, Power Options, Sounds and Audio Devices and System, and what

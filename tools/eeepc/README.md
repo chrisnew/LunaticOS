@@ -148,6 +148,7 @@ password to that screen. Memory is read 14.8 minutes after the taskbar, the desk
 | 02efa4c, up to 0191 | 40.7, 40.8 s | 17.8, 17.8 s | 477 MB | 789 MB |
 | 3f23d3d, up to 0191 (new start order) | 24.2, 24.3 s | 9.3, 9.5 s | 482 MB | 783 MB |
 | 3f23d3d (cold: 71ed1e1), up to 0192 | 24.1 s | 10.1, 9.9 s | 408 MB | 715 MB |
+| d3a65e3, up to 0241 (session, tray, lock screen and greeter in C, w4w) | — | 10.2 s | 370 MB | 654 MB |
 
 - The cold logins are right after a boot (LightDM ready about 35 s after the kernel starts). The warm ones follow a log off.
 - Since `boot-tune.sh` (2026-12-01, repo 95cd2b3), LightDM is ready 29.2 and 28.8 s after the kernel starts (kernel 8.1 to
@@ -158,6 +159,11 @@ password to that screen. Memory is read 14.8 minutes after the taskbar, the desk
 - Of the last row's 74 MB less, 16 MB are the orphan `dllhost.exe` that Wine 0192 ends. Most of the rest came with fewer huge
   pages (82 MB instead of 192), probably from the longer uptime, so do not count it as a saving.
 - Huge pages make memory readings depend on how long the machine has been up: compare `AnonHugePages` with them.
+- The last row (2026-12-13, [plans/upstream-sync-2026-12-13.md](../../plans/upstream-sync-2026-12-13.md)): the first login
+  after `setup.sh` and a LightDM restart (not after a boot, not after a log off), 3 days 17 hours up, `AnonHugePages` 96 MB.
+  The 370 MB leave out `login-time.py` itself (9.7 MB) and hold `redshift-gtk` (95.8 MB, autostarted by the user's desktop
+  settings) and `winampa.exe` (9.4 MB). Of the 38 MB less, the C programs that replaced Python account for most: the lock
+  screen 13.9 MB (`xp-lock.py` was 33.5), the tray 9.3 MB (`tray.py` was 30.7).
 - With the keyboard watcher as a thread of the proxy (2026-12-01), `proxy.exe` and its `start.exe` take 22.4 MB of PSS, where
   they, `keyboard-watch.exe` and its `start.exe` took 36.1 MB ([plan](../../plans/performance.md), task 8).
 - The first login after a Wine update takes much longer (104 s): `stage.py` writes the XP registry profile again.
