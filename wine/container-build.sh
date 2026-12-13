@@ -56,7 +56,7 @@ FROM debian:trixie
 RUN echo 'deb http://deb.debian.org/debian trixie-backports main' > /etc/apt/sources.list.d/backports.list \
     && apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         build-essential flex bison pkg-config git ca-certificates gettext \
-        libx11-dev libxext-dev libxrender-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev \
+        libx11-dev libxext-dev libxrender-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libxcomposite-dev \
         libfreetype-dev libfontconfig-dev libgnutls28-dev libgl-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev libcups2-dev \
         libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
         gcc-mingw-w64-i686 gcc-mingw-w64-x86-64 \

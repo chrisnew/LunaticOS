@@ -62,6 +62,10 @@ grep -q '^PULSE_LIBS = .*-lpulse' Makefile ||
 # WAVE, AVI and MPEG readers and decoders there, plays no media files.
 grep -q '^GSTREAMER_LIBS = .*-lgstreamer' Makefile ||
     { echo 'Wine would not play media files: install libgstreamer1.0-dev and libgstreamer-plugins-base1.0-dev' >&2; exit 1; }
+# Without it OpenGL and Direct3D drawn into a child window (XP's 3D screen
+# savers in Display Properties' preview) never reach the screen.
+grep -q '^#define SONAME_LIBXCOMPOSITE' include/config.h ||
+    { echo 'Wine would not show 3D drawn into child windows: install libxcomposite-dev' >&2; exit 1; }
 if [[ -n ${WIN4WINE_PROGRESS:-} ]]; then
     # For w4w progress: the compiler runs that make has left to do
     echo '>>> Counting the files to compile'

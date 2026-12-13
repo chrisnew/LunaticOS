@@ -104,7 +104,9 @@ packages=(
     build-essential flex bison pkg-config git ca-certificates
     # Wine's translations (msgfmt): Wine's own programs and dialogs in the session's language
     gettext
-    libx11-dev libxext-dev libxrender-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev
+    # (libxcomposite-dev: OpenGL and Direct3D drawn into a child window, such as XP's
+    # 3D screen savers in Display Properties' preview, reach the screen)
+    libx11-dev libxext-dev libxrender-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libxcomposite-dev
     # (libpulse-dev: Wine plays through PipeWire or PulseAudio and sets the system volume, Wine 0223)
     libfreetype-dev libfontconfig-dev libgnutls28-dev libgl-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev libcups2-dev
     # (GStreamer: winegstreamer, where Wine's DirectShow has its WAVE, AVI and MPEG
