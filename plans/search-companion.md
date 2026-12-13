@@ -1,10 +1,9 @@
 # XP's Search Companion with Rover
 
-Status (2026-12-13): **tasks 1–7 done**; on the EeePC since 2026-12-13 (repo e52e215, Wine 0245, extras 63). **Waiting for
-the user's D2 decision** (see "Task 7 results"): ship it as it is, without the character by default, or the older pane. The
-numbers: Search opens as fast as any folder window (2.4–3.0 s to Rover), but idle Rover costs about a fifth of one CPU. A
-search through "Local Hard Drives" also walks all of Z: (`/`) and lists files twice. D1 (answered): patch Wine until Rover
-works.
+Status (2026-12-13): **finished**; on the EeePC since 2026-12-13 (repo e52e215, Wine 0245, extras 63). D2 answered by
+the user (2026-12-13): **A, keep Rover on**, as XP's default. Open, not started: why idle Rover costs a fifth of one CPU
+(likely Wine's, see "Task 7 results"), and "Local Hard Drives" without Z:. Each would be a plan of its own if the user wants
+it.
 
 Start » Search (and F3, and the toolbar's Search button) shows XP's **older search pane** ("Search for Files and Folders",
 "Containing text", "Search Options >>": the Windows 2000 look), not XP's **Search Companion** with Rover the dog, its
@@ -85,7 +84,7 @@ Rover idle, shell RSS), writes the numbers here, and then asks the user to try S
 | 4 | Fixes the tasks 2–3 found (Wine patches, WM/proxy rules), each its own commit | done 2026-12-13: Wine 0245 (oleacc) | bench |
 | 5 | Into setup: `w4w extract` groups `search` and `agent`, `w4w extras` installs and registers them, `Version` raised | open | bench |
 | 6 | Showcase: bench pictures, `docs/showcase.md` section | done 2026-12-13 | bench |
-| 7 | EeePC (ask the user first): `setup.sh`, open time, CPU with Rover idle, shell RSS; EeePC pictures replace the bench ones | done 2026-12-13, D2 open | EeePC |
+| 7 | EeePC (ask the user first): `setup.sh`, open time, CPU with Rover idle, shell RSS; EeePC pictures replace the bench ones | done 2026-12-13 (EeePC); D2: A, keep Rover on | EeePC |
 
 ### Task 1: the files from the CD
 
@@ -347,6 +346,12 @@ So the Search Companion opens no slower than a folder window: the time is the sh
 - **B: ship without the character by default.** The same Search Companion (balloon pane), no cost at idle; Rover can be
   turned on in Change preferences. A per-user value, set by extras.
 - **C: the older pane.** Leave out the Search Companion (only file search, task 5a, stays).
+
+**D2 answered** (2026-12-13): **A**, keep it as it is, since Rover is XP's default. The user asked whether XP had the same
+cost. Not measured on XP; Microsoft Agent 2.0 was made for 1990s PCs (Pentium class), so a fifth of an Atom N550 is far more
+than it was built to need. The ~1000 wakeups/s (about 590 in the shell and 550 in wineserver) point to a timer or message loop
+that costs a server call every 1–2 ms under Wine. A follow-up could trace it on the bench (`+timer`, `+message`, or a perf
+profile on the EeePC) and fix it in Wine.
 
 Either way, a follow-up could be "Local Hard Drives" without Z: (a new task, if wanted).
 
