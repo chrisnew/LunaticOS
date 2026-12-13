@@ -149,7 +149,8 @@ Wine changes are compiled per module when ported (`patch-edit.py make`) and trie
 | `d5731a1` Wine 0043 input languages | `d59f1df` | XP only; our 0043 verdict no (opt-in); bench check in task 4: Text Services and Input Languages, change the default and remove a layout, no error box |
 | `0b09111` patch-state and binary patches | `8a22a8c` | |
 | `3daad7f` WM full screen on its own monitor | `8f42dd5` | Windows 7's Start-button overlays not taken; libxcb-randr0-dev in setup.sh, Dockerfile, debian.sh; wm_steps passes; a two-monitor check needs the EeePC with an external monitor or a real session (Xvfb's setmonitor did not take) |
-| `9d484a7` sounds (XP part) | (this commit) | session: startup sound at the first logon after boot, logon sound later, SystemExit at shut down; their Wine 0320 → our **0230** (maybe); Windows 7's scheme and startup sound not taken; bench: boot-id stamp written; MessageBeep tried in task 4 |
+| `9d484a7` sounds (XP part) | `e91cbdb` | session: startup sound at the first logon after boot, logon sound later, SystemExit at shut down; their Wine 0320 → our **0230** (maybe); Windows 7's scheme and startup sound not taken; bench: boot-id stamp written; MessageBeep tried in task 4 |
+| `e1e9e51` Task Manager keys, keyboard after a minimize, zone kept | (this commit) | their import of our 12ced12, 864b829, 648cc7e, eb8ee90, 9c91ef7 (all in master); only the labwc keybinds are new, with our word `ctrl-alt-del` |
 
 Patches a port touches get the `Upstream:` header line from their row if they lack it (197 lacked one on
 2026-12-13; the hook refuses otherwise): 0162 (good), 0189 (no) so far.
