@@ -1,9 +1,9 @@
 # XP's Search Companion with Rover
 
 Status (2026-12-13): **finished**; on the EeePC since 2026-12-13 (repo e52e215, Wine 0245, extras 63). D2 answered by
-the user (2026-12-13): **A, keep Rover on**, as XP's default. Open, not started: why idle Rover costs a fifth of one CPU
-(likely Wine's, see "Task 7 results"), and "Local Hard Drives" without Z:. Each would be a plan of its own if the user wants
-it.
+the user (2026-12-13): **A, keep Rover on**, as XP's default. Follow-ups, not started: why idle Rover costs a fifth of one
+CPU (likely Wine's, see "Task 7 results"; the user wants it looked at in a fresh session, as `plans/rover-idle-cpu.md`),
+and "Local Hard Drives" without Z: (only if the user asks).
 
 Start » Search (and F3, and the toolbar's Search button) shows XP's **older search pane** ("Search for Files and Folders",
 "Containing text", "Search Options >>": the Windows 2000 look), not XP's **Search Companion** with Rover the dog, its
@@ -82,8 +82,8 @@ Rover idle, shell RSS), writes the numbers here, and then asks the user to try S
 | 2 | Bench by hand: Search Companion files and `srchui` `DllInstall` in a bench prefix; does the pane show? Find out what shell32 asks for | done 2026-12-13 | bench |
 | 3 | Bench by hand: Microsoft Agent; does Rover show, framed or not, on the taskbar or not? | done 2026-12-13 | bench |
 | 4 | Fixes the tasks 2–3 found (Wine patches, WM/proxy rules), each its own commit | done 2026-12-13: Wine 0245 (oleacc) | bench |
-| 5 | Into setup: `w4w extract` groups `search` and `agent`, `w4w extras` installs and registers them, `Version` raised | open | bench |
-| 6 | Showcase: bench pictures, `docs/showcase.md` section | done 2026-12-13 | bench |
+| 5 | Into setup: `w4w extract` groups `search` and `agent`, `w4w extras` installs and registers them, `Version` raised | done 2026-12-13: extras 62 (file search) and 63 | bench |
+| 6 | Showcase: bench pictures, `docs/showcase.md` section | done 2026-12-13; EeePC pictures since task 7 | bench, EeePC |
 | 7 | EeePC (ask the user first): `setup.sh`, open time, CPU with Rover idle, shell RSS; EeePC pictures replace the bench ones | done 2026-12-13 (EeePC); D2: A, keep Rover on | EeePC |
 
 ### Task 1: the files from the CD
@@ -284,10 +284,10 @@ pane, "notepad", Search Now lists eight files (before: nothing happened).
 Skill `screenshots`: a picture of Search with Rover (and one of a search's results with Rover's balloon), a section in
 `docs/showcase.md`, linked from this plan. Commit with task 5 or right after it.
 
-**As built** (2026-12-13, bench): [Search Companion with Rover](../docs/showcase.md#search-companion-with-rover):
+**As built** (2026-12-13; bench pictures, replaced by EeePC ones in task 7): [Search Companion with Rover](../docs/showcase.md#search-companion-with-rover):
 
 <img src="../docs/images/showcase/search-companion-rover.png" alt="The Search Companion with Rover" width="400" />
-<img src="../docs/images/showcase/search-companion-searching.png" alt="Rover reading while a search runs" width="400" />
+<img src="../docs/images/showcase/search-companion-searching.png" alt="Rover sniffing while a search runs" width="400" />
 
 ### Task 7: the EeePC
 
