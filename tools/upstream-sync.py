@@ -8,6 +8,15 @@ skill upstream-sync (.claude/skills/upstream-sync/SKILL.md).
                                          imported are left out
   tools/upstream-sync.py numbers [REF]   their Wine patch numbers and ours, matched by
                                          the patch's name; "-" where one side lacks it
+  tools/upstream-sync.py delta COMMIT NAME
+                                         what upstream's COMMIT changed in their patch
+                                         NAME (its name without the number), as a diff
+                                         of Wine's source: their series before COMMIT is
+                                         applied up to that patch on a clean Wine tree
+                                         (.local/wine-upstream's HEAD), then the patch is
+                                         swapped for its new version. Apply the diff in
+                                         .local/wine-upstream after `wine/patch-edit.py
+                                         mark` and fold it into our patch of that name
   tools/upstream-sync.py verdict PATCH 'good|maybe|no: why'
                                          put the Upstream: line into a patch's header
                                          (the pre-commit hook wants one in every patch
@@ -20,6 +29,7 @@ records each one); `list` shows what came after it.
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -70,6 +80,43 @@ def numbers(ref):
             print(f'theirs {a}  ours {b}  {name}')
 
 
+def their_patch(ref, name):
+    """The file name of their patch NAME (without its number) at REF, or None."""
+    series = git('show', f'{ref}:wine/patches/series').split()
+    found = [p for p in series if p[5:] == name or p[5:] == name + '.patch']
+    return found[0] if found else None
+
+
+def delta(commit, name):
+    wine = ROOT / '.local/wine-upstream'
+    old, new = their_patch(f'{commit}^', name), their_patch(commit, name)
+    if not old or not new:
+        sys.exit(f'{name}: not in their series before and after {commit}')
+    series = git('show', f'{commit}^:wine/patches/series').split()
+    with tempfile.TemporaryDirectory(prefix='upstream-delta-') as temp:
+        tree = Path(temp) / 'wine'
+        subprocess.run(['git', '-C', str(wine), 'worktree', 'add', '--detach', str(tree), 'HEAD'],
+                       check=True, capture_output=True)
+        try:
+            def apply(ref, patch, *options):
+                data = subprocess.check_output(['git', '-C', str(ROOT), 'show', f'{ref}:wine/patches/{patch}'])
+                done = subprocess.run(['git', '-C', str(tree), 'apply', *options, '-'], input=data, capture_output=True)
+                if done.returncode:
+                    sys.exit(f'{patch} ({ref}): {done.stderr.decode().strip()}')
+            def tree_id():
+                subprocess.run(['git', '-C', str(tree), 'add', '-A'], check=True)
+                return subprocess.check_output(['git', '-C', str(tree), 'write-tree'], text=True).strip()
+            for patch in series[:series.index(old) + 1]:
+                apply(f'{commit}^', patch)
+            before = tree_id()
+            apply(f'{commit}^', old, '-R')
+            apply(commit, new)
+            sys.stdout.write(subprocess.check_output(['git', '-C', str(tree), 'diff', '--binary', before, tree_id()],
+                                                     text=True))
+        finally:
+            subprocess.run(['git', '-C', str(wine), 'worktree', 'remove', '--force', str(tree)], capture_output=True)
+
+
 def verdict(path, line):
     if not re.match(r'(good|maybe|no): ', line):
         sys.exit("The verdict is 'good: why', 'maybe: why' or 'no: why'")
@@ -91,6 +138,8 @@ if __name__ == '__main__':
         list_commits(args[1] if len(args) == 2 else 'upstream/master')
     elif args[:1] == ['numbers'] and len(args) <= 2:
         numbers(args[1] if len(args) == 2 else 'upstream/master')
+    elif args[:1] == ['delta'] and len(args) == 3:
+        delta(args[1], args[2])
     elif args[:1] == ['verdict'] and len(args) == 3:
         verdict(args[1], args[2])
     else:

@@ -34,7 +34,10 @@ One commit of ours per commit of theirs (or per fix, when they made one fix in s
 - **Their docs are Japanese, ours English.** Keep our files (`git checkout --ours`) and write their change into ours by hand.
   The same for INSTALL.md, README.md and docs/patches.md. Drop `.github/readme/` and `docs/history/` changes.
 - **Wine patches:**
-  - A change to a patch we share: apply the patch file's diff under our file name (`numbers`). A patch that is a diff of
+  - A change to a patch we share: apply the patch file's diff under our file name (`numbers`). When the patch file's diff does not
+    apply (our patch differs, or theirs builds on patches we skipped), take the source-level change instead:
+    `python3 tools/upstream-sync.py delta COMMIT NAME > d.diff` (NAME without the number), then `wine/patch-edit.py mark`, apply
+    `d.diff` in `.local/wine-upstream` (`git apply --recount`, adapted to XP), `patch-edit.py make`, `fold NNNN` and `sync`. A patch that is a diff of
     another patch's context (e.g. their 0094 refreshed for 0049) may need only the one file's section spliced in.
   - A new patch: copy it under the next free number, add it to `wine/patches/series`, rewrite the numbers it cites to ours.
   - Every patch the commit changes needs an `Upstream: good|maybe|no: why` line in its header (theirs have none):
