@@ -1,6 +1,6 @@
 # Taking upstream win4wine's work of 2026-12-08 to 12-13 into LunaticOS
 
-Status (2026-12-13): **decisions D1–D3 answered** (D1 take the C session, D2 take w4w, D3 no Windows 2000). D4 answered (b). Task 2 (group A) in work, in upstream's order.
+Status (2026-12-13): **decisions D1–D3 answered** (D1 take the C session, D2 take w4w, D3 no Windows 2000). D4 answered (b). Task 2 (group A) done on the bench; task 1 (groups D and E) in work, in upstream's order; then task 3 (w4w).
 
 ## Why
 
@@ -136,7 +136,17 @@ plans/p2-bugs.md task 3; costs packages and size), `6ffa1ae` XComposite.
 | `0dc2cf2` cursor themes in C | `da0a777` | the theme is byte for byte our cursors.py's (77 files); other shells' branches unused (D4) |
 | `902a3ee` greeter without Python | `e5c5ad3` | welcome.py, xpres.py and their comparison tests removed; greeter_layout.py gives the Python version's 48 results exactly (37 of them differ from XP's measured boxes, as before) |
 | `9b9efec` setup moves old installs off Python | `e824089` | `greeter/install.sh --update` for XP's greeter only, run by every setup; session/install.sh already rewrote xp-shell-session each run (ours kept); INSTALL.md says to rerun setup after a pull |
-| `e2e4e14` setup drops Python drawing packages | (this commit) | our list trimmed the same way; greeter/xdraw.py (no users) removed; tools/eeepc/README.md: the X tools need python3-xlib (the EeePC has it); simulated install on Debian 13 resolves |
+| `e2e4e14` setup drops Python drawing packages | `b7726c4` | our list trimmed the same way; greeter/xdraw.py (no users) removed; tools/eeepc/README.md: the X tools need python3-xlib (the EeePC has it); simulated install on Debian 13 resolves |
+
+## Progress of task 1 (groups D and E), in upstream's order
+
+Wine changes are compiled per module when ported (`patch-edit.py make`) and tried on the bench after the Wine build of task 4.
+`tools/upstream-sync.py delta` (`c1936d1`) turns their change of a patch into a source diff for ours.
+
+| Theirs | Ours | Notes |
+|---|---|---|
+| `2f4a6a8` Hardware tabs | — | task 1b (needs parts of their 0211/0274) |
+| `d5731a1` Wine 0043 input languages | (this commit) | XP only; our 0043 verdict no (opt-in); bench check in task 4: Text Services and Input Languages, change the default and remove a layout, no error box |
 
 Patches a port touches get the `Upstream:` header line from their row if they lack it (197 lacked one on
 2026-12-13; the hook refuses otherwise): 0162 (good), 0189 (no) so far.
@@ -150,8 +160,9 @@ way (status.json and log times) before the EeePC measurement in task 5.
 
 | # | Task | Status |
 |---|---|---|
-| 1 | Groups D and E: XP Wine fixes and small fixes, one commit each, bench | after task 2 (their order) |
-| 2 | Group A: session in C, our session lines carried over, bench, tests | in work |
+| 1 | Groups D and E: XP Wine fixes and small fixes, one commit each, bench | in work (their order) |
+| 2 | Group A: session in C, our session lines carried over, bench, tests | **done** 2026-12-13 on the bench (`4d42a54` … `b7726c4`, table above) |
+| 1b | `2f4a6a8` Hardware tabs list Linux mice and keyboards (their Wine 0296): its own port | waiting: their 0296 builds on their 0211 and 0274 (Windows 7 devices, class image lists in setupapi/stubs.c) and 0221/0265, which we never took; 5 hunks fail and stubs.c needs their class-image-list code. Port it after task 1 as a new patch (0230 or later) with those parts, then check XP's Mouse and Keyboard Hardware tabs on the bench |
 | 3 | Group B: w4w, our setup-tool lines carried over, setup.sh, docs, skills | waiting |
 | 4 | Wine build, bench check of new patches | — |
 | 5 | EeePC deploy (ask first), memory/start time measured against before | — |

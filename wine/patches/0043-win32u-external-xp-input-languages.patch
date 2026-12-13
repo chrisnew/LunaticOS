@@ -12,26 +12,86 @@ Wine before: GetKeyboardLayoutList returned the user locale's layout and
 every key of HKLM's Keyboard Layouts with the locale's language (input.dll
 showed all of them as installed); every process start wrote the locale's
 layout over Preload's first value; ActivateKeyboardLayout refused another
-language than the locale's.
+language than the locale's. LoadKeyboardLayout returned the locale's
+layout instead of the named one unless it activated it, and
+SPI_SETDEFAULTINPUTLANG and UnloadKeyboardLayout always failed: input.dll
+said "the default input language was not changed" after every change, and
+"not removed, being in use" for a removed layout, which it then dropped at
+the next logon with the rest of Preload.
 Change: in the XP shell's session, the layout list and the default
 layout come from Preload (a variant's HKL from its Layout Id), and other
-languages can be activated. Preload's first value is written only when it
-is missing (for every Wine application). The keys still follow the
-session's XKB layout, which the session sets from the same values
-(session/keyboard.py).
+languages can be activated; LoadKeyboardLayout returns the named layout
+(the HKL that the layout list has), SPI_SETDEFAULTINPUTLANG activates one
+of the user's layouts, and UnloadKeyboardLayout succeeds (Wine keeps no
+loaded layouts; the caller's thread leaves the layout). A 32-bit caller's
+HKL for SPI_SETDEFAULTINPUTLANG is widened in wow64win. Preload's first
+value is written only when it is missing (for every Wine application).
+The keys still follow the session's XKB layout, which the session sets
+from the same values (session/keyboard.c).
 Scope: the XP shell's session (WIN4WINE_EXTERNAL_SHELL without WIN4WINE_SHELL;
 the Windows 7 and ReactOS sessions keep the locale's layout and their Japanese
 input as before); the Preload write for every Wine application.
+Upstream: no: behind the opt-in, for the XP shell's input languages from Preload, which Wine does not keep per user
 ---
- dlls/win32u/input.c     | 68 ++++++++++++++++++++++++++++++++++++++++++++++++-
- dlls/win32u/sysparams.c |  7 ++++-
- 2 files changed, 73 insertions(+), 2 deletions(-)
+ dlls/user32/input.c          | 22 +++++++++++
+ dlls/win32u/input.c          | 88 +++++++++++++++++++++++++++++++++++++++++++-
+ dlls/win32u/sysparams.c      | 12 +++++-
+ dlls/win32u/win32u_private.h |  1 +
+ dlls/wow64win/user.c         |  8 ++++
+ 5 files changed, 128 insertions(+), 3 deletions(-)
 
+diff --git a/dlls/user32/input.c b/dlls/user32/input.c
+index 6d26e4f..ea1b7e1 100644
+--- a/dlls/user32/input.c
++++ b/dlls/user32/input.c
+@@ -28,6 +28,7 @@
+ #include "dbt.h"
+ #include "wine/debug.h"
+ #include "wine/plugplay.h"
++#include "wine/win4wine.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(win);
+ WINE_DECLARE_DEBUG_CHANNEL(keyboard);
+@@ -405,6 +406,17 @@ HKL WINAPI LoadKeyboardLayoutW( const WCHAR *name, UINT flags )
+         RegCloseKey( hkey );
+     }
+ 
++    /* In the XP shell the user's input languages are Preload's layouts
++     * (win32u): the layout is the name's, which Text Services and Input
++     * Languages then passes to SPI_SETDEFAULTINPUTLANG, as those of
++     * GetKeyboardLayoutList are. */
++    if (win4wine_shell() == WIN4WINE_SHELL_XP)
++    {
++        layout = UlongToHandle( MAKELONG( LOWORD( tmp ), id ) );
++        if (flags & KLF_ACTIVATE) NtUserActivateKeyboardLayout( layout, 0 );
++        return layout;
++    }
++
+     layout = UlongToHandle( MAKELONG( locale, id ) );
+     if ((flags & KLF_ACTIVATE) && NtUserActivateKeyboardLayout( layout, 0 )) return layout;
+ 
+@@ -445,6 +457,16 @@ HKL WINAPI LoadKeyboardLayoutEx( HKL layout, const WCHAR *name, UINT flags )
+  */
+ BOOL WINAPI UnloadKeyboardLayout( HKL layout )
+ {
++    /* In the XP shell the input languages are Preload's (win32u), which Text
++     * Services and Input Languages rewrites after it has unloaded the ones it
++     * removes; it reports an error when that fails. Wine keeps no loaded
++     * layouts: the caller's thread leaves the layout. */
++    if (win4wine_shell() == WIN4WINE_SHELL_XP)
++    {
++        TRACE_(keyboard)( "layout %p\n", layout );
++        if (layout == NtUserGetKeyboardLayout( 0 )) NtUserActivateKeyboardLayout( (HKL)HKL_NEXT, 0 );
++        return TRUE;
++    }
+     FIXME_(keyboard)( "layout %p, stub!\n", layout );
+     SetLastError( ERROR_CALL_NOT_IMPLEMENTED );
+     return FALSE;
 diff --git a/dlls/win32u/input.c b/dlls/win32u/input.c
-index d14baa9..66c010c 100644
+index d14baa9..62f0b81 100644
 --- a/dlls/win32u/input.c
 +++ b/dlls/win32u/input.c
-@@ -952,12 +952,66 @@ DWORD get_last_input_time(void)
+@@ -952,12 +952,86 @@ DWORD get_last_input_time(void)
      return ret;
  }
  
@@ -85,6 +145,26 @@ index d14baa9..66c010c 100644
 +    return count;
 +}
 +
++/***********************************************************************
++ *           set_default_input_lang
++ *
++ * SystemParametersInfo's SPI_SETDEFAULTINPUTLANG in the XP shell: Text
++ * Services and Input Languages sets the default input language (one of the
++ * user's, which it has written first in Preload) after OK and reports an
++ * error when it fails. The caller's thread takes it. Preload's layouts are
++ * the XP shell's only (get_preload_layouts).
++ */
++BOOL set_default_input_lang( HKL layout )
++{
++    HKL preload[64];
++    UINT i, count;
++
++    count = get_preload_layouts( preload, ARRAY_SIZE(preload) );
++    for (i = 0; i < count; i++)
++        if (preload[i] == layout) return NtUserActivateKeyboardLayout( layout, 0 ) != 0;
++    return FALSE;
++}
++
  /***********************************************************************
   *           get_locale_kbd_layout
   */
@@ -98,7 +178,7 @@ index d14baa9..66c010c 100644
  
      /* FIXME:
       *
-@@ -1325,7 +1379,8 @@ HKL WINAPI NtUserActivateKeyboardLayout( HKL layout, UINT flags )
+@@ -1325,7 +1399,8 @@ HKL WINAPI NtUserActivateKeyboardLayout( HKL layout, UINT flags )
          return 0;
      }
  
@@ -108,7 +188,7 @@ index d14baa9..66c010c 100644
          (NtQueryDefaultLocale( TRUE, &locale ) || LOWORD(layout) != locale))
      {
          RtlSetLastWin32Error( ERROR_CALL_NOT_IMPLEMENTED );
-@@ -1386,6 +1441,17 @@ UINT WINAPI NtUserGetKeyboardLayoutList( INT size, HKL *layouts )
+@@ -1386,6 +1461,17 @@ UINT WINAPI NtUserGetKeyboardLayoutList( INT size, HKL *layouts )
  
      if ((count = user_driver->pGetKeyboardLayoutList( size, layouts )) != ~0) return count;
  
@@ -127,7 +207,7 @@ index d14baa9..66c010c 100644
      count = 0;
  
 diff --git a/dlls/win32u/sysparams.c b/dlls/win32u/sysparams.c
-index 3d85f0f..a31998e 100644
+index 3d85f0f..0534cf5 100644
 --- a/dlls/win32u/sysparams.c
 +++ b/dlls/win32u/sysparams.c
 @@ -5857,7 +5857,12 @@ void sysparams_init(void)
@@ -144,3 +224,46 @@ index 3d85f0f..a31998e 100644
              set_reg_value( hkey, oneW, REG_SZ, (const BYTE *)layout,
                             (lstrlenW(layout) + 1) * sizeof(WCHAR) );
          NtClose( hkey );
+@@ -6563,7 +6568,10 @@ BOOL WINAPI NtUserSystemParametersInfo( UINT action, UINT val, void *ptr, UINT w
+         ret = NtUserGetKeyboardLayout(0) != 0;
+         break;
+ 
+-    WINE_SPI_FIXME(SPI_SETDEFAULTINPUTLANG);
++    case SPI_SETDEFAULTINPUTLANG:
++        if (!ptr || !(ret = set_default_input_lang( *(HKL *)ptr )))
++            FIXME( "Unimplemented action: %u (SPI_SETDEFAULTINPUTLANG)\n", action );
++        break;
+     WINE_SPI_FIXME(SPI_SETLANGTOGGLE);
+ 
+     case SPI_GETWINDOWSEXTENSION:
+diff --git a/dlls/win32u/win32u_private.h b/dlls/win32u/win32u_private.h
+index 39d9c00..9c2b2b4 100644
+--- a/dlls/win32u/win32u_private.h
++++ b/dlls/win32u/win32u_private.h
+@@ -93,6 +93,7 @@ extern HWND get_capture(void);
+ extern HWND get_focus(void);
+ extern DWORD get_input_state(void);
+ extern DWORD get_last_input_time(void);
++extern BOOL set_default_input_lang( HKL layout );
+ extern BOOL get_async_keyboard_state( BYTE state[256] );
+ extern BOOL set_capture_window( HWND hwnd, UINT gui_flags, HWND *prev_ret );
+ extern BOOL set_foreground_window( HWND hwnd, BOOL mouse, BOOL force );
+diff --git a/dlls/wow64win/user.c b/dlls/wow64win/user.c
+index 8304517..e7ee9f4 100644
+--- a/dlls/wow64win/user.c
++++ b/dlls/wow64win/user.c
+@@ -4768,6 +4768,14 @@ NTSTATUS WINAPI wow64_NtUserSystemParametersInfo( UINT *args )
+ 
+     switch (action)
+     {
++    case SPI_SETDEFAULTINPUTLANG:
++        if (ptr)
++        {
++            HKL layout = UlongToHandle( *(ULONG *)ptr );
++            return NtUserSystemParametersInfo( action, val, &layout, winini );
++        }
++        break;
++
+     case SPI_GETSERIALKEYS:
+         if (ptr)
+         {
