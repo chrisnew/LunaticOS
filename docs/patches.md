@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 232 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 233 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -386,6 +386,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | 0230 | win32u, user32: MessageBeep plays the sound scheme's event of its type (Default Beep, Critical Stop, Question, Exclamation, Asterisk) through a user32 callback (`NtUserSoundEvent`, with its WoW64 thunk) and winmm's `PlaySoundW`, instead of the X bell, while beeps are on; a message box plays its icon's sound when shown. The bell rings only when the callback fails. From upstream win4wine's 0320 | yes (XP session) | maybe |
 | 0231 | comctl32: a list view keeps the item positions it gets (`LVM_SETITEMPOSITION`) before its first paint: it lays the items out then, as the first paint would, instead of arranging every item over them at the paint. Measured on Windows with `tests/listview-positions.c`, which fails without it. From upstream win4wine's 0201 | no | good |
 | 0232 | user32: `LoadImage` with `LR_LOADTRANSPARENT` takes a run-length encoded bitmap's first pixel from its first run (or absolute run), not from the run's length byte, so the right palette entry becomes the window colour. Found with Windows 2000's System Properties, whose computer picture stood on a magenta square. From upstream win4wine's 0366 | no | good |
+| 0233 | urlmon: the standard security zones' names and descriptions (zones 0 to 4) come from the registry, where `prefix/extras.py` writes those of XP's own urlmon.dll (its REGINST, in the media's language), as on Windows; before, Internet Options and the folder windows' status bar showed Wine's translations. From upstream win4wine's 0368 | yes (XP session) | no |
 
 ## Order
 

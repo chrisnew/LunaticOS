@@ -230,3 +230,4 @@
 0230-user32-message-beep-sound-scheme.patch
 0231-comctl32-listview-early-positions.patch
 0232-user32-loadtransparent-rle.patch
+0233-urlmon-shell-zone-names.patch
