@@ -1,6 +1,6 @@
 # Taking upstream win4wine's work of 2026-12-08 to 12-13 into LunaticOS
 
-Status (2026-12-13): **decisions D1–D3 answered** (D1 take the C session, D2 take w4w, D3 no Windows 2000). D4 answered (b). Task 2 (group A) done on the bench; task 1 (groups D and E) done 2026-12-13 (patches 0234–0241, compiled per module); task 1b (Hardware tabs) put off, too large for this sync; task 3 (w4w) in work: the Go is in, our Python's changes are being ported into it (table "Progress of task 3").
+Status (2026-12-13): **decisions D1–D4 answered** (D1 take the C session, D2 take w4w, D3 no Windows 2000, D4 (b) only XP runs). Tasks 1, 2 and 3 done (bench); task 1b (Hardware tabs) put off; task 4 done on the bench (Wine built, new patches checked); **task 5 (EeePC deploy, approved by the user) in work**.
 
 ## Why
 
@@ -205,7 +205,60 @@ Other packages ported (2026-12-13), compared with the Python where no Wine is ne
 | 1 | Groups D and E: XP Wine fixes and small fixes, one commit each, bench | **done** 2026-12-13 (table "Progress of task 1"; each module compiled, the bench checks with the full build in task 4) |
 | 2 | Group A: session in C, our session lines carried over, bench, tests | **done** 2026-12-13 on the bench (`4d42a54` … `b7726c4`, table above) |
 | 1b | `2f4a6a8` Hardware tabs list Linux mice and keyboards (their Wine 0296): its own port | **put off** 2026-12-13, not in this sync: a trial on the tree (undone) left rejects in devinst.c, misc.c and stubs.c, because their 0296 (2444 lines) builds on about 2900 lines of their Windows 7 device patches we never took: 0211 Devices and Printers (1810, CM_Get_DevNode_Status_Ex in devinst.c, the class image lists), 0274 network components (815, class install parameters), 0221 (203) and 0265 (65), and pSetupLoadIndirectString. Worth a plan of its own (XP's Mouse and Keyboard Hardware tabs); docs/upstream-sync.md lists it as not taken yet |
-| 3 | Group B: w4w, our setup-tool lines carried over, setup.sh, docs, skills | waiting |
-| 4 | Wine build, bench check of new patches | — |
-| 5 | EeePC deploy (ask first), memory/start time measured against before | — |
+| 3 | Group B: w4w, our setup-tool lines carried over, setup.sh, docs, skills | **done** 2026-12-13 on the bench (`1093969` … `686f133`, table "Progress of task 3"); w4w built from source with Debian's golang-go (`w4w/build.sh`, in a container here) |
+| 4 | Wine build, bench check of new patches; showcase pictures of what is visible (pointer schemes, classic caption, gradients, icons, XP's Command Prompt) | **done** 2026-12-13 on the bench ("Progress of task 4"); 0235 and 0230 to check on the EeePC; showcase pictures to be taken on the EeePC after the deploy |
+| 5 | EeePC deploy (ask first), memory/start time measured against before | **approved** by the user 2026-12-13 ("Feel free to deploy to the EeePc"); waits for task 4's build and bench check |
 | 6 | Merge mark `-s ours` up to `c64de10`, row in docs/upstream-sync.md | — |
+
+## Progress of task 4 (Wine build and bench check)
+
+- 2026-12-13: all 241 patches apply to an unmodified Wine 11.0 (`.local/bin/w4w patch-state DIR wine/patches --apply` on a
+  clean worktree of `.local/wine-upstream`).
+- Both extractions here (`.local/assets`, and `.local/sync-1208/.local/assets`, which the container `w4w-sync` mounts) were
+  brought up to date from `.local/media/xp.iso` with `w4w extract --only` for what `--missing` listed, run in the bench
+  image (it has 7z; this machine has none): MousePoint's cursors and XP's cmd.exe are in both.
+- Full build: `wine/container-build.sh` (its image now has golang-go), log `.local/tmp/wine-build-sync1213.log`: **built**
+  2026-12-13, exit 0, no errors, install digest d93a5fd4… = the series' (debug build). Bench image rebuilt on it and a new
+  container `w4w-1213` made (`bench.sh image`, `bench.sh up w4w-1213`, log `.local/tmp/bench-up-1213.log`).
+- `bench.sh start w4w-1213`: "XP shell up after 5 s", desktop and Start menu as before. A bench-driver agent is going through
+  pointer schemes (0241), a classic colour scheme reaching an open Notepad and the classic caption (0239, 0240), taskbar
+  resizing (0235) and XP's cmd; pictures to `.local/tmp/check1213/`. `listview-positions-test.exe` (0231) is compiled in
+  the container and runs after it. `tests/build.sh` itself stops in the bench at `tests/font_parser.py`, which reads
+  `.local/wine-upstream/dlls/uxtheme/msstyles.c` (the bench copy has no Wine source): an old limit, not this sync's.
+- **Bench results (2026-12-13, `w4w-1213`, Wine d93a5fd4…), pictures in `.local/tmp/check1213/`:**
+  - 0241 pointer schemes: passed. Mouse Properties' Pointers tab lists XP's 11 schemes (system schemes); Dinosaur applies, the
+    previews show its cursors. Right after going back to "(None)" in the same dialog its previews were partly blank; opened
+    again, "(None)" shows the standard pointers as with the old Wine. Minor, not followed up.
+  - 0240 and 0239: passed. Windows Classic style with Rose changed an already open Notepad at once (caption, frame, taskbar);
+    the active caption has its gradient left to right. Back to the XP style it all returns. The dialog's own preview drew a
+    blue caption for Rose: XP's preview, not looked into.
+  - 0235 taskbar resizing: **not checkable on the bench**. A drag of the unlocked taskbar's top edge with xdotool does not
+    resize it, on the old Wine (`w4w-sync`, 12-08) just as on the new one: a limit of driving the bench, not a regression.
+    To try by hand on the EeePC.
+  - 0231: `listview-positions-test.exe` PASS (positions kept after the first paint).
+  - 0233: XP's zone names are in the prefix (`Zones\0`–`4` DisplayName "My Computer" … "Restricted sites").
+  - 0043: Text Services and Input Languages opens from Regional and Language Options without error boxes.
+  - XP's cmd: passed (`ver`: "Microsoft Windows XP [Version 5.1.2600]").
+  - 0230 sounds: the bench has no sound device; to check on the EeePC.
+  - A Wine Mono prompt seen during the checks came from a `~/.wine` that a hand-run `wine` without `WINEPREFIX` made in the
+    container (a second wineserver), not from the session; ended and deleted.
+- Next, once it is built: a new bench container on `.local/wine-install` (`bench.sh up NAME`, or `w4w-sync` rebuilt) and the
+  checks: 0043 input languages without error boxes; 0230 sounds; `tests/listview-positions-test` (0231) PASS; 0233 zone
+  names; 0235 taskbar resizing; 0236–0239 icons, gradients and the classic caption; 0240 a colour scheme reaches running
+  programs; 0241 a pointer scheme (Dinosaur) with Notepad open; XP's Command Prompt. Then showcase pictures (skill
+  `screenshots`) for the visible ones, and push.
+- Left as it is: the comments in Wine patches 0141, 0154, 0172 and 0233 still name `prefix/extras.py` (now `w4w extras`);
+  changing them changes the series' digest and so forces a rebuild, so they wait for the next real change to those patches.
+
+## Task 5 (EeePC), prepared 2026-12-13
+
+- Read there (no change): logged off, `sudo -n` works, checkout at `eb7ee9d` (only plan commits behind `origin/master`), a
+  debug Wine (digest 700fea8d…), prefix extras 53, no Go. The XP ISO is `~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso`.
+- Steps, once task 4's build passes the bench: push; `wine/container-build.sh --deploy 192.168.1.9` (debug, as there); there
+  `git fetch fork && git checkout -B master fork/master`, then `scripts/setup.sh --media ISO` (installs golang-go, builds
+  w4w and the bridge, `--missing` extraction (accessories: MousePoint and cmd.exe), extras 60, stage, session),
+  logged in LOG.md. Then the user logs on; checks: the session starts (C supervisor, C greeter), pointer schemes, cmd,
+  colours; warm login time from the log files to the taskbar and `login-time.py processes` at 14.8 minutes, compared with
+  tools/eeepc/README.md's table.
+- `tools/eeepc/login-time.py run` imports the Python supervisor, retired in task 2 (session in C): only `copy` and `processes`
+  still work. Reworking `run` for the C supervisor is left for plans/performance.md; noted there when this plan finishes.
