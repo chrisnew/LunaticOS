@@ -1,6 +1,6 @@
 # Taking upstream win4wine's work of 2026-12-08 to 12-13 into LunaticOS
 
-Status (2026-12-13): **decisions D1–D3 answered** (D1 take the C session, D2 take w4w, D3 no Windows 2000). D4 answered (b). Task 2 (group A) done on the bench; task 1 (groups D and E) in work, in upstream's order; then task 3 (w4w).
+Status (2026-12-13): **decisions D1–D3 answered** (D1 take the C session, D2 take w4w, D3 no Windows 2000). D4 answered (b). Task 2 (group A) done on the bench; task 1 (groups D and E) done 2026-12-13 (patches 0234–0241, compiled per module); next task 1b (Hardware tabs), then task 3 (w4w, with `61e0a69`).
 
 ## Why
 
@@ -164,7 +164,11 @@ Wine changes are compiled per module when ported (`patch-edit.py make`) and trie
 | `081aeec` their 0376 icon colour count, 0377 icon shrink by averaging | `88e6c93` | our **0237** (good) and **0238** (maybe), every program; user32 compiles; task 4: FreeCell's and Minesweeper's small icons in XP's Start menu and taskbar |
 | `88fe164` their 0378 classic caption's gradient edges | `16af418` | our **0239** (good, every program); win32u compiles; task 4: a window in XP's Windows Classic style |
 | `c70d15a` system colours set in one process reach the others on XP | `928a6f4` | their whole 0340 (a Windows 7 patch we never had; this commit widened it to every shell) → our **0240** (maybe), applied with fuzz, the enum entry moved before the driver range, comment about XP; win32u and user32 compile; task 4: change XP's colour scheme (Windows Classic style) and see the taskbar follow |
-| `b7bd464` pointer schemes on XP | (this commit) | ACCESSOR.INF's `MousePoint` in xp_components (11 schemes, 72 cursors; the values keep XP's quotes), `banana.ani` in extract's accessories check, extras VERSION 59; their whole 0333 and 0343 (Windows 7's, which we never had) → our **0241** (no), with fuzz, Windows 2000 dropped from the check; user32 and win32u compile. ReactOS part not taken. 0240's opt-in column corrected to yes. Task 4: `extract.py --missing` on the bench, then choose Dinosaur in the Mouse dialog with Notepad open |
+| `b7bd464` pointer schemes on XP | `6cbd3ba` | ACCESSOR.INF's `MousePoint` in xp_components (11 schemes, 72 cursors; the values keep XP's quotes), `banana.ani` in extract's accessories check, extras VERSION 59; their whole 0333 and 0343 (Windows 7's, which we never had) → our **0241** (no), with fuzz, Windows 2000 dropped from the check; user32 and win32u compile. ReactOS part not taken. 0240's opt-in column corrected to yes. Task 4: `extract.py --missing` on the bench, then choose Dinosaur in the Mouse dialog with Notepad open |
+| `e2e907b` EUDC: the Private Character Editor (their 0379–0381) | — | not taken: end-user-defined characters serve the Far East code pages; English XP's SYSSETUP.INF takes the editor out of the Start menu (CLAUDE.md: Japanese XP is low priority), and their 0380 conflicts with our font.c. Its tooltip fix (`inf.expand`) is not needed: English XP's tips are `@shell32.dll,-N` and already work |
+| `8e3275e` window snapping on by default in every shell | — | not taken: snapping is not XP's; docs/original-features.md keeps it off by default (`window_snap: true` turns it on) |
+| `166a6bb` their 0252's comment names their 0251 | — | nothing to do: our 0181 already names our 0179 |
+| `61e0a69` XP runs its own Command Prompt | — | moved to task 3: it changes only w4w's Go (`xpcomponents.go`, `extras.go`, `extract.go`) |
 
 Patches a port touches get the `Upstream:` header line from their row if they lack it (197 lacked one on
 2026-12-13; the hook refuses otherwise): 0162 (good), 0189 (no) so far.
@@ -178,7 +182,7 @@ way (status.json and log times) before the EeePC measurement in task 5.
 
 | # | Task | Status |
 |---|---|---|
-| 1 | Groups D and E: XP Wine fixes and small fixes, one commit each, bench | in work (their order) |
+| 1 | Groups D and E: XP Wine fixes and small fixes, one commit each, bench | **done** 2026-12-13 (table "Progress of task 1"; each module compiled, the bench checks with the full build in task 4) |
 | 2 | Group A: session in C, our session lines carried over, bench, tests | **done** 2026-12-13 on the bench (`4d42a54` … `b7726c4`, table above) |
 | 1b | `2f4a6a8` Hardware tabs list Linux mice and keyboards (their Wine 0296): its own port | waiting: their 0296 builds on their 0211 and 0274 (Windows 7 devices, class image lists in setupapi/stubs.c) and 0221/0265, which we never took; 5 hunks fail and stubs.c needs their class-image-list code. Port it after task 1 as a new patch (0230 or later) with those parts, then check XP's Mouse and Keyboard Hardware tabs on the bench |
 | 3 | Group B: w4w, our setup-tool lines carried over, setup.sh, docs, skills | waiting |
