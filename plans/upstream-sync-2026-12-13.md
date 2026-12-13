@@ -1,6 +1,6 @@
 # Taking upstream win4wine's work of 2026-12-08 to 12-13 into LunaticOS
 
-Status (2026-12-13): **decisions D1–D3 answered** (D1 take the C session, D2 take w4w, D3 no Windows 2000). D4 answered (b). Task 2 (group A) done on the bench; task 1 (groups D and E) done 2026-12-13 (patches 0234–0241, compiled per module); next task 1b (Hardware tabs), then task 3 (w4w, with `61e0a69`).
+Status (2026-12-13): **decisions D1–D3 answered** (D1 take the C session, D2 take w4w, D3 no Windows 2000). D4 answered (b). Task 2 (group A) done on the bench; task 1 (groups D and E) done 2026-12-13 (patches 0234–0241, compiled per module); task 1b (Hardware tabs) put off, too large for this sync; next task 3 (w4w, with `61e0a69`).
 
 ## Why
 
@@ -184,7 +184,7 @@ way (status.json and log times) before the EeePC measurement in task 5.
 |---|---|---|
 | 1 | Groups D and E: XP Wine fixes and small fixes, one commit each, bench | **done** 2026-12-13 (table "Progress of task 1"; each module compiled, the bench checks with the full build in task 4) |
 | 2 | Group A: session in C, our session lines carried over, bench, tests | **done** 2026-12-13 on the bench (`4d42a54` … `b7726c4`, table above) |
-| 1b | `2f4a6a8` Hardware tabs list Linux mice and keyboards (their Wine 0296): its own port | waiting: their 0296 builds on their 0211 and 0274 (Windows 7 devices, class image lists in setupapi/stubs.c) and 0221/0265, which we never took; 5 hunks fail and stubs.c needs their class-image-list code. Port it after task 1 as a new patch (0230 or later) with those parts, then check XP's Mouse and Keyboard Hardware tabs on the bench |
+| 1b | `2f4a6a8` Hardware tabs list Linux mice and keyboards (their Wine 0296): its own port | **put off** 2026-12-13, not in this sync: a trial on the tree (undone) left rejects in devinst.c, misc.c and stubs.c, because their 0296 (2444 lines) builds on about 2900 lines of their Windows 7 device patches we never took: 0211 Devices and Printers (1810, CM_Get_DevNode_Status_Ex in devinst.c, the class image lists), 0274 network components (815, class install parameters), 0221 (203) and 0265 (65), and pSetupLoadIndirectString. Worth a plan of its own (XP's Mouse and Keyboard Hardware tabs); docs/upstream-sync.md lists it as not taken yet |
 | 3 | Group B: w4w, our setup-tool lines carried over, setup.sh, docs, skills | waiting |
 | 4 | Wine build, bench check of new patches | — |
 | 5 | EeePC deploy (ask first), memory/start time measured against before | — |
