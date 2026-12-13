@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 246 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 247 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -400,6 +400,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | 0244 | winex11: OpenGL and Direct3D drawn into a child of another process's window, as XP's screen savers draw their preview into Display Properties (`/p HWND`), land on the child; the frame's offset came from data only the toplevel's process has, and the picture was drawn up and left by the frame's size (`tests/gl-child.c other`). Needs Wine built with XComposite. It belongs with 0001–0011 and has not been renumbered yet | no | good |
 | 0245 | oleacc: `CreateStdAccessibleProxyA` and `W` give the accessible object of the class named, for a superclassed control (as documented); they were stubs. XP's Search Companion calls it for each of its controls (`SA_Button`, a superclassed Button) inside their creation, where the stub's exception was swallowed and its expand buttons were missing (`tests/std-accessible-proxy.c`). It belongs with 0001–0011 and has not been renumbered yet | no | good |
 | 0246 | win32u: `ExtCreateRegion` copies a rectangle list that is already banded (sorted, as the wineserver's visible and window regions and `GetRegionData` give them) in one pass, merging touching bands with the same spans, instead of a union per rectangle, which was quadratic; the region is the same rectangle for rectangle (`tests/region-create.c`). Microsoft Agent's Rover animates through a window region of ~90 rectangles ten times a second, and each frame built about ten such regions: a frame of `tests/agent-frame.c` took 590 µs, now 365 µs, on the bench. It belongs with 0001–0011 and has not been renumbered yet | no | good |
+| 0247 | win32u: `HideCaret` and `ShowCaret` on a window that has not the caret fail with `ERROR_ACCESS_DENIED` from the shared input state (`input_shm_t`'s caret window) without a request, as the server would answer. `BeginPaint` and `EndPaint` call them for every window painted, and most have no caret: two round trips per paint (`tests/caret-owner.c`, the same answers before and after). It belongs with 0001–0011 and has not been renumbered yet | no | good |
 
 ## Order
 
@@ -482,7 +483,8 @@ The sorting so far:
     gradient edges, measured on XP and Windows 2000), 0243 (a filter graph runs past a source that turns to
     VFW_S_CANT_CUE while the renderer still pauses; needs a test), 0244 (OpenGL in a child of another process's window
     lands on the child; needs a test), 0245 (CreateStdAccessibleProxy, documented; its probe can become a test), 0246 (ExtCreateRegion of a banded list in
-    one pass, the same region as before; the probe's comparison can become a test).
+    one pass, the same region as before; the probe's comparison can become a test), 0247 (HideCaret/ShowCaret answered from
+    the shared input state, the same answers; the probe can become a test).
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086

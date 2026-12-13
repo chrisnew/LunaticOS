@@ -244,3 +244,4 @@
 0244-winex11-gl-child-of-other-process.patch
 0245-oleacc-std-accessible-proxy.patch
 0246-win32u-banded-region-copy.patch
+0247-win32u-caret-elsewhere-no-request.patch

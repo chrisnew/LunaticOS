@@ -1,0 +1,77 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] win32u: answer HideCaret and ShowCaret for a window without the caret locally
+
+Purpose: fewer wineserver round trips while painting (plans/rover-idle-cpu.md):
+each costs a wakeup of the thread and of the wineserver, which counts on the
+EeePC's Atom.
+Wine before: NtUserHideCaret and NtUserShowCaret made a set_caret_info request
+every time. BeginPaint and EndPaint call them for every window they paint, and
+most windows have no caret: the server then only compares the window with the
+input's caret window and answers STATUS_ACCESS_DENIED. Microsoft Agent's idle
+Rover paints two windows per frame, ten frames a second: four such requests.
+Change: when a window is given and the thread's shared input state
+(input_shm_t, as NtUserGetKeyState reads it) names another caret window, the
+two functions fail with ERROR_ACCESS_DENIED at once, as the request would. A
+NULL window, the caret's own window, or no shared input yet still make the
+request.
+Evidence: tests/caret-owner.c (32- and 64-bit, bench, 2026-12-13) gives the
+same answers and last errors with and without the change: windows with and
+without the caret, NULL, painting, and a caret window of another thread with
+attached and detached input. tests/agent-frame.c: set_caret_info 4.5 -> 0
+requests per frame (tools/bench/reqcount.py).
+Scope: every program.
+Upstream: good: the same answer from state Wine already shares for this
+purpose (keys, focus, cursor), no LunaticOS parts; the probe can become a
+test in dlls/user32/tests.
+---
+ dlls/win32u/input.c | 23 +++++++++++++++++++++++
+ 1 file changed, 23 insertions(+)
+
+diff --git a/dlls/win32u/input.c b/dlls/win32u/input.c
+index 19f4381..2653e34 100644
+--- a/dlls/win32u/input.c
++++ b/dlls/win32u/input.c
+@@ -2608,6 +2608,25 @@ BOOL WINAPI NtUserSetCaretPos( INT x, INT y )
+     return ret;
+ }
+ 
++/* Whether the caret of the thread's input is known to be on another window than HWND, from the shared input
++ * state: set_caret_info then refuses with STATUS_ACCESS_DENIED, which needs no request. BeginPaint and EndPaint
++ * hide and show the caret of every window they paint, and most windows have none. */
++static BOOL caret_on_other_window( HWND hwnd )
++{
++    struct object_lock lock = OBJECT_LOCK_INIT;
++    const input_shm_t *input_shm;
++    user_handle_t caret = 0;
++    NTSTATUS status;
++
++    if (!hwnd) return FALSE;
++    while ((status = get_shared_input( GetCurrentThreadId(), &lock, &input_shm )) == STATUS_PENDING)
++        caret = input_shm->caret;
++    if (status) return FALSE;
++    if (wine_server_ptr_handle( caret ) == get_full_window_handle( hwnd )) return FALSE;
++    RtlSetLastWin32Error( ERROR_ACCESS_DENIED );
++    return TRUE;
++}
++
+ /*****************************************************************
+  *           NtUserShowCaret  (win32u.@)
+  */
+@@ -2617,6 +2636,8 @@ BOOL WINAPI NtUserShowCaret( HWND hwnd )
+     BOOL ret;
+     RECT r;
+ 
++    if (caret_on_other_window( hwnd )) return FALSE;
++
+     SERVER_START_REQ( set_caret_info )
+     {
+         req->flags  = SET_CARET_HIDE | SET_CARET_STATE;
+@@ -2653,6 +2674,8 @@ BOOL WINAPI NtUserHideCaret( HWND hwnd )
+     BOOL ret;
+     RECT r;
+ 
++    if (caret_on_other_window( hwnd )) return FALSE;
++
+     SERVER_START_REQ( set_caret_info )
+     {
+         req->flags  = SET_CARET_HIDE | SET_CARET_STATE;
