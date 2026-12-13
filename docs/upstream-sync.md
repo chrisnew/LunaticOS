@@ -11,6 +11,7 @@ Each sync ends with a merge commit of `upstream/master` (`git merge -s ours`: th
 
 | Date | Upstream's `master` taken up to | What came in | Plan |
 |---|---|---|---|
+| 2026-12-13 | `c64de10` (Install instructions name v0.19.0) | 152 of upstream's own commits read; ported (57): the session, the Welcome screen, the lock and permission prompts and the other helpers in C (Python gone from the session), the tools in Go (`w4w`, built from source with Debian's golang-go, in place of the Python scripts), their Wine changes as our 0043 and 0229–0241 (sounds, list views, icons, gradients, the classic caption, system colours across processes, pointer schemes), XP's own Command Prompt and small fixes. Not taken: the Windows 2000 shell, Windows 7 and ReactOS work, their release downloads; the Hardware tabs (their 0296) put off | [plans/upstream-sync-2026-12-13.md](../plans/upstream-sync-2026-12-13.md) |
 | 2026-12-08 | `ce8cfd6` (Merge pull request #34 from mikuta0407/settings-parity) | 46 of upstream's own commits read; ported: XP's settings applets reaching Linux through `session/settings.py` (Date and Time, Mouse and Keyboard, Power Options, Sounds, Display, System Properties, TCP/IP Properties, Internet Time; their Wine 0213–0218, 0237, 0245, 0292 as our 0220–0228), Folder Options' Advanced lists, GTK's cursor theme, small fixes. XP's Network Connections (`6ba4a55`) later | [plans/upstream-sync-2026-12-08.md](../plans/upstream-sync-2026-12-08.md) |
 | 2026-12-06 | `9989e4f` (Merge pull request #24, light-helpers; same tree as `a539582`) | 83 of upstream's own commits read; ported: small session and bridge fixes, changes to Wine 0049, 0094, 0102, 0152, 0153, 0194, new Wine 0208–0212, our words in the XP's language, wm.py retired, the tray, the session's watches, the polkit agent and the lock screen in C | [plans/upstream-sync-2026-12-06.md](../plans/upstream-sync-2026-12-06.md) |
 
@@ -19,11 +20,14 @@ Each sync ends with a merge commit of `upstream/master` (`git merge -s ours`: th
 Upstream keeps parts LunaticOS removed or does not want. Their commits are read and left out, with the reason in the merge
 message:
 
+- **The Windows 2000 shell** (added upstream in December 2026; the user's choice on 2026-12-13), like the ones below.
 - **The ReactOS and Windows 7 shells** (removed in `2fc82b8`), and their prefixes, greeters, extraction and Wine patches that only
   they use (their 0207, 0210, 0211 on 2026-12-06). A commit that also fixes something in the XP session is taken in part.
 - **Arch Linux, `xp.sh`, ARM64/Box64** (removed in `75527dd`; not the EeePC).
 - **Their names and bookkeeping**: renames back to win4wine, their patch counts and import notes, the Japanese README and docs
   (ours are in English; their text is written into ours by hand), `.github/readme/`.
+- **Their release downloads**: `w4w` and Wine binaries from upstream's releases. Ours differ (our patches, only XP's commands),
+  so setup.sh builds both from this checkout.
 - **Our own design choices** where they chose otherwise, e.g. their padlock in the permission prompt (we keep the shield).
 
 ## Patch numbers
@@ -32,4 +36,5 @@ Upstream numbers our patches in its own order, so the same patch has two numbers
 patch whose number differs, matched by file name. Their new patches get the next free numbers here, in the order they came,
 and their commit messages, headers and comments are rewritten to our numbers. On 2026-12-06: their 0205 → 0208, 0206 → 0209,
 0208 → 0210, 0209 → 0211, 0212 → 0212; their 0196 is our 0194. On 2026-12-08: their 0213–0218 → 0220–0225, 0237 → 0226,
-0245 → 0227, 0292 → 0228.
+0245 → 0227, 0292 → 0228. On 2026-12-13: their 0293 → 0229, 0320 → 0230, 0201 (part) → 0231, 0366 → 0232, 0368 → 0233,
+0369 → 0234, 0372 → 0235, 0375 → 0236, 0376 → 0237, 0377 → 0238, 0378 → 0239, 0340 → 0240, 0333 and 0343 → 0241.

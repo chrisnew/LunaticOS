@@ -1,6 +1,6 @@
 # Taking upstream win4wine's work of 2026-12-08 to 12-13 into LunaticOS
 
-Status (2026-12-13): **decisions D1–D4 answered** (D1 take the C session, D2 take w4w, D3 no Windows 2000, D4 (b) only XP runs). Tasks 1, 2 and 3 done (bench); task 1b (Hardware tabs) put off; task 4 done on the bench (Wine built, new patches checked); task 5 done on the EeePC (2026-12-13); **task 6 (merge mark) in work**.
+Status (2026-12-13): **finished.** Tasks 1–6 done: ported on the bench, deployed and checked on the EeePC (repo d3a65e3), merge mark ("Merge upstream win4wine up to c64de10") up to `c64de10`. Task 1b (Hardware tabs, their 0296) put off. Next sync: `python3 tools/upstream-sync.py list` starts after `c64de10`.
 
 ## Why
 
@@ -208,7 +208,7 @@ Other packages ported (2026-12-13), compared with the Python where no Wine is ne
 | 3 | Group B: w4w, our setup-tool lines carried over, setup.sh, docs, skills | **done** 2026-12-13 on the bench (`1093969` … `686f133`, table "Progress of task 3"); w4w built from source with Debian's golang-go (`w4w/build.sh`, in a container here) |
 | 4 | Wine build, bench check of new patches; showcase pictures of what is visible (pointer schemes, classic caption, gradients, icons, XP's Command Prompt) | **done** 2026-12-13 on the bench ("Progress of task 4"); 0235 and 0230 to check on the EeePC; showcase pictures to be taken on the EeePC after the deploy |
 | 5 | EeePC deploy (ask first), memory/start time measured against before | **done** 2026-12-13 on the EeePC (repo d3a65e3, "Progress of task 5"): setup.sh, C greeter, session up; 0235 works (the user), the logon sound plays at 13 % volume; 10.2 s to the taskbar, 370 MB PSS (408 before); showcase pictures taken there |
-| 6 | Merge mark `-s ours` up to `c64de10`, row in docs/upstream-sync.md | in work (the user's go-ahead 2026-12-13) |
+| 6 | Merge mark `-s ours` up to `c64de10`, row in docs/upstream-sync.md | **done** 2026-12-13 (the merge commit, with the user's go-ahead; docs/upstream-sync.md's row, "Not taken" and patch numbers) |
 
 ## Progress of task 4 (Wine build and bench check)
 
@@ -300,3 +300,11 @@ Other packages ported (2026-12-13), compared with the Python where no Wine is ne
 - Finding, not followed up: Display Properties' preview draws a blue active caption for the classic Rose scheme (bench and
   EeePC), while the real windows take Rose's colours. Not seen before because classic schemes were not tried; whether the
   old Wine does the same is not known.
+
+## As built
+
+- Differs from the plan: `container-build.sh --deploy` needed w4w on the target and was fixed during task 5 (`d3a65e3`).
+- Left for later: their 0296 (Hardware tabs, task 1b); 07ddbd7 and 6ffa1ae (Wine with GStreamer and XComposite, for
+  Windows 7's games); `tools/eeepc/login-time.py run`, which still imports the Python supervisor (its `copy` and
+  `processes` modes work), belongs to plans/performance.md; the comments in Wine 0141, 0154, 0172 and 0233 that name
+  `prefix/extras.py`; the classic Rose preview's blue caption in Display Properties.

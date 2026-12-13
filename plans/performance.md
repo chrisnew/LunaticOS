@@ -795,6 +795,11 @@ Ideas without a measurement or a design. Not for this round:
   share it if they were forked from one process, but they have pipes to the supervisor (see "Tried").
 - **`verclsid.exe`** is missing, so XP's shell tries it some 15 times at each start (10 to 20 ms each).
 - **zswap** still uses lzo instead of zstd (`LOG.md`, "Open").
+- **`login-time.py run` for the C session** (2026-12-13): `run` imports the Python supervisor, which upstream's session in C
+  replaced ([plans/upstream-sync-2026-12-13.md](upstream-sync-2026-12-13.md)); `copy` and `processes` still work. A real
+  login then took 10.2 s warm to the taskbar and 370 MB of PSS (tools/eeepc/README.md). Timing the start step by step again
+  needs `run` rewritten around the C supervisor's logs or a timing switch in it.
+- **The Python helpers that use `gi`**: gone since the session moved to C (2026-12-13); the C tray is 9.3 MB of PSS.
 
 ## Evidence
 
