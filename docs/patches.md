@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 239 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 240 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -393,6 +393,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | 0237 | user32: of an icon group's images nearest in size and depth, a colour lookup takes the one with more colours (`bColorCount`, 0 counting as 256) and a monochrome one the one with fewer, whatever their order, as measured on XP with `LookupIconIdFromDirectoryEx` (36 lookups). Found with FreeCell's 8-colour icon. From upstream win4wine's 0376 | no | good |
 | 0238 | user32: a shrunken icon's colour plane is the area-weighted average of the source pixels, not one `StretchDIBits` under `BLACKONWHITE`, which crushed most colours to black; exact against XP at 2:1, close at other ratios. Small icons of programs with only a 32x32 image (FreeCell, Minesweeper) were black silhouettes. From upstream win4wine's 0377 (yuyukkuri's PR #14) | no | maybe |
 | 0239 | win32u: a classic caption's solid part behind the icon is as wide as the caption bar is high, and its gradient ends 2 pixels later, as measured on XP (a classic caption through `SetWindowTheme`) and on Windows 2000. From upstream win4wine's 0378 | no | good |
+| 0240 | win32u: in a shell session, `SetSysColors` makes every top-level window's thread read the system colours again (`WM_WINE_SYSCOLORS`, before `WM_SYSCOLORCHANGE`), so colours that XP's Display Properties set from rundll32 reach the taskbar and the running programs at once, not at the next logon; a changed colour's brush and pen are replaced, not deleted. Upstream win4wine's 0340 (Windows 7's, widened to every shell in its c70d15a) | no | maybe |
 
 ## Order
 
@@ -500,7 +501,9 @@ The sorting so far:
     documented), 0156 (a cache, whose invalidation must be exact, and a protocol change), 0160 (a Windows 10 API and a new
     system call: check upstream's own), 0168 (to be split: the removable type, the storage descriptor, LUKS), 0186 (its server
     side, plans/acl-overhaul.md task 6, is still open), 0196 and 0197 (built on 0193's polling), 0235 (sizing from the
-    pointer and the pointer limit, measured on XP, change the size-move loop every program uses; it needs tests).
+    pointer and the pointer limit, measured on XP, change the size-move loop every program uses; it needs tests), 0240 (one
+    set of system colours for every process is right, but upstream would want it for every session and through the server
+    or a change notification, not a message to every window).
 - **Not for upstream:** what exists for XP's shell or for LunaticOS's own mechanisms: 0012, 0013, 0014 (XP's explorer and its
   waits), 0015 and 0016 (XP's Display Properties), 0019 (the opt-in itself), 0024, 0025, 0026 and 0159 (the session, the WM and
   the proxy), 0107 (prefixes that hold Windows 7's shell registrations), 0144 (allows every program: a workaround), 0145 (XP's
