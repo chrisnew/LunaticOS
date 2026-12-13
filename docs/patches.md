@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 234 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 235 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -16,7 +16,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, the `EndTask` of 0200 and the `SPI_SETMOUSESPEED` of 0221), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, the `EndTask` of 0200 and the `SPI_SETMOUSESPEED` of 0221), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -388,6 +388,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | 0232 | user32: `LoadImage` with `LR_LOADTRANSPARENT` takes a run-length encoded bitmap's first pixel from its first run (or absolute run), not from the run's length byte, so the right palette entry becomes the window colour. Found with Windows 2000's System Properties, whose computer picture stood on a magenta square. From upstream win4wine's 0366 | no | good |
 | 0233 | urlmon: the standard security zones' names and descriptions (zones 0 to 4) come from the registry, where `prefix/extras.py` writes those of XP's own urlmon.dll (its REGINST, in the media's language), as on Windows; before, Internet Options and the folder windows' status bar showed Wine's translations. From upstream win4wine's 0368 | yes (XP session) | no |
 | 0234 | user32, comctl32: `WM_SETFONT` fits a list box without `LBS_NOINTEGRALHEIGHT` to its new item height, in user32 and in comctl32 v6's copy, as measured on XP; a dialog template's list box no longer keeps the system font's height. Found with Windows 2000's Date and Time, whose AM/PM box hung below the time. From upstream win4wine's 0369 | no | good |
+| 0235 | win32u: while a window is sized, each step's rectangle comes from where the pointer took the border, not from the one `WM_SIZING` returned the step before (`WM_MOVING`'s still carries over); a window outside the work area when the drag starts (the unlocked taskbar) may take the pointer into the rest of the monitor. Measured on XP with probes; XP's taskbar now grows and shrinks a row at a time. From upstream win4wine's 0372 | no | maybe |
 
 ## Order
 
@@ -490,7 +491,8 @@ The sorting so far:
     only matter with Windows' shell32 or comctl32 in Wine), 0113 and 0119 (format 4 themes: large, and the format is not
     documented), 0156 (a cache, whose invalidation must be exact, and a protocol change), 0160 (a Windows 10 API and a new
     system call: check upstream's own), 0168 (to be split: the removable type, the storage descriptor, LUKS), 0186 (its server
-    side, plans/acl-overhaul.md task 6, is still open), 0196 and 0197 (built on 0193's polling).
+    side, plans/acl-overhaul.md task 6, is still open), 0196 and 0197 (built on 0193's polling), 0235 (sizing from the
+    pointer and the pointer limit, measured on XP, change the size-move loop every program uses; it needs tests).
 - **Not for upstream:** what exists for XP's shell or for LunaticOS's own mechanisms: 0012, 0013, 0014 (XP's explorer and its
   waits), 0015 and 0016 (XP's Display Properties), 0019 (the opt-in itself), 0024, 0025, 0026 and 0159 (the session, the WM and
   the proxy), 0107 (prefixes that hold Windows 7's shell registrations), 0144 (allows every program: a workaround), 0145 (XP's

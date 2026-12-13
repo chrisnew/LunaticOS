@@ -157,7 +157,8 @@ Wine changes are compiled per module when ported (`patch-edit.py make`) and trie
 | `70ab276` their 0201 list view positions (0328–0330 are Windows 7's) | `f2ad610` | our **0231** (good); `tests/listview-positions.c` fails with the current Wine on the bench, to pass with task 4's build |
 | `de53211` their 0366 LR_LOADTRANSPARENT on RLE bitmaps | `84305d6` | our **0232** (good); general, found with Windows 2000 |
 | `3a5664c` security zones' names from the media (XP part) | `61981cd` | their 0368 → our **0233** (no, XP session only); extras VERSION 58 writes XP's urlmon REGINST names; bench: the names are in HKCU and HKLM |
-| `38f8b47` WM_SETFONT fits an integral height list box | (this commit) | their 0369 → our **0234** (good, every program); user32 and comctl32_v6 compile; checked on the bench in task 4 |
+| `38f8b47` WM_SETFONT fits an integral height list box | `1b4ed47` | their 0369 → our **0234** (good, every program); user32 and comctl32_v6 compile; checked on the bench in task 4 |
+| `6080ec7` size windows from the pointer; the taskbar's pointer may leave the work area | (this commit) | their 0372 → our **0235** (maybe, every program); win32u compiles; task 4: XP's taskbar unlocked, sized a row at a time both ways |
 
 Patches a port touches get the `Upstream:` header line from their row if they lack it (197 lacked one on
 2026-12-13; the hook refuses otherwise): 0162 (good), 0189 (no) so far.
