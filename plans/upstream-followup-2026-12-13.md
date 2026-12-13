@@ -166,13 +166,22 @@ and all 244 patches applied to an unmodified Wine 11.0 (`w4w patch-state --apply
 
 ## Decisions
 
+Both asked on 2026-12-13, with the OK for task 8:
+
 - **D1 — which GStreamer plugins** (asked after task 5, with what the bench shows XP uses): base and good are needed for
   WAV/MP3 through DirectShow; ugly and libav (35 + 220 MB on a fresh install, 1 MB and nothing on the EeePC) only for
   Wine's builtin wmvcore (WMA/WMV outside WMP 9) and MPEG video. Bench: with libav WMP 9 plays nothing more (AVI and MPEG-1
-  still fail, above); WMA and WMV play with XP's own decoders. Recommendation: leave ugly and libav out (upstream adds them).
-- **D2 — the EeePC's package clash** (asked before the deploy): e.g. build `libpciaccess-dev 0.17-3+w4w1` beside the rebuilt
-  library with `tools/eeepc/libpciaccess/build.sh` and install it, and `libdw-dev libelf-dev` from trixie-backports; logged in
-  LOG.md as the EeePC's own.
+  still fail, above); WMA and WMV play with XP's own decoders. Options: **A (recommended)** base and good only, as now
+  (setup.sh, Dockerfiles as committed in `9880106`); **B** add ugly and libav as upstream did: +112 packages, +255 MB on a fresh
+  install, about 1 MB on the EeePC; nothing seen to gain in XP's own programs. If B: setup.sh's and the bench's package lists,
+  INSTALL.md, docs/upstream-sync.md's row ("only plugins base and good").
+- **D2 — the EeePC's package clash** (asked before the deploy; setup.sh's apt step fails there on the GStreamer -dev packages).
+  Options: **A (recommended)** `tools/eeepc/libpciaccess/build.sh` also copies the `libpciaccess-dev 0.17-3+w4w1` it already
+  builds (one line), installed on the EeePC beside the held library, and `libdw-dev libelf-dev` from trixie-backports (0.196,
+  matching backports' linux-perf); both logged in LOG.md as the EeePC's own, then setup.sh runs through. **B** go back to
+  trixie's libdw1t64 0.192 (backports' linux-perf would have to go) and still A's libpciaccess-dev. **C** deploy only the Wine
+  build now (container-build.sh --deploy) and leave setup.sh's packages for later: the EeePC would get XP's decoders only
+  when setup.sh (w4w) runs there, so WMA/WMV would not play yet.
 
 ## Tasks
 
@@ -186,4 +195,4 @@ and all 244 patches applied to an unmodified Wine 11.0 (`w4w patch-state --apply
 | 6 | Showcase pictures of what is visible (Hardware tab, WMP playing, 3D screen saver preview) | **done** 2026-12-13 on the bench: docs/showcase.md "Hardware tabs …", "Windows Media Player 9 plays music and video", "3D screen savers in the preview"; to be replaced with EeePC pictures in task 8 |
 | 7 | D1 (plugins) | asked 2026-12-13 (recommendation: leave ugly and libav out) |
 | 8 | EeePC (ask first; D2): `container-build.sh --deploy`, setup.sh there, LOG.md; memory and start time against tools/eeepc/README.md's table | |
-| 9 | docs/upstream-sync.md: the three no longer "put off", their 0296 → our 0242 | |
+| 9 | docs/upstream-sync.md: the three no longer "put off", their 0296 → our 0242 | **done** 2026-12-13 (the 2026-12-13 row and the patch numbers line) |
