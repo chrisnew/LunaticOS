@@ -1004,6 +1004,26 @@ Center is not installed; in its place:
   iframe's own history does not move in an HTA, so the frame keeps its own list of pages.
 - The icon is ours, `resources/help.ico` (drawn by `resources/help-icon.py` after the icon guide).
 
+## Search and the Search Companion
+
+Start » Search, F3 and a folder's Search button show XP's Search Companion with Rover the dog
+([plan](../plans/search-companion.md)), all XP's own files, unmodified, from the CD:
+
+- **File search itself** needs three keys that XP's shell32.dll writes in its own REGINST: the Search Results folder
+  `{e17d4fc0-5564-11d1-83f2-00a0c90dc849}` and `{1f4de370-d627-11d1-ba4f-00a0c91eedba}` under `Desktop\NameSpace`, and
+  `Explorer\FindExtensions`. `w4w extras` takes them from shell32's REGINST and imports them on the 32-bit side. Without
+  them neither the Search Companion nor the older search pane finds anything.
+- **The Search Companion** (`w4w extract` group `search`): `srchui.dll` and its XML and XSL pages, installed where XP's
+  `srchasst.inf` puts them (`C:\windows\srchasst`), and turned on by its own `DllInstall` (`regsvr32 /n /i`), which writes
+  the `FileFindBandHook` and `WebFindBandHook` values in HKCU. Without them the shell shows its older pane. Its pages are
+  WD-xsl, which only XP's `msxml3.dll` runs, so that one is native in `xp-explorer.exe` only (staged from `C:\xp\native`,
+  `builtin` everywhere else). Its controls ask oleacc for `CreateStdAccessibleProxyW` (Wine 0245).
+- **Rover** is a Microsoft Agent character (`w4w extract` group `agent`, in `C:\windows\msagent`): extras registers it as
+  XP's setup does, `agentsvr.exe /regserver` first and then `regsvr32` of its DLLs (`agentctl.dll` is left out, since it
+  cannot register and is not needed). It is drawn in the shell's own process, inside the band, so there is no `agentsvr.exe`
+  process and no window of its own for the WM.
+- Without the files in the extraction, extras leaves all of it out, and the older pane is shown (and it finds files).
+
 ## The login screen (`greeter/`)
 
 - `greeter/xp-greeter.c` (`.local/bridge/xp-greeter`, installed as `/usr/local/libexec/win4wine-xp-greeter`) is a LightDM greeter, drawn on its own X window without GTK. It reads images and strings as PE resources from the user's XP logonui.exe, msgina.dll,

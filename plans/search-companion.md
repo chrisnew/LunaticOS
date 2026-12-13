@@ -1,11 +1,11 @@
 # XP's Search Companion with Rover
 
-Status (2026-12-13): **tasks 1 and 2 done** on the bench (container `w4w-search`): the Search Companion shows and finds files
-with XP's msxml3 for the shell, an oleacc fix and shell32's own namespace entries (file search was broken for every install).
-Task 3 done: Rover shows and animates, drawn in the shell's own process. Task 4 done (Wine 0245). Task 5a (file search
-through extras) done on a fresh bench container. Next: task 5b (Search Companion and Agent through extract and extras). Decisions
-answered by the user (2026-12-13): D1 **patch Wine** until Rover works; D2 **decided by the user after task 7**, from the
-numbers and from trying it on the EeePC themselves. No question is open.
+Status (2026-12-13): **tasks 1–6 done** on the bench. A fresh bench container from this checkout shows XP's Search
+Companion with Rover with no step by hand: `w4w extract` groups `search` and `agent`, `w4w extras` Version 63 (file search
+itself: Version 62), Wine 0245, pictures in `docs/showcase.md`. **Next: task 7 on the EeePC, which needs the user's go-ahead**
+(deploy, a Wine with 0245, `scripts/setup.sh --media` with the XP ISO, logout/login, then measuring). Decisions answered by the user
+(2026-12-13): D1 **patch Wine** until Rover works; D2 **decided by the user after task 7**, from the numbers and from trying it
+on the EeePC themselves. Open question: may task 7 run on the EeePC now?
 
 Start » Search (and F3, and the toolbar's Search button) shows XP's **older search pane** ("Search for Files and Folders",
 "Containing text", "Search Options >>": the Windows 2000 look), not XP's **Search Companion** with Rover the dog, its
@@ -85,7 +85,7 @@ Rover idle, shell RSS), writes the numbers here, and then asks the user to try S
 | 3 | Bench by hand: Microsoft Agent; does Rover show, framed or not, on the taskbar or not? | done 2026-12-13 | bench |
 | 4 | Fixes the tasks 2–3 found (Wine patches, WM/proxy rules), each its own commit | done 2026-12-13: Wine 0245 (oleacc) | bench |
 | 5 | Into setup: `w4w extract` groups `search` and `agent`, `w4w extras` installs and registers them, `Version` raised | open | bench |
-| 6 | Showcase: bench pictures, `docs/showcase.md` section | open | bench |
+| 6 | Showcase: bench pictures, `docs/showcase.md` section | done 2026-12-13 | bench |
 | 7 | EeePC (ask the user first): `setup.sh`, open time, CPU with Rover idle, shell RSS; EeePC pictures replace the bench ones | open | EeePC |
 
 ### Task 1: the files from the CD
@@ -258,10 +258,38 @@ its own commit: `findRegistry()` in extras takes shell32's own REGINST (`reginst
 reads `Wow6432Node`); extras `Version` 62, test `TestFindRegistry`. Checked on a fresh container `w4w-search2`: F3, the older
 pane, "notepad", Search Now lists eight files (before: nothing happened).
 
+**As built, 5b** (2026-12-13, bench):
+
+- **extract**: fixed lists, not read from `srchasst.inf`'s `[SearchAssistantCacheFiles]`. extract copies files by name from
+  the CD before any INF is unpacked, as every other group does, and the list is fixed on the CD. `search` has 40 files
+  (with `msxml3.dll` and `msxml3r.dll`), `agent` 14 (with the English, German and Japanese `agt0xxx.dll`). `missingGroups()`
+  checks `srchasst.inf`, `srchui.dll`, `rover.acs`, `intro.xml`, `msxml3.dll` and `agentsvr.exe`, `agentdpv.dll`
+  (`agentctl.dll` is not used, see below). Checked: `extract --only search --only agent` from the raw CD files of task 1
+  gives the same 54 files as the hand-filled `.local/assets`, and `--missing` names both groups only where they are missing.
+- **extras** `installSearch()`: copies as `srchasst.inf`'s `DefaultInstall` says (read with `xpcomponents`, folders under
+  `C:\windows`), Agent into `C:\windows\msagent` (`agt0xxx.dll` in `intl`). It **runs the registrations** instead of
+  static `.reg` text, unlike the plan: Agent writes about 244 keys (type libraries, proxies, its own server), and
+  `srchui`'s `DllInstall` writes per-user values; running them is what XP's setup does and stays right whatever they
+  write. Order: `agentsvr.exe /regserver`, then `regsvr32 /s` of agentdp2, agentdpv, agentmpx, mslwvtts, agtintl, agentsr,
+  agentpsh (`agentctl.dll` fails to register, exit 5, and Rover needs it not), then `regsvr32 /s /n /i srchui.dll`.
+  msxml3: staged into `C:\xp\native` with the shell's DLLs, `DllOverrides msxml3=builtin` for everything and `native` for
+  `xp-explorer.exe` in `AppDefaults` (`searchRegistry()`). All of it is left out when the extraction lacks the files.
+- **Checked** on a fresh container `w4w-search3`: F3 shows the Search Companion with Rover; All files and folders,
+  "notepad", Search: Rover reads while it searches, 11 files found, the balloon asks "Did you find what you wanted?".
+  `bench.sh prefix w4w-search3` a second time: no error, it still works. `go vet` and `go test ./...` pass.
+- Seen, small: before the first search the window has no title and an empty Address bar (after a search: "Search
+  Results"). Not fixed; to look at on the EeePC.
+- Docs: `docs/architecture.md` "Search and the Search Companion", `docs/design.md` a row for msxml3.
+
 ### Task 6: showcase
 
 Skill `screenshots`: a picture of Search with Rover (and one of a search's results with Rover's balloon), a section in
 `docs/showcase.md`, linked from this plan. Commit with task 5 or right after it.
+
+**As built** (2026-12-13, bench): [Search Companion with Rover](../docs/showcase.md#search-companion-with-rover):
+
+<img src="../docs/images/showcase/search-companion-rover.png" alt="The Search Companion with Rover" width="400" />
+<img src="../docs/images/showcase/search-companion-searching.png" alt="Rover reading while a search runs" width="400" />
 
 ### Task 7: the EeePC
 
