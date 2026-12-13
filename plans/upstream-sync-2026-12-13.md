@@ -262,3 +262,18 @@ Other packages ported (2026-12-13), compared with the Python where no Wine is ne
   tools/eeepc/README.md's table.
 - `tools/eeepc/login-time.py run` imports the Python supervisor, retired in task 2 (session in C): only `copy` and `processes`
   still work. Reworking `run` for the C supervisor is left for plans/performance.md; noted there when this plan finishes.
+
+## Progress of task 5 (EeePC, 2026-12-13)
+
+- Pushed `b6cc31d`; the EeePC's checkout moved to it, then to `d3a65e3`.
+- The first `container-build.sh --deploy 192.168.1.9` copied nothing: its remote check ran `w4w/build.sh --path` there, and
+  the EeePC had no Go yet. Fixed in `d3a65e3` (the note compares git's tree of `wine/patches`, needs only git). The second
+  deploy swapped in Wine d93a5fd4… (debug, as before; the previous install is `.local/wine-install-old`).
+- `scripts/setup.sh --media ~/Images/en_windows_xp_…iso` started there, logged off, detached (`setsid nohup`), log
+  `~/setup-1213.log`, exit status in `~/setup-1213.exit`.
+- setup.sh there: exit 0 in 1348 s (`golang-go`, `libxcb-randr0-dev`, w4w built, `cmd.exe` and the pointer schemes extracted,
+  extras 60, stage). LightDM restarted (no session) so that the C Welcome screen runs (`win4wine-xp-greeter`). LOG.md entry
+  and its "Current state" rows (Wine, display manager, prefix, Go) written.
+- **Next: the user logs on** (the session needs their password). Then: the session starts (C supervisor); sounds (0230);
+  taskbar resizing by hand (0235); pointer scheme, Command Prompt; the start time from the log files to the taskbar and
+  `login-time.py processes` after 14.8 minutes, against tools/eeepc/README.md's table; showcase pictures there.
