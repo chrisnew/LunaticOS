@@ -2,8 +2,8 @@
 
 Status (2026-12-13): **bench done, EeePC next.** Tasks 1–6 done on the bench: the Hardware tabs (Wine 0242), WMP 9 plays WAV,
 MP3, WMA and WMV (GStreamer, XP's decoders registered `041cbc9`, Wine 0243 `157a79b`), 3D Pipes in Display Properties'
-preview (XComposite, Wine 0244); pictures in docs/showcase.md. Waiting for the user: **D1** (plugins ugly and libav:
-recommended to leave them out) and **D2** with the OK to deploy to the EeePC (task 8). Not pushed yet.
+preview (XComposite, Wine 0244); pictures in docs/showcase.md. **D1** (plugins ugly and libav:
+answered: A, base and good only) and **D2** (answered: A); the user OKed the deploy: task 8 in progress. Pushed (baef334).
 
 ## Why
 
@@ -164,9 +164,23 @@ window is on the root. Probe **`tests/gl-child.c`** (built by tests/build.sh): s
 (a second process draws the child) FAIL before, PASS after. A full build (`.local/tmp/wine-build-followup4.log`, exit 0)
 and all 244 patches applied to an unmodified Wine 11.0 (`w4w patch-state --apply`).
 
+## Task 8: EeePC (2026-12-13)
+
+- D2 → A: `tools/eeepc/libpciaccess/build.sh` copies the libpciaccess-dev it builds (`03bba0b`); on the EeePC, logged off,
+  `apt-get install ./libpciaccess-dev_0.17-3+w4w1_amd64.deb libdw-dev/trixie-backports libelf-dev/trixie-backports`
+  (dry run first with the GStreamer -dev packages: 27 to install, nothing removed), `apt-mark hold libpciaccess-dev`.
+- Checkout `03bba0b`; `wine/container-build.sh --deploy 192.168.1.9` (debug build up to 0244, exit 0); then
+  `scripts/setup.sh --media ISO` there, detached, log `~/setup-followup.log`: **1267 s, exit 0**; it installed the GStreamer
+  and XComposite -dev packages, extras 61, `+media4` (XP's WMA/WMV decoders registered: checked in `system.reg`).
+  tools/eeepc/LOG.md entry of 2026-12-13.
+- Next: the user logs on; then on the EeePC: Hardware tabs, WMP 9 with beethov9.wma and a WMV, 3D Pipes' preview; EeePC
+  pictures replace the bench ones; taskbar time from the logs and memory (`login-time.py processes`) about 15 minutes after
+  the taskbar with one folder window, against README's last row (10.2 s, 370 MB PSS, 654 MB `free` used).
+
 ## Decisions
 
-Both asked on 2026-12-13, with the OK for task 8:
+Both asked on 2026-12-13, with the OK for task 8. **Answered 2026-12-13: D1 → A (base and good only), D2 → A (our
+libpciaccess-dev and backports' libdw-dev), deploy: yes.**
 
 - **D1 — which GStreamer plugins** (asked after task 5, with what the bench shows XP uses): base and good are needed for
   WAV/MP3 through DirectShow; ugly and libav (35 + 220 MB on a fresh install, 1 MB and nothing on the EeePC) only for
@@ -193,6 +207,6 @@ Both asked on 2026-12-13, with the OK for task 8:
 | 4 | `2f4a6a8` Hardware tabs: Wine 0242 (XP port), w4w extract and extras (`Version` raised), docs/patches.md row, counts, verdict, architecture.md | **done** 2026-12-13 on the bench ("Progress of task 4") |
 | 5 | Whole series on a clean tree, full Wine build (`wine/container-build.sh`), its size; bench: Hardware tabs list the devices (and their properties open); WMP 9 plays a WAV, a WMA and a WMV; 3D Pipes' preview in Display Properties | **done** 2026-12-13 on the bench: all passed, after three fixes of ours: XP's decoders registered (`041cbc9`), Wine 0243 (`157a79b`), Wine 0244 (with `tests/gl-child.c`); the bench got a sound card (PulseAudio null sink). "Task 5: media", "Task 5: 3D in a child window" |
 | 6 | Showcase pictures of what is visible (Hardware tab, WMP playing, 3D screen saver preview) | **done** 2026-12-13 on the bench: docs/showcase.md "Hardware tabs …", "Windows Media Player 9 plays music and video", "3D screen savers in the preview"; to be replaced with EeePC pictures in task 8 |
-| 7 | D1 (plugins) | asked 2026-12-13 (recommendation: leave ugly and libav out) |
-| 8 | EeePC (ask first; D2): `container-build.sh --deploy`, setup.sh there, LOG.md; memory and start time against tools/eeepc/README.md's table | |
+| 7 | D1 (plugins) | **done** 2026-12-13: user chose A, base and good only (nothing to change) |
+| 8 | EeePC (ask first; D2): `container-build.sh --deploy`, setup.sh there, LOG.md; memory and start time against tools/eeepc/README.md's table | in progress: OK given 2026-12-13, D2 → A; deployed and setup.sh passed (03bba0b); waiting for the user's logon to check and measure |
 | 9 | docs/upstream-sync.md: the three no longer "put off", their 0296 → our 0242 | **done** 2026-12-13 (the 2026-12-13 row and the patch numbers line) |
