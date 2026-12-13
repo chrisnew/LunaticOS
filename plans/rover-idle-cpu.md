@@ -1,0 +1,128 @@
+# Rover's idle CPU
+
+Status (2026-12-13): **in progress**. Cause found (task 3): Agent's own 10.6 frames/s region animation, made expensive by
+Wine. First fix done on the bench: Wine 0246 (regions in one pass). Next: task 4b, fewer wineserver round trips per frame
+(reply buffers, the caret, the top-level's surface region), then the EeePC (ask first).
+
+Microsoft Agent's Rover, drawn inside `xp-explorer.exe` in the Search Companion (plans/search-companion.md, Wine 0245,
+extras 63), costs about a fifth of the Atom's CPU while he stands still. Find out why, and fix it in Wine if the cause is
+Wine's; check whether the fix helps other programs too.
+
+## What is known
+
+EeePC (Atom N550, 2026-12-13, `tools/eeepc/eee.sh sample`; % of one logical CPU):
+
+| State | xp-explorer.exe | wineserver | wakeups/s, all |
+|---|---|---|---|
+| Search open, Rover idle, 60 s | 19.9% (591 wakeups/s) | 7.2% (552/s) | 1217 |
+| Search open, character turned off | 3.3% (52/s) | 2.8% (115/s) | 194 |
+| Search closed | 2.8% (31/s) | 2.5% (96/s) | 148 |
+
+Idle Rover adds about 540 wakeups/s in the shell and 440 in wineserver. Agent 2.0 ran on 1990s Pentiums, so the cost is
+likely Wine's. On the bench compare **wakeups and wineserver requests**, not CPU %.
+
+Rules: no disassembly of Agent (`agentdpv.dll`, `agentsvr.exe`, `srchui.dll` …); only traces of public APIs and our own
+probes. Stop and ask the user if the cause is Agent's own, or if a fix changes behaviour for ordinary programs in a way that
+is not clearly better.
+
+## Tasks
+
+| # | Task | Status | Where |
+|---|---|---|---|
+| 1 | Reproduce on the bench: Search with Rover; per-thread wakeups (`/proc/PID/task/*`) with Rover on and off | done 2026-12-13 | bench |
+| 2 | Find the repeating calls: Wine debug channels (`+server`, `+timer`, `+message`, `+winmm`, `+dsound`, `+pulse`), relay | done 2026-12-13: a 96 ms window timer, see Findings | bench |
+| 3 | Name the cause with evidence, here | done 2026-12-13, see "Cause" | bench |
+| 4a | Wine 0246: `ExtCreateRegion` of a banded list in one pass (the CPU) | done 2026-12-13 | bench |
+| 4b | Fewer round trips per frame (the wakeups): see "Round trips" | open | bench |
+| 4c | Same paths elsewhere in the session (idle shell's ~150 wakeups/s, xptray, other programs) | open | bench |
+| 5 | EeePC (ask the user first): deploy the Wine build, the three sample rows again | open | EeePC |
+
+## Findings
+
+### Bench, 2026-12-13 (container `w4w-search3`, Wine up to 0245)
+
+`tools/bench/threadwake.sh w4w-search3 10 xp-explorer wineserver` (new helper: per-thread context switches and CPU ticks
+over 10 s), Search open, Rover idle: wineserver 772/s; two shell threads 312/s and 154/s, everything else in the shell < 1/s.
+The thread names are all `xp-explorer.exe`, so they are told apart by Wine thread id in the traces below.
+
+`+server` over 5 s: thread 01a0 (Agent's) 306 requests/s, thread 019c (the shell's band thread) 124/s, the rest ~4/s. Total
+~430/s, which is the ~440 extra wineserver wakeups/s the EeePC showed.
+
+`+relay` (RelayInclude `user32.*;gdi32.*`; note: `user32` alone does not match, it needs `dll.*`) shows the loop. Every
+~96 ms (SetTimer rate 0x5f–0x62, 10.6 frames/s), in Agent's code:
+
+| Thread | Call (Agent's own) | Server requests that Wine makes for it |
+|---|---|---|
+| 01a0 | WM_TIMER 0x66 on Rover's window (00010182, `WS_CHILD`, 80x80); `KillTimer` | get_message, set_queue_mask x2, kill_win_timer |
+| 01a0 | `SetWindowRgn(rover, rgn, FALSE)`: the next frame's shape (~90 rects, changes from frame to frame) | set_window_region; get_window_region x2 (the reply buffer of 256 bytes overflows, so twice); set_window_pos (flags 0x183f); then `update_surface_region` of the **top-level** (get_window_region x2 for 000d00c8) and a synchronous surface flush; get_window_children_from_point; get_update_region; start_hook_chain (EVENT_OBJECT_LOCATIONCHANGE) |
+| 01a0 | in its WM_WINDOWPOSCHANGED: `RedrawWindow(parent 00010180, rover's rect, UPDATENOW\|ERASENOW\|NOCHILDREN\|ERASE\|INVALIDATE)`; the parent belongs to thread 019c | redraw_window, get_update_region, send_message (WM_PAINT to 019c, synchronous), set_queue_mask x2, get_message_reply |
+| 019c | the parent's WM_PAINT/WM_ERASEBKGND: uxtheme background (`GdiGradientFill`), `CreateDIBSection` (fails: Agent passes a garbage size), 2x `FillRgn` with no region | ~12: get_message, set_queue_mask, get_update_region, set_caret_info x2 (BeginPaint/EndPaint hide the caret; ACCESS_DENIED: no caret), get_visible_region x2 (overflow) … |
+| 01a0 | `InvalidateRect(rover)`, `UpdateWindow(rover)`: BeginPaint, one 80x80 `StretchBlt` (SRCCOPY), EndPaint | redraw_window, get_update_region x3, set_caret_info x2, get_visible_region x2 (overflow) |
+| 01a0 | `SetTimer(rover, 0x66, ~96)` | set_win_timer |
+
+So the **frame rate (10.6/s) and the calls are Agent's own**; it animates Rover's idle pose through a window region. What
+is Wine's is the cost per frame: ~41 wineserver round trips (each one a wakeup in the shell and one in wineserver), a
+cross-thread WM_PAINT, and a whole-surface step for the top-level after every SetWindowPos of a child. A frame takes about
+2 ms here with relay on; the EeePC's 17 extra points at 10.6 frames/s are ~16 ms per frame on the Atom.
+
+Wine spots seen so far (not yet measured one by one):
+- `get_window_region` (win32u/window.c) starts with a 256-byte buffer (16 rects): a shaped window costs 2 requests each
+  time. The same for `get_visible_region` in dce.c (checked next).
+- `apply_window_pos` calls `update_surface_region(surface_win)` for every SetWindowPos, also of a child whose position did
+  not change; `window_surface_set_shape` then flushes the surface synchronously even when the shape is the same.
+- `BeginPaint`/`EndPaint` hide/show the caret with a server request each, in threads that have no caret.
+
+No perf here (perf_event_paranoid 4, no sudo), so the CPU split per step comes from a probe.
+
+### Probe and profile (2026-12-13)
+
+`tests/agent-frame.c` copies the loop with our own code: a shaped top-level, a "stage" child (thread 1) that erases with a
+gradient, an 80x80 child of it made by thread 2 that does per tick KillTimer, `SetWindowRgn` (~70 rects), in
+WM_WINDOWPOSCHANGED `RedrawWindow(stage, rect, 0x345)`, InvalidateRect+UpdateWindow (StretchBlt), SetTimer. `fast N` runs
+frames back to back and prints µs per step; `timer S` runs at 96 ms. In a `+server` trace its animating thread makes 33
+requests per frame against Agent's 29.5, with the same mix (`tools/bench/reqcount.py`). (Its stage paints twice per
+frame where Agent's parent paints once; not looked into.)
+
+Bench, Wine up to 0245, `fast 1000`: whole frame 590 µs; SetWindowRgn 445–480 µs including the nested repaint of the
+stage (275–295 µs, of which the stage's WM_PAINT ~100 µs), Rover's paint 105–115 µs. Skipping `update_surface_region` for a
+child (an experiment, not kept) saved only ~40 µs.
+
+`tools/bench/pmp.sh` (gdb stack samples; perf is not allowed here) on `fast`: on both threads most CPU samples outside waits
+were in `NtGdiExtCreateRegion → REGION_UnionRectWithRegion → REGION_RegionOp` (with malloc/free per step), from
+`update_visible_region` (BeginPaint, GetDCEx) and `get_window_region`. Wine builds every region it gets from the
+wineserver by a union per rectangle: O(n²) for n rectangles, and Rover's shape and the visible regions it cuts are ~70–95.
+
+## Cause
+
+Agent's idle animation is its own: a window timer of ~96 ms, and per frame `SetWindowRgn(rover, next shape, FALSE)`, a
+synchronous repaint of the parent (another thread) under Rover, and Rover's 80x80 StretchBlt. The frame rate and the calls
+would be the same on XP. What Wine adds per frame:
+
+1. **CPU:** about ten regions of ~90 rectangles built by a union per rectangle (quadratic). Fixed by Wine 0246.
+2. **Wakeups:** ~41 wineserver round trips per frame (each a wakeup in the shell and one in wineserver: the 440/s), and a
+   cross-thread WM_PAINT. Some are avoidable (task 4b).
+
+So the cause is Wine's, not Agent's; no question to the user needed.
+
+## Wine 0246 (task 4a, bench 2026-12-13)
+
+`NtGdiExtCreateRegion` copies a list that is already y-x banded in one pass and merges touching bands with the same spans
+(as REGION_Coalesce does), else takes the old path. Window regions from SetWindowRgn are stored by the server as the
+application gave them, and Wine's own CreateRoundRectRgn/CreateEllipticRgn regions are not always coalesced, so the merge
+is needed for them to take the fast path (seen with a debug print, not kept).
+
+- `tests/region-create.c` (32- and 64-bit): 12000 lists each give exactly the union's region. PASS.
+- `tests/agent-frame.c fast 1000`: 590 → 350–385 µs per frame; the stage's paint 100 → 46–49 µs.
+- Real Rover on the bench, `threadwake.sh` over 30 s, old and new win32u.so twice each: the shell's two threads 30 → 23–24
+  CPU ticks, wineserver 13–14 either way; wakeups unchanged (309/s and ~138/s, wineserver ~555/s).
+
+## Round trips (task 4b, open)
+
+Per frame on Agent's thread (`+server`, 247 frames): set_queue_mask 5, get_update_region 5, get_window_region 4,
+get_visible_region 2, redraw_window 2, set_caret_info 2, and one each of get_message, kill_win_timer, set_window_region,
+set_window_pos, get_window_children_from_point, start_hook_chain, send_message, get_message_reply, set_win_timer. The
+parent's thread adds ~12. Candidates:
+- `get_window_region` (window.c) and `get_visible_region` (dce.c) start with a 256-byte reply buffer (16 rects), so every
+  shaped region costs two requests: ~3 per frame.
+- `BeginPaint`/`EndPaint` hide and show the caret with a server request each (ACCESS_DENIED: these threads have none): 4.
+- `apply_window_pos` → `update_surface_region` of the top-level after a child's SetWindowPos: 2 (and a flush).

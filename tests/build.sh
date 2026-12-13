@@ -132,3 +132,5 @@ compile "$out/classic-start-sizing-test.exe" -municode \
     "$root/tests/classic-start-sizing.c" "$out/classic-start-sizing-res.o" \
     -luxtheme -lcomctl32 -lgdi32
 compile "$out/listview-positions-test.exe" "$root/tests/listview-positions.c" -lcomctl32
+compile "$out/agent-frame-test.exe" "$root/tests/agent-frame.c" -luser32 -lgdi32 -lmsimg32
+compile "$out/region-create-test.exe" "$root/tests/region-create.c" -lgdi32

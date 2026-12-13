@@ -243,3 +243,4 @@
 0243-quartz-run-past-cant-cue.patch
 0244-winex11-gl-child-of-other-process.patch
 0245-oleacc-std-accessible-proxy.patch
+0246-win32u-banded-region-copy.patch

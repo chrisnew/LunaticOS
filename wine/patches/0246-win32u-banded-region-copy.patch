@@ -1,0 +1,127 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] win32u: build a region from banded rectangles in one pass
+
+Purpose: Microsoft Agent's Rover, idle in XP's Search Companion, costs a
+fifth of the EeePC's CPU (plans/rover-idle-cpu.md); much of it was spent
+building regions.
+Wine before: NtGdiExtCreateRegion added the rectangles one at a time with
+REGION_UnionRectWithRegion, a full region operation (and an allocation) per
+rectangle, so a region of n rectangles took O(n^2). Every visible region
+(BeginPaint, GetDCEx) and window region win32u gets from the wineserver goes
+through it. Agent animates Rover through SetWindowRgn ten times a second with
+a shape of ~90 rectangles, and each frame builds about ten regions of that
+size (Rover's window and visible regions, the visible region of the window
+behind him).
+Change: when the rectangles are already y-x banded (sorted by top, a band's
+rectangles share top and bottom and are sorted by left without touching,
+bands do not overlap), as the wineserver's regions and GetRegionData's output
+are, they are copied in one pass; touching bands with the same spans are
+merged as REGION_Coalesce merges them, so the result is the same region,
+rectangle for rectangle, as the union gives. Any other list (unsorted,
+overlapping, empty rectangles, a transform) takes the old path.
+Evidence: tests/region-create.c (32- and 64-bit, bench, 2026-12-13): 12000
+lists each (a random region's GetRegionData, the same with bands split into
+touching bands, with rectangles split in their band, and shuffled with an
+overlapping and an empty rectangle) give exactly the region of a union per
+rectangle. tests/agent-frame.c (Agent's frame loop copied, bench): 590 ->
+365 us per frame, the parent's repaint 100 -> 47 us. The real Rover on the
+bench: the shell's CPU ticks over 30 s 30 -> 23.5 (two runs each); its
+wakeups and server requests are unchanged.
+Scope: every program; every region made from a rectangle list.
+Upstream: good: a pure speed-up of a documented function with the same
+result, in Wine's own region code, nothing of LunaticOS; the probe's
+comparison can become a test in dlls/gdi32/tests.
+---
+ dlls/win32u/region.c | 70 +++++++++++++++++++++++++++++++++++++++++++++++++---
+ 1 file changed, 67 insertions(+), 3 deletions(-)
+
+diff --git a/dlls/win32u/region.c b/dlls/win32u/region.c
+index 35ef4a2..003a121 100644
+--- a/dlls/win32u/region.c
++++ b/dlls/win32u/region.c
+@@ -873,6 +873,67 @@ static void translate( POINT *pt, UINT count, const XFORM *xform )
+ }
+ 
+ 
++/***********************************************************************
++ *           copy_banded_rects
++ *
++ * Fill an empty region from rectangles that are already y-x banded: sorted by top, the rectangles of a band
++ * share top and bottom and are sorted by left without touching, and the bands do not overlap. The wineserver's
++ * visible and window regions and GetRegionData's output have this form. Touching bands with the same spans are
++ * merged, as REGION_Coalesce does, so the region is the one a union per rectangle gives, but in one pass instead
++ * of a quadratic one. Returns FALSE, with the region left empty, for any other list.
++ */
++static BOOL copy_banded_rects( WINEREGION *obj, const RECT *rects, DWORD count )
++{
++    const RECT *band = rects, *end = rects + count, *rect;
++    RECT *out = obj->rects, *prev = NULL;  /* the last band written */
++    INT prev_count = 0;
++
++    if (!count || count > obj->size) return FALSE;
++    while (band < end)
++    {
++        const RECT *band_end;
++
++        if (band->top >= band->bottom) return FALSE;
++        if (prev && band->top < prev->bottom) return FALSE;
++        for (rect = band; rect < end && rect->top == band->top; rect++)
++        {
++            if (rect->left >= rect->right || rect->bottom != band->bottom) return FALSE;
++            if (rect > band && rect->left <= rect[-1].right) return FALSE;
++        }
++        band_end = rect;
++
++        if (prev && band->top == prev->bottom && band_end - band == prev_count)
++        {
++            INT i;
++            for (i = 0; i < prev_count; i++)
++                if (prev[i].left != band[i].left || prev[i].right != band[i].right) break;
++            if (i == prev_count)
++            {
++                for (i = 0; i < prev_count; i++) prev[i].bottom = band->bottom;
++                band = band_end;
++                continue;
++            }
++        }
++        prev = out;
++        prev_count = band_end - band;
++        memcpy( out, band, prev_count * sizeof(*band) );
++        out += prev_count;
++        band = band_end;
++    }
++
++    obj->numRects = out - obj->rects;
++    obj->extents.top = obj->rects[0].top;
++    obj->extents.bottom = prev->bottom;
++    obj->extents.left = obj->rects[0].left;
++    obj->extents.right = obj->rects[0].right;
++    for (rect = obj->rects; rect < out; rect++)
++    {
++        obj->extents.left = min( obj->extents.left, rect->left );
++        obj->extents.right = max( obj->extents.right, rect->right );
++    }
++    return TRUE;
++}
++
+ /***********************************************************************
+  *           NtGdiExtCreateRegion   (win32u.@)
+  *
+@@ -936,11 +997,14 @@ HRGN WINAPI NtGdiExtCreateRegion( const XFORM *xform, DWORD count, const RGNDATA
+     if (!(obj = alloc_region( rgndata->rdh.nCount ))) return 0;
+ 
+     pEndRect = (const RECT *)rgndata->Buffer + rgndata->rdh.nCount;
+-    for(pCurRect = (const RECT *)rgndata->Buffer; pCurRect < pEndRect; pCurRect++)
++    if (!copy_banded_rects( obj, (const RECT *)rgndata->Buffer, rgndata->rdh.nCount ))
+     {
+-        if (pCurRect->left < pCurRect->right && pCurRect->top < pCurRect->bottom)
++        for(pCurRect = (const RECT *)rgndata->Buffer; pCurRect < pEndRect; pCurRect++)
+         {
+-            if (!REGION_UnionRectWithRegion( pCurRect, obj )) goto done;
++            if (pCurRect->left < pCurRect->right && pCurRect->top < pCurRect->bottom)
++            {
++                if (!REGION_UnionRectWithRegion( pCurRect, obj )) goto done;
++            }
+         }
+     }
+     hrgn = alloc_gdi_handle( &obj->obj, NTGDI_OBJ_REGION, &region_funcs );
