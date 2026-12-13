@@ -293,7 +293,7 @@ func missingGroups(output string) []string {
 		"fonts": fonts,
 		"data":  {"data/msado15.dll", "data/msjet40.dll", "data/msjetoledb40.dll"},
 		"accessories": {"accessories/accessor.inf", "accessories/mspaint.exe", "accessories/appwiz.cpl",
-			"accessories/synceng.dll", "accessories/banana.ani"},
+			"accessories/synceng.dll", "accessories/banana.ani", "accessories/cmd.exe"},
 		"midi": {"midi/gm.dls"},
 	}
 	var out []string
