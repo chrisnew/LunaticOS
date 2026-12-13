@@ -141,7 +141,8 @@ struct client
     X_(_NET_WM_WINDOW_TYPE_DESKTOP) X_(_NET_WM_WINDOW_TYPE_DOCK) X_(_NET_WM_ICON) X_(_NET_FRAME_EXTENTS) \
     X_(_NET_CLOSE_WINDOW) X_(_NET_WM_STRUT) X_(_NET_WM_STRUT_PARTIAL) X_(_WIN4WINE_CLASS) X_(_WIN4WINE_HWND) \
     X_(WM_STATE) X_(WM_PROTOCOLS) X_(WM_TAKE_FOCUS) X_(WM_DELETE_WINDOW) X_(WM_CHANGE_STATE) \
-    X_(_XSETTINGS_SETTINGS) X_(MANAGER) X_(_WIN4WINE_LOCK) X_(_NET_WM_PING)
+    X_(_XSETTINGS_SETTINGS) X_(MANAGER) X_(_WIN4WINE_LOCK) X_(_NET_WM_PING) \
+    X_(_NET_WM_USER_TIME)
 
 static struct
 {
@@ -1955,6 +1956,19 @@ static void cascade(int left, int top, int *out_x, int *out_y)
     *out_y = y + slot * step_y + top;
 }
 
+/* EWMH: a _NET_WM_USER_TIME of 0 asks not to be focused on map. Wine sets it
+ * for a window shown without activation (SWP_NOACTIVATE, SW_SHOWNA) and
+ * deletes it for one that is activated. */
+static int focus_on_map(xcb_window_t w)
+{
+    uint32_t *values;
+    int count, wanted;
+    xcb_get_property_reply_t *r = prop32(w, A._NET_WM_USER_TIME, &values, &count);
+    wanted = !(count == 1 && values[0] == 0);
+    free(r);
+    return wanted;
+}
+
 /* Manage W, a window that is mapped or asks to be, or (ICONIC) one that a WM
  * before this one minimized: it stays hidden until the taskbar restores it. */
 static void manage_window(xcb_window_t w, int iconic)
@@ -2074,7 +2088,14 @@ static void manage_window(xcb_window_t w, int iconic)
     if (has_atom(w, A._NET_WM_STATE, A._NET_WM_STATE_FULLSCREEN)) set_fullscreen(client, 1);
     set_wm_state(w, 1);
     xcb_map_window(conn, w);
-    if (client->kind == KIND_NORMAL || client->kind == KIND_POPUP) focus(w);
+    if (client->kind == KIND_NORMAL && !focus_on_map(w))
+    {
+        /* Shown without activation (an mshtml tooltip, which Wine manages):
+         * on top, but the keyboard stays where it is. */
+        configure_stack(w, XCB_STACK_MODE_ABOVE);
+        raise_owned(w, NULL, 0);
+    }
+    else if (client->kind == KIND_NORMAL || client->kind == KIND_POPUP) focus(w);
     restack();
     workarea();
 }

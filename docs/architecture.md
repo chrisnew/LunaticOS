@@ -69,6 +69,8 @@ fitted into its frame (`_NET_FRAME_EXTENTS`) is not placed again. A WM that ends
   XP, the active full screen window (Linux or Wine), with the windows it owns, covers the taskbar; topmost windows stay above it.
 - Builds the work area (`_NET_WORKAREA`) from the taskbar's position.
 - Activates windows on click. Clicking the desktop or the taskbar gives it the keyboard.
+  A window that appears gets the keyboard, unless it maps with `_NET_WM_USER_TIME` 0: Wine sets that for a window it
+  shows without activation (mshtml's tooltips, which Wine manages), and the WM then only raises it.
   Windows owned by a raised window (`WM_TRANSIENT_FOR`; modal dialogs and the like) are kept above it, as in Windows.
 - Keeps each Linux window's frame (the proxy's window) just below that window and moves them together ("XP frames for Linux windows" below).
 - Takes Alt+Tab, the Windows key, Ctrl+Esc, Ctrl+Alt+Del and Ctrl+Shift+Esc and passes them to the XP shell ("Keyboard" below).
