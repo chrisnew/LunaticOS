@@ -2,7 +2,8 @@
 
 Status (2026-12-13): **tasks 1 and 2 done** on the bench (container `w4w-search`): the Search Companion shows and finds files
 with XP's msxml3 for the shell, an oleacc fix and shell32's own namespace entries (file search was broken for every install).
-Task 3 done: Rover shows and animates, drawn in the shell's own process. Task 4 done (Wine 0245). Next: task 5 (setup). Decisions
+Task 3 done: Rover shows and animates, drawn in the shell's own process. Task 4 done (Wine 0245). Task 5a (file search
+through extras) done on a fresh bench container. Next: task 5b (Search Companion and Agent through extract and extras). Decisions
 answered by the user (2026-12-13): D1 **patch Wine** until Rover works; D2 **decided by the user after task 7**, from the
 numbers and from trying it on the EeePC themselves. No question is open.
 
@@ -250,6 +251,12 @@ Only what tasks 2–4 proved works goes in.
 
 **Done when** the fresh container shows it. Commits: `extract: XP's Search Companion and Microsoft Agent` and `extras: XP's
 Search Companion with Rover`.
+
+**As built, 5a** (2026-12-13, bench): file search was broken for every install (see Task 2 results), so it went in first as
+its own commit: `findRegistry()` in extras takes shell32's own REGINST (`reginst()`, as other entries do) and keeps only
+`Desktop\NameSpace\{e17d4fc0…}`, `{1f4de370…}` and `Explorer\FindExtensions`, imported with the 32-bit regedit (the shell
+reads `Wow6432Node`); extras `Version` 62, test `TestFindRegistry`. Checked on a fresh container `w4w-search2`: F3, the older
+pane, "notepad", Search Now lists eight files (before: nothing happened).
 
 ### Task 6: showcase
 

@@ -78,7 +78,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "61"
+const Version = "62"
 
 // Marker is the file that records the applied version.
 const Marker = ".xp-extras"
@@ -150,6 +150,9 @@ const (
 	// The security zones' policies for ShellExecute of high, moderate and low risk
 	// items (1806 to 1808), as XP's urlmon.dll registers them.
 	zonesKey = `HKLM\Software\Microsoft\Windows\CurrentVersion\Internet Settings\Zones`
+	// XP's Search Results and Computer Search Results folders (shell32).
+	docFindFolder      = "{e17d4fc0-5564-11d1-83f2-00a0c90dc849}"
+	computerFindFolder = "{1f4de370-d627-11d1-ba4f-00a0c91eedba}"
 )
 
 var (
@@ -940,6 +943,21 @@ func advancedOptions(assets string) string {
 		xpreg.Options{Extra: map[string]string{"_SYS_MOD_PATH": `%SystemRoot%\system32\shell32.dll`}})
 }
 
+// findRegistry is XP's file search: the Search Results folders in the
+// desktop's namespace and the Find extensions, as XP's shell32.dll registers
+// them (its REGINST); `w4w create` takes only its classes. Without the
+// namespace entry XP's shell32 cannot open "::{Search Results}", and neither
+// its search pane nor the Search Companion finds anything
+// (plans/search-companion.md). The shell is 32-bit: regedit() writes the
+// 32-bit view (Wow6432Node), where it reads them.
+func findRegistry(assets string) string {
+	shell32 := reginst(filepath.Join(assets, "system32/shell32.dll"), "")
+	explorer := `Software\Microsoft\Windows\CurrentVersion\Explorer`
+	return xpreg.HiveEntries(shell32, "HKLM", []string{explorer + `\Desktop\NameSpace\` + docFindFolder,
+		explorer + `\Desktop\NameSpace\` + computerFindFolder, explorer + `\FindExtensions`},
+		xpreg.Options{Extra: map[string]string{"_SYS_MOD_PATH": `%SystemRoot%\system32\shell32.dll`}})
+}
+
 // installComponents is XP's accessories and games, and the New menu (xp_components).
 func installComponents(assets, prefix, wine string) {
 	e := env(prefix)
@@ -1482,6 +1500,7 @@ func apply(prefix, wine string) error {
 	regedit(wine, prefix, registry(language).Text())
 	regedit(wine, prefix, xpprefix.XPRegistrations(assets))
 	regedit(wine, prefix, advancedOptions(assets))
+	regedit(wine, prefix, findRegistry(assets))
 	if pyshutil.IsFile(filepath.Join(assets, "network", sharing)) {
 		regedit(wine, prefix, sharingRegistry().Text())
 	}
