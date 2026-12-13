@@ -81,6 +81,7 @@ static struct {
     Json *outputs;
     char *primary;
     char *cursor_theme;
+    bool root_cursor; /* xsetroot set the theme's arrow: the WM keeps it */
     char *linux_font;
     bool linux_menu;
     Json *network_places, *removable;
@@ -460,13 +461,13 @@ static char *shell_assets(void)
     return xp_assets();
 }
 
+/* Only where Debian's libXcursor looks (~/.icons:/usr/share/icons:/usr/share/pixmaps,
+ * not ~/.local/share/icons): a theme found elsewhere would not be used. */
 static bool find_cursor_theme(const char *name)
 {
-    const char *data = g_getenv("XDG_DATA_HOME");
-    char *icons = data && *data ? path(data, "icons", NULL) : path(g_get_home_dir(), ".local/share/icons", NULL);
-    char *candidates[] = { icons, path(g_get_home_dir(), ".icons", NULL), g_strdup("/usr/share/icons") };
+    char *candidates[] = { path(g_get_home_dir(), ".icons", NULL), g_strdup("/usr/share/icons") };
     bool found = false;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 2; i++) {
         char *file = path(candidates[i], name, "cursors/left_ptr", NULL);
         found = found || is_file(file);
         g_free(file);
@@ -987,6 +988,8 @@ static void start_wm(void)
     char **command = strv_new(wm, "--ipc", S.ipc, NULL);
     if (!S.composite)
         strv_append(&command, "--no-composite");
+    if (S.root_cursor)
+        strv_append(&command, "--keep-root-cursor");
     S.wm = spawn(command, "wm");
     g_strfreev(command);
     g_free(wm);
@@ -1475,20 +1478,24 @@ static void run(void)
         g_free(helper);
     }
     show_welcome("logon");
+    if (S.cursor_theme && !S.compositor) {
+        char *xsetroot = which("xsetroot");
+        if (xsetroot) {
+            /* XP's arrow from the theme on the root, which every window without a
+             * cursor of its own shows (a Wine window shown under a still pointer
+             * until it moves). The WM is told to keep it: its own root cursor comes
+             * from the core cursor font, a black arrow, and a WM started again
+             * during the session would set that again. */
+            char **command = strv_new(xsetroot, "-cursor_name", "left_ptr", NULL);
+            S.root_cursor = run_command(command, S.env, NULL, false, 10) == 0;
+            g_strfreev(command);
+            g_free(xsetroot);
+        }
+    }
     if (!S.compositor) {
         start_wm();
         wait_wm(3);
         check_wm("at its start");
-    }
-    if (S.cursor_theme && !S.compositor) {
-        char *xsetroot = which("xsetroot");
-        if (xsetroot) {
-            /* The WM's root cursor comes from the core cursor font; xsetroot takes the theme's. */
-            char **command = strv_new(xsetroot, "-cursor_name", "left_ptr", NULL);
-            run_command(command, S.env, NULL, false, -1);
-            g_strfreev(command);
-            g_free(xsetroot);
-        }
     }
     /* Linux tray icons (StatusNotifierItem) reach the XP notification area
      * through the proxy; the input method shows its mode there. */

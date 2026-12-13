@@ -159,6 +159,7 @@ static xcb_window_t root, support;
 /* Room for the file names after it in a PATH_MAX path */
 static char ipc[PATH_MAX - 256];
 static int redirect;
+static int keep_root_cursor; /* --keep-root-cursor: the session set the theme's arrow */
 
 static struct client **clients;
 static int client_count, client_capacity;
@@ -3759,13 +3760,19 @@ static void setup_wm(void)
     }
     /* Windows without a cursor of their own, such as the menus of Linux
      * applications while they hold the pointer, show the root's: an
-     * arrow, as window managers set, instead of the X server's cross. */
-    font = xcb_generate_id(conn);
-    xcb_open_font(conn, font, 6, "cursor");
-    cursor = xcb_generate_id(conn);
-    xcb_create_glyph_cursor(conn, cursor, font, font, 68, 69, 0, 0, 0, 0xffff, 0xffff, 0xffff);
-    xcb_change_window_attributes(conn, root, XCB_CW_CURSOR, &cursor);
-    xcb_close_font(conn, font);
+     * arrow, as window managers set, instead of the X server's cross.
+     * With --keep-root-cursor the supervisor has already set XP's arrow from
+     * the cursor theme, which the core cursor font's black arrow would
+     * replace, also when this WM is started again during the session. */
+    if (!keep_root_cursor)
+    {
+        font = xcb_generate_id(conn);
+        xcb_open_font(conn, font, 6, "cursor");
+        cursor = xcb_generate_id(conn);
+        xcb_create_glyph_cursor(conn, cursor, font, font, 68, 69, 0, 0, 0, 0xffff, 0xffff, 0xffff);
+        xcb_change_window_attributes(conn, root, XCB_CW_CURSOR, &cursor);
+        xcb_close_font(conn, font);
+    }
     support = xcb_generate_id(conn);
     xcb_create_window(conn, XCB_COPY_FROM_PARENT, support, root, -1, -1, 1, 1, 0, XCB_WINDOW_CLASS_COPY_FROM_PARENT,
                       XCB_COPY_FROM_PARENT, 0, NULL);
@@ -3995,22 +4002,24 @@ int main(int argc, char **argv)
         if (!strcmp(argv[i], "--ipc") && i + 1 < argc) ipc_argument = argv[++i];
         else if (!strncmp(argv[i], "--ipc=", 6)) ipc_argument = argv[i] + 6;
         else if (!strcmp(argv[i], "--no-composite")) redirect = 0;
+        else if (!strcmp(argv[i], "--keep-root-cursor")) keep_root_cursor = 1;
         else if (!strcmp(argv[i], "-h") || !strcmp(argv[i], "--help"))
         {
-            printf("usage: wm --ipc IPC [--no-composite]\n\n"
+            printf("usage: wm --ipc IPC [--no-composite] [--keep-root-cursor]\n\n"
                    "Small single-screen X11 WM and file IPC endpoint for the Win32 shell bridge.\n\n"
-                   "  --no-composite  leave Wine's windows unredirected\n");
+                   "  --no-composite      leave Wine's windows unredirected\n"
+                   "  --keep-root-cursor  leave the root window's cursor as it is\n");
             return 0;
         }
         else
         {
-            fprintf(stderr, "usage: wm --ipc IPC [--no-composite]\nwm: unrecognized argument: %s\n", argv[i]);
+            fprintf(stderr, "usage: wm --ipc IPC [--no-composite] [--keep-root-cursor]\nwm: unrecognized argument: %s\n", argv[i]);
             return 2;
         }
     }
     if (!ipc_argument)
     {
-        fprintf(stderr, "usage: wm --ipc IPC [--no-composite]\nwm: the following arguments are required: --ipc\n");
+        fprintf(stderr, "usage: wm --ipc IPC [--no-composite] [--keep-root-cursor]\nwm: the following arguments are required: --ipc\n");
         return 2;
     }
     mkdirs(ipc_argument);

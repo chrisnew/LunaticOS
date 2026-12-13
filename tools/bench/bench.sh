@@ -168,6 +168,9 @@ up)
     as_user <<'EOF'
 bridge-wm/build.sh > ~/bridge-build.log 2>&1 || { tail -20 ~/bridge-build.log; exit 1; }
 w4w/build.sh > ~/w4w-build.log 2>&1 || { tail -20 ~/w4w-build.log; exit 1; }
+# XP's cursors as an X cursor theme, as setup.sh installs them (here in ~/.icons, which libXcursor searches).
+rm -rf ~/.icons/win4wine-xp && mkdir -p ~/.icons &&
+    .local/bridge/cursor-theme .local/assets/resources/user32.dll ~/.icons/win4wine-xp > /dev/null
 B=$PWD/.local/bin/w4w
 mkdir -p ~/.config/win4wine
 printf '{"wine": "%s", "prefix": "%s", "locale": "en_US.UTF-8"}\n' "$W" "$P" > ~/.config/win4wine/session.json

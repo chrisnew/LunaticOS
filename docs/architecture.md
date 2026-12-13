@@ -1039,6 +1039,10 @@ Start » Search, F3 and a folder's Search button show XP's Search Companion with
   user's user32.dll. The session hands it to Linux programs in `XCURSOR_THEME`, and to GTK also through XSETTINGS (`session/xsettings.c`,
   `Gtk/CursorThemeName`): GTK prefers a cursor theme in the user's `~/.config/gtk-3.0/settings.ini` (KDE Plasma and others
   write one) over `XCURSOR_THEME`, but XSETTINGS over that. If another XSETTINGS manager runs, it is left to that one.
+  The supervisor also puts the theme's arrow on the root window (`xsetroot -cursor_name left_ptr`) before it starts the WM,
+  and then starts the WM with `--keep-root-cursor` each time: the root's cursor shows wherever an X window has none of its own,
+  and the WM's own root cursor, the core cursor font's black arrow, would replace XP's arrow, also when the WM is started again.
+  The theme is looked for only where Debian's libXcursor looks: `~/.icons` and `/usr/share/icons`.
 
 ## DPI
 

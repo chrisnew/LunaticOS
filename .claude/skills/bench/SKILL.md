@@ -59,6 +59,9 @@ $B drive w4w-bench windows                            # titles of the viewable w
 - Programs started with `.local/bridge/win4wine-wine` from outside lack the supervisor's `WIN4WINE_*_REQUEST` variables (log off, lock).
   Start those through the session (Start, Run).
 - A fresh session hides bugs of the long-running shell. Close and reopen folder windows before concluding "works here".
+- Screenshots do not contain the pointer. `tools/cursor-image.py` (XFixes) says which cursor shows now and whether it is XP's
+  white arrow or a black one: `docker exec -u tester -e DISPLAY=:5 w4w-bench python3 /home/tester/win4wine/tools/cursor-image.py`
+  (`--watch S` prints each change). Move the pointer there first with `drive ... move X Y`. On the EeePC: `eee.sh x`.
 
 ## Win32 probes
 
