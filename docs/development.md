@@ -18,7 +18,7 @@ To just use LunaticOS, `scripts/setup.sh` from [INSTALL.md](../INSTALL.md) is en
 | `wine/` | The Wine it is based on (`upstream.env`), the patches (`patches/` and `series`), the build (`build.sh`) |
 | `bridge-wm/` | The X11 WM (`wm.c`), the Win32 proxy (`proxy.c`), the tray broker (`tray.c`), a tool for investigations (`inspect.c`) |
 | `wayland/` | The Wayland session: labwc and wlroots versions (`upstream.env`), patches (`patches/`), the build (`build.sh`), labwc's configuration (`labwc/`), startup (`session.sh`) |
-| `session/` | Starting and watching the session (`supervisor.c`; screen savers and the lock screen in `screen.c`), the resident helpers in C (`*.c`, built by `bridge-wm/build.sh`), the Start menu of Linux apps (`linux-apps.c`), My Network Places (`network-places.c`, which runs `network-shortcuts.c`), mounting USB sticks (`removable.c`), `win4wine-wine` for use outside the session (`wine.c`; the Wine environment is `shells.c`, the supervisor's too), registering the session |
+| `session/` | Starting and watching the session (`supervisor.c`; Linux notifications in `notify.c`; screen savers and the lock screen in `screen.c`), the resident helpers in C (`*.c`, built by `bridge-wm/build.sh`), the Start menu of Linux apps (`linux-apps.c`), My Network Places (`network-places.c`, which runs `network-shortcuts.c`), mounting USB sticks (`removable.c`), `win4wine-wine` for use outside the session (`wine.c`; the Wine environment is `shells.c`, the supervisor's too), registering the session |
 | `w4w/` | The tools in Go, `w4w` (built by `w4w/build.sh` as `.local/bin/w4w`): taking only the needed files from the ISO (`w4w extract`), detecting the XP language (`w4w media`), creating the prefix (`w4w create`), updating it (`w4w stage`), the additions (`w4w extras`), appearance and DPI (`w4w display`), registry settings (registry profiles), applying the patches (`w4w patch-state`), the pre-commit check (`w4w check-staged`) and tools used by hand (`w4w dacl-backup`, `w4w show-rights`, `w4w share-rights`). More in [w4w/README.md](../w4w/README.md) |
 | `prefix/` | Helpers that run in the prefix (`theme-settings.c` and others, built by `bridge-wm/build.sh`) |
 | `greeter/` | The XP Welcome screen for LightDM, the log on/log off screens, XP's cursors |
@@ -152,7 +152,9 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/native_frames.py` | XP frames on Linux windows (Luna and Classic) |
 | `tests/xterm_redraw.py`, `tests/wm_latency.py` | Redrawing and latency |
 | `tests/wayland_compositor.py` | The Wayland session's labwc without Wine (nested, scale 1.5): X space, work area, IPC, frame mapping, stacking order, maximizing, always on top. Pass `DISPLAY` (Xvfb) and `LABWC` |
-| `tests/tray_host.py` | The tray broker (StatusNotifierItem and XEmbed) |
+| `tests/tray_host.py` | The tray broker (StatusNotifierItem and XEmbed; libappindicator's registration by object path; `tray-ids.tsv`), in `dbus-run-session` |
+| `tests/tray_takeover.py` | A tray host takes the watcher name and the items over from one whose session ended, and leaves a live session's alone, in `dbus-run-session` |
+| `tests/notifications.py` | The notification broker (`session/notify.c`, [plans/notifications.md](../plans/notifications.md)) on a private bus: markup, icons and images, the sender's process, actions, timeouts, `CloseNotification`, the proxy's answers |
 | `tests/screen_guard.py` | When the supervisor starts the screen saver and the lock screen (`session/screen.c`), and how the polkit agent gives way to them, with stand-ins; no X, no Wine. In the bench, `tools/bench/agent-mock.py` stands in for polkitd (skill `bench`) |
 | `tests/idle_watch.py IDLE_WATCH` | `session/idle-watch.c` on an Xvfb: idle and active, `XResetScreenSaver`, DPMS, no wakeups while idle |
 | `tests/logind_watch.py` | `session/logind-watch.c` with a stand-in for logind on a private bus: `Lock` and the delayed sleep |

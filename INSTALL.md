@@ -73,8 +73,8 @@ once. Setup rewrites the session and replaces a Python Welcome screen with the C
    install whose patches are up to date is kept as it is, also a development build with debug symbols; to replace that with
    a release, delete `.local/wine-install` and run the script again.
    While it builds, only the step, the number and share of files compiled, an estimate of the time left and the last few lines of output are shown.
-3. Builds the bridge (the WM, the tray broker and the proxy windows). The WM (`bridge-wm/wm.c`) and the tray broker
-   (`bridge-wm/tray.c`) need gcc and the headers of libxcb, GLib and GdkPixbuf, which setup installs; when they do not
+3. Builds the bridge (the WM, the tray and notification brokers and the proxy windows). The WM (`bridge-wm/wm.c`) and the
+   tray and notification brokers (`bridge-wm/tray.c`, `session/notify.c`) need gcc and the headers of libxcb, GLib and GdkPixbuf, which setup installs; when they do not
    build, setup stops there. The helpers that run for the whole session (USB sticks, My Network Places, network drives,
    Linux applications, the polkit agent, logind, the lock screen) are in C too and are built with it: upstream measured
    about 120 MB less memory than the Python ones together.

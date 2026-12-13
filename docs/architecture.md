@@ -9,6 +9,7 @@ Display manager (LightDM)
  └─ session/supervisor.c ............. starts and watches the session
       ├─ bridge-wm/wm.c ............... the X11 window manager (WM)
       ├─ bridge-wm/tray.c ............. broker for Linux tray icons
+      ├─ session/notify.c ............. broker for Linux notifications (libnotify)
       ├─ fcitx5 ....................... Japanese input
       ├─ session/idle-watch.c ......... says when the user is idle (screen savers)
       ├─ greeter/xp-lock.c ............ the lock screen, while the screen is locked
@@ -19,7 +20,7 @@ Display manager (LightDM)
       ├─ session/smb-share.c --start .. starts Samba if folders are shared, then ends
       ├─ proxy.exe (on Wine) .......... stand-ins for Linux windows, and their XP frames
       └─ xp-explorer.exe (on Wine) .... the XP shell (explorer.exe extracted from the ISO)
-                    ↑ ↓  files in the IPC directory (WM ⇄ proxy ⇄ tray)
+                    ↑ ↓  files in the IPC directory (WM ⇄ proxy ⇄ tray, notify)
 ```
 
 Preparation builds the following:
@@ -112,7 +113,7 @@ A Win32 process running on Wine. For each Linux window it creates a Win32 window
   as the proxy's second argument.
 - Once, just after it starts, it sends the taskbar a `WM_SIZE` of its current size, so that the XP shell lays out its children itself.
 
-## IPC (files between the WM, the proxy and the tray broker)
+## IPC (files between the WM, the proxy, the tray and the notification brokers)
 
 Each session gets a directory under `$XDG_RUNTIME_DIR` that only the user can read (0700). Files are written as a temporary file in the
 same directory and then renamed, so readers never see a half-written file. Each is written only when its contents change.
@@ -129,6 +130,10 @@ same directory and then renamed, so readers never see a half-written file. Each 
 | `shellkeys.tsv` | WM → proxy | The Windows key and Ctrl+Esc pressed over a Linux window: `number windows VK...` or `number ctrl-escape`. Also `number alt-f4` (on the desktop) and `number ctrl-alt-del` |
 | `icon-XID.argb` | WM → proxy | A Linux window's icon ("Icons" below) |
 | `tray.tsv`, `tray-ID.argb`, `menu-ID.tsv` | tray → proxy | Tray icons ("Tray icons" below) |
+| `tray-ids.tsv` | tray → proxy | `ID TAB PID TAB Id TAB IconName` per StatusNotifierItem: the process and names a notification is matched with ("Notifications" below) |
+| `notify.tsv`, `notify-ID.argb`, `notify-ID-image.argb`, `notify-ID.actions` | notify → proxy | Linux notifications ("Notifications" below) |
+| `*.notify` | proxy → notify | A balloon clicked, an action chosen, a balloon ended |
+| `supervisor.pid` | supervisor → tray, notify | The supervisor's PID: whether a session that left a tray host behind still exists |
 | `tray-in/*.tray`, `tray-in/tray-size` | proxy → tray | Clicks on tray icons and menu choices, and the notification area's icon size. `tray-in` (0700) is the tray host's own inbox, made by whichever of the two starts first: the host watches only it, so the WM's and the proxy's other files do not wake it (until 2026-12-16, `geometry.tsv` in every step of a move) |
 | `lock-in/lock-request` | WM (Win+L), the permission prompt (Win+L) and Wine's LockWorkStation → supervisor | `lock`; the supervisor removes it and locks the screen. `lock-in` (0700) is a directory of its own, made by the supervisor's screen guard when it starts, so that the supervisor does not wake for the other files (until 2026-12-15 it watched the whole IPC directory and woke about 200 times a second while a window moved) |
 | `lock` | supervisor | There while the screen is locked |
@@ -264,10 +269,38 @@ the same (upstream win4wine rewrote it). `tests/tray_host.py` checks it with Sta
   thanks to patch 0034. Clicks and menu choices come back as `*.tray` files in `tray-in/`, the host's inbox, with the icon size
   in `tray-in/tray-size`; the host watches nothing else (until 2026-12-15 it watched the whole IPC directory and woke 37 to 62
   times a second while a window moved).
+- libappindicator registers its item by object path (`/org/ayatana/NotificationItem/...`); the host then takes the sender's
+  unique name with that path. For each item it also writes the application's process (`GetConnectionUnixProcessID`) and the
+  item's `Id` and `IconName` to `tray-ids.tsv`, so that the proxy can put a notification on the sending application's icon.
+- A host left by a session that ended without stopping it keeps the watcher name, and the next session's icons would go nowhere.
+  If the name's owner is our own tray program and its session is gone (nobody holds its `proxy.lock`, the process in its
+  `supervisor.pid` is gone), the new host ends it, takes the name and registers the items it had. Another desktop's watcher, or
+  a session that still runs, keeps the name. `tests/tray_takeover.py` checks both.
+
+## Notifications (`session/notify.c`)
+
+A resident program in C (GIO, GdkPixbuf), built as `.local/bridge/notify`, from upstream PR #45 ([plans/notifications.md](../plans/notifications.md)).
+It owns `org.freedesktop.Notifications` on the session bus and has the proxy show Linux programs' notifications as XP's balloons.
+`tests/notifications.py` checks it on a private bus, `tests/notification-balloon.c` the balloons on Wine.
+
+- **Notify**: the app name, summary, body, icons, actions, urgency and timeout go to `notify.tsv` (one line per notification,
+  oldest first: `ID TAB SEQ TAB TIMEOUT TAB FLAGS TAB PID TAB APP TAB TITLE TAB BODY TAB DESKTOP`; FLAGS has `a` actions, `e`
+  critical, `l` low, `s` silent), the application's icon (`app_icon`, `desktop-entry`) to `notify-ID.argb` and the
+  notification's image (`image-data`, `image-path`) to `notify-ID-image.argb`, both 32x32 W4I1, and the actions to
+  `notify-ID.actions`. Markup is reduced to text, whitespace to single spaces. `replaces_id` keeps the ID with a new SEQ.
+  At most 32 are kept; the default timeout is 5 s.
+- **Balloons**: the proxy shows one at a time with `Shell_NotifyIconW(NIF_INFO)`. If a tray icon belongs to the sender (same
+  process, else `desktop-entry`, `Id`, `IconName` or the tooltip), the balloon comes from that icon; else from a temporary
+  icon with the application's icon. Urgency picks the balloon's icon (info, none, error). XP keeps a balloon 10 to 30 s.
+- **Answers**: a balloon click, a click on the temporary icon or an action from its right-click menu, and the balloon's end come
+  back as `*.notify` files; notify.c sends `ActionInvoked` and `NotificationClosed` (1 expired, 2 dismissed, 3 closed by
+  `CloseNotification`).
+- If another daemon owns the name (another desktop), it does nothing. It and the tray host exit 30 s after neither the
+  session's proxy (`proxy.lock`) nor its supervisor (`supervisor.pid`) is there any more.
 
 ## The session (`session/supervisor.c`)
 
-- Startup order: XP's logon screen → WM (waited for until it sets `_NET_SUPPORTING_WM_CHECK`, at most 3 s) → tray → fcitx5 →
+- Startup order: XP's logon screen → WM (waited for until it sets `_NET_SUPPORTING_WM_CHECK`, at most 3 s) → tray → notify → fcitx5 →
   updating the prefix (`w4w stage`), with the keyboard layout (`.local/bridge/keyboard apply`, `session/keyboard.c`) set beside it; both end before
   the shell starts → proxy → the XP shell. No Wine starts before the shell, except by `w4w stage` to update the prefix after a
   new Wine, and it stops that one: Wine's desktop process keeps the environment of the program that started it.

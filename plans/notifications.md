@@ -1,6 +1,6 @@
 # Linux notifications as XP balloons (upstream PR #45)
 
-Status (2026-12-18): **planned, task 1 next.** The user's go: 2026-12-18 ("once the deploy to the EeePC confirmed to be
+Status (2026-12-18): **task 1 done (bench), task 2 next.** The user's go: 2026-12-18 ("once the deploy to the EeePC confirmed to be
 working", after the upstream sync of 2026-12-17, which is finished).
 
 ## Why
@@ -29,7 +29,7 @@ found the code and tests solid but its plumbing costly on the Atom. Taking it me
 
 | # | What | Status |
 |---|---|---|
-| 1 | Take the PR's commit onto master (`git cherry-pick pr45`, author kept): proxy.c conflicts (our `tray-in`, the switcher block we removed), docs into ours in English (architecture.md, development.md; README/INSTALL only what fits). Bridge builds; `tests/notifications.py`, `tests/tray_takeover.py`, `tests/tray_host.py` pass in a bench container (dbus-daemon and python3-gi into `tools/bench/Dockerfile` if missing) | open |
+| 1 | Take the PR's commit onto master (`git cherry-pick pr45`, author kept): proxy.c conflicts (our `tray-in`, the switcher block we removed), docs into ours in English (architecture.md, development.md; README/INSTALL only what fits). Bridge builds; `tests/notifications.py`, `tests/tray_takeover.py`, `tests/tray_host.py` pass in a bench container (dbus-daemon and python3-gi into `tools/bench/Dockerfile` if missing) | done 2026-12-18, bench |
 | 2 | `notify-in`: the proxy's `*.notify` answers into a subdirectory `notify-in` (0700, made by whichever starts first, as `tray-in`), which notify.c alone watches; notify.c stops watching the IPC directory | open |
 | 3 | The proxy reads `notify.tsv` and `tray-ids.tsv` only when they changed (their own dirty flags, as `geometry_dirty`), not on every full pass; `.tmp-notify` / `.tmp-tray` temp files are not taken for changes | open |
 | 4 | No 5 s polling in notify.c and tray.c: they end with the session by an event (the supervisor's pidfd or `PR_SET_PDEATHSIG`, or the supervisor ends them); the stale-host takeover stays | open |
@@ -38,6 +38,29 @@ found the code and tests solid but its plumbing costly on the Atom. Taking it me
 | 7 | Setup: nothing new to build against (same pkg-config set as tray); check that no other notification daemon is D-Bus-activated in our session first (the EeePC: `ls /usr/share/dbus-1/services/ | grep -i notif`); `libnotify-bin` (notify-send) only if a test needs it | open |
 | 8 | Bench: notify-send and a program with a tray icon (e.g. nm-applet or a test SNI) show balloons; pictures | open |
 | 9 | EeePC (ask first): deploy, relogin, a few apps' notifications; idle wakeups and CPU with `eee.sh sample` before and after (the bar: no new idle wakeups); showcase picture from there; IDEAS.md entry closed | open |
+
+## Idle measurements (EeePC)
+
+Before (2026-12-18, repo 8dc4c5d deployed, the session idle with one My Computer window open, ssh quiet,
+`eee.sh sample 60 5`, twice): **6.5% of one CPU, 196 wakeups/s** and **5.8%, 187 wakeups/s** (xp-explorer 4–4.4% and 48–52/s,
+xptray 0.8% and 17/s, wineserver 0.8% and 113–117/s, Xorg 0.2–0.3% and 6.5/s). The helpers below sample.py's cutoff, counted
+from `/proc/PID/task/*/status` over 60 s (scratch script, `ctxsw.sh`): tray 0, supervisor 0, wm 0 context switches; proxy.exe 6
+(0.1/s). The PR's 5 s polls would be 0.2/s per helper, under sample.py's cutoff: that is why they are counted this way.
+
+After: (task 9)
+
+## Progress
+
+- **Task 1** (2026-12-18, bench container `w4w-notify`): cherry-picked `4f0608f` (author leap0x7b kept). Conflicts: proxy.c
+  (the notification block before our window snapping, whose comment stays ours; the `WIN4WINE_SWITCHER`/`WIN4WINE_SHELL`
+  block dropped, so `notice_win7` stays 0 until task 6 removes it; our `tray-in` filter kept and `.notify` added to it),
+  tests/build.sh (both lines kept), docs: ours kept and the PR's additions written in English (architecture.md: overview,
+  IPC table, tray, a new "Notifications" section, start order; development.md: tests and layout; README, INSTALL: one line
+  each); `.github/readme/README.en.md` is not ours. Bridge builds without warnings. In the bench container:
+  `tests/notifications.py`, `tests/tray_takeover.py`, `tests/tray_host.py` all PASS (dbus-run-session and python3-gi were
+  already in the image). In the session: `gdbus call ... Notify` shows an XP balloon on a temporary icon (picture in the
+  scratchpad only; showcase pictures come from the EeePC). **XP's Explorer holds a balloon back while the user is idle** (no
+  input since before it came): the first two waited until the pointer moved. That is XP's behaviour, kept.
 
 ## Notes
 

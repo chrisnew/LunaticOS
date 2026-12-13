@@ -46,6 +46,7 @@ compile "$out/part-black-test.exe" "$root/tests/part-black.c" -luxtheme -lgdi32 
 compile "$out/notify-icon-test.exe" "$root/tests/notify-icon.c" -luxtheme -lshell32 -lgdi32 -luser32
 compile "$out/tray-blink-test.exe" "$root/tests/tray-blink.c" -lshell32 -lgdi32 -luser32
 compile "$out/nonclient-metrics-test.exe" "$root/tests/nonclient-metrics.c" -luser32
+compile "$out/notification-balloon-test.exe" "$root/tests/notification-balloon.c" -lshell32 -luser32
 compile "$out/theme-threads-test.exe" "$root/tests/theme-threads.c" -luxtheme -lgdi32 -luser32
 compile "$out/menu-layout-test.exe" "$root/tests/menu-layout.c" -luser32 -lgdi32
 compile "$out/menu-separator-test.exe" "$root/tests/menu-separator.c" -luser32

@@ -37,7 +37,7 @@ a faster machine can be passed with `--wine-install DIR`). All options: [INSTALL
 ## What it does
 
 - XP's Luna or Classic desktop, Welcome screen, sounds, screen savers, Display Properties and keys (Win+R, Win+E, Win+L, Alt+Tab).
-- Linux windows in XP frames, Linux programs in All Programs, Linux tray icons beside XP's network, battery and volume flyouts.
+- Linux windows in XP frames, Linux programs in All Programs, Linux tray icons beside XP's network, battery and volume flyouts, Linux notifications as XP's balloons.
 - Linux permissions and owners in XP's folder windows, Recycle Bin, private folders and XP's administrator prompt.
 - ISO images, USB sticks (also encrypted ones) and network drives as XP drives; folder sharing through Samba; printers
   through CUPS.
@@ -53,7 +53,7 @@ LightDM ─ XP Welcome greeter (greeter/)
         ├─ Wine 11.0 + patches (wine/patches/)
         │    └─ XP's explorer.exe, shell32.dll, … (extracted from your ISO)
         ├─ bridge-wm: an X11 WM + Win32 proxy windows (bridge-wm/)
-        └─ tray bridge (bridge-wm/tray.c)
+        └─ tray and notification bridges (bridge-wm/tray.c, session/notify.c)
 ```
 
 More in [docs/architecture.md](docs/architecture.md), [docs/design.md](docs/design.md) and
