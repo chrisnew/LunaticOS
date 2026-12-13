@@ -1,6 +1,8 @@
 # The XP session on Xvfb, for tools/bench/bench.sh. Built on the image of
 # wine/container-build.sh, so it has the same Debian 13 libraries as the Wine
-# install it runs, and MinGW for the bridge. fusermount3 (gvfs's mounts of
+# install it runs, and MinGW for the bridge. PulseAudio gives the session a
+# sound card that plays in real time into a null sink (bench.sh start), so
+# media players run and `parec -d null.monitor` records them. fusermount3 (gvfs's mounts of
 # network shares) is moved: an AppArmor profile of the Docker host's for that
 # path (Ubuntu's) would apply in here too, and refuse gvfs's folder.
 FROM win4wine-wine-build:trixie
@@ -13,7 +15,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
         cabextract p7zip-full locales dbus procps libgl1-mesa-dri mesa-utils udisks2 \
         libglib2.0-bin gvfs gvfs-backends gvfs-fuse smbclient samba gnome-keyring libsecret-tools iproute2 \
         avahi-daemon avahi-utils cups cups-client printer-driver-cups-pdf network-manager-gnome \
-        imagemagick gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
+        imagemagick gstreamer1.0-plugins-base gstreamer1.0-plugins-good pulseaudio pulseaudio-utils \
     && sed -i 's/^# *\(en_US.UTF-8 UTF-8\)/\1/; s/^# *\(ja_JP.UTF-8 UTF-8\)/\1/' /etc/locale.gen && locale-gen \
     && useradd -m -s /bin/bash tester && echo 'tester:Secret ^1' | chpasswd \
     && mv /usr/bin/fusermount3 /usr/local/bin/ && ln -s /usr/local/bin/fusermount3 /usr/bin/fusermount3 \

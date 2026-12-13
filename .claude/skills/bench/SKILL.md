@@ -33,6 +33,11 @@ earlier sessions: reuse one with `start` rather than making another.
 `start NAME '+timestamp,warn+seh'` sets session.json's `"debug"` (Wine channels; `+server` traces the wineserver). `logs NAME`
 prints the ends of the session's logs.
 
+Sound: `start` runs PulseAudio with a null sink, which plays in real time but is not heard. To check that something plays,
+record its monitor in `bench.sh sh` (`XDG_RUNTIME_DIR=/run/user/1000`): `timeout 3 parec -d null.monitor --format=s16le
+--rate=44100 --channels=2 > /tmp/mon.raw` and look at the samples' peak (0 is silence). Containers made before 2026-12-13
+lack PulseAudio: `rm` and `up` them.
+
 ## Driving it
 
 `bench.sh drive NAME ACTION...` runs `tools/eeepc/drive.py` (`--help` lists the actions) on the bench's display:

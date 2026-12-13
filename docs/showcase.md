@@ -5,7 +5,7 @@ starting it, and what to show at the event. Every feature that changes what is o
 that builds it (how: [`.claude/skills/screenshots`](../.claude/skills/screenshots/SKILL.md)).
 
 Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or **bench** (the session in Docker on Xvfb at
-1024x600, [`tools/bench`](../tools/bench/bench.sh); the same Wine and shell, but another user name, no sound, no network devices
+1024x600, [`tools/bench`](../tools/bench/bench.sh); the same Wine and shell, but another user name, a sound card nobody hears, no network devices
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 

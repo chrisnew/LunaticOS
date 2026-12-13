@@ -225,6 +225,12 @@ PY
 rm -f ~/.local/state/win4wine/status.json
 xdpyinfo >/dev/null 2>&1 || { rm -f /tmp/.X5-lock /tmp/.X11-unix/X5; setsid Xvfb :5 -screen 0 1024x600x24 -nolisten tcp > ~/xvfb.log 2>&1 < /dev/null & }
 for i in \$(seq 50); do xdpyinfo >/dev/null 2>&1 && break; sleep 0.1; done
+# A sound card for Wine: PulseAudio with a null sink, which plays in real time;
+# without one DirectShow's audio renderer fails and media players play nothing.
+if command -v pulseaudio >/dev/null && ! pulseaudio --check 2>/dev/null; then
+    pulseaudio --daemonize=yes --exit-idle-time=-1 -n --load='module-null-sink sink_name=null' \
+        --load=module-native-protocol-unix > ~/pulseaudio.log 2>&1 || echo 'no PulseAudio: see ~/pulseaudio.log'
+fi
 EOF
     docker exec -d -u tester -w "$checkout" -e HOME=$home -e USER=tester -e LANG=en_US.UTF-8 \
         -e XDG_RUNTIME_DIR=$runtime -e DISPLAY=:5 "$name" \
