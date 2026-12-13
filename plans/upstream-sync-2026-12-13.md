@@ -150,7 +150,11 @@ Wine changes are compiled per module when ported (`patch-edit.py make`) and trie
 | `0b09111` patch-state and binary patches | `8a22a8c` | |
 | `3daad7f` WM full screen on its own monitor | `8f42dd5` | Windows 7's Start-button overlays not taken; libxcb-randr0-dev in setup.sh, Dockerfile, debian.sh; wm_steps passes; a two-monitor check needs the EeePC with an external monitor or a real session (Xvfb's setmonitor did not take) |
 | `9d484a7` sounds (XP part) | `e91cbdb` | session: startup sound at the first logon after boot, logon sound later, SystemExit at shut down; their Wine 0320 → our **0230** (maybe); Windows 7's scheme and startup sound not taken; bench: boot-id stamp written; MessageBeep tried in task 4 |
-| `e1e9e51` Task Manager keys, keyboard after a minimize, zone kept | (this commit) | their import of our 12ced12, 864b829, 648cc7e, eb8ee90, 9c91ef7 (all in master); only the labwc keybinds are new, with our word `ctrl-alt-del` |
+| `e1e9e51` Task Manager keys, keyboard after a minimize, zone kept | `9d79b59` | their import of our 12ced12, 864b829, 648cc7e, eb8ee90, 9c91ef7 (all in master); only the labwc keybinds are new, with our word `ctrl-alt-del` |
+| `0454896` tests/jet.c without a plan reference | — | not taken: we have plans/jet.md |
+| `60ce812` remove proxy.c.orig and wm.c.orig | — | nothing to do: the .orig files came with e1e9e51, not taken |
+| `fd54061` Wine 0200 (theirs): bitmaps from a surrogate, one surrogate per class | — | not taken: found with Windows 7's Personalization (thumbnails from a DllSurrogate); XP's shell makes its thumbnails in process. A general COM fix (rpcss, combase), but one hunk builds on their 0167, which we never took; take both together if an XP program ever needs it |
+| `70ab276` their 0201 list view positions (0328–0330 are Windows 7's) | (this commit) | our **0231** (good); `tests/listview-positions.c` fails with the current Wine on the bench, to pass with task 4's build |
 
 Patches a port touches get the `Upstream:` header line from their row if they lack it (197 lacked one on
 2026-12-13; the hook refuses otherwise): 0162 (good), 0189 (no) so far.

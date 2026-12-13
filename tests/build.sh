@@ -129,3 +129,4 @@ python3 "$root/tests/font_parser.py"
 compile "$out/classic-start-sizing-test.exe" -municode \
     "$root/tests/classic-start-sizing.c" "$out/classic-start-sizing-res.o" \
     -luxtheme -lcomctl32 -lgdi32
+compile "$out/listview-positions-test.exe" "$root/tests/listview-positions.c" -lcomctl32

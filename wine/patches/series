@@ -228,3 +228,4 @@
 0228-comctl32-propsheet-frame-own-context.patch
 0229-gdi32-uniscribe-fallback-baseline.patch
 0230-user32-message-beep-sound-scheme.patch
+0231-comctl32-listview-early-positions.patch
