@@ -1,7 +1,9 @@
 # Upstream follow-up of 2026-12-13: Hardware tabs, GStreamer, XComposite
 
-Status (2026-12-13): **in progress.** Tasks 1–4 done (GStreamer, XComposite, Wine 0242 committed; the Hardware tabs work on the
-bench); task 5's media and 3D checks next. Nothing on the EeePC yet.
+Status (2026-12-13): **bench done, EeePC next.** Tasks 1–6 done on the bench: the Hardware tabs (Wine 0242), WMP 9 plays WAV,
+MP3, WMA and WMV (GStreamer, XP's decoders registered `041cbc9`, Wine 0243 `157a79b`), 3D Pipes in Display Properties'
+preview (XComposite, Wine 0244); pictures in docs/showcase.md. Waiting for the user: **D1** (plugins ugly and libav:
+recommended to leave them out) and **D2** with the OK to deploy to the EeePC (task 8). Not pushed yet.
 
 ## Why
 
@@ -115,11 +117,59 @@ ffmpeg here: an 8 s WMV (wmv2 + wmav2, 320x240) and a 6 s MP3. The WAV: `C:\wind
 - Pictures: [docs/showcase.md, "Hardware tabs list the mice and keyboards"](../docs/showcase.md#hardware-tabs-list-the-mice-and-keyboards)
   (`hardware-tab-keyboard.png`, `hardware-tab-mouse-driver.png`, bench; to be replaced from the EeePC).
 
+## Task 5: media (bench, 2026-12-13)
+
+Media Player 9 played nothing at first, with GStreamer too. Three causes, in order:
+
+1. **The bench has no sound card** (no `/dev/snd`, no PulseAudio): DirectShow's audio renderer cannot open, so "cannot play the
+   file". Not an XP problem; the bench now starts PulseAudio with a null sink (`tools/bench/Dockerfile`: `pulseaudio
+   pulseaudio-utils`; `bench.sh start`), and `parec -d null.monitor` records what Wine plays. With it the Logon Sound.wav
+   plays through Wine's "GStreamer splitter filter" (winegstreamer) into the DirectSound renderer: **p2-bugs task 3's 4th cause
+   was the missing GStreamer** (Wine's WAVE parser lives in winegstreamer).
+2. **WMA and WMV: "The audio codec identified by the format tag 161 is required" / "The WMV2 codec is required".** XP's
+   wmvcore.dll (native for wmplayer.exe) creates the WMA and WMV decoder DMOs by class; Wine registers its own wmadmod.dll and
+   wmvdecod.dll in system32 for those classes, and wmplayer.exe's `AppDefaults` say `native` for wmadmod and wmvdmod, so Wine
+   refuses its builtin there (`couldn't load in-process dll C:\windows\system32\wmadmod.dll`). XP's own wmadmod.dll and
+   wmvdmod.dll were extracted beside wmplayer.exe but never registered (wmp.inf does not; XP's setup did). Fix in w4w
+   (`installWMP`): `wmpRegister` gains wmadmod, wmvdmod, wmv8dmod, mp43dmod, wmspdmod; `WineBuild`'s marker `+media3` →
+   `+media4`, so existing prefixes run installWMP again. Checked: after `bench.sh prefix` the classes point at
+   `C:\Program Files (x86)\Windows Media Player\wmadmod.dll` / `wmvdmod.dll`.
+3. **Then the player showed "Playing" but stayed at 0:00 with silence** (monitor peak 0), and a WMV showed no picture: a
+   Wine bug. Wine's `MediaControl_Run` leaves the run to `async_run_cb()` while a renderer still pauses; that loop gave up at
+   a filter answering `VFW_S_CANT_CUE`, which XP's WMRenderer source does once the DirectSound renderer has its preroll, and
+   never started the graph. **Wine 0243** (quartz, no opt-in, verdict good) starts the graph then, as `MediaControl_Run`
+   already does for `VFW_S_CANT_CUE`.
+
+Result with 0243 (`.local/tmp/wine-build-followup3.log`, exit 0) and the registered decoders, fresh `bench.sh start`:
+beethov9.wma at 00:13 after 12 s (monitor peak 1169), test.wmv with its moving picture and sound (peak 2065), the WAV
+(peak 198), test.mp3 (peak 1946, via XP's wmvcore and Wine's MP3 decoder DMO). Pictures in the scratchpad (`final-*.png`).
+
+Not working, found on the way (not part of this plan's checks):
+- WMP's visualizations stay black: Wine's ddraw fails `SetSurfaceDesc` ("Failed to create draw texture", every frame).
+- AVI: a Video 1 AVI plays its sound without the picture (winegstreamer drops the stream: "Unhandled caps
+  video/x-msvideocodec"); XP's clock.avi (RLE with a numeric fourcc, TrueSpeech) fails. With gstreamer1.0-libav installed
+  by hand: the Video 1 AVI still has no picture, clock.avi stops on an assertion in winegstreamer's quartz_parser.c:1621.
+  An MPEG-1 .mpg fails with and without libav.
+- mplayer2.exe (Media Player 6.4) does not start: it imports msdxm.ocx, which is not extracted.
+- WMV video is stretched to the whole video area (Wine's VMR7 windowless `SetVideoPosition` is a stub).
+
+## Task 5: 3D in a child window (bench, 2026-12-13)
+
+XP's 3D Pipes in Display Properties » Screen Saver: with XComposite the preview showed the pipes, but 30 pixels too high and
+2 to the left, with the wallpaper preview below (`ss-pipes.png` in the scratchpad). Cause, a Wine bug: winex11 copies an
+offscreen OpenGL child into the toplevel's X window using the toplevel's client offset from its visible rect, which only
+the toplevel's process knows; the screen saver (`sspipes.scr /p HWND`) is another process, so the offset was left out.
+**Wine 0244** (winex11, no opt-in, verdict good) takes it from where the client area is on the screen and where the X
+window is on the root. Probe **`tests/gl-child.c`** (built by tests/build.sh): same process PASS before and after; `other`
+(a second process draws the child) FAIL before, PASS after. A full build (`.local/tmp/wine-build-followup4.log`, exit 0)
+and all 244 patches applied to an unmodified Wine 11.0 (`w4w patch-state --apply`).
+
 ## Decisions
 
 - **D1 — which GStreamer plugins** (asked after task 5, with what the bench shows XP uses): base and good are needed for
-  WAV/AVI/MP3 through DirectShow; ugly and libav (35 + 220 MB on a fresh install, 1 MB and nothing on the EeePC) only for
-  Wine's builtin wmvcore (WMA/WMV outside WMP 9) and MPEG video.
+  WAV/MP3 through DirectShow; ugly and libav (35 + 220 MB on a fresh install, 1 MB and nothing on the EeePC) only for
+  Wine's builtin wmvcore (WMA/WMV outside WMP 9) and MPEG video. Bench: with libav WMP 9 plays nothing more (AVI and MPEG-1
+  still fail, above); WMA and WMV play with XP's own decoders. Recommendation: leave ugly and libav out (upstream adds them).
 - **D2 — the EeePC's package clash** (asked before the deploy): e.g. build `libpciaccess-dev 0.17-3+w4w1` beside the rebuilt
   library with `tools/eeepc/libpciaccess/build.sh` and install it, and `libdw-dev libelf-dev` from trixie-backports; logged in
   LOG.md as the EeePC's own.
@@ -132,8 +182,8 @@ ffmpeg here: an 8 s WMV (wmv2 + wmav2, 320x240) and a 6 s MP3. The WAV: `C:\wind
 | 2 | `07ddbd7` GStreamer: setup.sh (with comments), container-build.sh's image, tools/bench/Dockerfile, scripts/debian.sh, wine/build.sh stops without it; docs | **done** 2026-12-13, `9880106` (plugins base and good only until D1; the build image's configure: `checking for gst_pad_new in -lgstreamer-1.0... yes`, build.sh's check passes) |
 | 3 | `6ffa1ae` XComposite: the same places | **done** 2026-12-13, `112e601` (configure: `-lXcomposite... libXcomposite.so.1`) |
 | 4 | `2f4a6a8` Hardware tabs: Wine 0242 (XP port), w4w extract and extras (`Version` raised), docs/patches.md row, counts, verdict, architecture.md | **done** 2026-12-13 on the bench ("Progress of task 4") |
-| 5 | Whole series on a clean tree, full Wine build (`wine/container-build.sh`), its size; bench: Hardware tabs list the devices (and their properties open); WMP 9 plays a WAV, a WMA and a WMV; 3D Pipes' preview in Display Properties | |
-| 6 | Showcase pictures of what is visible (Hardware tab, WMP playing, 3D screen saver preview) | |
-| 7 | D1 (plugins) | |
+| 5 | Whole series on a clean tree, full Wine build (`wine/container-build.sh`), its size; bench: Hardware tabs list the devices (and their properties open); WMP 9 plays a WAV, a WMA and a WMV; 3D Pipes' preview in Display Properties | **done** 2026-12-13 on the bench: all passed, after three fixes of ours: XP's decoders registered (`041cbc9`), Wine 0243 (`157a79b`), Wine 0244 (with `tests/gl-child.c`); the bench got a sound card (PulseAudio null sink). "Task 5: media", "Task 5: 3D in a child window" |
+| 6 | Showcase pictures of what is visible (Hardware tab, WMP playing, 3D screen saver preview) | **done** 2026-12-13 on the bench: docs/showcase.md "Hardware tabs …", "Windows Media Player 9 plays music and video", "3D screen savers in the preview"; to be replaced with EeePC pictures in task 8 |
+| 7 | D1 (plugins) | asked 2026-12-13 (recommendation: leave ugly and libav out) |
 | 8 | EeePC (ask first; D2): `container-build.sh --deploy`, setup.sh there, LOG.md; memory and start time against tools/eeepc/README.md's table | |
 | 9 | docs/upstream-sync.md: the three no longer "put off", their 0296 → our 0242 | |

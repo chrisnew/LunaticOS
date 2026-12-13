@@ -9,6 +9,17 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## 3D screen savers in the preview
+
+Display Properties » **Screen Saver** shows XP's OpenGL screen savers (3D Pipes, 3D Flying Objects, 3D Text) running in its
+little monitor. Wine is now built with XComposite, taken from upstream win4wine, and Wine 0244 puts the picture on the
+preview, which the screen saver's own process draws into
+([plans/upstream-followup-2026-12-13.md](../plans/upstream-followup-2026-12-13.md)).
+
+<img src="images/showcase/screensaver-3d-pipes-preview.png" alt="Display Properties, Screen Saver tab: 3D Pipes selected, and its pipes drawn in the preview monitor's screen" width="404" />
+
+*Bench, 2026-12-13 (repo 157a79b with Wine 0244).*
+
 ## Windows Media Player 9 plays music and video
 
 XP's own Windows Media Player 9 plays WMA and WMV files with XP's own decoders, and WAV and MP3 through Wine's DirectShow

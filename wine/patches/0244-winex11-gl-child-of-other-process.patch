@@ -1,0 +1,58 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] winex11: put OpenGL drawn into another process's window on its child
+
+Purpose: XP's 3D screen savers show their picture in Display Properties'
+preview monitor.
+Wine before: with XComposite, OpenGL and Direct3D drawn into a child window
+are drawn offscreen and copied into the toplevel's whole window, at the
+child's place relative to the toplevel's client area, moved by the
+toplevel's client offset from its visible rect (data->rects). That data
+exists only in the process that owns the toplevel. A screen saver's preview
+is drawn by the .scr process (`/p HWND`) into a child of Display Properties'
+window, so the offset was left out and the picture was drawn as many pixels
+up and left as the dialog's frame is wide: 30 up into the tab, with the
+wallpaper preview showing below it.
+Change: for a toplevel of another process, the offset is taken from where the
+toplevel's client area is on the screen and where its whole window is on the
+root window (XTranslateCoordinates, root_to_virtual_screen).
+Evidence: tests/gl-child.c on the bench (2026-12-13): its child of the same
+process PASS before and after; drawn by a second process ("other"), before
+FAIL (the child's bottom right corner had the dialog colour, 6 pixels above
+the child was red), after PASS. XP's 3D Pipes fills the preview monitor's
+screen.
+Scope: OpenGL and Direct3D child windows whose toplevel belongs to another
+process; nothing else changes (one X round trip per frame for those).
+Upstream: good: a fix in Wine's own presentation code with nothing of
+LunaticOS in it, and a cross-process case that Wine's tests can show.
+---
+ dlls/winex11.drv/init.c | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+
+diff --git a/dlls/winex11.drv/init.c b/dlls/winex11.drv/init.c
+index 8263038..14336a4 100644
+--- a/dlls/winex11.drv/init.c
++++ b/dlls/winex11.drv/init.c
+@@ -455,6 +455,23 @@ static void X11DRV_client_surface_present( struct client_surface *client, HDC hd
+                     data->rects.client.top - data->rects.visible.top );
+         release_win_data( data );
+     }
++    else if (window)
++    {
++        /* The toplevel belongs to another process (a screen saver's preview
++         * in Display Properties), which alone knows its visible rect: place
++         * the picture by where the toplevel's whole window is on the root. */
++        UINT dpi = NtUserGetWinMonitorDpi( hwnd, MDT_RAW_DPI );
++        POINT client = {0, 0}, pos;
++        Window child;
++        int x, y;
++
++        NtUserMapWindowPoints( toplevel, 0, &client, 1, dpi );
++        if (XTranslateCoordinates( gdi_display, window, root_window, 0, 0, &x, &y, &child ))
++        {
++            pos = root_to_virtual_screen( x, y );
++            OffsetRect( &rect_dst, client.x - pos.x, client.y - pos.y );
++        }
++    }
+ 
+     if (get_dc_drawable( surface->hdc_dst, &rect ) != window || !EqualRect( &rect, &rect_dst ))
+         set_dc_drawable( surface->hdc_dst, window, &rect_dst, IncludeInferiors );
