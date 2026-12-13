@@ -202,7 +202,7 @@ def missing_groups(output):
               'print': ('print/printui.dll', 'print/compstui.dll'),
               'data': ('data/msado15.dll', 'data/msjet40.dll', 'data/msjetoledb40.dll'),
               'accessories': ('accessories/accessor.inf', 'accessories/mspaint.exe', 'accessories/appwiz.cpl',
-                              'accessories/synceng.dll'),
+                              'accessories/synceng.dll', 'accessories/banana.ani'),
               'midi': 'midi/gm.dls', 'settings': ('settings/timedate.cpl', 'settings/main.cpl', 'settings/devmgr.dll',
                            'settings/mmsys.cpl', 'settings/mmdriver.inf', 'settings/netid.dll'),
               'fonts': tuple(f'fonts/{name}' for name in language_files(output))}

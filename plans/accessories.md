@@ -84,7 +84,7 @@ names are `%strings%` of the INF's `[Strings]`, so German or Japanese media give
 
 | INF | Components installed | Left out, and why |
 |---|---|---|
-| `accessor.inf` | `Calc`, `CharMap` (System Tools), `Paint` (`PaintAddReg`: Paint.Picture, PBrush), `Templates` (the New menu's template files into the profile's Templates, `Templates.AddReg`: `.bmp`, `.wav` ShellNew), `Deskpaper` (XP's 11 extra wallpapers into Windows) | `ClipBook` (needs NetDDE; XP gives it no Start menu item), `MousePoint` (cursor schemes; XP's Mouse Properties is not installed) |
+| `accessor.inf` | `Calc`, `CharMap` (System Tools), `Paint` (`PaintAddReg`: Paint.Picture, PBrush), `Templates` (the New menu's template files into the profile's Templates, `Templates.AddReg`: `.bmp`, `.wav` ShellNew), `Deskpaper` (XP's 11 extra wallpapers into Windows) | `ClipBook` (needs NetDDE; XP gives it no Start menu item), `MousePoint` (cursor schemes; installed since 2026-12-13, upstream b7bd464, with Wine 0241) |
 | `games.inf` | `Games` (the folder), `Freecell`, `Hearts`, `Minesweeper`, `Solitaire`, `Spider` | |
 | `pinball.inf` | `Pinball` (Program Files\Windows NT\Pinball, its App Paths key) | |
 | `multimed.inf` | `MPlay` (Media Player 5.1, `mplay32.exe`, Entertainment), `Rec` (Sound Recorder), `Vol` (Volume Control) | |

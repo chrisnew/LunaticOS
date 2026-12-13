@@ -371,6 +371,9 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
   (xinput) and xset; on Wayland it rewrites labwc's rc.xml (the session's copy, `WIN4WINE_LABWC_RC`) and sends SIGHUP. Linux
   programs get the same settings. At each logon the supervisor applies the prefix's registry values the same way
   (`settings input-prefix`).
+  The Pointers tab's schemes are ACCESSOR.INF's `MousePoint` component (the schemes and their cursors in
+  `C:\windows\Cursors`, installed by `prefix/xp_components.py`); a scheme chosen there changes the pointers of running
+  programs at once (patch 0241). XP's Windows Default has empty values, which keep the session's X cursor theme.
 - Power Options (XP's powercfg.cpl and batmeter.dll): the schemes are XP's, from the user's HIVEDEF.INF and HIVESFT.INF
   (`prefix/extras.py`); Wine 0222 keeps them in the registry as XP does. The session (`session/screen.c`) gives idle-watch the
   chosen scheme's "Turn off monitor" and "System standby" times: the X server's DPMS turns the monitor off, and standby is

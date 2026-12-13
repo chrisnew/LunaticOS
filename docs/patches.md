@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 240 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 241 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `wine/patch-state.py` (on a partly patched source it applies only
 what is missing).
 
@@ -393,7 +393,8 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | 0237 | user32: of an icon group's images nearest in size and depth, a colour lookup takes the one with more colours (`bColorCount`, 0 counting as 256) and a monochrome one the one with fewer, whatever their order, as measured on XP with `LookupIconIdFromDirectoryEx` (36 lookups). Found with FreeCell's 8-colour icon. From upstream win4wine's 0376 | no | good |
 | 0238 | user32: a shrunken icon's colour plane is the area-weighted average of the source pixels, not one `StretchDIBits` under `BLACKONWHITE`, which crushed most colours to black; exact against XP at 2:1, close at other ratios. Small icons of programs with only a 32x32 image (FreeCell, Minesweeper) were black silhouettes. From upstream win4wine's 0377 (yuyukkuri's PR #14) | no | maybe |
 | 0239 | win32u: a classic caption's solid part behind the icon is as wide as the caption bar is high, and its gradient ends 2 pixels later, as measured on XP (a classic caption through `SetWindowTheme`) and on Windows 2000. From upstream win4wine's 0378 | no | good |
-| 0240 | win32u: in a shell session, `SetSysColors` makes every top-level window's thread read the system colours again (`WM_WINE_SYSCOLORS`, before `WM_SYSCOLORCHANGE`), so colours that XP's Display Properties set from rundll32 reach the taskbar and the running programs at once, not at the next logon; a changed colour's brush and pen are replaced, not deleted. Upstream win4wine's 0340 (Windows 7's, widened to every shell in its c70d15a) | no | maybe |
+| 0240 | win32u: in a shell session, `SetSysColors` makes every top-level window's thread read the system colours again (`WM_WINE_SYSCOLORS`, before `WM_SYSCOLORCHANGE`), so colours that XP's Display Properties set from rundll32 reach the taskbar and the running programs at once, not at the next logon; a changed colour's brush and pen are replaced, not deleted. Upstream win4wine's 0340 (Windows 7's, widened to every shell in its c70d15a) | yes (shell session) | maybe |
+| 0241 | user32, win32u: in a shell session the system cursors are the files of the user's pointer scheme (`HKCU\Control Panel\Cursors`; empty values keep user32's cursors and the X cursor theme), and `SPI_SETCURSORS` broadcasts `WM_SETTINGCHANGE`, on which each process swaps the new pictures into its shared cursor handles, so XP's Mouse dialog changes the pointers of running programs at once. Upstream win4wine's 0333 and 0343 (as of b7bd464) | yes (shell session) | no |
 
 ## Order
 
