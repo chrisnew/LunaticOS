@@ -138,7 +138,7 @@ shares and no saved password:
 
 ```sh
 tools/bench/bench.sh sh w4w-smb <<'EOF'
-export $(tr '\0' '\n' < /proc/$(pgrep -f '^python3 session/supervisor' | head -1)/environ | grep '^DBUS_SESSION_BUS_ADDRESS=')
+export $(tr '\0' '\n' < /proc/$(pgrep -x supervisor | head -1)/environ | grep '^DBUS_SESSION_BUS_ADDRESS=')
 secret-tool clear protocol smb
 WIN4WINE_PROBES=/tmp/probes tests/build.sh >/dev/null
 python3 session/wine.py 'Z:\tmp\probes\netdrive-test.exe'
