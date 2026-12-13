@@ -245,3 +245,4 @@
 0245-oleacc-std-accessible-proxy.patch
 0246-win32u-banded-region-copy.patch
 0247-win32u-caret-elsewhere-no-request.patch
+0248-win32u-region-reply-buffer.patch

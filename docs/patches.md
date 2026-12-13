@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 247 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 248 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -401,6 +401,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | 0245 | oleacc: `CreateStdAccessibleProxyA` and `W` give the accessible object of the class named, for a superclassed control (as documented); they were stubs. XP's Search Companion calls it for each of its controls (`SA_Button`, a superclassed Button) inside their creation, where the stub's exception was swallowed and its expand buttons were missing (`tests/std-accessible-proxy.c`). It belongs with 0001–0011 and has not been renumbered yet | no | good |
 | 0246 | win32u: `ExtCreateRegion` copies a rectangle list that is already banded (sorted, as the wineserver's visible and window regions and `GetRegionData` give them) in one pass, merging touching bands with the same spans, instead of a union per rectangle, which was quadratic; the region is the same rectangle for rectangle (`tests/region-create.c`). Microsoft Agent's Rover animates through a window region of ~90 rectangles ten times a second, and each frame built about ten such regions: a frame of `tests/agent-frame.c` took 590 µs, now 365 µs, on the bench. It belongs with 0001–0011 and has not been renumbered yet | no | good |
 | 0247 | win32u: `HideCaret` and `ShowCaret` on a window that has not the caret fail with `ERROR_ACCESS_DENIED` from the shared input state (`input_shm_t`'s caret window) without a request, as the server would answer. `BeginPaint` and `EndPaint` call them for every window painted, and most have no caret: two round trips per paint (`tests/caret-owner.c`, the same answers before and after). It belongs with 0001–0011 and has not been renumbered yet | no | good |
+| 0248 | win32u: window and visible regions are fetched with room for 256 rectangles, not 16, so a shaped window's region (Microsoft Agent's Rover: ~90) takes one request instead of two. It belongs with 0001–0011 and has not been renumbered yet | no | maybe |
 
 ## Order
 
@@ -496,7 +497,8 @@ The sorting so far:
     yet run on Windows), 0218 (the watermark's area repainted on a page change: a screenshot, no probe), 0221 (SPI_SETMOUSESPEED's pvParam would go on its own; the rest hands the values to our settings helper), 0222 (the registry-backed power schemes follow XP's documented layout and would go on their own; the capabilities and SetSuspendState go through our helper), 0225 (the name checks measured on XP, the workgroup functions and the shared svchost would go split up; the rename goes through our helper), 0228 (the frame in Common Controls 6's own context is inferred from XP's themeui, without a probe on Windows), 0229 (the
     fallback font's baseline is inferred from Japanese XP's Notepad, not probed on Windows; needs a test), 0236 (the gradient
     step measured on XP only; Wine's dib tests hash gradients and pass on today's Windows, so they must be run with it), 0238
-    (the icon shrink matches XP exactly only at 2:1).
+    (the icon shrink matches XP exactly only at 2:1), 0248 (a region reply buffer of 256 rectangles: a size picked by measuring
+    one program; upstream may prefer remembering the last size).
   - A general part would go on its own: 0017 (expanding the sound scheme's REG_EXPAND_SZ paths; expanding a SND_FILENAME
     path is not documented), 0114 (the API; the frame drawing is ours), 0116 (the padded border in SM_CXFRAME, measured on
     Windows 7; the rest serves our frame), 0118 (DTT_CALLBACK; DTT_COMPOSITED's opaque pixels are a guess, and a NULL check is
