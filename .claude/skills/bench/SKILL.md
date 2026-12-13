@@ -108,6 +108,23 @@ registers a made-up product for trying a double-click without Office. To see wha
 put XP's own DLL (here `I386/MSI.DL_` from the XP media, `cabextract`ed into `.local/`) next to a probe and run it with
 `WINEDLLOVERRIDES=msi=n`: only its public functions are called. It does not work for every DLL (many need XP's kernel).
 
+## Where a process spends its time
+
+The bench counts calls, not speed, but it shows where the time and the wakeups go (plans/rover-idle-cpu.md):
+
+- `tools/bench/threadwake.sh NAME SECONDS xp-explorer wineserver`: context switches per second and CPU ticks of every thread
+  of those processes. Wine threads are all named after their process; tell them apart by Wine thread id in a trace.
+- `bench.sh start NAME '+server'` writes the wineserver's requests to `proxy.log` (in `~/.local/state/win4wine`; `+relay`
+  and the other channels go to each program's log, the shell's to `xp-shell.log`). `python3 tools/bench/reqcount.py LOG
+  auto|UNIX_PID [REQUEST]` gives the requests per thread per call of REQUEST (default `set_window_region`).
+  `RelayInclude` needs `dll.*` (`user32.*;gdi32.*`); a bare `user32` matches nothing.
+- `tools/bench/pmp.sh NAME PID OUT` samples every thread's stack with gdb (`PMP_N` samples, `PMP_MS` apart; perf is not
+  allowed here) from a sibling container with `CAP_SYS_PTRACE` (image `w4w-bench-gdb`, built the first time);
+  `python3 tools/bench/pmp-report.py OUT [TID] [DEPTH]` sums them up. Only the unix side (`win32u.so`, `ntdll.so`,
+  `winex11.so`) has names. Sample a program that is busy all the time (`tests/agent-frame.c fast`, for instance): an idle
+  one is almost always found waiting.
+- After a killed probe the next ones may hang without any output: `stop` and `start` the session.
+
 ## USB sticks and memory cards
 
 The container has no block devices of its own, so `tools/bench/udisks-mock.py` stands in for UDisks2 on its system bus, and
