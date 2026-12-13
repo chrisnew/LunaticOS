@@ -58,6 +58,10 @@ grep -q '^#define SONAME_LIBCUPS' include/config.h ||
 # settings do not reach the system.
 grep -q '^PULSE_LIBS = .*-lpulse' Makefile ||
     { echo 'Wine would have no PulseAudio/PipeWire sound: install libpulse-dev (Arch: libpulse)' >&2; exit 1; }
+# Without it winegstreamer is not built, and Wine's DirectShow, which has its
+# WAVE, AVI and MPEG readers and decoders there, plays no media files.
+grep -q '^GSTREAMER_LIBS = .*-lgstreamer' Makefile ||
+    { echo 'Wine would not play media files: install libgstreamer1.0-dev and libgstreamer-plugins-base1.0-dev' >&2; exit 1; }
 if [[ -n ${WIN4WINE_PROGRESS:-} ]]; then
     # For w4w progress: the compiler runs that make has left to do
     echo '>>> Counting the files to compile'

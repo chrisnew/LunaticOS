@@ -107,6 +107,12 @@ packages=(
     libx11-dev libxext-dev libxrender-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev
     # (libpulse-dev: Wine plays through PipeWire or PulseAudio and sets the system volume, Wine 0223)
     libfreetype-dev libfontconfig-dev libgnutls28-dev libgl-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev libcups2-dev
+    # (GStreamer: winegstreamer, where Wine's DirectShow has its WAVE, AVI and MPEG
+    # readers and decoders; without it Windows Media Player 9 plays no .wav, .mp3 or .avi)
+    libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+    # (the GStreamer elements winegstreamer builds its pipelines from: wavparse,
+    # avidemux, mpg123 in good; decodebin and the converters in base)
+    gstreamer1.0-plugins-base gstreamer1.0-plugins-good
     gcc-mingw-w64-i686 gcc-mingw-w64-x86-64
     # extraction, prefix creation
     cabextract p7zip-full xvfb xauth

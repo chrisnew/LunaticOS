@@ -54,7 +54,7 @@ once. Setup rewrites the session and replaces a Python Welcome screen with the C
 
 ## 2. What the script does
 
-1. Installs packages (Wine's build dependencies, Xorg, Go for building the `w4w` tools that create the prefix, fcitx5 + Mozc, UDisks2 for mounting disc images and USB sticks, gvfs and Samba for network drives and sharing, CUPS for printing, …), and LightDM if there is no display manager.
+1. Installs packages (Wine's build dependencies, Xorg, Go for building the `w4w` tools that create the prefix, fcitx5 + Mozc, UDisks2 for mounting disc images and USB sticks, gvfs and Samba for network drives and sharing, CUPS for printing, GStreamer for Wine's media playback, …), and LightDM if there is no display manager.
    It sets Samba up for XP's folder sharing (`.local/bridge/samba-setup`, `session/samba-setup.c`): in `/etc/samba/smb.conf` the `[homes]`,
    `[printers]` and `[print$]` shares are switched off and **visitors from the network, guests or with an account, act as `lunatic-net`**, a system account made for them (no login, no home folder). It gets only what others may read or change, so what is private to you stays closed. Visitors reach only the folders you share from XP (never your home folder itself, and no files whose names start with a dot); a polkit rule lets the XP session start and stop Samba, which no longer starts at boot.
    It also lets XP's User Accounts change accounts (`.local/bridge/account-setup`): a root-owned copy of the program of
