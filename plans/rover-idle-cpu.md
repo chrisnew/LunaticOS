@@ -1,8 +1,8 @@
 # Rover's idle CPU
 
 Status (2026-12-13): **in progress**. Cause found (task 3): Agent's own 10.6 frames/s region animation, made expensive by
-Wine. First fix done on the bench: Wine 0246 (regions in one pass). Next: task 4b, fewer wineserver round trips per frame
-(reply buffers, the caret, the top-level's surface region), then the EeePC (ask first).
+Wine. Fixed on the bench: Wine 0246 (regions in one pass: CPU), 0247–0249 (fewer round trips: wakeups). Next: task 4c (the
+same paths elsewhere in the session), then task 5 on the EeePC, which needs the user's go-ahead.
 
 Microsoft Agent's Rover, drawn inside `xp-explorer.exe` in the Search Companion (plans/search-companion.md, Wine 0245,
 extras 63), costs about a fifth of the Atom's CPU while he stands still. Find out why, and fix it in Wine if the cause is
@@ -33,7 +33,7 @@ is not clearly better.
 | 2 | Find the repeating calls: Wine debug channels (`+server`, `+timer`, `+message`, `+winmm`, `+dsound`, `+pulse`), relay | done 2026-12-13: a 96 ms window timer, see Findings | bench |
 | 3 | Name the cause with evidence, here | done 2026-12-13, see "Cause" | bench |
 | 4a | Wine 0246: `ExtCreateRegion` of a banded list in one pass (the CPU) | done 2026-12-13 | bench |
-| 4b | Fewer round trips per frame (the wakeups): see "Round trips" | open | bench |
+| 4b | Fewer round trips per frame (the wakeups): Wine 0247 (caret), 0248 (region reply buffer), 0249 (owner hint) | done 2026-12-13 | bench |
 | 4c | Same paths elsewhere in the session (idle shell's ~150 wakeups/s, xptray, other programs) | open | bench |
 | 5 | EeePC (ask the user first): deploy the Wine build, the three sample rows again | open | EeePC |
 
@@ -116,13 +116,43 @@ is needed for them to take the fast path (seen with a debug print, not kept).
 - Real Rover on the bench, `threadwake.sh` over 30 s, old and new win32u.so twice each: the shell's two threads 30 → 23–24
   CPU ticks, wineserver 13–14 either way; wakeups unchanged (309/s and ~138/s, wineserver ~555/s).
 
-## Round trips (task 4b, open)
+## Round trips (task 4b, bench 2026-12-13)
 
-Per frame on Agent's thread (`+server`, 247 frames): set_queue_mask 5, get_update_region 5, get_window_region 4,
-get_visible_region 2, redraw_window 2, set_caret_info 2, and one each of get_message, kill_win_timer, set_window_region,
-set_window_pos, get_window_children_from_point, start_hook_chain, send_message, get_message_reply, set_win_timer. The
-parent's thread adds ~12. Candidates:
-- `get_window_region` (window.c) and `get_visible_region` (dce.c) start with a 256-byte reply buffer (16 rects), so every
-  shaped region costs two requests: ~3 per frame.
-- `BeginPaint`/`EndPaint` hide and show the caret with a server request each (ACCESS_DENIED: these threads have none): 4.
-- `apply_window_pos` → `update_surface_region` of the top-level after a child's SetWindowPos: 2 (and a flush).
+Per frame on Agent's thread with Wine up to 0245 (`+server`, 53 frames): set_queue_mask 5, get_update_region 5,
+get_window_region 4, get_visible_region 2, redraw_window 2, set_caret_info 2, and one each of get_message, kill_win_timer,
+set_window_region, set_window_pos, get_window_children_from_point, start_hook_chain, send_message, get_message_reply,
+set_win_timer. The parent's thread: get_visible_region 3.6, set_caret_info 2.4, get_message 1.9, … (11.7).
+
+- **Wine 0247**: `HideCaret`/`ShowCaret` on a window that has not the caret answer from the shared input state
+  (`input_shm_t.caret`), as the server would (ACCESS_DENIED). BeginPaint/EndPaint call them for every paint.
+  `tests/caret-owner.c` gives the same answers and last errors before and after (32/64-bit; incl. attached input).
+  `HideCaret(NULL)` without a caret answers TRUE in Wine (before and after); XP's answer is unknown, so it is only printed.
+- **Wine 0248**: window and visible regions are fetched with room for 256 rectangles (was 16), so no BUFFER_OVERFLOW retry.
+  After it no overflow is left in the trace (the parent's visible regions are 1360–2336 bytes).
+- **Wine 0249**: `apply_window_pos` looked for an owner hint (WindowFromPoint under the corner, GetAncestor) after every
+  SetWindowPos; only winewayland reads it, for windows with a surface of their own. Now not for a plain child.
+- Not done: `update_surface_region(surface_win)` after a child's SetWindowPos (2 requests + a synchronous flush per frame).
+  The server's surface region changes for a child only if the top-level has a pixel-format (GL) descendant
+  (`PAINT_PIXEL_FORMAT_CHILD`), also of another process, so skipping it needs a new set_window_pos reply field (a protocol
+  change). Worth ~40 µs of 590 in the probe before 0246. Also not done: `get_window_surface` fetches the window region only
+  to know whether one exists (for the driver's `shaped`), 1 request.
+
+### Results on the bench (real Rover, Search open, idle)
+
+| Wine | requests/frame (Agent's thread + parent's) | wakeups/s shell (2 threads) | wakeups/s wineserver | shell CPU ticks / 30 s |
+|---|---|---|---|---|
+| up to 0245 | 40.6 (28.8 + 11.7) | 309 + 138 = 447 | ~555 | 30 (two runs) |
+| 0246 | (unchanged) | 447 | ~555 | 23–24 (two runs) |
+| 0246–0249 | 32.2 (24.0 + 8.2) | 259 + 108 = 367 | ~476 | 22–25 (two runs) |
+
+The bench CPU is many times the Atom's; the EeePC numbers (task 5) decide. Expected there: wakeups down by the same ~80/s
+in the shell and wineserver, and the CPU of the region building (the bulk of the shell's 17 points, if the bench's split
+holds) mostly gone.
+
+## Next
+
+- Task 4c: the same paths elsewhere. The region fix applies to every BeginPaint of a window with a complex visible region
+  (overlapping shaped windows, Luna's rounded frames), and 0247 to every paint. Measure the idle shell and xptray
+  (`threadwake.sh`, `reqcount.py`) before and after.
+- Task 5 (EeePC): **ask the user first**. Deploy the Wine build (`wine/container-build.sh --deploy`, with the user logged
+  off, skill `eeepc`), then the three sample rows of "What is known" again.

@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 248 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 249 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -402,6 +402,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | 0246 | win32u: `ExtCreateRegion` copies a rectangle list that is already banded (sorted, as the wineserver's visible and window regions and `GetRegionData` give them) in one pass, merging touching bands with the same spans, instead of a union per rectangle, which was quadratic; the region is the same rectangle for rectangle (`tests/region-create.c`). Microsoft Agent's Rover animates through a window region of ~90 rectangles ten times a second, and each frame built about ten such regions: a frame of `tests/agent-frame.c` took 590 µs, now 365 µs, on the bench. It belongs with 0001–0011 and has not been renumbered yet | no | good |
 | 0247 | win32u: `HideCaret` and `ShowCaret` on a window that has not the caret fail with `ERROR_ACCESS_DENIED` from the shared input state (`input_shm_t`'s caret window) without a request, as the server would answer. `BeginPaint` and `EndPaint` call them for every window painted, and most have no caret: two round trips per paint (`tests/caret-owner.c`, the same answers before and after). It belongs with 0001–0011 and has not been renumbered yet | no | good |
 | 0248 | win32u: window and visible regions are fetched with room for 256 rectangles, not 16, so a shaped window's region (Microsoft Agent's Rover: ~90) takes one request instead of two. It belongs with 0001–0011 and has not been renumbered yet | no | maybe |
+| 0249 | win32u: after `SetWindowPos` the owner hint for the display driver (the window under the corner, by `WindowFromPoint`) is looked for only for top-level windows and children with a surface of their own; only winewayland reads it, for such windows. A child animated through `SetWindowRgn` saved three requests per change. It belongs with 0001–0011 and has not been renumbered yet | no | good |
 
 ## Order
 
@@ -485,7 +486,8 @@ The sorting so far:
     VFW_S_CANT_CUE while the renderer still pauses; needs a test), 0244 (OpenGL in a child of another process's window
     lands on the child; needs a test), 0245 (CreateStdAccessibleProxy, documented; its probe can become a test), 0246 (ExtCreateRegion of a banded list in
     one pass, the same region as before; the probe's comparison can become a test), 0247 (HideCaret/ShowCaret answered from
-    the shared input state, the same answers; the probe can become a test).
+    the shared input state, the same answers; the probe can become a test), 0249 (no owner hint for a child without a
+    surface; the drivers get the same hint wherever they read it).
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086
