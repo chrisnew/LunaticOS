@@ -371,6 +371,13 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
   (xinput) and xset; on Wayland it rewrites labwc's rc.xml (the session's copy, `WIN4WINE_LABWC_RC`) and sends SIGHUP. Linux
   programs get the same settings. At each logon the supervisor applies the prefix's registry values the same way
   (`settings input-prefix`).
+  The Hardware tabs list the Linux mice and keyboards (`/proc/bus/input/devices`) as devices with the hardware IDs Windows
+  gives them (patch 0242: a PS/2 port is "PS/2 Compatible Mouse" or "Standard 101/102-Key or Microsoft Natural PS/2
+  Keyboard", USB is "HID-compliant mouse" or "HID Keyboard Device"). Their driver's name, date and version come from XP's own
+  msmouse.inf, keyboard.inf and input.inf, which `w4w extras` puts in `C:\windows\inf\win4wine`, outside Wine's own driver
+  search, and the classes' icons from XP's setupapi.dll in `C:\xp\res`. Unlike a real XP, the devices cannot be disabled,
+  Update Driver and Roll Back Driver have no driver to change to, and Uninstall comes back from the Linux device at the next
+  look.
   The Pointers tab's schemes are ACCESSOR.INF's `MousePoint` component (the schemes and their cursors in
   `C:\windows\Cursors`, installed by `w4w/internal/xpcomponents`); a scheme chosen there changes the pointers of running
   programs at once (patch 0241). XP's Windows Default has empty values, which keep the session's X cursor theme.

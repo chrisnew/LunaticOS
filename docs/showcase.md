@@ -9,6 +9,19 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Hardware tabs list the mice and keyboards
+
+Control Panel » Mouse or Keyboard » **Hardware** lists the computer's own mice and keyboards from Linux, with XP's names
+for them ("Standard 101/102-Key or Microsoft Natural PS/2 Keyboard", "HID-compliant mouse"), XP's class icons and its
+driver details; **Properties** opens XP's device pages. Taken from upstream win4wine (Wine 0242,
+[plans/upstream-followup-2026-12-13.md](../plans/upstream-followup-2026-12-13.md)).
+
+<img src="images/showcase/hardware-tab-keyboard.png" alt="Keyboard Properties, Hardware tab: the devices Standard 101/102-Key or Microsoft Natural PS/2 Keyboard and HID Keyboard Device, both of type Keyboards; below, Manufacturer (Standard keyboards), Location plugged into keyboard port, Device Status This device is working properly" width="405" />
+
+<img src="images/showcase/hardware-tab-mouse-driver.png" alt="HID-compliant mouse Properties over Mouse Properties' Hardware tab, Driver page: Driver Provider Microsoft, Driver Date 7/1/2001, Driver Version 5.1.2600.0, Not digitally signed, and the buttons Driver Details, Update Driver, Roll Back Driver and Uninstall" width="434" />
+
+*Bench, 2026-12-13 (repo 112e601 with Wine 0242).*
+
 ## Mouse pointer schemes
 
 Control Panel » Mouse » **Pointers** offers XP's own pointer schemes from the CD (3D-Bronze, Conductor, Dinosaur, Hands,

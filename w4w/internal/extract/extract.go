@@ -109,11 +109,15 @@ var files = concat(
 		"ntshrui.dll"), "network"),
 	// XP's own settings dialogs for the Control Panel, whose changes reach the
 	// Linux system through Wine patch 0220 and session/settings.c (`w4w extras`).
-	// Date and Time; Mouse and Keyboard, which load devmgr.dll (Hardware tab);
-	// Sounds and Audio Devices, which reads its devices' list from mmdriver.inf
-	// (and opens Volume Control, sndvol32.exe of the tray group); System
-	// Properties' Computer Name tab, netid.dll (sysdm.cpl itself is in 'cpl').
-	fromKeys(keys("timedate.cpl", "main.cpl", "devmgr.dll", "mmsys.cpl", "mmdriver.inf", "netid.dll"), "settings"),
+	// Date and Time; Mouse and Keyboard, which load devmgr.dll (Hardware tab,
+	// whose devices Wine patch 0242 matches against msmouse.inf and keyboard.inf,
+	// under input.inf's USB input device; their class icons are XP's
+	// setupapi.dll's, which the prefix keeps apart from Wine's); Sounds and Audio
+	// Devices, which reads its devices' list from mmdriver.inf (and opens Volume
+	// Control, sndvol32.exe of the tray group); System Properties' Computer Name
+	// tab, netid.dll (sysdm.cpl itself is in 'cpl').
+	fromKeys(keys("timedate.cpl", "main.cpl", "devmgr.dll", "mmsys.cpl", "mmdriver.inf", "netid.dll",
+		"msmouse.inf", "keyboard.inf", "input.inf", "setupapi.dll"), "settings"),
 	// XP's "Enter Network Password" dialog, whose banner of keys the permission
 	// prompt draws (greeter/permission.c).
 	group("credui", "credui.dll"),
@@ -289,7 +293,8 @@ func missingGroups(output string) []string {
 		"com": {"com/actxprxy.dll"}, "network": {"network/ntshrui.dll"}, "credui": {"credui/credui.dll"},
 		"print": {"print/printui.dll", "print/compstui.dll"},
 		"settings": {"settings/timedate.cpl", "settings/main.cpl", "settings/devmgr.dll",
-			"settings/mmsys.cpl", "settings/mmdriver.inf", "settings/netid.dll"},
+			"settings/mmsys.cpl", "settings/mmdriver.inf", "settings/netid.dll",
+			"settings/msmouse.inf", "settings/keyboard.inf", "settings/input.inf", "settings/setupapi.dll"},
 		"fonts": fonts,
 		"data":  {"data/msado15.dll", "data/msjet40.dll", "data/msjetoledb40.dll"},
 		"accessories": {"accessories/accessor.inf", "accessories/mspaint.exe", "accessories/appwiz.cpl",

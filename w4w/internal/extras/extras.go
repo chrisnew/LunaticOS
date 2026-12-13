@@ -78,7 +78,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "60"
+const Version = "61"
 
 // Marker is the file that records the applied version.
 const Marker = ".xp-extras"
@@ -185,6 +185,9 @@ var (
 	// has none of its own.
 	settings = []string{"timedate.cpl", "main.cpl", "devmgr.dll", "powercfg.cpl", "batmeter.dll", "mmsys.cpl", "mmdriver.inf",
 		"sndvol32.exe", "netid.dll"}
+	// The INFs of the mouse and keyboard devices that Wine patch 0242 makes of the
+	// Linux ones, out of Wine's own driver search (input.inf is Wine's name too).
+	deviceInfs = []string{"msmouse.inf", "keyboard.inf", "input.inf"}
 	// XP's actxprxy.dll (assets/com): the proxies with which a COM call crosses
 	// apartments, native in XP Explorer only.
 	com            = []string{"actxprxy.dll"}
@@ -338,6 +341,9 @@ func registry(language string) *xpprefix.Reg {
 	// Everywhere else Wine's own proxies, though XP's file is in syswow64. An
 	// extraction without it leaves XP Explorer with Wine's too.
 	r.Add(`HKCU\Software\Wine\DllOverrides`, "actxprxy", "builtin")
+	// The device classes' icons (their Icon, -id) are XP's setupapi.dll's (Wine
+	// patch 0242; copyFiles places it).
+	r.Add(`HKLM\Software\Wine\Setupapi`, "ClassIcons", `C:\xp\res\setupapi.dll`)
 	r.Add(`HKCU\Software\Wine\AppDefaults\xp-explorer.exe\DllOverrides`, "actxprxy", "native,builtin")
 	for _, t := range trayInterfaces {
 		r.Add(`HKCR\Interface\`+t[0], def, t[1])
@@ -1271,6 +1277,17 @@ func copyFiles(assets, prefix string) {
 		}
 	}
 	writeInfs(windows)
+	for _, name := range deviceInfs {
+		if pyshutil.IsFile(filepath.Join(assets, "settings", name)) {
+			must(os.MkdirAll(filepath.Join(windows, "inf/win4wine"), 0o777))
+			copyIf(filepath.Join(assets, "settings", name), filepath.Join(windows, "inf/win4wine", name))
+		}
+	}
+	// XP's setupapi.dll, for the device classes' icons only (registry()).
+	if pyshutil.IsFile(filepath.Join(assets, "settings/setupapi.dll")) {
+		must(os.MkdirAll(filepath.Join(filepath.Dir(windows), "xp/res"), 0o777))
+		copyIf(filepath.Join(assets, "settings/setupapi.dll"), filepath.Join(filepath.Dir(windows), "xp/res/setupapi.dll"))
+	}
 	if pyshutil.IsFile(filepath.Join(assets, "intl/input.dll")) {
 		for _, name := range intl {
 			copyIf(filepath.Join(assets, "intl", name), filepath.Join(native, name))

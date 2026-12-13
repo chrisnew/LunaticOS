@@ -1,7 +1,7 @@
 # Upstream follow-up of 2026-12-13: Hardware tabs, GStreamer, XComposite
 
-Status (2026-12-13): **in progress.** Tasks 1–3 done (GStreamer and XComposite committed, configure finds both); task 4 (Wine
-0242, w4w) being ported; a full Wine build with both runs (`.local/tmp/wine-build-followup.log`). Nothing on the EeePC yet.
+Status (2026-12-13): **in progress.** Tasks 1–4 done (GStreamer, XComposite, Wine 0242 committed; the Hardware tabs work on the
+bench); task 5's media and 3D checks next. Nothing on the EeePC yet.
 
 ## Why
 
@@ -92,6 +92,29 @@ Taken (as upstream tested them on XP, Windows 7 and ReactOS branches removed):
   `--missing`); extras places the INFs in `C:\windows\inf\win4wine`, XP's setupapi.dll in `C:\xp\res`, writes
   `HKLM\Software\Wine\Setupapi\ClassIcons`, `Version` raised. Their ReactOS and Windows 7 extraction not taken.
 
+## Test media (bench)
+
+From the XP ISO: `I386/BEETHOV9.WM_` (beethov9.wma, XP's sample music) and `I386/CLOCK.AV_` (clock.avi, XP's own); made with
+ffmpeg here: an 8 s WMV (wmv2 + wmav2, 320x240) and a 6 s MP3. The WAV: `C:\windows\Media\Windows XP Logon Sound.wav`.
+
+## Progress of task 4 and 5 (bench, 2026-12-13)
+
+- 0242 compiled per module without warnings (setupapi, cfgmgr32, newdev, advapi32, shell32, both architectures); all 242
+  patches apply to an unmodified Wine 11.0 (`w4w patch-state --apply` on a clean worktree).
+- Full build with GStreamer and XComposite (`.local/tmp/wine-build-followup.log`, exit 0), then the incremental one with 0242
+  (`…-followup2.log`). winegstreamer in the debug install: 2.7 + 3.4 MB (PE, i386 and x86_64) + 0.8 MB (.so) = 6.9 MB.
+- Bench image rebuilt (`bench.sh image`, GStreamer plugins base and good), new container **`w4w-follow`** (`bench.sh up`):
+  extras 61 placed msmouse.inf, keyboard.inf, input.inf in `C:\windows\inf\win4wine` and setupapi.dll in `C:\xp\res`.
+- **Hardware tabs: passed.** Mouse » Hardware lists this machine's three Linux mice (`/proc/bus/input/devices`: I2C mouse,
+  touchpad, one more) as "HID-compliant mouse", type "Mice and other pointing devices", XP's mouse icon, Location "USB Human
+  Interface Device", working properly. Keyboard » Hardware: "Standard 101/102-Key or Microsoft Natural PS/2 Keyboard" (plugged
+  into keyboard port) and "HID Keyboard Device". Properties: General (Device usage greyed: they cannot be disabled) and Driver
+  (Microsoft, 7/1/2001, 5.1.2600.0, Not digitally signed). Roll Back Driver: XP's "No driver files have been backed up";
+  Update Driver: nothing (InstallDevInst cancels); Uninstall: XP's confirmation, then the device is back in the list (made
+  again from Linux), no crash.
+- Pictures: [docs/showcase.md, "Hardware tabs list the mice and keyboards"](../docs/showcase.md#hardware-tabs-list-the-mice-and-keyboards)
+  (`hardware-tab-keyboard.png`, `hardware-tab-mouse-driver.png`, bench; to be replaced from the EeePC).
+
 ## Decisions
 
 - **D1 — which GStreamer plugins** (asked after task 5, with what the bench shows XP uses): base and good are needed for
@@ -106,9 +129,9 @@ Taken (as upstream tested them on XP, Windows 7 and ReactOS branches removed):
 | # | Task | Status |
 |---|---|---|
 | 1 | Sort their three commits, read the base patches, XP's imports, package costs | **done** 2026-12-13 (sections above) |
-| 2 | `07ddbd7` GStreamer: setup.sh (with comments), container-build.sh's image, tools/bench/Dockerfile, scripts/debian.sh, wine/build.sh stops without it; docs | **done** 2026-12-13 (plugins base and good only until D1; the build image's configure: `checking for gst_pad_new in -lgstreamer-1.0... yes`, build.sh's check passes) |
-| 3 | `6ffa1ae` XComposite: the same places | **done** 2026-12-13 (configure: `-lXcomposite... libXcomposite.so.1`) |
-| 4 | `2f4a6a8` Hardware tabs: Wine 0242 (XP port), w4w extract and extras (`Version` raised), docs/patches.md row, counts, verdict, architecture.md | |
+| 2 | `07ddbd7` GStreamer: setup.sh (with comments), container-build.sh's image, tools/bench/Dockerfile, scripts/debian.sh, wine/build.sh stops without it; docs | **done** 2026-12-13, `9880106` (plugins base and good only until D1; the build image's configure: `checking for gst_pad_new in -lgstreamer-1.0... yes`, build.sh's check passes) |
+| 3 | `6ffa1ae` XComposite: the same places | **done** 2026-12-13, `112e601` (configure: `-lXcomposite... libXcomposite.so.1`) |
+| 4 | `2f4a6a8` Hardware tabs: Wine 0242 (XP port), w4w extract and extras (`Version` raised), docs/patches.md row, counts, verdict, architecture.md | **done** 2026-12-13 on the bench ("Progress of task 4") |
 | 5 | Whole series on a clean tree, full Wine build (`wine/container-build.sh`), its size; bench: Hardware tabs list the devices (and their properties open); WMP 9 plays a WAV, a WMA and a WMV; 3D Pipes' preview in Display Properties | |
 | 6 | Showcase pictures of what is visible (Hardware tab, WMP playing, 3D screen saver preview) | |
 | 7 | D1 (plugins) | |

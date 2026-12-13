@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 241 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 242 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -16,7 +16,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, the `EndTask` of 0200 and the `SPI_SETMOUSESPEED` of 0221), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -395,6 +395,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | 0239 | win32u: a classic caption's solid part behind the icon is as wide as the caption bar is high, and its gradient ends 2 pixels later, as measured on XP (a classic caption through `SetWindowTheme`) and on Windows 2000. From upstream win4wine's 0378 | no | good |
 | 0240 | win32u: in a shell session, `SetSysColors` makes every top-level window's thread read the system colours again (`WM_WINE_SYSCOLORS`, before `WM_SYSCOLORCHANGE`), so colours that XP's Display Properties set from rundll32 reach the taskbar and the running programs at once, not at the next logon; a changed colour's brush and pen are replaced, not deleted. Upstream win4wine's 0340 (Windows 7's, widened to every shell in its c70d15a) | yes (shell session) | maybe |
 | 0241 | user32, win32u: in a shell session the system cursors are the files of the user's pointer scheme (`HKCU\Control Panel\Cursors`; empty values keep user32's cursors and the X cursor theme), and `SPI_SETCURSORS` broadcasts `WM_SETTINGCHANGE`, on which each process swaps the new pictures into its shared cursor handles, so XP's Mouse dialog changes the pointers of running programs at once. Upstream win4wine's 0333 and 0343 (as of b7bd464) | yes (shell session) | no |
+| 0242 | setupapi, cfgmgr32, newdev, advapi32, shell32: XP's Mouse and Keyboard Hardware tabs list the Linux mice and keyboards (`/proc/bus/input/devices`) as devices with the hardware IDs Windows gives them (a PS/2 port: "PS/2 Compatible Mouse", `ACPI\PNP0F13`; USB: "HID-compliant mouse" under input.inf's "USB Input Device"), matched against XP's own msmouse.inf, keyboard.inf and input.inf in `C:\windows\inf\win4wine` (`w4w extras`); a device whose Linux device is gone is removed, and they cannot be disabled. The functions XP's devmgr.dll and main.cpl call are implemented (a device tree under `HTREE\ROOT\0`, the class install parameters, hardware and driver keys, hardware profile, no resources, the class image list with icons from the setupapi.dll that `HKLM\Software\Wine\Setupapi\ClassIcons` names: XP's), with WMI, newdev's `InstallDevInst` and shell32's ordinal 245. Before, the list was empty and the properties stopped at stubs. Upstream win4wine's 0296 (as of 2f4a6a8), with the parts of its 0211 and 0274 it builds on, without their Windows 7 and ReactOS parts | partly (the devices: XP session) | maybe |
 
 ## Order
 
@@ -494,7 +495,9 @@ The sorting so far:
     from the resource; the caption is our themed frame), 0188 (the documented walk; its owner and dot file rules are our
     policy), 0193 (the guard against libcups' loop on a full backlog, and an import without an answer deleting nothing; the 3 s
     polling thread is a design upstream may not want), 0199 (opening `\\COMPUTER\printer`; the deletion in CUPS has the opt-in), 0230 (MessageBeep playing
-    the scheme's event is documented and right for every app; the XP-session check would go, and it needs a test).
+    the scheme's event is documented and right for every app; the XP-session check would go, and it needs a test), 0242 (the
+    device manager functions are documented and would go one at a time with tests; the devices made from /proc and XP's INFs,
+    and the ClassIcons value, are ours).
   - Large, or upstream may want another design: 0007 (a real race, fixed with a process-wide lock around every theme blit),
     0094 and 0097 (stubs and new DLLs for Windows 7's shell: one function at a time, for a program that needs it), 0095
     (RegisterMessagePumpHook, after ReactOS), 0102 (MUI files: check Wine and Wine Staging first), 0105, 0106 and 0108 (they
