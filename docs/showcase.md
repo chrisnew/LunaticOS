@@ -16,9 +16,9 @@ little monitor. Wine is now built with XComposite, taken from upstream win4wine,
 preview, which the screen saver's own process draws into
 ([plans/upstream-followup-2026-12-13.md](../plans/upstream-followup-2026-12-13.md)).
 
-<img src="images/showcase/screensaver-3d-pipes-preview.png" alt="Display Properties, Screen Saver tab: 3D Pipes selected, and its pipes drawn in the preview monitor's screen" width="404" />
+<img src="images/showcase/screensaver-3d-pipes-preview.png" alt="Display Properties, Screen Saver tab: 3D Pipes selected, and its orange pipes drawn in the preview monitor's screen" width="404" />
 
-*Bench, 2026-12-13 (repo 157a79b with Wine 0244).*
+*EeePC, 2026-12-13 (repo 12facd0, Wine up to 0244).*
 
 ## Windows Media Player 9 plays music and video
 
@@ -26,9 +26,9 @@ XP's own Windows Media Player 9 plays WMA and WMV files with XP's own decoders, 
 with GStreamer: the position moves, the sound plays and a video shows its picture. Before, it opened but played nothing
 (Wine 0243, [plans/upstream-followup-2026-12-13.md](../plans/upstream-followup-2026-12-13.md), "Task 5: media").
 
-<img src="images/showcase/wmp9-plays-wmv.png" alt="Windows Media Player 9 on Now Playing, playing an 8-second test video (colour bars with a counter at 6); status Playing: 548 K bits/second, position 00:06 of 0:08" width="686" />
+<img src="images/showcase/wmp9-plays-wmv.png" alt="Windows Media Player 9 on Now Playing, playing an 8-second test video (colour bars with a counter at 4); status Playing: 548 K bits/second, position 00:04 of 0:08" width="680" />
 
-*Bench, 2026-12-13 (repo 041cbc9 with Wine 0243).*
+*EeePC, 2026-12-13 (repo 12facd0, Wine up to 0244).*
 
 ## Hardware tabs list the mice and keyboards
 
@@ -37,11 +37,11 @@ for them ("Standard 101/102-Key or Microsoft Natural PS/2 Keyboard", "HID-compli
 driver details; **Properties** opens XP's device pages. Taken from upstream win4wine (Wine 0242,
 [plans/upstream-followup-2026-12-13.md](../plans/upstream-followup-2026-12-13.md)).
 
-<img src="images/showcase/hardware-tab-keyboard.png" alt="Keyboard Properties, Hardware tab: the devices Standard 101/102-Key or Microsoft Natural PS/2 Keyboard and HID Keyboard Device, both of type Keyboards; below, Manufacturer (Standard keyboards), Location plugged into keyboard port, Device Status This device is working properly" width="405" />
+<img src="images/showcase/hardware-tab-keyboard.png" alt="Keyboard Properties, Hardware tab: the device Standard 101/102-Key or Microsoft Natural PS/2 Keyboard, type Keyboards; below, Manufacturer (Standard keyboards), Location plugged into keyboard port, Device Status This device is working properly" width="405" />
 
-<img src="images/showcase/hardware-tab-mouse-driver.png" alt="HID-compliant mouse Properties over Mouse Properties' Hardware tab, Driver page: Driver Provider Microsoft, Driver Date 7/1/2001, Driver Version 5.1.2600.0, Not digitally signed, and the buttons Driver Details, Update Driver, Roll Back Driver and Uninstall" width="434" />
+<img src="images/showcase/hardware-tab-mouse.png" alt="Mouse Properties, Hardware tab: the device PS/2 Compatible Mouse (the EeePC's touchpad), type Mice and other pointing devices; Manufacturer Microsoft, Location plugged into PS/2 mouse port, Device Status This device is working properly" width="403" />
 
-*Bench, 2026-12-13 (repo 112e601 with Wine 0242).*
+*EeePC, 2026-12-13 (repo 12facd0, Wine up to 0244): the EeePC's keyboard and touchpad.*
 
 ## Mouse pointer schemes
 

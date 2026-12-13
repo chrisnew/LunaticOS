@@ -149,6 +149,7 @@ password to that screen. Memory is read 14.8 minutes after the taskbar, the desk
 | 3f23d3d, up to 0191 (new start order) | 24.2, 24.3 s | 9.3, 9.5 s | 482 MB | 783 MB |
 | 3f23d3d (cold: 71ed1e1), up to 0192 | 24.1 s | 10.1, 9.9 s | 408 MB | 715 MB |
 | d3a65e3, up to 0241 (session, tray, lock screen and greeter in C, w4w) | — | 10.2 s | 370 MB | 654 MB |
+| 12facd0, up to 0244 (Wine with GStreamer and XComposite) | — | 11.0 s | 353 MB | 637 MB |
 
 - The cold logins are right after a boot (LightDM ready about 35 s after the kernel starts). The warm ones follow a log off.
 - Since `boot-tune.sh` (2026-12-01, repo 95cd2b3), LightDM is ready 29.2 and 28.8 s after the kernel starts (kernel 8.1 to
@@ -164,6 +165,11 @@ password to that screen. Memory is read 14.8 minutes after the taskbar, the desk
   The 370 MB leave out `login-time.py` itself (9.7 MB) and hold `redshift-gtk` (95.8 MB, autostarted by the user's desktop
   settings) and `winampa.exe` (9.4 MB). Of the 38 MB less, the C programs that replaced Python account for most: the lock
   screen 13.9 MB (`xp-lock.py` was 33.5), the tray 9.3 MB (`tray.py` was 30.7).
+- The row of 12facd0 (2026-12-13, [plans/upstream-followup-2026-12-13.md](../../plans/upstream-followup-2026-12-13.md)): the
+  first login after `setup.sh` (a log off before it, no LightDM restart), 3 days 19 hours up, `AnonHugePages` 84 MB, read
+  at 14.8 minutes as above. The 353 MB leave out `login-time.py` (9.8 MB); `redshift-gtk` 86.9 MB of it. GStreamer and
+  XComposite add nothing at idle (winegstreamer loads only when something plays): the 17 MB less are within what the
+  readings vary (redshift-gtk alone 8.9 MB less). The 0.8 s more to the taskbar is not explained; one login only.
 - With the keyboard watcher as a thread of the proxy (2026-12-01), `proxy.exe` and its `start.exe` take 22.4 MB of PSS, where
   they, `keyboard-watch.exe` and its `start.exe` took 36.1 MB ([plan](../../plans/performance.md), task 8).
 - The first login after a Wine update takes much longer (104 s): `stage.py` writes the XP registry profile again.

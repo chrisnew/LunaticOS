@@ -1,9 +1,9 @@
 # Upstream follow-up of 2026-12-13: Hardware tabs, GStreamer, XComposite
 
-Status (2026-12-13): **bench done, EeePC next.** Tasks 1–6 done on the bench: the Hardware tabs (Wine 0242), WMP 9 plays WAV,
-MP3, WMA and WMV (GStreamer, XP's decoders registered `041cbc9`, Wine 0243 `157a79b`), 3D Pipes in Display Properties'
-preview (XComposite, Wine 0244); pictures in docs/showcase.md. **D1** (plugins ugly and libav:
-answered: A, base and good only) and **D2** (answered: A); the user OKed the deploy: task 8 in progress. Pushed (baef334).
+Status (2026-12-13): **finished**, on the bench and on the EeePC (repo 12facd0, Wine up to 0244). The Hardware tabs (Wine
+0242), Windows Media Player 9 playing WAV, MP3, WMA and WMV (GStreamer, XP's decoders registered, Wine 0243) and 3D
+screen savers in Display Properties' preview (XComposite, Wine 0244) work on both; EeePC pictures in docs/showcase.md.
+Start 11.0 s, memory 353 MB PSS (README's table). Open findings, not part of this plan: see "Task 5: media", "Not working".
 
 ## Why
 
@@ -115,7 +115,7 @@ ffmpeg here: an 8 s WMV (wmv2 + wmav2, 320x240) and a 6 s MP3. The WAV: `C:\wind
   Update Driver: nothing (InstallDevInst cancels); Uninstall: XP's confirmation, then the device is back in the list (made
   again from Linux), no crash.
 - Pictures: [docs/showcase.md, "Hardware tabs list the mice and keyboards"](../docs/showcase.md#hardware-tabs-list-the-mice-and-keyboards)
-  (`hardware-tab-keyboard.png`, `hardware-tab-mouse-driver.png`, bench; to be replaced from the EeePC).
+  (bench; replaced with the EeePC's in task 8: `hardware-tab-keyboard.png`, `hardware-tab-mouse.png`).
 
 ## Task 5: media (bench, 2026-12-13)
 
@@ -173,9 +173,24 @@ and all 244 patches applied to an unmodified Wine 11.0 (`w4w patch-state --apply
   `scripts/setup.sh --media ISO` there, detached, log `~/setup-followup.log`: **1267 s, exit 0**; it installed the GStreamer
   and XComposite -dev packages, extras 61, `+media4` (XP's WMA/WMV decoders registered: checked in `system.reg`).
   tools/eeepc/LOG.md entry of 2026-12-13.
-- Next: the user logs on; then on the EeePC: Hardware tabs, WMP 9 with beethov9.wma and a WMV, 3D Pipes' preview; EeePC
-  pictures replace the bench ones; taskbar time from the logs and memory (`login-time.py processes`) about 15 minutes after
-  the taskbar with one folder window, against README's last row (10.2 s, 370 MB PSS, 654 MB `free` used).
+- The user logged on (2026-12-13, 18:32) and left the machine to Claude. **Start time:** Welcome screen 18:32:30.33
+  (welcome.log made) to the taskbar 18:32:41.36 (`status.json` `xp-shell`): **11.0 s** (10.2 s at the last row, warm logins
+  9.3–10.1 s); the first login after setup.sh, 3 days 19 hours up. Memory: one folder window (My Computer) from 18:33, the
+  screen saver kept off with a 1 px pointer move every 3 minutes, read at 18:47:10 (14.8 minutes), before WMP is started.
+- **Memory at 14.8 minutes** (18:47:11): **353 MB PSS** without `login-time.py` (370 at README's last row), `free` used
+  637 MB (654), 41 processes, `AnonHugePages` 84 MB; redshift-gtk 86.9, xp-explorer.exe 54.3, wineserver 44.0. Nothing
+  more at idle: winegstreamer loads only when something plays. Added to tools/eeepc/README.md's table.
+- **Checks, all passed** (Claude drove the session from 18:49, test media copied to `/tmp/media` there and removed after):
+  WMP 9 plays beethov9.wma (00:26 after 25 s, a PulseAudio stream "Microsoft(R) Windows Media Player", uncorked) and
+  test.wmv with its picture; Mouse » Hardware lists the EeePC's touchpad as "PS/2 Compatible Mouse", plugged into PS/2
+  mouse port; Keyboard » Hardware "Standard 101/102-Key or Microsoft Natural PS/2 Keyboard", plugged into keyboard port;
+  Display Properties » Screen Saver with 3D Pipes draws the pipes in the preview monitor's screen (left with Cancel: the
+  user's screen saver, Mm_bahn_v3, stayed set).
+- Found: Display Properties started from ssh with the session's environment (`rundll32 … desk.cpl,,1`) hung without a
+  window (a thread waiting on a critical section), while Mouse and Keyboard started that way opened; from Start » Run
+  `desk.cpl` opened at once. Probably the launch path, not looked into.
+- Pictures replaced with the EeePC's (docs/showcase.md: Hardware tabs, WMP 9, 3D screen savers); the bench's Driver page
+  picture of the mouse was dropped for the EeePC's Hardware tab.
 
 ## Decisions
 
@@ -206,7 +221,7 @@ libpciaccess-dev and backports' libdw-dev), deploy: yes.**
 | 3 | `6ffa1ae` XComposite: the same places | **done** 2026-12-13, `112e601` (configure: `-lXcomposite... libXcomposite.so.1`) |
 | 4 | `2f4a6a8` Hardware tabs: Wine 0242 (XP port), w4w extract and extras (`Version` raised), docs/patches.md row, counts, verdict, architecture.md | **done** 2026-12-13 on the bench ("Progress of task 4") |
 | 5 | Whole series on a clean tree, full Wine build (`wine/container-build.sh`), its size; bench: Hardware tabs list the devices (and their properties open); WMP 9 plays a WAV, a WMA and a WMV; 3D Pipes' preview in Display Properties | **done** 2026-12-13 on the bench: all passed, after three fixes of ours: XP's decoders registered (`041cbc9`), Wine 0243 (`157a79b`), Wine 0244 (with `tests/gl-child.c`); the bench got a sound card (PulseAudio null sink). "Task 5: media", "Task 5: 3D in a child window" |
-| 6 | Showcase pictures of what is visible (Hardware tab, WMP playing, 3D screen saver preview) | **done** 2026-12-13 on the bench: docs/showcase.md "Hardware tabs …", "Windows Media Player 9 plays music and video", "3D screen savers in the preview"; to be replaced with EeePC pictures in task 8 |
+| 6 | Showcase pictures of what is visible (Hardware tab, WMP playing, 3D screen saver preview) | **done** 2026-12-13 on the bench: docs/showcase.md "Hardware tabs …", "Windows Media Player 9 plays music and video", "3D screen savers in the preview"; replaced with EeePC pictures in task 8 |
 | 7 | D1 (plugins) | **done** 2026-12-13: user chose A, base and good only (nothing to change) |
-| 8 | EeePC (ask first; D2): `container-build.sh --deploy`, setup.sh there, LOG.md; memory and start time against tools/eeepc/README.md's table | in progress: OK given 2026-12-13, D2 → A; deployed and setup.sh passed (03bba0b); waiting for the user's logon to check and measure |
+| 8 | EeePC (ask first; D2): `container-build.sh --deploy`, setup.sh there, LOG.md; memory and start time against tools/eeepc/README.md's table | **done** 2026-12-13 on the EeePC (repo 12facd0): D2 → A, deployed, setup.sh passed, all checks passed, 11.0 s and 353 MB PSS, EeePC pictures ("Task 8") |
 | 9 | docs/upstream-sync.md: the three no longer "put off", their 0296 → our 0242 | **done** 2026-12-13 (the 2026-12-13 row and the patch numbers line) |
