@@ -97,6 +97,24 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-14: Cursor shown under a still pointer, Wine 0250 and the WM's root cursor (repo 96e57f0)
+
+- **What:** there `git fetch fork && git checkout -B master fork/master` (96e57f0) and `bridge-wm/build.sh`. From the
+  development machine `wine/container-build.sh --deploy 192.168.1.9` with the user logged off (debug build up to Wine 0250,
+  wineserver 63a6a714…; the one before it, up to 0249, is in `wine-install-old`). Then the prefix steps as setup.sh runs them
+  after a Wine build: `w4w extras`, `linux-apps`, `w4w pins` in `xvfb-run`, `wineserver -k`/`-w`, `w4w stage` (717 s in all).
+- **Why:** the black X11 arrow showed over a new window and over the desktop's context menu until the mouse moved. Before
+  the deploy XFixes read the core cursor font's 10x16 black arrow on the screen: the WM, started again during the session
+  (`pkill -x wm` at 00:00), had set it on the root again.
+- **Result:** after logging on the WM runs with `--keep-root-cursor` and the root shows XP's 40x40 arrow. The user
+  right-clicked the desktop and opened windows for 2 minutes while `tools/cursor-image.py --watch` recorded: only the theme's
+  40x40 cursors (the arrow and, briefly, the arrow with the hourglass), never the 10x16 black arrow; the user could not
+  reproduce the bug any more.
+- **Undo:** logged off, `mv .local/wine-install .local/wine-install-new && mv .local/wine-install-old .local/wine-install`,
+  then the same prefix steps; `git checkout -B master b56f9b3` and `bridge-wm/build.sh` for the WM and supervisor.
+- **Setup:** Wine patch 0250 (0c74499), setup.sh builds Wine from the series; the root cursor in the supervisor and WM
+  (96e57f0), built by setup.sh.
+
 ### 2026-12-13: Rover idle CPU, Wine 0246–0249 (repo 89889fe)
 
 - **What:** there `git fetch fork && git checkout -B master fork/master` (89889fe). From the development machine
