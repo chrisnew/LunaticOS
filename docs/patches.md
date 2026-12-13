@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 244 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 245 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -16,7 +16,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -398,6 +398,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | 0242 | setupapi, cfgmgr32, newdev, advapi32, shell32: XP's Mouse and Keyboard Hardware tabs list the Linux mice and keyboards (`/proc/bus/input/devices`) as devices with the hardware IDs Windows gives them (a PS/2 port: "PS/2 Compatible Mouse", `ACPI\PNP0F13`; USB: "HID-compliant mouse" under input.inf's "USB Input Device"), matched against XP's own msmouse.inf, keyboard.inf and input.inf in `C:\windows\inf\win4wine` (`w4w extras`); a device whose Linux device is gone is removed, and they cannot be disabled. The functions XP's devmgr.dll and main.cpl call are implemented (a device tree under `HTREE\ROOT\0`, the class install parameters, hardware and driver keys, hardware profile, no resources, the class image list with icons from the setupapi.dll that `HKLM\Software\Wine\Setupapi\ClassIcons` names: XP's), with WMI, newdev's `InstallDevInst` and shell32's ordinal 245. Before, the list was empty and the properties stopped at stubs. Upstream win4wine's 0296 (as of 2f4a6a8), with the parts of its 0211 and 0274 it builds on, without their Windows 7 and ReactOS parts | partly (the devices: XP session) | maybe |
 | 0243 | quartz: a graph whose source answers `VFW_S_CANT_CUE` only once the renderer has paused, as XP's Windows Media Player 9 source does, now runs; Wine's asynchronous run waited for good and the player stayed at 0:00 with silence and no picture. With XP's decoders registered (`w4w`, `installWMP`) WMP 9 plays WMA and WMV files. It belongs with 0001–0011 and has not been renumbered yet | no | good |
 | 0244 | winex11: OpenGL and Direct3D drawn into a child of another process's window, as XP's screen savers draw their preview into Display Properties (`/p HWND`), land on the child; the frame's offset came from data only the toplevel's process has, and the picture was drawn up and left by the frame's size (`tests/gl-child.c other`). Needs Wine built with XComposite. It belongs with 0001–0011 and has not been renumbered yet | no | good |
+| 0245 | oleacc: `CreateStdAccessibleProxyA` and `W` give the accessible object of the class named, for a superclassed control (as documented); they were stubs. XP's Search Companion calls it for each of its controls (`SA_Button`, a superclassed Button) inside their creation, where the stub's exception was swallowed and its expand buttons were missing (`tests/std-accessible-proxy.c`). It belongs with 0001–0011 and has not been renumbered yet | no | good |
 
 ## Order
 
@@ -479,7 +480,7 @@ The sorting so far:
     the colour count, as measured on XP with LookupIconIdFromDirectoryEx; needs a test), 0239 (the classic caption's
     gradient edges, measured on XP and Windows 2000), 0243 (a filter graph runs past a source that turns to
     VFW_S_CANT_CUE while the renderer still pauses; needs a test), 0244 (OpenGL in a child of another process's window
-    lands on the child; needs a test).
+    lands on the child; needs a test), 0245 (CreateStdAccessibleProxy, documented; its probe can become a test).
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086

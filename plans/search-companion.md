@@ -1,6 +1,8 @@
 # XP's Search Companion with Rover
 
-Status (2026-12-13): **planned, nothing built yet.** Next: task 1 (fetch the files from the CD on the EeePC). Decisions
+Status (2026-12-13): **tasks 1 and 2 done** on the bench (container `w4w-search`): the Search Companion shows and finds files
+with XP's msxml3 for the shell, an oleacc fix and shell32's own namespace entries (file search was broken for every install).
+Task 3 done: Rover shows and animates, drawn in the shell's own process. Task 4 done (Wine 0245). Next: task 5 (setup). Decisions
 answered by the user (2026-12-13): D1 **patch Wine** until Rover works; D2 **decided by the user after task 7**, from the
 numbers and from trying it on the EeePC themselves. No question is open.
 
@@ -77,10 +79,10 @@ Rover idle, shell RSS), writes the numbers here, and then asks the user to try S
 
 | # | Task | Status | Where |
 |---|---|---|---|
-| 1 | Fetch the files from the CD on the EeePC into `.local/search-research/` (read only there) | open | here + EeePC (read only) |
-| 2 | Bench by hand: Search Companion files and `srchui` `DllInstall` in a bench prefix; does the pane show? Find out what shell32 asks for | open | bench |
-| 3 | Bench by hand: Microsoft Agent; does Rover show, framed or not, on the taskbar or not? | open | bench |
-| 4 | Fixes the tasks 2–3 found (Wine patches, WM/proxy rules), each its own commit | open (maybe none) | bench |
+| 1 | Fetch the files from the CD on the EeePC into `.local/search-research/` (read only there) | done 2026-12-13 | here + EeePC (read only) |
+| 2 | Bench by hand: Search Companion files and `srchui` `DllInstall` in a bench prefix; does the pane show? Find out what shell32 asks for | done 2026-12-13 | bench |
+| 3 | Bench by hand: Microsoft Agent; does Rover show, framed or not, on the taskbar or not? | done 2026-12-13 | bench |
+| 4 | Fixes the tasks 2–3 found (Wine patches, WM/proxy rules), each its own commit | done 2026-12-13: Wine 0245 (oleacc) | bench |
 | 5 | Into setup: `w4w extract` groups `search` and `agent`, `w4w extras` installs and registers them, `Version` raised | open | bench |
 | 6 | Showcase: bench pictures, `docs/showcase.md` section | open | bench |
 | 7 | EeePC (ask the user first): `setup.sh`, open time, CPU with Rover idle, shell RSS; EeePC pictures replace the bench ones | open | EeePC |
@@ -126,6 +128,14 @@ Expected (sizes from LAYOUT.INF): `srchui.dll` 726078, `srchctls.dll` 58434, `ro
 
 **Done when** the files are there with these sizes. Nothing to commit (`.local/` is not in Git); update this plan
 (`plans: search companion task 1, the CD's files`).
+
+**As built (2026-12-13):** the CD lists 73 matching names, not 52: `AGT*` also holds the Agent's language DLLs and their
+help (`AGT0401.DL_` … `AGT0C0A.HL_`, 50 files; `AGT0409.DL_` is the English one), `AGTCORE.JS_`, `AGTSCRP*.JS_` and
+`AGTINST.IN_`. **`MSLWVTTS.DL_` is on the CD.** All 30 XML/XSL names are there. `HIVECLS.INF`, `HIVESFT.INF`,
+`HIVEDEF.INF` are not compressed on the CD (`.INF`, not `.IN_`); they, `SYSSETUP.IN_` and `LAYOUT.INF` were fetched too.
+Instead of one `ssh` per file, one `7z x` into `/tmp/srchcd` on the EeePC, piped back with `tar` and removed there. In
+rootless Docker the unpacking must run as the container's root (not `-u $(id -u)`), which maps to the host user. 108 files
+in `files/`; the sizes match LAYOUT.INF (`srchui.dll` 726078, `rover.acs` 1861820, `agentsvr.exe` 256512 …).
 
 ### Task 2: the Search Companion pane on the bench, by hand
 
@@ -211,6 +221,11 @@ One commit per fix, each with its test or probe:
 D1 says patch Wine until Rover works. Stop and ask only when the cause lies in a Microsoft binary that cannot be studied
 with public APIs (CLAUDE.md: no disassembly), or when the fix would need a change outside Wine and the bridge.
 
+**As built (2026-12-13):** one fix only: **Wine 0245** (`0245-oleacc-std-accessible-proxy.patch`, appended after 0244 like
+0243 and 0244; it belongs with 0001–0011), `CreateStdAccessibleProxyA`/`W` on oleacc's class table, probe
+`tests/std-accessible-proxy.c` (32- and 64-bit PASS on the bench), verdict **good**. Rover needed no WM or proxy rule (task 3).
+The other two causes are setup's: XP's msxml3 for the shell (WD-xsl) and shell32's namespace entries (task 5).
+
 ### Task 5: into setup
 
 Only what tasks 2–4 proved works goes in.
@@ -257,11 +272,80 @@ and decide: ship as it is, without the character, or the older pane. Their answe
 
 ## Task 2 results
 
-(empty)
+Bench container `w4w-search` (made 2026-12-13 from this checkout). The hand steps are in `/tmp/srch-hand.sh` there (run
+`P=$P W=$W sh /tmp/srch-hand.sh` in `bench.sh sh` with the session stopped; `bench.sh prefix` undoes them). Pictures in the
+scratchpad of the session of 2026-12-13 (not kept).
+
+1. **Reference:** F3 shows the older pane, as on the EeePC.
+2. **Registration:** `regsvr32 /n /i srchui.dll` (32-bit) exits 0. **Run it with `WINEPREFIX=$P`**: `bench.sh sh` does not set it,
+   and without it Wine makes a new `~/.wine` and hangs on the Mono dialog. The diff (`.local/search-research/srchui-regdiff.txt`):
+   srchui's classes and interfaces under `Wow6432Node` (`{2AD1B782…}`, `{47C6C527…}` the control, `{68F2D3FC…}`,
+   `{AC1B0D5D…}`, `{B791A095…}`, `{C2BB0409…}`, `{FFAC7A18…}`), `SrchUI.SearchAssistant`, typelib `{ECA4E801…}`, and **in HKCU**
+   `Software\Microsoft\Search Assistant` `InstallDir`=`C:\windows\srchasst\` and `Explorer` `FileFindBandHook`=`{FFAC7A18…}`,
+   `WebFindBandHook`=`{68F2D3FC…}`. The HKCU values are what turns the Search Companion on.
+3. **With Wine's msxml3:** the band is titled "Search Companion" and is blue, but stays empty. Cause: its two stylesheets
+   (`balloon.xsl`, `bar.xsl`) are **WD-xsl** (`xmlns:xsl="http://www.w3.org/TR/WD-xsl"`, MSXML 2's dialect from before XSLT 1.0),
+   which Wine's msxml3 hands to libxslt: `xsltParseStylesheetProcess : document is not a stylesheet`. They use XQL operators
+   (`$any$`, `$ieq$`, `context(-3)`, `index()`, `ancestor()`), `xsl:script` and `expr=` in JScript against the DOM. A WD-xsl engine in
+   Wine is a large project (a second XSL processor with a script host); not attempted.
+4. **With XP's msxml3 for the shell only** (XP's `msxml3.dll` and `msxml3r.dll` in `syswow64`, `DllOverrides` `msxml3`=`builtin`,
+   `AppDefaults\xp-explorer.exe\DllOverrides` `msxml3`=`native`, the way XP's shell32 is handled): **the Search Companion shows**:
+   "What do you want to search for?", its links, "Turn off animated character" (Agent is not installed yet), and "All files and
+   folders" opens the search form.
+5. **Wine gap:** `oleacc.CreateStdAccessibleProxyW` is a stub; srchui calls it for every control it makes (`SA_Button` is a
+   superclassed Button), and each call raised `EXCEPTION_WINE_STUB` inside the window's creation. Implemented in the source
+   (`dlls/oleacc/main.c`, not yet a patch; task 4): the stub messages are gone, and the form's expand buttons (the chevrons by
+   "When was it modified?") now show.
+6. **A search fails:** "Search" opens the Search Results view ("To start your search, follow the instructions in the left
+   pane.") and then a message box "Unexpected Error / Action could not be completed." (srchui's strings 0x1395, 0x11a0).
+   - The older pane (`"Use Search Asst"="no"`) does not search either: "Search Now" does nothing, no log line. **File search in
+     XP's shell does not work in LunaticOS today**, with or without the Search Companion. Also, F3 from the desktop leaves the
+     right pane empty (XP shows Search Results there).
+   - Indexing Service's `{6c736db1-bd94-11d0-8a23-00aa00b58e10}` (`CISimpleCommandCreator`, query.dll) is not registered; srchui
+     asks for it when the form opens (to offer "Use Indexing Service"). Probably not the cause.
+   - A relay trace shows shell32 parsing `::{E17D4FC0-5564-11D1-83F2-00A0C90DC849}` (Search Results) right before srchui's message
+     box, and looking for it under `Explorer\Desktop\NameSpace` in HKLM and HKCU. XP's shell32 registers it there itself (its
+     REGINST, with `{1f4de370…}` Computer Search Results and the `Explorer\FindExtensions` keys); the prefix imports only the `CLSID`
+     part of that REGINST. Adding both NameSpace keys and FindExtensions with the 64-bit regedit did not change the error,
+     because the 32-bit shell reads HKLM\Software through `Wow6432Node`: the relay still showed both opens failing (2).
+   - **Imported with the 32-bit regedit (`C:\windows\syswow64\regedit.exe`), the search works**: Search Results lists the
+     files found ("Found 11 so far", progress bar, "Searching Z:\usr\lib\…"). What was imported: shell32's REGINST lines under
+     `Explorer\Desktop\NameSpace` (`{e17d4fc0…}` Search Results Folder, `{1f4de370…}` Computer Search Results Folder, and My
+     Documents' `{450D8FBA…}`) and `Explorer\FindExtensions` (made with a scratch script; task 5 does it with `xpreg.HiveEntries`).
+     The key that matters is Search Results' NameSpace entry; whether FindExtensions is needed too was not split out.
+   - So **file search was broken for every install, not only for the Search Companion**: a fix of its own (task 5a).
+   - For the EeePC: "Local Hard Drives (C:;H:;Z:)" includes Z:, the whole Linux file system; a default search walks all of `/`.
+
+**Task 2 done (2026-12-13, bench):** the Search Companion shows and finds files, with XP's msxml3 for the shell, the oleacc
+fix (task 4) and shell32's namespace entries (task 5a).
+
 
 ## Task 3 results
 
-(empty)
+Bench, 2026-12-13, container `w4w-search`, after task 2's steps.
+
+1. Files as XP lays them out (LAYOUT.INF: dir 52 `msagent`, 24 `msagent\intl`, 53 `msagent\chars`): `agentanm.dll agentctl.dll
+   agentdp2.dll agentdpv.dll agentmpx.dll agentpsh.dll agentsr.dll agentsvr.exe agtctl15.tlb agtintl.dll mslwvtts.dll` in
+   `C:\windows\msagent`, `agt0409.dll` in `msagent\intl` (XP's `agt0409.hlp` goes to `help`: left out).
+2. Registration: **`agentsvr.exe /regserver` first** (exit 0: `Agent.Server`, `Agent.Character.2`, `.acs`/`.acf`/`.aca`/`.lwv`,
+   `{D45FD2FC…}` with `LocalServer32`, three typelibs). Then `regsvr32 /s` of `agentdp2 agentdpv agentmpx mslwvtts agtintl agentsr
+   agentpsh`: all succeed. **`agentctl.dll` fails** (exit 5), also after the server's registration; its DllRegisterServer searches
+   `PATH` for `AgentSvr.exe` and looks up `Agent.Server` (seen with `warn+file,+ole`). agentctl is the ActiveX control for web
+   pages and scripts; the Search Companion does not need it (below). Not pursued.
+   Gotchas: `bench.sh sh` runs with `set -e` (a failing regsvr32 ends the script: `|| true`), and Wine reads the rest of a piped
+   script from stdin (`</dev/null` on every wine call).
+3. **Rover shows**, at the pane's foot under the balloon, on a transparent background (the pane's blue shows through), with no
+   frame and no taskbar button: `drive windows` lists no window of his, and **no `agentsvr.exe` runs**. The character is drawn in
+   XP Explorer's own process, inside the band (on XP, too, Rover stays in the pane). So no WM or proxy rule is needed.
+4. **He animates**: when a search starts he turns round, then reads a book while it runs (frames 0.7 s apart); the results
+   list fills meanwhile. Clicking him was not tried.
+5. CPU on the bench with Rover idle, 20 s (`top`): `xp-explorer.exe` 1.2%, `wineserver` 0.3%. A hint only (task 7 measures on
+   the EeePC).
+6. Still logged: Indexing Service's class `{6c736db1…}` not registered (harmless: no "Use Indexing Service"), and oleacc FIXMEs
+   "unhandled window class Button/Static" (Wine's oleacc has no Button object yet; harmless).
+
+**Task 3 done (2026-12-13, bench).** No Wine or WM fix was needed for Rover; task 4 is only the oleacc patch.
+
 
 ## Task 7 results
 
