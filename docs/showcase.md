@@ -9,6 +9,16 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Windows Media Player 9 plays music and video
+
+XP's own Windows Media Player 9 plays WMA and WMV files with XP's own decoders, and WAV and MP3 through Wine's DirectShow
+with GStreamer: the position moves, the sound plays and a video shows its picture. Before, it opened but played nothing
+(Wine 0243, [plans/upstream-followup-2026-12-13.md](../plans/upstream-followup-2026-12-13.md), "Task 5: media").
+
+<img src="images/showcase/wmp9-plays-wmv.png" alt="Windows Media Player 9 on Now Playing, playing an 8-second test video (colour bars with a counter at 6); status Playing: 548 K bits/second, position 00:06 of 0:08" width="686" />
+
+*Bench, 2026-12-13 (repo 041cbc9 with Wine 0243).*
+
 ## Hardware tabs list the mice and keyboards
 
 Control Panel » Mouse or Keyboard » **Hardware** lists the computer's own mice and keyboards from Linux, with XP's names

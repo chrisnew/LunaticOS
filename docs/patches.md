@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 242 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 243 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -16,7 +16,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -396,6 +396,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | 0240 | win32u: in a shell session, `SetSysColors` makes every top-level window's thread read the system colours again (`WM_WINE_SYSCOLORS`, before `WM_SYSCOLORCHANGE`), so colours that XP's Display Properties set from rundll32 reach the taskbar and the running programs at once, not at the next logon; a changed colour's brush and pen are replaced, not deleted. Upstream win4wine's 0340 (Windows 7's, widened to every shell in its c70d15a) | yes (shell session) | maybe |
 | 0241 | user32, win32u: in a shell session the system cursors are the files of the user's pointer scheme (`HKCU\Control Panel\Cursors`; empty values keep user32's cursors and the X cursor theme), and `SPI_SETCURSORS` broadcasts `WM_SETTINGCHANGE`, on which each process swaps the new pictures into its shared cursor handles, so XP's Mouse dialog changes the pointers of running programs at once. Upstream win4wine's 0333 and 0343 (as of b7bd464) | yes (shell session) | no |
 | 0242 | setupapi, cfgmgr32, newdev, advapi32, shell32: XP's Mouse and Keyboard Hardware tabs list the Linux mice and keyboards (`/proc/bus/input/devices`) as devices with the hardware IDs Windows gives them (a PS/2 port: "PS/2 Compatible Mouse", `ACPI\PNP0F13`; USB: "HID-compliant mouse" under input.inf's "USB Input Device"), matched against XP's own msmouse.inf, keyboard.inf and input.inf in `C:\windows\inf\win4wine` (`w4w extras`); a device whose Linux device is gone is removed, and they cannot be disabled. The functions XP's devmgr.dll and main.cpl call are implemented (a device tree under `HTREE\ROOT\0`, the class install parameters, hardware and driver keys, hardware profile, no resources, the class image list with icons from the setupapi.dll that `HKLM\Software\Wine\Setupapi\ClassIcons` names: XP's), with WMI, newdev's `InstallDevInst` and shell32's ordinal 245. Before, the list was empty and the properties stopped at stubs. Upstream win4wine's 0296 (as of 2f4a6a8), with the parts of its 0211 and 0274 it builds on, without their Windows 7 and ReactOS parts | partly (the devices: XP session) | maybe |
+| 0243 | quartz: a graph whose source answers `VFW_S_CANT_CUE` only once the renderer has paused, as XP's Windows Media Player 9 source does, now runs; Wine's asynchronous run waited for good and the player stayed at 0:00 with silence and no picture. With XP's decoders registered (`w4w`, `installWMP`) WMP 9 plays WMA and WMV files. It belongs with 0001–0011 and has not been renumbered yet | no | good |
 
 ## Order
 
@@ -475,7 +476,8 @@ The sorting so far:
     on Windows with a probe), 0232 (LR_LOADTRANSPARENT's first pixel of an RLE bitmap, as documented; needs a test),
     0234 (WM_SETFONT fits an integral height list box, as measured on XP; needs a test), 0237 (an icon group's tie broken by
     the colour count, as measured on XP with LookupIconIdFromDirectoryEx; needs a test), 0239 (the classic caption's
-    gradient edges, measured on XP and Windows 2000).
+    gradient edges, measured on XP and Windows 2000), 0243 (a filter graph runs past a source that turns to
+    VFW_S_CANT_CUE while the renderer still pauses; needs a test).
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086

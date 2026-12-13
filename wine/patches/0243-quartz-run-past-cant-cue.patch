@@ -1,0 +1,51 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] quartz: run a graph whose source cannot cue once its renderer has paused
+
+Purpose: Windows Media Player 9 plays Windows Media files instead of stopping
+after the first buffer.
+Wine before: Run from Stopped pauses the filters and, while one is still
+pausing, leaves the run to async_run_cb(). That loop stopped at the first
+filter whose GetState was not S_OK and then only started the graph on S_OK,
+so a VFW_S_CANT_CUE that came after the wait had begun left the graph paused
+for good, while IMediaControl::GetState reported it running. XP's WMP 9 does
+exactly this: its WMRenderer source answers S_OK at Run and VFW_S_CANT_CUE once
+the DirectSound renderer has its preroll. The renderer got four buffers, the
+position stayed at 0:00, the sound card got silence and a WMV showed no picture.
+Change: async_run_cb() treats VFW_S_CANT_CUE as MediaControl_Run() does: it
+stops waiting and starts the graph. (Wine's tests, "Test VFW_S_CANT_CUE" in
+quartz/tests/filtergraph.c, check that a filter saying so at the time of Run
+does not hold Run up; not measured on XP itself.)
+Evidence: bench (2026-12-13), WMP 9 with XP's own decoders registered, sound
+on a PulseAudio null sink: before, beethov9.wma from the XP CD stayed at 0:00
+and the sink's monitor recorded silence (peak 0 in 3 s); after, the position
+went from 0:10 to 0:20 in 10 s, the monitor peaked at 619, and an 8 s WMV
+(WMV2/WMA2) showed its moving picture.
+Scope: every filter graph; only graphs with a filter that reports
+VFW_S_CANT_CUE after Run returned behave differently.
+Upstream: good: a fix of documented DirectShow behaviour in Wine's own code,
+with a test to add next to the existing VFW_S_CANT_CUE ones (the sink still
+pausing when the source starts to report VFW_S_CANT_CUE).
+---
+ dlls/quartz/filtergraph.c | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/dlls/quartz/filtergraph.c b/dlls/quartz/filtergraph.c
+index 17e5bb1..2fcf3a4 100644
+--- a/dlls/quartz/filtergraph.c
++++ b/dlls/quartz/filtergraph.c
+@@ -1849,6 +1849,15 @@ static void CALLBACK async_run_cb(TP_CALLBACK_INSTANCE *instance, void *context,
+         {
+             hr = IBaseFilter_GetState(filter->filter, 0, &state);
+ 
++            /* As in MediaControl_Run(): a filter that cannot cue will not
++             * report a finished pause, so run without waiting for it. A
++             * source may say so only once its sink has finished pausing. */
++            if (hr == VFW_S_CANT_CUE)
++            {
++                hr = S_OK;
++                break;
++            }
++
+             if (hr == VFW_S_STATE_INTERMEDIATE)
+                 async_filter = filter->filter;
+ 

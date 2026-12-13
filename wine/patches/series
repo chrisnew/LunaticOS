@@ -240,3 +240,4 @@
 0240-win32u-reload-sys-colors.patch
 0241-user32-pointer-scheme.patch
 0242-setupapi-input-devices.patch
+0243-quartz-run-past-cant-cue.patch
