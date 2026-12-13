@@ -1,8 +1,9 @@
 # Rover's idle CPU
 
-Status (2026-12-13): **in progress**. Cause found (task 3): Agent's own 10.6 frames/s region animation, made expensive by
-Wine. Fixed on the bench: Wine 0246 (regions in one pass: CPU), 0247–0249 (fewer round trips: wakeups), pushed (8345f36).
-**Waiting for the user**: may task 5 deploy this Wine to the EeePC (the user logs off for it) and measure there?
+Status (2026-12-13): **finished** (EeePC checked). Cause: Agent's own 10.6 frames/s region animation, made expensive
+by Wine. Wine 0246 (regions in one pass: CPU) and 0247–0249 (fewer round trips: wakeups) are on the EeePC since 2026-12-13
+(repo 89889fe): idle Rover there now costs 14.6% of the shell instead of 19.9%, the session 23.1% instead of 31.0%
+("Results on the EeePC"). What remains is Agent's frame rate times Wine's round trips per frame; ideas under "Next".
 
 Microsoft Agent's Rover, drawn inside `xp-explorer.exe` in the Search Companion (plans/search-companion.md, Wine 0245,
 extras 63), costs about a fifth of the Atom's CPU while he stands still. Find out why, and fix it in Wine if the cause is
@@ -35,7 +36,7 @@ is not clearly better.
 | 4a | Wine 0246: `ExtCreateRegion` of a banded list in one pass (the CPU) | done 2026-12-13 | bench |
 | 4b | Fewer round trips per frame (the wakeups): Wine 0247 (caret), 0248 (region reply buffer), 0249 (owner hint) | done 2026-12-13 | bench |
 | 4c | Same paths elsewhere in the session (idle shell's ~150 wakeups/s, xptray, other programs) | done 2026-12-13: idle unchanged, see "Elsewhere" | bench |
-| 5 | EeePC (ask the user first): deploy the Wine build, the three sample rows again | waiting for the user's go-ahead | EeePC |
+| 5 | EeePC (ask the user first): deploy the Wine build, the three sample rows again | done 2026-12-13, see "Results on the EeePC" | EeePC |
 
 ## Findings
 
@@ -158,10 +159,32 @@ cannot act there; its wineserver wakeups have another source (not looked into he
 EndPaint (0247), every shaped window and every visible region that one cuts (0246, 0248), every SetWindowPos of a child
 (0249), in any program. Agent (Rover, and the other Agent characters in programs that use Agent) gains most.
 
+## Results on the EeePC (task 5, 2026-12-13, repo 89889fe)
+
+Wine up to 0249 (debug build, digest 08db3f5d…), deployed with `wine/container-build.sh --deploy` and the prefix steps
+(tools/eeepc/LOG.md). `tools/eeepc/eee.sh sample`, the link quiet, % of one logical CPU, before (Wine up to 0245) → after:
+
+| State | xp-explorer.exe | wineserver | Xorg | all |
+|---|---|---|---|---|
+| Search open, Rover idle, 60 s | 19.9% (591/s) → **14.6% (452/s)** | 7.2% (552/s) → **5.0% (432/s)** | → 2.6% (54/s) | 31.0% (1217/s) → **23.1% (957/s)** |
+| Search open, character turned off, 30 s | 3.3% (52/s) → 2.6% (27/s) | 2.8% (115/s) → 1.2% (93/s) | → 0.1% | 7.2% (194/s) → 5.2% (141/s) |
+| Search closed, 30 s | 2.8% (31/s) → 2.9% (30/s) | 2.5% (96/s) → 0.8% (97/s) | → 0.2% | 7.1% (148/s) → 4.8% (147/s) |
+
+Rover's own cost (open with Rover minus character off): shell 16.6 → 12.0 points, wineserver 4.4 → 3.8, all together about
+24 → 18 points of one CPU, and 1023 → 816 wakeups/s. The wakeups fell by what the bench predicted (~80/s each in the shell and
+wineserver); the CPU less than the bench's split suggested. With Search closed the wakeups are the same as before; the wineserver's CPU is lower in
+every row, also where these patches cannot act (a fresh session against one that had run longer; not looked into).
+
+`perf record -F 499 -g -p SHELL,WINESERVER` (20 s, Rover idle, `sudo`): by object kernel 56%, `win32u.so` 16.8%, libc 8.8%,
+wineserver 3.9%; by process the shell 76%, wineserver 24%. In `win32u.so` the cost is spread thin (the top functions are the
+parent's erase: `solid_rects_32` 0.8%, `gradient_rect_8888` 0.7% …); the region building of before is gone. Most of what is
+left is the kernel's: the round trips (socket, futex, scheduling) and the X requests of each frame.
+
 ## Next
 
-- Task 5 (EeePC), after the user's go-ahead: with the user logged off, `wine/container-build.sh --deploy 192.168.1.9`
-  (skill `eeepc`; the deploy builds the dev build with debug symbols, as the EeePC runs now), a `tools/eeepc/LOG.md` entry,
-  log on, then the three rows of "What is known" again with `tools/eeepc/eee.sh sample` (Search open with Rover idle 60 s,
-  character off 30 s, Search closed 30 s), into a table here. If Rover still costs much there, `perf` on the EeePC (it has
-  it) would show where; the bench's leftovers are listed under "Round trips" ("Not done").
+Nothing is open in this plan. If idle Rover should cost less still (an idea for later, not a task):
+- The round trips left per frame ("Round trips", "Not done"): the top-level's `update_surface_region` after a child's
+  `SetWindowPos` needs a protocol change; the cross-thread `RedrawWindow` of the parent and its erase are Agent's and Wine's
+  together.
+- The parent's erase each frame (uxtheme's gradient, a failing `CreateDIBSection`, two `FillRgn`): `perf` shows it as the
+  largest user-space part.
