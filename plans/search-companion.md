@@ -1,11 +1,10 @@
 # XP's Search Companion with Rover
 
-Status (2026-12-13): **tasks 1–6 done** on the bench. A fresh bench container from this checkout shows XP's Search
-Companion with Rover with no step by hand: `w4w extract` groups `search` and `agent`, `w4w extras` Version 63 (file search
-itself: Version 62), Wine 0245, pictures in `docs/showcase.md`. **Next: task 7 on the EeePC, which needs the user's go-ahead**
-(deploy, a Wine with 0245, `scripts/setup.sh --media` with the XP ISO, logout/login, then measuring). Decisions answered by the user
-(2026-12-13): D1 **patch Wine** until Rover works; D2 **decided by the user after task 7**, from the numbers and from trying it
-on the EeePC themselves. Open question: may task 7 run on the EeePC now?
+Status (2026-12-13): **tasks 1–7 done**; on the EeePC since 2026-12-13 (repo e52e215, Wine 0245, extras 63). **Waiting for
+the user's D2 decision** (see "Task 7 results"): ship it as it is, without the character by default, or the older pane. The
+numbers: Search opens as fast as any folder window (2.4–3.0 s to Rover), but idle Rover costs about a fifth of one CPU. A
+search through "Local Hard Drives" also walks all of Z: (`/`) and lists files twice. D1 (answered): patch Wine until Rover
+works.
 
 Start » Search (and F3, and the toolbar's Search button) shows XP's **older search pane** ("Search for Files and Folders",
 "Containing text", "Search Options >>": the Windows 2000 look), not XP's **Search Companion** with Rover the dog, its
@@ -86,7 +85,7 @@ Rover idle, shell RSS), writes the numbers here, and then asks the user to try S
 | 4 | Fixes the tasks 2–3 found (Wine patches, WM/proxy rules), each its own commit | done 2026-12-13: Wine 0245 (oleacc) | bench |
 | 5 | Into setup: `w4w extract` groups `search` and `agent`, `w4w extras` installs and registers them, `Version` raised | open | bench |
 | 6 | Showcase: bench pictures, `docs/showcase.md` section | done 2026-12-13 | bench |
-| 7 | EeePC (ask the user first): `setup.sh`, open time, CPU with Rover idle, shell RSS; EeePC pictures replace the bench ones | open | EeePC |
+| 7 | EeePC (ask the user first): `setup.sh`, open time, CPU with Rover idle, shell RSS; EeePC pictures replace the bench ones | done 2026-12-13, D2 open | EeePC |
 
 ### Task 1: the files from the CD
 
@@ -304,6 +303,52 @@ XP CD (the ISO in `~/Images`) on their live machine, and a logout/login. Then (s
 
 Then (D2) write the numbers into "Task 7 results", update the status line, and ask the user to try Search on the EeePC
 and decide: ship as it is, without the character, or the older pane. Their answer finishes the plan (or adds a task).
+
+## Task 7 results
+
+EeePC, 2026-12-13, repo e52e215, Wine debug build up to 0245, extras 63. Setup (`scripts/setup.sh --media`, about 20 min,
+exit 0) extracted the 54 files and installed everything; LOG.md has the entry.
+
+**Open time**, from F3 on the desktop (`tools/eeepc/capture.py 0 0 400 600 … click 600 450 key F3`, frames of the left
+400 px at 10–12 a second, so ±0.1 s; the capture itself loads the Atom a little):
+
+| Run | Window and Rover first seen | Pane complete (balloon text) |
+|---|---|---|
+| 1 (first Search after logon) | 3.01 s | 3.62 s |
+| 2 | 2.47 s | 2.95 s |
+| 3 | 2.39 s | 2.82 s |
+| for comparison: My Computer (Win+E), two runs | 2.74 s, 3.05 s (window) | |
+
+So the Search Companion opens no slower than a folder window: the time is the shell's window, not Rover or msxml3.
+
+**CPU** (`tools/eeepc/eee.sh sample`, link quiet; % of one logical CPU):
+
+| State | xp-explorer.exe | wineserver | all | wakeups/s (all) |
+|---|---|---|---|---|
+| Search open, Rover idle, 60 s | 19.9% (591/s) | 7.2% (552/s) | 31.0% | 1217 |
+| Search open, character turned off, 30 s | 3.3% (52/s) | 2.8% (115/s) | 8.0% | 194 |
+| Search closed, 30 s | 2.8% (31/s) | 2.5% (96/s) | 7.1% | 148 |
+
+**Idle Rover costs about 17 points in the shell and 4–5 in wineserver**: a fifth of one CPU while the window is open, and
+~1000 wakeups/s. It ends when the window closes.
+
+**Shell RSS** (`VmRSS` of `xp-explorer.exe`): 61.1 MB before Search, 77.6 MB with it open, 73.4 MB after closing it
+(+12 MB stay). After one more Search with a long file search (stopped after 45 s): 104.3 MB, still 104.3 MB 30 s later.
+
+**Seen:**
+- "Local Hard Drives (C:;H:;Z:)" includes Z: (all of `/`): a search walks the whole Linux tree and lists files twice
+  (`C:\windows` and through `Z:`, `H:` and `Z:\home\…`). It found 24 files in 45 s and was still in `Z:\lib`.
+- Before the first search the window has no title and an empty Address bar (as on the bench).
+- Turning the character off and on again from Change preferences works.
+- The EeePC pictures replace the bench ones in `docs/showcase.md`.
+
+**D2, for the user to decide** (after trying Search themselves):
+- **A: ship as it is.** Rover as on XP; a fifth of a CPU while a Search window is open.
+- **B: ship without the character by default.** The same Search Companion (balloon pane), no cost at idle; Rover can be
+  turned on in Change preferences. A per-user value, set by extras.
+- **C: the older pane.** Leave out the Search Companion (only file search, task 5a, stays).
+
+Either way, a follow-up could be "Local Hard Drives" without Z: (a new task, if wanted).
 
 ## Task 2 results
 

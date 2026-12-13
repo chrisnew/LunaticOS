@@ -1,6 +1,6 @@
 """Capture a screen region frame by frame after a trigger, stacking each window's own image
 (root reads miss redirected windows). Keeps changed frames only.
-capture.py X Y W H SECONDS OUTDIR ACTION... (actions as in drive.py: click X Y, dblclick X Y, key NAME, sleep S)"""
+capture.py X Y W H SECONDS OUTDIR ACTION... (actions as in drive.py: click X Y, dblclick X Y, key NAME, chord A+B, sleep S)"""
 import hashlib, os, sys, time
 from Xlib import X, XK, display, error
 from Xlib.ext import xtest
@@ -35,6 +35,11 @@ def act(args):
                 xtest.fake_input(d, X.ButtonPress, 1); d.sync(); time.sleep(.03); xtest.fake_input(d, X.ButtonRelease, 1); d.sync(); time.sleep(.06)
         elif op == 'key':
             code = d.keysym_to_keycode(XK.string_to_keysym(args.pop(0))); xtest.fake_input(d, X.KeyPress, code); xtest.fake_input(d, X.KeyRelease, code); d.sync()
+        elif op == 'chord':
+            codes = [d.keysym_to_keycode(XK.string_to_keysym(k)) for k in args.pop(0).split('+')]
+            for c in codes: xtest.fake_input(d, X.KeyPress, c)
+            for c in reversed(codes): xtest.fake_input(d, X.KeyRelease, c)
+            d.sync()
         elif op == 'sleep':
             time.sleep(float(args.pop(0)))
 frames, last = [], None

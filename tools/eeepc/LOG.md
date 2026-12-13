@@ -97,6 +97,23 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-13: Search Companion with Rover, Wine 0245, extras 63 (repo e52e215)
+
+- **What:** logged off. From the development machine `wine/container-build.sh --deploy 192.168.1.9` (debug build up to Wine
+  0245; the one before it is in `wine-install-old`). There `git fetch fork && git checkout -B master fork/master` (e52e215),
+  then `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (detached,
+  log `~/setup-search.log`, about 20 min, exit 0). It added the groups `search` and `agent` to `.local/assets` (54 files,
+  `--missing`) and applied extras 62 and 63: XP's file search keys, the Search Companion in `C:\windows\srchasst`, Microsoft
+  Agent in `C:\windows\msagent`, registered.
+- **Why:** [plans/search-companion.md](../../plans/search-companion.md), task 7 (the user said go ahead).
+- **Result:** setup passed; `.xp-extras` says 63. In the session Search shows the Search Companion with Rover (2.4–3.0 s from
+  F3, idle Rover about 20% of one CPU): "Task 7 results" in the plan.
+- **Undo:** Wine: `mv .local/wine-install .local/wine-install-new && mv .local/wine-install-old .local/wine-install`,
+  `git checkout -B master 03bba0b`, `scripts/setup.sh --media ISO` again. The Search Companion's files and registrations stay in the prefix; HKCU
+  `Software\Microsoft\Windows\CurrentVersion\Explorer` values `FileFindBandHook` and `WebFindBandHook` deleted bring the older pane back.
+- **Setup:** all of it is setup's own (`w4w extract` groups `search`/`agent` ed2eae5, extras 440a78d and e52e215, Wine 0245
+  4550bd0).
+
 ### 2026-12-13: GStreamer and XComposite in Wine, Wine 0242–0244, libpciaccess-dev and libdw-dev (repo 03bba0b)
 
 - **What:** logged off. `sudo apt-get install --no-install-recommends ./libpciaccess-dev_0.17-3+w4w1_amd64.deb

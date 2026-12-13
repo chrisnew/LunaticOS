@@ -12,14 +12,14 @@ Microsoft.
 ## Search Companion with Rover
 
 Start » Search, F3 or a folder's Search button show XP's Search Companion with Rover the dog. He sits by the balloon's
-questions, reads a book while a search runs, and the balloon then asks whether you found what you wanted. Searching for
+questions, sniffs around while a search runs, and the balloon then asks whether you found what you wanted. Searching for
 files works again in the older pane too ([plan](../plans/search-companion.md)).
 
 <img src="images/showcase/search-companion-rover.png" alt="A folder window with the Search Companion: What do you want to search for? with Pictures, music, or video, Documents, All files and folders, Computers or people, and Rover the dog sitting below the balloon" width="800" />
 
-<img src="images/showcase/search-companion-searching.png" alt="Search Results while searching for notepad: Found 7 so far, a progress bar and a Stop button in the balloon, Rover reading a book, and seven files listed" width="800" />
+<img src="images/showcase/search-companion-searching.png" alt="Search Results while searching for notepad: Found 3 so far, a progress bar and a Stop button in the balloon, Rover sniffing the ground, and three files listed" width="800" />
 
-*Bench, 2026-12-13.*
+*EeePC, 2026-12-13 (repo e52e215).*
 
 ## 3D screen savers in the preview
 
