@@ -1,0 +1,45 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] server: a window shown or hidden under the pointer sets its cursor at once
+
+Purpose: a window that appears under a pointer that does not move shows its
+own cursor, not the X root window's: XP's context menu from a right click
+on the desktop, a new program window.
+Windows behavior: after a top-level window is shown or hidden, the window
+now under the pointer gets a mouse move and WM_SETCURSOR without the mouse
+moving (not measured here on a real XP; the probe runs there).
+Wine before: set_window_pos only synced the cursor position (and so the
+window under the cursor) when a visible window moved or changed size. A
+window shown under a still pointer was not the server's cursor window, so
+it got no WM_SETCURSOR and winex11 defined no cursor on its X window until
+the mouse moved; X showed the root's cursor meanwhile. In the XP session
+that was the black arrow of the core cursor font after the WM had been
+started again, and right-clicking the desktop showed it until the mouse
+moved.
+Change: also sync the cursor position when a top-level window's WS_VISIBLE
+changes. As for a move, a mouse move is queued only if the window under the
+cursor changed.
+Evidence: tests/show-cursor.c (a window shown under the pointer, and one
+hidden over another): before, no WM_SETCURSOR in 8 of 8 runs (32-bit and
+64-bit, bench, 2026-12-14; one earlier run got it through another change);
+after, WM_SETCURSOR and the class cursor in 8 of 8.
+Scope: all programs; top-level windows whose visibility changes.
+Upstream: good: a small general wineserver fix with no opt-in that matches Windows, with a probe that also runs on Windows.
+---
+ server/window.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/server/window.c b/server/window.c
+index 0ebf501..07f648e 100644
+--- a/server/window.c
++++ b/server/window.c
+@@ -2743,6 +2743,10 @@ DECL_HANDLER(set_window_pos)
+     if ((win->style & old_style & WS_VISIBLE) && (memcmp( &old_client, &win->client_rect, sizeof(old_client) )
+         || memcmp( &old_window, &win->window_rect, sizeof(old_window) )))
+         update_cursor_pos( win->desktop );
++    /* a top-level window shown or hidden under the cursor changes the window it is
++     * over: that window gets WM_SETCURSOR, as on Windows, and the driver its cursor */
++    else if (((win->style ^ old_style) & WS_VISIBLE) && win->parent && win->parent == win->desktop->top_window)
++        update_cursor_pos( win->desktop );
+ 
+     if (win->paint_flags & SET_WINPOS_LAYERED_WINDOW) validate_whole_window( win );
+ 

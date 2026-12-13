@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 249 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 250 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -403,6 +403,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | 0247 | win32u: `HideCaret` and `ShowCaret` on a window that has not the caret fail with `ERROR_ACCESS_DENIED` from the shared input state (`input_shm_t`'s caret window) without a request, as the server would answer. `BeginPaint` and `EndPaint` call them for every window painted, and most have no caret: two round trips per paint (`tests/caret-owner.c`, the same answers before and after). It belongs with 0001–0011 and has not been renumbered yet | no | good |
 | 0248 | win32u: window and visible regions are fetched with room for 256 rectangles, not 16, so a shaped window's region (Microsoft Agent's Rover: ~90) takes one request instead of two. It belongs with 0001–0011 and has not been renumbered yet | no | maybe |
 | 0249 | win32u: after `SetWindowPos` the owner hint for the display driver (the window under the corner, by `WindowFromPoint`) is looked for only for top-level windows and children with a surface of their own; only winewayland reads it, for such windows. A child animated through `SetWindowRgn` saved three requests per change. It belongs with 0001–0011 and has not been renumbered yet | no | good |
+| 0250 | server: a top-level window that is shown or hidden under the pointer makes the server look again for the window under it, as a move or resize already did: that window gets a mouse move and `WM_SETCURSOR` at once, and winex11 defines its cursor (before, a window shown under a still pointer, such as XP's context menu from a right click on the desktop, showed the X root's cursor until the mouse moved). It belongs with 0001–0011 and has not been renumbered yet | no | good |
 
 ## Order
 
@@ -487,7 +488,8 @@ The sorting so far:
     lands on the child; needs a test), 0245 (CreateStdAccessibleProxy, documented; its probe can become a test), 0246 (ExtCreateRegion of a banded list in
     one pass, the same region as before; the probe's comparison can become a test), 0247 (HideCaret/ShowCaret answered from
     the shared input state, the same answers; the probe can become a test), 0249 (no owner hint for a child without a
-    surface; the drivers get the same hint wherever they read it).
+    surface; the drivers get the same hint wherever they read it), 0250 (a window shown or hidden under the pointer gets
+    WM_SETCURSOR as on Windows; the probe can become a test).
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086
