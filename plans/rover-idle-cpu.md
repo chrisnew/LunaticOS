@@ -1,8 +1,8 @@
 # Rover's idle CPU
 
 Status (2026-12-13): **in progress**. Cause found (task 3): Agent's own 10.6 frames/s region animation, made expensive by
-Wine. Fixed on the bench: Wine 0246 (regions in one pass: CPU), 0247–0249 (fewer round trips: wakeups). Next: task 4c (the
-same paths elsewhere in the session), then task 5 on the EeePC, which needs the user's go-ahead.
+Wine. Fixed on the bench: Wine 0246 (regions in one pass: CPU), 0247–0249 (fewer round trips: wakeups), pushed (8345f36).
+**Waiting for the user**: may task 5 deploy this Wine to the EeePC (the user logs off for it) and measure there?
 
 Microsoft Agent's Rover, drawn inside `xp-explorer.exe` in the Search Companion (plans/search-companion.md, Wine 0245,
 extras 63), costs about a fifth of the Atom's CPU while he stands still. Find out why, and fix it in Wine if the cause is
@@ -34,8 +34,8 @@ is not clearly better.
 | 3 | Name the cause with evidence, here | done 2026-12-13, see "Cause" | bench |
 | 4a | Wine 0246: `ExtCreateRegion` of a banded list in one pass (the CPU) | done 2026-12-13 | bench |
 | 4b | Fewer round trips per frame (the wakeups): Wine 0247 (caret), 0248 (region reply buffer), 0249 (owner hint) | done 2026-12-13 | bench |
-| 4c | Same paths elsewhere in the session (idle shell's ~150 wakeups/s, xptray, other programs) | open | bench |
-| 5 | EeePC (ask the user first): deploy the Wine build, the three sample rows again | open | EeePC |
+| 4c | Same paths elsewhere in the session (idle shell's ~150 wakeups/s, xptray, other programs) | done 2026-12-13: idle unchanged, see "Elsewhere" | bench |
+| 5 | EeePC (ask the user first): deploy the Wine build, the three sample rows again | waiting for the user's go-ahead | EeePC |
 
 ## Findings
 
@@ -149,10 +149,19 @@ The bench CPU is many times the Atom's; the EeePC numbers (task 5) decide. Expec
 in the shell and wineserver, and the CPU of the region building (the bulk of the shell's 17 points, if the bench's split
 holds) mostly gone.
 
+## Elsewhere (task 4c, bench 2026-12-13)
+
+Idle session, Search closed, 30 s after 20 s of rest, Wine 0245's win32u.so against 0249's, two runs each
+(`threadwake.sh … xp-explorer wineserver xptray proxy.exe 'explorer.exe /desktop'`): wineserver 166–168/s, xptray 5/s,
+every other thread below 1/s, the same with both. The idle session paints nothing and changes no regions, so these patches
+cannot act there; its wineserver wakeups have another source (not looked into here). Where they do act: every BeginPaint and
+EndPaint (0247), every shaped window and every visible region that one cuts (0246, 0248), every SetWindowPos of a child
+(0249), in any program. Agent (Rover, and the other Agent characters in programs that use Agent) gains most.
+
 ## Next
 
-- Task 4c: the same paths elsewhere. The region fix applies to every BeginPaint of a window with a complex visible region
-  (overlapping shaped windows, Luna's rounded frames), and 0247 to every paint. Measure the idle shell and xptray
-  (`threadwake.sh`, `reqcount.py`) before and after.
-- Task 5 (EeePC): **ask the user first**. Deploy the Wine build (`wine/container-build.sh --deploy`, with the user logged
-  off, skill `eeepc`), then the three sample rows of "What is known" again.
+- Task 5 (EeePC), after the user's go-ahead: with the user logged off, `wine/container-build.sh --deploy 192.168.1.9`
+  (skill `eeepc`; the deploy builds the dev build with debug symbols, as the EeePC runs now), a `tools/eeepc/LOG.md` entry,
+  log on, then the three rows of "What is known" again with `tools/eeepc/eee.sh sample` (Search open with Rover idle 60 s,
+  character off 30 s, Search closed 30 s), into a table here. If Rover still costs much there, `perf` on the EeePC (it has
+  it) would show where; the bench's leftovers are listed under "Round trips" ("Not done").
