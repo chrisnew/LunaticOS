@@ -762,14 +762,19 @@ func InstallIE(assets, prefix, wine string) {
 	must(xputil.WriteText(filepath.Join(prefix, ".ie-installed"), WineBuild(wine)+"\n"))
 }
 
+// The decoder DMOs at the end are registered by XP's own setup, not by wmp.inf.
+// Wine registers its own wmadmod.dll and wmvdecod.dll for their classes, which
+// wmplayer.exe's "native" overrides refuse: without these, wmvcore says a
+// codec is missing for every WMA and WMV file.
 var wmpRegister = []string{"wmp.dll", "wmpdxm.dll", "wmpshell.dll", "wmpasf.dll", "mpvis.dll", "wmpcore.dll",
-	"qasf.dll", "wmvcore.dll"}
+	"qasf.dll", "wmvcore.dll", "wmadmod.dll", "wmvdmod.dll", "wmv8dmod.dll", "mp43dmod.dll", "wmspdmod.dll"}
 
 // installWMP is install_wmp: Windows Media Player 9 from the user's ISO,
 // beside its wmplayer.exe, with what XP's setup did: wmp.inf's registry
 // (InstallWMP7 and the per user PerUserStub), its DLLs' self-registration,
 // Open With and Play verbs, and a Start menu shortcut. Wine's own
-// DirectShow (quartz, with GStreamer) plays the media.
+// DirectShow (quartz, with GStreamer) plays WAV and MP3; Windows Media files go
+// through XP's wmvcore.dll and its decoder DMOs (wmadmod.dll, wmvdmod.dll).
 func installWMP(assets, prefix, wine string, env []string) {
 	source := filepath.Join(assets, "wmp")
 	if !pyshutil.IsFile(filepath.Join(source, "wmplayer.exe")) {
@@ -862,14 +867,15 @@ func installWMP(assets, prefix, wine string, env []string) {
 // win4wine's patch digest, or the version.
 func WineBuild(wine string) string {
 	install := filepath.Dir(filepath.Dir(xputil.Which(wine)))
-	// "+media3": IE6, Windows Media Player 9 and its Start menu integration.
+	// "+media4": IE6, Windows Media Player 9 and its Start menu integration,
+	// and (4) XP's decoder DMOs registered for the player.
 	if patches := filepath.Join(install, "win4wine-patches"); pyshutil.IsFile(patches) {
 		text, err := xputil.ReadText(patches)
 		must(err)
-		return pystr.Strip(text) + "+media3"
+		return pystr.Strip(text) + "+media4"
 	}
 	out, _, _ := xputil.Capture(nil, 0, nil, false, wine, "--version")
-	return pystr.Strip(out) + "+media3"
+	return pystr.Strip(out) + "+media4"
 }
 
 // wallpaper is wallpaper(assets, prefix, size): XP converts its JPEG
