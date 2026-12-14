@@ -9,8 +9,9 @@ Rules first. They come from upstream and stay:
 - Every Wine change ships as a patch in `wine/patches/`, never as an edit in `.local/wine-upstream`. The format, the order of
   the groups, the opt-in (`win4wine_external_shell()`) and the WoW64 rules are in [docs/patches.md](../../../docs/patches.md).
   Read its "Format" and "Adding a patch" sections before writing one.
-- A fix to what an existing patch does goes into that patch. A new patch goes where it fits in its group (renumber the later
-  ones), not at the end.
+- A fix to what an existing patch does goes into that patch. A new patch goes where it fits in its group, not at the end: put it
+  after its group's last patch in `series` with `new what.patch --after ID`; it gets the next free L ID and no other patch is
+  renamed (docs/patches.md, "Patch IDs").
 - Microsoft binaries are never disassembled. Find out XP's behaviour from traces of public APIs, public docs and probes
   (`tests/*.c`).
 
@@ -27,8 +28,8 @@ wine/patch-edit.py mark                      # the base of the change
 $EDITOR .local/wine-upstream/dlls/...        # a new file: git -C .local/wine-upstream add -N FILE
 wine/patch-edit.py make dlls/user32/all      # compiles and links both architectures, in seconds
 wine/patch-edit.py diff                      # the change so far
-wine/patch-edit.py fold 0079                 # into an existing patch: its header stays, the diffstat is redone
-# or: wine/patch-edit.py new 0166-user32-what.patch --after 0165   (writes a header to fill in, adds it to series)
+wine/patch-edit.py fold 0079                 # into an existing patch (0079, L0001, U0001): its header stays, the diffstat is redone
+# or: wine/patch-edit.py new user32-what.patch --after 0165   (becomes L0001-user32-what.patch: writes a header to fill in, adds it to series)
 wine/patch-edit.py sync                      # checks that the series gives the edited files, records it
 ```
 
@@ -50,7 +51,7 @@ wine/patch-edit.py sync                      # checks that the series gives the 
   docs/patches.md's "Worth sending to Wine upstream?" and give the verdict (good, maybe, no, and why in a sentence) in three
   places that agree: the header's `Upstream:` line, the row's Upstream column and the lists in that section. The pre-commit
   hook refuses the commit otherwise. Judging is not sending: nothing goes to WineHQ unless the user asks. Say the verdict in
-  your report to the user, and when a fix you are writing could be general, say so before it ends up behind the opt-in. Renumbering also means fixing the numbers cited elsewhere (`grep -rn 0123 docs plans tests`).
+  your report to the user, and when a fix you are writing could be general, say so before it ends up behind the opt-in.
 - `"$(w4w/build.sh --path)" patch-state SOURCE wine/patches --apply` against an unmodified Wine checks the whole series. After adding
   files or reordering, build once from configure in a fresh source and build directory (docs/development.md).
 
@@ -64,5 +65,5 @@ wine/patch-edit.py sync                      # checks that the series gives the 
 
 ## Committing
 
-One commit per patch, subject `Wine NNNN: what changes now` (the effect a user sees), and a body with the cause, the fix and the
+One commit per patch, subject `Wine L0003: what changes now` (the effect a user sees), and a body with the cause, the fix and the
 measurement. The patch, `series`, `docs/patches.md` and any probe go in together.

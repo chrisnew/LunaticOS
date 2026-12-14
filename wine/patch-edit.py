@@ -9,11 +9,13 @@ change into wine/patches/ (never ship the edit itself):
   wine/patch-edit.py diff              the change since mark
   wine/patch-edit.py make TARGET...    compile and link in the Debian 13 build container,
                                        e.g. dlls/gdi32/all server/all (Wine's make targets)
-  wine/patch-edit.py fold NNNN         put the change into patch NNNN (its header is kept,
-                                       the diffstat redone)
-  wine/patch-edit.py new FILE.patch [--after NNNN]
-                                       write the change as a new patch with a header to fill
-                                       in, and add it to the series (at the end, or after NNNN)
+  wine/patch-edit.py fold ID           put the change into patch ID (L0001, U0001 or 0123;
+                                       its header is kept, the diffstat redone)
+  wine/patch-edit.py new dll-what.patch [--after ID]
+                                       write the change as a new patch with the next free L ID
+                                       (L0001-dll-what.patch) and a header to fill in, and add
+                                       it to the series (at the end, or after ID); no other
+                                       patch is renamed (docs/patches.md, "Patch IDs")
   wine/patch-edit.py sync              check that the series gives the files changed since
                                        mark as they are, and record that, so that wine/build.sh and
                                        wine/container-build.sh do not start from upstream
@@ -72,6 +74,12 @@ def series():
 
 def paths_of(diff):
     return sorted({m for m in re.findall(r'^(?:\+\+\+ b|--- a)/(\S+)', diff, re.M)})
+
+
+def split_id(name):
+    """'L0001-dll-what.patch' -> ('L0001', 'dll-what')."""
+    id_, _, rest = name.removesuffix('.patch').partition('-')
+    return id_, rest
 
 
 def find(number):
@@ -151,7 +159,7 @@ elif command == 'make':
     sys.exit(subprocess.run(['docker', 'run', '--rm', '--init', *user, '-e', 'HOME=/tmp', '-v', f'{root}:{root}', '-w', str(build),
                              'win4wine-wine-build:trixie', 'make', f'-j{os.cpu_count()}', *args]).returncode)
 elif command == 'fold':
-    name = find(args[0] if args else sys.exit('fold into which patch? NNNN'))
+    name = find(args[0] if args else sys.exit('fold into which patch? ID, e.g. L0001'))
     order = series()
     old = (patches / name).read_text()
     delta = change()
@@ -162,15 +170,24 @@ elif command == 'fold':
     print(f'{name}: change folded in; check its header, then "sync"')
 elif command == 'new':
     if not args or not args[0].endswith('.patch'):
-        sys.exit('new NNNN-dll-what.patch [--after NNNN]')
+        sys.exit('new dll-what.patch [--after ID]')
     name = Path(args[0]).name
     order = series()
+    if re.match(r'\d{4}-', name):
+        sys.exit(f'{name}: the four-digit IDs are frozen; a new patch gets an L ID: new {name[5:]} (docs/patches.md, "Patch IDs")')
+    if not re.match(r'[LU]\d{4}-', name):
+        name = 'L%04d-%s' % (max([int(n[1:5]) for n in order if re.match(r'L\d{4}-', n)], default=0) + 1, name)
+    if not re.fullmatch(r'[LU]\d{4}-[a-z0-9][a-z0-9-]*\.patch', name):
+        sys.exit(f'{name}: the name after the ID is lower case letters, digits and "-"')
+    taken = [n for n in order if split_id(n)[1] == split_id(name)[1]]
+    if taken:
+        sys.exit(f'{name}: the series already has this name as {taken[0]}; the name after the ID must be unique')
     at = order.index(find(args[2])) + 1 if args[1:2] == ['--after'] else len(order)
     delta = change()
     if not delta:
         sys.exit('no change since mark')
     stat, diff = rebuild(order[:at], '', delta)
-    dll = name.split('-')[1] if name.count('-') else 'dll'
+    dll = split_id(name)[1].split('-')[0] or 'dll'
     (patches / name).write_text(
         'From: Claude <noreply@anthropic.com>\n'
         f'Subject: [PATCH] {dll}: WHAT IT DOES NOW\n\n'

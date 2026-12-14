@@ -32,9 +32,14 @@ message:
 
 ## Patch numbers
 
-Upstream numbers our patches in its own order, so the same patch has two numbers. `tools/upstream-sync.py numbers` lists every
-patch whose number differs, matched by file name. Their new patches get the next free numbers here, in the order they came,
-and their commit messages, headers and comments are rewritten to our numbers. On 2026-12-06: their 0205 → 0208, 0206 → 0209,
+Since 2026-12-14 IDs are fixed ([patches.md, "Patch IDs"](patches.md#patch-ids)): a new patch of upstream's is taken with
+`tools/upstream-sync.py take upstream/master THEIRFILE --after ID` as the next free `U` ID under its own name, and its upstream
+number goes into the commit body and the sync's row below. A patch of ours that comes back from upstream (`numbers` marks it
+`[ours, taken]`) is not taken again; only its changes are folded in, as for any shared patch.
+
+Up to 0250 upstream numbered our patches in its own order, so the same patch has two numbers. `tools/upstream-sync.py numbers`
+lists every patch whose number differs, matched by the name after the ID. Before 2026-12-14 their new patches got the next free
+numbers here, in the order they came, and their commit messages, headers and comments were rewritten to our numbers. On 2026-12-06: their 0205 → 0208, 0206 → 0209,
 0208 → 0210, 0209 → 0211, 0212 → 0212; their 0196 is our 0194. On 2026-12-08: their 0213–0218 → 0220–0225, 0237 → 0226,
 0245 → 0227, 0292 → 0228. On 2026-12-13: their 0293 → 0229, 0320 → 0230, 0201 (part) → 0231, 0366 → 0232, 0368 → 0233,
 0369 → 0234, 0372 → 0235, 0375 → 0236, 0376 → 0237, 0377 → 0238, 0378 → 0239, 0340 → 0240, 0333 and 0343 → 0241, and in the follow-up 0296 (with the parts of 0211 and 0274 it needs) → 0242.

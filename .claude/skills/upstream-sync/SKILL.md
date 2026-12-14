@@ -1,6 +1,6 @@
 ---
 name: upstream-sync
-description: Take in what upstream win4wine (mikuta0407/win4wine, remote `upstream`) built since the last sync: find its own commits, port the ones LunaticOS wants (with our patch numbers, English docs, verdicts and setup steps), test them, and record the sync with a merge commit and a row in docs/upstream-sync.md. Use when asked to merge, sync or pull from upstream.
+description: Take in what upstream win4wine (mikuta0407/win4wine, remote `upstream`) built since the last sync: find its own commits, port the ones LunaticOS wants (new Wine patches as U patches, English docs, verdicts and setup steps), test them, and record the sync with a merge commit and a row in docs/upstream-sync.md. Use when asked to merge, sync or pull from upstream.
 ---
 
 # Taking in upstream win4wine
@@ -15,7 +15,7 @@ the patch number rules are in [docs/upstream-sync.md](../../../docs/upstream-syn
 ```sh
 git fetch upstream
 python3 tools/upstream-sync.py list         # their own commits since the last merge, with their files
-python3 tools/upstream-sync.py numbers      # patches whose number differs, theirs and ours
+python3 tools/upstream-sync.py numbers      # patches whose ID differs, theirs and ours; L and U ones always
 ```
 
 - `list` leaves out our commits that upstream imported (matched by subject). It marks commits that touch only areas we do not
@@ -37,11 +37,14 @@ One commit of ours per commit of theirs (or per fix, when they made one fix in s
   - A change to a patch we share: apply the patch file's diff under our file name (`numbers`). When the patch file's diff does not
     apply (our patch differs, or theirs builds on patches we skipped), take the source-level change instead:
     `python3 tools/upstream-sync.py delta COMMIT NAME > d.diff` (NAME without the number), then `wine/patch-edit.py mark`, apply
-    `d.diff` in `.local/wine-upstream` (`git apply --recount`, adapted to XP), `patch-edit.py make`, `fold NNNN` and `sync`. A patch that is a diff of
+    `d.diff` in `.local/wine-upstream` (`git apply --recount`, adapted to XP), `patch-edit.py make`, `fold ID` and `sync`. A patch that is a diff of
     another patch's context (e.g. their 0094 refreshed for 0049) may need only the one file's section spliced in.
-  - A new patch: copy it under the next free number, add it to `wine/patches/series`, rewrite the numbers it cites to ours.
+  - A new patch: `python3 tools/upstream-sync.py take upstream/master THEIRFILE --after ID` copies it as the next free
+    `U0001-name.patch` and puts it into `series` after ID; then rewrite by hand the numbers it cites to ours (`numbers`), and
+    name their number in the commit body and the sync's row. One that `numbers` marks `[ours, taken]` is our own L patch:
+    don't take it, fold in its changes only (docs/patches.md, "Patch IDs").
   - Every patch the commit changes needs an `Upstream: good|maybe|no: why` line in its header (theirs have none):
-    `python3 tools/upstream-sync.py verdict wine/patches/NNNN-x.patch 'no: why'`, judged by docs/patches.md's last
+    `python3 tools/upstream-sync.py verdict wine/patches/U0001-x.patch 'no: why'`, judged by docs/patches.md's last
     section. The row in docs/patches.md (English, with the verdict), the count at its top and in docs/README.md, the opt-in
     list, and the verdict lists go in the same commit. The pre-commit hook refuses it otherwise.
   - A patch that uses a function from one we skipped needs its own copy of it (their 0209 → our 0211 on 2026-12-06).

@@ -114,7 +114,7 @@ it ends), and the next one, often a smaller model, knows only what the plan says
 - Work on branch `master`, the main branch (until 2026-11-27 it was `eeepc`), one commit per fix, and push it to `origin`
   (the fork, `chrisnew/LunaticOS`). `upstream` is only a remote to read from (skill `upstream-sync`); never push or open PRs there.
 - Commit messages in English: `area: what changes now` as the subject (`wm:`, `proxy:`, `xptray:`, `supervisor:` …, or
-  `Wine NNNN: …` for a new or changed patch), then a body that explains the cause, the fix and, where there is one, the measurement.
+  `Wine L0003: …` for a new or changed patch, docs/patches.md "Patch IDs"), then a body that explains the cause, the fix and, where there is one, the measurement.
 - When a bug in [BUGS.md](BUGS.md) is fixed, update its status in the same commit.
 - `IDEAS.md` and `tools/eeepc/LOG.md` often hold the user's uncommitted notes: commit only your own lines with
   `tools/stage-edit.py`.

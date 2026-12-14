@@ -6,8 +6,18 @@ skill upstream-sync (.claude/skills/upstream-sync/SKILL.md).
                                          (REF, default upstream/master), oldest first,
                                          with the files they touch; ours that upstream
                                          imported are left out
-  tools/upstream-sync.py numbers [REF]   their Wine patch numbers and ours, matched by
-                                         the patch's name; "-" where one side lacks it
+  tools/upstream-sync.py numbers [REF]   their Wine patch IDs and ours, matched by the
+                                         patch's name after the ID; "-" where one side
+                                         lacks it. Rows with an L or U ID are always shown:
+                                         "[ours, taken]" is an L patch of ours that upstream
+                                         took (not to be taken back), "[theirs, taken]" a U
+                                         patch we took from upstream
+  tools/upstream-sync.py take REF THEIRFILE [--after ID]
+                                         copy upstream's patch THEIRFILE (e.g.
+                                         0412-winmm-what.patch) at REF to the next free U ID
+                                         under the same name (U0001-winmm-what.patch), add it
+                                         to our series after ID (or at the end) and print its
+                                         file name. Numbers the patch cites are not rewritten
   tools/upstream-sync.py delta COMMIT NAME
                                          what upstream's COMMIT changed in their patch
                                          NAME (its name without the number), as a diff
@@ -35,6 +45,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 # Areas LunaticOS removed or does not follow (docs/upstream-sync.md, "Not taken"):
 # a commit that only touches these is marked, not hidden.
+# A commit subject's "Wine 0123: ", "Wine L0001, U0002: ".
+WINE_ID = r'^Wine [LU]?\d{4}(, [LU]?\d{4})*: '
 SKIPPED = re.compile(r'(win7|windows7|reactos|ros-|box64|xp\.sh|\.github/readme/|/history/)', re.I)
 
 
@@ -43,9 +55,9 @@ def git(*args):
 
 
 def ours_subjects():
-    """Subjects of our own commits, without "Wine NNNN: ", which upstream keeps when it imports one."""
+    """Subjects of our own commits, without "Wine L0001: ", which upstream keeps when it imports one."""
     text = git('log', '--no-merges', '--format=%s', 'master')
-    return {re.sub(r'^Wine \d{4}(, \d{4})*: ', '', s) for s in text.splitlines()}
+    return {re.sub(WINE_ID, '', s) for s in text.splitlines()}
 
 
 def list_commits(ref):
@@ -55,7 +67,7 @@ def list_commits(ref):
     shown = 0
     for line in lines:
         commit, date, author, subject = line.split('\t', 3)
-        if re.sub(r'^Wine \d{4}(, \d{4})*: ', '', subject) in ours:
+        if re.sub(WINE_ID, '', subject) in ours:
             continue  # one of ours, imported
         files = git('show', '--name-only', '--format=', commit).split()
         mark = ' [only skipped areas]' if files and all(SKIPPED.search(f) for f in files) else ''
@@ -66,25 +78,54 @@ def list_commits(ref):
     print(f'{shown} of {len(lines)} commits are upstream\'s own', file=sys.stderr)
 
 
-def patches(ref):
-    names = git('ls-tree', '--name-only', f'{ref}:wine/patches').split()
-    return {n[5:]: n[:4] for n in names if re.match(r'\d{4}-.*\.patch$', n)}
+PATCH = re.compile(r'([LU]?\d{4})-(.*\.patch)$')
+
+
+def patches(ref=None):
+    """{name after the ID, with .patch: ID} of the patches at REF, or in this checkout's wine/patches."""
+    names = git('ls-tree', '--name-only', f'{ref}:wine/patches').split() if ref else \
+        [p.name for p in (ROOT / 'wine/patches').glob('*.patch')]
+    return {m[2]: m[1] for n in names if (m := PATCH.match(n))}
 
 
 def numbers(ref):
-    theirs, ours = patches(ref), patches('HEAD')
+    theirs, ours = patches(ref), patches()
     rows = sorted(set(theirs) | set(ours), key=lambda n: (theirs.get(n) or '9999', ours.get(n) or '9999'))
     for name in rows:
         a, b = theirs.get(name, '-'), ours.get(name, '-')
-        if a != b:
-            print(f'theirs {a}  ours {b}  {name}')
+        mark = '  [ours, taken]' if b[0] == 'L' and a != '-' else '  [theirs, taken]' if b[0] == 'U' else ''
+        if a != b or mark:
+            print(f'theirs {a}  ours {b}  {name}{mark}')
 
 
 def their_patch(ref, name):
-    """The file name of their patch NAME (without its number) at REF, or None."""
+    """The file name of their patch NAME (without its ID) at REF, or None."""
     series = git('show', f'{ref}:wine/patches/series').split()
-    found = [p for p in series if p[5:] == name or p[5:] == name + '.patch']
+    found = [p for p in series if (m := PATCH.match(p)) and (m[2] == name or m[2] == name + '.patch')]
     return found[0] if found else None
+
+
+def take(ref, file, after=None):
+    m = PATCH.match(file)
+    if not m:
+        sys.exit(f'{file}: not a patch file name of upstream\'s series')
+    if m[2] in (ours := patches()):
+        sys.exit(f'{m[2]}: we already have this name as {ours[m[2]]}; fold its changes in (delta) instead')
+    text = git('show', f'{ref}:wine/patches/{file}')
+    series_file = ROOT / 'wine/patches/series'
+    lines = series_file.read_text().splitlines()
+    used = [int(n[1:5]) for n in lines if re.match(r'U\d{4}-', n.strip())]
+    name = 'U%04d-%s' % (max(used, default=0) + 1, m[2])
+    if after:
+        at = [i for i, n in enumerate(lines) if n.strip().startswith(after + '-')]
+        if len(at) != 1:
+            sys.exit(f'no patch {after} in the series')
+        lines.insert(at[0] + 1, name)
+    else:
+        lines.append(name)
+    (ROOT / 'wine/patches' / name).write_text(text)
+    series_file.write_text('\n'.join(lines) + '\n')
+    print(name)
 
 
 def delta(commit, name):
@@ -138,6 +179,8 @@ if __name__ == '__main__':
         list_commits(args[1] if len(args) == 2 else 'upstream/master')
     elif args[:1] == ['numbers'] and len(args) <= 2:
         numbers(args[1] if len(args) == 2 else 'upstream/master')
+    elif args[:1] == ['take'] and (len(args) == 3 or len(args) == 5 and args[3] == '--after'):
+        take(args[1], args[2], args[4] if len(args) == 5 else None)
     elif args[:1] == ['delta'] and len(args) == 3:
         delta(args[1], args[2])
     elif args[:1] == ['verdict'] and len(args) == 3:
