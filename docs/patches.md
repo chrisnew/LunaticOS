@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 253 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 254 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -408,6 +408,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | 0249 | win32u: after `SetWindowPos` the owner hint for the display driver (the window under the corner, by `WindowFromPoint`) is looked for only for top-level windows and children with a surface of their own; only winewayland reads it, for such windows. A child animated through `SetWindowRgn` saved three requests per change. It belongs with 0001–0011 | no | good |
 | 0250 | server: a top-level window that is shown or hidden under the pointer makes the server look again for the window under it, as a move or resize already did: that window gets a mouse move and `WM_SETCURSOR` at once, and winex11 defines its cursor (before, a window shown under a still pointer, such as XP's context menu from a right click on the desktop, showed the X root's cursor until the mouse moved). It belongs with 0001–0011 | no | good |
 | L0003 | server: a visible window that moves or changes size makes the server send a mouse move to the window under the pointer only when the pointer is in the window's old or new rectangle (window or visible, mapped as the server finds the window under the cursor): only then can the window under the pointer, or the place in it, change. Before, every step of a Linux window moving itself woke the program under the resting pointer, often the desktop (bench: xp-explorer 298 → 0.2 wakeups/s, wineserver 1,070 → 940). It belongs with 0001–0011, after 0250 | no | maybe |
+| L0004 | win32u: `get_text_metr_size` keeps the fonts it measured (the whole `LOGFONTW`, its text metrics and average width; six at most), measured again when the `LOGFONTW` differs or the process added or removed fonts. `SPI_GETNONCLIENTMETRICS` measured the menu, caption and small caption fonts every time, and each move or resize of a window with a sizing border asks for it four times (`get_min_max_info`): 18.6% of the proxy's CPU in a self-move on the EeePC. The values stay the same (`tests/nonclient-metrics.c`: 6.1 → 0.3 µs per call on the bench). It belongs with 0001–0011, after L0003 | no | maybe |
 
 ## Order
 
@@ -533,7 +534,9 @@ The sorting so far:
     one program; upstream may prefer remembering the last size), L0002 (the move loop's steps after the first without
     z-order and activation: what flags Windows' own loop uses was not measured; a probe could watch WM_WINDOWPOSCHANGING's
     flags during a drag), L0003 (a mouse move only for a window change in the cursor's way: that Windows sends none for a
-    window moving elsewhere was not measured; a probe could count WM_MOUSEMOVE while another window moves).
+    window moving elsewhere was not measured; a probe could count WM_MOUSEMOVE while another window moves), L0004 (the
+    non-client fonts' metrics kept: the same values, but a cache whose invalidation must cover every way the fonts can
+    change; `tests/nonclient-metrics.c` would become a conformance test).
   - A general part would go on its own: 0017 (expanding the sound scheme's REG_EXPAND_SZ paths; expanding a SND_FILENAME
     path is not documented), 0114 (the API; the frame drawing is ours), 0116 (the padded border in SM_CXFRAME, measured on
     Windows 7; the rest serves our frame), 0118 (DTT_CALLBACK; DTT_COMPOSITED's opaque pixels are a guess, and a NULL check is

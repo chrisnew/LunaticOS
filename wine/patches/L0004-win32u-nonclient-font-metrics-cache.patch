@@ -1,0 +1,157 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] win32u: the non-client fonts are measured once, not on every window move
+
+Purpose: a window that moves or changes size no longer creates and
+measures three fonts each time.
+Windows behavior: not measured; the values returned stay the same.
+Wine before: SPI_GETNONCLIENTMETRICS runs normalize_nonclientmetrics,
+which measures the menu, caption and small caption fonts with
+get_text_metr_size: the font is created, selected into the display DC
+(through the display driver, XRender for winex11), its text metrics read
+and 52 letters measured with GetTextExtentExW, then deleted. Every
+WM_WINDOWPOSCHANGING of a window with a sizing border reaches
+get_min_max_info, which asks for the non-client metrics four times
+(adjust_window_rect twice, GetSystemMetrics twice), so twelve fonts per
+move. SM_CXMIN and SM_C[XY]MENUCHECK measure one more each.
+Change: get_text_metr_size keeps the last six fonts it measured: the
+whole LOGFONTW (its height already carries the DPI), its text metrics and
+average width. A font is measured again when its LOGFONTW differs or when
+the process added or removed fonts since (font_resource_serial, raised by
+AddFontResource, RemoveFontResource and AddFontMemResourceEx). All callers
+use the display DC under display_dc_lock, which guards the cache. Failed
+measurements are not kept.
+Evidence: tests/nonclient-metrics.c on the bench, 32-bit and 64-bit:
+the same NONCLIENTMETRICS and SM_CYCAPTION, SM_CYSMCAPTION, SM_CYMENU,
+SM_CXMIN, SM_CYMIN, SM_C[XY]MENUCHECK, SM_C[XY]MINTRACK as before; 2000
+calls of SPI_GETNONCLIENTMETRICS 6.1 us each before, 0.31-0.40 us after
+(GetSystemMetrics(SM_CYMENUCHECK) 7.3 us, 0.22-0.33 us); with "change", a
+40 px caption font set for the session gives iCaptionHeight 51 and
+SM_CYCAPTION 52, and setting the old font back 25 and 26. On the EeePC
+(Atom N550), perf with call graphs during an xterm moving itself 480
+steps: get_text_metr_size was 18.6% of the proxy's samples
+(plans/gui-costs.md, task 9).
+Scope: all of Wine, no opt-in: every SPI_GETNONCLIENTMETRICS and the
+system metrics computed from those fonts.
+Upstream: maybe: a general speedup that returns the same values, but a
+cache whose invalidation must cover every way the fonts can change; it
+would want a conformance test of the values.
+---
+ dlls/win32u/font.c          |  6 ++++++
+ dlls/win32u/ntgdi_private.h |  1 +
+ dlls/win32u/sysparams.c     | 39 ++++++++++++++++++++++++++++++++++++++-
+ 3 files changed, 45 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/win32u/font.c b/dlls/win32u/font.c
+index a2e2ac7..ab6e20b 100644
+--- a/dlls/win32u/font.c
++++ b/dlls/win32u/font.c
+@@ -6462,6 +6462,9 @@ static BOOL remove_system_font_resource( LPCWSTR file, DWORD flags )
+     return ret;
+ }
+ 
++/* changes whenever this process adds or removes fonts */
++LONG font_resource_serial;
++
+ static int add_font_resource( LPCWSTR file, DWORD flags )
+ {
+     int ret = 0;
+@@ -6478,6 +6481,7 @@ static int add_font_resource( LPCWSTR file, DWORD flags )
+     else if (!wcschr( file, '\\' ))
+         ret = add_system_font_resource( file, ADDFONT_ALLOW_BITMAP | ADDFONT_ADD_RESOURCE );
+ 
++    if (ret) InterlockedIncrement( &font_resource_serial );
+     return ret;
+ }
+ 
+@@ -6495,6 +6499,7 @@ static BOOL remove_font_resource( LPCWSTR file, DWORD flags )
+     else if (!wcschr( file, '\\' ))
+         ret = remove_system_font_resource( file, ADDFONT_ALLOW_BITMAP | ADDFONT_ADD_RESOURCE );
+ 
++    if (ret) InterlockedIncrement( &font_resource_serial );
+     return ret;
+ }
+ 
+@@ -6854,6 +6859,7 @@ HANDLE WINAPI NtGdiAddFontMemResourceEx( void *ptr, DWORD size, void *dv, ULONG
+         free( copy );
+         return NULL;
+     }
++    InterlockedIncrement( &font_resource_serial );
+ 
+     /* FIXME: is the handle only for use in RemoveFontMemResourceEx or should it be a true handle?
+      * For now return something unique but quite random
+diff --git a/dlls/win32u/ntgdi_private.h b/dlls/win32u/ntgdi_private.h
+index 0ef8ec0..54833f1 100644
+--- a/dlls/win32u/ntgdi_private.h
++++ b/dlls/win32u/ntgdi_private.h
+@@ -346,6 +346,7 @@ extern int add_gdi_face( const WCHAR *family_name, const WCHAR *second_name,
+                          DWORD ntmflags, DWORD weight, DWORD version, DWORD flags,
+                          const struct bitmap_font_size *size );
+ extern UINT font_init(void);
++extern LONG font_resource_serial;
+ extern BOOL font_external_cleartype(void);
+ extern const struct font_backend_funcs *init_freetype_lib(void);
+ 
+diff --git a/dlls/win32u/sysparams.c b/dlls/win32u/sysparams.c
+index 64e1302..023b73c 100644
+--- a/dlls/win32u/sysparams.c
++++ b/dlls/win32u/sysparams.c
+@@ -5337,14 +5337,42 @@ LONG get_char_dimensions( HDC hdc, TEXTMETRICW *metric, int *height )
+     return (sz.cx / 26 + 1) / 2;
+ }
+ 
++/* Fonts measured by get_text_metr_size. SPI_GETNONCLIENTMETRICS measures three of them, and every
++ * window move or resize asks for it several times (get_min_max_info), so they are kept: the
++ * LOGFONTW (whose height already carries the DPI) and the fonts this process has decide the
++ * result. Only used with the display DC, so display_dc_lock guards it. */
++static struct
++{
++    LOGFONTW    lf;
++    LONG        serial;
++    TEXTMETRICW tm;
++    UINT        size;
++} text_metr_cache[6];
++static unsigned int text_metr_cache_count, text_metr_cache_next;
++
++static BOOL same_logfont( const LOGFONTW *a, const LOGFONTW *b )
++{
++    return !memcmp( a, b, offsetof( LOGFONTW, lfFaceName )) &&
++           !wcsncmp( a->lfFaceName, b->lfFaceName, LF_FACESIZE );
++}
++
+ /* get text metrics and/or "average" char width of the specified logfont
+  * for the specified dc */
+ static void get_text_metr_size( HDC hdc, LOGFONTW *lf, TEXTMETRICW *metric, UINT *psz )
+ {
+     HFONT hfont, hfontsav;
+     TEXTMETRICW tm;
+-    UINT ret;
++    UINT ret, i;
++    LONG serial = ReadNoFence( &font_resource_serial );
++
+     if (!metric) metric = &tm;
++    for (i = 0; i < text_metr_cache_count; i++)
++    {
++        if (text_metr_cache[i].serial != serial || !same_logfont( &text_metr_cache[i].lf, lf )) continue;
++        *metric = text_metr_cache[i].tm;
++        if (psz) *psz = text_metr_cache[i].size;
++        return;
++    }
+     hfont = NtGdiHfontCreate( lf, sizeof(*lf), 0, 0, NULL );
+     if (!hfont || !(hfontsav = NtGdiSelectFont( hdc, hfont )))
+     {
+@@ -5357,6 +5385,15 @@ static void get_text_metr_size( HDC hdc, LOGFONTW *lf, TEXTMETRICW *metric, UINT
+     if (psz) *psz = ret ? ret : 10;
+     NtGdiSelectFont( hdc, hfontsav );
+     NtGdiDeleteObjectApp( hfont );
++    if (!ret) return;
++
++    i = text_metr_cache_next;
++    text_metr_cache_next = (i + 1) % ARRAY_SIZE(text_metr_cache);
++    if (text_metr_cache_count < ARRAY_SIZE(text_metr_cache)) text_metr_cache_count++;
++    text_metr_cache[i].lf = *lf;
++    text_metr_cache[i].serial = serial;
++    text_metr_cache[i].tm = *metric;
++    text_metr_cache[i].size = ret;
+ }
+ 
+ DWORD get_dialog_base_units(void)

@@ -251,3 +251,4 @@ L0002-move-loop-keeps-zorder.patch
 0249-win32u-no-owner-hint-for-children.patch
 0250-server-shown-window-cursor.patch
 L0003-server-moved-window-cursor.patch
+L0004-win32u-nonclient-font-metrics-cache.patch

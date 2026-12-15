@@ -5,7 +5,7 @@ Status (2026-12-15): **tasks 1–7 done and on the EeePC (3d33c3a, cdc8d64, 5752
 70–74%. The EeePC boots with `intel_idle.max_cstate=2 tsc=reliable`: the clock is the TSC, no clock system calls are
 left, and idle power is not higher. Tasks 8–10 (profiling) done the same evening; task 11's findings F1–F8 are under "Findings".
 The user chose (2026-12-15) F1 and F6 now (tasks 12, 13; then 14 on the EeePC), F3, F5 and F7 later (task 15); F2
-and F4 stay as findings. Task 13 done on the bench; task 12 (Wine L0004) under way.**
+and F4 stay as findings. Tasks 12 and 13 done on the bench; next task 14, the EeePC (ask first).**
 Earlier questions, both answered:
 - **Task 6:** may tasks 1, 2 and 4 be deployed on the EeePC and measured again? It needs: the checkout updated and
   the bridge built there; the user logs off; the new Wine copied over and the prefix steps run (about 9 minutes);
@@ -157,7 +157,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | 9 | Profile the proxy during a self-move (EeePC) | where its 32% go | done 2026-12-15, EeePC: font measuring 18.6% (F1), IPC watch APC 9.4% (F3), hints read-back 3.4% (F5), table scan 2.4% (F6) |
 | 10 | Profile Notepad while typing (EeePC) | where its 29% go | done 2026-12-15, EeePC: scroll bar redrawn per key 17–18% (F2); registry save profiled (F4) |
 | 11 | Findings: fix tasks with expected savings; ask the user which to do | a decision | done 2026-12-15: the user chose F1 + F6 now, F3/F5/F7 later (F2, F4 not chosen) |
-| 12 | F1: Wine L0004, win32u keeps the non-client fonts' metrics instead of measuring them on every `SPI_GETNONCLIENTMETRICS` | bench: same `NONCLIENTMETRICS` values as before; `get_text_metr_size` gone from a self-move's proxy profile; EeePC proxy in a self-move about −4 points | open |
+| 12 | F1: Wine L0004, win32u keeps the non-client fonts' metrics instead of measuring them on every `SPI_GETNONCLIENTMETRICS` | bench: same `NONCLIENTMETRICS` values as before; `get_text_metr_size` gone from a self-move's proxy profile; EeePC proxy in a self-move about −4 points | done 2026-12-16, bench: same values, 6.1 → 0.3 µs per call; the profile on the EeePC in task 14 |
 | 13 | F6: proxy, the client table's loops stop at the highest slot in use | bench: `tests/wm_steps.sh` and the self-move unchanged in behaviour | done 2026-12-16, bench: frames made, freed, reused, moved and activated as before |
 | 14 | EeePC: deploy 12 and 13, then the self-move and the drag under `sample` (ask first) | numbers | open |
 | 15 | Later (the user, 2026-12-15): F3 (the geometry channel), F5 (`WM_NORMAL_HINTS` read-back), F7 (kernel boot options) | – | parked |
@@ -656,6 +656,18 @@ next process: say so in the header. Thread safety: a mutex of its own around the
   `GetSystemMetrics(SM_CYCAPTION, SM_CYMENU, SM_CYSMCAPTION)` before and after (same values); the bench self-move with
   `perf`-less CPU (`measure.sh`) as a rough check; the profile on the EeePC in task 14.
 - WineHQ: good (a cache, no change in behaviour).
+- **As built (2026-12-16, bench `w4w-render`):** the cache sits in `get_text_metr_size` rather than in
+  `normalize_nonclientmetrics`, so `SM_CXMIN` and `SM_C[XY]MENUCHECK` gain too: six entries (round robin), keyed by the
+  whole `LOGFONTW` (face name compared up to its end) and `font_resource_serial`, a counter new in `font.c` that
+  `AddFontResource`, `RemoveFontResource` and `AddFontMemResourceEx` raise, so the cache is exact for this process's
+  fonts. No lock of its own: every caller holds `display_dc_lock` (`get_display_dc`). Failed measurements are not kept.
+  WineHQ verdict **maybe** after all (docs/patches.md's rule: a cache whose invalidation must be exact).
+- Probe `tests/nonclient-metrics.c` (`nonclient-metrics [CALLS [change]]`), 32-bit and 64-bit, before (Wine up to
+  L0003) and after: the same values (iCaptionHeight 25, Trebuchet MS −13; SM_CYCAPTION 26, SM_CYMENU 20, SM_CXMIN 123,
+  SM_CYMENUCHECK 13 …); `SPI_GETNONCLIENTMETRICS` 6.10/6.09 µs → 0.31–0.40 µs, `GetSystemMetrics(SM_CYMENUCHECK)`
+  7.3 µs → 0.22–0.33 µs. `change`: a 40 px caption font → iCaptionHeight 51, SM_CYCAPTION 52; set back → 25, 26.
+- The bench's CPU ticks (`measure.sh`, 100 Hz) are too coarse here: the proxy uses 8–9 ticks in a 6 s self-move.
+  The Start menu, captions and frames look as before (screenshot). `container-build.sh` built it after `sync`.
 
 ### Task 13: F6, the proxy's client table
 
