@@ -56,16 +56,19 @@ static BOOL files_changed = TRUE;
 static char frames_text[MAX_CLIENTS * 96];
 static BOOL frames_written;
 
-/* Commands for the WM end in .cmd, those for the tray host in .tray. */
+/* Commands for the WM end in .cmd in the IPC directory; those for the tray
+ * host end in .tray in its own subdirectory, tray-in, so that the host does
+ * not wake for every file the WM and the proxy write. */
 static void write_file_command(const char *data, const WCHAR *suffix)
 {
+    const WCHAR *inbox = wcscmp(suffix, L"tray") ? L"" : L"\\tray-in";
     WCHAR temp[MAX_PATH + 64], target[MAX_PATH + 64];
     fprintf(stderr, "bridge command: %s", data);
     DWORD written;
     HANDLE file;
     LONG number = InterlockedIncrement(&sequence);
-    swprintf(temp, MAX_PATH + 64, L"%ls\\%lu-%lu.tmp", directory, GetCurrentProcessId(), number);
-    swprintf(target, MAX_PATH + 64, L"%ls\\%lu-%lu.%ls", directory, GetCurrentProcessId(), number, suffix);
+    swprintf(temp, MAX_PATH + 64, L"%ls%ls\\%lu-%lu.tmp", directory, inbox, GetCurrentProcessId(), number);
+    swprintf(target, MAX_PATH + 64, L"%ls%ls\\%lu-%lu.%ls", directory, inbox, GetCurrentProcessId(), number, suffix);
     file = CreateFileW(temp, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
     if (file == INVALID_HANDLE_VALUE) return;
     WriteFile(file, data, (DWORD)strlen(data), &written, NULL);
@@ -1664,15 +1667,18 @@ static void tray_start(void)
     if (!RegisterClassW(&cls)) return;
     tray_window = CreateWindowExW(WS_EX_TOOLWINDOW, L"Win4WineTray", L"", WS_POPUP, 0, 0, 0, 0,
                                   NULL, NULL, GetModuleHandleW(NULL), NULL);
-    /* The tray bridge renders the images at the notification area's icon size. */
-    swprintf(path, MAX_PATH + 32, L"%ls\\tray-size.tmp", directory);
+    /* The tray bridge renders the images at the notification area's icon
+     * size. tray-in is the host's inbox; whichever starts first makes it. */
+    swprintf(path, MAX_PATH + 32, L"%ls\\tray-in", directory);
+    CreateDirectoryW(path, NULL);
+    swprintf(path, MAX_PATH + 32, L"%ls\\tray-in\\tray-size.tmp", directory);
     snprintf(size, sizeof(size), "%d\n", GetSystemMetrics(SM_CXSMICON));
     if ((file = _wfopen(path, L"wb")))
     {
         WCHAR target[MAX_PATH + 32];
         fputs(size, file);
         fclose(file);
-        swprintf(target, MAX_PATH + 32, L"%ls\\tray-size", directory);
+        swprintf(target, MAX_PATH + 32, L"%ls\\tray-in\\tray-size", directory);
         if (!MoveFileExW(path, target, MOVEFILE_REPLACE_EXISTING)) DeleteFileW(path);
     }
 }
@@ -2449,12 +2455,12 @@ int wmain(int argc, WCHAR **argv)
                     memcpy(name, note->FileName, length * sizeof(WCHAR));
                     name[length] = 0;
                     n = length;
-                    /* The proxy's own files (commands for the WM and the tray
-                     * host, which remove them, and frames.tsv) and temporary
-                     * files, which are renamed to their real names, change
-                     * nothing here. */
+                    /* The proxy's own files (commands for the WM, which
+                     * removes them, the tray host's inbox and frames.tsv)
+                     * and temporary files, which are renamed to their real
+                     * names, change nothing here. */
                     if ((n > 4 && (!_wcsicmp(name + n - 4, L".cmd") || !_wcsicmp(name + n - 4, L".tmp"))) ||
-                        (n > 5 && !_wcsicmp(name + n - 5, L".tray")) || !_wcsicmp(name, L"frames.tsv") ||
+                        !_wcsicmp(name, L"tray-in") || !_wcsicmp(name, L"frames.tsv") ||
                         !_wcsicmp(name, L"proxy.lock") || !_wcsicmp(name, L"ghosts.tsv")) {}
                     else if (!_wcsicmp(name, L"hung.tsv")) hung_changed();
                     else if (!_wcsicmp(name, L"geometry.tsv")) geometry_dirty = geometry_noticed = TRUE;

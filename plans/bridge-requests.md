@@ -1,12 +1,12 @@
 # Plan: fewer wineserver requests in the bridge
 
-Status (2026-12-15): **in progress.** Tasks 0–8 done (cd5d81a, 2d5e4b5, 4fe5313, f86b4ef, 7151b64, 6edae27,
-ef90904, 95f19bc and the 0156 and L0001 commits), task 9 done (its commit). Next: task 10 (the tray's inbox), then
-task 11 on the EeePC. The user allowed deployments to the EeePC on 2026-12-15 ("If you need to deploy things to the EeePC, feel free to do
-so"), so task 11 needs no further question for deploying. The bench saves less per task than this plan expected (see
-tasks 1 and 2): the user decided on 2026-12-15 to keep task 1 and go on with all tasks as planned, measuring each; task
-11's EeePC numbers decide what they were worth. The host's inotify limit is 512 now (the user raised it). How to get
-numbers that compare: "How to work", "Learned in tasks 1 and 2".
+Status (2026-12-15): **in progress.** Tasks 0–9 done on the bench (cd5d81a, 2d5e4b5, 4fe5313, f86b4ef, 7151b64,
+6edae27, ef90904, 95f19bc, aca0d7b, b58c035, ebe737b), task 10 done (its commit). Next: task 11, the EeePC: deploy the
+bridge and Wine, then task 0's measurements again. The user allowed deployments to the EeePC on 2026-12-15 ("If you
+need to deploy things to the EeePC, feel free to do so"), so task 11 needs no further question for deploying. The bench
+saves less per task than this plan expected (see tasks 1 and 2): the user decided on 2026-12-15 to keep task 1 and go on
+with all tasks as planned, measuring each; task 11's EeePC numbers decide what they were worth. The host's inotify limit
+is 512 now (the user raised it). How to get numbers that compare: "How to work", "Learned in tasks 1 and 2".
 
 The bridge itself is quiet at idle (WM, tray, supervisor and proxy: 0 wakeups in 10 s). Its costs are in moving windows,
 in new windows and, through two Wine patches of ours, in every key press of every Windows program. On the EeePC
@@ -124,7 +124,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | 7 | Wine 0156: cache absent properties too | absent-property GetProps answered in the process | done 2026-12-15, bench: drag's absent-name GetProps 30 → 12 (little left after task 4) |
 | 8 | Wine L patch: uxtheme asks no property of a NULL window | −2 per theme opened without a window | done 2026-12-15, bench: no GetProp of a NULL window, −5 requests/self-move step |
 | 9 | Wine L patch: the move loop's steps keep z-order and activation | caption drag: about −17 of 49/step | done 2026-12-15, bench: caption drag 39 → 21 requests/step |
-| 10 | The tray's inputs in a directory of their own | no tray wakes during moves | open |
+| 10 | The tray's inputs in a directory of their own | no tray wakes during moves | done 2026-12-15, bench: tray 36/s → 0 during moves |
 | 11 | EeePC: deploy, the same measurements after (ask first) | CPU numbers | open |
 
 ### Task 0: tools, skill note, EeePC before
@@ -460,6 +460,23 @@ and watches and lists only it. Update `tests/tray_host.py` and the IPC table in 
   0 (were 37); a StatusNotifierItem icon still answers clicks and its menu (the bench's tray tests, or `nm-applet` if
   present).
 - Commit: `tray: its commands come in a directory of its own`.
+
+**Bench, 2026-12-15.** The host makes `tray-in` (0700) when it starts and watches only it; the proxy makes it too
+when it starts first (`CreateDirectoryW` in `tray_start`), writes `tray-size` there and its `*.tray` commands with their
+temporary files, and no longer filters `.tray` names from its own notifications (they do not reach the IPC directory any
+more; `tray-in` itself is ignored). `tests/tray_host.py` writes into `tray-in` and passes (42 checks). Traced, the usual
+scenario:
+
+| Tray host wakeups/s | Before | After |
+|---|---|---|
+| Self-move (three runs) | 35.6 / 36.0 / 36.4 | 0.0 / 0.0 / 0.0 |
+| Caption drag | 36.6 | 0.0 |
+
+In the session, the tests' own StatusNotifierItem (its class from `tests/tray_host.py`, registered on the session's bus)
+showed in XP's notification area; a left click reached its `Activate`, a right click opened its menu (Open, Sub,
+Off greyed) through `AboutToShow` and `GetLayout`, and choosing Open reached its `Event`. `tray-in` was empty afterwards.
+The bench's `nm-applet` shows no icon without NetworkManager. The IPC table and "Tray icons" in `docs/architecture.md`
+name the inbox.
 
 ### Task 11: EeePC after
 

@@ -3,9 +3,10 @@
 
 Runs on a private session bus (dbus-run-session) and a temporary IPC
 directory: the item's pixmap and theme icon reach tray-ID.argb at the size
-in tray-size, tooltip and status reach tray.tsv, the proxy's *.tray commands
-reach Activate, SecondaryActivate and the dbusmenu, and the entry goes when
-the item turns passive or leaves the bus. A second host defers to the first.
+in tray-in/tray-size, tooltip and status reach tray.tsv, the proxy's *.tray
+commands (in tray-in, the host's inbox) reach Activate, SecondaryActivate
+and the dbusmenu, and the entry goes when the item turns passive or leaves
+the bus. A second host defers to the first.
 
 On an X display (a private Xvfb when DISPLAY is unset) self-made XEmbed
 icons dock into _NET_SYSTEM_TRAY_S0: their images reach tray-ID.argb (24-bit
@@ -141,9 +142,9 @@ def argb(path):
 
 def command(ipc, text, number=[0]):
     number[0] += 1
-    tmp = ipc / f'test-{number[0]}.tmp'
+    tmp = ipc / 'tray-in' / f'test-{number[0]}.tmp'
     tmp.write_text(text + '\n')
-    tmp.replace(ipc / f'test-{number[0]}.tray')
+    tmp.replace(ipc / 'tray-in' / f'test-{number[0]}.tray')
 
 
 def read(path):
@@ -211,7 +212,7 @@ def tray_lines(ipc):
 
 def xembed_checks(ipc):
     """Runs while the host owns the tray and no StatusNotifierItem is listed."""
-    (ipc / 'tray-size').write_text('16\n')
+    (ipc / 'tray-in' / 'tray-size').write_text('16\n')
     command(ipc, 'noop 1')
     time.sleep(0.3)
     ids = {line[0] for line in tray_lines(ipc)}
@@ -288,9 +289,10 @@ def main():
     work = Path(tempfile.mkdtemp(prefix='tray-host-'))
     ipc, theme = work / 'ipc', work / 'icons'
     ipc.mkdir()
+    (ipc / 'tray-in').mkdir()  # as the proxy makes it when it starts first
     (theme / 'hicolor/24x24/apps').mkdir(parents=True)
     png(theme / 'hicolor/24x24/apps/tray-host-test-icon.png', 24, (0, 0, 255, 255))
-    (ipc / 'tray-size').write_text('16\n')
+    (ipc / 'tray-in' / 'tray-size').write_text('16\n')
     xvfb = None
     if not os.environ.get('DISPLAY'):
         read_end, write_end = os.pipe()
@@ -320,7 +322,7 @@ def main():
         check((magic, width, height) == (b'W4I1', 16, 16), 'W4I1 16x16')
         check(pixels[8 * 16 + 8] == 0xffff0000 and pixels[0] >> 24 == 0, 'pixmap pixels as little-endian ARGB')
 
-        (ipc / 'tray-size').write_text('24\n')
+        (ipc / 'tray-in' / 'tray-size').write_text('24\n')
         command(ipc, 'noop 1')  # a directory change makes the host read the size
         check(wait(lambda: argb(icon)[1] == 24), 'icon re-rendered at the size in tray-size')
 

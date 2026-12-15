@@ -127,7 +127,7 @@ same directory and then renamed, so readers never see a half-written file. Each 
 | `shellkeys.tsv` | WM → proxy | The Windows key and Ctrl+Esc pressed over a Linux window: `number windows VK...` or `number ctrl-escape`. Also `number alt-f4` (on the desktop) and `number ctrl-alt-del` |
 | `icon-XID.argb` | WM → proxy | A Linux window's icon ("Icons" below) |
 | `tray.tsv`, `tray-ID.argb`, `menu-ID.tsv` | tray → proxy | Tray icons ("Tray icons" below) |
-| `*.tray` | proxy → tray | Clicks on tray icons and menu choices |
+| `tray-in/*.tray`, `tray-in/tray-size` | proxy → tray | Clicks on tray icons and menu choices, and the notification area's icon size. `tray-in` (0700) is the tray host's own inbox, made by whichever of the two starts first: the host watches only it, so the WM's and the proxy's other files (`geometry.tsv` in every step of a move) do not wake it |
 | `lock-request` | WM (Win+L) and Wine's LockWorkStation → supervisor | `lock`; the supervisor removes it and locks the screen |
 | `lock` | supervisor | There while the screen is locked |
 | `proxy.lock` | proxy | While the proxy runs it holds the first byte with LockFile. The WM checks the proxy is alive with F_GETLK |
@@ -256,7 +256,9 @@ the same (upstream win4wine rewrote it). `tests/tray_host.py` checks it with Sta
 - **XEmbed**: if there is no other X tray it owns `_NET_SYSTEM_TRAY_S0`, puts the icon windows into an off-screen container and reads
   their images with Composite. Clicks are injected as real presses with XTest.
 - The proxy shows the icons in XP's notification area with `Shell_NotifyIconW`. That they arrive in a form XP's Explorer can read is
-  thanks to patch 0034.
+  thanks to patch 0034. Clicks and menu choices come back as `*.tray` files in `tray-in/`, the host's inbox, with the icon size
+  in `tray-in/tray-size`; the host watches nothing else (until 2026-12-15 it watched the whole IPC directory and woke 37 to 62
+  times a second while a window moved).
 
 ## The session (`session/supervisor.c`)
 

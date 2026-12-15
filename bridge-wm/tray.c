@@ -14,8 +14,10 @@
  * - tray-ID.argb: W4I1 icon at the size the proxy asks for in tray-size.
  * - menu-ID.tsv: "SEQ" then "depth TAB item TAB flags TAB label" per entry;
  *   flags are any of s (separator), d (disabled), c (checked), r (radio).
- * - from the proxy, *.tray: "activate ID X Y", "secondary ID X Y",
- *   "context ID X Y" or "event ID SEQ ITEM".
+ * - from the proxy, in the subdirectory tray-in (its own, so that the
+ *   WM's and the proxy's other files do not wake the host): *.tray,
+ *   "activate ID X Y", "secondary ID X Y", "context ID X Y" or
+ *   "event ID SEQ ITEM", and tray-size.
  *
  * Written in place of an earlier Python host (GIO, GdkPixbuf and libxcb do
  * what Gio, GdkPixbuf and python-xlib did); tests/tray_host.py checks it. */
@@ -101,6 +103,7 @@ struct embedded
 static struct
 {
     char *ipc;
+    char *inbox; /* ipc/tray-in: the proxy's *.tray and tray-size */
     GHashTable *items; /* key: struct item */
     unsigned ids, serials;
     GBytes *tsv;
@@ -125,6 +128,11 @@ struct choice
 static char *ipc_path(const char *name)
 {
     return g_build_filename(host.ipc, name, NULL);
+}
+
+static char *inbox_path(const char *name)
+{
+    return g_build_filename(host.inbox, name, NULL);
 }
 
 static void write_atomic(const char *name, const void *data, gsize length)
@@ -158,7 +166,7 @@ static void unlink_ipc(const char *format, unsigned id)
 
 static int icon_size(void)
 {
-    char *path = ipc_path("tray-size"), *text = NULL;
+    char *path = inbox_path("tray-size"), *text = NULL;
     int size = 16;
     if (g_file_get_contents(path, &text, NULL, NULL))
     {
@@ -1586,7 +1594,7 @@ static int parse_int(const char *word, int *value)
 
 static void commands(void)
 {
-    char *size_path = ipc_path("tray-size");
+    char *size_path = inbox_path("tray-size");
     GPtrArray *names = g_ptr_array_new_with_free_func(g_free);
     DIR *dir;
     struct dirent *entry;
@@ -1606,7 +1614,7 @@ static void commands(void)
         publish();
     }
     g_free(size_path);
-    if ((dir = opendir(host.ipc)))
+    if ((dir = opendir(host.inbox)))
     {
         while ((entry = readdir(dir)))
             if (g_str_has_suffix(entry->d_name, ".tray")) g_ptr_array_add(names, g_strdup(entry->d_name));
@@ -1615,7 +1623,7 @@ static void commands(void)
     qsort(names->pdata, names->len, sizeof(char *), compare_names);
     for (guint n = 0; n < names->len; n++)
     {
-        char *path = ipc_path(names->pdata[n]), *text = NULL, **words;
+        char *path = inbox_path(names->pdata[n]), *text = NULL, **words;
         int count, ident, args[2], ok = 1;
         struct entry *found = NULL;
         GPtrArray *entries;
@@ -1673,9 +1681,10 @@ static void commands(void)
     if (host.xembed && host.xembed->conn) xembed_drain(host.xembed);
 }
 
-/* The WM and the proxy write their own files here all the time (geometry.tsv
- * in each step of a window drag); a GIO monitor woke for each of their
- * creations, writes and renames. The proxy renames the tray's files into
+/* The WM and the proxy write their own files into the IPC directory all the
+ * time (geometry.tsv in each step of a window drag): a watch on it woke the
+ * host 37 to 62 times a second while a window moved. The proxy's files for
+ * the host come into tray-in, which is watched alone, and are renamed into
  * place, so only renames are seen. */
 static gboolean changed(int fd, GIOCondition condition, gpointer data)
 {
@@ -1741,10 +1750,12 @@ int main(int argc, char **argv)
         return 1;
     }
     host.loop = g_main_loop_new(NULL, FALSE);
-    if ((host.changes = inotify_init1(IN_NONBLOCK | IN_CLOEXEC)) < 0 ||
-        inotify_add_watch(host.changes, host.ipc, IN_MOVED_TO) < 0)
+    /* The proxy also makes tray-in when it starts first. */
+    host.inbox = ipc_path("tray-in");
+    if ((mkdir(host.inbox, 0700) && errno != EEXIST) || (host.changes = inotify_init1(IN_NONBLOCK | IN_CLOEXEC)) < 0 ||
+        inotify_add_watch(host.changes, host.inbox, IN_MOVED_TO) < 0)
     {
-        perror(host.ipc);
+        perror(host.inbox);
         return 1;
     }
     g_unix_fd_add(host.changes, G_IO_IN, changed, NULL);
