@@ -494,6 +494,16 @@ try:
     dump('g minimized: i destroyed and h withdrawn while hidden')
     command(f'activate {g.id:x}\n')
     dump('g restored alone')
+
+    # When the active window goes, the keyboard goes to the window used last,
+    # the next one in XP's Z-order: not to the one mapped last.
+    p = make('native-p', 500, 60, 200, 100)
+    q = make('native-q', 520, 80, 200, 100)
+    for w in (p, g):
+        message(w, '_NET_ACTIVE_WINDOW', [1])
+        settle()
+    g.destroy()
+    dump('g closed: p, used before it, gets the keyboard, not q')
 finally:
     wm.terminate()
     wm.wait()

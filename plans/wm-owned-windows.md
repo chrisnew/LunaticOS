@@ -1,6 +1,6 @@
 # Plan: the WM's owned windows and a minimize race
 
-Status (2026-12-15): tasks 1 and 2 done on the bench. Next: task 3 (time-boxed).
+Status (2026-12-15): tasks 1–3 done on the bench (task 3: the desktop case not reproduced; a related bug found and fixed). Next: task 4, the EeePC.
 
 Covers these entries of BUGS.md: "Minimizing a Linux window leaves its dialogs on screen" (P2), "Minimize and activate in one
 WM pass leave a window unmanaged" (P2) and "Closing a Wine window once gave the keyboard to the desktop instead of a Linux
@@ -33,8 +33,8 @@ Order of the plans made on 2026-12-06 (one at a time): [dead-ends.md](dead-ends.
 | # | Task | Status | Where checked | Commit | Notes |
 |---|---|---|---|---|---|
 | 1 | Minimize and activate in one pass | done 2026-12-15 | bench | e9ff5a9 | `unmaps_pending`, step "a minimized and activated in one pass" |
-| 2 | A minimized Linux window hides its dialogs | done 2026-12-15 | bench | see git log | `hidden` + `hidden_by_owner`, see As built |
-| 3 | Focus to the desktop after closing a Wine window (seen once) | open | - | - | time-boxed |
+| 2 | A minimized Linux window hides its dialogs | done 2026-12-15 | bench | d8c25ea | `hidden` + `hidden_by_owner`, see As built |
+| 3 | Focus to the desktop after closing a Wine window (seen once) | done 2026-12-15 (not reproduced) | bench | see git log | about 1 h; found the WM's wrong next window, fixed |
 | 4 | BUGS.md, EeePC check | open | - | - | |
 
 ### Task 1: minimize and activate in one pass
@@ -173,7 +173,30 @@ reproduce, leave it open with the record of what was tried.
   restored from the taskbar. Presenting the dialog while the owner is minimized brings the owner back with both, the dialog
   active. Alt+Tab with the owner minimized lists it once, without the dialogs, and brings all three back.
 
+### As built: task 3
+
+- `tools/close-focus.py [RUNS]` (new): in the session's display, starts two xterms (`-e sh`: bash's prompt would retitle
+  them) and Notepad, makes N Alt+Tabs per run (1 to 9, some with two Tabs), Alt+F4 on Notepad, and checks a second later
+  that the X focus and `_NET_ACTIVE_WINDOW` are on the xterm used last; prints the activation requests of a run that went
+  wrong. Run with `bench.sh sh NAME` (or `DISPLAY=:0` in the EeePC's checkout).
+- The desktop case **did not reproduce**: 9 runs with the old WM, 30 with the new one, never "Program Manager".
+- Found instead: 5 of the 9 old runs gave the keyboard to **xterm-2 when xterm-1 was used last**. The trace
+  (`tools/eeepc/focuswatch.py` beside it) showed the WM's own choice at Notepad's UnmapNotify, then the proxy's request for
+  that xterm's frame, then a request for the root (`0x21f` on the bench; ignored, not a client). Cause: `focus_visible()` took
+  the most recently **managed** shown client. Fix: the topmost shown normal client in the X stacking order (activating raises
+  a window, so that is the one used last, as XP's Z-order). New step "g closed: p, used before it, gets the keyboard, not
+  q" (the old WM gave q); the rest of `wm_steps.txt` unchanged, `wm_integration.py` passes; 30 of 30 runs right afterwards.
+- Wine's own choice when Notepad closes (Notepad with `WINEDEBUG=+win`): `activate_other_window` picked a window
+  (`0xd00fa`) and `set_foreground_window` succeeded, followed by requests for xterm-1 and the root only: here Wine and the
+  WM agree. On the EeePC the desktop could still win if Wine asked for "Program Manager" after the WM's choice (as in
+  783ead3, for Linux windows); the script prints such requests. BUGS.md keeps the entry open (P3, seen once) with this.
+
 ## To check on the EeePC
 
 1. HexChat with its Network List open: minimize HexChat; the list goes; restore from the taskbar; it comes back above HexChat.
 2. Minimize a window and click its taskbar button at once, several times: the button stays, the window comes back.
+3. `tests/owned-dialog.py --nested` (or HexChat with its Network List): minimize from the frame and from the taskbar; restore;
+   Alt+Tab while minimized lists the window once and brings the dialogs back.
+4. Notepad and two xterms: use one xterm, then Notepad, Alt+F4: the xterm used last gets the keyboard.
+   `python3 tools/close-focus.py 30` in the checkout with `DISPLAY=:0` does it 30 times (it starts its own xterms and Notepad;
+   close them after).

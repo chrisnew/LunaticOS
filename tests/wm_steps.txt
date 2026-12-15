@@ -1873,3 +1873,40 @@ shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
 commands left []
 received []
+== g closed: p, used before it, gets the keyboard, not q
+root active ['native-p'] workarea [0, 0, 1024, 560]
+root clients ['desktop', 'dock', 'owned-c', 'popup', 'wine-window', 'native-p', 'native-q']
+root stacking ['desktop', 'owned-c', 'wine-window', 'native-q', 'native-p', 'dock', 'popup']
+stack ['desktop', 'frame-a', 'owned-c', 'native-b', 'frame-h', 'dialog-h', 'wine-window', 'native-q', 'frame-g', 'native-p', 'dock', 'popup', 'start-button', 'menu']
+focus native-p
+desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
+dialog-h unmapped (250, 150, 200, 120, 0) WM_STATE [] state [] extents [4, 4, 30, 4]
+dialog-i gone
+dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
+frame-a unmapped (30, 40, 600, 400, 0) WM_STATE [1, 0] state [] extents []
+frame-g unmapped (0, 0, 408, 334, 0) WM_STATE [1, 0] state [] extents []
+frame-h unmapped (0, 0, 208, 154, 0) WM_STATE [1, 0] state [] extents []
+hung gone
+hung-dialog gone
+hung-menu gone
+lock gone
+menu viewable (10, 300, 100, 200, 0) WM_STATE [] state [] extents []
+menu-over-lock gone
+native-a gone
+native-b unmapped (100, 100, 300, 200, 0) WM_STATE [] state [] extents []
+native-f gone
+native-p viewable (500, 60, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-q viewable (520, 80, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
+owner-g gone
+popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
+saver gone
+start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
+windows.tsv 'owned-c\t0\t0\t\nnative-p\t0\t1\t\nnative-q\t0\t0\t\n'
+owners.tsv 'owned-c\tnative-a\n'
+geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\n'
+shellkeys.tsv '5 ctrl-alt-del\n'
+hung.tsv 'wine-window\t70\t0\t0\n'
+commands left []
+received []

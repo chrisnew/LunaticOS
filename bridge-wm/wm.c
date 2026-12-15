@@ -1658,18 +1658,28 @@ static void focus(xcb_window_t w)
     redraw_native(w);
 }
 
-/* Focus the most recently managed client that is shown, or else XP's
- * desktop, or nothing. On the root window no Wine thread gets a key, so
- * the Windows key would open no Start menu until the desktop was clicked
- * (after minimizing or closing the only window). */
+/* Focus the topmost client that is shown, or else XP's desktop, or
+ * nothing: XP activates the next window in its Z-order when the active one
+ * goes, which is the one used last, as activating a window raises it. (The
+ * most recently managed one, as before, gave Notepad's Alt+F4 to the xterm
+ * started last instead of the one used last.) On the root window no Wine
+ * thread gets a key, so the Windows key would open no Start menu until the
+ * desktop was clicked (after minimizing or closing the only window). */
 static void focus_visible(void)
 {
-    for (int i = client_count - 1; i >= 0; i--)
-        if (clients[i]->kind == KIND_NORMAL && !clients[i]->hidden)
+    int count;
+    xcb_window_t *order = stacking(&count);
+    for (int i = count - 1; i >= 0; i--)
+    {
+        struct client *c = find_client(order[i]);
+        if (c && c->kind == KIND_NORMAL && !c->hidden)
         {
-            focus(clients[i]->id);
+            free(order);
+            focus(c->id);
             return;
         }
+    }
+    free(order);
     for (int i = 0; i < client_count; i++)
         if (clients[i]->kind == KIND_DESKTOP)
         {

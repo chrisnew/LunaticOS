@@ -72,6 +72,8 @@ fitted into its frame (`_NET_FRAME_EXTENTS`) is not placed again. A WM that ends
   A window that appears gets the keyboard, unless it maps with `_NET_WM_USER_TIME` 0: Wine sets that for a window it
   shows without activation (mshtml's tooltips, which Wine manages), and the WM then only raises it.
   Windows owned by a raised window (`WM_TRANSIENT_FOR`; modal dialogs and the like) are kept above it, as in Windows.
+  When the active window is closed or minimized, the keyboard goes to the topmost window still shown, the one used last (as XP
+  activates the next window in its Z-order), or else to XP's desktop.
 - Keeps each Linux window's frame (the proxy's window) just below that window and moves them together ("XP frames for Linux windows" below).
 - Takes Alt+Tab, the Windows key, Ctrl+Esc, Ctrl+Alt+Del and Ctrl+Shift+Esc and passes them to the XP shell ("Keyboard" below).
 - Asks for the lock screen on Win+L, keeps its window (`_WIN4WINE_LOCK`) above everything but a screen saver, and gives the keyboard
