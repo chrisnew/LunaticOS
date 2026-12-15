@@ -1,6 +1,6 @@
 # Plan: the WM's owned windows and a minimize race
 
-Status (2026-12-15): task 1 done on the bench. Next: task 2.
+Status (2026-12-15): tasks 1 and 2 done on the bench. Next: task 3 (time-boxed).
 
 Covers these entries of BUGS.md: "Minimizing a Linux window leaves its dialogs on screen" (P2), "Minimize and activate in one
 WM pass leave a window unmanaged" (P2) and "Closing a Wine window once gave the keyboard to the desktop instead of a Linux
@@ -32,8 +32,8 @@ Order of the plans made on 2026-12-06 (one at a time): [dead-ends.md](dead-ends.
 
 | # | Task | Status | Where checked | Commit | Notes |
 |---|---|---|---|---|---|
-| 1 | Minimize and activate in one pass | done 2026-12-15 | bench | see git log | `unmaps_pending`, step "a minimized and activated in one pass" |
-| 2 | A minimized Linux window hides its dialogs | open | - | - | |
+| 1 | Minimize and activate in one pass | done 2026-12-15 | bench | e9ff5a9 | `unmaps_pending`, step "a minimized and activated in one pass" |
+| 2 | A minimized Linux window hides its dialogs | done 2026-12-15 | bench | see git log | `hidden` + `hidden_by_owner`, see As built |
 | 3 | Focus to the desktop after closing a Wine window (seen once) | open | - | - | time-boxed |
 | 4 | BUGS.md, EeePC check | open | - | - | |
 
@@ -137,6 +137,41 @@ reproduce, leave it open with the record of what was tried.
   0.2 and 0.3 s between the clicks (100 clicks each): every time all windows stayed in `_NET_CLIENT_LIST` with `WM_STATE`
   and their taskbar buttons; eleven clicks leave the xterm minimized (`WM_STATE` 3) with its button. The race itself did
   not show on the bench before the fix either (not tried: the fast CPU makes it unlikely); the step test is the proof.
+- **inotify instances run out** while bench sessions run: Docker is rootless, so every process in every container counts
+  against this user's `fs.inotify.max_user_instances` (128), and each running session holds several (WM, wineserver, …). The WM
+  then fails at once with `inotify: Too many open files` and `tests/wm_steps.sh` with a missing `geometry.tsv`. Stopping one
+  session (`bench.sh stop`) freed four; with w4w-bench and w4w-follow still running a session (not this plan's), that was
+  enough for the step test.
+
+### As built: task 2
+
+- Not quite the plan's flag: a dialog hidden with its owner has **both** `hidden = 1` and the new `hidden_by_owner = 1`. Most
+  of the WM's uses of `hidden` mean "not shown" (focus_visible, restack, raise_owned, the frame's unmapping in sync_frames, the
+  UnmapNotify protection, lock_gone), and they all hold for such a dialog. The few that mean "minimized" use the new
+  `minimized(c)` (`hidden && !hidden_by_owner`): `windows.tsv`'s column, the frame's `WM_STATE` in `sync_frames` and
+  `manage_window`. So the dialog gets no IconicState and no `_NET_WM_STATE_HIDDEN`, its frame stays Normal for Wine (the
+  proxy does not minimize its frame), and only the WM unmaps the dialog and its frame.
+- `hide_owned(owner)` (from `minimize()`, recursive, native clients only, skips ones already hidden) and `show_owned(owner)`
+  (recursive). `show_owned` is called from `focus()` (every restore goes through it: `activate`, `switch`, `restore` and
+  `maximize` via `maximize()`, `_NET_ACTIVE_WINDOW`, a frame restored in Win32) and from `unmanage()` (a dialog whose owner
+  goes is shown again rather than left out of reach). A Wine owner restored by Wine (withdraw, then map) gets its dialogs back
+  at the withdrawal through `unmanage()`.
+- `focus()` of a hidden dialog (its program activates it) and `manage_window()` of one (it maps itself) first `focus()` its
+  minimized owner (`minimized_owner()`), which shows it.
+- `minimize()` moves the keyboard on (`focus_visible()`) also when the active window was one of the dialogs it hid.
+- The unmaps count as in task 1 (`unmap_client`). A dialog withdrawn while hidden (synthetic UnmapNotify, sent to the root as
+  `XWithdrawWindow` does) or destroyed is unmanaged as before.
+- The proxy intercepts `SC_MINIMIZE` and `SC_RESTORE` on its frames and sends commands, so Wine's own
+  `ShowOwnedPopups` (DefWindowProc's SC_MINIMIZE) never runs for them: the dialogs' frames stay visible in Win32, which keeps
+  them out of the proxy's Alt+Tab (their owner's frame is visible) and needs nothing on restore.
+- `tests/wm_steps.txt`: the new steps at the end, and two earlier steps changed as meant ("a minimized through its frame" and
+  "minimized frame withdrawn by Wine": owned-c, a's dialog, is now hidden with a, and the keyboard goes to native-b instead of
+  the hidden dialog). Everything else is unchanged. `tests/wm_integration.py` passes.
+- Bench (w4w-tip, 2026-12-15) with `tests/owned-dialog.py --nested` (new: a GTK 3 window, its dialog and the dialog's dialog,
+  and a button that presents the dialog after 5 s): minimized from its XP frame's button, both dialogs and their frames go, no
+  taskbar buttons appear; restored from the taskbar, they come back above it with their frames. The same minimized and
+  restored from the taskbar. Presenting the dialog while the owner is minimized brings the owner back with both, the dialog
+  active. Alt+Tab with the owner minimized lists it once, without the dialogs, and brings all three back.
 
 ## To check on the EeePC
 

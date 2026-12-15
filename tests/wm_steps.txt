@@ -374,18 +374,18 @@ icon icon-native-b.argb 32 32 52a24a562316
 commands left []
 received [('native-a', 60, 70, 320, 240)]
 == a minimized through its frame
-root active ['owned-c'] workarea [0, 0, 1024, 570]
+root active ['native-b'] workarea [0, 0, 1024, 570]
 root clients ['desktop', 'dock', 'native-a', 'native-b', 'owned-c']
-root stacking ['desktop', 'native-b', 'native-a', 'owned-c', 'dock']
-stack ['desktop', 'native-b', 'frame-a', 'native-a', 'owned-c', 'dock']
-focus owned-c
+root stacking ['desktop', 'native-a', 'owned-c', 'native-b', 'dock']
+stack ['desktop', 'frame-a', 'native-a', 'owned-c', 'native-b', 'dock']
+focus native-b
 desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
 dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
 frame-a unmapped (40, 50, 600, 400, 0) WM_STATE [3, 0] state [] extents []
 native-a unmapped (60, 70, 320, 240, 0) WM_STATE [3, 0] state ['_NET_WM_STATE_HIDDEN'] extents [4, 4, 30, 4]
 native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
-owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
-windows.tsv 'native-a\t1\t0\tTab here é ÿ�(\nnative-b\t0\t0\tLatin é name\nowned-c\t0\t1\t\n'
+owned-c unmapped (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
+windows.tsv 'native-a\t1\t0\tTab here é ÿ�(\nnative-b\t0\t1\tLatin é name\nowned-c\t0\t0\t\n'
 owners.tsv 'owned-c\tnative-a\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
@@ -397,18 +397,18 @@ icon icon-native-b.argb 32 32 52a24a562316
 commands left []
 received []
 == minimized frame withdrawn by Wine
-root active ['owned-c'] workarea [0, 0, 1024, 570]
+root active ['native-b'] workarea [0, 0, 1024, 570]
 root clients ['desktop', 'dock', 'native-a', 'native-b', 'owned-c']
-root stacking ['desktop', 'native-b', 'native-a', 'owned-c', 'dock']
-stack ['desktop', 'native-b', 'frame-a', 'native-a', 'owned-c', 'dock']
-focus owned-c
+root stacking ['desktop', 'native-a', 'owned-c', 'native-b', 'dock']
+stack ['desktop', 'frame-a', 'native-a', 'owned-c', 'native-b', 'dock']
+focus native-b
 desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
 dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
 frame-a unmapped (40, 50, 600, 400, 0) WM_STATE [] state [] extents []
 native-a unmapped (60, 70, 320, 240, 0) WM_STATE [3, 0] state ['_NET_WM_STATE_HIDDEN'] extents [4, 4, 30, 4]
 native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
-owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
-windows.tsv 'native-a\t1\t0\tTab here é ÿ�(\nnative-b\t0\t0\tLatin é name\nowned-c\t0\t1\t\n'
+owned-c unmapped (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
+windows.tsv 'native-a\t1\t0\tTab here é ÿ�(\nnative-b\t0\t1\tLatin é name\nowned-c\t0\t0\t\n'
 owners.tsv 'owned-c\tnative-a\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
@@ -1624,6 +1624,251 @@ wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t\n'
 owners.tsv 'owned-c\tnative-a\n'
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\n'
+shellkeys.tsv '5 ctrl-alt-del\n'
+hung.tsv 'wine-window\t70\t0\t0\n'
+commands left []
+received []
+== g with its dialog h, and h with its dialog i
+root active ['dialog-i'] workarea [0, 0, 1024, 560]
+root clients ['desktop', 'dock', 'owned-c', 'popup', 'wine-window', 'owner-g', 'dialog-h', 'dialog-i']
+root stacking ['desktop', 'owned-c', 'wine-window', 'owner-g', 'dialog-h', 'dialog-i', 'dock', 'popup']
+stack ['desktop', 'frame-a', 'owned-c', 'native-b', 'wine-window', 'frame-g', 'owner-g', 'frame-h', 'dialog-h', 'dialog-i', 'dock', 'popup', 'start-button', 'menu']
+focus dialog-i
+desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
+dialog-h viewable (250, 150, 200, 120, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
+dialog-i viewable (290, 170, 120, 80, 0) WM_STATE [1, 0] state [] extents []
+dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
+frame-a unmapped (30, 40, 600, 400, 0) WM_STATE [1, 0] state [] extents []
+frame-g viewable (0, 0, 408, 334, 0) WM_STATE [1, 0] state [] extents []
+frame-h viewable (0, 0, 208, 154, 0) WM_STATE [1, 0] state [] extents []
+hung gone
+hung-dialog gone
+hung-menu gone
+lock gone
+menu viewable (10, 300, 100, 200, 0) WM_STATE [] state [] extents []
+menu-over-lock gone
+native-a gone
+native-b unmapped (100, 100, 300, 200, 0) WM_STATE [] state [] extents []
+native-f gone
+owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
+owner-g viewable (48, 88, 400, 300, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
+popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
+saver gone
+start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
+windows.tsv 'owned-c\t0\t0\t\nowner-g\t0\t0\t\ndialog-h\t0\t0\t\ndialog-i\t0\t1\t\n'
+owners.tsv 'owned-c\tnative-a\ndialog-h\towner-g\ndialog-i\tdialog-h\n'
+geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nowner-g 48 88 400 300 0 0 0 1024 560\ndialog-h 250 150 200 120 0 0 0 1024 560\ndialog-i 290 170 120 80 0 0 0 1024 560\n'
+shellkeys.tsv '5 ctrl-alt-del\n'
+hung.tsv 'wine-window\t70\t0\t0\n'
+commands left []
+received [('dialog-h', 250, 150, 200, 120), ('dialog-i', 290, 170, 120, 80), ('owner-g', 48, 88, 400, 300)]
+== g minimized: h, its frame and i hidden
+root active ['wine-window'] workarea [0, 0, 1024, 560]
+root clients ['desktop', 'dock', 'owned-c', 'popup', 'wine-window', 'owner-g', 'dialog-h', 'dialog-i']
+root stacking ['desktop', 'owned-c', 'owner-g', 'dialog-h', 'dialog-i', 'wine-window', 'dock', 'popup']
+stack ['desktop', 'frame-a', 'owned-c', 'native-b', 'frame-g', 'owner-g', 'frame-h', 'dialog-h', 'dialog-i', 'wine-window', 'dock', 'popup', 'start-button', 'menu']
+focus wine-window
+desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
+dialog-h unmapped (250, 150, 200, 120, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
+dialog-i unmapped (290, 170, 120, 80, 0) WM_STATE [1, 0] state [] extents []
+dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
+frame-a unmapped (30, 40, 600, 400, 0) WM_STATE [1, 0] state [] extents []
+frame-g unmapped (0, 0, 408, 334, 0) WM_STATE [3, 0] state [] extents []
+frame-h unmapped (0, 0, 208, 154, 0) WM_STATE [1, 0] state [] extents []
+hung gone
+hung-dialog gone
+hung-menu gone
+lock gone
+menu viewable (10, 300, 100, 200, 0) WM_STATE [] state [] extents []
+menu-over-lock gone
+native-a gone
+native-b unmapped (100, 100, 300, 200, 0) WM_STATE [] state [] extents []
+native-f gone
+owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
+owner-g unmapped (48, 88, 400, 300, 0) WM_STATE [3, 0] state ['_NET_WM_STATE_HIDDEN'] extents [4, 4, 30, 4]
+popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
+saver gone
+start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
+windows.tsv 'owned-c\t0\t0\t\nowner-g\t1\t0\t\ndialog-h\t0\t0\t\ndialog-i\t0\t0\t\n'
+owners.tsv 'owned-c\tnative-a\ndialog-h\towner-g\ndialog-i\tdialog-h\n'
+geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nowner-g 48 88 400 300 0 0 0 1024 560\ndialog-h 250 150 200 120 0 0 0 1024 560\ndialog-i 290 170 120 80 0 0 0 1024 560\n'
+shellkeys.tsv '5 ctrl-alt-del\n'
+hung.tsv 'wine-window\t70\t0\t0\n'
+commands left []
+received []
+== g restored: h and i back above it
+root active ['owner-g'] workarea [0, 0, 1024, 560]
+root clients ['desktop', 'dock', 'owned-c', 'popup', 'wine-window', 'owner-g', 'dialog-h', 'dialog-i']
+root stacking ['desktop', 'owned-c', 'wine-window', 'owner-g', 'dialog-h', 'dialog-i', 'dock', 'popup']
+stack ['desktop', 'frame-a', 'owned-c', 'native-b', 'wine-window', 'frame-g', 'owner-g', 'frame-h', 'dialog-h', 'dialog-i', 'dock', 'popup', 'start-button', 'menu']
+focus owner-g
+desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
+dialog-h viewable (250, 150, 200, 120, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
+dialog-i viewable (290, 170, 120, 80, 0) WM_STATE [1, 0] state [] extents []
+dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
+frame-a unmapped (30, 40, 600, 400, 0) WM_STATE [1, 0] state [] extents []
+frame-g viewable (0, 0, 408, 334, 0) WM_STATE [1, 0] state [] extents []
+frame-h viewable (0, 0, 208, 154, 0) WM_STATE [1, 0] state [] extents []
+hung gone
+hung-dialog gone
+hung-menu gone
+lock gone
+menu viewable (10, 300, 100, 200, 0) WM_STATE [] state [] extents []
+menu-over-lock gone
+native-a gone
+native-b unmapped (100, 100, 300, 200, 0) WM_STATE [] state [] extents []
+native-f gone
+owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
+owner-g viewable (48, 88, 400, 300, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
+popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
+saver gone
+start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
+windows.tsv 'owned-c\t0\t0\t\nowner-g\t0\t1\t\ndialog-h\t0\t0\t\ndialog-i\t0\t0\t\n'
+owners.tsv 'owned-c\tnative-a\ndialog-h\towner-g\ndialog-i\tdialog-h\n'
+geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nowner-g 48 88 400 300 0 0 0 1024 560\ndialog-h 250 150 200 120 0 0 0 1024 560\ndialog-i 290 170 120 80 0 0 0 1024 560\n'
+shellkeys.tsv '5 ctrl-alt-del\n'
+hung.tsv 'wine-window\t70\t0\t0\n'
+commands left []
+received []
+== g minimized while h was active
+root active ['wine-window'] workarea [0, 0, 1024, 560]
+root clients ['desktop', 'dock', 'owned-c', 'popup', 'wine-window', 'owner-g', 'dialog-h', 'dialog-i']
+root stacking ['desktop', 'owned-c', 'owner-g', 'dialog-h', 'dialog-i', 'wine-window', 'dock', 'popup']
+stack ['desktop', 'frame-a', 'owned-c', 'native-b', 'frame-g', 'owner-g', 'frame-h', 'dialog-h', 'dialog-i', 'wine-window', 'dock', 'popup', 'start-button', 'menu']
+focus wine-window
+desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
+dialog-h unmapped (250, 150, 200, 120, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
+dialog-i unmapped (290, 170, 120, 80, 0) WM_STATE [1, 0] state [] extents []
+dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
+frame-a unmapped (30, 40, 600, 400, 0) WM_STATE [1, 0] state [] extents []
+frame-g unmapped (0, 0, 408, 334, 0) WM_STATE [3, 0] state [] extents []
+frame-h unmapped (0, 0, 208, 154, 0) WM_STATE [1, 0] state [] extents []
+hung gone
+hung-dialog gone
+hung-menu gone
+lock gone
+menu viewable (10, 300, 100, 200, 0) WM_STATE [] state [] extents []
+menu-over-lock gone
+native-a gone
+native-b unmapped (100, 100, 300, 200, 0) WM_STATE [] state [] extents []
+native-f gone
+owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
+owner-g unmapped (48, 88, 400, 300, 0) WM_STATE [3, 0] state ['_NET_WM_STATE_HIDDEN'] extents [4, 4, 30, 4]
+popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
+saver gone
+start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
+windows.tsv 'owned-c\t0\t0\t\nowner-g\t1\t0\t\ndialog-h\t0\t0\t\ndialog-i\t0\t0\t\n'
+owners.tsv 'owned-c\tnative-a\ndialog-h\towner-g\ndialog-i\tdialog-h\n'
+geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nowner-g 48 88 400 300 0 0 0 1024 560\ndialog-h 250 150 200 120 0 0 0 1024 560\ndialog-i 290 170 120 80 0 0 0 1024 560\n'
+shellkeys.tsv '5 ctrl-alt-del\n'
+hung.tsv 'wine-window\t70\t0\t0\n'
+commands left []
+received []
+== h activated by its program: g comes back with it
+root active ['dialog-h'] workarea [0, 0, 1024, 560]
+root clients ['desktop', 'dock', 'owned-c', 'popup', 'wine-window', 'owner-g', 'dialog-h', 'dialog-i']
+root stacking ['desktop', 'owned-c', 'wine-window', 'owner-g', 'dialog-h', 'dialog-i', 'dock', 'popup']
+stack ['desktop', 'frame-a', 'owned-c', 'native-b', 'wine-window', 'frame-g', 'owner-g', 'frame-h', 'dialog-h', 'dialog-i', 'dock', 'popup', 'start-button', 'menu']
+focus dialog-h
+desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
+dialog-h viewable (250, 150, 200, 120, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
+dialog-i viewable (290, 170, 120, 80, 0) WM_STATE [1, 0] state [] extents []
+dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
+frame-a unmapped (30, 40, 600, 400, 0) WM_STATE [1, 0] state [] extents []
+frame-g viewable (0, 0, 408, 334, 0) WM_STATE [1, 0] state [] extents []
+frame-h viewable (0, 0, 208, 154, 0) WM_STATE [1, 0] state [] extents []
+hung gone
+hung-dialog gone
+hung-menu gone
+lock gone
+menu viewable (10, 300, 100, 200, 0) WM_STATE [] state [] extents []
+menu-over-lock gone
+native-a gone
+native-b unmapped (100, 100, 300, 200, 0) WM_STATE [] state [] extents []
+native-f gone
+owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
+owner-g viewable (48, 88, 400, 300, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
+popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
+saver gone
+start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
+windows.tsv 'owned-c\t0\t0\t\nowner-g\t0\t0\t\ndialog-h\t0\t1\t\ndialog-i\t0\t0\t\n'
+owners.tsv 'owned-c\tnative-a\ndialog-h\towner-g\ndialog-i\tdialog-h\n'
+geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nowner-g 48 88 400 300 0 0 0 1024 560\ndialog-h 250 150 200 120 0 0 0 1024 560\ndialog-i 290 170 120 80 0 0 0 1024 560\n'
+shellkeys.tsv '5 ctrl-alt-del\n'
+hung.tsv 'wine-window\t70\t0\t0\n'
+commands left []
+received []
+== g minimized: i destroyed and h withdrawn while hidden
+root active ['wine-window'] workarea [0, 0, 1024, 560]
+root clients ['desktop', 'dock', 'owned-c', 'popup', 'wine-window', 'owner-g']
+root stacking ['desktop', 'owned-c', 'owner-g', 'wine-window', 'dock', 'popup']
+stack ['desktop', 'frame-a', 'owned-c', 'native-b', 'frame-g', 'owner-g', 'frame-h', 'dialog-h', 'wine-window', 'dock', 'popup', 'start-button', 'menu']
+focus wine-window
+desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
+dialog-h unmapped (250, 150, 200, 120, 0) WM_STATE [] state [] extents [4, 4, 30, 4]
+dialog-i gone
+dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
+frame-a unmapped (30, 40, 600, 400, 0) WM_STATE [1, 0] state [] extents []
+frame-g unmapped (0, 0, 408, 334, 0) WM_STATE [3, 0] state [] extents []
+frame-h unmapped (0, 0, 208, 154, 0) WM_STATE [1, 0] state [] extents []
+hung gone
+hung-dialog gone
+hung-menu gone
+lock gone
+menu viewable (10, 300, 100, 200, 0) WM_STATE [] state [] extents []
+menu-over-lock gone
+native-a gone
+native-b unmapped (100, 100, 300, 200, 0) WM_STATE [] state [] extents []
+native-f gone
+owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
+owner-g unmapped (48, 88, 400, 300, 0) WM_STATE [3, 0] state ['_NET_WM_STATE_HIDDEN'] extents [4, 4, 30, 4]
+popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
+saver gone
+start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
+windows.tsv 'owned-c\t0\t0\t\nowner-g\t1\t0\t\n'
+owners.tsv 'owned-c\tnative-a\n'
+geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nowner-g 48 88 400 300 0 0 0 1024 560\n'
+shellkeys.tsv '5 ctrl-alt-del\n'
+hung.tsv 'wine-window\t70\t0\t0\n'
+commands left []
+received []
+== g restored alone
+root active ['owner-g'] workarea [0, 0, 1024, 560]
+root clients ['desktop', 'dock', 'owned-c', 'popup', 'wine-window', 'owner-g']
+root stacking ['desktop', 'owned-c', 'wine-window', 'owner-g', 'dock', 'popup']
+stack ['desktop', 'frame-a', 'owned-c', 'native-b', 'frame-h', 'dialog-h', 'wine-window', 'frame-g', 'owner-g', 'dock', 'popup', 'start-button', 'menu']
+focus owner-g
+desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
+dialog-h unmapped (250, 150, 200, 120, 0) WM_STATE [] state [] extents [4, 4, 30, 4]
+dialog-i gone
+dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
+frame-a unmapped (30, 40, 600, 400, 0) WM_STATE [1, 0] state [] extents []
+frame-g viewable (0, 0, 408, 334, 0) WM_STATE [1, 0] state [] extents []
+frame-h unmapped (0, 0, 208, 154, 0) WM_STATE [1, 0] state [] extents []
+hung gone
+hung-dialog gone
+hung-menu gone
+lock gone
+menu viewable (10, 300, 100, 200, 0) WM_STATE [] state [] extents []
+menu-over-lock gone
+native-a gone
+native-b unmapped (100, 100, 300, 200, 0) WM_STATE [] state [] extents []
+native-f gone
+owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
+owner-g viewable (48, 88, 400, 300, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
+popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
+saver gone
+start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
+windows.tsv 'owned-c\t0\t0\t\nowner-g\t0\t1\t\n'
+owners.tsv 'owned-c\tnative-a\n'
+geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nowner-g 48 88 400 300 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
 commands left []

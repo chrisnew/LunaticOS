@@ -464,6 +464,36 @@ try:
     dump('ghost gone')
     thread.close()
     dump('hung thread gone')
+
+    # A Linux window's dialogs, and theirs, go and come with it, as owned
+    # windows do on XP; without taskbar buttons (owners.tsv) and without
+    # being minimized themselves (no IconicState).
+    g = make('owner-g', 150, 60, 400, 300)
+    h = make('dialog-h', 0, 0, 200, 120, owner=g)
+    i = make('dialog-i', 0, 0, 120, 80, owner=h)
+    make('frame-g', 0, 0, 408, 334, 'Win4WineProxy', hwnd=0x1240)
+    make('frame-h', 0, 0, 208, 154, 'Win4WineProxy', hwnd=0x1241)
+    frames(f'1240 {g.id:x} 4 4 30 4 0 0\n1241 {h.id:x} 4 4 30 4 0 0\n')
+    dump('g with its dialog h, and h with its dialog i')
+    command(f'minimize {g.id:x}\n')
+    dump('g minimized: h, its frame and i hidden')
+    command(f'activate {g.id:x}\n')
+    dump('g restored: h and i back above it')
+    command(f'activate {h.id:x}\n')
+    command(f'minimize {g.id:x}\n')
+    dump('g minimized while h was active')
+    message(h, '_NET_ACTIVE_WINDOW', [1])
+    dump('h activated by its program: g comes back with it')
+    command(f'minimize {g.id:x}\n')
+    i.destroy()
+    # XWithdrawWindow: no real UnmapNotify for a window the WM unmapped, only
+    # the synthetic one, sent to the root
+    h.unmap()
+    root.send_event(protocol.event.UnmapNotify(window=h, event=root, from_configure=False),
+                    event_mask=X.SubstructureRedirectMask | X.SubstructureNotifyMask)
+    dump('g minimized: i destroyed and h withdrawn while hidden')
+    command(f'activate {g.id:x}\n')
+    dump('g restored alone')
 finally:
     wm.terminate()
     wm.wait()

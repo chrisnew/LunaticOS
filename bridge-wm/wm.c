@@ -105,6 +105,9 @@ struct client
     xcb_window_t id;
     enum kind kind;
     int hidden, framed, icon_dirty, placed, moving, redirected;
+    /* Hidden (and unmapped) with its minimized owner, as XP hides a window's
+     * owned windows: not minimized itself (minimized()), and back with it. */
+    int hidden_by_owner;
     int frame_state; /* a proxy frame's WM_STATE as the WM shows it (frame_state()) */
     int frame_withdrawn; /* Wine withdrew the frame; its map request is awaited */
     /* The WM's own unmaps of this client whose UnmapNotify has not come yet
@@ -1186,6 +1189,54 @@ static void unmap_client(struct client *c, int shown)
     xcb_unmap_window(conn, c->id);
 }
 
+/* Minimized, as the taskbar and the proxy's frame show it: hidden, but not
+ * only with its owner. */
+static int minimized(const struct client *c)
+{
+    return c->hidden && !c->hidden_by_owner;
+}
+
+/* OWNER is minimized: hide the Linux windows it owns (WM_TRANSIENT_FOR) and
+ * theirs, with their frames, as XP hides a minimized window's owned windows.
+ * Wine hides its own windows' owned windows itself. One that is already
+ * hidden (minimized on its own) is left as it is. */
+static void hide_owned(xcb_window_t owner)
+{
+    for (int i = 0; i < client_count; i++)
+    {
+        struct client *c = clients[i];
+        if (c->kind != KIND_NORMAL || c->hwnd || c->hidden || c->owner != owner || c->id == owner) continue;
+        unmap_client(c, 1);
+        c->hidden = 1;
+        c->hidden_by_owner = 1;
+        for (int k = 0; k < frame_count; k++)
+            if (frames[k].native == c->id) xcb_unmap_window(conn, frames[k].frame);
+        hide_owned(c->id);
+    }
+}
+
+/* OWNER is shown again, or gone: the windows hide_owned hid for it come back
+ * (sync_frames maps their frames). */
+static void show_owned(xcb_window_t owner)
+{
+    for (int i = 0; i < client_count; i++)
+    {
+        struct client *c = clients[i];
+        if (!c->hidden_by_owner || c->owner != owner) continue;
+        c->hidden_by_owner = 0;
+        c->hidden = 0;
+        xcb_map_window(conn, c->id);
+        show_owned(c->id);
+    }
+}
+
+/* The minimized window that C, hidden with its owner, waits for. */
+static struct client *minimized_owner(struct client *c)
+{
+    for (int depth = 0; c && c->hidden_by_owner && depth <= client_count; depth++) c = find_client(c->owner);
+    return c && minimized(c) ? c : NULL;
+}
+
 /* Keep the windows that OWNER owns (WM_TRANSIENT_FOR) above it, as Windows
  * keeps owned windows above their owner: a click on the caption of a window
  * with a modal dialog raised the window over its dialog. */
@@ -1583,10 +1634,20 @@ static void focus(xcb_window_t w)
         return;
     }
     if (!c || c->kind != KIND_NORMAL) return;
+    if (c->hidden_by_owner)
+    {
+        /* A dialog of a minimized window, activated by its program: the
+         * owner comes back with it (and shows it), then it is activated. */
+        struct client *owner = minimized_owner(c);
+        if (owner) focus(owner->id);
+        if (!(c = find_client(w))) return;
+        c->hidden_by_owner = 0;
+    }
     c->hidden = 0;
     xcb_map_window(conn, w);
     set_wm_state(w, 1);
     edit_net_wm_state(w, &A._NET_WM_STATE_HIDDEN, 1, NULL, 0);
+    show_owned(w);
     configure_stack(w, XCB_STACK_MODE_ABOVE);
     raise_owned(w, NULL, 0);
     if (has_atom(w, A.WM_PROTOCOLS, A.WM_TAKE_FOCUS)) take_focus_message(w, XCB_CURRENT_TIME);
@@ -1656,7 +1717,10 @@ static void minimize(xcb_window_t w)
         }
     set_wm_state(w, 3);
     edit_net_wm_state(w, NULL, 0, &A._NET_WM_STATE_HIDDEN, 1);
-    if (active == w)
+    hide_owned(w);
+    /* The active window may be one of the dialogs that went with it. */
+    struct client *was_active = find_client(active);
+    if (active == w || (was_active && was_active->hidden))
     {
         active = 0;
         focus_visible();
@@ -1688,6 +1752,9 @@ static void unmanage(xcb_window_t window_id)
     struct client *c = find_client(window_id);
     char name[64];
     list_remove(unmanaged, &unmanaged_count, window_id);
+    /* Its dialogs, hidden with it while it was minimized, stay with the
+     * program: a hidden dialog without its owner could not be reached. */
+    show_owned(window_id);
     if (c)
     {
         for (int i = 0; i < client_count; i++)
@@ -2040,8 +2107,10 @@ static void manage_window(xcb_window_t w, int iconic)
             struct client *native = find_client(frame_native(w));
             client->frame_withdrawn = 0;
             if (client->frame_state == 3 && native && native->hidden) focus(native->id);
-            if (native) client->frame_state = native->hidden ? 3 : 1;
-            if (client->frame_state == 1) xcb_map_window(conn, w);
+            if (native) client->frame_state = minimized(native) ? 3 : 1;
+            /* Not while its client is hidden with its owner (shown later
+             * by sync_frames), though Wine shows it as Normal */
+            if (client->frame_state == 1 && !(native && native->hidden)) xcb_map_window(conn, w);
             frame_state(client, client->frame_state, 1);
         }
         return;
@@ -2060,6 +2129,15 @@ static void manage_window(xcb_window_t w, int iconic)
         restack();
         workarea();
         return;
+    }
+    if (client->hidden_by_owner)
+    {
+        /* A dialog hidden with its owner maps itself again: the owner comes
+         * back with it, as when the program activates it. */
+        struct client *owner = minimized_owner(client);
+        if (owner) focus(owner->id);
+        if (!(client = find_client(w))) return;
+        client->hidden_by_owner = 0;
     }
     client->hidden = 0;
     if (client->kind == KIND_NORMAL && client->owner && !client->hwnd && !client->placed)
@@ -2842,7 +2920,9 @@ static void snapshot(void)
             update_icons(c);
             c->icon_dirty = 0;
         }
-        text_printf(&lines, "%x\t%d\t%d\t%s\n", c->id, c->hidden, c->id == active && c->id == focused_id, c->title);
+        /* A dialog hidden with its owner is not minimized: its frame
+         * stays as it is in Win32 (only the WM unmaps it). */
+        text_printf(&lines, "%x\t%d\t%d\t%s\n", c->id, minimized(c), c->id == active && c->id == focused_id, c->title);
     }
     /* Before windows.tsv, which the proxy reads it with. */
     if (!same_text(owners.data, previous_owners))
@@ -3075,7 +3155,7 @@ static void sync_frames(void)
             if (native->hidden || (ready && !ready->ready) || c->frame_withdrawn) xcb_unmap_window(conn, c->id);
             else xcb_map_window(conn, c->id);
             /* (A withdrawn frame's map request is answered by manage_window.) */
-            if (!c->frame_withdrawn && native->hidden) frame_state(c, 3, 0);
+            if (!c->frame_withdrawn && minimized(native)) frame_state(c, 3, 0);
             else if (!c->frame_withdrawn && (!ready || ready->ready)) frame_state(c, 1, 0);
         }
         else xcb_unmap_window(conn, c->id);

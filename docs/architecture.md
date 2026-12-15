@@ -116,7 +116,7 @@ same directory and then renamed, so readers never see a half-written file. Each 
 
 | File | Writer → reader | Contents |
 |---|---|---|
-| `windows.tsv` | WM → proxy | The list of Linux windows. One line per window: `XID(hex) TAB minimized(0/1) TAB active(0/1) TAB title` |
+| `windows.tsv` | WM → proxy | The list of Linux windows. One line per window: `XID(hex) TAB minimized(0/1) TAB active(0/1) TAB title` (a dialog hidden with its minimized owner is not minimized: 0) |
 | `owners.tsv` | WM → proxy | The owner of each owned (transient) Linux window in `windows.tsv`: `XID TAB OWNER-XID`. Written before `windows.tsv` |
 | `geometry.tsv` | WM → proxy | `XID x y width height maximized(0/1) workarea-x workarea-y workarea-width workarea-height` (the position of the Linux window's contents) |
 | `frames.tsv` | proxy → WM | `HWND XID left right top bottom maximized minimized border-x border-y` (the size of the frame's margins) |
@@ -165,6 +165,10 @@ same directory and then renamed, so readers never see a half-written file. Each 
   entry, only a close button. The proxy creates them after their owners' frames (`owners.tsv`); one whose owner has no frame gets an
   ordinary frame. They keep the place they mapped at instead of cascading. Ones larger than the work area (GTK's file chooser on a
   small screen) are shrunk to fit it, and ones with no requested position (GTK 4) are centred on their parent.
+- A minimized Linux window's dialogs (and theirs) are hidden with it and come back above it when it is restored, as XP hides a
+  minimized window's owned windows. They are not minimized themselves: no Iconic `WM_STATE`, `0` in `windows.tsv`'s minimized
+  column, and their frames stay Normal for Wine; the WM only unmaps the dialog and its frame. A program that activates or maps
+  such a dialog brings its owner back with it; a dialog whose owner goes is shown again. Wine's own windows are left to Wine.
 
 ## Programs that do not answer (`bridge-wm/hung.c`)
 
