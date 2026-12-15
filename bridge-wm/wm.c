@@ -2624,8 +2624,9 @@ static void volume_key(const char *script)
  * move woke the proxy through its watch on the IPC directory: a SIGUSR1 from
  * wineserver, and about seven requests to take the change, watch again and
  * read the file. A directory of its own, as the proxy's watch does not see
- * into it: Linux 6.12 may report each write to a FIFO as a change of its
- * directory. It stays when the WM ends, for the WM started after it. */
+ * into it: a kernel may report a write to a FIFO as a change of the
+ * directory it is in (Linux 7.0 does not; older ones were not tried). It
+ * stays when the WM ends, for the WM started after it. */
 #define GEOMETRY_SHM_SIZE (256 * 1024)
 struct geometry_shm
 {

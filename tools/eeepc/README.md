@@ -161,6 +161,11 @@ On 2026-11-23, a 60 Hz drag of an xterm by its XP caption cost about 40% of a co
 - **Window moves without font measuring, 2026-12-16** (Wine L0004 and the proxy's client table, plans/gui-costs.md
   tasks 12–14): a Linux window moving itself 65–66% → 62% of one CPU with the pointer elsewhere, 74% → 68% with it on
   the path; the proxy 6–8 points less. A caption drag stays at 57–61% (its frame moves carry no size).
+- **The geometry channel and Wine L0005, 2026-12-16** (plans/gui-costs.md tasks 15–17, repo 694da67): the WM hands the
+  geometry over through shared memory and a FIFO instead of a renamed file and the proxy's directory watch, the frame's
+  move reaches Wine before the proxy looks, and winex11 no longer reads back its own size hints. A Linux window moving
+  itself 62% → 46% of one CPU with the pointer elsewhere, 68% → 49% with it on the path (proxy 19.7 → 15.2,
+  wineserver 14.4 → 8.4, WM 7.3 → 4.0, Xorg 14 → 12). A caption drag unchanged.
 - **Notification area repaints:** Wine 0156 fixed the 27 `GetProp("UxSubclassInfo")` round trips per repaint
   (checked on the bench with `tests/tray-blink.c`, 2026-12-15).
 

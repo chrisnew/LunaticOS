@@ -1,10 +1,11 @@
 # Plan: cheaper window moves and drawing on the EeePC
 
-Status (2026-12-16): **tasks 1–14 done and on the EeePC: a self-move costs 62% of a CPU with the pointer away (90%
-before this plan) and 68% with it on the path; a drag 57–61% (70–74% before). The EeePC boots with
+Status (2026-12-16): **tasks 1–17 done and on the EeePC: a self-move costs 46% of a CPU with the pointer away (90%
+before this plan) and 49% with it on the path; a drag 57–61% (70–74% before). The EeePC boots with
 `intel_idle.max_cstate=2 tsc=reliable`. The user chose (2026-12-16, D3) to go on with F3, F5 and F7: tasks 15–18.
-Task 15 (F3, the geometry channel without files) done on the bench; next 16 (F5, Wine L0005) on the bench, then
-17 (both on the EeePC) and 18 (F7, boot options), which the user left to my discretion. F2 and F4 stay findings.**
+Tasks 15 (F3, the geometry channel without files) and 16 (F5, Wine L0005) are on the EeePC since task 17. Next: task
+18 (F7, boot options), which the user left to my discretion; its reboot needs the user at the machine. F2 and F4 stay
+findings.**
 Earlier questions, both answered:
 - **Task 6:** may tasks 1, 2 and 4 be deployed on the EeePC and measured again? It needs: the checkout updated and
   the bridge built there; the user logs off; the new Wine copied over and the prefix steps run (about 9 minutes);
@@ -166,7 +167,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | 14 | EeePC: deploy 12 and 13, then the self-move and the drag under `sample` (ask first) | numbers | done 2026-12-16, EeePC: self-move 65–66% → 62% (pointer away), 74% → 68% (on the path); proxy −6 to −8 points; drag unchanged |
 | 15 | F3: the WM publishes the geometry in `geometry.shm` and nudges `geometry.fifo`; the proxy reads the FIFO in a thread of its own, without wineserver | bench: no `read_directory_changes`, `read_change`, `open_file` or `close_handle` from the proxy per step of a self-move; no SIGUSR1; `wm_steps.txt` unchanged; EeePC proxy −2 to −3 points, wm −2 | done 2026-12-16, bench: proxy 24 → 17 requests per step, 895 → 596 wakeups/s; 15b (the frame's move taken before the pass): 15 requests, 508 wakeups/s, Xvfb 222 → 100 |
 | 16 | F5: Wine L0005, winex11 takes the `WM_NORMAL_HINTS` of its own pending write without reading them back | bench: no `GetProperty(WM_NORMAL_HINTS)` round trip per step; the hints' trace says no "mismatch" | done 2026-12-16, bench: 60 of 60 notifications taken without reading back, no mismatch |
-| 17 | EeePC: deploy 15 and 16, the self-move and the drag under `sample`, a proxy profile (ask first) | numbers | – |
+| 17 | EeePC: deploy 15 and 16, the self-move and the drag under `sample`, a proxy profile (ask first) | numbers | done 2026-12-16, EeePC: self-move 62% → 46% (pointer away), 68% → 49% (on the path); drag unchanged; `usr1_handler`, `read_changes_apc`, `XGetWMNormalHints` gone from the profile |
 | 18 | F7: boot options `psi=0 cgroup.memory=nokmem randomize_kstack_offset=off` and an `lsm=` without the inactive TOMOYO, IMA, EVM and IPE (ask first, as task 7) | EeePC: about −2 points in every move, to measure | – |
 
 Tasks 8–10 can run in one EeePC sitting, with one go-ahead.
@@ -773,7 +774,8 @@ after, each twice):
 - **As built (2026-12-16, bench `w4w-render`):** the two files are in a directory of their own, `geometry/text.shm` and
   `geometry/changes.fifo`, made as `geometry.new` and renamed: a FIFO in the IPC directory itself could wake the proxy's
   watch on every byte (on this machine's kernel 7.0 a write to a FIFO raised no inotify event on its directory, tested
-  with a control file; Debian 13's 6.12 on the EeePC may still raise `IN_MODIFY`, which `LAST_WRITE` watches). The
+  with a control file; older kernels, such as Debian 13's own 6.12, were not tried, and an `IN_MODIFY` there would wake
+  the proxy's `LAST_WRITE` watch. The EeePC runs 7.3.4 from backports). The
   proxy attaches at start, on a notification named `geometry` and on an overflow. A byte for a text already read
   (same sequence) brings no pass. The WM flushes X before it writes the byte, so the frame's move reaches X before the
   proxy looks. `tests/wm_steps.py` reads `geometry/text.shm` (`geometry_text()`).
@@ -845,6 +847,42 @@ during `selfmove.py` with the pointer away (twice) and on the path (twice), `dra
 `XGetWMNormalHints` gone). A LOG.md entry and the Wine row. Undo: `wine-install-old`, the prefix steps, the commit before
 and `bridge-wm/build.sh`.
 
+Progress (2026-12-16, the user's go-ahead to deploy at my discretion):
+- 01:27: the session idle (screen saver), no program with unsaved work; checkout updated to 694da67 and
+  `bridge-wm/build.sh` (exit 0).
+- `loginctl terminate-session 97` (the user's words: log off with loginctl for a Wine install); the greeter showed.
+- `wine/container-build.sh --deploy 192.168.1.9`: debug build up to L0005 (the one up to L0004 is now
+  `wine-install-old`); `tools/eeepc/prefix-steps.sh` started 01:36:48 and ended 01:47:50 ("prefix steps done after
+  647 s", no wineserver left).
+- The user logged on at about 01:52. The proxy's log says "geometry channel in use"; `geometry/text.shm` and
+  `geometry/changes.fifo` exist, no `geometry.tsv`; the frame follows a self-move (screenshot).
+- **As built (01:52–01:57, the same commands and xterm geometry as task 14):**
+
+  | Scenario | After task 14 | After task 17 |
+  |---|---|---|
+  | idle, `sample 20` | 4.2% / 134 (5 minutes after logging on) | 3.8% / 151 (1 minute after) |
+  | self-move, pointer at 901,501 | 62.1%, 61.5% | **46.4%, 46.3%** |
+  | — proxy / wineserver / Xorg / wm | 19.8, 19.5 / 14.4, 14.4 / 14.5, 13.6 / 7.3, 7.3 | **15.5, 14.8 / 8.7, 8.0** / 11.7, 12.6 / **4.1, 3.9** |
+  | self-move, pointer on the path | 67.5%, 68.4% | **49.1%, 48.4%** |
+  | — proxy / wineserver / Xorg / wm | 24.6, 25.0 / 15.8, 15.9 / 13.8, 14.0 / – | **16.6, 16.3 / 9.4, 8.8** / 11.6, 12.5 / 4.1, 4.2 |
+  | caption drag, proxy / wineserver / Xorg / wm | 20.0, 19.5 / 13.5, 13.5 / 15.0, 14.0 / – | 20.0, 19.5 / 13.5, 13.2 / 14.5, 13.5 / 3.2, 3.7 |
+
+  A self-move costs a quarter less: 15–16 points with the pointer away and 19 with it on the path, more than the
+  2–3 points the task table expected, because 15b also ended Wine's extra configure per step (the frame's second move
+  and its ConfigureRequest to the WM, whose answer Xorg and wineserver paid for). The pointer on the path now costs only
+  2–3 points (L0003 and the fewer moves). The drag is unchanged, as the bench said: in Wine's move loop the proxy's main
+  loop does not run, so the directory watch was not re-armed per step there either.
+  `CALLGRAPH=1` profile of the proxy during a self-move, pointer away (`.local/profiles/self17/`, not in Git): the
+  shares of all samples are proxy 36.7%, Xorg 30.8%, wineserver 22.6%, wm 9.9%. Within the proxy (children):
+  `NtUserPeekMessage` 47%, `wine_server_call` 40.9%, `NtUserSetWindowPos` 38.3%, `MsgWaitForMultipleObjects` 19.2%,
+  `X11DRV_ProcessEvents` 17.3%, `X11DRV_ConfigureNotify` 8.3%, `NtReadFile` (the FIFO thread) 3.8%, `GetQueueStatus`
+  3.7%, `handle_wm_normal_hints_notify` 0.97%. `usr1_handler`, `read_changes_apc`, `XGetWMNormalHints` and
+  `get_min_max_info` are not in it. The test xterm closed afterwards; the screenshot shows a clean desktop.
+  LOG.md entry "The geometry channel and Wine L0005 deployed (repo 694da67)" and the Wine row.
+- Not rewriting position-only hints (task 16's open idea): not now. What is left of the hints is
+  `handle_wm_normal_hints_notify` at 1% of the proxy; the ChangeProperty and its PropertyNotify to the WM are a small
+  part of Xorg's and the WM's share, and skipping them changes what a WM sees (maybe for WineHQ).
+
 ### Task 18: F7, boot options (ask first, as task 7)
 
 Task 9's profiles (`.local/profiles/selffp`, `dragfp`), the share of all samples of the four processes as leaf:
@@ -863,7 +901,15 @@ in a move that is about 2 points in all.
   logs on. Check `/proc/cmdline`, `cat /sys/kernel/security/lsm`, no `/proc/pressure`. Then the measurements of task 17
   and a profile. A LOG.md entry and the Boot row (this machine's choice, not setup's). Undo: `grub.before-f7` back,
   `update-grub`, reboot.
-- Ask the user: set A, set A and B, or neither.
+- Ask the user: set A, set A and B, or neither. **The user (2026-12-16): deploy at my discretion**, which covers
+  this trial; the reboots need the user at the machine to log on afterwards.
+- Read on the EeePC (2026-12-16, read only): kernel 7.3.4+deb13-amd64 (backports); `/sys/kernel/security/lsm` is
+  `lockdown,capability,landlock,yama,apparmor,tomoyo,bpf,ipe,ima,evm`. TOMOYO has no profile loaded (only
+  `PROFILE_VERSION`), IMA measured only the boot aggregate (one line), EVM is not initialized (0), IPE has no policy:
+  set B takes away no protection that is in force. systemd-oomd is inactive (nothing reads `/proc/pressure`).
+  `CONFIG_RANDOMIZE_KSTACK_OFFSET_DEFAULT=y`, `CONFIG_PSI=y` (on by default), `CONFIG_INIT_ON_ALLOC_DEFAULT_ON=y`
+  (not in either set: its share in the profiles is small and mixed with page faults). Set B's value:
+  `lsm=lockdown,capability,landlock,yama,apparmor,bpf`.
 
 ### Tasks 8–10 as built (2026-12-15, EeePC, 23:42–23:52)
 
