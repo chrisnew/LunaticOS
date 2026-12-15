@@ -27,10 +27,11 @@
  *    the hidden prompt. A problem with the agent never keeps the screen from
  *    locking. An agent that ends is started again.
  *  - The lock screen (greeter/xp-lock.c) comes up when it is asked for: by
- *    LockWorkStation (Wine patch 0167 writes IPC/lock-request), by logind (lid
- *    and suspend, session/logind-watch.c) or with "On resume, password
- *    protect" behind a starting screen saver. IPC/lock exists while the screen
- *    is locked; a lock screen that dies without unlocking is started again.
+ *    LockWorkStation (Wine patch 0159) or Win+L (the WM), which write
+ *    IPC/lock-in/lock-request, by logind (lid and suspend,
+ *    session/logind-watch.c) or with "On resume, password protect" behind a
+ *    starting screen saver. IPC/lock exists while the screen is locked; a lock
+ *    screen that dies without unlocking is started again.
  *
  * Between this and the lock screen (its stdin and stdout):
  *   to it:    start        to the waiting one: lock now, with the options after it
@@ -61,6 +62,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/inotify.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define DESKTOP_KEY "Control Panel\\Desktop"
@@ -451,7 +453,7 @@ struct Screen {
     bool agent_hidden;      /* told to hide its prompt */
     Proc *saver;            /* the screen saver's process */
     int watch;              /* inotify, -1 without */
-    int watch_prefix, watch_ipc;
+    int watch_prefix, watch_inbox;
     char *sent;             /* the idle command idle-watch has */
     bool have_power;
     Power power;            /* the Power Options times it has */
@@ -460,7 +462,7 @@ struct Screen {
     int lock_failures;
     bool suspending;        /* logind waits for the screen to be locked */
     bool started;
-    char *request, *lock_file;
+    char *inbox, *request, *lock_file;
 };
 
 static char **strv_copy(char **v)
@@ -488,7 +490,11 @@ Screen *screen_new(const ScreenConfig *c)
     s->agent_restarts = g_array_new(FALSE, FALSE, sizeof(double));
     s->idle_restarts = g_array_new(FALSE, FALSE, sizeof(double));
     s->watch = -1;
-    s->request = g_build_filename(c->ipc, "lock-request", NULL);
+    /* The lock request has a directory of its own, so that the files the WM
+     * and the proxy rename in the IPC directory in every step of a move do
+     * not wake the supervisor. */
+    s->inbox = g_build_filename(c->ipc, "lock-in", NULL);
+    s->request = g_build_filename(s->inbox, "lock-request", NULL);
     s->lock_file = g_build_filename(c->ipc, "lock", NULL);
     return s;
 }
@@ -520,11 +526,13 @@ void screen_start(Screen *s)
     if (s->started)
         return;
     s->started = true;
+    if (mkdir(s->inbox, 0700) < 0 && errno != EEXIST)
+        fprintf(stderr, "lock-in: %s\n", strerror(errno));
     unlink(s->request);
     s->watch = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
     if (s->watch >= 0) {
         s->watch_prefix = inotify_add_watch(s->watch, s->prefix, IN_CLOSE_WRITE | IN_MOVED_TO);
-        s->watch_ipc = inotify_add_watch(s->watch, s->ipc, IN_CLOSE_WRITE | IN_MOVED_TO);
+        s->watch_inbox = inotify_add_watch(s->watch, s->inbox, IN_CLOSE_WRITE | IN_MOVED_TO);
     }
     if (s->idle_command)
         start_idle(s);
@@ -591,7 +599,7 @@ static void changed_files(Screen *s, bool *registry, bool *request)
             if (e->len) {
                 if (e->wd == s->watch_prefix && (!strcmp(e->name, "user.reg") || !strcmp(e->name, "system.reg")))
                     *registry = true;
-                if (e->wd == s->watch_ipc && !strcmp(e->name, "lock-request"))
+                if (e->wd == s->watch_inbox && !strcmp(e->name, "lock-request"))
                     *request = true;
             }
             p += sizeof(struct inotify_event) + e->len;
@@ -711,6 +719,7 @@ void screen_free(Screen *s)
     g_array_free(s->idle_restarts, TRUE);
     g_free(s->sent);
     proc_free(s->sleeper);
+    g_free(s->inbox);
     g_free(s->request);
     g_free(s->lock_file);
     g_free(s);

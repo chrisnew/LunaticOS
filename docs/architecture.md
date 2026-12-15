@@ -128,7 +128,7 @@ same directory and then renamed, so readers never see a half-written file. Each 
 | `icon-XID.argb` | WM → proxy | A Linux window's icon ("Icons" below) |
 | `tray.tsv`, `tray-ID.argb`, `menu-ID.tsv` | tray → proxy | Tray icons ("Tray icons" below) |
 | `tray-in/*.tray`, `tray-in/tray-size` | proxy → tray | Clicks on tray icons and menu choices, and the notification area's icon size. `tray-in` (0700) is the tray host's own inbox, made by whichever of the two starts first: the host watches only it, so the WM's and the proxy's other files (`geometry.tsv` in every step of a move) do not wake it |
-| `lock-request` | WM (Win+L) and Wine's LockWorkStation → supervisor | `lock`; the supervisor removes it and locks the screen |
+| `lock-in/lock-request` | WM (Win+L), the permission prompt (Win+L) and Wine's LockWorkStation → supervisor | `lock`; the supervisor removes it and locks the screen. `lock-in` (0700) is a directory of its own, made by the supervisor's screen guard when it starts, so that the supervisor does not wake for the other files (until 2026-12-15 it watched the whole IPC directory and woke about 200 times a second while a window moved) |
 | `lock` | supervisor | There while the screen is locked |
 | `proxy.lock` | proxy | While the proxy runs it holds the first byte with LockFile. The WM checks the proxy is alive with F_GETLK |
 | `hung.tsv` | WM → proxy | Wine windows that have not answered a ping for a second: `XID TAB HWND TAB closes TAB active` ("Programs that do not answer" below) |
@@ -315,7 +315,7 @@ everything else: nothing polls, so an idle machine is not woken up.
   programs running" (the X windows that would have a taskbar button). It is an override-redirect window that holds the keyboard
   and pointer grabs; PAM checks the password (`/etc/pam.d/win4wine-lock`, installed by `greeter/install.sh`; without that file the
   session does not lock). It is started when:
-  - **Win+L**: XP's Explorer does not register it (a `+relay` trace of `RegisterHotKey`), so the WM does, writes `lock-request`
+  - **Win+L**: XP's Explorer does not register it (a `+relay` trace of `RegisterHotKey`), so the WM does, writes `lock-in/lock-request`
     and passes the key on; patch 0159 keeps it from Windows programs.
   - **LockWorkStation** (patch 0159), e.g. `rundll32.exe user32.dll,LockWorkStation`.
   - **A screen saver starts with "On resume, password protect"**: the lock screen waits below the screen saver without the grabs,
@@ -359,7 +359,7 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
 - **The lock screen and the screen saver come first.** Two windows must never read a password at once: the supervisor has the
   agent end its prompt before either shows, and kills the agent's process group if that takes more than 2 s, so a fault there
   never keeps the screen from locking. The agent that is started again stays hidden until the screen is free. As the prompt
-  holds the keyboard, the WM does not see Win+L: the prompt handles it, cancels and writes `lock-request` itself.
+  holds the keyboard, the WM does not see Win+L: the prompt handles it, cancels and writes `lock-in/lock-request` itself.
 - **What it protects against**: people at the machine who do not know a password. **Not** programs that already run as the
   user: on X11 they can read the keyboard, send keys and draw a dialog that looks like this one. Vista's secure desktop has
   no counterpart here, and `sudo` in a terminal has the same limits.

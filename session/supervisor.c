@@ -1048,7 +1048,7 @@ static char **agent_command(void)
     if (!S.permission_prompt)
         return NULL;
     char *assets = shell_assets(), *agent = bridge("polkit-agent");
-    char *request = S.lock_screen ? path(S.ipc, "lock-request", NULL) : NULL;
+    char *request = S.lock_screen ? path(S.ipc, "lock-in", "lock-request", NULL) : NULL;
     char **command = screen_agent_command(agent, POLKIT_HELPER, assets, S.shell->name, S.dpi, request);
     g_free(request);
     g_free(agent);
@@ -1869,7 +1869,7 @@ static void setup(const char *config_path)
         fatal("Invalid dpms: the seconds until the monitor goes off, 0 for never");
     S.dpms = (int)dpms;
     if (S.lock_screen) {
-        char *request = path(S.ipc, "lock-request", NULL);
+        char *request = path(S.ipc, "lock-in", "lock-request", NULL);
         char *request_windows = windows_path(request);
         S.env = env_set(S.env, "WIN4WINE_LOCK_REQUEST", request_windows);
         g_free(request_windows);

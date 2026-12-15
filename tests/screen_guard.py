@@ -170,9 +170,9 @@ class Guard(unittest.TestCase):
         temporary.replace(self.root / 'fake' / f'{role}.ctl')
 
     def request(self):
-        temporary = self.root / 'ipc/lock-request.tmp'
+        temporary = self.root / 'ipc/lock-in/lock-request.tmp'
         temporary.write_text('lock\n')
-        temporary.replace(self.root / 'ipc/lock-request')
+        temporary.replace(self.root / 'ipc/lock-in/lock-request')
 
     @property
     def locked(self):

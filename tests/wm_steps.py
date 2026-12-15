@@ -38,6 +38,7 @@ steps = io.StringIO()
 stdout, sys.stdout = sys.stdout, steps
 
 ipc = Path(tempfile.mkdtemp(prefix='wm-parity-'))
+(ipc / 'lock-in').mkdir()  # the supervisor's, for Win+L's lock request
 wm = subprocess.Popen(shlex.split(args.wm) + ['--ipc', str(ipc)])
 time.sleep(1)
 d = display.Display()
@@ -411,7 +412,7 @@ try:
         for code in reversed(codes):
             xtest.fake_input(d, X.KeyRelease, code)
         settle()
-        path = ipc / 'lock-request'
+        path = ipc / 'lock-in' / 'lock-request'
         print('+'.join(names), 'lock request', path.read_text() if path.exists() else None,
               'shell keys', repr(ipc_text('shellkeys.tsv')))
         path.unlink(missing_ok=True)

@@ -2523,7 +2523,9 @@ static int is_lock_key(xcb_keycode_t detail, uint16_t state)
 
 static void request_lock(void)
 {
-    write_ipc("lock-request.tmp", "lock-request", "lock\n", 5);
+    /* The supervisor watches only lock-in, which its screen guard makes;
+     * without one it is not there, and nothing is written. */
+    write_ipc("lock-in/lock-request.tmp", "lock-in/lock-request", "lock\n", 5);
 }
 
 /* A Windows key or Ctrl+Esc press, frozen by the WM's synchronous grab.

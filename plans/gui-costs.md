@@ -1,0 +1,457 @@
+# Plan: cheaper window moves and drawing on the EeePC
+
+Status (2026-12-15): **task 1 done on the bench; task 2 next.** The user gave the go-ahead on 2026-12-15. Phase 1
+(tasks 1–3) is the quick fixes, found and checked on the bench today. Tasks 4–7 deploy and measure them on the EeePC.
+Phase 2 (tasks 8–11) profiles where the rest of the CPU goes: Xorg during a drag, the proxy when a Linux window moves
+itself, Notepad while typing.
+
+This follows [bridge-requests.md](bridge-requests.md), which cut the bridge's wineserver requests. The user asked what
+else could be made cheaper in the GUI and its drawing, and whether a compositor with OpenGL would make sense.
+
+## Decisions
+
+- **D0 (2026-12-15): no compositing manager.** The reasons, given to the user:
+  - XP itself blended only its layered windows (fades, shadows, translucent drag images), so its look does not need a
+    compositor. Shadows are drawn without one (Wine 0033, a darkened copy of the screen). Wine 0050 turns the selection
+    fade off because window opacity cannot be shown.
+  - "With OpenGL" is not possible with what Debian 13 has. picom 12.5's GL backend uses `#version 330` shaders (OpenGL
+    3.3, checked in the binary). The GMA 3150 offers OpenGL 2.1 (Mesa's i915). Only picom's deprecated
+    `--legacy-backends` or its xrender backend would run. The X driver (SNA) already draws XRender on the GPU, and gen3
+    has no hardware vertex shaders.
+  - A compositing manager redirects every window. Every step of a move and every repaint would wake one more process and
+    make Xorg copy the pixels again. Vsync adds up to one frame of delay. Linux windows would get back the slow resizing
+    that [docs/design.md](../docs/design.md) avoids, and windowed games would pay an extra copy per frame.
+  - The measured costs are in the proxy, wineserver and Xorg's handling of moves, not in blending pixels.
+  - If the effects are wanted for the show after all: an afternoon with `picom --backend xrender` on the EeePC and the
+    measurements of task 5 would settle it. Not planned.
+- **The user (2026-12-15): "low hanging fruits first, then measure 1, 2, 5"**: the quick fixes (tasks 1–3), then the
+  profiles of Xorg during drags (task 8), the proxy during a self-move (task 9) and Notepad while typing (task 10).
+- **D1 (open, task 7): the clock.** Whether the EeePC boots without the C4 idle state so that its clock reads become
+  cheap. Asked once task 5 has measured what the reads cost.
+
+## What is known (2026-12-15)
+
+**EeePC after bridge-requests.md** (repo 4155ca3, Wine up to L0002), in percent of one logical CPU:
+
+| Scenario | Whole session | Largest parts |
+|---|---|---|
+| Caption drag, 60 Hz (`dragbench.py`) | 54% | proxy 20.5%, Xorg 18%, wineserver 16%, wm 5.7%, supervisor about 5% |
+| A Linux window moving itself (`selfmove.py`, 480 steps) | 86% | proxy 32%, wineserver 17.7%, Xorg 17%, wm 7.3%, supervisor 4.9–5.2% |
+| Typing in Notepad (typing only) | 45.6% | notepad 29.4%, wineserver 6.5%, Xorg 5.7% |
+
+**Finding 1: the supervisor wakes for every file in the IPC directory.** `screen_start` in `session/screen.c` (line 527)
+watches the whole IPC directory (`IN_CLOSE_WRITE | IN_MOVED_TO`), only to see `lock-request`. The WM renames
+`geometry.tsv` in every step of a move. Each rename wakes the supervisor, and `wait_for` then returns (`other`). The
+supervisor runs `screen_handle` and the taskbar check `tray()`, which asks the X server about the taskbar.
+- Bench (`w4w-render`), self-move of 180 steps: supervisor 206 wakeups/s, 1,735 reads and 1,041 writes in 6 s. The
+  same build with the IPC watch removed (an experiment in the container only, not committed): 0.8 and 3.5 wakeups/s.
+- `xev` on the taskbar's X window during the self-move showed no events. The X side is not the cause.
+- Wine 0159 (LockWorkStation) takes the path from `WIN4WINE_LOCK_REQUEST`, which the supervisor sets, so moving the file
+  needs no Wine change.
+
+**Finding 2: every move of a visible window sends a mouse move to whatever lies under Wine's last pointer position.**
+The `set_window_pos` request handler in `server/window.c` (`.local/wine-upstream`, about line 2745) calls
+`update_cursor_pos` whenever a visible window's rectangles change. That queues a `WM_MOUSEMOVE` at the position where
+Wine last saw the pointer. The window there answers with a hit test and `WM_SETCURSOR`, even when the moved window is
+nowhere near the pointer.
+- Bench: the pointer resting on the desktop at 900,500, outside the xterm's whole path (from 80,60 back and forth over
+  300–418 × 150–209, the window 364×199): xp-explorer woke 297.7 times a second during the self-move. With the pointer at 512,300, which the window passes
+  over, xp-explorer woke 0.3 times a second and the proxy 1,072 against 922: most likely the frame under the pointer
+  got the mouse moves instead. That case is right by Windows' rules, and task 2 keeps it. Task 2 saves the moves
+  sent while the pointer is outside the moving window's path.
+- EeePC (bridge-requests.md): 6–12% of the receiving process during a self-move (xp-explorer, or the proxy when the
+  pointer was over the frame).
+
+**Finding 3: every clock read on the EeePC is a system call of about 3.9 µs.** The kernel marks the TSC unstable at boot
+("TSC halts in idle states deeper than C2"). The CPU has `constant_tsc` but not `nonstop_tsc`, and the idle driver is
+`intel_idle`. So the clock source is the HPET, which the vDSO cannot read. `strace -c` counted one `clock_gettime`
+syscall per read, and a timing loop gave 3.9 µs per read, against well under 0.1 µs with the TSC.
+- At idle, with Firefox open: 4,698 `clock_gettime` a second system-wide (Firefox 70%, Xorg 4.3%, wineserver 2.8%),
+  about 1.8% of one CPU. Not measured yet during drags and typing (task 5).
+- Idle states: C1E, C2 and C4. C4 holds most of the idle time: on cpu0, after 5.9 days up, 83,232 s in C4, 11,167 s in
+  C2 and 1,933 s in C1E. The kernel command line has no idle options.
+
+**Finding 4: what profiling there needs.** `linux-perf` 7.3.4 is installed on the EeePC, and `sudo -n` works (the user
+means to take `NOPASSWD` out again before the event).
+- Wine's Unix libraries carry debug info (dev build), so perf names their functions. PE DLLs and `proxy.exe` show up in
+  perf only as the DLL.
+- Debian's `Xorg` is stripped. `xserver-xorg-core-dbgsym` `2:21.1.16-1.3+deb13u4`, the EeePC's version, is in
+  `trixie-debug` (checked).
+- `tools/eeepc/xorg-intel/build.sh` keeps only the driver's main package, not its `-dbgsym`.
+
+## How to work
+
+Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `eeepc` first.
+
+- **The user's own uncommitted work stays out of every commit:** `IDEAS.md`, `plans/xdg-folders.md`, `.claude/agents/`,
+  `.claude/skills/bench/SKILL.md` and `.claude/skills/screenshots/SKILL.md`. Never `git add -A`, `git add .` or
+  `git commit -a`. Add files by name, and look at `git diff --cached --stat` before each commit. Where a task touches a
+  skill file with the user's edits (task 4: `.claude/skills/eeepc/SKILL.md` has none today, check `git status`), stage
+  only your lines with `tools/stage-edit.py`.
+- **Bench container: `w4w-render`** (made 2026-12-15, synced to 4155ca3). `strace` was installed in it by hand, but the
+  container does not allow ptrace, so it cannot attach. Other containers in `docker ps -a` belong to other work: leave
+  them alone. The host is short of inotify instances. If `up`, `start` or `tests/wm_steps.sh` fails on that, stop your
+  own bench session first (`bench.sh stop w4w-render`). If it still fails, tell the user.
+- **The bench scenario for tasks 1 and 2** (counts, not speed). The learned points of bridge-requests.md "How to work"
+  apply.
+
+  ```sh
+  B=tools/bench/bench.sh; C=w4w-render
+  $B stop $C; docker exec $C pkill -x xterm; $B sync $C; $B start $C      # after a Wine build also: $B prefix $C before start
+  docker exec -u tester -e DISPLAY=:5 $C sh -c 'cd /home/tester/win4wine
+    xterm -T x1 -geometry 60x15+80+60 -e sh -c "echo \$WINDOWID > /tmp/x1; exec sleep 86400" >/dev/null 2>&1 &
+    sleep 3; printf "0x%x\n" $(cat /tmp/x1)'
+  # pointer on the desktop, away from the path; twice, so that Wine sees it move:
+  docker exec -u tester -e DISPLAY=:5 $C sh -c 'xdotool mousemove 900 500; sleep 0.3; xdotool mousemove 901 501'
+  docker exec -u tester -e DISPLAY=:5 $C sh -c 'cd /home/tester/win4wine && sh tools/bench/measure.sh idle 6'
+  docker exec -u tester -e DISPLAY=:5 $C sh -c 'cd /home/tester/win4wine && sh tools/bench/measure.sh self 6 python3 tools/bench/selfmove.py 0xXID 180'
+  docker exec -u tester -e DISPLAY=:5 $C sh -c 'cd /home/tester/win4wine && sh tools/bench/measure.sh drag 5 sh tools/bench/drag.sh 580 195 180 -2 -1'
+  ```
+
+  `selfmove.py` moves x1 back and forth over 300–418 × 150–209 and must print `last 418 209` after 180 steps, or the
+  run does not count. The drag starts on x1's caption where the self-move left it (as in bridge-requests.md); check the
+  place with a shot first (`$B shot $C /path/in/scratchpad/x.png`). Run each
+  measurement twice. Write the numbers under the task.
+- **The EeePC is the user's live machine.** Ask before driving its session, before each deployment and before installing
+  anything there. Every change outside the checkout (packages, `/etc`, GRUB, a new Wine) gets an entry in
+  `tools/eeepc/LOG.md` in the same session. Keep the ssh link quiet while sampling.
+- One commit per task, pushed to `origin` (`master`), with the subject given. The body says the cause, the change and
+  the numbers before and after, and ends with the attribution line your session gives you. After each task, put its
+  result (done, numbers, commit) into the table and under its heading, in that task's commit.
+- Nothing here changes what the screen shows: no showcase pictures.
+- **Stop and ask** when a check fails twice, when a result contradicts this plan (a task saves far less than
+  expected, or a behaviour depends on what you remove), or when something needs a decision that is not here. Do not
+  work around it.
+
+## Tasks
+
+| # | Task | Expected | Status |
+|---|---|---|---|
+| 1 | supervisor: lock requests come in a directory of their own | bench self-move: supervisor ≤ 5 wakeups/s (was 206); EeePC about −5% of a CPU in every move | done 2026-12-15, bench: 206 → 0 wakeups/s |
+| 2 | Wine L0003: a window change sends a mouse move only when the cursor is in the window's old or new rectangle | bench: xp-explorer near its idle level during a self-move with the pointer at 900,500 (was 298 wakeups/s); EeePC −6–12% of the process under the pointer | open |
+| 3 | Bench: do the notification area's repaints still ask the server for `UxSubclassInfo`? (Wine 0156, BUGS.md "fixed, untested") | at most 1 such GetProp per repaint (was 27) | open |
+| 4 | Profiling tools: debug symbols for Xorg and the intel driver; `tools/eeepc/profile.sh` | packages built and downloaded, the script committed | open |
+| 5 | EeePC before: CPU and clock reads in a drag, a self-move and typing (ask first) | numbers | open |
+| 6 | EeePC: deploy tasks 1, 2 and 4's packages; the same measurements after (ask first) | drag and self-move lower by the supervisor's share; self-move also by the mouse move's | open |
+| 7 | D1: the clock (ask the user with task 5's numbers) | a decision | open |
+| 8 | Profile Xorg during a caption drag (EeePC) | where its 18% go | open |
+| 9 | Profile the proxy during a self-move (EeePC) | where its 32% go | open |
+| 10 | Profile Notepad while typing (EeePC) | where its 29% go | open |
+| 11 | Findings: fix tasks with expected savings; ask the user which to do | a decision | open |
+
+Tasks 8–10 can run in one EeePC sitting, with one go-ahead.
+
+### Task 1: the supervisor's lock inbox
+
+Move the lock request into `IPC/lock-in/lock-request`, a directory that holds nothing else, and watch only that
+directory. 51c23ef did the same for the tray (`tray-in/`).
+
+1. `session/screen.c`:
+   - `s->request` (about line 491): `g_build_filename(c->ipc, "lock-in", "lock-request", NULL)`.
+   - In `screen_start`, before the watches: make the directory, mode 0700, and ignore `EEXIST`.
+   - Watch it instead of `s->ipc` (`watch_ipc`, line 527).
+   - `changed_files` keeps comparing the name `lock-request` with that watch descriptor.
+2. `session/supervisor.c`: the two `path(S.ipc, "lock-request", NULL)` (`agent_command`, about line 1051, and
+   `WIN4WINE_LOCK_REQUEST`, about line 1872) become `path(S.ipc, "lock-in", "lock-request", NULL)`.
+3. `bridge-wm/wm.c` `request_lock`: `write_ipc("lock-in/lock-request.tmp", "lock-in/lock-request", "lock\n", 5)`.
+   `ipc_path` joins with `/`, and the temporary file must be in the same directory for the rename. Without a lock
+   screen the directory does not exist, the write fails and nothing reads it: as before.
+4. `tests/screen_guard.py` `request()`: write into `ipc/lock-in/` (the guard makes the directory when it starts).
+   Change the agent command assertions (about lines 547–553) only if the test fails because of them.
+5. `tests/wm_steps.py` (about line 414): `ipc / 'lock-in' / 'lock-request'`, and make `ipc/lock-in` where the test
+   makes its IPC directory. The line prints the file's content, not its path, so `tests/wm_steps.txt` must stay
+   unchanged. **Do not `--record`.** If the output differs, stop and look.
+6. `docs/architecture.md`: the IPC table's `lock-request` row becomes `lock-in/lock-request`, with "a directory of its
+   own, so that the supervisor does not wake for the other files". Also fix the mentions at about lines 318 and 362 if
+   they give the path.
+7. `git grep -n 'lock-request' -- ':!plans'`: nothing else may name the file by its old place. The polkit agent and
+   `xp-permission` get the path from the supervisor (`--lock-request`), Wine 0159 from `WIN4WINE_LOCK_REQUEST`, and
+   `tools/bench/prompt.py` and `agent-mock.py` take it as an argument.
+
+Checks:
+- `python3 tests/screen_guard.py` passes.
+- `tests/wm_steps.sh` passes.
+- The bench scenario: during the self-move, supervisor ≤ 5 wakeups/s (before: 206.3, 2026-12-15). Note the drag's too.
+- Bench, both ways of locking. Each must show XP's lock screen (`bench.sh shot`) and unlock with the password
+  `Secret ^1` typed and Return:
+  - Win+L: `docker exec -u tester -e DISPLAY=:5 w4w-render xdotool key super+l`.
+  - LockWorkStation (Wine 0159): `docker exec -u tester -e DISPLAY=:5 w4w-render python3
+    /home/tester/win4wine/tools/eeepc/drive.py chord Super_L+r sleep 2 type 'rundll32.exe user32.dll,LockWorkStation'
+    key Return sleep 3`.
+  - Not checked: Win+L while the permission prompt shows. It takes the same path from the supervisor.
+
+Done when all checks pass. Commit: `supervisor: lock requests come in a directory of their own`.
+
+**Result (2026-12-15, bench `w4w-render`): done.**
+- `python3 tests/screen_guard.py` (in the bench image, as this machine has no glib headers): 37 tests OK.
+  `tests/wm_steps.sh`: PASS, `tests/wm_steps.txt` unchanged (Win+L still writes `lock`, now into `lock-in/`).
+- The bench scenario, untraced, twice each (wakeups/s):
+
+  | Run | supervisor | wineserver | proxy | xp-explorer | wm |
+  |---|---|---|---|---|---|
+  | idle | 1.0, 7.7 | 68, 564 | 0, 1 | 0.2, 1.2 | 0 |
+  | self-move (`last 418 209` both times) | **0.0, 0.0** (was 206.3) | 1,100, 1,084 | 941, 920 | 302, 300 | 127, 127 |
+  | caption drag | 0.6, 0.6 | 1,072, 1,047 | 970, 961 | 22, 20 | 94, 94 |
+
+  The second idle run caught a registry save: the supervisor read `user.reg` (its prefix watch, 1,985 reads), and
+  wineserver wrote it. That watch is unchanged and rare. The second drag went back the other way (`drag.sh 220 15 180
+  2 1`), as the first left the caption at 220,15.
+- Win+L and LockWorkStation (Start → Run) each showed XP's lock screen; `Secret ^1` unlocked it, and `IPC/lock` was
+  gone after. The proxy's environment has `WIN4WINE_LOCK_REQUEST=Z:\run\user\1000\win4wine-1000-…\lock-in\lock-request`.
+- `git grep lock-request` names the file nowhere else by its old place. Also fixed: `session/screen.c`'s head named the
+  LockWorkStation patch 0167; it is 0159.
+- As built: `lock-in` is made by the screen guard, which the supervisor starts whenever there is no compositor (with or
+  without a lock screen); the WM writes into it if it exists.
+
+### Task 2: Wine L0003, mouse moves only where they can matter
+
+Skill `wine-patch`: edit `.local/wine-upstream`, compile the module, make the patch with `wine/patch-edit.py`.
+
+The place: `DECL_HANDLER(set_window_pos)` in `server/window.c`, the `update_cursor_pos( win->desktop )` after
+`set_window_pos( win, … )`.
+
+- Keep that call only when the cursor lies in the window's old rectangle (`old_window`) or its new one
+  (`win->window_rect`), compared in the same coordinates the server uses to find the window under the cursor.
+- The cursor is `desktop->shared->cursor.x/.y`. `set_cursor_pos` picks its window with `shallow_window_from_point`,
+  which goes through `is_point_in_window` and maps the point with `map_dpi_point`. Do the same mapping, not a guess.
+- The rectangles are relative to the parent's client area. Map them to the screen with `client_to_screen_rect` (about
+  line 1198), and read what it does for a top-level window, whose parent is the desktop window.
+- Leave the `else if` below unchanged: 0250's branch for a window shown or hidden under the cursor.
+
+Why this is enough: a move can change which window is under the cursor, or where the cursor is in it, only if the cursor
+is in the old or the new rectangle. Windows sends `WM_MOUSEMOVE` when a window moves under a still pointer. Whether it
+also sends one for a move elsewhere is not known (no probe on an XP machine).
+
+The patch: `L0003`, header as in [docs/patches.md](../docs/patches.md), with its row in the patch table. Use the
+judging rules in that file's last section for the `Upstream:` line; `maybe` is likely (a behaviour change in the
+server, without a Windows test). The protocol does not change.
+
+Checks on the bench, with Wine built (`wine/container-build.sh`), then `prefix` and `start`:
+1. **Before the build, on the current Wine (so that the check can fail):** start Notepad (Start → Run, `notepad`).
+   Find its X window (`xdotool search --name Notepad`, the visible one) and move it away from 700,400. Move the pointer
+   to 700,400 twice, as in the scenario.
+   - `docker exec -u tester -e DISPLAY=:5 w4w-render python3 /home/tester/win4wine/tools/cursor-image.py`: the arrow.
+   - `xdotool windowmove XID 500 250`, so that Notepad's text area covers 700,400. Within a second `cursor-image.py`
+     must show another cursor (the I-beam).
+   - Move it back away: the arrow again.
+   - If the I-beam does not show before the patch, stop and ask: the control would prove nothing.
+2. After the build, the same steps give the same three cursors.
+3. The bench scenario, pointer at 900,500: during the self-move, xp-explorer's wakeups/s fall to within 10/s of its
+   level in `measure.sh idle 6` (before: 297.7). Note the proxy's and wineserver's numbers too.
+4. A caption drag of x1 still moves its frame. After a drag that ends with the pointer over the frame's close button,
+   the button shows its hover look (a shot).
+
+Done when checks 1–4 pass. Commit: `Wine L0003: a window change sends a mouse move only when the cursor is in its way`.
+
+### Task 3: the notification area's repaints (bench)
+
+[BUGS.md](../BUGS.md) "Repainting the notification area is expensive" is "fixed, untested". With network traffic,
+xptray lights its network icon about once a second. Before Wine 0156, each of Explorer's repaints of the notification
+area made 27 `GetProp("UxSubclassInfo")` server round trips. Check whether 0156 still saves them.
+
+1. `bench.sh start w4w-render '+server'`. Look at the notification area in a shot. If there is no network icon, stop:
+   write "the bench shows no network icon" here and leave BUGS.md as it is.
+2. Traffic for 10 s, measured, and the same 10 s without it as the control:
+
+   ```sh
+   docker exec -u tester -e DISPLAY=:5 w4w-render sh -c 'cd /home/tester/win4wine && sh tools/bench/measure.sh net 10 python3 -c "
+   import time, urllib.request
+   for _ in range(20):
+       urllib.request.urlopen(\"http://deb.debian.org/debian/dists/trixie/Release\").read(); time.sleep(0.5)"'
+   docker exec -u tester -e DISPLAY=:5 w4w-render sh -c 'cd /home/tester/win4wine && sh tools/bench/measure.sh quiet 10'
+   ```
+
+3. `python3 tools/bench/propsum.py /tmp/perf/net.trace` and the same for `quiet` (read its head for the arguments):
+   xp-explorer's GetProps by name. `python3 tools/bench/tracesum.py /tmp/perf/net.trace 20`: xp-explorer's requests by
+   thread.
+4. The control must show the repaints: the notification area's thread makes clearly more paint requests with traffic
+   than without (`get_update_region` or what `tracesum.py` shows rising). Without that difference the check proves
+   nothing: stop and say so.
+5. Expected: at most one `UxSubclassInfo` GetProp per repaint. Then BUGS.md's entry becomes "fixed", with the numbers.
+   If there are still about 27, write that here and stop.
+
+Commit (plan and BUGS.md): `BUGS: the notification area's repaints checked with Wine 0156`.
+
+### Task 4: tools for profiling on the EeePC
+
+1. **The intel driver's symbols.**
+   - In `tools/eeepc/xorg-intel/build.sh`, copy the debug package too:
+     `cp ../xserver-xorg-video-intel_*.deb ../xserver-xorg-video-intel-dbgsym_*.deb /out/`.
+   - The head says to install both with one command: build IDs match only within one build.
+   - Run `tools/eeepc/xorg-intel/build.sh`, then check that the two belong together:
+
+     ```sh
+     d=$(mktemp -d); dpkg-deb -x .local/xorg-intel/xserver-xorg-video-intel_*_amd64.deb $d
+     readelf -n $d/usr/lib/xorg/modules/drivers/intel_drv.so | grep 'Build ID'
+     dpkg-deb -c .local/xorg-intel/xserver-xorg-video-intel-dbgsym_*_amd64.deb | grep build-id
+     ```
+
+     The ID must appear as the path `.build-id/xx/yyyy….debug` in the second listing.
+2. **Xorg's symbols.**
+   - The EeePC's version: `ssh $(head -1 .local/eeepc-host) dpkg-query -W xserver-xorg-core` (read only). It was
+     `2:21.1.16-1.3+deb13u4`.
+   - Download that version's `xserver-xorg-core-dbgsym` into `.local/xorg-debug/`:
+
+     ```sh
+     mkdir -p .local/xorg-debug
+     docker run --rm -v "$PWD/.local/xorg-debug:/out" debian:trixie bash -c '
+       printf "Types: deb\nURIs: http://deb.debian.org/debian-debug\nSuites: trixie-debug\nComponents: main\nSigned-By: /usr/share/keyrings/debian-archive-keyring.gpg\n" > /etc/apt/sources.list.d/debug.sources
+       apt-get update -qq && cd /out && apt-get download xserver-xorg-core-dbgsym=VERSION && chown '"$(id -u):$(id -g)"' /out/*'
+     ```
+
+3. **`tools/eeepc/profile.sh`**, run on the EeePC as the user (copied to `/tmp/w4w-profile.sh`), with a usage line in
+   its head:
+
+   ```
+   sh /tmp/w4w-profile.sh OUTDIR SECONDS NAME[,NAME...] [ACTION...]
+   ```
+
+   - It finds the PIDs of the named processes (`pgrep -x`: `Xorg`, `proxy.exe`, `wineserver`, `notepad.exe`, `wm` …).
+   - It runs `sudo -n perf record -F 999 -p PIDS -o OUTDIR/perf.data -- sleep SECONDS` in the background, and the
+     ACTION meanwhile as the user, with `DISPLAY=:0` and `XAUTHORITY=$HOME/.Xauthority`. **Not the ACTION under sudo:**
+     sudo drops `DISPLAY`.
+   - When both have ended it writes `OUTDIR/dso.txt`
+     (`perf report --stdio --no-children --sort comm,dso`) and `OUTDIR/sym.txt` (`--sort comm,dso,sym`, the first 60
+     lines of each process). It hands the files to the user with `sudo chown`, removes `perf.data` unless `KEEP=1`,
+     and prints the head of `sym.txt`.
+   - `CALLGRAPH=1` records with `--call-graph dwarf,16384 -F 249` instead: Wine and Xorg have no frame pointers.
+   - The bench has neither perf nor ptrace: check it with `sh -n` here, and for real in task 8.
+   - Add a row to `tools/eeepc/README.md` "Measuring CPU" and a line to the eeepc skill's "Traces" section, including
+     that PE DLLs show up only by DLL name.
+
+Commit: `eeepc: debug symbols for Xorg and the intel driver, and profile.sh`.
+
+### Task 5: EeePC before (ask first)
+
+Ask the user first: it drives their session for about ten minutes, they should leave it alone meanwhile, and no Windows
+program they care about may be open. Ask them to close Firefox if they can: it makes 70% of the clock reads at idle.
+Note whether it was open.
+
+The commands of bridge-requests.md task 0, in the same order, plus the pointer run for task 2 and a count of clock
+reads for each scenario:
+
+```sh
+E=tools/eeepc/eee.sh; H=$(head -1 .local/eeepc-host)
+scp tools/bench/selfmove.py $H:/tmp/w4w-selfmove.py
+$E x 'xterm -T bench -geometry 60x15+80+60 -e sh -c "echo \$WINDOWID > /tmp/w4w-xid; exec sleep 3600" > /dev/null 2>&1 < /dev/null & sleep 4; printf "%x\n" $(cat /tmp/w4w-xid)'
+$E sample 20                                                         # idle
+$E x 'python3 tools/eeepc/dragbench.py XID 240 60'                   # caption drag, twice
+$E sample -- python3 /tmp/w4w-selfmove.py 0xXID 480                  # self-move, twice (ends at 300 150; the next run starts there)
+$E drive move 900 500 sleep 0.3 move 901 501                         # pointer on the desktop, away from the path (see below)
+$E sample -- python3 /tmp/w4w-selfmove.py 0xXID 480                  # self-move with the pointer there, twice
+# clock reads during each scenario (perf runs as root, the action as the user):
+$E x 'sudo -n perf record -q -e syscalls:sys_enter_clock_gettime -a -o /tmp/w4w-clk.data -- sleep 10 & sleep 0.5; python3 /tmp/w4w-selfmove.py 0xXID 480; wait; sudo -n perf report -i /tmp/w4w-clk.data --stdio -n --sort comm | grep -v "^#" | head -12; sudo -n rm -f /tmp/w4w-clk.data'
+#   the same with python3 tools/eeepc/dragbench.py XID 240 60 (sleep 6), and with the typing below (sleep 10)
+$E drive chord Super_L+r sleep 2 type 'notepad' key Return wait Notepad sleep 2
+$E sample -- python3 /tmp/w4w-drive.py key Return type 'The quick brown fox jumps over the lazy dog, again and again and again.' sleep 1 type 'The quick brown fox jumps over the lazy dog, again and again.'
+```
+
+- 480 steps end at `300 150`. The pointer point must lie outside the whole path: check with `$E x 'xwininfo -id XID'`
+  that 900 > 418 + width + 10 and 500 > 209 + height + 30 (the frame adds a caption and borders). If not, pick a point
+  on the desktop that is, and use it in task 6 too.
+- Close Notepad without saving, and the xterm by its PID (`$E x 'pgrep -a -x xterm'`, then `kill PID`).
+- Write every number under "EeePC" below, including runs that went wrong. For the clock, write reads per second per
+  process and their cost (reads/s × 3.9 µs, as a share of one CPU).
+- Not a change to the machine: no LOG.md entry.
+
+### Task 6: EeePC deployment and after (ask first)
+
+1. Push tasks 1–4. On the EeePC, with the user's go-ahead: `cd ~/win4wine && git fetch fork && git checkout -B master
+   fork/master && bridge-wm/build.sh`.
+2. Ask the user to log off. Then here run `wine/container-build.sh --deploy $H`, and there the prefix steps the eeepc
+   skill lists for a Wine change (about 9 minutes).
+3. While logged off, install the symbols and the rebuilt driver. Use `dpkg -i`, since apt refuses to change the held
+   driver package:
+
+   ```sh
+   scp .local/xorg-intel/xserver-xorg-video-intel*_amd64.deb .local/xorg-debug/xserver-xorg-core-dbgsym_*.deb $H:/tmp/
+   ssh $H 'sudo -n dpkg -i /tmp/xserver-xorg-video-intel_*_amd64.deb /tmp/xserver-xorg-video-intel-dbgsym_*_amd64.deb /tmp/xserver-xorg-core-dbgsym_*_amd64.deb && apt-mark showhold'
+   ```
+
+   - `apt-mark showhold` must still list `xserver-xorg-video-intel`.
+   - LOG.md entry: what, why (profiling), undo (`sudo apt remove xserver-xorg-core-dbgsym
+     xserver-xorg-video-intel-dbgsym`; the driver is the same source and patch as before), and "Setup: not needed
+     (tools for working on this machine)".
+4. The user logs on.
+   - Check: `pgrep -x supervisor`, and that Xorg started after the install
+     (`ps -o lstart= -p $(pgrep -x Xorg)`). If Xorg is older, the old driver is still loaded: ask the user before
+     restarting LightDM.
+   - Ask the user to press Win+L once and unlock: the lock screen must come.
+5. The same measurements as task 5, in the same order. Write them under "EeePC", and add a line to
+   `tools/eeepc/README.md` "Measured so far".
+
+Commit: `eeepc: the supervisor's lock inbox and Wine L0003 deployed and measured`.
+
+### Task 7: D1, the clock
+
+Write the question into this plan, then ask the user. The options:
+
+- **(a) Keep it as it is.** Clock reads cost what task 5 measured (as a share of one CPU in each scenario).
+- **(b) Boot with `intel_idle.max_cstate=2`** (C1E and C2 only, no C4).
+  - The kernel should then keep the TSC: check that `current_clocksource` says `tsc` and that `dmesg` has no "Marking
+    TSC unstable". Clock reads then take well under 0.1 µs.
+  - The cost is idle power. C4 holds most of the idle time, so measure the battery's draw on battery power, idle for 5
+    minutes, before and after: `/sys/class/power_supply/BAT0/power_now`, or `current_now` × `voltage_now`.
+  - It needs a GRUB change and two reboots (and two more to undo).
+  - It belongs to this machine's hardware: a LOG.md entry, not setup.
+
+### Task 8: Xorg during a caption drag
+
+Run after task 6, which installs the symbols. Ask once for tasks 8–10 (about 15 minutes of driving).
+
+```sh
+scp tools/eeepc/profile.sh $H:/tmp/w4w-profile.sh
+$E x 'sh /tmp/w4w-profile.sh /tmp/w4w-prof/drag 6 Xorg,proxy.exe,wineserver,wm python3 tools/eeepc/dragbench.py XID 240 60'
+scp -r $H:/tmp/w4w-prof/drag .local/profiles/drag/
+```
+
+- **Done when** Xorg's samples are mostly named functions. If most are hex addresses in `Xorg` or `intel_drv.so`, the
+  symbols do not match: check the build IDs and stop.
+- Write under this task: Xorg's 15 largest symbols with their shares, grouped by kind of work: SNA's copies and
+  rendering, Composite and Damage, region arithmetic, event delivery, the kernel (i915 ioctls), memcpy.
+- If one symbol needs its callers, run again with `CALLGRAPH=1` for Xorg alone.
+
+### Task 9: the proxy during a self-move
+
+```sh
+$E x 'sh /tmp/w4w-profile.sh /tmp/w4w-prof/self 10 proxy.exe,wineserver,Xorg python3 /tmp/w4w-selfmove.py 0xXID 480'
+```
+
+Write the proxy's share per DLL or library, and the largest functions in the Unix libraries (`win32u.so`,
+`winex11.so`, `ntdll.so`). Its wineserver requests were already cut (bridge-requests.md), so look for work inside the
+process.
+- If `proxy.exe` or `user32.dll` take a large share, which perf cannot name, say so. A tool that maps the addresses
+  with the build container's `x86_64-w64-mingw32-addr2line` would be the next step: propose it, do not build it
+  unasked.
+
+### Task 10: Notepad while typing
+
+With Notepad open and active:
+
+```sh
+$E x 'sh /tmp/w4w-profile.sh /tmp/w4w-prof/type 10 notepad.exe,wineserver,Xorg python3 /tmp/w4w-drive.py type "The quick brown fox jumps over the lazy dog, again and again and again." sleep 1 type "The quick brown fox jumps over the lazy dog, again and again."'
+```
+
+Write Notepad's largest functions. Look in particular for:
+- glyph rasterising (FreeType; Wine 0062 draws ClearType outlines at six times the horizontal resolution);
+- dibdrv's blending;
+- the window surface's flush to X;
+- the keyboard path.
+
+### Task 11: findings
+
+Under "Findings" below, one entry for each hot spot from tasks 8–10:
+- what it is;
+- a change that could make it cheaper;
+- a rough saving (its share × the process's CPU);
+- the risk.
+
+Update the status line and ask the user which to plan. Stop there.
+
+## EeePC
+
+(Tasks 5 and 6.)
+
+## Findings
+
+(Task 11.)
