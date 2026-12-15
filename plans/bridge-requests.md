@@ -1,8 +1,10 @@
 # Plan: fewer wineserver requests in the bridge
 
 Status (2026-12-15): **in progress.** The user chose all tasks, in the order below (bridge first, then Wine, then the
-EeePC). Measured on the bench (w4w-tip, repo at 2df6399, `+server`). Task 0: tools and skill note committed; its EeePC
-"before" numbers wait for the user's OK. Meanwhile task 1 on the bench (container `w4w-req`).
+EeePC). Measured on the bench (w4w-tip, repo at 2df6399, `+server`). Task 0 done (tools cd5d81a; the EeePC's "before"
+numbers under "EeePC" below). Next: task 1 on the bench. The bench was blocked: `bench.sh start w4w-req '+server'` ended
+the WM at once with `inotify: Too many open files` (the host's `fs.inotify.max_user_instances` is 128, 113 held by VS
+Code, 12 Claude Code processes and 2 for each of the 13 running containers); the user raises the limit.
 
 The bridge itself is quiet at idle (WM, tray, supervisor and proxy: 0 wakeups in 10 s). Its costs are in moving windows,
 in new windows and, through two Wine patches of ours, in every key press of every Windows program. On the EeePC
@@ -97,7 +99,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 
 | # | Task | Expected (bench) | Status |
 |---|---|---|---|
-| 0 | Commit the tools; bench skill note; EeePC "before" numbers (ask first) | | tools and note committed 2026-12-15; EeePC part waits for the user's OK |
+| 0 | Commit the tools; bench skill note; EeePC "before" numbers (ask first) | | done 2026-12-15 (cd5d81a; EeePC numbers below) |
 | 1 | proxy: no echo of the WM's own frame moves | self-move: −6 requests/step in the proxy; no WM whole pass per step | open |
 | 2 | proxy: one `frame_geometry` per change, not two | self-move: −7/step | open |
 | 3 | proxy: `shell_layout_pending` only until the layout was done | −3 per wake of the proxy, −12/self-move step | open |
@@ -276,4 +278,64 @@ result and `docs/architecture.md` where behaviour changed (the proxy's geometry 
 
 ## EeePC
 
-(Task 0's and task 11's numbers go here.)
+### Before (task 0, 2026-12-15, EeePC at bbba244)
+
+The user's session, logged on for days; only the test xterm (`-geometry 60x15+80+60`, XID 0x300000e) and later Notepad
+open. CPU in percent of one logical CPU, wakeups per second (`sample.py`).
+
+Caption drag, `dragbench.py 300000e 240 60` (240 steps in 4.00 s; the client reached the end 3 ms after the release,
+lag median 2 px, max 2), two runs:
+
+| Process | Run 1 | Run 2 |
+|---|---|---|
+| proxy | 28.2% | 28.0% |
+| wineserver | 25.5% | 25.0% |
+| Xorg | 17.7% | 18.0% |
+| wm | 8.0% | 8.0% |
+| supervisor | 5.2% | 5.5% |
+| xp-explorer | 2.2% | 6.0% |
+| xterm | 2.2% | 2.0% |
+| tray | 1.5% | 1.5% |
+
+The same drag under `sample -- dragbench.py` (5.6 s, so the percentages are lower; wakeups/s): proxy 19.2% / 2067,
+wineserver 17.2% / 2118, Xorg 12.8% / 251, wm 5.5% / 143, supervisor 3.9% / 192, xp-explorer 2.8% / 44, xterm 1.4% /
+45, xptray 1.2% / 55, tray 1.1% / 36, explorer.exe 0.7% / 89; all 66.3%, 5088 wakeups/s.
+
+Self-move, `sample -- python3 /tmp/w4w-selfmove.py 0x300000e 480` (9.0 s, last position 300 150), two runs:
+
+| Process | Run 1 CPU | wakeups/s | Run 2 CPU | wakeups/s |
+|---|---|---|---|---|
+| proxy | 32.6% | 1715 | 32.1% | 1728 |
+| wineserver | 19.6% | 1692 | 19.4% | 1709 |
+| Xorg | 18.0% | 491 | 17.4% | 482 |
+| wm | 9.9% | 259 | 9.6% | 264 |
+| supervisor | 6.3% | 286 | 5.8% | 264 |
+| xterm | 2.4% | 72 | 2.3% | 71 |
+| tray | 1.7% | 55 | 1.8% | 56 |
+| xp-explorer | 1.1% | 15 | 1.4% | 19 |
+| xptray | 1.0% | 13 | 1.0% | 15 |
+| all | 92.7% | 4599 | 90.9% | 4609 |
+
+Typing in Notepad (the two sentences of task 0, 134 characters with a Return):
+
+| Process | `sample 25` while typing (about 8 of the 25 s) | `sample -- drive.py type ...` (7.4 s, typing only) |
+|---|---|---|
+| notepad | 8.8% / 562 | 33.8% / 1968 |
+| wineserver | 9.8% / 644 | 15.6% / 2023 |
+| Xorg | 1.8% / 40 | 6.1% / 143 |
+| xp-explorer | 2.6% / 30 | 3.0% / 25 |
+| wm | 0.3% / 9.5 | 1.1% / 37 |
+| xptray | 0.9% / 15 | 0.7% / 12 |
+| all | 26.0% / 1308 | 60.5% / 4213 |
+
+The second form measures only the typing: use it for task 11 (`$E sample -- python3 /tmp/w4w-drive.py key Return type
+'...' sleep 1 type '...'`, with Notepad open and active).
+
+- The caption drag costs about twice what it did on 2026-11-26 (proxy 13–16% and wineserver 13% then, 28% and 25% now);
+  the self-move about the same (proxy 27–31% then, 32% now; wineserver 22% then, 19–20% now). Not looked into: tasks
+  1–4 and 9 change exactly these paths, and task 11 measures them again.
+- Seen on the way, not in this plan: the supervisor takes 4–6% of a core and 190–290 wakeups/s during every move. It
+  reads the root's X events (`ConfigureNotify` of each step) only to drop them (`moves` in session/supervisor.c's wait
+  loop).
+- The commands of task 0 worked as written (`eee.sh` sets `DISPLAY`). The xterm is closed by its PID: `$E x 'pgrep -a
+  -x xterm'`, then `kill PID` (grepping `/proc/PID/cmdline` fails: GNU grep takes its NULs for line ends).
