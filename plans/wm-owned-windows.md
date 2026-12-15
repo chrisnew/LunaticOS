@@ -1,6 +1,6 @@
 # Plan: the WM's owned windows and a minimize race
 
-Status (2026-12-15): tasks 1–3 done on the bench (task 3: the desktop case not reproduced; a related bug found and fixed). Deployed to the EeePC (807a77b, built there at the logon screen). Next: the user logs on, then the checks in "To check on the EeePC" (the user, or Claude driving the session with their go-ahead).
+Status (2026-12-15): **finished**. Tasks 1–3 built and checked on the bench and on the EeePC (task 3: the desktop case not reproduced; a related bug, the WM's next window, found and fixed). Nothing left in this plan; the desktop entry stays open in BUGS.md as "seen once".
 
 Covers these entries of BUGS.md: "Minimizing a Linux window leaves its dialogs on screen" (P2), "Minimize and activate in one
 WM pass leave a window unmanaged" (P2) and "Closing a Wine window once gave the keyboard to the desktop instead of a Linux
@@ -32,10 +32,10 @@ Order of the plans made on 2026-12-06 (one at a time): [dead-ends.md](dead-ends.
 
 | # | Task | Status | Where checked | Commit | Notes |
 |---|---|---|---|---|---|
-| 1 | Minimize and activate in one pass | done 2026-12-15 | bench | e9ff5a9 | `unmaps_pending`, step "a minimized and activated in one pass" |
-| 2 | A minimized Linux window hides its dialogs | done 2026-12-15 | bench | d8c25ea | `hidden` + `hidden_by_owner`, see As built |
-| 3 | Focus to the desktop after closing a Wine window (seen once) | done 2026-12-15 (not reproduced) | bench | 807a77b | about 1 h; found the WM's wrong next window, fixed |
-| 4 | BUGS.md, EeePC check | BUGS.md done; deployed 2026-12-15, checks open | - | see git log | the user was logged off: the new WM runs from the next logon |
+| 1 | Minimize and activate in one pass | done 2026-12-15 | bench, EeePC | e9ff5a9 | `unmaps_pending`, step "a minimized and activated in one pass" |
+| 2 | A minimized Linux window hides its dialogs | done 2026-12-15 | bench, EeePC | d8c25ea | `hidden` + `hidden_by_owner`, see As built |
+| 3 | Focus to the desktop after closing a Wine window (seen once) | done 2026-12-15 (not reproduced) | bench, EeePC | 807a77b | about 1 h; found the WM's wrong next window, fixed |
+| 4 | BUGS.md, EeePC check | done 2026-12-15 | EeePC | aa281cc, see git log | all four checks passed |
 
 ### Task 1: minimize and activate in one pass
 
@@ -119,6 +119,26 @@ EeePC was at the logon screen (no session), so `git fetch fork && git checkout -
 `bridge-wm/build.sh` there were enough, no `pkill -x wm`. LOG.md has the entry. Open: a logon and the checks below; then
 BUGS.md's three entries become "fixed" and this plan is finished.
 
+2026-12-15, after the deploy: the user logged on; the WM running there started at 12:52 from the 12:43 build (the new one,
+`--keep-root-cursor`). When looked at, the session showed the screen saver (3D Flying Objects) over the lock screen, so
+nothing was driven. Asked the user to unlock and say whether Claude may drive the checks (input lands in their session).
+
+Checked on the EeePC 2026-12-15 (the user unlocked and gave the go-ahead; Claude drove the session with `eee.sh`):
+
+1. `tests/owned-dialog.py --nested` (not HexChat, though it is installed): minimized from its frame's button, both dialogs
+   and their frames went, the taskbar kept one button; restored from the taskbar, they came back above it. The same from
+   the taskbar. "Present dialog in 5 s" and a minimize: the owner came back with both, the dialog active. Alt+Tab (Alt held,
+   picture taken) with the window minimized beside two xterms listed xterm-2, Owner and xterm-1: the window once, no
+   dialogs; letting go brought it back with both. (With only that window open, Alt+Tab switched without a picture of the
+   switcher.)
+2. xterm-1 and Notepad clicked 10 times each on their taskbar buttons, 0.1 and 0.2 s apart: all windows stayed in
+   `_NET_CLIENT_LIST`, `WM_STATE` 1 and viewable, with their buttons.
+3. `python3 tools/close-focus.py 10` (`eee.sh x`): 10 of 10 runs gave the keyboard to the xterm used last (5 times xterm-1,
+   the one mapped first), never the desktop.
+
+Everything opened for the checks was closed again. BUGS.md: the two P2 entries and the next-window entry are "fixed"; the
+desktop entry stays open (P3, seen once, not reproduced in 49 runs).
+
 ## Findings
 
 - **Running the step test here** (2026-12-15): `tests/wm_steps.sh` (new) builds this checkout's `wm.c` in a throwaway
@@ -198,6 +218,8 @@ BUGS.md's three entries become "fixed" and this plan is finished.
   783ead3, for Linux windows); the script prints such requests. BUGS.md keeps the entry open (P3, seen once) with this.
 
 ## To check on the EeePC
+
+All checked 2026-12-15 (see task 4's As built).
 
 1. HexChat with its Network List open: minimize HexChat; the list goes; restore from the taskbar; it comes back above HexChat.
 2. Minimize a window and click its taskbar button at once, several times: the button stays, the window comes back.

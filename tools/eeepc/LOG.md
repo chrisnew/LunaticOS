@@ -104,7 +104,12 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - **Why:** plans/wm-owned-windows.md tasks 1–3: a minimized Linux window's dialogs stayed on screen; a window minimized and
   activated in one pass of commands lost its taskbar button; closing the active window gave the keyboard to the Linux
   window mapped last instead of the one used last.
-- **Result:** not checked yet: the new WM runs from the next logon. The checks are in the plan's "To check on the EeePC".
+- **Result:** the user logged on; the WM running started at 12:52 from the 12:43 build. Checked by driving the session
+  (the user's go-ahead): `tests/owned-dialog.py --nested` hides both dialogs and their frames when minimized from its frame
+  and from the taskbar, and brings them back above it; Alt+Tab lists it once; the program presenting its dialog brings it
+  back. xterm and Notepad toggled 10 times each from the taskbar at 0.1 and 0.2 s keep their buttons and `WM_STATE`.
+  `tools/close-focus.py 10`: 10 of 10 runs give the keyboard to the xterm used last, never the desktop.
+
 - **Undo:** `git checkout -B master 96e57f0` and `bridge-wm/build.sh`, then log off and on.
 - **Setup:** code only (`bridge-wm/wm.c`), built by `bridge-wm/build.sh`, which setup.sh runs.
 
