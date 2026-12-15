@@ -5,7 +5,7 @@ Status (2026-12-15): **tasks 1–7 done and on the EeePC (3d33c3a, cdc8d64, 5752
 70–74%. The EeePC boots with `intel_idle.max_cstate=2 tsc=reliable`: the clock is the TSC, no clock system calls are
 left, and idle power is not higher. Tasks 8–10 (profiling) done the same evening; task 11's findings F1–F8 are under "Findings".
 The user chose (2026-12-15) F1 and F6 now (tasks 12, 13; then 14 on the EeePC), F3, F5 and F7 later (task 15); F2
-and F4 stay as findings. Tasks 12 and 13 done on the bench; next task 14, the EeePC (ask first).**
+and F4 stay as findings. Tasks 12 and 13 done on the bench (0aa18ee, e39d467); asked the user for task 14, the EeePC deployment.**
 Earlier questions, both answered:
 - **Task 6:** may tasks 1, 2 and 4 be deployed on the EeePC and measured again? It needs: the checkout updated and
   the bridge built there; the user logs off; the new Wine copied over and the prefix steps run (about 9 minutes);
@@ -681,6 +681,22 @@ highest slot with an `xid`), raise it when a slot is taken, lower it when the to
   the clients that left. `tests/wm_steps.sh` not run: the WM is unchanged. Checked: three xterms got their frames; the
   first and last closed (frames and buttons gone), a fourth reused a slot; `selfmove.py 0x1e0000c 180` (`last 418
   209`, the frame around it); a click on the other caption activated it (`windows.tsv` and the screenshot).
+
+### Task 14: EeePC, tasks 12 and 13 deployed and measured (ask first)
+
+Steps (the user logs off once and on again; about 20 minutes in all):
+1. There, logged on or off: `cd ~/win4wine && git fetch fork && git checkout -B master fork/master` and
+   `bridge-wm/build.sh` (the proxy of task 13).
+2. The user logs off. Here: `wine/container-build.sh --deploy 192.168.1.9` (Wine up to L0004; the one before stays as
+   `wine-install-old`). There: `tools/eeepc/prefix-steps.sh` (new 2026-12-16: the prefix additions after a Wine build,
+   as a script in the repo; its head has the commands), about 12 minutes.
+3. The user logs on. Then, as in task 7: an xterm, `sample` during `selfmove.py` with the pointer away (twice) and on
+   the path (twice), `dragbench.py` twice; then `CALLGRAPH=1 KEEP=1 profile.sh` of the proxy during a self-move:
+   `get_text_metr_size` should be gone, `frame_geometry`'s loops too.
+4. LOG.md: an entry and the Wine row of "Current state". Undo: `wine-install-old` back, the prefix steps again,
+   `git checkout -B master 88fa995` and `bridge-wm/build.sh`.
+
+**Asked the user (2026-12-16)** for the go-ahead.
 
 ### Tasks 8–10 as built (2026-12-15, EeePC, 23:42–23:52)
 
