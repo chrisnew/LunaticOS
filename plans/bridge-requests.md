@@ -1,10 +1,9 @@
 # Plan: fewer wineserver requests in the bridge
 
-Status (2026-12-15): **in progress.** The user chose all tasks, in the order below (bridge first, then Wine, then the
-EeePC). Measured on the bench (w4w-tip, repo at 2df6399, `+server`). Task 0 done (tools cd5d81a; the EeePC's "before"
-numbers under "EeePC" below). Next: task 1 on the bench. The bench was blocked: `bench.sh start w4w-req '+server'` ended
-the WM at once with `inotify: Too many open files` (the host's `fs.inotify.max_user_instances` is 128, 113 held by VS
-Code, 12 Claude Code processes and 2 for each of the 13 running containers); the user raises the limit.
+Status (2026-12-15): **in progress.** Task 0 done (cd5d81a, 2d5e4b5), task 1 done on the bench. Next: task 2. The
+bench saves less per task than this plan expected (the echo and the doubled passes were rare in this bench's runs and on
+the EeePC; see task 1): the user decided on 2026-12-15 to keep task 1 and go on with all tasks as planned, measuring
+each; task 11's EeePC numbers decide what they were worth. The host's inotify limit is 512 now (the user raised it).
 
 The bridge itself is quiet at idle (WM, tray, supervisor and proxy: 0 wakeups in 10 s). Its costs are in moving windows,
 in new windows and, through two Wine patches of ours, in every key press of every Windows program. On the EeePC
@@ -100,7 +99,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | # | Task | Expected (bench) | Status |
 |---|---|---|---|
 | 0 | Commit the tools; bench skill note; EeePC "before" numbers (ask first) | | done 2026-12-15 (cd5d81a; EeePC numbers below) |
-| 1 | proxy: no echo of the WM's own frame moves | self-move: −6 requests/step in the proxy; no WM whole pass per step | open |
+| 1 | proxy: no echo of the WM's own frame moves | self-move: −6 requests/step in the proxy; no WM whole pass per step | done 2026-12-15, bench: no echo left, −1.5 requests/step (the echo was rare) |
 | 2 | proxy: one `frame_geometry` per change, not two | self-move: −7/step | open |
 | 3 | proxy: `shell_layout_pending` only until the layout was done | −3 per wake of the proxy, −12/self-move step | open |
 | 4 | proxy: its own maximized state in `struct client`; `SetPropW` stays for uxtheme | −8/self-move step | open |
@@ -153,6 +152,32 @@ marks. The WM writes `geometry.tsv` before it flushes its configure requests (`r
   `measure.sh` drop; "Cascade Windows" from the taskbar still moves both xterms with their frames (a real Win32 move:
   the WM must still get it); the checks in "How to work".
 - Commit: `proxy: a frame the WM moved is not sent back as a geometry command`.
+
+**Bench, 2026-12-15 (w4w-req).** The scenario: a fresh session (`stop`, `pkill -x xterm` in the container, `start
+'+server'`: xterms of an earlier session survive `stop`, since Xvfb stays, and doubled every per-frame request in a
+first "after" run), the pointer at 512,300, the two xterms of "How to work", three self-moves of x1 (180 steps), then a
+caption drag of x1 from 580,195 by −2,−1 (the self-move leaves x1 there; 180 steps).
+
+| | Before (3 runs) | After (3 runs) |
+|---|---|---|
+| Self-move: proxy requests (per step) | 7,038 / 7,290 / 7,323 (39.5–41.1) | 6,882 / 6,926 / 6,878 (38.7–38.9) |
+| Self-move: `geometry` commands in proxy.log | 10 / 18 / 18 | 0 / 0 / 0 |
+| Self-move: WM wakeups/s | 188 / 194 / 195 | 185 / 188 / 187 |
+| Self-move: wineserver wakeups/s | 1481 / 1531 / 1528 | 1464 / 1450 / 1443 |
+| Drag: proxy requests (per step) | 8,397 (46.7) | 7,936 (44.1) |
+
+- The echo was rare here (10–18 per 178 steps), not 125 as when this plan was measured, so the saving is about 1.5
+  requests per step, not 6. The EeePC's `proxy.log` shows the same: 38 geometry commands in all for the session that
+  ran task 0's 960 self-move steps and three drags. The echo depends on timing; the plan's first measurement was likely
+  on a busy host.
+- After task 1, per self-move step, the proxy opens `geometry.tsv` 1.06 times (task 2 assumed 2), looks for
+  `Shell_TrayWnd` 1.1 times (3.4 requests; task 3 assumed 12), reads `Win4WineMaximized` 4.25 times (task 4 assumed 8)
+  and asks 4 GetProps of a NULL window (task 8).
+- Checks (bench, by the bench-driver agent; pictures looked at): dragging x2 by its caption, Cascade Windows from the
+  taskbar (both xterms moved and resized with their frames, the clients inside, also 5 s later), maximize and restore by
+  the button and by double click (restore symbol shown), minimize and restore from the taskbar, Alt+Tab between Notepad
+  and the xterms. After Cascade Windows both captions were inactive while x2's taskbar button looked pressed; that does
+  not depend on when a geometry command is sent and was not checked against the build before.
 
 ### Task 2: one frame_geometry per move
 

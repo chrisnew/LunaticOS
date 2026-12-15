@@ -19,6 +19,9 @@
 #define MAX_CLIENTS 2048
 struct client { unsigned long xid; HWND hwnd; int seen; int hidden; int active; int moving; int x, y, width, height;
     RECT workarea;
+    /* Wine reported a frame position that is not at the client: decided
+     * once geometry.tsv was read again (send_frame_move) */
+    int frame_moved;
     HICON icon, small_icon; int icon_checked, icon_present; FILETIME icon_time; DWORD icon_size;
 };
 static struct client clients[MAX_CLIENTS];
@@ -262,9 +265,18 @@ static LRESULT CALLBACK proxy_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (!IsIconic(hwnd)) geometry_command(hwnd, xid);
         }
         /* Not for the rectangle the WM last reported: the WM moved the frame
-         * with its client (follow_native), and already has it. */
+         * with its client (follow_native), and already has it. Wine often
+         * reports such a move before the proxy has read the WM's new
+         * geometry.tsv, so the check waits for it (frame_geometry, which
+         * geometry_dirty brings): sent at once, each step of a Linux window
+         * that moved itself came back to the WM as a stale command, and woke
+         * it for a whole pass. A Win32 move (Cascade Windows) is still
+         * sent, after the file was read. */
         if (msg == WM_WINDOWPOSCHANGED && !IsIconic(hwnd) && !(c && c->moving) && !frame_at_client(c))
-            geometry_command(hwnd, xid);
+        {
+            if (c) c->frame_moved = 1;
+            else geometry_command(hwnd, xid);
+        }
         if (msg == WM_ACTIVATE && LOWORD(wp) != WA_INACTIVE && !IsIconic(hwnd)) command("activate", xid);
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
@@ -717,6 +729,16 @@ static void place_new_frame(struct client *c)
     fclose(file);
 }
 
+/* A frame that Wine reported away from its client (proxy_proc) and that is
+ * still away now that geometry.tsv was read: a Win32 move, which the WM is
+ * to follow. Before place_frame, which puts the frame back at the client. */
+static void send_frame_move(struct client *c)
+{
+    if (!c->frame_moved) return;
+    c->frame_moved = 0;
+    if (!IsIconic(c->hwnd) && !c->moving && !frame_at_client(c)) geometry_command(c->hwnd, c->xid);
+}
+
 static void frame_geometry(void)
 {
     WCHAR path[MAX_PATH + 32], target[MAX_PATH + 32];
@@ -728,7 +750,12 @@ static void frame_geometry(void)
     unsigned i;
     swprintf(path, MAX_PATH + 32, L"%ls\\geometry.tsv", directory);
     file = _wfopen(path, L"rb");
-    if (!file) return;
+    if (!file)
+    {
+        for (i = 0; i < MAX_CLIENTS; ++i)
+            if (clients[i].xid) send_frame_move(&clients[i]);
+        return;
+    }
     while (fgets(line, sizeof(line), file))
     {
         if (!geometry_line(line, &xid, &x, &y, &width, &height, &maximized, &workarea)) continue;
@@ -747,6 +774,7 @@ static void frame_geometry(void)
                 if (!!IsZoomed(c->hwnd) != !!maximized && !snap_moving(c->hwnd))
                     ShowWindow(c->hwnd, maximized ? SW_MAXIMIZE : SW_RESTORE);
                 c->x = x; c->y = y; c->width = width; c->height = height;
+                send_frame_move(c);
                 /* Wine sizes a maximized frame itself (Wine 0031) and the WM
                  * fits the client into it: placing the frame around the
                  * client's rectangle of the moment made the frame jump
@@ -756,6 +784,9 @@ static void frame_geometry(void)
             }
     }
     fclose(file);
+    /* Frames whose clients geometry.tsv does not list (yet). */
+    for (i = 0; i < MAX_CLIENTS; ++i)
+        if (clients[i].xid) send_frame_move(&clients[i]);
     {
         static char text[sizeof(frames_text)];
         size_t length = 0;
