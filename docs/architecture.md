@@ -122,7 +122,7 @@ same directory and then renamed, so readers never see a half-written file. Each 
 | `owners.tsv` | WM → proxy | The owner of each owned (transient) Linux window in `windows.tsv`: `XID TAB OWNER-XID`. Written before `windows.tsv` |
 | `geometry.tsv` | WM → proxy | `XID x y width height maximized(0/1) workarea-x workarea-y workarea-width workarea-height` (the position of the Linux window's contents) |
 | `frames.tsv` | proxy → WM | `HWND XID left right top bottom maximized minimized border-x border-y` (the size of the frame's margins) |
-| `PID-NUMBER.cmd` | proxy → WM | `activate`, `minimize`, `close`, `maximize`, `restore` and an XID, or `geometry XID x y width height`, or `switch XID`. The WM reads each process's files in number order |
+| `PID-NUMBER.cmd` | proxy → WM | `activate`, `minimize`, `close`, `maximize`, `restore` and an XID, or `geometry XID x y width height`, or `switch XID`. The WM reads each process's files in number order. `geometry` comes only for a frame that Win32 moved (a caption drag, Cascade Windows), not for one the WM moved with its client: the proxy checks the frame against `geometry.tsv` before it sends one |
 | `switch.tsv` | WM → proxy | Alt+Tab state: `number tab-count state` (state: o = showing, c = confirmed, x = cancelled) |
 | `shellkeys.tsv` | WM → proxy | The Windows key and Ctrl+Esc pressed over a Linux window: `number windows VK...` or `number ctrl-escape`. Also `number alt-f4` (on the desktop) and `number ctrl-alt-del` |
 | `icon-XID.argb` | WM → proxy | A Linux window's icon ("Icons" below) |

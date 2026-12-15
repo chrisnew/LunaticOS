@@ -1,12 +1,12 @@
 # Plan: fewer wineserver requests in the bridge
 
-Status (2026-12-15): **in progress.** Tasks 0–9 done on the bench (cd5d81a, 2d5e4b5, 4fe5313, f86b4ef, 7151b64,
-6edae27, ef90904, 95f19bc, aca0d7b, b58c035, ebe737b), task 10 done (its commit). Next: task 11, the EeePC: deploy the
-bridge and Wine, then task 0's measurements again. The user allowed deployments to the EeePC on 2026-12-15 ("If you
-need to deploy things to the EeePC, feel free to do so"), so task 11 needs no further question for deploying. The bench
-saves less per task than this plan expected (see tasks 1 and 2): the user decided on 2026-12-15 to keep task 1 and go on
-with all tasks as planned, measuring each; task 11's EeePC numbers decide what they were worth. The host's inotify limit
-is 512 now (the user raised it). How to get numbers that compare: "How to work", "Learned in tasks 1 and 2".
+Status (2026-12-15): **finished.** All tasks done (cd5d81a, 2d5e4b5, 4fe5313, f86b4ef, 7151b64, 6edae27, ef90904,
+95f19bc, aca0d7b, b58c035, ebe737b, 51c23ef, and task 11's commit). On the EeePC since 2026-12-15 (51c23ef, Wine up to
+L0002, `tools/eeepc/LOG.md`): a caption drag 66% → 54% of one CPU, a Linux window moving itself 91–93% → 86%, typing in
+Notepad 60.5% → 45.6% (the "EeePC" section); the user looked at a drag and typing and both look right. Found on the
+way, not done here: every move of a visible window sends a `WM_MOUSEMOVE` to the Wine window under the pointer
+(upstream wineserver), which costs that process 6–12% of a core during a self-move, and the proxy's own CPU during a
+self-move did not fall (32%); the supervisor still takes 4–6% during moves for X events it drops ("Before").
 
 The bridge itself is quiet at idle (WM, tray, supervisor and proxy: 0 wakeups in 10 s). Its costs are in moving windows,
 in new windows and, through two Wine patches of ours, in every key press of every Windows program. On the EeePC
@@ -125,7 +125,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | 8 | Wine L patch: uxtheme asks no property of a NULL window | −2 per theme opened without a window | done 2026-12-15, bench: no GetProp of a NULL window, −5 requests/self-move step |
 | 9 | Wine L patch: the move loop's steps keep z-order and activation | caption drag: about −17 of 49/step | done 2026-12-15, bench: caption drag 39 → 21 requests/step |
 | 10 | The tray's inputs in a directory of their own | no tray wakes during moves | done 2026-12-15, bench: tray 36/s → 0 during moves |
-| 11 | EeePC: deploy, the same measurements after (ask first) | CPU numbers | open |
+| 11 | EeePC: deploy, the same measurements after (ask first) | CPU numbers | done 2026-12-15 (EeePC): drag 66% → 54%, self-move 92% → 86%, typing 60.5% → 45.6% of one CPU; the user: both look right |
 
 ### Task 0: tools, skill note, EeePC before
 
@@ -490,6 +490,14 @@ result and `docs/architecture.md` where behaviour changed (the proxy's geometry 
   plan's status says finished with the date.
 - Commit: `eeepc: fewer wineserver requests in the bridge, deployed and measured`.
 
+**EeePC, 2026-12-15.** Deployed as the eeepc skill says (the user allowed it; the machine was logged off): there
+`git checkout -B master fork/master` (51c23ef) and `bridge-wm/build.sh`; from here `wine/container-build.sh --deploy
+192.168.1.9`; there the prefix steps (714 s). `tools/eeepc/LOG.md` has the entry. The user logged on and allowed the
+measurements. Numbers: "EeePC", "After" below; `tools/eeepc/README.md` ("Measured so far") and `docs/architecture.md`
+(when the proxy sends a `geometry` command; the tray's inbox, task 10) updated. The user dragged a window and typed in
+Notepad there afterwards: both look right (2026-12-15). The order of the runs matters: Wine's
+idea of where the pointer is decides which process gets a mouse message for every move (see "After").
+
 ## EeePC
 
 ### Before (task 0, 2026-12-15, EeePC at bbba244)
@@ -553,3 +561,92 @@ The second form measures only the typing: use it for task 11 (`$E sample -- pyth
   loop).
 - The commands of task 0 worked as written (`eee.sh` sets `DISPLAY`). The xterm is closed by its PID: `$E x 'pgrep -a
   -x xterm'`, then `kill PID` (grepping `/proc/PID/cmdline` fails: GNU grep takes its NULs for line ends).
+
+### After (task 11, 2026-12-15, EeePC at 51c23ef, Wine up to L0002)
+
+A session logged on just before (the one before had run for days); idle 4.7–5.2% of one CPU, 145 wakeups/s (xp-explorer
+3%, 30/s). The same xterm, commands and order as task 0: two caption drags, two self-moves, the drag under `sample`,
+then Notepad. A first try in another order is kept below because of what it showed.
+
+Caption drag, `dragbench.py 300000e 240 60` (240 steps in 4.00 s; the client 3–4 ms behind the release, lag median 2 px,
+max 2; run 2 again after the first try had moved the xterm):
+
+| Process | Before run 1 | Before run 2 | After run 1 | After run 2 | After run 2 again |
+|---|---|---|---|---|---|
+| proxy | 28.2% | 28.0% | 20.2% | 20.7% | 20.7% |
+| wineserver | 25.5% | 25.0% | 16.0% | 16.0% | 15.2% |
+| Xorg | 17.7% | 18.0% | 18.0% | 17.7% | 18.7% |
+| wm | 8.0% | 8.0% | 5.7% | 5.7% | 5.5% |
+| supervisor | 5.2% | 5.5% | 4.7% | 5.0% | 5.0% |
+| xp-explorer | 2.2% | 6.0% | 5.7% | 4.5% | 5.2% |
+| xterm | 2.2% | 2.0% | 2.2% | 3.0% | 2.5% |
+| tray | 1.5% | 1.5% | 0.0% | 0.0% | 0.0% |
+
+The same drag under `sample -- dragbench.py` (5.6 s; CPU / wakeups/s):
+
+| Process | Before | After |
+|---|---|---|
+| proxy | 19.2% / 2067 | 15.0% / 939 |
+| wineserver | 17.2% / 2118 | 11.0% / 973 |
+| Xorg | 12.8% / 251 | 13.2% / 260 |
+| wm | 5.5% / 143 | 3.9% / 85 |
+| supervisor | 3.9% / 192 | 3.2% / 164 |
+| xp-explorer | 2.8% / 44 | 3.6% / 46 |
+| xterm | 1.4% / 45 | 1.8% / 52 |
+| xptray | 1.2% / 55 | 1.1% / 19 |
+| tray | 1.1% / 36 | not listed (0) |
+| explorer.exe | 0.7% / 89 | 0.7% / 92 |
+| all | 66.3% / 5088 | 54.0% / 2652 |
+
+Self-move, `sample -- python3 /tmp/w4w-selfmove.py 0x300000e 480` (9.0 s, last position 300 150), two runs each:
+
+| Process | Before | After |
+|---|---|---|
+| proxy | 32.6% / 1715, 32.1% / 1728 | 32.1% / 1322, 32.2% / 1313 |
+| wineserver | 19.6% / 1692, 19.4% / 1709 | 17.7% / 1311, 17.6% / 1305 |
+| Xorg | 18.0% / 491, 17.4% / 482 | 16.9% / 400, 17.0% / 398 |
+| wm | 9.9% / 259, 9.6% / 264 | 7.3% / 205, 7.3% / 201 |
+| supervisor | 6.3% / 286, 5.8% / 264 | 4.9% / 223, 5.2% / 218 |
+| xterm | 2.4% / 72, 2.3% / 71 | 2.6% / 71, 2.5% / 71 |
+| tray | 1.7% / 55, 1.8% / 56 | not listed (0) |
+| xp-explorer | 1.1% / 15, 1.4% / 19 | 3.4% / 35, 3.0% / 30 (its idle level in this session) |
+| xptray | 1.0% / 13, 1.0% / 15 | 1.0% / 19, 0.9% / 17 |
+| all | 92.7% / 4599, 90.9% / 4609 | 85.9% / 3588, 85.8% / 3556 |
+
+Typing the two sentences of task 0 in Notepad:
+
+| Process | Before, `sample 25` | After, `sample 25` | Before, typing only (7.4 s) | After, typing only (7.4 s) |
+|---|---|---|---|---|
+| notepad | 8.8% / 562 | 7.6% / 150 | 33.8% / 1968 | 29.4% / 549 |
+| wineserver | 9.8% / 644 | 7.1% / 231 | 15.6% / 2023 | 6.5% / 605 |
+| Xorg | 1.8% / 40 | 1.8% / 31 | 6.1% / 143 | 5.7% / 96 |
+| xp-explorer | 2.6% / 30 | 2.6% / 26 | 3.0% / 25 | 2.8% / 26 |
+| wm | 0.3% / 9.5 | 0.1% / 5.1 | 1.1% / 37 | 0.1% / 18 |
+| xptray | 0.9% / 15 | 0.8% / 15 | 0.7% / 12 | 1.1% / 16 |
+| all | 26.0% / 1308 | 21.7% / 465 | 60.5% / 4213 | 45.6% / 1314 |
+
+What it was worth:
+
+- **Caption drag:** the whole session 66% → 54% of one CPU and half the wakeups (5,088 → 2,652/s); proxy 28% → 20.5%,
+  wineserver 25% → 16%, wm 8% → 5.7%, tray 1.5% → 0. Mostly task 9 (the move loop) and task 10. Xorg is unchanged
+  (18%), so it is now the largest after the proxy.
+- **Self-move:** the whole session 91–93% → 86%, wakeups 4,600 → 3,570/s (−22%); wineserver −10%, wm −25%, supervisor
+  −15%, tray 1.7% → 0. **The proxy's CPU did not move (32%)**, although its wakeups fell by 23% and on the bench its
+  requests per step from 57 to about 25. What is left in the proxy is not server round trips (next point).
+- **Typing:** the whole session 60.5% → 45.6% while typing, wakeups 4,213 → 1,314/s; wineserver 15.6% → 6.5%, wm 1.1% →
+  0.1%. Notepad itself 33.8% → 29.4%: its own drawing is most of it.
+- **The window under the pointer pays for every move.** Upstream Wine's wineserver queues a `WM_MOUSEMOVE` to whatever
+  Wine window is under the cursor after each move of a visible window (`update_cursor_pos` in `set_window_pos`,
+  server/window.c), and that window answers with a hit test and `WM_SETCURSOR`. Wine knows the pointer's position only
+  from its own windows' events, so after a caption drag it is wherever the drag released. In the first try (three drags
+  first, so the pointer was left over the desktop) xp-explorer took 8.4–8.8% and 340 wakeups/s during the self-move
+  and the proxy 25–26%; with the pointer warped onto the xterm (a Linux window, which Wine does not see) xp-explorer
+  took 12% and 520/s. In task 0's order the pointer stays where the frame is, and the proxy pays it instead (32% against
+  26%). On the bench the scenario put the pointer on x1, so this did not show there. Not in this plan; a follow-up could
+  skip the synthetic move while the pointer is over a Linux window, or measure what Windows does.
+
+First try, in another order (three drags, then the self-moves; xp-explorer 8.4% / 340, 8.8% / 341; proxy 26.1% /
+1257, 25.4% / 1255; wineserver 17.4% / 1314, 16.9% / 1311; the whole session 83.7% / 3839, 82.3% / 3829); with the
+pointer warped to 580,250: xp-explorer 12.4% / 522, 11.9% / 514, the whole session 95.0% / 3824, 90.7% / 3871. The third
+drag of that try (from 480,260): proxy 21.2%, Xorg 18.7%, wineserver 15.2%; under `sample` the whole session 53.2% /
+2630.

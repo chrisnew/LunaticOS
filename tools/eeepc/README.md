@@ -134,6 +134,13 @@ On 2026-11-23, a 60 Hz drag of an xterm by its XP caption cost about 40% of a co
   `w4w-selfmove`: the client configures itself 480 times) cost proxy 53%, wineserver 44%, Xorg 13%, xp-explorer 12%, WM 8%: three or
   four whole proxy passes a step. Since 7d3fe2a the proxy runs only `frame_geometry` for `geometry.tsv` and moved frames:
   proxy 27-31%, wineserver 22%. Writing any file 60 times a second into the IPC directory alone cost proxy 53% and wineserver 47%.
+- **Fewer wineserver requests, 2026-12-15** (repo 51c23ef, Wine up to L0002, [plans/bridge-requests.md](../../plans/bridge-requests.md)):
+  the same xterm and commands before and after. A 60 Hz caption drag: the whole session 66% → 54% of one CPU and 5,088 →
+  2,652 wakeups/s (proxy 28% → 20.5%, wineserver 25% → 16%, WM 8% → 5.7%, tray 1.5% → 0; Xorg unchanged at 18%). A
+  Linux window moving itself: 91–93% → 86%, 4,600 → 3,570 wakeups/s, but the proxy stays at 32%. Typing in Notepad:
+  60.5% → 45.6% while typing (wineserver 15.6% → 6.5%, wakeups 4,213 → 1,314/s). Each move of a visible window also
+  sends a `WM_MOUSEMOVE` to the Wine window under the pointer (upstream Wine), which costs that window's process 6–12%
+  during a self-move.
 - **Idle wakeups still open** (see [BUGS.md](../../BUGS.md)): the taskbar's
   notification area repaints whenever xptray's network icon lights up for traffic, and each repaint makes 27
   `GetProp("UxSubclassInfo")` server round trips (comctl32 subclassing).
