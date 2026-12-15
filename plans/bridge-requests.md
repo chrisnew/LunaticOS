@@ -1,7 +1,8 @@
 # Plan: fewer wineserver requests in the bridge
 
 Status (2026-12-15): **in progress.** Tasks 0–3 done (cd5d81a, 2d5e4b5, 4fe5313, f86b4ef,
-task 3's commit). Next: task 4. The bench saves less per task than this plan
+7151b64). Task 4 done (its commit). Next: task 5 (`tests/wm_steps.sh`
+passes on the unchanged WM, 2026-12-15). The bench saves less per task than this plan
 expected (see tasks 1 and 2): the user decided on 2026-12-15 to keep task 1 and go on with all tasks as planned,
 measuring each; task 11's EeePC numbers decide what they were worth. The host's inotify limit is 512 now (the user
 raised it). How to get numbers that compare: "How to work", "Learned in tasks 1 and 2".
@@ -116,7 +117,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | 1 | proxy: no echo of the WM's own frame moves | self-move: −6 requests/step in the proxy; no WM whole pass per step | done 2026-12-15, bench: no echo left, −1.5 requests/step (the echo was rare) |
 | 2 | proxy: one `frame_geometry` per change, not two | self-move: −7/step | done 2026-12-15, bench: one read per step, −0.9 requests/step traced, −8% proxy wakeups untraced |
 | 3 | proxy: `shell_layout_pending` only until the layout was done | −3 per wake of the proxy, −12/self-move step | done 2026-12-15, bench: −3.4 requests/self-move step |
-| 4 | proxy: its own maximized state in `struct client`; `SetPropW` stays for uxtheme | −8/self-move step | open |
+| 4 | proxy: its own maximized state in `struct client`; `SetPropW` stays for uxtheme | −8/self-move step | done 2026-12-15, bench: −4 requests/self-move step |
 | 5 | WM: a whole pass only for PropertyNotify of atoms the bridge reads | no WM pass per key press or click in Windows programs | open |
 | 6 | Wine 0043: `GetKeyboardLayout` without registry reads on every call | about −50 requests per key event in every Windows program | open |
 | 7 | Wine 0156: cache absent properties too | absent-property GetProps answered in the process | open |
@@ -269,6 +270,26 @@ read that; keep `SetPropW`/`RemovePropW`, which uxtheme (0069/0070/0083) reads t
   (uxtheme's in a paint may stay until task 7); maximize/restore by button, double click and the taskbar; a maximized
   xterm's frame shows the restore button; window snapping (drag a caption to the left edge, then away) still works.
 - Commit: `proxy: the frames' maximized state is kept, not read back with GetProp`.
+
+**Bench, 2026-12-15.** `struct client` has `maximized`; `set_maximized` sets it with the property, and `snap_zoomed`
+looks up the frame's client (`frame_client`) instead of asking for the property of any window (only the proxy sets it,
+on its own frames).
+
+| | Before (task 3's runs) | After |
+|---|---|---|
+| Traced self-move: `Win4WineMaximized` GetProps, all threads (178 steps) | 712 (4 per step) | 0 / 0 / 0 |
+| Traced self-move: proxy requests (per step) | 6,415 / 6,502 / 6,508 (36.0–36.6) | 5,706 / 5,713 / 5,695 (32.0–32.1) |
+| Traced self-move: proxy wakeups/s | 1,505 / 1,521 / 1,521 | 1,358 / 1,360 / 1,357 |
+| Traced self-move: wineserver wakeups/s | 1,376 / 1,383 / 1,813 | 1,229 / 1,215 / 1,207 |
+| Traced drag: `Win4WineMaximized` GetProps | 30 | 14 (uxtheme's, while it paints: task 7) |
+
+Window snapping is off in the bench's and the EeePC's `session.json` (`"window_snap"`); it was switched on in the
+bench's for the checks, and off again afterwards.
+
+Checks (bench-driver agent; the restore button looked at in a crop): maximize and restore by the frame's button, by double
+click and from the taskbar button's menu, the restore symbol shown while maximized; snapping a frame to the left half and
+dragging it away (its earlier size back); dragging a maximized frame's caption down (restored, then follows the
+pointer); a caption drag; minimize and restore from the taskbar.
 
 ### Task 5: the WM's whole passes
 

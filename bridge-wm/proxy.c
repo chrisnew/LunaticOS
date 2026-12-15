@@ -22,6 +22,8 @@ struct client { unsigned long xid; HWND hwnd; int seen; int hidden; int active; 
     /* Wine reported a frame position that is not at the client: decided
      * once geometry.tsv was read again (send_frame_move) */
     int frame_moved;
+    /* The WM maximized the client (geometry.tsv): see set_maximized */
+    int maximized;
     HICON icon, small_icon; int icon_checked, icon_present; FILETIME icon_time; DWORD icon_size;
 };
 static struct client clients[MAX_CLIENTS];
@@ -92,6 +94,27 @@ static struct client *find_client(unsigned long xid)
     unsigned i;
     for (i = 0; i < MAX_CLIENTS; ++i) if (clients[i].xid == xid) return &clients[i];
     return NULL;
+}
+
+/* The client a frame stands for, or NULL for any other window. */
+static struct client *frame_client(HWND hwnd)
+{
+    unsigned i;
+    for (i = 0; i < MAX_CLIENTS; ++i) if (clients[i].xid && clients[i].hwnd == hwnd) return &clients[i];
+    return NULL;
+}
+
+/* A maximized client's frame is marked with the window property
+ * Win4WineMaximized, which uxtheme reads to paint it (Wine 0069, 0070 and
+ * 0083: the restore button). The proxy keeps the state itself and only
+ * writes the property: reading it back cost a wineserver request each
+ * time, since Wine's property cache (0156) keeps only properties that
+ * exist, and most frames are not maximized. */
+static void set_maximized(struct client *c, int maximized)
+{
+    c->maximized = !!maximized;
+    if (maximized) SetPropW(c->hwnd, L"Win4WineMaximized", (HANDLE)1);
+    else RemovePropW(c->hwnd, L"Win4WineMaximized");
 }
 
 static void geometry_command(HWND hwnd, unsigned long xid)
@@ -238,19 +261,21 @@ static LRESULT CALLBACK proxy_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     if (msg == WM_THEMECHANGED || msg == WM_SETTINGCHANGE || msg == WM_DISPLAYCHANGE) dirty = TRUE;
     if (!syncing && xid)
     {
+        struct client *c = find_client(xid);
         if (msg == WM_WINDOWPOSCHANGED) geometry_dirty = TRUE;
         if (msg == WM_CLOSE) { command("close", xid); return 0; }
         if (msg == WM_SYSCOMMAND)
         {
             if ((wp & 0xfff0) == SC_MINIMIZE) { command("minimize", xid); return 0; }
             if ((wp & 0xfff0) == SC_MAXIMIZE)
-            { command(GetPropW(hwnd, L"Win4WineMaximized") ? "restore" : "maximize", xid); return 0; }
+            { command(c && c->maximized ? "restore" : "maximize", xid); return 0; }
             if ((wp & 0xfff0) == SC_RESTORE && snap_moving(hwnd))
             {
                 /* Window snapping: Wine's move loop restores a maximized
                  * window dragged by its caption, and moves it on at once. */
                 command("restore", xid);
-                RemovePropW(hwnd, L"Win4WineMaximized");
+                if (c) set_maximized(c, 0);
+                else RemovePropW(hwnd, L"Win4WineMaximized");
                 return DefWindowProcW(hwnd, msg, wp, lp);
             }
             if ((wp & 0xfff0) == SC_RESTORE)
@@ -259,7 +284,6 @@ static LRESULT CALLBACK proxy_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         /* While Wine's move loop drags the frame, the WM keeps the client
          * with it; the final rectangle is still sent, for clients that the
          * WM could not follow (one maximized when the drag began). */
-        struct client *c = find_client(xid);
         if (msg == WM_ENTERSIZEMOVE && wm_follows_frames && c) c->moving = 1;
         if (msg == WM_EXITSIZEMOVE && c && c->moving)
         {
@@ -766,10 +790,9 @@ static void frame_geometry(void)
             {
                 struct client *c = &clients[i];
                 c->workarea = workarea;
-                if (!!GetPropW(c->hwnd, L"Win4WineMaximized") != !!maximized)
+                if (c->maximized != !!maximized)
                 {
-                    if (maximized) SetPropW(c->hwnd, L"Win4WineMaximized", (HANDLE)1);
-                    else RemovePropW(c->hwnd, L"Win4WineMaximized");
+                    set_maximized(c, maximized);
                     RedrawWindow(c->hwnd, NULL, NULL, RDW_INVALIDATE | RDW_FRAME);
                 }
                 /* (not while a drag restores it: the WM has not had "restore" yet) */
@@ -806,7 +829,7 @@ static void frame_geometry(void)
                 length += snprintf(text + length, sizeof(text) - length, "%lx %lx %ld %ld %ld %ld %d %d %u %u\n",
                         (unsigned long)(uintptr_t)clients[i].hwnd,
                         clients[i].xid, origin.x-outer.left, outer.right-origin.x-inner.right,
-                        origin.y-outer.top, outer.bottom-origin.y-inner.bottom, !!GetPropW(clients[i].hwnd, L"Win4WineMaximized"), !!IsIconic(clients[i].hwnd), info.cxWindowBorders, info.cyWindowBorders);
+                        origin.y-outer.top, outer.bottom-origin.y-inner.bottom, clients[i].maximized, !!IsIconic(clients[i].hwnd), info.cxWindowBorders, info.cyWindowBorders);
             }
         /* Rewriting unchanged pairs would wake the WM for nothing. */
         if (frames_written && !strcmp(text, frames_text)) return;
@@ -1699,7 +1722,9 @@ static BOOL snap_window(HWND hwnd)
 /* A native client's frame is maximized by the WM, and Win32 learns it later. */
 static BOOL snap_zoomed(HWND hwnd)
 {
-    return IsZoomed(hwnd) || GetPropW(hwnd, L"Win4WineMaximized");
+    struct client *c;
+    if (IsZoomed(hwnd)) return TRUE;
+    return (c = frame_client(hwnd)) && c->maximized;
 }
 
 static RECT snap_box(HMONITOR monitor, enum snap_side side)
