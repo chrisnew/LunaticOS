@@ -1,9 +1,7 @@
 # Plan: a new Linux window shows with its frame
 
-Status (2026-12-15): **tasks 1–2 done on the bench; task 3 measured on the EeePC** (bbba244 deployed there, LOG.md entry):
-an xterm used to show bare for 201–246 ms; now it maps already placed and its frame 2–4 ms after it. **Open:** the user looks
-at it by eye (xterm, HexChat with its Network List, a GTK file chooser) and says whether anything still flashes or jumps;
-then mark task 3 and the plan done and BUGS.md "fixed".
+Status (2026-12-15): **finished** (tasks 1–3: bench and EeePC; the user checked xterm, HexChat and dialogs by eye: all
+good). Next step: task 4, parked as P3 (the user: low priority): the new window's caption shows inactive for a moment.
 
 Covers BUGS.md "A new Linux window waits about half a second for its frame" (fixed, partly: cf600b2, df98038). A Linux
 window (xterm, HexChat) shows bare for about 300 ms on the EeePC, and then its XP frame appears, often moving the window to
@@ -53,7 +51,24 @@ The cost: the window shows about 300 ms later than now, but complete and in its 
 |---|---|---|---|---|---|
 | 1 | WM holds a new Linux window until its frame is ready; wm_steps steps | done 2026-12-15 | bench | 81bec38 (and 4040158, timeline.py) | `hold_client`, `show_client`, `check_held`; pushed |
 | 2 | Bench session: xterm and a GTK program show with their frames, in place; timeline | done 2026-12-15 | bench | (no code) | see Findings |
-| 3 | EeePC: deploy, timeline before/after, HexChat and xterm by eye; BUGS.md | measured 2026-12-15, check by eye open | EeePC | 81bec38, bbba244 | deployed with `pkill -x wm`; LOG.md |
+| 3 | EeePC: deploy, timeline before/after, HexChat and xterm by eye; BUGS.md | done 2026-12-15 | EeePC | 81bec38, bbba244 | deployed with `pkill -x wm`; LOG.md; the user: all good |
+| 4 | The new window's caption shows inactive for a moment (BUGS.md, P3) | parked | | | see Task 4 |
+
+### Task 4: the caption shows inactive for a moment (parked, P3)
+
+Seen by the user on the EeePC after bbba244: the new window and its frame show together, but the caption is drawn inactive for
+a split second, then active. Wine windows show active at once. Cause, from the code (not captured yet): the proxy creates the
+frame with `ShowWindow(SW_SHOWNOACTIVATE)` (inactive look); the WM shows and focuses the window, then writes `windows.tsv`
+with it active, and only then does the proxy send `WM_NCACTIVATE(TRUE)`: one more round trip after the window shows.
+
+1. Capture it first: `tools/eeepc/capture.py` (frame by frame) on the caption while an xterm starts, to confirm the caption is
+   what changes and how long.
+2. WM (`snapshot` in wm.c): a held window that will be activated when it shows (`activate_on_show`, or `focus_on_map`) is
+   listed with active 1 already, and the window active now with 0 (one active line), or keep the old one active until the
+   switch: decide after looking at what XP does when a program opens a window.
+3. Proxy (`snapshot` in proxy.c): for a frame it creates in this pass that is active, send `WM_NCACTIVATE(TRUE)` before
+   `frame_geometry()` writes `frames.tsv`, so the frame is painted active before the WM shows it; `make_foreground` stays after.
+4. wm_steps: the windows.tsv line of a held window that will be activated. Bench, then EeePC with capture.py again.
 
 ## Findings
 
