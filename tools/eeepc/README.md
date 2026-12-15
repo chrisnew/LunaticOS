@@ -158,6 +158,9 @@ On 2026-11-23, a 60 Hz drag of an xterm by its XP caption cost about 40% of a co
   reads no longer enter the kernel (3,700/s in a move before). wineserver 1.5–2.3 points less in every move, a self-move
   70% → 65–66%. Idle on battery 9.26 W with C4, 8.83 W without (`battery.sh`); the CPUs' clocks differ by at most 6 ns
   (`clockwarp.c`).
+- **Window moves without font measuring, 2026-12-16** (Wine L0004 and the proxy's client table, plans/gui-costs.md
+  tasks 12–14): a Linux window moving itself 65–66% → 62% of one CPU with the pointer elsewhere, 74% → 68% with it on
+  the path; the proxy 6–8 points less. A caption drag stays at 57–61% (its frame moves carry no size).
 - **Notification area repaints:** Wine 0156 fixed the 27 `GetProp("UxSubclassInfo")` round trips per repaint
   (checked on the bench with `tests/tray-blink.c`, 2026-12-15).
 

@@ -5,7 +5,9 @@ Status (2026-12-15): **tasks 1–7 done and on the EeePC (3d33c3a, cdc8d64, 5752
 70–74%. The EeePC boots with `intel_idle.max_cstate=2 tsc=reliable`: the clock is the TSC, no clock system calls are
 left, and idle power is not higher. Tasks 8–10 (profiling) done the same evening; task 11's findings F1–F8 are under "Findings".
 The user chose (2026-12-15) F1 and F6 now (tasks 12, 13; then 14 on the EeePC), F3, F5 and F7 later (task 15); F2
-and F4 stay as findings. Tasks 12 and 13 done on the bench (0aa18ee, e39d467); asked the user for task 14, the EeePC deployment.**
+and F4 stay as findings. Tasks 12–14 done (0aa18ee, e39d467, on the EeePC 2026-12-16): a self-move costs 62% of a CPU with the
+pointer away (90% before this plan) and 68% with it on the path; the drag 57–61%. What is open: task 15 (F3, F5, F7,
+later by the user's choice), and F2 and F4, not chosen. The plan's chosen work is finished.**
 Earlier questions, both answered:
 - **Task 6:** may tasks 1, 2 and 4 be deployed on the EeePC and measured again? It needs: the checkout updated and
   the bridge built there; the user logs off; the new Wine copied over and the prefix steps run (about 9 minutes);
@@ -159,7 +161,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | 11 | Findings: fix tasks with expected savings; ask the user which to do | a decision | done 2026-12-15: the user chose F1 + F6 now, F3/F5/F7 later (F2, F4 not chosen) |
 | 12 | F1: Wine L0004, win32u keeps the non-client fonts' metrics instead of measuring them on every `SPI_GETNONCLIENTMETRICS` | bench: same `NONCLIENTMETRICS` values as before; `get_text_metr_size` gone from a self-move's proxy profile; EeePC proxy in a self-move about −4 points | done 2026-12-16, bench: same values, 6.1 → 0.3 µs per call; the profile on the EeePC in task 14 |
 | 13 | F6: proxy, the client table's loops stop at the highest slot in use | bench: `tests/wm_steps.sh` and the self-move unchanged in behaviour | done 2026-12-16, bench: frames made, freed, reused, moved and activated as before |
-| 14 | EeePC: deploy 12 and 13, then the self-move and the drag under `sample` (ask first) | numbers | open |
+| 14 | EeePC: deploy 12 and 13, then the self-move and the drag under `sample` (ask first) | numbers | done 2026-12-16, EeePC: self-move 65–66% → 62% (pointer away), 74% → 68% (on the path); proxy −6 to −8 points; drag unchanged |
 | 15 | Later (the user, 2026-12-15): F3 (the geometry channel), F5 (`WM_NORMAL_HINTS` read-back), F7 (kernel boot options) | – | parked |
 
 Tasks 8–10 can run in one EeePC sitting, with one go-ahead.
@@ -696,7 +698,31 @@ Steps (the user logs off once and on again; about 20 minutes in all):
 4. LOG.md: an entry and the Wine row of "Current state". Undo: `wine-install-old` back, the prefix steps again,
    `git checkout -B master 88fa995` and `bridge-wm/build.sh`.
 
-**Asked the user (2026-12-16)** for the go-ahead.
+**Asked the user (2026-12-16)** for the go-ahead. The user ran `apt upgrade` (libc6, dbus, samba, GStreamer; not
+Xorg or the kernel), said to prepare step 1, then logged off.
+- Step 1 done 00:26: checkout 8cfbfa0, `bridge-wm/build.sh` exit 0.
+- Step 2: `container-build.sh --deploy` done (`win32u.so` 0de3ec72, old 16d8bf0a in `wine-install-old`); the prefix
+  steps started 00:30:11 and ended after 679 s (00:41:36; no wineserver or Xvfb left). The user logged on and asked to give it a few minutes;
+  step 3 started 00:46.
+- **As built, step 3 (00:46–00:48, the same commands and xterm geometry as after task 7):**
+
+  | Scenario | After task 7 | After task 14 |
+  |---|---|---|
+  | idle, `sample 20` | 5.5% / 157 (2 minutes after logging on) | 4.2% / 134 (5 minutes after) |
+  | self-move, pointer at 901,501 | 65.3%, 66.4% | **62.1%, 61.5%** |
+  | — proxy / wineserver / Xorg / wm | 25.4, 25.9 / 14.1, 14.3 / 13.9, 14.1 / 7.3, 7.2 | **19.8, 19.5** / 14.4, 14.4 / 14.5, 13.6 / 7.3, 7.3 |
+  | self-move, pointer on the path | 74.5%, 73.8% | **67.5%, 68.4%** |
+  | — proxy / wineserver / Xorg | 33.1, 32.9 / 15.5, 15.1 / 13.3, 13.6 | **24.6, 25.0** / 15.8, 15.9 / 13.8, 14.0 |
+  | caption drag, proxy / wineserver / Xorg | 20.7, 20.0 / 13.5, 13.2 / 14.2, 13.7 | 20.0, 19.5 / 13.5, 13.5 / 15.0, 14.0 |
+
+  The proxy needs 6–8 points less in a self-move, about a quarter of its CPU: a bit more than the profile's shares
+  (`get_min_max_info` 19.6% → 3.2%, the table scan 2.4%) predicted; the difference is within run-to-run spread. The drag gains
+  little: there Wine moves the frame from X's ConfigureNotify with `SWP_NOSIZE`, and `handle_window_pos_changing`
+  calls `get_min_max_info` only when a size is set; the proxy's `place_frame` sets one in a self-move.
+  `CALLGRAPH=1` profile of the proxy during a self-move: `get_min_max_info` 19.6% → 3.2% of its samples,
+  `normalize_nonclientmetrics` 0.34%, `get_text_metr_size` gone. What is left: wineserver round trips
+  (`wine_server_call` 32.6%), `X11DRV_ProcessEvents` 13.3%, `usr1_handler` 11.3% (F3's APC, now the largest single
+  item). The test xterm closed afterwards; the screenshot shows a clean desktop.
 
 ### Tasks 8–10 as built (2026-12-15, EeePC, 23:42–23:52)
 
