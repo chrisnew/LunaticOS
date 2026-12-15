@@ -22,6 +22,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/inotify.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/uio.h>
 #include <time.h>
@@ -2614,6 +2615,112 @@ static void volume_key(const char *script)
     }
 }
 
+/* The geometry channel (plans/gui-costs.md, task 15), in the directory
+ * geometry: text.shm holds a header and geometry.tsv's lines, written under
+ * a sequence lock (odd while the text changes); the FIFO changes.fifo gets a
+ * byte after each change. The proxy reads the FIFO in a thread of its own,
+ * which Wine does with read() and poll() in the proxy, and takes the text
+ * from its mapping of the file. A renamed geometry.tsv in each step of a
+ * move woke the proxy through its watch on the IPC directory: a SIGUSR1 from
+ * wineserver, and about seven requests to take the change, watch again and
+ * read the file. A directory of its own, as the proxy's watch does not see
+ * into it: Linux 6.12 may report each write to a FIFO as a change of its
+ * directory. It stays when the WM ends, for the WM started after it. */
+#define GEOMETRY_SHM_SIZE (256 * 1024)
+struct geometry_shm
+{
+    char magic[8]; /* "W4WGEO1" */
+    uint32_t sequence, length;
+    char text[];
+};
+static struct geometry_shm *geometry_shm;
+static int geometry_fifo = -1;
+
+/* Opens or makes text.shm and changes.fifo in DIRECTORY; 0 on success. */
+static int open_geometry_files(const char *directory)
+{
+    char path[PATH_MAX];
+    struct stat st;
+    void *map;
+    int fd;
+    snprintf(path, sizeof(path), "%s/text.shm", directory);
+    fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
+    if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode) ||
+        (st.st_size < GEOMETRY_SHM_SIZE && ftruncate(fd, GEOMETRY_SHM_SIZE)) ||
+        (map = mmap(NULL, GEOMETRY_SHM_SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0)) == MAP_FAILED)
+    {
+        perror(path);
+        if (fd >= 0) close(fd);
+        return -1;
+    }
+    close(fd);
+    snprintf(path, sizeof(path), "%s/changes.fifo", directory);
+    if (mkfifo(path, 0600) && errno != EEXIST) perror(path);
+    /* Read and write: neither the open nor a write waits for a reader. */
+    geometry_fifo = open(path, O_RDWR | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW);
+    if (geometry_fifo < 0 || fstat(geometry_fifo, &st) || !S_ISFIFO(st.st_mode))
+    {
+        perror(path);
+        if (geometry_fifo >= 0) close(geometry_fifo);
+        geometry_fifo = -1;
+        munmap(map, GEOMETRY_SHM_SIZE);
+        return -1;
+    }
+    geometry_shm = map;
+    memcpy(geometry_shm->magic, "W4WGEO1", 8);
+    return 0;
+}
+
+static void open_geometry_channel(void)
+{
+    char final[PATH_MAX], fresh[PATH_MAX];
+    struct stat st;
+    ipc_path(final, sizeof(final), "geometry");
+    if (!lstat(final, &st) && S_ISDIR(st.st_mode))
+    {
+        if (open_geometry_files(final)) return;
+    }
+    else
+    {
+        /* Made complete under another name: the proxy, told of "geometry",
+         * finds both files in it. */
+        ipc_path(fresh, sizeof(fresh), "geometry.new");
+        if ((mkdir(fresh, 0700) && errno != EEXIST) || open_geometry_files(fresh)) return;
+        if (rename(fresh, final))
+        {
+            perror(final);
+            munmap(geometry_shm, GEOMETRY_SHM_SIZE);
+            geometry_shm = NULL;
+            close(geometry_fifo);
+            geometry_fifo = -1;
+            return;
+        }
+    }
+    unlink_ipc("geometry.tsv"); /* the proxy would take it for the current one */
+}
+
+static void publish_geometry(const char *text, size_t length)
+{
+    uint32_t sequence = __atomic_load_n(&geometry_shm->sequence, __ATOMIC_RELAXED) | 1;
+    size_t room = GEOMETRY_SHM_SIZE - sizeof(*geometry_shm);
+    if (length > room)
+    {
+        /* Some thousand windows: the lines that fit. */
+        length = room;
+        while (length && text[length - 1] != '\n') length--;
+    }
+    __atomic_store_n(&geometry_shm->sequence, sequence, __ATOMIC_RELAXED);
+    __atomic_thread_fence(__ATOMIC_RELEASE);
+    memcpy(geometry_shm->text, text, length);
+    __atomic_store_n(&geometry_shm->length, (uint32_t)length, __ATOMIC_RELAXED);
+    __atomic_store_n(&geometry_shm->sequence, sequence + 1, __ATOMIC_RELEASE);
+    /* The frames' moves first: the proxy takes a frame that is not yet
+     * where its client is for one that Win32 moved, and places it itself. */
+    xcb_flush(conn);
+    /* A full FIFO (no proxy reads it) already holds a byte for it. */
+    if (write(geometry_fifo, "g", 1) < 0 && errno != EAGAIN && errno != EINTR) perror("changes.fifo");
+}
+
 /* Publish native geometry from the cache, without X round trips. */
 static void write_geometry(void)
 {
@@ -2630,7 +2737,8 @@ static void write_geometry(void)
     }
     if (!same_text(t.data, previous_geometry))
     {
-        write_ipc("geometry.tmp", "geometry.tsv", t.data, t.length);
+        if (geometry_shm) publish_geometry(t.data, t.length);
+        else write_ipc("geometry.tmp", "geometry.tsv", t.data, t.length);
         replace_text(&previous_geometry, t.data);
     }
     free(t.data);
@@ -4288,6 +4396,7 @@ int main(int argc, char **argv)
         screen = it.data;
     }
     root = screen->root;
+    open_geometry_channel(); /* before setup_wm, which may write the geometry */
     setup_wm();
     run();
     return 0;

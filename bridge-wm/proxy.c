@@ -60,6 +60,26 @@ static BOOL geometry_noticed;
 /* A file other than geometry.tsv changed: switch.tsv, shellkeys.tsv and
  * snapping.tsv are read again (each read is wineserver requests). */
 static BOOL files_changed = TRUE;
+/* The X11 WM's geometry channel (wm.c, open_geometry_channel): its text in
+ * geometry/text.shm under a sequence lock, and the FIFO geometry/changes.fifo,
+ * which gets a byte after each change. Read by geometry_reader, a thread of
+ * its own: the FIFO is synchronous, so Wine reads it with read() and poll()
+ * here, without wineserver. Before, each step of a move renamed
+ * geometry.tsv, and the directory watch's completion came as a SIGUSR1 from
+ * wineserver with about seven requests (plans/gui-costs.md, task 15).
+ * geometry.tsv stays for labwc, which writes it. */
+struct geometry_shm
+{
+    char magic[8]; /* "W4WGEO1" */
+    UINT32 sequence, length;
+    char text[];
+};
+#define GEOMETRY_SHM_SIZE (256 * 1024)
+static const volatile struct geometry_shm *geometry_view;
+static HANDLE geometry_event;
+/* The sequence of the text frame_geometry read last (always even). */
+static UINT32 geometry_seen = 1;
+static char geometry_copy[GEOMETRY_SHM_SIZE];
 static char frames_text[MAX_CLIENTS * 96];
 static BOOL frames_written;
 
@@ -742,19 +762,130 @@ static BOOL geometry_line(const char *line, unsigned long *xid, long long *x, lo
     return TRUE;
 }
 
+static DWORD WINAPI geometry_reader(void *fifo)
+{
+    static char bytes[4096];
+    DWORD got;
+    /* Several changes may come as one read: the text is the latest anyway. */
+    while (ReadFile(fifo, bytes, sizeof(bytes), &got, NULL)) SetEvent(geometry_event);
+    fprintf(stderr, "changes.fifo: %lu, frames no longer follow moves\n", GetLastError());
+    return 1;
+}
+
+/* Use the WM's geometry channel: at start, and when the WM makes its
+ * directory (the directory watch names it, complete with both files). */
+static void geometry_attach(void)
+{
+    WCHAR path[MAX_PATH + 32];
+    HANDLE file, mapping, fifo, thread;
+    const struct geometry_shm *view = NULL;
+    LARGE_INTEGER size;
+    if (geometry_view) return;
+    swprintf(path, MAX_PATH + 32, L"%ls\\geometry\\text.shm", directory);
+    file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                       OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) return;
+    if (GetFileSizeEx(file, &size) && size.QuadPart >= GEOMETRY_SHM_SIZE &&
+        (mapping = CreateFileMappingW(file, NULL, PAGE_READONLY, 0, GEOMETRY_SHM_SIZE, NULL)))
+    {
+        view = MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, GEOMETRY_SHM_SIZE);
+        CloseHandle(mapping);
+    }
+    CloseHandle(file);
+    if (!view) return;
+    if (memcmp(view->magic, "W4WGEO1", 8)) { UnmapViewOfFile(view); return; }
+    swprintf(path, MAX_PATH + 32, L"%ls\\geometry\\changes.fifo", directory);
+    /* Also for writing: Linux opens a FIFO for both without waiting for a
+     * writer, and its reader never sees the end while it is one itself. */
+    fifo = CreateFileW(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
+                       FILE_ATTRIBUTE_NORMAL, NULL);
+    if (fifo == INVALID_HANDLE_VALUE) { UnmapViewOfFile(view); return; }
+    if (!geometry_event) geometry_event = CreateEventW(NULL, FALSE, FALSE, NULL);
+    if (!geometry_event || !(thread = CreateThread(NULL, 0, geometry_reader, fifo, 0, NULL)))
+    {
+        fprintf(stderr, "geometry channel unavailable: %lu\n", GetLastError());
+        CloseHandle(fifo);
+        UnmapViewOfFile(view);
+        return;
+    }
+    CloseHandle(thread);
+    geometry_view = view;
+    geometry_seen = 1; /* read it once */
+    fprintf(stderr, "geometry channel in use\n");
+}
+
+static UINT32 geometry_sequence(void)
+{
+    return __atomic_load_n(&geometry_view->sequence, __ATOMIC_ACQUIRE);
+}
+
+/* The current geometry text in geometry_copy, NUL-terminated, from the WM's
+ * shared file or else geometry.tsv; SEQUENCE gets the shared file's.
+ * FALSE when there is none. */
+static BOOL geometry_text(UINT32 *sequence)
+{
+    *sequence = 1;
+    if (geometry_view)
+    {
+        unsigned tries;
+        for (tries = 0; tries < 200; ++tries)
+        {
+            UINT32 before = geometry_sequence(), length;
+            if (before & 1)
+            {
+                Sleep(tries < 20 ? 0 : 1); /* the WM writes it now */
+                continue;
+            }
+            length = __atomic_load_n(&geometry_view->length, __ATOMIC_RELAXED);
+            if (length > GEOMETRY_SHM_SIZE - sizeof(struct geometry_shm))
+                length = GEOMETRY_SHM_SIZE - sizeof(struct geometry_shm);
+            memcpy(geometry_copy, (const char *)geometry_view->text, length);
+            __atomic_thread_fence(__ATOMIC_ACQUIRE);
+            if (__atomic_load_n(&geometry_view->sequence, __ATOMIC_RELAXED) == before)
+            {
+                geometry_copy[length] = 0;
+                *sequence = before;
+                return TRUE;
+            }
+        }
+        fprintf(stderr, "text.shm: no complete text\n");
+        return FALSE;
+    }
+    {
+        WCHAR path[MAX_PATH + 32];
+        FILE *file;
+        size_t length;
+        swprintf(path, MAX_PATH + 32, L"%ls\\geometry.tsv", directory);
+        if (!(file = _wfopen(path, L"rb"))) return FALSE;
+        length = fread(geometry_copy, 1, sizeof(geometry_copy) - 1, file);
+        fclose(file);
+        geometry_copy[length] = 0;
+        return TRUE;
+    }
+}
+
+/* The next line of geometry_copy from *POSITION, NUL-terminated, or NULL. */
+static char *geometry_next_line(char **position)
+{
+    char *line = *position, *end;
+    if (!*line) return NULL;
+    end = strchr(line, '\n');
+    if (end) { *end = 0; *position = end + 1; }
+    else *position = line + strlen(line);
+    return line;
+}
+
 /* A new frame goes around its client before it shows: placed once shown, it
  * was painted twice, at its first place and size and again at the client's. */
 static void place_new_frame(struct client *c)
 {
-    WCHAR path[MAX_PATH + 32];
-    FILE *file;
     unsigned long xid;
     long long x, y, width, height, maximized;
-    char line[240];
+    char *position = geometry_copy, *line;
     RECT workarea;
-    swprintf(path, MAX_PATH + 32, L"%ls\\geometry.tsv", directory);
-    if (!(file = _wfopen(path, L"rb"))) return;
-    while (fgets(line, sizeof(line), file))
+    UINT32 sequence;
+    if (!geometry_text(&sequence)) return;
+    while ((line = geometry_next_line(&position)))
         if (geometry_line(line, &xid, &x, &y, &width, &height, &maximized, &workarea) && xid == c->xid)
         {
             c->workarea = workarea;
@@ -762,7 +893,6 @@ static void place_new_frame(struct client *c)
             if (!maximized) place_frame(c);
             break;
         }
-    fclose(file);
 }
 
 /* A frame that Wine reported away from its client (proxy_proc) and that is
@@ -781,18 +911,18 @@ static void frame_geometry(void)
     FILE *file;
     unsigned long xid;
     long long x, y, width, height, maximized;
-    char line[240];
+    char *position = geometry_copy, *line;
     RECT workarea;
     unsigned i;
-    swprintf(path, MAX_PATH + 32, L"%ls\\geometry.tsv", directory);
-    file = _wfopen(path, L"rb");
-    if (!file)
+    UINT32 sequence;
+    if (!geometry_text(&sequence))
     {
         for (i = 0; i < client_top; ++i)
             if (clients[i].xid) send_frame_move(&clients[i]);
         return;
     }
-    while (fgets(line, sizeof(line), file))
+    geometry_seen = sequence;
+    while ((line = geometry_next_line(&position)))
     {
         if (!geometry_line(line, &xid, &x, &y, &width, &height, &maximized, &workarea)) continue;
         for (i = 0; i < client_top; ++i)
@@ -818,7 +948,6 @@ static void frame_geometry(void)
                 break;
             }
     }
-    fclose(file);
     /* Frames whose clients geometry.tsv does not list (yet). */
     for (i = 0; i < client_top; ++i)
         if (clients[i].xid) send_frame_move(&clients[i]);
@@ -2358,6 +2487,7 @@ int wmain(int argc, WCHAR **argv)
     shell_key_events(TRUE);
     snap_compositor_events(TRUE);
     hung_start(directory);
+    geometry_attach();
     /* In the session, the Unix path of the keyboard program (session/keyboard.c) comes too. */
     if (argc == 3)
     {
@@ -2434,11 +2564,23 @@ int wmain(int argc, WCHAR **argv)
          * waiting to be noticed (the WM writes it before it moves the
          * frame): taken now, the file is read once, not again in a pass of
          * its own. */
-        if (dirty || geometry_dirty)
         {
-            if (dirty || geometry_noticed || WaitForSingleObject(changes, 0) != WAIT_OBJECT_0) continue;
+            HANDLE handles[2] = {changes, geometry_event};
+            DWORD count = geometry_view ? 2 : 1, woke;
+            if (dirty || geometry_dirty)
+            {
+                if (dirty || geometry_noticed) continue;
+                woke = WaitForMultipleObjects(count, handles, FALSE, 0);
+            }
+            else woke = MsgWaitForMultipleObjects(count, handles, FALSE, INFINITE, QS_ALLINPUT);
+            if (count == 2 && woke == WAIT_OBJECT_0 + 1)
+            {
+                /* The FIFO's bytes for a text already read bring no pass. */
+                if (geometry_sequence() != geometry_seen) geometry_dirty = geometry_noticed = TRUE;
+                continue;
+            }
+            if (woke != WAIT_OBJECT_0) continue;
         }
-        else if (MsgWaitForMultipleObjects(1, &changes, FALSE, INFINITE, QS_ALLINPUT) != WAIT_OBJECT_0) continue;
         {
             DWORD size = 0;
             BOOL done = watch != INVALID_HANDLE_VALUE && GetOverlappedResult(watch, &watching, &size, FALSE);
@@ -2453,6 +2595,7 @@ int wmain(int argc, WCHAR **argv)
             {
                 dirty = files_changed = TRUE; /* an overflow or an error: everything */
                 hung_changed();
+                geometry_attach();
             }
             else
             {
@@ -2470,8 +2613,10 @@ int wmain(int argc, WCHAR **argv)
                      * names, change nothing here. */
                     if ((n > 4 && (!_wcsicmp(name + n - 4, L".cmd") || !_wcsicmp(name + n - 4, L".tmp"))) ||
                         !_wcsicmp(name, L"tray-in") || !_wcsicmp(name, L"frames.tsv") ||
-                        !_wcsicmp(name, L"proxy.lock") || !_wcsicmp(name, L"ghosts.tsv")) {}
+                        !_wcsicmp(name, L"proxy.lock") || !_wcsicmp(name, L"ghosts.tsv") ||
+                        !_wcsicmp(name, L"geometry.new")) {}
                     else if (!_wcsicmp(name, L"hung.tsv")) hung_changed();
+                    else if (!_wcsicmp(name, L"geometry")) geometry_attach();
                     else if (!_wcsicmp(name, L"geometry.tsv")) geometry_dirty = geometry_noticed = TRUE;
                     else dirty = files_changed = TRUE;
                     if (!note->NextEntryOffset) break;

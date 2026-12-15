@@ -1,13 +1,10 @@
 # Plan: cheaper window moves and drawing on the EeePC
 
-Status (2026-12-15): **tasks 1–7 done and on the EeePC (3d33c3a, cdc8d64, 5752354, aa176e1, d4dc9b6, a92551a,
-3688d2b, pushed): a Linux window moving itself costs 65–66% of a CPU instead of 90%, a drag 57–61% instead of
-70–74%. The EeePC boots with `intel_idle.max_cstate=2 tsc=reliable`: the clock is the TSC, no clock system calls are
-left, and idle power is not higher. Tasks 8–10 (profiling) done the same evening; task 11's findings F1–F8 are under "Findings".
-The user chose (2026-12-15) F1 and F6 now (tasks 12, 13; then 14 on the EeePC), F3, F5 and F7 later (task 15); F2
-and F4 stay as findings. Tasks 12–14 done (0aa18ee, e39d467, on the EeePC 2026-12-16): a self-move costs 62% of a CPU with the
-pointer away (90% before this plan) and 68% with it on the path; the drag 57–61%. What is open: task 15 (F3, F5, F7,
-later by the user's choice), and F2 and F4, not chosen. The plan's chosen work is finished.**
+Status (2026-12-16): **tasks 1–14 done and on the EeePC: a self-move costs 62% of a CPU with the pointer away (90%
+before this plan) and 68% with it on the path; a drag 57–61% (70–74% before). The EeePC boots with
+`intel_idle.max_cstate=2 tsc=reliable`. The user chose (2026-12-16, D3) to go on with F3, F5 and F7: tasks 15–18.
+Task 15 (F3, the geometry channel without files) done on the bench; next 16 (F5, Wine L0005) on the bench, then
+17 (both on the EeePC) and 18 (F7, boot options), which the user left to my discretion. F2 and F4 stay findings.**
 Earlier questions, both answered:
 - **Task 6:** may tasks 1, 2 and 4 be deployed on the EeePC and measured again? It needs: the checkout updated and
   the bridge built there; the user logs off; the new Wine copied over and the prefix steps run (about 9 minutes);
@@ -49,6 +46,11 @@ else could be made cheaper in the GUI and its drawing, and whether a compositor 
   that the TSC stays the clock source, after seeing task 5's numbers (clock reads 0.1% of a CPU at idle, up to 2.2%
   in a self-move). Its cost in idle power is measured before and after (task 7).
 - **The user (2026-12-15): task 6 may run** (logged off for the deployment).
+- **D3 (2026-12-16): F3, F5 and F7 now** (task 15 un-parked, split into tasks 15–18). The user's words: F3, each step
+  of a move reaches the proxy through its watch on the IPC folder, as a signal, now the proxy's largest single cost
+  (11%); F5, Wine reads back X size hints it has just written; F7, kernel boot options to try, as with the clock.
+- **The user (2026-12-16): deploy to the EeePC at my discretion**; to log the user off for a Wine install, end the
+  session with `loginctl terminate-session` (no need to ask for each step of tasks 17 and 18).
 
 ## What is known (2026-12-15)
 
@@ -162,7 +164,10 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | 12 | F1: Wine L0004, win32u keeps the non-client fonts' metrics instead of measuring them on every `SPI_GETNONCLIENTMETRICS` | bench: same `NONCLIENTMETRICS` values as before; `get_text_metr_size` gone from a self-move's proxy profile; EeePC proxy in a self-move about −4 points | done 2026-12-16, bench: same values, 6.1 → 0.3 µs per call; the profile on the EeePC in task 14 |
 | 13 | F6: proxy, the client table's loops stop at the highest slot in use | bench: `tests/wm_steps.sh` and the self-move unchanged in behaviour | done 2026-12-16, bench: frames made, freed, reused, moved and activated as before |
 | 14 | EeePC: deploy 12 and 13, then the self-move and the drag under `sample` (ask first) | numbers | done 2026-12-16, EeePC: self-move 65–66% → 62% (pointer away), 74% → 68% (on the path); proxy −6 to −8 points; drag unchanged |
-| 15 | Later (the user, 2026-12-15): F3 (the geometry channel), F5 (`WM_NORMAL_HINTS` read-back), F7 (kernel boot options) | – | parked |
+| 15 | F3: the WM publishes the geometry in `geometry.shm` and nudges `geometry.fifo`; the proxy reads the FIFO in a thread of its own, without wineserver | bench: no `read_directory_changes`, `read_change`, `open_file` or `close_handle` from the proxy per step of a self-move; no SIGUSR1; `wm_steps.txt` unchanged; EeePC proxy −2 to −3 points, wm −2 | done 2026-12-16, bench: proxy 24 → 17 requests per step, 895 → 596 wakeups/s |
+| 16 | F5: Wine L0005, winex11 takes the `WM_NORMAL_HINTS` of its own pending write without reading them back | bench: no `GetProperty(WM_NORMAL_HINTS)` round trip per step; the hints' trace says no "mismatch" | – |
+| 17 | EeePC: deploy 15 and 16, the self-move and the drag under `sample`, a proxy profile (ask first) | numbers | – |
+| 18 | F7: boot options `psi=0 cgroup.memory=nokmem randomize_kstack_offset=off` and an `lsm=` without the inactive TOMOYO, IMA, EVM and IPE (ask first, as task 7) | EeePC: about −2 points in every move, to measure | – |
 
 Tasks 8–10 can run in one EeePC sitting, with one go-ahead.
 
@@ -723,6 +728,117 @@ Xorg or the kernel), said to prepare step 1, then logged off.
   `normalize_nonclientmetrics` 0.34%, `get_text_metr_size` gone. What is left: wineserver round trips
   (`wine_server_call` 32.6%), `X11DRV_ProcessEvents` 13.3%, `usr1_handler` 11.3% (F3's APC, now the largest single
   item). The test xterm closed afterwards; the screenshot shows a clean desktop.
+
+### Task 15: F3, the geometry channel without files
+
+What happens now in each step of a self-move or a drag (task 9's profile): the WM writes `geometry.tmp` and renames it to
+`geometry.tsv` (`write_ipc`: open, write, close, rename; about 35% of the wm). wineserver's inotify sees it and completes
+the proxy's `ReadDirectoryChangesW`. Completing it needs the proxy's own code (`read_changes_apc` copies the names), so
+wineserver sends SIGUSR1 to the proxy's main thread, which waits in ntsync and so is not in a server wait
+(`queue_apc` in `server/thread.c`). The proxy then makes about seven requests: `select` twice and `read_change` for the
+APC, `read_directory_changes` to watch again (in wineserver `inotify_add_watch` and a `readlink` each time), and
+`open_file`, `get_handle_fd` and `close_handle` to read `geometry.tsv`. `usr1_handler` alone was 11.3% of the proxy
+after task 14.
+
+The change:
+- **WM (`bridge-wm/wm.c`):** at start it opens (creates if missing, never removes or truncates) `geometry.shm` in the
+  IPC directory, 256 KB: a header (`W4WGEO1` and a NUL, a 32-bit sequence, a 32-bit length) and then the same text
+  as `geometry.tsv`. It also makes the FIFO `geometry.fifo` (if missing) and opens it `O_RDWR | O_NONBLOCK`, so that
+  neither open nor write ever blocks. `write_geometry` writes the text under a sequence lock (odd while writing) and
+  then one byte into the FIFO (`EAGAIN`, a full FIFO, is ignored: a byte is already waiting). It no longer writes
+  `geometry.tsv` and removes one left from before. If the shared file or the FIFO cannot be made, it writes
+  `geometry.tsv` as before.
+- **Proxy (`bridge-wm/proxy.c`):** when both exist (at start, and in each whole pass until then: the WM's new FIFO is
+  a change in the directory), it maps `geometry.shm` read-only (`CreateFileMappingW`, `MapViewOfFile`: Wine maps it
+  `MAP_SHARED`, so the WM's writes show at once), opens the FIFO with `GENERIC_READ | GENERIC_WRITE` (Linux opens a
+  FIFO `O_RDWR` without waiting for a writer, and a reader that is also a writer never sees the end) and starts a
+  thread that reads it. The FIFO is synchronous (no `FILE_FLAG_OVERLAPPED`) and Wine reports it as `FD_TYPE_CHAR`, so
+  `NtReadFile` reads it with `read()` and waits with `poll()` in the proxy itself (`dlls/ntdll/unix/file.c`), with no
+  request. The thread sets an auto-reset event per read. The main loop waits for it as well; when the sequence in the
+  shared file differs from the last one read, it runs the geometry pass. `frame_geometry` and `place_new_frame` take
+  the text from the shared file (copied under the sequence lock) instead of the file; `geometry.tsv` stays the
+  fallback, for labwc (Wayland) and `tools/eeepc/miniwm.c`.
+- **Tests and docs:** `tests/wm_steps.py` reads the text from `geometry.shm` where `geometry.tsv` is gone, so
+  `wm_steps.txt` stays the same. docs/architecture.md: the IPC table and "XP frames for Linux windows".
+
+Checks (bench `w4w-render`, the scenario of "How to work"; numbers of a 6 s self-move of 180 steps and a drag, before and
+after, each twice):
+- `measure.sh` with `+server` traced: `tracesum.py` per process and `--step PID set_window_pos` for the proxy: the requests
+  above are gone; `measure.sh`'s syscalls for the wm: no `openat`/`rename` per step.
+- `tests/wm_steps.sh`: PASS, `wm_steps.txt` unchanged.
+- Restarts: `pkill -x wm` (the supervisor starts it again) and then a self-move: the frame follows. `pkill -x proxy.exe`
+  with an xterm open (no Windows program open): the frames come back around it. A new xterm gets its frame at once.
+- **Stop and ask** if Wine opens the FIFO in a way that blocks wineserver, or if the read goes through wineserver after
+  all (requests per step not lower).
+- **As built (2026-12-16, bench `w4w-render`):** the two files are in a directory of their own, `geometry/text.shm` and
+  `geometry/changes.fifo`, made as `geometry.new` and renamed: a FIFO in the IPC directory itself could wake the proxy's
+  watch on every byte (on this machine's kernel 7.0 a write to a FIFO raised no inotify event on its directory, tested
+  with a control file; Debian 13's 6.12 on the EeePC may still raise `IN_MODIFY`, which `LAST_WRITE` watches). The
+  proxy attaches at start, on a notification named `geometry` and on an overflow. A byte for a text already read
+  (same sequence) brings no pass. The WM flushes X before it writes the byte, so the frame's move reaches X before the
+  proxy looks. `tests/wm_steps.py` reads `geometry/text.shm` (`geometry_text()`).
+- Bench numbers, 6 s self-move of 180 steps, pointer away (the committed bridge built in the container, then this one):
+
+  | | before | after |
+  |---|---|---|
+  | proxy wakeups/s, reads, writes | 894–900, 7,182–7,252, 6,050–6,105 | 595–597, 4,277–4,283, 4,098–4,108 |
+  | wineserver wakeups/s, reads | 936–951, 6,479–6,531 | 580, 3,251–3,254 |
+  | wm wakeups/s, CPU ticks, reads | 121–125, 6, 1,064–1,068 | 119, 1–2, 711–715 |
+  | proxy requests (`+server`), per step | 4,352 in 178 steps, 24 | 3,039, 17 |
+
+  The seven gone per step: `select` twice, `read_change`, `read_directory_changes`, `create_file`, `get_handle_fd`,
+  `close_handle`. The step's `set_window_pos` has `SWP_NOSIZE` (0x0815): it is Wine's own from the ConfigureNotify, so
+  `place_frame` found the frame in place. The drag: no `read_change` either (proxy 3,999 requests in 5 s).
+- Checked: `tests/wm_steps.sh` PASS; a drag (the xterm follows its frame); `pkill -x wm` and then a self-move (the frame
+  follows, no `geometry.tsv` left); `pkill -x proxy.exe`: the frame back around x1, "geometry channel in use" logged
+  again, a new xterm x2 framed at the cascade place, x1 moved with `xdotool windowmove` afterwards (the frame follows);
+  maximize and restore of x1 (the shared text said `maximized 1`, then 0).
+
+### Task 16: F5, Wine L0005, the size hints of its own write
+
+`sync_window_position` (`dlls/winex11.drv/window.c`) calls `set_size_hints` on every move, and the hints carry the
+position (`PPosition`), so every step of a move writes `WM_NORMAL_HINTS` (`window_set_wm_normal_hints`, which keeps the
+request's serial in `wm_normal_hints_serial`). The PropertyNotify that comes back makes `handle_wm_normal_hints_notify`
+(`event.c`) read the property with `XGetWMNormalHints`, a round trip to Xorg (3.4% of the proxy in a self-move). For an
+event of Wine's own pending write (`event->serial <= wm_normal_hints_serial`), the property holds what Wine wrote last:
+requests on one connection run in order and only the client writes its `WM_NORMAL_HINTS` (ICCCM 4.1.2.3). An older
+event is ignored by `handle_state_change` anyway ("old"). So the patch takes `pending_state.wm_normal_hints` for such an
+event and reads the property only when no write of Wine's own is pending.
+- Check: `+x11drv` on the bench during a self-move: the `WM_NORMAL_HINTS` traces with the expected serial and no
+  "mismatch", before and after; a counter of the reads skipped (a TRACE line). A probe is not needed: no Win32 API
+  changes.
+- WineHQ: good (a round trip saved, no change in behaviour).
+- Not in this patch, to decide after task 17: not rewriting hints whose only change is the position of a mapped window
+  (saves Xorg's ChangeProperty and the PropertyNotify to Wine and the WM; a change in behaviour: maybe).
+
+### Task 17: EeePC, tasks 15 and 16 (ask first)
+
+As task 14: the checkout and `bridge-wm/build.sh` there; the user logs off; `wine/container-build.sh --deploy
+192.168.1.9` and `tools/eeepc/prefix-steps.sh` there (about 12 minutes); the user logs on. Then the same xterm, `sample`
+during `selfmove.py` with the pointer away (twice) and on the path (twice), `dragbench.py` twice, and
+`CALLGRAPH=1 KEEP=1 profile.sh` of the proxy in a self-move (`usr1_handler`, `read_changes_apc` and
+`XGetWMNormalHints` gone). A LOG.md entry and the Wine row. Undo: `wine-install-old`, the prefix steps, the commit before
+and `bridge-wm/build.sh`.
+
+### Task 18: F7, boot options (ask first, as task 7)
+
+Task 9's profiles (`.local/profiles/selffp`, `dragfp`), the share of all samples of the four processes as leaf:
+PSI (`psi_group_change` and others) about 2%; memcg's slab hooks (`__memcg_slab_post_alloc_hook`, `..._free_hook`)
+about 1%; `prandom_u32_state` from `do_syscall_64` (the kernel stack offset randomized per system call) 0.4%; LSMs
+1.6–2.1%, of which AppArmor 0.9–1.0%, TOMOYO 0.44–0.75%, the BPF LSM 0.3%, Landlock 0.14–0.25%. At about 60% of a CPU
+in a move that is about 2 points in all.
+- **Set A (low risk):** `psi=0` (no pressure statistics: `/proc/pressure` goes; systemd-oomd uses them, check that it is
+  not installed), `cgroup.memory=nokmem` (memory cgroups no longer count kernel memory such as slabs; pages still
+  counted), `randomize_kstack_offset=off` (a hardening feature against some kernel exploits).
+- **Set B, the LSMs:** `lsm=` with the list the kernel runs now minus TOMOYO, IMA, EVM and IPE, which act only with a
+  policy, and there is none (to check: `/sys/kernel/security/` and the boot log). AppArmor, Yama, Landlock, BPF (systemd
+  uses it), capability and lockdown stay.
+- Steps: the "before" numbers are task 17's (the same session, no reboot between). Keep `/etc/default/grub` as
+  `/etc/default/grub.before-f7`, add the options to `GRUB_CMDLINE_LINUX_DEFAULT`, `update-grub`, the user reboots and
+  logs on. Check `/proc/cmdline`, `cat /sys/kernel/security/lsm`, no `/proc/pressure`. Then the measurements of task 17
+  and a profile. A LOG.md entry and the Boot row (this machine's choice, not setup's). Undo: `grub.before-f7` back,
+  `update-grub`, reboot.
+- Ask the user: set A, set A and B, or neither.
 
 ### Tasks 8–10 as built (2026-12-15, EeePC, 23:42–23:52)
 

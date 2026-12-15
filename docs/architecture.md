@@ -63,7 +63,7 @@ fitted into its frame (`_NET_FRAME_EXTENTS`) is not placed again. A WM that ends
   screen all of a screen saver's windows go, in that order.
 - Gives full screen (`_NET_WM_STATE_FULLSCREEN`): a Linux window that asks for it (or maps with it) covers, without a border, the
   monitor it was on before (the RandR monitor it overlaps most, or the nearest; one made with `xrandr --setmonitor` counts as
-  one), and leaves it for the rectangle it had. Its XP frame stays at that rectangle under it (`geometry.tsv` gives the proxy that
+  one), and leaves it for the rectangle it had. Its XP frame stays at that rectangle under it (the geometry the WM publishes gives the proxy that
   one), so its taskbar button stays, and frame moves, the proxy's `geometry` commands and the window's own requests do not move it
   meanwhile; maximizing or restoring it then changes only the rectangle it returns to. Wine sizes its own full screen windows. As on
   XP, the active full screen window (Linux or Wine), with the windows it owns, covers the taskbar; topmost windows stay above it.
@@ -91,7 +91,7 @@ fitted into its frame (`_NET_FRAME_EXTENTS`) is not placed again. A WM that ends
 
 The WM does not wake periodically. It wakes on X events, inotify on the IPC directory and signals, and writes only files whose contents
 changed. It remembers window positions and titles from X events to cut down on round trips to X. A window drag brings an X event per
-step; moving a Wine window does not re-check the files, and when only a Linux window's position changed only `geometry.tsv` is rewritten.
+step; moving a Wine window does not re-check the files, and when only a Linux window's position changed only the geometry is published (`geometry/` below).
 
 Wine windows get no frame and no stand-in. Wine decides the size of its own maximized windows (patch 0031).
 
@@ -104,7 +104,8 @@ A Win32 process running on Wine. For each Linux window it creates a Win32 window
   Linux window appears to have an XP frame.
 - Actions on the frame's buttons and on the taskbar (minimize, maximize, close, move) are passed to the WM in command files.
 - Shell hooks (HSHELL_WINDOWCREATED and so on) are sent by the proxy to the recipients that Wine patch 0026 recorded.
-- It does not wake periodically. It wakes on change notifications of the IPC directory and on Win32 WinEvents (foreground, minimize,
+- It does not wake periodically. It wakes on change notifications of the IPC directory, on the WM's geometry channel (a thread of its
+  own reads `geometry/changes.fifo`) and on Win32 WinEvents (foreground, minimize,
   window creation and destruction, title changes).
 - In the XP session, a thread of its own follows XP's input languages (`HKCU\Keyboard Layout`) and runs
   `.local/bridge/keyboard apply` (`session/keyboard.c`) after each change, which sets the XKB layout. It gets the program's path
@@ -120,14 +121,15 @@ same directory and then renamed, so readers never see a half-written file. Each 
 |---|---|---|
 | `windows.tsv` | WM → proxy | The list of Linux windows. One line per window: `XID(hex) TAB minimized(0/1) TAB active(0/1) TAB title` (a dialog hidden with its minimized owner is not minimized: 0) |
 | `owners.tsv` | WM → proxy | The owner of each owned (transient) Linux window in `windows.tsv`: `XID TAB OWNER-XID`. Written before `windows.tsv` |
-| `geometry.tsv` | WM → proxy | `XID x y width height maximized(0/1) workarea-x workarea-y workarea-width workarea-height` (the position of the Linux window's contents) |
+| `geometry/text.shm`, `geometry/changes.fifo` | WM → proxy | The geometry of the Linux windows, one line each: `XID x y width height maximized(0/1) workarea-x workarea-y workarea-width workarea-height` (the position of the Linux window's contents). `text.shm` (256 KB) holds `W4WGEO1`, a NUL, a 32-bit sequence and a 32-bit length, then the lines; the WM writes them under a sequence lock (the sequence is odd while it writes) and then a byte into the FIFO `changes.fifo`. The proxy maps the file, and a thread of its own reads the FIFO: the FIFO is synchronous, so Wine reads it with `read()` and `poll()` in the proxy, without wineserver. Until 2026-12-16 the WM renamed `geometry.tsv` in every step of a move, and each rename reached the proxy as a completion of its directory watch: a SIGUSR1 from wineserver and seven requests (plans/gui-costs.md, task 15). The directory (0700) is made as `geometry.new` and renamed, so the proxy, told of `geometry`, finds both files; it is a directory of its own because Linux 6.12 may report each write to a FIFO as a change of the directory it is in. Both stay when the WM ends, for the next one |
+| `geometry.tsv` | labwc → proxy | The same lines as a file, written by labwc (Wayland) and `tools/eeepc/miniwm.c`; the proxy reads it when there is no `geometry/`. The X11 WM removes one left over |
 | `frames.tsv` | proxy → WM | `HWND XID left right top bottom maximized minimized border-x border-y` (the size of the frame's margins) |
-| `PID-NUMBER.cmd` | proxy → WM | `activate`, `minimize`, `close`, `maximize`, `restore` and an XID, or `geometry XID x y width height`, or `switch XID`. The WM reads each process's files in number order. `geometry` comes only for a frame that Win32 moved (a caption drag, Cascade Windows), not for one the WM moved with its client: the proxy checks the frame against `geometry.tsv` before it sends one |
+| `PID-NUMBER.cmd` | proxy → WM | `activate`, `minimize`, `close`, `maximize`, `restore` and an XID, or `geometry XID x y width height`, or `switch XID`. The WM reads each process's files in number order. `geometry` comes only for a frame that Win32 moved (a caption drag, Cascade Windows), not for one the WM moved with its client: the proxy checks the frame against the WM's geometry before it sends one |
 | `switch.tsv` | WM → proxy | Alt+Tab state: `number tab-count state` (state: o = showing, c = confirmed, x = cancelled) |
 | `shellkeys.tsv` | WM → proxy | The Windows key and Ctrl+Esc pressed over a Linux window: `number windows VK...` or `number ctrl-escape`. Also `number alt-f4` (on the desktop) and `number ctrl-alt-del` |
 | `icon-XID.argb` | WM → proxy | A Linux window's icon ("Icons" below) |
 | `tray.tsv`, `tray-ID.argb`, `menu-ID.tsv` | tray → proxy | Tray icons ("Tray icons" below) |
-| `tray-in/*.tray`, `tray-in/tray-size` | proxy → tray | Clicks on tray icons and menu choices, and the notification area's icon size. `tray-in` (0700) is the tray host's own inbox, made by whichever of the two starts first: the host watches only it, so the WM's and the proxy's other files (`geometry.tsv` in every step of a move) do not wake it |
+| `tray-in/*.tray`, `tray-in/tray-size` | proxy → tray | Clicks on tray icons and menu choices, and the notification area's icon size. `tray-in` (0700) is the tray host's own inbox, made by whichever of the two starts first: the host watches only it, so the WM's and the proxy's other files do not wake it (until 2026-12-16, `geometry.tsv` in every step of a move) |
 | `lock-in/lock-request` | WM (Win+L), the permission prompt (Win+L) and Wine's LockWorkStation → supervisor | `lock`; the supervisor removes it and locks the screen. `lock-in` (0700) is a directory of its own, made by the supervisor's screen guard when it starts, so that the supervisor does not wake for the other files (until 2026-12-15 it watched the whole IPC directory and woke about 200 times a second while a window moved) |
 | `lock` | supervisor | There while the screen is locked |
 | `proxy.lock` | proxy | While the proxy runs it holds the first byte with LockFile. The WM checks the proxy is alive with F_GETLK |
@@ -146,8 +148,8 @@ same directory and then renamed, so readers never see a half-written file. Each 
    the loop, only once when it ends, for the case the WM could not follow yet (a window that was maximized when the drag began). Late
    commands for a position the WM already matched are ignored.
    When the Linux window moves itself (dragging a GTK header bar, for instance), the WM likewise moves the frame in the pass that
-   handles that request. Wine receives the X window's new position just as when another WM moves it. The WM then writes
-   `geometry.tsv`, and the proxy checks the frame's position.
+   handles that request. Wine receives the X window's new position just as when another WM moves it. The WM then publishes the
+   geometry (it sends the frame's move to X first), and the proxy checks the frame's position.
 
 - A new Linux window waits for its frame before it shows, as XP shows a window complete. While the proxy runs (it holds a lock on
   `proxy.lock`), the WM does not map the window at its map request but lists it in `windows.tsv` at once. When `frames.tsv` gives the

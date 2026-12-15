@@ -121,11 +121,27 @@ def message(w, kind, values):
                     event_mask=X.SubstructureRedirectMask | X.SubstructureNotifyMask)
 
 
+def geometry_text():
+    """The WM's geometry lines: from its shared file (plans/gui-costs.md, task 15), or geometry.tsv."""
+    shared = ipc / 'geometry' / 'text.shm'
+    if not shared.exists():
+        path = ipc / 'geometry.tsv'
+        return path.read_text(errors='replace') if path.exists() else None
+    data = shared.read_bytes()
+    sequence, length = struct.unpack_from('<II', data, 8)
+    return None if sequence == 0 else data[16:16 + length].decode(errors='replace')
+
+
 def ipc_text(file):
     path = ipc / file
-    if not path.exists():
+    if file == 'geometry.tsv':
+        text = geometry_text()
+        if text is None:
+            return None
+    elif not path.exists():
         return None
-    text = path.read_text(errors='replace')
+    else:
+        text = path.read_text(errors='replace')
     for i, n in names.items():
         text = text.replace(f'{i:x}', n)
     return text
@@ -225,7 +241,7 @@ try:
     frame.configure(width=600, height=400)
     dump('frame resized')
 
-    geometry = [int(v) for v in (ipc / 'geometry.tsv').read_text().split('\n')[0].split()[1:5]]
+    geometry = [int(v) for v in geometry_text().split('\n')[0].split()[1:5]]
     command(f'geometry {a.id:x} {geometry[0]} {geometry[1]} {geometry[2]} {geometry[3]}\n')
     command(f'geometry {a.id:x} 60 70 320 240\n')
     dump('geometry commands')
