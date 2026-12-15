@@ -107,6 +107,10 @@ struct client
     int hidden, framed, icon_dirty, placed, moving, redirected;
     int frame_state; /* a proxy frame's WM_STATE as the WM shows it (frame_state()) */
     int frame_withdrawn; /* Wine withdrew the frame; its map request is awaited */
+    /* The WM's own unmaps of this client whose UnmapNotify has not come yet
+     * (unmap_client): those are no withdrawal, though one may come after
+     * the WM mapped the client again in the same pass (minimize, activate). */
+    int unmaps_pending;
     int show_desktop; /* XP's WorkerW holding the desktop's icons */
     int has_restore, restore[4];
     /* A native client in EWMH full screen, and its rectangle without it */
@@ -1172,6 +1176,16 @@ static char *read_ipc(const char *name);
 static int split(char *text, char **fields, int max);
 static int parse_int(const char *text, int base, long long *out);
 
+/* Unmap the client C, which is shown or about to be hidden by the caller
+ * (SHOWN: it was not hidden before), and count the UnmapNotify that this
+ * causes, which is then not taken for a withdrawal. An unmapped window gets
+ * none, so a hidden one is not counted. */
+static void unmap_client(struct client *c, int shown)
+{
+    if (shown) c->unmaps_pending++;
+    xcb_unmap_window(conn, c->id);
+}
+
 /* Keep the windows that OWNER owns (WM_TRANSIENT_FOR) above it, as Windows
  * keeps owned windows above their owner: a click on the caption of a window
  * with a modal dialog raised the window over its dialog. */
@@ -1490,6 +1504,7 @@ static void begin_ghost(struct client *ghost, struct client *hung)
         covered[covered_count].window = c->id;
         covered[covered_count++].hung = hung->id;
         c->hidden = 1;
+        c->unmaps_pending++; /* unmapped below */
     }
     for (int i = 0; i < unmanaged_count; i++)
     {
@@ -1627,8 +1642,8 @@ static void minimize(xcb_window_t w)
 {
     struct client *c = find_client(w);
     if (!c) return;
+    unmap_client(c, !c->hidden);
     c->hidden = 1;
-    xcb_unmap_window(conn, w);
     for (int i = 0; i < frame_count; i++)
         if (frames[i].native == w)
         {
@@ -3386,6 +3401,13 @@ static void handle_event(xcb_generic_event_t *ev)
         list_remove(unmanaged, &unmanaged_count, e->window);
         if (lock_window && e->window == lock_window) lock_gone();
         c = find_client(e->window);
+        /* The WM's own unmap, which may come after it mapped the client
+         * again: a minimize and an activation in one pass of commands. */
+        if (c && !send_event && c->unmaps_pending)
+        {
+            c->unmaps_pending--;
+            break;
+        }
         /* A minimized client that withdraws itself sends only the synthetic
          * UnmapNotify (XWithdrawWindow); Wine 11 restores a minimized window
          * this way and maps it again once WM_STATE is gone. */

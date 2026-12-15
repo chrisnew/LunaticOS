@@ -1,6 +1,6 @@
 # Plan: the WM's owned windows and a minimize race
 
-Status (2026-12-06): planned, nothing built. Next: task 1.
+Status (2026-12-15): task 1 done on the bench. Next: task 2.
 
 Covers these entries of BUGS.md: "Minimizing a Linux window leaves its dialogs on screen" (P2), "Minimize and activate in one
 WM pass leave a window unmanaged" (P2) and "Closing a Wine window once gave the keyboard to the desktop instead of a Linux
@@ -32,7 +32,7 @@ Order of the plans made on 2026-12-06 (one at a time): [dead-ends.md](dead-ends.
 
 | # | Task | Status | Where checked | Commit | Notes |
 |---|---|---|---|---|---|
-| 1 | Minimize and activate in one pass | open | - | - | do first: task 2 adds more unmaps |
+| 1 | Minimize and activate in one pass | done 2026-12-15 | bench | see git log | `unmaps_pending`, step "a minimized and activated in one pass" |
 | 2 | A minimized Linux window hides its dialogs | open | - | - | |
 | 3 | Focus to the desktop after closing a Wine window (seen once) | open | - | - | time-boxed |
 | 4 | BUGS.md, EeePC check | open | - | - | |
@@ -115,7 +115,28 @@ reproduce, leave it open with the record of what was tried.
 
 ## Findings
 
-_(none yet)_
+- **Running the step test here** (2026-12-15): `tests/wm_steps.sh` (new) builds this checkout's `wm.c` in a throwaway
+  container of the bench image and runs `tests/wm_steps.py` on a fresh Xvfb :9; arguments go through (`--record` copies the
+  new record back). About 50 s. Docker here is rootless: the container runs as root, which is this user outside.
+- **One pass of commands in the test**: `one_pass(...)` in `tests/wm_steps.py` stops the WM (SIGSTOP) while it writes the
+  command files and lets it go on after (SIGCONT): the WM then finds them all in one glob. Without it, writing two files
+  quickly is a race with the WM's inotify wakeup.
+- Task 1 before the fix: the step showed native-a viewable but without `WM_STATE`, missing from `_NET_CLIENT_LIST`, and
+  the active window moved on to owned-c; every later step differed.
+
+### As built: task 1
+
+- `struct client` has `unmaps_pending`. `unmap_client(c, shown)` unmaps a client and counts it when it was shown (an
+  unmapped window gets no UnmapNotify, and a stale count would swallow a later real withdrawal). `minimize()` uses it;
+  `begin_ghost()` counts the covered clients it unmaps. The frames (`KIND_PROXY`) are not counted: their UnmapNotify never
+  unmanages them.
+- In `XCB_UNMAP_NOTIFY`, a non-synthetic event for a client with `unmaps_pending > 0` lowers the count and is otherwise
+  ignored. A synthetic one (the client's own withdrawal) is handled as before.
+- `--record`: only the new step was added (23 lines), all other steps unchanged.
+- Bench (w4w-tip, 2026-12-15): xterm and Notepad each toggled ten times from their taskbar buttons with 0.05, 0.1, 0.15,
+  0.2 and 0.3 s between the clicks (100 clicks each): every time all windows stayed in `_NET_CLIENT_LIST` with `WM_STATE`
+  and their taskbar buttons; eleven clicks leave the xterm minimized (`WM_STATE` 3) with its button. The race itself did
+  not show on the bench before the fix either (not tried: the fast CPU makes it unlikely); the step test is the proof.
 
 ## To check on the EeePC
 

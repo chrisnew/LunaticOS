@@ -17,6 +17,7 @@ import io
 import os
 from pathlib import Path
 import shlex
+import signal
 import struct
 import subprocess
 import sys
@@ -87,7 +88,24 @@ def command(text):
     temporary.write_text(text)
     temporary.replace(ipc / f'999-{sequence}.cmd')
     # One at a time: commands that reach the WM in one pass or in several
-    # can end differently (minimize, then activate before the UnmapNotify).
+    # can end differently (minimize, then activate before the UnmapNotify);
+    # one_pass() gives it several at once.
+    settle()
+
+
+def one_pass(*texts):
+    """Commands that the WM reads in one pass: it is stopped while they are
+    written, so that it finds them all at its next look."""
+    global sequence
+    wm.send_signal(signal.SIGSTOP)
+    try:
+        for text in texts:
+            sequence += 1
+            temporary = ipc / f'999-{sequence}.tmp'
+            temporary.write_text(text)
+            temporary.replace(ipc / f'999-{sequence}.cmd')
+    finally:
+        wm.send_signal(signal.SIGCONT)
     settle()
 
 
@@ -248,6 +266,10 @@ try:
     command(f'minimize {a.id:x}\n')
     command(f'activate {a.id:x}\n')
     dump('a minimized and activated, its frame Normal')
+    # The same in one pass: the UnmapNotify of the minimize comes after a is
+    # mapped again, and is the WM's own, not a withdrawal.
+    one_pass(f'minimize {a.id:x}\n', f'activate {a.id:x}\n')
+    dump('a minimized and activated in one pass, still managed')
     # A shown frame withdrawn by Wine (it still took it for Iconic): it stays
     # unmapped, even through a sync, until Wine maps it again.
     frame.unmap()
