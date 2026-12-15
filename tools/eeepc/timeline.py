@@ -6,12 +6,14 @@ d = display.Display(); root = d.screen().root
 root.change_attributes(event_mask=X.SubstructureNotifyMask | X.PropertyChangeMask)
 cls, ext, hwnd = d.intern_atom('_WIN4WINE_CLASS'), d.intern_atom('_NET_FRAME_EXTENTS'), d.intern_atom('_WIN4WINE_HWND')
 libc = ctypes.CDLL(None)
-ino = libc.inotify_init1(os.O_NONBLOCK); libc.inotify_add_watch(ino, ipc.encode(), 0x8 | 0x80)
+ino = libc.inotify_init1(os.O_NONBLOCK)
+if ino < 0: print('no inotify instance left (bench containers share 128): IPC files not shown')
+else: libc.inotify_add_watch(ino, ipc.encode(), 0x8 | 0x80)
 t0 = time.monotonic(); log = lambda s: print(f'{(time.monotonic()-t0)*1000:7.1f} ms  {s}', flush=True)
 proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); log('started ' + ' '.join(cmd))
 watched = set(); done = None
 while time.monotonic() - t0 < 5 and (done is None or time.monotonic() - done < .3):
-    r = select.select([d.fileno(), ino], [], [], .05)[0]
+    r = select.select([d.fileno()] + ([ino] if ino >= 0 else []), [], [], .05)[0]
     if ino in r:
         data = os.read(ino, 4096); off = 0
         while off + 16 <= len(data):
