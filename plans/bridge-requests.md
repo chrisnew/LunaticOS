@@ -1,8 +1,8 @@
 # Plan: fewer wineserver requests in the bridge
 
-Status (2026-12-15): **in progress.** Tasks 0–7 done (cd5d81a, 2d5e4b5, 4fe5313, f86b4ef, 7151b64, 6edae27,
-ef90904, 95f19bc and the 0156 commit), task 8 done (its commit). Task 9 is built and checked on the bench (L0002); its
-commit is next, then task 10. The user allowed deployments to the EeePC on 2026-12-15 ("If you need to deploy things to the EeePC, feel free to do
+Status (2026-12-15): **in progress.** Tasks 0–8 done (cd5d81a, 2d5e4b5, 4fe5313, f86b4ef, 7151b64, 6edae27,
+ef90904, 95f19bc and the 0156 and L0001 commits), task 9 done (its commit). Next: task 10 (the tray's inbox), then
+task 11 on the EeePC. The user allowed deployments to the EeePC on 2026-12-15 ("If you need to deploy things to the EeePC, feel free to do
 so"), so task 11 needs no further question for deploying. The bench saves less per task than this plan expected (see
 tasks 1 and 2): the user decided on 2026-12-15 to keep task 1 and go on with all tasks as planned, measuring each; task
 11's EeePC numbers decide what they were worth. The host's inotify limit is 512 now (the user raised it). How to get
@@ -123,7 +123,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | 6 | Wine 0043: `GetKeyboardLayout` without registry reads on every call | about −50 requests per key event in every Windows program | done 2026-12-15, bench: no `open_key` per key, Notepad −70% requests while typing |
 | 7 | Wine 0156: cache absent properties too | absent-property GetProps answered in the process | done 2026-12-15, bench: drag's absent-name GetProps 30 → 12 (little left after task 4) |
 | 8 | Wine L patch: uxtheme asks no property of a NULL window | −2 per theme opened without a window | done 2026-12-15, bench: no GetProp of a NULL window, −5 requests/self-move step |
-| 9 | Wine L patch: the move loop's steps keep z-order and activation | caption drag: about −17 of 49/step | open |
+| 9 | Wine L patch: the move loop's steps keep z-order and activation | caption drag: about −17 of 49/step | done 2026-12-15, bench: caption drag 39 → 21 requests/step |
 | 10 | The tray's inputs in a directory of their own | no tray wakes during moves | open |
 | 11 | EeePC: deploy, the same measurements after (ask first) | CPU numbers | open |
 
@@ -432,6 +432,21 @@ program; judge the verdict in the header (`maybe`: Windows' exact flags cannot b
   over the windows above, and no `set_foreground_window`; dragging an inactive xterm's frame and an inactive Notepad by
   their captions still brings them to the front and activates them; resizing by a frame's corner still works.
 - Commit: `Wine L0002: the move loop keeps z-order and activation after its first step`.
+
+**Bench, 2026-12-15.** New patch L0002 (`move-loop-keeps-zorder`), after 0235, the last patch that changes the move
+loop; verdict `maybe` (what Windows' own loop passes was not measured). "Before" is tasks 7 and 8 alone (the control
+`win32u.so` of task 7), traced:
+
+| Caption drag, 180 steps | Before | After |
+|---|---|---|
+| proxy requests (per step) | 7,611 (39) | 4,423 (21) |
+| all processes: `get_window_info` / `get_window_list` / `get_window_tree` / `set_foreground_window` | 2,722 / 297 / 540 / 184 | 395 / 119 / 4 / 5 |
+| proxy wakeups/s | 1,723 | 1,065 |
+
+−18 requests per step, as the plan expected (−17 of 49). A step now (`tracesum.py --step`): 21 requests,
+`swp_flags=0815`, no `get_window_list`, no run of `get_window_info` over the windows above, no `set_foreground_window`.
+Checks (bench driver): an inactive xterm and an inactive Notepad dragged by their captions came to the front and became
+active; x2 resized from its bottom-right corner with frame and content together.
 
 ### Task 10: the tray's own inbox
 

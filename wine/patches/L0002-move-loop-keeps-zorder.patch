@@ -1,0 +1,57 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] win32u: the move loop keeps z-order and activation after its first step
+
+Purpose: dragging a window by its caption costs fewer server requests per
+step.
+Windows behavior: the window being dragged comes to the top and is active
+from the first step on (the click on its caption already activates it).
+Which SetWindowPos flags Windows' own move loop uses was not measured.
+Wine before: sys_command_size_move called SetWindowPos without
+SWP_NOZORDER and SWP_NOACTIVATE in every step of a full-window drag, so
+each step looked for the window's place in the z-order (get_window_list,
+get_window_info of every window above it), updated the z-order and set
+the foreground window again, although nothing had changed since the step
+before.
+Change: the first step still raises and activates the window; the later
+steps add SWP_NOZORDER | SWP_NOACTIVATE. The last SetWindowPos of an
+outline drag and the restore after Esc are unchanged.
+Evidence: bench (tools/bench/measure.sh, tracesum.py --step), a caption
+drag of an XP frame, 180 steps: the proxy's requests per step 39 -> 21;
+get_window_info 2,722 -> 395, get_window_tree 540 -> 4 and
+set_foreground_window 184 -> 5 requests in the whole drag. An inactive
+window dragged by its caption still comes to the front and is active.
+Scope: all programs; full-window drags and sizing by the frame.
+Upstream: maybe: general, but what flags Windows' own move loop uses was not measured; a probe could watch WM_WINDOWPOSCHANGING during a drag
+---
+ dlls/win32u/defwnd.c | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/dlls/win32u/defwnd.c b/dlls/win32u/defwnd.c
+index 35760a9..0f54129 100644
+--- a/dlls/win32u/defwnd.c
++++ b/dlls/win32u/defwnd.c
+@@ -738,7 +738,7 @@ static BOOL restore_moving_window( HWND hwnd, RECT *sizing_rect, POINT capture_p
+ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
+ {
+     DWORD msg_pos = NtUserGetThreadInfo()->message_pos;
+-    BOOL thickframe, drag_full_windows = TRUE, moved = FALSE, snap, zoomed;
++    BOOL thickframe, drag_full_windows = TRUE, moved = FALSE, stepped = FALSE, snap, zoomed;
+     RECT sizing_rect, mouse_rect, orig_rect, pointer_rect, rect;
+     MONITORINFO info;
+     BOOL outside_work_area = FALSE;
+@@ -982,9 +982,14 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
+                 {
+                     RECT rect = sizing_rect;
+                     map_window_points( 0, parent, (POINT *)&rect, 2, get_thread_dpi() );
++                    /* The first step brings the window to the top and
++                     * activates it; the later ones only move or size it,
++                     * without looking for its place in the z-order again. */
+                     NtUserSetWindowPos( hwnd, 0, rect.left, rect.top,
+                                         rect.right - rect.left, rect.bottom - rect.top,
+-                                        hittest == HTCAPTION ? SWP_NOSIZE : 0 );
++                                        (hittest == HTCAPTION ? SWP_NOSIZE : 0) |
++                                        (stepped ? SWP_NOZORDER | SWP_NOACTIVATE : 0) );
++                    stepped = TRUE;
+                 }
+             }
+         }
