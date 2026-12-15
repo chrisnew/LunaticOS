@@ -65,6 +65,11 @@ build's debug info; Xorg and `intel_drv.so` need `xserver-xorg-core-dbgsym` and 
 (their install is in `tools/eeepc/LOG.md`). PE DLLs and `.exe` files show up only by file name.
 `tools/eeepc/clockreads.sh` counts clock reads per process while an action runs. perf takes up to 3 s to start
 system-wide tracing there: give it the action as its workload, never start the action beside it.
+`tools/eeepc/battery.sh` measures the battery's draw on battery power (idle power, before and after a change to the
+kernel or the session); it runs there on its own with `nohup`, so leave the machine and ssh alone while it runs.
+Power Options' AC or DC times are picked when the session starts: for a reading on battery, log on with the charger
+in, then unplug (logged on on battery, XP's default scheme goes to standby after 5 idle minutes).
+`/tmp` there is a tmpfs: the tools copied to `/tmp/w4w-*` are gone after a reboot.
 
 Shares made before task 9 of plans/acl-overhaul.md: visitors act as `lunatic-net` now, so a file that others cannot read is
 closed to them. `.local/bin/w4w share-rights SHARE` lists them; `--fix` gives the rights after asking once per share (never without

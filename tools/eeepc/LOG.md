@@ -53,7 +53,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Prefix | `w4w extras` Version 60 since 2026-12-13 (60: XP's `cmd.exe` native; 59: XP's pointer schemes; the versions between: see the entries below). `prefix/extras.py` VERSION 29 (since 2026-12-02: XP's accessories, games and New menu items from the CD, `prefix/xp_components.py`; MIDI: `C:\xp\bin\lunaticsynth.dll` as `Drivers32` `midi1`, XP's `gm.dls` in `drivers`, the MIDI Mapper on it; XP's `MPlayer`, `AVIFile`, `MIDFile` classes). VERSION 24 (since 2026-11-30: the share helper's `posix_acl.py` and `wine_dacl.py` in `C:\xp\bin`). VERSION 23 (since 2026-11-29: `nusrmgr.cpl` of ours in `drive_c/windows/syswow64`, Control Panel's User Accounts). VERSION 22 (since 2026-11-29: `HKLM\Software\win4wine\AccountProvider` = `C:\xp\bin\lunaticaccounts.dll`, `account.py` in `C:\xp\bin`). VERSION 21: Since VERSION 21: XP's Sharing tab (`ntshrui.dll` from `.local/assets/network`, `C:\xp\bin\lunaticshare.dll`; `LanmanServer` set to start, `ForceGuest`, a new share's default access). Since VERSION 20: XP's `shell32` for the writer of My Network Places' shortcuts. Since VERSION 17 (XP's icons for file types, from the ISO's HIVECLS.INF in `.local/assets/inf`). Since VERSION 16: the security zones' values for the URL actions 1806 to 1808, without which My Documents on the desktop does not open. Since VERSION 15: the icon of `.iso` files. Since VERSION 14: "Mount" on `.iso` files. Since VERSION 13: IE's `NoUpdateCheck`. Since VERSION 12: "Open in Linux Terminal" (`C:\xp\bin\linux-launch.exe` and the context menu handler in `linuxcols.dll`). Since VERSION 9: XP's `actxprxy.dll`, native in XP Explorer only. Since VERSION 8: the Linux columns (`C:\xp\bin\linuxcols.dll`, registered as a column handler, and the `Details` property list on `HKCR\*` and `HKCR\Directory`). Since VERSION 7: XP's screen savers in `drive_c/windows/syswow64`, and the `IniFileMapping` entry for `SCRNSAVE.EXE`. In Display Properties (the user's choice, changes freely): 3D Flying Objects, 5 minutes, password protect | [Screen savers and the lock screen](../../plans/screensaver-and-lock.md) | 2026-11-27 |
 | Prefix | Office's `MDM` and `MOSEARCH` services `Start=3` (manual) instead of automatic | MOSEARCH failed at every login (missing `TQUERY.DLL`); neither is needed by the session | 2026-11-26 |
 | Boot | Since 2026-12-01, by [boot-tune.sh](boot-tune.sh): `/etc/systemd/system/systemd-user-sessions.service` (systemd's file without `network.target` in `After=`), `systemd-binfmt.service` masked, `GRUB_TIMEOUT=1` (was 5) | The logon screen does not wait for the network, about 5 s sooner. Run `boot-tune.sh status` after a systemd update | 2026-12-01 |
-| Boot | `GRUB_CMDLINE_LINUX_DEFAULT="zswap.enabled=1 zswap.compressor=zstd"` | Compressed swap cache, for 2 GB of RAM. **zstd is not actually used**, see "Open" | ? |
+| Boot | `GRUB_CMDLINE_LINUX_DEFAULT="zswap.enabled=1 zswap.compressor=zstd intel_idle.max_cstate=2 tsc=reliable"`; the line before the C-state change is in `/etc/default/grub.before-cstate` | zswap: compressed swap cache, for 2 GB of RAM. **zstd is not actually used**, see "Open". `max_cstate=2 tsc=reliable` (since 2026-12-15, a trial): no C4, and no boot test of the CPUs' TSCs (they differ by up to ~126 cycles), so the kernel keeps the TSC as clock source instead of the HPET ([plans/gui-costs.md](../../plans/gui-costs.md) task 7) | ?, 2026-12-15 |
 | Disk | `/etc/udev/rules.d/61-lunaticos-readahead.rules` ([in the repo](61-lunaticos-readahead.rules)): 1024 kB of read-ahead on spinning internal disks, instead of 8192 | A cold session start 1.3 s sooner on a copy | 2026-12-01 |
 | Disk | `/` mounted `noatime,nodiratime`; 9.5 GB swap partition `/dev/sda2` | ? (the disk is a spinning HDD, Toshiba MK2552GSX) | ? |
 | Power | `tlp` installed, configuration untouched | | 2026-11-23 |
@@ -96,6 +96,32 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-12-15: Boot with `intel_idle.max_cstate=2 tsc=reliable` (a trial)
+
+- **What:** `sudo cp -a /etc/default/grub /etc/default/grub.before-cstate`, then `intel_idle.max_cstate=2` added to
+  `GRUB_CMDLINE_LINUX_DEFAULT` and `sudo update-grub` (22:55), a reboot; then `tsc=reliable` added as well (23:27,
+  `update-grub`), a reboot. Now `"zswap.enabled=1 zswap.compressor=zstd intel_idle.max_cstate=2 tsc=reliable"`, in
+  all 4 entries of `/boot/grub/grub.cfg`.
+- **Why:** [plans/gui-costs.md](../../plans/gui-costs.md) task 7 (D1, the user chose to try it): the kernel marks the
+  TSC unstable because it halts in C4, so every clock read is an HPET system call of about 3.9 µs (1.4–2.2% of a CPU
+  while something moves). Without C4 the TSC should stay the clock source. The cost is idle power, measured on battery
+  before and after with `tools/eeepc/battery.sh`: before, idle session, 5 minutes: **9.26 W** (100% → 96%; cpu0 in
+  C4 187 s, C2 61 s, C1E 13 s, POLL 5 s).
+- **Result:** booted with it (23:00): no C4 (`intel_idle: max_cstate 2 reached`), but the clock source is still
+  the HPET: the boot's TSC sync test failed (`Measured 90 cycles TSC warp between CPUs, turning off TSC clock`), as it
+  did at 3 of the 5 boots before. Idle on battery without C4 (session logged on with the charger in, so with the AC
+  power times as before): **8.83 W**, not more than the 9.26 W with C4. On battery the session first went to
+  standby after 5 minutes (XP's DC times, as the session was logged on on battery). The user chose to add
+  `tsc=reliable` too (23:27, `update-grub`): the kernel then skips that sync test and the clocksource watchdog.
+  After that reboot (23:28): `Switched to clocksource tsc`, idle states POLL, C1E, C2. `tools/eeepc/clockwarp.c`, the
+  clock read on all 4 CPUs in turn for 10 s, twice: 7 and 6 steps back in 25 million reads after another CPU's, the
+  largest **6 ns**. `clockreads.sh` counts **no** clock system calls any more (self-move, drag, idle; before 3,758,
+  3,705 and 528 a second); all reads stay in the vDSO. A self-move with the pointer away 70% → 65–66% of one CPU
+  (wineserver 16.4% → 14.2%), on the path 75–76% → 74%; a drag's wineserver 15% → 13.5%. Kept. The test xterm
+  closed afterwards.
+- **Undo:** `sudo cp -a /etc/default/grub.before-cstate /etc/default/grub && sudo update-grub`, then reboot.
+- **Setup:** none: it belongs to this machine's CPU (an Atom N550 whose TSC halts in C4).
 
 ### 2026-12-15: Lock inbox and Wine L0003 deployed, debug symbols for Xorg and the intel driver (repo d4dc9b6)
 

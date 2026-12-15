@@ -1,9 +1,11 @@
 # Plan: cheaper window moves and drawing on the EeePC
 
-Status (2026-12-15): **tasks 1–6 done (3d33c3a, cdc8d64, 5752354, aa176e1, d4dc9b6 and task 6's commit, pushed): on
-the EeePC a self-move costs 70% of a CPU instead of 90%, a drag 60% instead of 70–74%. Next: task 7 (b), the clock;
-it starts with the battery's idle draw before the change, for which the user unplugs the charger. Earlier questions,
-both answered:**
+Status (2026-12-15): **tasks 1–7 done and on the EeePC (3d33c3a, cdc8d64, 5752354, aa176e1, d4dc9b6, a92551a and
+task 7's commit, pushed): a Linux window moving itself costs 65–66% of a CPU instead of 90%, a drag 57–61% instead of
+70–74%. The EeePC boots with `intel_idle.max_cstate=2 tsc=reliable`: the clock is the TSC, no clock system calls are
+left, and idle power is not higher. Next: tasks 8–10 (profiling, about 15 minutes of driving): asked the user for the
+go-ahead.**
+Earlier questions, both answered:
 - **Task 6:** may tasks 1, 2 and 4 be deployed on the EeePC and measured again? It needs: the checkout updated and
   the bridge built there; the user logs off; the new Wine copied over and the prefix steps run (about 9 minutes);
   the two `-dbgsym` packages installed with `dpkg -i` (a LOG.md entry); the user logs on and presses Win+L once; then
@@ -149,7 +151,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | 4 | Profiling tools: debug symbols for Xorg and the intel driver; `tools/eeepc/profile.sh` | packages built and downloaded, the script committed | done 2026-12-15, here |
 | 5 | EeePC before: CPU and clock reads in a drag, a self-move and typing (ask first) | numbers | done 2026-12-15, EeePC |
 | 6 | EeePC: deploy tasks 1, 2 and 4's packages; the same measurements after (ask first) | drag and self-move lower by the supervisor's share; self-move also by the mouse move's | done 2026-12-15, EeePC: self-move (pointer away) 90% → 70%, drag −9 to −14 points |
-| 7 | D1: the clock (ask the user with task 5's numbers) | a decision | open |
+| 7 | D1: the clock (ask the user with task 5's numbers) | a decision | done 2026-12-15, EeePC: (b) plus `tsc=reliable`; clock system calls 3,758/s → 0, self-move 70% → 65–66%, idle power 9.26 → 8.83 W |
 | 8 | Profile Xorg during a caption drag (EeePC) | where its 18% go | open |
 | 9 | Profile the proxy during a self-move (EeePC) | where its 32% go | open |
 | 10 | Profile Notepad while typing (EeePC) | where its 29% go | open |
@@ -512,11 +514,71 @@ acpi_pm` (no `tsc`); the boot log says `tsc: Marking TSC unstable due to TSC hal
 with `max_cstate=2` it registers only C1E and C2. The battery `BAT0` has `current_now` and `voltage_now`, no
 `power_now`.
 
+Progress (2026-12-15): `battery.sh` copied to the EeePC and tried (its charger check and a 3 s run with the check
+removed). The charger is in and the battery full (100%); idle states before: C4 88,331 s, C2 12,093 s, C1E 2,164 s.
+- Step 1 done: the user unplugged the charger; `/tmp/w4w-bat-before.txt` (22:49:57–22:54:57, clock source hpet):
+  **mean 9.257 W** over 30 samples (8.88–11.26 W; 734–938 mA at 12.09 → 11.93 V), capacity 100% → 96%; cpu0's
+  seconds in each idle state during the 300 s: POLL 5.4, C1E 13.3, C2 61.1, C4 186.7.
+- Step 2 done 22:55: `/etc/default/grub.before-cstate` kept, `intel_idle.max_cstate=2` in
+  `GRUB_CMDLINE_LINUX_DEFAULT`, `update-grub` (all 4 entries in `grub.cfg` have it). LOG.md has the entry (its Result
+  still open) and the Boot row. The user rebooted (23:00:05) and logged on.
+- Step 3, **the TSC is still not used**: `/proc/cmdline` has `intel_idle.max_cstate=2`; the idle states are POLL, C1E,
+  C2 (no C4); `intel_idle: max_cstate 2 reached`. But the boot log says `TSC synchronization [CPU#0 -> CPU#3]:
+  Measured 90 cycles TSC warp between CPUs, turning off TSC clock` and `tsc: Marking TSC unstable due to
+  check_tsc_sync_source failed`; `available_clocksource` is `hpet acpi_pm`. The earlier boots: the sync test failed
+  on 3 of 5 (2026-12-02 17:14: 27 cycles CPU0→3; 12-02 23:20: 126 cycles CPU0→1; 12-08: 9 cycles CPU0→3), and on
+  the other 2 (12-01 16:23, 12-09) it passed and the C4 check marked the TSC unstable. So the CPUs' TSCs differ by
+  up to about 126 cycles (84 ns) at some boots, and the N550 has no `TSC_ADJUST` to correct them. The kernel skips
+  that test when booted with `tsc=reliable` (`check_tsc_sync_target()` in `arch/x86/kernel/tsc_sync.c`: "The test is
+  also skipped when the TSC is marked reliable"); `tsc=reliable` also turns off the clocksource watchdog.
+- Because the machine was on battery without C4 anyway, step 4's idle measurement started at once (23:03:44 + 60 s,
+  `/tmp/w4w-bat-after.txt`), to give the question its cost side. **It is spoiled: the EeePC went to standby** a few
+  minutes in. The cause: the user logged on on battery this time, and XP's default scheme (Home/Office Desk, kept by the
+  user's choice (c) in plans/upstream-sync-2026-12-08.md) turns the monitor off and goes to standby after 5 idle
+  minutes on batteries. `session/screen.c` picks the AC or DC times in `apply_settings()` (at the session's start and
+  when the settings change), not when the charger is pulled, so the "before" session, logged on with the charger in,
+  kept AC times (monitor on, no standby) on battery. For the same conditions: the charger in, wake the machine, log
+  off and on, then unplug. The user logged on again with the charger in (23:11). Nothing was left to stop: `/tmp` on
+  the EeePC is a tmpfs, so the reboot had removed `/tmp/w4w-battery.sh` and the 23:03 run had failed at once (copy the
+  tools again after every reboot). Copied again; a wrapper there waits for the charger to come out, waits 60 s and
+  writes `/tmp/w4w-bat-after.txt` (the time unplugged in `/tmp/w4w-bat-unplugged`). The user unplugged at 23:17:35
+  (Discharging); the measurement ran 23:18:35–23:23:35 (`/tmp/w4w-bat-after.txt`): **mean 8.834 W** over 30 samples
+  (8.11–11.96 W; 673–1000 mA at 12.13 → 11.94 V), capacity 97% → 95%; cpu0's seconds: POLL 0.7, C1E 0.3, C2 291.8
+  (busy 2.4%; before 11%, with POLL 5.4 s, so the "before" session did more: it had been driven until 11 minutes
+  before). **Without C4 the idle draw is not higher**: 8.83 W against 9.26 W, the difference goes the other way and
+  is the sessions' own activity. What C4 saves on this machine is too small to see beside the screen and the
+  chipset.
+- **The user chose (b1), `tsc=reliable` (2026-12-15).** Added at 23:27: `GRUB_CMDLINE_LINUX_DEFAULT="zswap.enabled=1
+  zswap.compressor=zstd intel_idle.max_cstate=2 tsc=reliable"`, `update-grub` (4 entries); `grub.before-cstate` still
+  holds the line from before both changes. The user rebooted (23:28) and logged on, the charger in.
+- **As built** (step 3 and 4 again, 23:31–23:35): `/proc/cmdline` has both; `Switched to clocksource tsc`
+  (`available_clocksource` `tsc hpet acpi_pm`); idle states POLL, C1E, C2. `tools/eeepc/clockwarp.c` (new: one thread
+  per CPU, the clock read under a spin lock and compared with the last reader's) for 10 s, twice: `40545079 reads,
+  25165808 after another CPU, 7 steps back, largest 6 ns` and `... 6 steps back, largest 6 ns`. `clockreads.sh`
+  counted **no** `clock_gettime`/`gettimeofday` calls during a self-move, a drag or 10 s idle (a check with 1,000
+  `time.process_time()` calls, which are system calls, counted 1,000). The self-move and drag numbers are under
+  "EeePC", "After task 7". The idle power was not measured again with the TSC: the clock source does not change what
+  the CPU does at idle, and 8.83 W already had no C4.
+- Open: the TSC after a standby (S3). The kernel does not test it again on resume; run `clockwarp` after the next
+  standby (it should still print a few ns at most).
+- Asked the user (2026-12-15, 23:25) with these numbers:
+  - (b1) add `tsc=reliable` as well: the kernel skips the sync test and its watchdog, so the TSC becomes the clock source
+    with up to ~126 cycles (84 ns) between CPUs; a program reading the clock on two CPUs in turn could see it go back
+    by that much. The idle cost of no C4 stays (not measurable, see above). Recommended: the gain is 1.4–2.2% of a CPU
+    while something moves, and 84 ns is far below what a desktop program notices. Then: check `current_clocksource`
+    is `tsc`, a small test that reads `CLOCK_MONOTONIC` on all 4 CPUs in turn and counts steps back, `clockreads.sh`
+    during a self-move (vDSO reads are not system calls, so it should count few), and the self-move and drag under
+    `sample`.
+  - (b2) undo: `grub.before-cstate` back, `update-grub`, reboot; the clock stays HPET (1.4–2.2% of a CPU while
+    something moves).
+
 Steps, after task 6's measurements (each with the user):
 1. **Before**, the session logged on and left alone, the charger unplugged (ask the user): the battery's draw for
-   5 minutes, sampled every 10 s by a script that runs there on its own, so that ssh stays quiet:
-   `nohup sh -c 'for i in $(seq 30); do echo $(cat /sys/class/power_supply/BAT0/current_now) $(cat /sys/class/power_supply/BAT0/voltage_now); sleep 10; done' > /tmp/w4w-bat-before.txt 2>&1 &`,
-   then the mean of current × voltage (µA × µV → W). Also `capacity` before and after.
+   5 minutes, sampled every 10 s by `tools/eeepc/battery.sh` (written for this, 2026-12-15), which runs there on its
+   own so that ssh stays quiet: copy it to `/tmp/w4w-battery.sh`, then
+   `ssh 192.168.1.9 'nohup sh /tmp/w4w-battery.sh /tmp/w4w-bat-before.txt 300 10 >/dev/null 2>&1 &'`, wait 5 minutes
+   and read the file (the mean in W, the capacity before and after, cpu0's seconds in each idle state). Wait about a
+   minute after the charger comes out before starting, so the draw settles. The same brightness both times.
 2. Add `intel_idle.max_cstate=2` to `GRUB_CMDLINE_LINUX_DEFAULT` (keep `/etc/default/grub` as
    `/etc/default/grub.before-cstate`), `sudo update-grub`, the user reboots and logs on.
 3. Check: `/proc/cmdline` has it; `cpuidle/state*/name` lists no C4; `current_clocksource` is `tsc`; no "Marking TSC
@@ -722,9 +784,34 @@ What it was worth:
   22:31:49 and 22:37:20. A lead for task 11.
 - Closed afterwards: Notepad without saving, the xterm by its PID.
 
+### After task 7 (2026-12-15, EeePC booted with `intel_idle.max_cstate=2 tsc=reliable`)
+
+A session logged on at 23:30 (no Firefox, no Windows program open), the same xterm, the same commands as task 6.
+
+| Scenario | After task 6 (HPET) | After task 7 (TSC) |
+|---|---|---|
+| idle, `sample 20` | 3.7% / 122 (20 s after a registry save) | 5.5% / 157 (2 minutes after logging on: xp-explorer 3.5% / 35) |
+| self-move, pointer at 901,501 | 70.3, 70.7, 70.6% (and 74.7% with a registry save) | **65.3%, 66.4%** |
+| — wineserver / Xorg / proxy / xp-explorer | 16.4–16.7 / 13.8–14.9 / 23.4–25.6 / 2.7–5.1 | **14.1–14.3** / 13.9–14.1 / 25.4–25.9 / 1.1–1.3 |
+| self-move, pointer on the path | 76.1%, 74.9% | 74.5%, 73.8% |
+| — wineserver / Xorg / proxy | 17.3, 16.9 / 14.0, 13.9 / 32.5, 31.8 | **15.5, 15.1** / 13.3, 13.6 / 33.1, 32.9 |
+| caption drag, the processes listed | 60.6%, 60.5% | 60.9%, 57.0% (60.3% under perf) |
+| — wineserver / Xorg / proxy | 15.0, 15.2 / 14.7, 14.7 / 20.7, 20.7 | **13.5, 13.2** / 14.2, 13.7 / 20.7, 20.0 |
+| clock system calls: self-move / drag / idle | 3,758 / 3,705 / 528 a second | **0 / 0 / 0** |
+
+What it was worth: wineserver 1.5–2.3 points less in every move, a bit more than its system calls' 3.9 µs estimate
+(0.9–1.25%) gave; the self-move with the pointer away 70% → 65–66% in all. Xorg and the proxy stay within their
+spread. The drag's total depends on xp-explorer (2.2–4.5%), which varies from run to run.
+
 ## Findings
 
 (Task 11.) Leads noted on the way, not yet measured as a share of CPU:
+- **The power scheme does not follow the charger** (task 7, not a CPU cost): `session/screen.c` picks Power Options'
+  AC or DC times when the session starts or the settings change (`apply_settings()`), not when the charger is pulled
+  or plugged in. A session logged on with the charger in keeps the monitor on and never goes to standby on battery,
+  and one logged on on battery would still go to standby after 5 idle minutes once plugged in. XP switches at once.
+  Fix: watch `/sys/class/power_supply/*/online` (or UPower's `OnBattery`) and call `apply_settings()` when it
+  changes. Not yet in BUGS.md (offered to the user).
 - **Registry saves** (task 5): one save cost wineserver about 1.1 s and the supervisor about 0.4 s of CPU on the Atom
   (`system.reg` 10.9 MB, `user.reg` 3.2 MB). The supervisor's screen guard reads the registry again after every save of
   either file, though it needs only a few values of `user.reg`. How often the files are saved is open: their times

@@ -103,7 +103,9 @@ another one.
 | `logoff-watch.sh OUTDIR [NAME...]` | Run there with `sudo`, then log off: the signals sent to the named processes and their senders (a kernel trace instance, removed afterwards), what the first one writes and how it exits (`strace`), the processes every 0.2 s and logind's sessions before and after. By default for Redshift and Xorg |
 | `boot-tune.sh status`, `apply`, `undo` | Copy it over; `apply` and `undo` with `sudo`. Three changes for a faster boot: the logon screen does not wait for the network, `systemd-binfmt` is masked, GRUB waits 1 s (see its head and [plans/performance.md](../../plans/performance.md), task 7) |
 | `sudo readahead-test.sh USER DIR [ROUNDS]` | From the checkout, logged off, with an ssh session open: times cold session starts of a `login-time.py` copy with the disk's read-ahead at 8192, 1024 and 256 kB in turn, and puts the value back (about 15 minutes) |
-| `clockreads.sh ACTION...` | Copy it to `/tmp/w4w-clockreads.sh` there and run it as the user (`sudo -n`): the `clock_gettime` and `gettimeofday` system calls of every process while ACTION runs (perf's workload, so the count covers exactly its run). Each costs about 3.9 µs on the EeePC, whose clock source is the HPET |
+| `clockreads.sh ACTION...` | Copy it to `/tmp/w4w-clockreads.sh` there and run it as the user (`sudo -n`): the `clock_gettime` and `gettimeofday` system calls of every process while ACTION runs (perf's workload, so the count covers exactly its run). With the HPET as clock source each cost about 3.9 µs; since 2026-12-15 the EeePC's clock is the TSC, read in the vDSO without a system call, so it counts only what the vDSO cannot serve (CPU-time clocks) |
+| `battery.sh OUT [SECONDS] [STEP]` | Copy it to `/tmp/w4w-battery.sh` there and start it with `nohup`, on battery power: the battery's draw every STEP seconds (default 10 for 300), its mean in watts, the capacity before and after and cpu0's time in each idle state. It refuses while the charger is in |
+| `clockwarp.c [SECONDS]` | Compile it there (its head has the command) and run it: reads `CLOCK_MONOTONIC` on all CPUs in turn and counts the times it went back, as the kernel's boot test of the TSC does (which `tsc=reliable` skips) |
 | `dragbench.py` | Drag a native client's XP frame by its caption with XTest, at 60 Hz, and report each process's CPU and the client's lag |
 | `profile.sh OUTDIR SECONDS NAME[,NAME...] [ACTION...]` | Copy it to `/tmp/w4w-profile.sh` there and run it as the user (`sudo -n`): perf records the named processes while ACTION runs, and `OUTDIR` gets their samples by library (`dso.txt`) and their 60 largest functions each (`sym.txt`). `CALLGRAPH=1` for call graphs, `KEEP=1` keeps `perf.data`. Xorg and the intel driver need their `-dbgsym` packages (`.local/xorg-debug/`, `xorg-intel/build.sh`); PE DLLs show up only by file name |
 | `wmbench.sh WM_PY [STEPS] [HZ]` + `wmbench.py` | Profile a WM on Xvfb while a fake frame is dragged (`PROFILE=1` for cProfile) |
@@ -149,6 +151,11 @@ On 2026-11-23, a 60 Hz drag of an xterm by its XP caption cost about 40% of a co
   (xp-explorer 12.4% → 3%, supervisor 5% → 0, Xorg 16.8% → 14.4%); with the pointer on its path 84–85% → 75–76%. A
   caption drag: 70–74% → 60.5%. Typing unchanged at 46%. Clock reads (HPET, 3.9 µs each) cost 1.4–1.8% of a CPU while
   something moves (`clockreads.sh`).
+- **The clock, 2026-12-15** ([plans/gui-costs.md](../../plans/gui-costs.md) task 7): the EeePC boots with
+  `intel_idle.max_cstate=2 tsc=reliable` (its LOG.md), so the clock source is the TSC instead of the HPET and clock
+  reads no longer enter the kernel (3,700/s in a move before). wineserver 1.5–2.3 points less in every move, a self-move
+  70% → 65–66%. Idle on battery 9.26 W with C4, 8.83 W without (`battery.sh`); the CPUs' clocks differ by at most 6 ns
+  (`clockwarp.c`).
 - **Notification area repaints:** Wine 0156 fixed the 27 `GetProp("UxSubclassInfo")` round trips per repaint
   (checked on the bench with `tests/tray-blink.c`, 2026-12-15).
 
