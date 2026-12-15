@@ -143,9 +143,14 @@ On 2026-11-23, a 60 Hz drag of an xterm by its XP caption cost about 40% of a co
   60.5% → 45.6% while typing (wineserver 15.6% → 6.5%, wakeups 4,213 → 1,314/s). Each move of a visible window also
   sends a `WM_MOUSEMOVE` to the Wine window under the pointer (upstream Wine), which costs that window's process 6–12%
   during a self-move.
-- **Idle wakeups still open** (see [BUGS.md](../../BUGS.md)): the taskbar's
-  notification area repaints whenever xptray's network icon lights up for traffic, and each repaint makes 27
-  `GetProp("UxSubclassInfo")` server round trips (comctl32 subclassing).
+- **Lock inbox and Wine L0003, 2026-12-15** (repo d4dc9b6, [plans/gui-costs.md](../../plans/gui-costs.md)): the
+  supervisor no longer wakes for every `geometry.tsv` rename, and a moved window sends a mouse move only when the pointer
+  is in its way. A Linux window moving itself with the pointer resting elsewhere: 90–91% → about 70% of one CPU
+  (xp-explorer 12.4% → 3%, supervisor 5% → 0, Xorg 16.8% → 14.4%); with the pointer on its path 84–85% → 75–76%. A
+  caption drag: 70–74% → 60.5%. Typing unchanged at 46%. Clock reads (HPET, 3.9 µs each) cost 1.4–1.8% of a CPU while
+  something moves (`clockreads.sh`).
+- **Notification area repaints:** Wine 0156 fixed the 27 `GetProp("UxSubclassInfo")` round trips per repaint
+  (checked on the bench with `tests/tray-blink.c`, 2026-12-15).
 
 ## The session's start and memory
 

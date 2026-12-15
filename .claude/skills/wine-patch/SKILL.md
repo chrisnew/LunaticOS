@@ -37,7 +37,8 @@ wine/patch-edit.py sync                      # checks that the series gives the 
 - `fold` and `new` rebuild the patch from upstream's files and the patches before it. If a later patch touches the same lines
   they refuse: the change then belongs in that later patch.
 - After `sync`, `wine/container-build.sh` recompiles only what changed: 22 s for one changed file (2026-11-27). After a
-  change to `wine/patches/` without `sync` it starts from upstream again (about 15 minutes).
+  change to `wine/patches/` without `sync` it starts from upstream again (about 15 minutes). A header counts: fill in a
+  new patch's header before the last `sync`, or `sync` again after editing it.
 - `container-build.sh` may also run between `mark` and `fold`: the series is unchanged then, so it builds the edited source
   as it is, and the bench can try the change before it is a patch.
   Not when the edit changes lines that an earlier patch added: its series check reverses the patches and then stops at an

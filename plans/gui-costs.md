@@ -1,7 +1,9 @@
 # Plan: cheaper window moves and drawing on the EeePC
 
-Status (2026-12-15): **tasks 1–5 done (3d33c3a, cdc8d64, 5752354, aa176e1 and task 3's commit, pushed). Waiting for
-the user (asked 2026-12-15):**
+Status (2026-12-15): **tasks 1–6 done (3d33c3a, cdc8d64, 5752354, aa176e1, d4dc9b6 and task 6's commit, pushed): on
+the EeePC a self-move costs 70% of a CPU instead of 90%, a drag 60% instead of 70–74%. Next: task 7 (b), the clock;
+it starts with the battery's idle draw before the change, for which the user unplugs the charger. Earlier questions,
+both answered:**
 - **Task 6:** may tasks 1, 2 and 4 be deployed on the EeePC and measured again? It needs: the checkout updated and
   the bridge built there; the user logs off; the new Wine copied over and the prefix steps run (about 9 minutes);
   the two `-dbgsym` packages installed with `dpkg -i` (a LOG.md entry); the user logs on and presses Win+L once; then
@@ -38,8 +40,10 @@ else could be made cheaper in the GUI and its drawing, and whether a compositor 
   tray icon of its own once a second with `Shell_NotifyIcon(NIM_MODIFY)`, as xptray does for the network icon, counted
   with `propsum.py` on the bench. Not chosen: (b) a `+server` session on the EeePC with traffic, (c) leaving it
   "fixed, untested".
-- **D1 (open, task 7): the clock.** Whether the EeePC boots without the C4 idle state so that its clock reads become
-  cheap. Asked once task 5 has measured what the reads cost.
+- **D1 (2026-12-15, task 7): the clock: try (b).** The user chose to boot the EeePC with `intel_idle.max_cstate=2`, so
+  that the TSC stays the clock source, after seeing task 5's numbers (clock reads 0.1% of a CPU at idle, up to 2.2%
+  in a self-move). Its cost in idle power is measured before and after (task 7).
+- **The user (2026-12-15): task 6 may run** (logged off for the deployment).
 
 ## What is known (2026-12-15)
 
@@ -144,7 +148,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | 3 | Bench: do the notification area's repaints still ask the server for `UxSubclassInfo`? (Wine 0156, BUGS.md "fixed, untested") | at most 1 such GetProp per repaint (was 27) | done 2026-12-15, bench, by a probe (D2): 0 |
 | 4 | Profiling tools: debug symbols for Xorg and the intel driver; `tools/eeepc/profile.sh` | packages built and downloaded, the script committed | done 2026-12-15, here |
 | 5 | EeePC before: CPU and clock reads in a drag, a self-move and typing (ask first) | numbers | done 2026-12-15, EeePC |
-| 6 | EeePC: deploy tasks 1, 2 and 4's packages; the same measurements after (ask first) | drag and self-move lower by the supervisor's share; self-move also by the mouse move's | open |
+| 6 | EeePC: deploy tasks 1, 2 and 4's packages; the same measurements after (ask first) | drag and self-move lower by the supervisor's share; self-move also by the mouse move's | done 2026-12-15, EeePC: self-move (pointer away) 90% → 70%, drag −9 to −14 points |
 | 7 | D1: the clock (ask the user with task 5's numbers) | a decision | open |
 | 8 | Profile Xorg during a caption drag (EeePC) | where its 18% go | open |
 | 9 | Profile the proxy during a self-move (EeePC) | where its 32% go | open |
@@ -463,6 +467,18 @@ counted, 3 s after they were (1,076). Hence `clockreads.sh`.)
 
 Commit: `eeepc: the supervisor's lock inbox and Wine L0003 deployed and measured`.
 
+**Progress (2026-12-15):**
+- Steps 1–3 done with the user logged off: checkout d4dc9b6 and `bridge-wm/build.sh` there; `container-build.sh
+  --deploy` (it started from upstream again, about 15 minutes, as L0003's header was filled in after the last `sync`;
+  the wine-patch skill now says so); wineserver fab75485 there (was 63a6a714), win32u.so unchanged; the prefix steps
+  from `/tmp/w4w-prefix-steps.sh` (log `/tmp/w4w-prefix-steps.log` there). The driver's build ID was still 2c6c6ae4…:
+  only the two `-dbgsym` packages installed (`dpkg -i`), `apt-mark showhold` unchanged. LOG.md entry written (its
+  Result follows step 5).
+- The prefix steps ended after 742 s (no wineserver or Xvfb left). The user logged on; Win+L showed the lock screen
+  ("super quick") and unlocked. The session runs wineserver fab75485, `IPC/lock-in` exists.
+- Step 5 done: the numbers are under "EeePC", "After". LOG.md's entry has the result; `tools/eeepc/README.md`
+  "Measured so far" a line.
+
 ### Task 7: D1, the clock
 
 Write the question into this plan, then ask the user. The options:
@@ -487,6 +503,27 @@ Task 5's numbers (each read a system call of about 3.9 µs; the share of one CPU
     minutes, before and after: `/sys/class/power_supply/BAT0/power_now`, or `current_now` × `voltage_now`.
   - It needs a GRUB change and two reboots (and two more to undo).
   - It belongs to this machine's hardware: a LOG.md entry, not setup.
+
+**The user chose (b) (2026-12-15).** What the machine has today (read 2026-12-15): `/proc/cmdline` `... ro
+zswap.enabled=1 zswap.compressor=zstd`, from `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub`; idle states POLL,
+C1E, C2, C4 (C4 87,131 s, C2 11,925 s, C1E 2,110 s since the boot of 2026-12-09); `available_clocksource` is `hpet
+acpi_pm` (no `tsc`); the boot log says `tsc: Marking TSC unstable due to TSC halts in idle states deeper than C2`;
+`/proc/cpuinfo` has `constant_tsc`, no `nonstop_tsc`. intel_idle checks that only for the states it registers, and
+with `max_cstate=2` it registers only C1E and C2. The battery `BAT0` has `current_now` and `voltage_now`, no
+`power_now`.
+
+Steps, after task 6's measurements (each with the user):
+1. **Before**, the session logged on and left alone, the charger unplugged (ask the user): the battery's draw for
+   5 minutes, sampled every 10 s by a script that runs there on its own, so that ssh stays quiet:
+   `nohup sh -c 'for i in $(seq 30); do echo $(cat /sys/class/power_supply/BAT0/current_now) $(cat /sys/class/power_supply/BAT0/voltage_now); sleep 10; done' > /tmp/w4w-bat-before.txt 2>&1 &`,
+   then the mean of current × voltage (µA × µV → W). Also `capacity` before and after.
+2. Add `intel_idle.max_cstate=2` to `GRUB_CMDLINE_LINUX_DEFAULT` (keep `/etc/default/grub` as
+   `/etc/default/grub.before-cstate`), `sudo update-grub`, the user reboots and logs on.
+3. Check: `/proc/cmdline` has it; `cpuidle/state*/name` lists no C4; `current_clocksource` is `tsc`; no "Marking TSC
+   unstable" in `journalctl -k -b`. If the TSC is still not used, stop and ask.
+4. **After**: the same 5 minutes on battery. Then `clockreads.sh` during a self-move (vDSO reads are not counted, so it
+   should show few) and task 5's self-move and drag under `sample`, to see what the clock saved.
+5. LOG.md entry and its row in "Current state" (Boot). Undo: put `grub.before-cstate` back, `update-grub`, reboot.
 
 ### Task 8: Xorg during a caption drag
 
@@ -617,6 +654,72 @@ Seen on the way:
   for task 11.
 - The volume icon was hidden behind the notification area's chevron at the end of the run (shown at the start);
   likely XP hiding an inactive icon. Not looked into.
+- Closed afterwards: Notepad without saving, the xterm by its PID.
+
+### After (task 6, 2026-12-15, EeePC at d4dc9b6, Wine up to L0003)
+
+A session logged on just before (after the deployment). No Firefox; `mdm.exe` (0.7% before) was not running this time.
+The same order and commands as task 5, but the self-move with the pointer away ran four times, and the clock reads were
+counted again with the full output kept (the first round's output was cut short). Percent of one CPU / wakeups a second.
+
+Idle, `sample 20`: first 9.2% / 150, with a registry save in it (wineserver 3.5%, supervisor 1.0% at 0.6 wakeups/s;
+`user.reg` saved 22:31:49); 20 s later **3.7% / 122** (xp-explorer 1.9% / 18, xptray 0.8% / 14, wineserver 0.7% / 85).
+Before: 5.0% / 154.
+
+Caption drag, `dragbench.py` (240 steps in 4.00 s, lag median 2 px, max 2, the client 3 ms behind the release):
+
+| Process | Before, run 1 / run 2 | After, run 1 / run 2 |
+|---|---|---|
+| proxy | 21.5% / 20.2% | 20.7% / 20.7% |
+| Xorg | 18.2% / 17.5% | **14.7% / 14.7%** |
+| wineserver | 16.5% / 15.2% | 15.0% / 15.2% |
+| wm | 6.0% / 5.7% | 5.2% / 5.5% |
+| supervisor | 5.0% / 5.0% | **0.0% / 0.0%** |
+| xp-explorer | 4.5% / 3.2% | 2.5% / 1.7% |
+| xterm | 2.7% / 2.7% | 2.5% / 2.7% |
+| the processes listed | 74.4% / 69.5% | **60.6% / 60.5%** |
+
+Self-move, `sample -- selfmove.py 0x300000e 480` (9.0 s):
+
+| Process | Pointer on the path, before (2 runs) | after (2 runs) | Pointer at 901,501, before (2 runs) | after (4 runs) |
+|---|---|---|---|---|
+| proxy | 31.3, 32.1 | 32.5, 31.8 | 24.5, 25.3 | 25.6, 23.9, 23.4, 25.4 |
+| wineserver | 17.2, 17.4 | 17.3, 16.9 | 19.2, 19.8 | 16.4, 16.7, 21.1*, 16.4 |
+| Xorg | 16.3 / 406, 16.4 / 397 | **14.0 / 284, 13.9 / 281** | 16.8 / 398, 16.8 / 393 | 14.9 / 268, 14.1 / 283, 13.8 / 270, 14.7 / 281 |
+| xp-explorer | 2.8 / 28, 2.3 / 23 | 1.8 / 18, 1.7 / 18 | **12.6 / 579, 12.2 / 577** | **2.7 / 25**, 5.1 / 260†, 3.3 / 33, 3.3 / 30 |
+| wm | 7.3, 7.1 | 7.2, 7.1 | 7.0, 7.3 | 7.3, 7.2, 6.8, 7.4 |
+| supervisor | 5.0 / 220, 5.0 / 221 | **not listed** | 5.0 / 226, 5.1 / 225 | **not listed** |
+| xterm | 2.3, 2.4 | 2.2, 2.2 | 2.4, 2.6 | 2.6, 2.3, –, – |
+| all | 84.1 / 3588, 85.1 / 3571 | **76.1 / 3212, 74.9 / 3201** | 89.7 / 4014, 91.1 / 3978 | **70.3 / 2885, 70.7 / 3348, 74.7* / 2706, 70.6 / 2907** |
+
+\* a registry save fell in that run (wineserver 21% at fewer wakeups). † once in four runs xp-explorer woke 260 times
+a second, not explained (the bench's second run also had one such run, 35/s; the other runs are at its idle level).
+
+Typing in Notepad (7.4 s): run 1 62.2% / 1263 with a registry save (wineserver 22.2%, supervisor 4.9% at 3.3
+wakeups/s, as in task 5's first run: both came about 30 s after Start → Run → Notepad); run 2 **45.9% / 1326**
+(notepad 29.1%, wineserver 6.1%, Xorg 5.7%, xp-explorer 3.4%). Before: 46.3%. Unchanged, as expected.
+
+Clock reads (`clockreads.sh`, the tools' own reads left out; share of one CPU at 3.9 µs each):
+
+| Scenario | Before | After |
+|---|---|---|
+| idle, 10 s | 285/s, 0.1% | 528/s, 0.21% (NetworkManager and its gdbus 246/s: a Wi-Fi scan; wineserver 220/s) |
+| self-move, pointer at 901,501 | 5,700/s, 2.2% | **3,758/s, 1.47%** (wineserver 2,443, Xorg 1,175, proxy 107; xp-explorer's 386 gone) |
+| self-move, pointer on the path | – | 4,608/s, 1.80% (wineserver 2,966, Xorg 1,210, proxy 394) |
+| caption drag | 4,210/s, 1.64% | 3,705/s, 1.44% (wineserver 2,342, Xorg 985, proxy 303) |
+| typing | 2,330/s, 0.91% | 2,294/s, 0.89% |
+
+What it was worth:
+- **Self-move with the pointer away:** the whole session 90–91% → about 70% of one CPU (−20 points). xp-explorer 12.4%
+  → 3% (L0003), the supervisor 5% → 0 (task 1), Xorg 16.8% → 14.4%, wineserver 19.5% → 16.5%.
+- **Self-move with the pointer on the path:** 84–85% → 75–76% (−9 points): the supervisor's 5% and Xorg 16.3% → 14.0%,
+  with 30% fewer Xorg wakeups (406 → 282/s). The supervisor's taskbar check (`tray()`) asked the X server about the
+  taskbar at every wakeup, so task 1 saved Xorg's share of that too.
+- **Caption drag:** the processes listed 70–74% → 60.5%: supervisor 5% → 0, Xorg 18% → 14.7%.
+- **Typing:** unchanged (46%).
+- **Registry saves** came about 30 s after opening Notepad through Start → Run, in both sessions, and cost wineserver
+  about 1.1 s and the supervisor about 0.35 s of CPU. Times seen: `system.reg` 22:29:19 and 22:38:20, `user.reg`
+  22:31:49 and 22:37:20. A lead for task 11.
 - Closed afterwards: Notepad without saving, the xterm by its PID.
 
 ## Findings
