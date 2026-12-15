@@ -97,6 +97,19 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-15: A new Linux window shows with its frame (repo bbba244)
+
+- **What:** there, at the logon screen, `git fetch fork && git checkout -B master fork/master` (81bec38, from 807a77b); after
+  the user logged on, `bridge-wm/build.sh` and `pkill -x wm` (the supervisor started the new WM; no Windows program was
+  affected). Then the same with bbba244 (a follow-up fix). No Wine or prefix change.
+- **Why:** plans/frame-before-map.md: a new Linux window showed without its XP frame for 200–250 ms, then the frame came and
+  moved it to its cascade position.
+- **Result:** `tools/eeepc/timeline.py` with `xterm -geometry 80x20`, three runs each. Old WM: the xterm maps at 347–356 ms,
+  its frame at 549–603 ms (bare for 201–246 ms). 81bec38: the xterm maps at 530–633 ms, already placed, its frame 19–27 ms
+  later. bbba244: the xterm maps at 457–480 ms and its frame 2–4 ms after it.
+- **Undo:** `git checkout -B master 807a77b` and `bridge-wm/build.sh`, then `pkill -x wm`.
+- **Setup:** code only (`bridge-wm/wm.c`), built by `bridge-wm/build.sh`, which setup.sh runs.
+
 ### 2026-12-15: The WM's owned windows, a minimize race and the next window (repo 807a77b)
 
 - **What:** there `git fetch fork && git checkout -B master fork/master` (807a77b, from 96e57f0) and `bridge-wm/build.sh`,

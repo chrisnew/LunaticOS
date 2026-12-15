@@ -1,9 +1,9 @@
 # Plan: a new Linux window shows with its frame
 
-Status (2026-12-15): **tasks 1–2 done on the bench** (81bec38, pushed); **task 3 in progress** on the EeePC: the user
-logged on (14:31); the "before" timeline with the old WM is taken (see Findings). `bridge-wm/build.sh` is running there (slow
-on the Atom), then `pkill -x wm`; next: the "after" timeline, LOG.md entry, and the user looks at xterm and HexChat with its
-Network List.
+Status (2026-12-15): **tasks 1–2 done on the bench; task 3 measured on the EeePC** (bbba244 deployed there, LOG.md entry):
+an xterm used to show bare for 201–246 ms; now it maps already placed and its frame 2–4 ms after it. **Open:** the user looks
+at it by eye (xterm, HexChat with its Network List, a GTK file chooser) and says whether anything still flashes or jumps;
+then mark task 3 and the plan done and BUGS.md "fixed".
 
 Covers BUGS.md "A new Linux window waits about half a second for its frame" (fixed, partly: cf600b2, df98038). A Linux
 window (xterm, HexChat) shows bare for about 300 ms on the EeePC, and then its XP frame appears, often moving the window to
@@ -53,7 +53,7 @@ The cost: the window shows about 300 ms later than now, but complete and in its 
 |---|---|---|---|---|---|
 | 1 | WM holds a new Linux window until its frame is ready; wm_steps steps | done 2026-12-15 | bench | 81bec38 (and 4040158, timeline.py) | `hold_client`, `show_client`, `check_held`; pushed |
 | 2 | Bench session: xterm and a GTK program show with their frames, in place; timeline | done 2026-12-15 | bench | (no code) | see Findings |
-| 3 | EeePC: deploy, timeline before/after, HexChat and xterm by eye; BUGS.md | in progress | | | checkout at 81bec38; before measured; building there |
+| 3 | EeePC: deploy, timeline before/after, HexChat and xterm by eye; BUGS.md | measured 2026-12-15, check by eye open | EeePC | 81bec38, bbba244 | deployed with `pkill -x wm`; LOG.md |
 
 ## Findings
 
@@ -78,6 +78,13 @@ The cost: the window shows about 300 ms later than now, but complete and in its 
 
 - EeePC before (old WM 807a77b, 2026-12-15 14:32, `timeline.py` with `xterm -geometry 80x20`, three runs): the xterm maps
   at 356/348/347 ms, frames.tsv comes at 589/538/544 ms and the frame maps at 603/549/557 ms: **bare for 246/201/210 ms**.
+- EeePC with 81bec38 (14:40, same way): `_NET_FRAME_EXTENTS` at 630/550/525 ms, the xterm maps at 633/556/530 ms (placed
+  first), its frame at 660/574/552 ms: **bare for 27/19/22 ms** (bench: 1–2 ms). Cause: sync_frames mapped the frame only
+  after show_client's round trips (focus_on_map, focus, restack), while the X server was busy with the new xterm. bbba244
+  maps the frame in the request right after the client's.
+- EeePC with bbba244 (14:45, same way): `_NET_FRAME_EXTENTS` at 472/452/448 ms, the xterm maps at 480/465/457 ms and its
+  frame at 484/467/460 ms: **2–4 ms apart**, in one batch. The complete window now shows about 100 ms before the old frame
+  did (549–603 ms).
 
 ## To check on the EeePC
 
