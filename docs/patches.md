@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 254 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 255 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -409,6 +409,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | 0250 | server: a top-level window that is shown or hidden under the pointer makes the server look again for the window under it, as a move or resize already did: that window gets a mouse move and `WM_SETCURSOR` at once, and winex11 defines its cursor (before, a window shown under a still pointer, such as XP's context menu from a right click on the desktop, showed the X root's cursor until the mouse moved). It belongs with 0001–0011 | no | good |
 | L0003 | server: a visible window that moves or changes size makes the server send a mouse move to the window under the pointer only when the pointer is in the window's old or new rectangle (window or visible, mapped as the server finds the window under the cursor): only then can the window under the pointer, or the place in it, change. Before, every step of a Linux window moving itself woke the program under the resting pointer, often the desktop (bench: xp-explorer 298 → 0.2 wakeups/s, wineserver 1,070 → 940). It belongs with 0001–0011, after 0250 | no | maybe |
 | L0004 | win32u: `get_text_metr_size` keeps the fonts it measured (the whole `LOGFONTW`, its text metrics and average width; six at most), measured again when the `LOGFONTW` differs or the process added or removed fonts. `SPI_GETNONCLIENTMETRICS` measured the menu, caption and small caption fonts every time, and each move or resize of a window with a sizing border asks for it four times (`get_min_max_info`): 18.6% of the proxy's CPU in a self-move on the EeePC. The values stay the same (`tests/nonclient-metrics.c`: 6.1 → 0.3 µs per call on the bench). It belongs with 0001–0011, after L0003 | no | maybe |
+| L0005 | winex11: the PropertyNotify of Wine's own `WM_NORMAL_HINTS` write (its serial that of the pending write or older) takes the hints from `pending_state` instead of reading the property back with `XGetWMNormalHints`: requests on one connection are processed in order, and only the client writes its `WM_NORMAL_HINTS` (ICCCM). The hints carry the position, so every step of a move wrote them and read them back, a round trip to the X server (3.4% of the proxy's CPU in a self-move on the EeePC). The state tracked stays the same (`+x11drv`: 60 writes, 60 notifications at the expected serial, no mismatch, before and after). It belongs with 0001–0011, after L0004 | no | good |
 
 ## Order
 
@@ -518,7 +519,8 @@ The sorting so far:
     one pass, the same region as before; the probe's comparison can become a test), 0247 (HideCaret/ShowCaret answered from
     the shared input state, the same answers; the probe can become a test), 0249 (no owner hint for a child without a
     surface; the drivers get the same hint wherever they read it), 0250 (a window shown or hidden under the pointer gets
-    WM_SETCURSOR as on Windows; the probe can become a test).
+    WM_SETCURSOR as on Windows; the probe can become a test), L0005 (the size hints of Wine's own write taken without a
+    round trip; the same state tracked, resting on ICCCM's rule that only the client writes them).
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086

@@ -165,7 +165,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | 13 | F6: proxy, the client table's loops stop at the highest slot in use | bench: `tests/wm_steps.sh` and the self-move unchanged in behaviour | done 2026-12-16, bench: frames made, freed, reused, moved and activated as before |
 | 14 | EeePC: deploy 12 and 13, then the self-move and the drag under `sample` (ask first) | numbers | done 2026-12-16, EeePC: self-move 65–66% → 62% (pointer away), 74% → 68% (on the path); proxy −6 to −8 points; drag unchanged |
 | 15 | F3: the WM publishes the geometry in `geometry.shm` and nudges `geometry.fifo`; the proxy reads the FIFO in a thread of its own, without wineserver | bench: no `read_directory_changes`, `read_change`, `open_file` or `close_handle` from the proxy per step of a self-move; no SIGUSR1; `wm_steps.txt` unchanged; EeePC proxy −2 to −3 points, wm −2 | done 2026-12-16, bench: proxy 24 → 17 requests per step, 895 → 596 wakeups/s |
-| 16 | F5: Wine L0005, winex11 takes the `WM_NORMAL_HINTS` of its own pending write without reading them back | bench: no `GetProperty(WM_NORMAL_HINTS)` round trip per step; the hints' trace says no "mismatch" | – |
+| 16 | F5: Wine L0005, winex11 takes the `WM_NORMAL_HINTS` of its own pending write without reading them back | bench: no `GetProperty(WM_NORMAL_HINTS)` round trip per step; the hints' trace says no "mismatch" | done 2026-12-16, bench: 60 of 60 notifications taken without reading back, no mismatch |
 | 17 | EeePC: deploy 15 and 16, the self-move and the drag under `sample`, a proxy profile (ask first) | numbers | – |
 | 18 | F7: boot options `psi=0 cgroup.memory=nokmem randomize_kstack_offset=off` and an `lsm=` without the inactive TOMOYO, IMA, EVM and IPE (ask first, as task 7) | EeePC: about −2 points in every move, to measure | – |
 
@@ -810,6 +810,10 @@ event and reads the property only when no write of Wine's own is pending.
 - WineHQ: good (a round trip saved, no change in behaviour).
 - Not in this patch, to decide after task 17: not rewriting hints whose only change is the position of a mapped window
   (saves Xorg's ChangeProperty and the PropertyNotify to Wine and the WM; a change in behaviour: maybe).
+- **As built (2026-12-16, bench `w4w-render`):** as planned, in `handle_wm_normal_hints_notify`, with a TRACE in the
+  `event` channel ("of our own write, not read back"). `+x11drv` (and `+event`), a self-move of 60 steps, before (Wine
+  up to L0004) and after: 60 `requesting WM_NORMAL_HINTS`, 60 `handle_state_change ... WM_NORMAL_HINTS` at the
+  expected serial, no "mismatch" and no "Ignoring ... WM_NORMAL_HINTS"; after, 60 "not read back". WineHQ: good.
 
 ### Task 17: EeePC, tasks 15 and 16 (ask first)
 

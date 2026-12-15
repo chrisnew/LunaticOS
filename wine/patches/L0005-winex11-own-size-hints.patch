@@ -1,0 +1,57 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] winex11: the size hints of Wine's own write are not read back
+
+Purpose: a window that moves no longer costs a round trip to the X
+server to read back the WM_NORMAL_HINTS it has just written.
+Windows behavior: not applicable (X11 only); the state tracked stays the
+same.
+Wine before: sync_window_position calls set_size_hints on every move,
+and the hints carry the window's position (PPosition), so each step of a
+move writes WM_NORMAL_HINTS (window_set_wm_normal_hints, which keeps the
+request's serial in wm_normal_hints_serial). The PropertyNotify of that
+write made handle_wm_normal_hints_notify read the property again with
+XGetWMNormalHints, a synchronous GetProperty, only to compare it with
+what was written (window_wm_normal_hints_notify).
+Change: for a notification whose serial is that of Wine's pending write
+or older, the hints are taken from pending_state instead of the server:
+requests on one connection are processed in order, and only the client
+sets its WM_NORMAL_HINTS (ICCCM 4.1.2.3), so the property holds what was
+written last. An older notification is ignored by handle_state_change
+as before. The property is still read when no write of Wine's own is
+pending.
+Evidence: +x11drv on the bench, a Linux window moving itself in 60 steps
+(the proxy's frame moved by the WM): 60 hints written and 60
+notifications, each with the expected serial and no "mismatch", before
+and after; after, each says "of our own write, not read back". On the
+EeePC the read-back was 3.4% of the proxy's CPU in such a move.
+Scope: every managed X11 window; no opt-in.
+Upstream: good: a round trip saved with the same state tracked, small,
+resting on ICCCM's rule that only the client writes WM_NORMAL_HINTS.
+---
+ dlls/winex11.drv/event.c | 13 ++++++++++++-
+ 1 file changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/winex11.drv/event.c b/dlls/winex11.drv/event.c
+index daa43b3..83c8a69 100644
+--- a/dlls/winex11.drv/event.c
++++ b/dlls/winex11.drv/event.c
+@@ -1330,7 +1330,18 @@ static void handle_wm_normal_hints_notify( HWND hwnd, XPropertyEvent *event )
+     if (!(data = get_win_data( hwnd ))) return;
+     if ((hints = XAllocSizeHints()))
+     {
+-        if (event->state == PropertyNewValue) XGetWMNormalHints( event->display, event->window, hints, &len );
++        /* Our own write, or an older one: the property holds what we wrote last, since requests on
++         * our connection are processed in order and only the client sets its WM_NORMAL_HINTS.
++         * Reading it back cost a round trip in every move, as the hints carry the position. */
++        if (event->state == PropertyNewValue && data->wm_normal_hints_serial &&
++            event->serial <= data->wm_normal_hints_serial)
++        {
++            TRACE( "window %p/%lx, WM_NORMAL_HINTS/%lu of our own write, not read back\n", hwnd,
++                   event->window, event->serial );
++            *hints = data->pending_state.wm_normal_hints;
++            len = sizeof(*hints);
++        }
++        else if (event->state == PropertyNewValue) XGetWMNormalHints( event->display, event->window, hints, &len );
+         if (len < sizeof(*hints)) memset( (char *)hints + len, 0, sizeof(*hints) - len );
+         window_wm_normal_hints_notify( data, event->serial, hints );
+         XFree( hints );
