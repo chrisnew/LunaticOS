@@ -1,6 +1,7 @@
 # Plan: cheaper window moves and drawing on the EeePC
 
-Status (2026-12-15): **tasks 1, 2 and 4 done (bench and here); task 3 could not run (the bench shows no network icon). Next: task 5 on the EeePC, which needs the user's go-ahead.** The user gave the go-ahead on 2026-12-15. Phase 1
+Status (2026-12-15): **tasks 1, 2, 4 and 5 done (3d33c3a, cdc8d64, 5752354 pushed; task 5's numbers under "EeePC").
+Next: task 3 by a probe on the bench (D2), then ask the user for task 6 (deployment) and D1 (task 7, the clock).** The user gave the go-ahead on 2026-12-15. Phase 1
 (tasks 1–3) is the quick fixes, found and checked on the bench today. Tasks 4–7 deploy and measure them on the EeePC.
 Phase 2 (tasks 8–11) profiles where the rest of the CPU goes: Xorg during a drag, the proxy when a Linux window moves
 itself, Notepad while typing.
@@ -26,6 +27,11 @@ else could be made cheaper in the GUI and its drawing, and whether a compositor 
     measurements of task 5 would settle it. Not planned.
 - **The user (2026-12-15): "low hanging fruits first, then measure 1, 2, 5"**: the quick fixes (tasks 1–3), then the
   profiles of Xorg during drags (task 8), the proxy during a self-move (task 9) and Notepad while typing (task 10).
+- **The user (2026-12-15): task 5 may run** (the EeePC session driven for about ten minutes).
+- **D2 (2026-12-15): task 3 by a probe.** The bench shows no network icon. The user chose (a): a probe that changes a
+  tray icon of its own once a second with `Shell_NotifyIcon(NIM_MODIFY)`, as xptray does for the network icon, counted
+  with `propsum.py` on the bench. Not chosen: (b) a `+server` session on the EeePC with traffic, (c) leaving it
+  "fixed, untested".
 - **D1 (open, task 7): the clock.** Whether the EeePC boots without the C4 idle state so that its clock reads become
   cheap. Asked once task 5 has measured what the reads cost.
 
@@ -131,7 +137,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | 2 | Wine L0003: a window change sends a mouse move only when the cursor is in the window's old or new rectangle | bench: xp-explorer near its idle level during a self-move with the pointer at 900,500 (was 298 wakeups/s); EeePC −6–12% of the process under the pointer | done 2026-12-15, bench: 298 → 0.2 wakeups/s |
 | 3 | Bench: do the notification area's repaints still ask the server for `UxSubclassInfo`? (Wine 0156, BUGS.md "fixed, untested") | at most 1 such GetProp per repaint (was 27) | not run 2026-12-15: the bench shows no network icon |
 | 4 | Profiling tools: debug symbols for Xorg and the intel driver; `tools/eeepc/profile.sh` | packages built and downloaded, the script committed | done 2026-12-15, here |
-| 5 | EeePC before: CPU and clock reads in a drag, a self-move and typing (ask first) | numbers | open |
+| 5 | EeePC before: CPU and clock reads in a drag, a self-move and typing (ask first) | numbers | done 2026-12-15, EeePC |
 | 6 | EeePC: deploy tasks 1, 2 and 4's packages; the same measurements after (ask first) | drag and self-move lower by the supervisor's share; self-move also by the mouse move's | open |
 | 7 | D1: the clock (ask the user with task 5's numbers) | a decision | open |
 | 8 | Profile Xorg during a caption drag (EeePC) | where its 18% go | open |
@@ -390,12 +396,19 @@ $E x 'python3 tools/eeepc/dragbench.py XID 240 60'                   # caption d
 $E sample -- python3 /tmp/w4w-selfmove.py 0xXID 480                  # self-move, twice (ends at 300 150; the next run starts there)
 $E drive move 900 500 sleep 0.3 move 901 501                         # pointer on the desktop, away from the path (see below)
 $E sample -- python3 /tmp/w4w-selfmove.py 0xXID 480                  # self-move with the pointer there, twice
-# clock reads during each scenario (perf runs as root, the action as the user):
-$E x 'sudo -n perf record -q -e syscalls:sys_enter_clock_gettime -a -o /tmp/w4w-clk.data -- sleep 10 & sleep 0.5; python3 /tmp/w4w-selfmove.py 0xXID 480; wait; sudo -n perf report -i /tmp/w4w-clk.data --stdio -n --sort comm | grep -v "^#" | head -12; sudo -n rm -f /tmp/w4w-clk.data'
-#   the same with python3 tools/eeepc/dragbench.py XID 240 60 (sleep 6), and with the typing below (sleep 10)
+# clock reads (tools/eeepc/clockreads.sh; the action is perf's workload, so the count covers exactly its run):
+scp tools/eeepc/clockreads.sh $H:/tmp/w4w-clockreads.sh
+$E x 'sh /tmp/w4w-clockreads.sh sleep 10'                                        # idle
+$E x 'sh /tmp/w4w-clockreads.sh python3 /tmp/w4w-selfmove.py 0xXID 480'          # pointer still at 901,501
+$E x 'sh /tmp/w4w-clockreads.sh python3 tools/eeepc/dragbench.py XID 240 60'
 $E drive chord Super_L+r sleep 2 type 'notepad' key Return wait Notepad sleep 2
-$E sample -- python3 /tmp/w4w-drive.py key Return type 'The quick brown fox jumps over the lazy dog, again and again and again.' sleep 1 type 'The quick brown fox jumps over the lazy dog, again and again.'
+$E sample -- python3 /tmp/w4w-drive.py key Return type 'The quick brown fox jumps over the lazy dog, again and again and again.' sleep 1 type 'The quick brown fox jumps over the lazy dog, again and again.'   # twice
+$E x "sh /tmp/w4w-clockreads.sh python3 /tmp/w4w-drive.py key Return type 'The quick brown fox jumps over the lazy dog, again and again and again.' sleep 1 type 'The quick brown fox jumps over the lazy dog, again and again.'"
 ```
+
+(Task 5 first ran the clock count as written before: perf started beside the action with a 0.5 s head start. On the
+Atom perf takes 0.5 to 3 s to set up system-wide tracing: 1,000 reads from Python 0.5 s after perf started were not
+counted, 3 s after they were (1,076). Hence `clockreads.sh`.)
 
 - 480 steps end at `300 150`. The pointer point must lie outside the whole path: check with `$E x 'xwininfo -id XID'`
   that 900 > 418 + width + 10 and 500 > 209 + height + 30 (the frame adds a caption and borders). If not, pick a point
@@ -500,7 +513,81 @@ Update the status line and ask the user which to plan. Stop there.
 
 ## EeePC
 
-(Tasks 5 and 6.)
+### Before (task 5, 2026-12-15, EeePC at 4155ca3, Wine up to L0002)
+
+The session had run for 5 days 22 hours. No Firefox, no Windows program open (Winamp's agent and Visual Studio's
+`mdm.exe` run in the background). Clock source `hpet`. Order as in task 5's commands. Percent of one logical CPU /
+wakeups a second.
+
+Idle, `sample 20`: **5.0% / 154** (xp-explorer 2.3% / 26, wineserver 0.9% / 99, xptray 0.8% / 14, mdm.exe 0.7% / 7,
+Xorg 0.1% / 3).
+
+Caption drag, `dragbench.py 300000e 240 60` (240 steps in 4.00 s, the client 2–3 ms behind the release, lag median 2 px,
+max 2):
+
+| Process | Run 1 (from 80,60) | Run 2 (from 280,160) |
+|---|---|---|
+| proxy | 21.5% | 20.2% |
+| Xorg | 18.2% | 17.5% |
+| wineserver | 16.5% | 15.2% |
+| wm | 6.0% | 5.7% |
+| supervisor | 5.0% | 5.0% |
+| xp-explorer | 4.5% | 3.2% |
+| xterm | 2.7% | 2.7% |
+| tray | 0.0% | 0.0% |
+
+Self-move, `sample -- python3 /tmp/w4w-selfmove.py 0x300000e 480` (9.0 s, `last 300 150` each time). Left: the
+pointer where the second drag left it, on the window's path (the frame gets the mouse moves). Right: the pointer at
+901,501, outside the path (the xterm is 364×199: 418 + 364 + 10 = 792 < 900, 209 + 199 + 30 = 438 < 500), so the
+desktop gets them:
+
+| Process | Pointer on the path, run 1 | run 2 | Pointer at 901,501, run 1 | run 2 |
+|---|---|---|---|---|
+| proxy | 31.3% / 1326 | 32.1% / 1326 | 24.5% / 1184 | 25.3% / 1177 |
+| wineserver | 17.2% / 1311 | 17.4% / 1309 | 19.2% / 1319 | 19.8% / 1308 |
+| Xorg | 16.3% / 406 | 16.4% / 397 | 16.8% / 398 | 16.8% / 393 |
+| xp-explorer | 2.8% / 28 | 2.3% / 23 | **12.6% / 579** | **12.2% / 577** |
+| wm | 7.3% / 203 | 7.1% / 202 | 7.0% / 202 | 7.3% / 203 |
+| supervisor | 5.0% / 220 | 5.0% / 221 | 5.0% / 226 | 5.1% / 225 |
+| xterm | 2.3% / 70 | 2.4% / 70 | 2.4% / 72 | 2.6% / 72 |
+| xptray | 0.8% / 15 | 1.0% / 14 | 1.1% / 18 | 0.9% / 16 |
+| all | 84.1% / 3588 | 85.1% / 3571 | 89.7% / 4014 | 91.1% / 3978 |
+
+Typing in Notepad, `sample -- drive.py …` (7.4 s each):
+
+| Process | Run 1 (a registry save fell in it) | Run 2 |
+|---|---|---|
+| notepad | 22.8% / 443 | 29.1% / 548 |
+| wineserver | 21.0% / 489 | 6.6% / 624 |
+| supervisor | 5.7% / 3.9 | not listed |
+| Xorg | 5.3% / 96 | 5.4% / 99 |
+| xp-explorer | 1.2% / 13 | 2.8% / 37 |
+| xptray | 1.1% / 11 | 0.9% / 15 |
+| wm | 0.1% / 15 | 0.1% / 18 |
+| all | 58.7% / 1081 | 46.3% / 1363 |
+
+**Clock reads** (`clock_gettime` and `gettimeofday` system calls, `clockreads.sh`, each read about 3.9 µs; a Python
+loop measured 3.6 µs per `time.monotonic()` there today, and `strace -c` counted one syscall per read):
+
+| Scenario | Reads/s, all | Largest | Cost, share of one CPU |
+|---|---|---|---|
+| idle (10 s, no Firefox) | 285 (173 + 112) | wineserver 221 (both kinds) | 0.1% |
+| self-move, pointer at 901,501 (9.06 s) | 5,700 (4,187 + 1,515) | wineserver 3,208, Xorg 1,772, xp-explorer 386, proxy 110 | **2.2%** (wineserver 1.25%, Xorg 0.69%) |
+| caption drag (5.64 s, dragbench's own 292/s left out) | 4,210 | wineserver 2,393, Xorg 1,393, proxy 303 | **1.6%** (wineserver 0.93%, Xorg 0.54%) |
+| typing (7.44 s, drive.py's own 113/s left out) | 2,330 | wineserver 1,340, Xorg 541, notepad 340 | **0.9%** |
+
+`gettimeofday` comes almost only from wineserver (its timeouts and `get_tick_count`). Earlier, at idle with Firefox
+open: 4,698/s (1.8%), Firefox 70% of them.
+
+Seen on the way:
+- **A registry save is expensive on the Atom.** In typing run 1 wineserver took 21% instead of 6.6% and the supervisor
+  5.7% at 3.9 wakeups/s: about 1.1 s of CPU for wineserver to write the files and 0.4 s for the supervisor, whose
+  screen guard watches `user.reg` and `system.reg` (`session/screen.c`) and reads the registry again after each save.
+  `system.reg` is 10.9 MB, `user.reg` 3.2 MB (saved 21:38:20 and 21:39:19). How often they are saved is not known yet:
+  for task 11.
+- The volume icon was hidden behind the notification area's chevron at the end of the run (shown at the start);
+  likely XP hiding an inactive icon. Not looked into.
+- Closed afterwards: Notepad without saving, the xterm by its PID.
 
 ## Findings
 

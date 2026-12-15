@@ -63,6 +63,8 @@ Where a process spends its CPU: `tools/eeepc/profile.sh` (its head has the comma
 while an action runs and writes their libraries and largest functions. Wine's Unix libraries are named from the dev
 build's debug info; Xorg and `intel_drv.so` need `xserver-xorg-core-dbgsym` and `xserver-xorg-video-intel-dbgsym`
 (their install is in `tools/eeepc/LOG.md`). PE DLLs and `.exe` files show up only by file name.
+`tools/eeepc/clockreads.sh` counts clock reads per process while an action runs. perf takes up to 3 s to start
+system-wide tracing there: give it the action as its workload, never start the action beside it.
 
 Shares made before task 9 of plans/acl-overhaul.md: visitors act as `lunatic-net` now, so a file that others cannot read is
 closed to them. `.local/bin/w4w share-rights SHARE` lists them; `--fix` gives the rights after asking once per share (never without
