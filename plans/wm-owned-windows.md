@@ -1,6 +1,6 @@
 # Plan: the WM's owned windows and a minimize race
 
-Status (2026-12-15): tasks 1–3 done on the bench (task 3: the desktop case not reproduced; a related bug found and fixed). Next: task 4, the EeePC.
+Status (2026-12-15): tasks 1–3 done on the bench (task 3: the desktop case not reproduced; a related bug found and fixed). Deployed to the EeePC (807a77b, built there at the logon screen). Next: the user logs on, then the checks in "To check on the EeePC" (the user, or Claude driving the session with their go-ahead).
 
 Covers these entries of BUGS.md: "Minimizing a Linux window leaves its dialogs on screen" (P2), "Minimize and activate in one
 WM pass leave a window unmanaged" (P2) and "Closing a Wine window once gave the keyboard to the desktop instead of a Linux
@@ -34,8 +34,8 @@ Order of the plans made on 2026-12-06 (one at a time): [dead-ends.md](dead-ends.
 |---|---|---|---|---|---|
 | 1 | Minimize and activate in one pass | done 2026-12-15 | bench | e9ff5a9 | `unmaps_pending`, step "a minimized and activated in one pass" |
 | 2 | A minimized Linux window hides its dialogs | done 2026-12-15 | bench | d8c25ea | `hidden` + `hidden_by_owner`, see As built |
-| 3 | Focus to the desktop after closing a Wine window (seen once) | done 2026-12-15 (not reproduced) | bench | see git log | about 1 h; found the WM's wrong next window, fixed |
-| 4 | BUGS.md, EeePC check | open | - | - | |
+| 3 | Focus to the desktop after closing a Wine window (seen once) | done 2026-12-15 (not reproduced) | bench | 807a77b | about 1 h; found the WM's wrong next window, fixed |
+| 4 | BUGS.md, EeePC check | BUGS.md done; deployed 2026-12-15, checks open | - | see git log | the user was logged off: the new WM runs from the next logon |
 
 ### Task 1: minimize and activate in one pass
 
@@ -112,6 +112,12 @@ reproduce, leave it open with the record of what was tried.
 1. BUGS.md: both P2 entries "fixed, untested (commit)"; fix their mentions of `wm.py` and `wm_parity.py`. Task 3's result.
 2. Ask the user to deploy (`git fetch fork && git checkout -B master fork/master`, `bridge-wm/build.sh`, `pkill -x wm`) and to
    check "To check on the EeePC". No showcase entry: these restore expected behaviour.
+
+As built (2026-12-15): BUGS.md has both P2 entries and the new next-window entry as "fixed, untested" with their commits; the
+desktop entry stays open (P3, seen once) with what task 3 tried. The user allowed deploying at Claude's discretion: the
+EeePC was at the logon screen (no session), so `git fetch fork && git checkout -B master fork/master` (807a77b) and
+`bridge-wm/build.sh` there were enough, no `pkill -x wm`. LOG.md has the entry. Open: a logon and the checks below; then
+BUGS.md's three entries become "fixed" and this plan is finished.
 
 ## Findings
 

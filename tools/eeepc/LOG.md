@@ -97,6 +97,17 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-15: The WM's owned windows, a minimize race and the next window (repo 807a77b)
+
+- **What:** there `git fetch fork && git checkout -B master fork/master` (807a77b, from 96e57f0) and `bridge-wm/build.sh`,
+  with the user logged off (the logon screen). No Wine or prefix change.
+- **Why:** plans/wm-owned-windows.md tasks 1–3: a minimized Linux window's dialogs stayed on screen; a window minimized and
+  activated in one pass of commands lost its taskbar button; closing the active window gave the keyboard to the Linux
+  window mapped last instead of the one used last.
+- **Result:** not checked yet: the new WM runs from the next logon. The checks are in the plan's "To check on the EeePC".
+- **Undo:** `git checkout -B master 96e57f0` and `bridge-wm/build.sh`, then log off and on.
+- **Setup:** code only (`bridge-wm/wm.c`), built by `bridge-wm/build.sh`, which setup.sh runs.
+
 ### 2026-12-14: Cursor shown under a still pointer, Wine 0250 and the WM's root cursor (repo 96e57f0)
 
 - **What:** there `git fetch fork && git checkout -B master fork/master` (96e57f0) and `bridge-wm/build.sh`. From the
