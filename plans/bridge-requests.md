@@ -1,7 +1,7 @@
 # Plan: fewer wineserver requests in the bridge
 
-Status (2026-12-15): **in progress.** Tasks 0–2 done (cd5d81a, 2d5e4b5, 4fe5313, task 2's commit).
-Next: task 3. The bench saves less per task than this plan
+Status (2026-12-15): **in progress.** Tasks 0–3 done (cd5d81a, 2d5e4b5, 4fe5313, f86b4ef,
+task 3's commit). Next: task 4. The bench saves less per task than this plan
 expected (see tasks 1 and 2): the user decided on 2026-12-15 to keep task 1 and go on with all tasks as planned,
 measuring each; task 11's EeePC numbers decide what they were worth. The host's inotify limit is 512 now (the user
 raised it). How to get numbers that compare: "How to work", "Learned in tasks 1 and 2".
@@ -115,7 +115,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | 0 | Commit the tools; bench skill note; EeePC "before" numbers (ask first) | | done 2026-12-15 (cd5d81a; EeePC numbers below) |
 | 1 | proxy: no echo of the WM's own frame moves | self-move: −6 requests/step in the proxy; no WM whole pass per step | done 2026-12-15, bench: no echo left, −1.5 requests/step (the echo was rare) |
 | 2 | proxy: one `frame_geometry` per change, not two | self-move: −7/step | done 2026-12-15, bench: one read per step, −0.9 requests/step traced, −8% proxy wakeups untraced |
-| 3 | proxy: `shell_layout_pending` only until the layout was done | −3 per wake of the proxy, −12/self-move step | open |
+| 3 | proxy: `shell_layout_pending` only until the layout was done | −3 per wake of the proxy, −12/self-move step | done 2026-12-15, bench: −3.4 requests/self-move step |
 | 4 | proxy: its own maximized state in `struct client`; `SetPropW` stays for uxtheme | −8/self-move step | open |
 | 5 | WM: a whole pass only for PropertyNotify of atoms the bridge reads | no WM pass per key press or click in Windows programs | open |
 | 6 | Wine 0043: `GetKeyboardLayout` without registry reads on every call | about −50 requests per key event in every Windows program | open |
@@ -242,6 +242,22 @@ window events and a new shell bring), so that a restarted shell (new taskbar, ne
   xp-explorer.exe` in the container (the supervisor starts the shell again), `proxy.log` shows a new `shell layout sync`
   line for the new taskbar and the taskbar looks right in a shot.
 - Commit: `proxy: the taskbar layout check runs only until it is done`.
+
+**Bench, 2026-12-15.** The check now runs while no attempt was made (`!attempted`), while the layout timer runs, and in
+whole passes (`dirty`).
+
+| | Before (task 2's runs) | After |
+|---|---|---|
+| Traced self-move: `Shell_TrayWnd` lookups (178 steps) | 192 / 213 / 205 | 0 / 0 / 0 |
+| Traced self-move: proxy requests (per step) | 6,992 / 7,158 / 7,100 (39.3–40.2) | 6,415 / 6,502 / 6,508 (36.0–36.6) |
+| Traced self-move: proxy wakeups/s | 1,615 / 1,649 / 1,642 | 1,505 / 1,521 / 1,521 |
+| Traced drag: proxy requests (per step) | 8,379 (47.1) | 8,412 (46.7) |
+
+The drag does not change: Wine's move loop is modal, so the proxy's main loop does not turn while a frame is dragged
+(the 5 lookups are passes after it). After `pkill -f xp-explorer.exe` the supervisor started the shell **and the proxy**
+again (new PIDs), and the new proxy logged `shell layout sync` for the new taskbar, which looked right. So the case this
+task guards against, one proxy outliving its taskbar, does not happen with this supervisor; the code still covers it
+through whole passes, which a new or shown taskbar brings (its window events set `dirty`).
 
 ### Task 4: the maximized state
 

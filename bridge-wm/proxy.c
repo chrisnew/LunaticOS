@@ -2327,6 +2327,7 @@ int wmain(int argc, WCHAR **argv)
     }
     for (;;)
     {
+        BOOL whole = FALSE;
         if (files_changed)
         {
             files_changed = FALSE;
@@ -2336,6 +2337,7 @@ int wmain(int argc, WCHAR **argv)
         }
         if (dirty)
         {
+            whole = TRUE;
             dirty = FALSE;
             geometry_dirty = geometry_noticed = FALSE;
             snapshot();
@@ -2349,7 +2351,10 @@ int wmain(int argc, WCHAR **argv)
             frame_geometry();
             syncing = 0;
         }
-        if (shell_layout_pending() != !!layout_timer)
+        /* Asking costs three requests: only until shell_layout made its
+         * attempt for the taskbar, and in whole passes, which a new taskbar
+         * (the shell started again) or one shown again brings. */
+        if ((whole || !attempted || layout_timer) && shell_layout_pending() != !!layout_timer)
         {
             if (layout_timer) { KillTimer(NULL, layout_timer); layout_timer = 0; }
             else layout_timer = SetTimer(NULL, 0, 200, NULL);
