@@ -27,6 +27,13 @@ struct client { unsigned long xid; HWND hwnd; int seen; int hidden; int active; 
     HICON icon, small_icon; int icon_checked, icon_present; FILETIME icon_time; DWORD icon_size;
 };
 static struct client clients[MAX_CLIENTS];
+/* One past the highest slot of clients[] with an xid: the loops stop there
+ * instead of reading all 2048 slots (188 KB) a few times per step. */
+static unsigned client_top;
+static void lower_client_top(void)
+{
+    while (client_top && !clients[client_top - 1].xid) --client_top;
+}
 /* WM_TIMER of a frame whose caption is painted again after an activation change. */
 #define CAPTION_REPAINT_TIMER 0x574e
 static HWND previous[MAX_CLIENTS];
@@ -95,7 +102,7 @@ static BOOL wm_follows_frames;
 static struct client *find_client(unsigned long xid)
 {
     unsigned i;
-    for (i = 0; i < MAX_CLIENTS; ++i) if (clients[i].xid == xid) return &clients[i];
+    for (i = 0; i < client_top; ++i) if (clients[i].xid == xid) return &clients[i];
     return NULL;
 }
 
@@ -103,7 +110,7 @@ static struct client *find_client(unsigned long xid)
 static struct client *frame_client(HWND hwnd)
 {
     unsigned i;
-    for (i = 0; i < MAX_CLIENTS; ++i) if (clients[i].xid && clients[i].hwnd == hwnd) return &clients[i];
+    for (i = 0; i < client_top; ++i) if (clients[i].xid && clients[i].hwnd == hwnd) return &clients[i];
     return NULL;
 }
 
@@ -222,7 +229,7 @@ static LRESULT CALLBACK proxy_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     if (msg == WM_GETMINMAXINFO && xid)
     {
         unsigned i;
-        for (i = 0; i < MAX_CLIENTS; ++i)
+        for (i = 0; i < client_top; ++i)
             if (clients[i].xid == xid && clients[i].workarea.right > clients[i].workarea.left)
             {
                 MINMAXINFO *limits = (MINMAXINFO *)lp;
@@ -251,7 +258,7 @@ static LRESULT CALLBACK proxy_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     if (msg == WM_NCACTIVATE && !wp && xid)
     {
         unsigned i;
-        for (i = 0; i < MAX_CLIENTS; ++i)
+        for (i = 0; i < client_top; ++i)
             if (clients[i].xid == xid && clients[i].active) return DefWindowProcW(hwnd, msg, TRUE, lp);
     }
     if (msg == WM_TIMER && wp == CAPTION_REPAINT_TIMER)
@@ -593,7 +600,7 @@ static void shell_events(void)
     foreground = GetForegroundWindow();
     /* A native client with X focus is the active task, whether or not its
      * proxy could take the Win32 foreground. */
-    for (i = 0; i < MAX_CLIENTS; ++i)
+    for (i = 0; i < client_top; ++i)
         if (clients[i].xid && clients[i].active && contains(current, current_count, clients[i].hwnd))
             foreground = clients[i].hwnd;
     if (foreground && !contains(current, current_count, foreground))
@@ -781,14 +788,14 @@ static void frame_geometry(void)
     file = _wfopen(path, L"rb");
     if (!file)
     {
-        for (i = 0; i < MAX_CLIENTS; ++i)
+        for (i = 0; i < client_top; ++i)
             if (clients[i].xid) send_frame_move(&clients[i]);
         return;
     }
     while (fgets(line, sizeof(line), file))
     {
         if (!geometry_line(line, &xid, &x, &y, &width, &height, &maximized, &workarea)) continue;
-        for (i = 0; i < MAX_CLIENTS; ++i)
+        for (i = 0; i < client_top; ++i)
             if (clients[i].xid == xid && !clients[i].hidden)
             {
                 struct client *c = &clients[i];
@@ -813,13 +820,13 @@ static void frame_geometry(void)
     }
     fclose(file);
     /* Frames whose clients geometry.tsv does not list (yet). */
-    for (i = 0; i < MAX_CLIENTS; ++i)
+    for (i = 0; i < client_top; ++i)
         if (clients[i].xid) send_frame_move(&clients[i]);
     {
         static char text[sizeof(frames_text)];
         size_t length = 0;
         text[0] = 0;
-        for (i = 0; i < MAX_CLIENTS; ++i)
+        for (i = 0; i < client_top; ++i)
             if (clients[i].xid && length < sizeof(text))
             {
                 RECT outer, inner;
@@ -897,7 +904,7 @@ struct next_active { HWND found; };
 static BOOL closing_frame(HWND hwnd)
 {
     unsigned i;
-    for (i = 0; i < MAX_CLIENTS; ++i)
+    for (i = 0; i < client_top; ++i)
         if (clients[i].xid && !clients[i].seen && clients[i].hwnd == hwnd) return TRUE;
     return FALSE;
 }
@@ -920,7 +927,7 @@ static BOOL CALLBACK next_active_candidate(HWND hwnd, LPARAM param)
 static BOOL minimized_frame(HWND hwnd)
 {
     unsigned i;
-    for (i = 0; i < MAX_CLIENTS; ++i)
+    for (i = 0; i < client_top; ++i)
         if (clients[i].xid && clients[i].seen && clients[i].hwnd == hwnd) return IsIconic(hwnd);
     return FALSE;
 }
@@ -962,7 +969,7 @@ static void snapshot(void)
     file = _wfopen(path, L"rb");
     if (!file) return; /* A missing snapshot is not an empty client list. */
     read_owners();
-    for (i = 0; i < MAX_CLIENTS; ++i) clients[i].seen = 0;
+    for (i = 0; i < client_top; ++i) clients[i].seen = 0;
     syncing = 1;
     /* Owned windows after their owners, whose frames own theirs: pass 0 takes
      * the others, the next ones each a level of dialogs, and the last the
@@ -986,12 +993,13 @@ static void snapshot(void)
             c = NULL;
             line[strcspn(line, "\r\n")] = 0;
             if (!MultiByteToWideChar(CP_UTF8, 0, line + offset, -1, title, 1024)) continue;
-            for (i = 0; i < MAX_CLIENTS; ++i) if (clients[i].xid == xid) { c = &clients[i]; break; }
+            for (i = 0; i < client_top; ++i) if (clients[i].xid == xid) { c = &clients[i]; break; }
             if (!c) for (i = 0; i < MAX_CLIENTS; ++i) if (!clients[i].xid) { c = &clients[i]; break; }
             if (!c) continue;
             if (!c->xid)
             {
                 c->xid = xid;
+                if ((unsigned)(c - clients) >= client_top) client_top = c - clients + 1;
                 /* As an XP dialog: owned by its owner's frame, so without a
                  * taskbar button, and with only a close button. */
                 if (owner_frame)
@@ -1000,7 +1008,7 @@ static void snapshot(void)
                 else
                     c->hwnd = CreateWindowExW(WS_EX_APPWINDOW, L"Win4WineProxy", title, WS_OVERLAPPEDWINDOW,
                         -32000, -32000, 1, 1, NULL, NULL, GetModuleHandleW(NULL), (void *)(uintptr_t)xid);
-                if (!c->hwnd) { c->xid = 0; continue; }
+                if (!c->hwnd) { c->xid = 0; lower_client_top(); continue; }
                 client_icon(c);
                 place_new_frame(c);
                 ShowWindow(c->hwnd, SW_SHOWNOACTIVATE);
@@ -1027,7 +1035,7 @@ static void snapshot(void)
     }
     fclose(file);
     pass_foreground();
-    for (i = 0; i < MAX_CLIENTS; ++i)
+    for (i = 0; i < client_top; ++i)
         if (clients[i].xid && !clients[i].seen)
         {
             DestroyWindow(clients[i].hwnd);
@@ -1035,6 +1043,7 @@ static void snapshot(void)
             if (clients[i].small_icon) DestroyIcon(clients[i].small_icon);
             memset(&clients[i], 0, sizeof(clients[i]));
         }
+    lower_client_top();
     /* The frames first: the WM shows a new client's frame once frames.tsv
      * pairs them, and an activation can wait for the shell. */
     frame_geometry();
@@ -1377,7 +1386,7 @@ static void switch_commit(void)
     /* The WM activates the chosen window as for a click; Wine gives a
      * managed window X focus only through the WM. Linux windows are named by
      * their own X window, Wine windows by the one Wine created. */
-    for (i = 0; i < MAX_CLIENTS; ++i)
+    for (i = 0; i < client_top; ++i)
         if (clients[i].xid && clients[i].hwnd == target)
         {
             /* The frame stands for the Linux window in Win32 (see below). */
@@ -1914,7 +1923,7 @@ static void snap_hotkey(UINT vk)
     LONG style;
     unsigned i;
     /* A native client with X focus is the foreground, as for the taskbar. */
-    for (i = 0; i < MAX_CLIENTS; ++i)
+    for (i = 0; i < client_top; ++i)
         if (clients[i].xid && clients[i].active && !clients[i].hidden) hwnd = clients[i].hwnd;
     if (hwnd) hwnd = GetAncestor(hwnd, GA_ROOT);
     if (!snap_window(hwnd) || IsIconic(hwnd)) return;
@@ -2398,7 +2407,7 @@ int wmain(int argc, WCHAR **argv)
             if (msg.message == WM_QUIT)
             {
                 unsigned i;
-                for (i = 0; i < MAX_CLIENTS; ++i) if (clients[i].xid)
+                for (i = 0; i < client_top; ++i) if (clients[i].xid)
                 {
                     DestroyWindow(clients[i].hwnd);
                     if (clients[i].icon) DestroyIcon(clients[i].icon);
