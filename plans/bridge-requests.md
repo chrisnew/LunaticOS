@@ -1,12 +1,11 @@
 # Plan: fewer wineserver requests in the bridge
 
-Status (2026-12-15): **in progress.** Tasks 0–5 done (cd5d81a, 2d5e4b5, 4fe5313, f86b4ef,
-7151b64, 6edae27, ef90904), task 6 done (its commit). Tasks 7–9 are changed in the source and folded (0156, new
-L0001 and L0002), not yet built or measured. Next: build Wine, measure tasks 7, 8 and 9 one after the other. The user
-allowed deployments to the EeePC on 2026-12-15 ("If you need to deploy things to the EeePC, feel free to do so"), so
-task 11 needs no further question for deploying. The bench saves less per task than this plan expected (see tasks 1
-and 2): the user decided on 2026-12-15 to keep task 1 and go on with all tasks as planned, measuring each; task 11's
-EeePC numbers decide what they were worth. The host's inotify limit is 512 now (the user raised it). How to get
+Status (2026-12-15): **in progress.** Tasks 0–6 done (cd5d81a, 2d5e4b5, 4fe5313, f86b4ef, 7151b64, 6edae27,
+ef90904, 95f19bc), task 7 done (its commit). Tasks 8 and 9 are built and checked on the bench (L0001, L0002); their
+commits are next, then task 10. The user allowed deployments to the EeePC on 2026-12-15 ("If you need to deploy things to the EeePC, feel free to do
+so"), so task 11 needs no further question for deploying. The bench saves less per task than this plan expected (see
+tasks 1 and 2): the user decided on 2026-12-15 to keep task 1 and go on with all tasks as planned, measuring each; task
+11's EeePC numbers decide what they were worth. The host's inotify limit is 512 now (the user raised it). How to get
 numbers that compare: "How to work", "Learned in tasks 1 and 2".
 
 The bridge itself is quiet at idle (WM, tray, supervisor and proxy: 0 wakeups in 10 s). Its costs are in moving windows,
@@ -122,7 +121,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | 4 | proxy: its own maximized state in `struct client`; `SetPropW` stays for uxtheme | −8/self-move step | done 2026-12-15, bench: −4 requests/self-move step |
 | 5 | WM: a whole pass only for PropertyNotify of atoms the bridge reads | no WM pass per key press or click in Windows programs | done 2026-12-15, bench: no whole pass per key, WM wakeups halved |
 | 6 | Wine 0043: `GetKeyboardLayout` without registry reads on every call | about −50 requests per key event in every Windows program | done 2026-12-15, bench: no `open_key` per key, Notepad −70% requests while typing |
-| 7 | Wine 0156: cache absent properties too | absent-property GetProps answered in the process | open |
+| 7 | Wine 0156: cache absent properties too | absent-property GetProps answered in the process | done 2026-12-15, bench: drag's absent-name GetProps 30 → 12 (little left after task 4) |
 | 8 | Wine L patch: uxtheme asks no property of a NULL window | −2 per theme opened without a window | open |
 | 9 | Wine L patch: the move loop's steps keep z-order and activation | caption drag: about −17 of 49/step | open |
 | 10 | The tray's inputs in a directory of their own | no tray wakes during moves | open |
@@ -376,6 +375,25 @@ changes the serial, so the entry goes stale by itself. Fold into 0156; its verdi
 - Done when: `propsum.py` over a self-move slice shows no `named:notfound` for windows whose properties did not change;
   window snapping, maximize (uxtheme's restore button) and Alt+Tab still work.
 - Commit: `Wine 0156: GetProp also caches properties that are not there`.
+
+**Bench, 2026-12-15.** Folded into 0156 (header, row in `docs/patches.md`); verdict stays `maybe`. A name that is no atom
+(the server answers `STATUS_OBJECT_NAME_NOT_FOUND`) is kept as absent; a cached answer sets the same last error. Tasks
+7, 8 and 9 were built in one Wine. To give each its own numbers, a control `win32u.so` without task 9's change ran as
+well (tasks 7 and 8 alone; their request kinds do not overlap). Traced, the usual scenario (three self-moves of x1,
+then the caption drag):
+
+| Proxy's GetProps of an absent name (`named:notfound`) | Before (Wine with task 6) | After |
+|---|---|---|
+| Self-move, per run | 0 / 0 / 0 | 0 / 0 / 0 |
+| Caption drag | 30 | 12 |
+
+Less to save than the plan expected: task 4 already removed the proxy's own reads of its absent `Win4WineMaximized`,
+which were most of them. What is left is uxtheme's frame paint, which reads that absent property; uxtheme's own
+`SetPropW(atWindowTheme)` at every `OpenThemeData` changes the window's serial, so the first read after each open
+still goes to the server. Checks (bench driver, pictures in `.local/tmp/t789/`, not kept): window snapping to the left
+half by a drag and back to the earlier size (with `window_snap` on; the first try had it off because the
+`session.json` edit had not run: `docker exec` without `-i`), maximize and restore by the frame's button with uxtheme's
+restore symbol, Alt+Tab between an xterm and Notepad: all as before.
 
 ### Task 8: uxtheme and NULL windows (new L patch)
 

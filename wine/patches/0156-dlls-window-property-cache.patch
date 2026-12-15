@@ -17,21 +17,28 @@ NtUserGetProp keeps the last 32 answers (window, shared object id, serial,
 atom or name of up to 63 characters, value), process-wide under a mutex,
 and answers from them while the serial is unchanged. The serial is read
 before the request, so a change during it leaves an entry that never
-matches. Failed requests (invalid window, unknown name) are not cached,
-so their last error stays as before. The server protocol changes (932).
+matches. A name that is no atom (no window has such a property, the
+server answers STATUS_OBJECT_NAME_NOT_FOUND) is kept as absent too: the
+window gets the property only with a SetProp, which changes its serial,
+and a cached answer sets the same last error. Other failed requests
+(invalid window) are not cached. The server protocol changes (932).
 Evidence: +server trace of the idle EeePC session (tools/servertrace.py):
 the notification area's thread made 27 get_window_property requests per
-repaint.
+repaint. Absent names, bench (tools/bench/propsum.py): uxtheme reads the
+absent Win4WineMaximized of the XP shell's frames when it paints one; in a
+caption drag of 180 steps 30 such requests -> 12 (uxtheme's own SetPropW
+at each OpenThemeData changes the window's serial).
 Scope: all programs; only GetProp's server requests change.
+Upstream: maybe: a cache, whose invalidation must be exact, and a protocol change
 ---
- dlls/win32u/window.c           | 87 +++++++++++++++++++++++++++++++++++++++++-
+ dlls/win32u/window.c           | 97 +++++++++++++++++++++++++++++++++++++++++-
  include/wine/server_protocol.h |  3 +-
  server/protocol.def            |  1 +
- server/window.c                | 14 +++++++
- 4 files changed, 103 insertions(+), 2 deletions(-)
+ server/window.c                | 14 ++++++
+ 4 files changed, 112 insertions(+), 3 deletions(-)
 
 diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
-index 1cdaeca..d274b53 100644
+index 1cdaeca..da953ad 100644
 --- a/dlls/win32u/window.c
 +++ b/dlls/win32u/window.c
 @@ -24,6 +24,7 @@
@@ -42,7 +49,7 @@ index 1cdaeca..d274b53 100644
  
  #include "ntstatus.h"
  #define WIN32_NO_STATUS
-@@ -1626,6 +1627,46 @@ int get_window_pixel_format( HWND hwnd )
+@@ -1626,6 +1627,47 @@ int get_window_pixel_format( HWND hwnd )
      return ret;
  }
  
@@ -60,6 +67,7 @@ index 1cdaeca..d274b53 100644
 +    ATOM        atom;                   /* an integer atom, or 0 for a string */
 +    WCHAR       name[PROP_CACHE_NAME];
 +    ULONG_PTR   data;
++    BOOL        absent;                 /* the name is no atom: the window has no such property */
 +};
 +
 +static struct prop_cache_entry prop_cache[PROP_CACHE_SIZE];
@@ -89,14 +97,15 @@ index 1cdaeca..d274b53 100644
  /***********************************************************************
   *           NtUserGetProp   (win32u.@)
   *
-@@ -1635,15 +1676,59 @@ int get_window_pixel_format( HWND hwnd )
+@@ -1635,15 +1677,66 @@ int get_window_pixel_format( HWND hwnd )
  HANDLE WINAPI NtUserGetProp( HWND hwnd, const WCHAR *str )
  {
      ULONG_PTR ret = 0;
 +    UINT len = IS_INTRESOURCE(str) ? 0 : lstrlenW( str ), serial = 0, i;
 +    struct prop_cache_entry *entry;
 +    object_id_t id = 0;
-+    BOOL cacheable, found = FALSE;
++    BOOL cacheable, found = FALSE, absent = FALSE;
++    NTSTATUS status;
 +
 +    /* the serial is read before the request: a change during it gives the entry a stale serial */
 +    cacheable = (IS_INTRESOURCE(str) ? LOWORD(str) != 0 : len && len < PROP_CACHE_NAME) &&
@@ -108,10 +117,12 @@ index 1cdaeca..d274b53 100644
 +        {
 +            if (!prop_cache_matches( &prop_cache[i], hwnd, id, serial, str, len )) continue;
 +            ret = prop_cache[i].data;
++            absent = prop_cache[i].absent;
 +            found = TRUE;
 +            break;
 +        }
 +        pthread_mutex_unlock( &prop_cache_lock );
++        if (absent) RtlSetLastWin32Error( RtlNtStatusToDosError( STATUS_OBJECT_NAME_NOT_FOUND ) );
 +        if (found) return (HANDLE)ret;
 +    }
  
@@ -120,8 +131,12 @@ index 1cdaeca..d274b53 100644
          req->window = wine_server_user_handle( hwnd );
          if (IS_INTRESOURCE(str)) req->atom = LOWORD(str);
 -        else wine_server_add_data( req, str, lstrlenW(str) * sizeof(WCHAR) );
+-        if (!wine_server_call_err( req )) ret = reply->data;
 +        else wine_server_add_data( req, str, len * sizeof(WCHAR) );
-         if (!wine_server_call_err( req )) ret = reply->data;
++        if (!(status = wine_server_call_err( req ))) ret = reply->data;
++        /* A name that is no atom: no window has such a property, and this
++         * one gets it only with a SetProp, which changes its serial. */
++        else if (status == STATUS_OBJECT_NAME_NOT_FOUND) absent = TRUE;
 +        else cacheable = FALSE;
      }
      SERVER_END_REQ;
@@ -145,6 +160,7 @@ index 1cdaeca..d274b53 100644
 +        entry->atom   = IS_INTRESOURCE(str) ? LOWORD(str) : 0;
 +        if (!entry->atom) memcpy( entry->name, str, (len + 1) * sizeof(WCHAR) );
 +        entry->data   = ret;
++        entry->absent = absent;
 +        pthread_mutex_unlock( &prop_cache_lock );
 +    }
      return (HANDLE)ret;
