@@ -164,7 +164,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | 12 | F1: Wine L0004, win32u keeps the non-client fonts' metrics instead of measuring them on every `SPI_GETNONCLIENTMETRICS` | bench: same `NONCLIENTMETRICS` values as before; `get_text_metr_size` gone from a self-move's proxy profile; EeePC proxy in a self-move about −4 points | done 2026-12-16, bench: same values, 6.1 → 0.3 µs per call; the profile on the EeePC in task 14 |
 | 13 | F6: proxy, the client table's loops stop at the highest slot in use | bench: `tests/wm_steps.sh` and the self-move unchanged in behaviour | done 2026-12-16, bench: frames made, freed, reused, moved and activated as before |
 | 14 | EeePC: deploy 12 and 13, then the self-move and the drag under `sample` (ask first) | numbers | done 2026-12-16, EeePC: self-move 65–66% → 62% (pointer away), 74% → 68% (on the path); proxy −6 to −8 points; drag unchanged |
-| 15 | F3: the WM publishes the geometry in `geometry.shm` and nudges `geometry.fifo`; the proxy reads the FIFO in a thread of its own, without wineserver | bench: no `read_directory_changes`, `read_change`, `open_file` or `close_handle` from the proxy per step of a self-move; no SIGUSR1; `wm_steps.txt` unchanged; EeePC proxy −2 to −3 points, wm −2 | done 2026-12-16, bench: proxy 24 → 17 requests per step, 895 → 596 wakeups/s |
+| 15 | F3: the WM publishes the geometry in `geometry.shm` and nudges `geometry.fifo`; the proxy reads the FIFO in a thread of its own, without wineserver | bench: no `read_directory_changes`, `read_change`, `open_file` or `close_handle` from the proxy per step of a self-move; no SIGUSR1; `wm_steps.txt` unchanged; EeePC proxy −2 to −3 points, wm −2 | done 2026-12-16, bench: proxy 24 → 17 requests per step, 895 → 596 wakeups/s; 15b (the frame's move taken before the pass): 15 requests, 508 wakeups/s, Xvfb 222 → 100 |
 | 16 | F5: Wine L0005, winex11 takes the `WM_NORMAL_HINTS` of its own pending write without reading them back | bench: no `GetProperty(WM_NORMAL_HINTS)` round trip per step; the hints' trace says no "mismatch" | done 2026-12-16, bench: 60 of 60 notifications taken without reading back, no mismatch |
 | 17 | EeePC: deploy 15 and 16, the self-move and the drag under `sample`, a proxy profile (ask first) | numbers | – |
 | 18 | F7: boot options `psi=0 cgroup.memory=nokmem randomize_kstack_offset=off` and an `lsm=` without the inactive TOMOYO, IMA, EVM and IPE (ask first, as task 7) | EeePC: about −2 points in every move, to measure | – |
@@ -789,6 +789,27 @@ after, each twice):
   The seven gone per step: `select` twice, `read_change`, `read_directory_changes`, `create_file`, `get_handle_fd`,
   `close_handle`. The step's `set_window_pos` has `SWP_NOSIZE` (0x0815): it is Wine's own from the ConfigureNotify, so
   `place_frame` found the frame in place. The drag: no `read_change` either (proxy 3,999 requests in 5 s).
+- **Found afterwards, the same day (task 15b):** `+x11drv` showed Wine configuring the frame itself in every step (60
+  `requesting config` in 60 steps, each ConfigureNotify at Wine's own serial): the proxy's geometry pass ran before Wine
+  had the WM's ConfigureNotify, so `place_frame` saw the old Win32 rectangle and moved the frame again; that request
+  came to the WM as a ConfigureRequest (xev on the frame: one real and two synthetic ConfigureNotify per step). The
+  file path had the same race. Fixed in three parts: the WM makes a round trip to X (`GetInputFocus`) before the byte,
+  so X has handled the moves and sent Wine their events; the proxy runs `GetQueueStatus(QS_POSTMESSAGE)` (driver
+  events, no paint) before a pass the WM announced, so winex11 knows the frame's place and `place_frame`'s
+  `SetWindowPos` asks X for nothing; and `follow_native` redirects the frame as `frame_moves` does in a drag. That
+  redirect had come, by accident, from Wine's extra request: with the first two parts alone the frame was exposed in
+  every step and repainted (proxy 17–19 CPU ticks, Xvfb 14–17, against 6 and 4–5). With all three: 0 `requesting config`,
+  60 moves taken as the WM's ("unexpected"), and the self-move of 180 steps:
+
+  | | F3 alone | with 15b |
+  |---|---|---|
+  | proxy wakeups/s, CPU ticks, reads, writes | 595–597, 6, 4,277–4,283, 4,098–4,108 | 507–510, 4–5, 3,925–3,942, 2,857–2,877 |
+  | wineserver wakeups/s, reads | 580, 3,251 | 536–539, 2,887–2,892 |
+  | wm wakeups/s, reads, writes | 119, 711–715, 535 | 140–144, 535–536, 359–363 |
+  | Xvfb wakeups/s, writes | 222, 2,875–3,046 | 95–105, 1,987–2,162 |
+  | proxy requests per step (`+server`) | 17 | 15 (`update_window_zorder` ×4 gone) |
+
+  `tests/wm_steps.sh` PASS; a self-move and a caption drag look right (screenshots).
 - Checked: `tests/wm_steps.sh` PASS; a drag (the xterm follows its frame); `pkill -x wm` and then a self-move (the frame
   follows, no `geometry.tsv` left); `pkill -x proxy.exe`: the frame back around x1, "geometry channel in use" logged
   again, a new xterm x2 framed at the cascade place, x1 moved with `xdotool windowmove` afterwards (the frame follows);

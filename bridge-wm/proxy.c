@@ -2516,6 +2516,12 @@ int wmain(int argc, WCHAR **argv)
         }
         else if (geometry_dirty)
         {
+            /* The WM moved the frame before it told of the move: Wine takes
+             * that X event first (driver events only, no paint), so the
+             * frame is in place for winex11 and place_frame's SetWindowPos
+             * asks X for nothing. Before, it often configured the frame
+             * again, which came to the WM as a request of its own. */
+            if (geometry_noticed) GetQueueStatus(QS_POSTMESSAGE);
             geometry_dirty = geometry_noticed = FALSE;
             syncing = 1;
             frame_geometry();

@@ -148,8 +148,11 @@ same directory and then renamed, so readers never see a half-written file. Each 
    the loop, only once when it ends, for the case the WM could not follow yet (a window that was maximized when the drag began). Late
    commands for a position the WM already matched are ignored.
    When the Linux window moves itself (dragging a GTK header bar, for instance), the WM likewise moves the frame in the pass that
-   handles that request. Wine receives the X window's new position just as when another WM moves it. The WM then publishes the
-   geometry (it sends the frame's move to X first), and the proxy checks the frame's position.
+   handles that request, and redirects it as in a drag. Wine receives the X window's new position just as when another WM moves
+   it. The WM then publishes the geometry, after a round trip to X, so that Wine has the frame's ConfigureNotify before the proxy
+   wakes; the proxy lets Wine take it (`GetQueueStatus(QS_POSTMESSAGE)`, driver events only) and then checks the frame's
+   position. Before 2026-12-16 the proxy usually looked first, placed the frame once more, and Wine's configure request came
+   back to the WM.
 
 - A new Linux window waits for its frame before it shows, as XP shows a window complete. While the proxy runs (it holds a lock on
   `proxy.lock`), the WM does not map the window at its map request but lists it in `windows.tsv` at once. When `frames.tsv` gives the

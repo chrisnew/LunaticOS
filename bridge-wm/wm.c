@@ -2714,9 +2714,11 @@ static void publish_geometry(const char *text, size_t length)
     memcpy(geometry_shm->text, text, length);
     __atomic_store_n(&geometry_shm->length, (uint32_t)length, __ATOMIC_RELAXED);
     __atomic_store_n(&geometry_shm->sequence, sequence + 1, __ATOMIC_RELEASE);
-    /* The frames' moves first: the proxy takes a frame that is not yet
-     * where its client is for one that Win32 moved, and places it itself. */
-    xcb_flush(conn);
+    /* The frames' moves first, and done: a round trip, so X has handled
+     * them and sent Wine their ConfigureNotify before the proxy wakes. A
+     * frame that Wine does not know moved yet was placed by the proxy
+     * once more, and Wine's configure request came back to the WM. */
+    free(xcb_get_input_focus_reply(conn, xcb_get_input_focus(conn), NULL));
     /* A full FIFO (no proxy reads it) already holds a byte for it. */
     if (write(geometry_fifo, "g", 1) < 0 && errno != EAGAIN && errno != EINTR) perror("changes.fifo");
 }
@@ -3478,7 +3480,16 @@ static void follow_native(xcb_window_t native_id)
                      native->geometry[3] + top + bottom};
     if (memcmp(frame->geometry, wanted, sizeof(wanted)))
     {
-        configure_rect(frame, wanted[0], wanted[1], wanted[2], wanted[3]);
+        struct values values = {0};
+        set_value(&values, XCB_CONFIG_WINDOW_X, wanted[0]);
+        set_value(&values, XCB_CONFIG_WINDOW_Y, wanted[1]);
+        set_value(&values, XCB_CONFIG_WINDOW_WIDTH, wanted[2]);
+        set_value(&values, XCB_CONFIG_WINDOW_HEIGHT, wanted[3]);
+        /* As in a drag: the client moved first and covers the frame's
+         * leading edge. (Until 2026-12-16 Wine's own request for the frame's
+         * move came to the WM in each step and redirected it there.) */
+        frame_moves(frame, &values);
+        configure(frame, &values);
         add_followed(native, native->geometry);
     }
 }
