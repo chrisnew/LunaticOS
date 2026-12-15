@@ -149,6 +149,12 @@ same directory and then renamed, so readers never see a half-written file. Each 
    handles that request. Wine receives the X window's new position just as when another WM moves it. The WM then writes
    `geometry.tsv`, and the proxy checks the frame's position.
 
+- A new Linux window waits for its frame before it shows, as XP shows a window complete. While the proxy runs (it holds a lock on
+  `proxy.lock`), the WM does not map the window at its map request but lists it in `windows.tsv` at once. When `frames.tsv` gives the
+  frame's margins, the WM places the window while it is still unmapped, moves the frame around it, and maps both in the same pass.
+  A window whose frame has not come after a second (a proxy that restarts or is stuck) shows without it and gets it later. A window
+  that asks for full screen shows at once. Mapped at once, a window showed bare for the round trip (about 300 ms on the EeePC), and
+  then jumped to its cascade position.
 - When a window first gets a frame and has no requested position, it is placed at the next cascade position, as in XP. A window with a
   requested position is corrected so its title bar does not leave the work area.
 - To maximize, the proxy really maximizes the stand-in with `ShowWindow(SW_MAXIMIZE)`, and the WM sizes the Linux window to "the work

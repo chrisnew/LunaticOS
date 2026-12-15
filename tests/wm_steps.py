@@ -504,6 +504,36 @@ try:
         settle()
     g.destroy()
     dump('g closed: p, used before it, gets the keyboard, not q')
+
+    # While the proxy runs (it holds a lock on proxy.lock; until here the test
+    # had none), a new Linux window waits for its frame and shows with it,
+    # already placed, as XP shows a window complete. An activation meanwhile
+    # is kept for then. Without a frame after a second it shows without one.
+    import fcntl
+    proxy_lock = open(ipc / 'proxy.lock', 'w')
+    fcntl.lockf(proxy_lock, fcntl.LOCK_EX, 1, 0)
+    n = make('native-n', 0, 0, 300, 200)
+    message(n, '_NET_ACTIVE_WINDOW', [1])
+    dump('proxy running: n waits for its frame, its activation kept')
+    make('frame-n', 0, 0, 308, 234, 'Win4WineProxy', hwnd=0x1250)
+    frames(f'1250 {n.id:x} 4 4 30 4 0 0\n')
+    dump('n shown with its frame, both placed first')
+    o = make('native-o', 40, 40, 200, 100)
+    d.sync()  # the map request leaves now, not with the dump's
+    time.sleep(1)
+    dump('o shown without a frame after a second')
+    m = make('native-m', 60, 60, 200, 100)
+    message(m, 'WM_CHANGE_STATE', [3])
+    dump('m minimized while it waits')
+    command(f'activate {m.id:x}\n')
+    dump('m restored')
+    r = make('native-r', 0, 0, 200, 100)
+    settle()
+    r.destroy()
+    s = make('native-s', 0, 0, 200, 100, mapped=False)
+    s.change_property(atom('_NET_WM_STATE'), Xatom.ATOM, 32, [atom('_NET_WM_STATE_FULLSCREEN')])
+    s.map()
+    dump('r destroyed while it waits, s in full screen shown at once')
 finally:
     wm.terminate()
     wm.wait()

@@ -114,6 +114,11 @@ struct client
      * (unmap_client): those are no withdrawal, though one may come after
      * the WM mapped the client again in the same pass (minimize, activate). */
     int unmaps_pending;
+    /* A new Linux window that waits, unmapped, for its frame (hold_client):
+     * since when (ms; 0: it does not wait), and whether it was activated
+     * meanwhile, which it then is when it shows (show_client). */
+    int64_t held;
+    int activate_on_show;
     int show_desktop; /* XP's WorkerW holding the desktop's icons */
     int has_restore, restore[4];
     /* A native client in EWMH full screen, and its rectangle without it */
@@ -1174,6 +1179,7 @@ static void restack(void);
 static void workarea(void);
 static void focus(xcb_window_t w);
 static void minimize(xcb_window_t w);
+static void set_wm_state(xcb_window_t w, uint32_t state);
 static void update_icons(struct client *c);
 static char *read_ipc(const char *name);
 static int split(char *text, char **fields, int max);
@@ -1206,7 +1212,12 @@ static void hide_owned(xcb_window_t owner)
     {
         struct client *c = clients[i];
         if (c->kind != KIND_NORMAL || c->hwnd || c->hidden || c->owner != owner || c->id == owner) continue;
-        unmap_client(c, 1);
+        /* One that waits for its frame is not mapped yet: it stops waiting
+         * and comes back with its owner, as the others. */
+        unmap_client(c, !c->held);
+        if (c->held) set_wm_state(c->id, 1);
+        c->held = 0;
+        c->activate_on_show = 0;
         c->hidden = 1;
         c->hidden_by_owner = 1;
         for (int k = 0; k < frame_count; k++)
@@ -1634,6 +1645,13 @@ static void focus(xcb_window_t w)
         return;
     }
     if (!c || c->kind != KIND_NORMAL) return;
+    if (c->held)
+    {
+        /* Activated before it shows (its program, the proxy's frame): it
+         * is when it shows with its frame. */
+        c->activate_on_show = 1;
+        return;
+    }
     if (c->hidden_by_owner)
     {
         /* A dialog of a minimized window, activated by its program: the
@@ -1672,7 +1690,7 @@ static void focus_visible(void)
     for (int i = count - 1; i >= 0; i--)
     {
         struct client *c = find_client(order[i]);
-        if (c && c->kind == KIND_NORMAL && !c->hidden)
+        if (c && c->kind == KIND_NORMAL && !c->hidden && !c->held)
         {
             free(order);
             focus(c->id);
@@ -1713,7 +1731,10 @@ static void minimize(xcb_window_t w)
 {
     struct client *c = find_client(w);
     if (!c) return;
-    unmap_client(c, !c->hidden);
+    /* One that waits for its frame stops waiting: it is not mapped yet. */
+    unmap_client(c, !c->hidden && !c->held);
+    c->held = 0;
+    c->activate_on_show = 0;
     c->hidden = 1;
     for (int i = 0; i < frame_count; i++)
         if (frames[i].native == w)
@@ -2062,12 +2083,59 @@ static int focus_on_map(xcb_window_t w)
     return wanted;
 }
 
+static int bridge_alive(void);
+
+/* How long a new Linux window waits for its frame at most (hold_client) */
+#define FRAME_WAIT 1000 /* ms */
+
+/* Show CLIENT, a window that asked to be mapped, and activate it unless it
+ * asks not to be. */
+static void show_client(struct client *client)
+{
+    xcb_window_t w = client->id;
+    int activate = client->activate_on_show;
+    client->held = 0;
+    client->activate_on_show = 0;
+    set_wm_state(w, 1);
+    xcb_map_window(conn, w);
+    if (client->kind == KIND_NORMAL && !activate && !focus_on_map(w))
+    {
+        /* Shown without activation (an mshtml tooltip, which Wine manages):
+         * on top, but the keyboard stays where it is. */
+        configure_stack(w, XCB_STACK_MODE_ABOVE);
+        raise_owned(w, NULL, 0);
+    }
+    else if (client->kind == KIND_NORMAL || client->kind == KIND_POPUP) focus(w);
+    restack();
+    workarea();
+}
+
+/* Whether CLIENT, a window that asks to be mapped (not yet VIEWABLE), waits
+ * for its frame first.
+ *
+ * A Linux window's XP frame is the proxy's window, made once windows.tsv
+ * lists the client; mapped at once, the client showed bare for that round
+ * trip (about 300 ms on the EeePC), then jumped to its cascade position as
+ * its frame came, and the frame showed where the proxy had put it. It is
+ * listed and placed meanwhile, unmapped; sync_frames shows it with its
+ * frame. Only while the proxy runs, and FRAME_WAIT at most (check_held). A
+ * window in full screen covers its frame and shows at once. */
+static int hold_client(struct client *client, int viewable)
+{
+    if (viewable || client->kind != KIND_NORMAL || client->hwnd || client->framed || client->fullscreen ||
+        !bridge_alive())
+        return 0;
+    if (!client->held) client->held = now_ms();
+    return 1;
+}
+
 /* Manage W, a window that is mapped or asks to be, or (ICONIC) one that a WM
  * before this one minimized: it stays hidden until the taskbar restores it. */
 static void manage_window(xcb_window_t w, int iconic)
 {
     xcb_get_window_attributes_reply_t *attributes = REPLY(get_window_attributes, xcb_get_window_attributes(conn, w));
     struct client *client;
+    int viewable;
     if (!attributes) return;
     if (attributes->override_redirect || w == support)
     {
@@ -2076,6 +2144,7 @@ static void manage_window(xcb_window_t w, int iconic)
         xcb_map_window(conn, w);
         return;
     }
+    viewable = attributes->map_state != XCB_MAP_STATE_UNMAPPED;
     free(attributes);
     if (!(client = find_client(w)))
     {
@@ -2190,18 +2259,30 @@ static void manage_window(xcb_window_t w, int iconic)
     }
     /* Mapped in full screen (mpv --fs, SDL games); kept again when it is mapped after a withdrawal */
     if (has_atom(w, A._NET_WM_STATE, A._NET_WM_STATE_FULLSCREEN)) set_fullscreen(client, 1);
-    set_wm_state(w, 1);
-    xcb_map_window(conn, w);
-    if (client->kind == KIND_NORMAL && !focus_on_map(w))
+    if (hold_client(client, viewable))
     {
-        /* Shown without activation (an mshtml tooltip, which Wine manages):
-         * on top, but the keyboard stays where it is. */
-        configure_stack(w, XCB_STACK_MODE_ABOVE);
-        raise_owned(w, NULL, 0);
+        restack();
+        return;
     }
-    else if (client->kind == KIND_NORMAL || client->kind == KIND_POPUP) focus(w);
-    restack();
-    workarea();
+    show_client(client);
+}
+
+/* Show the windows whose frame did not come within FRAME_WAIT (the proxy
+ * restarts, or is stuck) without it; it comes later, as before the hold.
+ * Returns the time until the next one is due, or -1. */
+static int check_held(void)
+{
+    int64_t now = 0, next = -1;
+    for (int i = 0; i < client_count; i++)
+    {
+        struct client *c = clients[i];
+        if (!c->held) continue;
+        if (!now) now = now_ms();
+        int64_t left = c->held + FRAME_WAIT - now;
+        if (left <= 0) show_client(c);
+        else if (next < 0 || left < next) next = left;
+    }
+    return (int)next;
 }
 
 static void manage(xcb_window_t w)
@@ -2361,7 +2442,7 @@ static void cycle(int reverse)
     int count = 0, index = -1;
     xcb_window_t *ids = xmalloc(sizeof(*ids) * (client_count + 1));
     for (int i = 0; i < client_count; i++)
-        if (clients[i]->kind == KIND_NORMAL)
+        if (clients[i]->kind == KIND_NORMAL && !clients[i]->held)
         {
             if (clients[i]->id == active) index = count;
             ids[count++] = clients[i]->id;
@@ -3081,12 +3162,16 @@ static const struct frame_line *frame_by_native(const struct frame_line *lines, 
     return found;
 }
 
+static void follow_native(xcb_window_t native_id);
+
 static void sync_frames(void)
 {
     struct frame_line *lines;
     int line_count = read_frames(&lines);
-    int new_count = 0, changed;
+    int new_count = 0, changed, shown_count = 0;
     struct { xcb_window_t frame, native; } *found = xmalloc(sizeof(*found) * (client_count + 1));
+    /* Clients that waited for their frame, which is ready now */
+    struct { xcb_window_t frame, native; } *shown = xmalloc(sizeof(*shown) * (client_count + 1));
     for (int i = 0; i < client_count; i++)
     {
         struct client *c = clients[i], *native = NULL;
@@ -3162,10 +3247,20 @@ static void sync_frames(void)
                 set_value(&values, XCB_CONFIG_WINDOW_BORDER_WIDTH, 0);
                 configure(native, &values);
             }
-            if (native->hidden || (ready && !ready->ready) || c->frame_withdrawn) xcb_unmap_window(conn, c->id);
+            /* A client that waits for its frame shows with it, below */
+            if (native->hidden || native->held || (ready && !ready->ready) || c->frame_withdrawn)
+                xcb_unmap_window(conn, c->id);
             else xcb_map_window(conn, c->id);
+            if (native->held)
+            {
+                if (metrics && (!ready || ready->ready) && !c->frame_withdrawn)
+                {
+                    shown[shown_count].frame = c->id;
+                    shown[shown_count++].native = native->id;
+                }
+            }
             /* (A withdrawn frame's map request is answered by manage_window.) */
-            if (!c->frame_withdrawn && minimized(native)) frame_state(c, 3, 0);
+            else if (!c->frame_withdrawn && minimized(native)) frame_state(c, 3, 0);
             else if (!c->frame_withdrawn && (!ready || ready->ready)) frame_state(c, 1, 0);
         }
         else xcb_unmap_window(conn, c->id);
@@ -3187,6 +3282,20 @@ static void sync_frames(void)
         restack();
     }
     free(found);
+    /* Placed above while unmapped; the frame, still where the proxy put it
+     * around the client's first rectangle, goes around it now. The client
+     * shows first: restack has put the frame below it, so the frame maps
+     * there and only its border shows. */
+    for (int i = 0; i < shown_count; i++)
+    {
+        struct client *native = find_client(shown[i].native), *frame = find_client(shown[i].frame);
+        if (!native || !native->held || !frame) continue;
+        follow_native(native->id);
+        show_client(native);
+        xcb_map_window(conn, frame->id);
+        frame_state(frame, 1, 0);
+    }
+    free(shown);
     write_geometry();
 }
 
@@ -4083,7 +4192,8 @@ static void run(void)
             }
             dirty = 0;
         }
-        int wait = check_pings();
+        int wait = check_pings(), held = check_held();
+        if (held >= 0 && (wait < 0 || held < wait)) wait = held;
         xcb_flush(conn);
         if ((next = xcb_poll_for_event(conn))) continue; /* Replies to this pass queued more events. */
         if (xcb_connection_has_error(conn)) fail("X connection lost");
