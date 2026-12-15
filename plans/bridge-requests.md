@@ -1,8 +1,8 @@
 # Plan: fewer wineserver requests in the bridge
 
 Status (2026-12-15): **in progress.** Tasks 0–3 done (cd5d81a, 2d5e4b5, 4fe5313, f86b4ef,
-7151b64). Task 4 done (its commit). Next: task 5 (`tests/wm_steps.sh`
-passes on the unchanged WM, 2026-12-15). The bench saves less per task than this plan
+7151b64). Task 4 done (6edae27), task 5 done (its commit). Next: task 6
+(Wine 0043, skill `wine-patch`). The bench saves less per task than this plan
 expected (see tasks 1 and 2): the user decided on 2026-12-15 to keep task 1 and go on with all tasks as planned,
 measuring each; task 11's EeePC numbers decide what they were worth. The host's inotify limit is 512 now (the user
 raised it). How to get numbers that compare: "How to work", "Learned in tasks 1 and 2".
@@ -118,7 +118,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | 2 | proxy: one `frame_geometry` per change, not two | self-move: −7/step | done 2026-12-15, bench: one read per step, −0.9 requests/step traced, −8% proxy wakeups untraced |
 | 3 | proxy: `shell_layout_pending` only until the layout was done | −3 per wake of the proxy, −12/self-move step | done 2026-12-15, bench: −3.4 requests/self-move step |
 | 4 | proxy: its own maximized state in `struct client`; `SetPropW` stays for uxtheme | −8/self-move step | done 2026-12-15, bench: −4 requests/self-move step |
-| 5 | WM: a whole pass only for PropertyNotify of atoms the bridge reads | no WM pass per key press or click in Windows programs | open |
+| 5 | WM: a whole pass only for PropertyNotify of atoms the bridge reads | no WM pass per key press or click in Windows programs | done 2026-12-15, bench: no whole pass per key, WM wakeups halved |
 | 6 | Wine 0043: `GetKeyboardLayout` without registry reads on every call | about −50 requests per key event in every Windows program | open |
 | 7 | Wine 0156: cache absent properties too | absent-property GetProps answered in the process | open |
 | 8 | Wine L patch: uxtheme asks no property of a NULL window | −2 per theme opened without a window | open |
@@ -303,6 +303,27 @@ Read what each whole-pass step uses before excluding an atom.
   the WM under 5 wakeups/s in `measure.sh` (was about 31 during typing); a new xterm's title change shows on its taskbar
   button (`printf '\033]0;renamed\007'` in it).
 - Commit: `wm: a property change starts a whole pass only when the bridge reads it`.
+
+**Bench, 2026-12-15.** Besides the atoms above, a whole pass also comes for `WM_CLASS` (`refresh` keeps it for the
+screen-saver check), for atom 0 (`refresh` reads everything then) and for any property of a dock (its struts feed
+`workarea`); none for windows the WM does not manage (the root: `_NET_ACTIVE_WINDOW`, the client lists). Nothing in a
+whole pass reads another property: `focus_on_map`'s `_NET_WM_USER_TIME`, `WM_PROTOCOLS` and `WM_NORMAL_HINTS` are read
+when they are used, `_NET_FRAME_EXTENTS` only when the WM starts (`adopt_framed`). `tests/wm_steps.sh` passed before
+and after, without `--record`.
+
+Typing 30 characters and Return in Notepad (`drive.py type` under `measure.sh ... 5`, untraced, three runs each):
+
+| | Before | After |
+|---|---|---|
+| WM wakeups/s | 12.6 / 12.4 / 12.4 | 6.2 / 6.2 / 6.2 |
+| WM read syscalls / write syscalls per run | 62 / 31 | 31 / 0 |
+| Xvfb wakeups/s | 39.4 / 38.4 / 38.0 | 33.0 / 31.8 / 32.2 |
+
+No whole pass per key press any more (the WM writes nothing to X while one types). "Under 5 wakeups/s" is not met: one
+wakeup per key event is left, the `PropertyNotify` of `_NET_WM_USER_TIME` itself, which reaches the WM because it
+listens for the properties of Windows programs' windows that it does read (`_WIN4WINE_HWND`, `_NET_WM_STATE`, the
+title). The plan's "about 31" counted the typing alone; here 31 key events fall into the 5 s window. A new xterm that
+renamed itself (`printf '\033]0;renamed\007'`) showed the new title in its caption and on its taskbar button.
 
 ### Task 6: GetKeyboardLayout (Wine 0043)
 

@@ -3517,6 +3517,23 @@ static int changes_bridge(xcb_generic_event_t *e)
             return c->kind == KIND_NORMAL && !c->has_restore ? 1 : 2;
         }
     }
+    /* A property: a whole pass only when the bridge's files can show it or
+     * a whole pass reads it (refresh, window_kind, the icons, restack's
+     * _NET_WM_STATE, a dock's struts for workarea). Not for
+     * _NET_WM_USER_TIME, which Wine sets on every key press and click in a
+     * Windows program, nor for the WM's own properties on the root window
+     * (_NET_ACTIVE_WINDOW, the client lists) and on frames. */
+    if (type == XCB_PROPERTY_NOTIFY)
+    {
+        xcb_atom_t atom = ((xcb_property_notify_event_t *)e)->atom;
+        c = find_client(((xcb_property_notify_event_t *)e)->window);
+        if (!c) return 0;
+        if (c->kind == KIND_DOCK) return 2;
+        return !atom || atom == XCB_ATOM_WM_NAME || atom == A._NET_WM_NAME || atom == XCB_ATOM_WM_CLASS ||
+               atom == XCB_ATOM_WM_TRANSIENT_FOR || atom == A._NET_WM_ICON || atom == XCB_ATOM_WM_HINTS ||
+               atom == A._WIN4WINE_HWND || atom == A._WIN4WINE_CLASS || atom == A._NET_WM_WINDOW_TYPE ||
+               atom == A.WM_STATE || atom == A._NET_WM_STATE ? 2 : 0;
+    }
     return 2;
 }
 
