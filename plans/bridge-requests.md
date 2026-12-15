@@ -1,11 +1,13 @@
 # Plan: fewer wineserver requests in the bridge
 
-Status (2026-12-15): **in progress.** Tasks 0–3 done (cd5d81a, 2d5e4b5, 4fe5313, f86b4ef,
-7151b64). Task 4 done (6edae27), task 5 done (its commit). Next: task 6
-(Wine 0043, skill `wine-patch`). The bench saves less per task than this plan
-expected (see tasks 1 and 2): the user decided on 2026-12-15 to keep task 1 and go on with all tasks as planned,
-measuring each; task 11's EeePC numbers decide what they were worth. The host's inotify limit is 512 now (the user
-raised it). How to get numbers that compare: "How to work", "Learned in tasks 1 and 2".
+Status (2026-12-15): **in progress.** Tasks 0–5 done (cd5d81a, 2d5e4b5, 4fe5313, f86b4ef,
+7151b64, 6edae27, ef90904), task 6 done (its commit). Tasks 7–9 are changed in the source and folded (0156, new
+L0001 and L0002), not yet built or measured. Next: build Wine, measure tasks 7, 8 and 9 one after the other. The user
+allowed deployments to the EeePC on 2026-12-15 ("If you need to deploy things to the EeePC, feel free to do so"), so
+task 11 needs no further question for deploying. The bench saves less per task than this plan expected (see tasks 1
+and 2): the user decided on 2026-12-15 to keep task 1 and go on with all tasks as planned, measuring each; task 11's
+EeePC numbers decide what they were worth. The host's inotify limit is 512 now (the user raised it). How to get
+numbers that compare: "How to work", "Learned in tasks 1 and 2".
 
 The bridge itself is quiet at idle (WM, tray, supervisor and proxy: 0 wakeups in 10 s). Its costs are in moving windows,
 in new windows and, through two Wine patches of ours, in every key press of every Windows program. On the EeePC
@@ -119,7 +121,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | 3 | proxy: `shell_layout_pending` only until the layout was done | −3 per wake of the proxy, −12/self-move step | done 2026-12-15, bench: −3.4 requests/self-move step |
 | 4 | proxy: its own maximized state in `struct client`; `SetPropW` stays for uxtheme | −8/self-move step | done 2026-12-15, bench: −4 requests/self-move step |
 | 5 | WM: a whole pass only for PropertyNotify of atoms the bridge reads | no WM pass per key press or click in Windows programs | done 2026-12-15, bench: no whole pass per key, WM wakeups halved |
-| 6 | Wine 0043: `GetKeyboardLayout` without registry reads on every call | about −50 requests per key event in every Windows program | open |
+| 6 | Wine 0043: `GetKeyboardLayout` without registry reads on every call | about −50 requests per key event in every Windows program | done 2026-12-15, bench: no `open_key` per key, Notepad −70% requests while typing |
 | 7 | Wine 0156: cache absent properties too | absent-property GetProps answered in the process | open |
 | 8 | Wine L patch: uxtheme asks no property of a NULL window | −2 per theme opened without a window | open |
 | 9 | Wine L patch: the move loop's steps keep z-order and activation | caption drag: about −17 of 49/step | open |
@@ -340,6 +342,30 @@ itself (`wine/patch-edit.py`, `fold 0043`, skill `wine-patch`); its `Upstream:` 
   keys); in Regional and Language Options, Languages, Details: add a second input language (German), OK, then a new
   Notepad's language bar or Alt+Shift switches to it and back (`$B drive chord Alt_L+Shift_L`); remove it again.
 - Commit: `Wine 0043: GetKeyboardLayout keeps the input language instead of reading the registry each time`.
+
+**Bench, 2026-12-15.** In the XP shell `NtUserGetKeyboardLayout` keeps its first answer in `thread->kbd_layout`, so a
+thread reads Preload once. `ActivateKeyboardLayout`, `WM_INPUTLANGCHANGE` and `set_default_input_lang` already write that
+field; a thread that starts after a change of Preload reads the new default. Folded into 0043 (header, row in
+`docs/patches.md`); verdict stays `no`.
+
+Typing 30 characters and Return in Notepad (62 key events), traced, three runs each:
+
+| | Before | After |
+|---|---|---|
+| Notepad's requests per run | 3,469 / 3,469 / 3,471 | 1,043 / 1,045 / 1,049 |
+| of them `open_key` | 1,209 (19.5 per key event) | 0 |
+| `close_handle` / `get_key_value` | 806 / 403 | not in the top 6 |
+| wineserver wakeups/s | 798 / 772 / 771 | 337 / 288 / 290 |
+
+The input languages (by a bench driver, pictures in `.local/tmp/t6/`, not kept): German (Germany) added in Text Services
+and Input Languages, OK and OK without an error box; Alt+Shift in a new Notepad switched to German and back (`zy`, `yz`,
+`zy`); German as the default input language, OK without an error box, and a new program's `GetKeyboardLayout` was
+04070407; set back to English, German removed without an error box, and a new program saw 04090409 alone. A scratch
+probe that swaps Preload's first two values while it runs: its main thread kept 04090409 and a new thread got
+04070407 (before the change the main thread followed Preload at once).
+Seen on the way, not from this change (the same with the old `win32u.so`): a freshly opened Text Services and Input
+Languages shows the second language in bold (the dialog's mark for the default) while the default's box names the first.
+Wine's `SPI_GETDEFAULTINPUTLANG` does not fill in its answer (sysparams.c), which may be why.
 
 ### Task 7: absent properties in the GetProp cache (Wine 0156)
 
