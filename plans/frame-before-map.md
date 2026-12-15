@@ -1,6 +1,9 @@
 # Plan: a new Linux window shows with its frame
 
-Status (2026-12-15): **tasks 1–2 done on the bench**; task 3 (the EeePC) next, waiting for the user's go-ahead.
+Status (2026-12-15): **tasks 1–2 done on the bench** (81bec38, pushed); **task 3 in progress** on the EeePC: the user
+logged on (14:31); the "before" timeline with the old WM is taken (see Findings). `bridge-wm/build.sh` is running there (slow
+on the Atom), then `pkill -x wm`; next: the "after" timeline, LOG.md entry, and the user looks at xterm and HexChat with its
+Network List.
 
 Covers BUGS.md "A new Linux window waits about half a second for its frame" (fixed, partly: cf600b2, df98038). A Linux
 window (xterm, HexChat) shows bare for about 300 ms on the EeePC, and then its XP frame appears, often moving the window to
@@ -48,9 +51,9 @@ The cost: the window shows about 300 ms later than now, but complete and in its 
 
 | # | Task | Status | Where checked | Commit | Notes |
 |---|---|---|---|---|---|
-| 1 | WM holds a new Linux window until its frame is ready; wm_steps steps | done 2026-12-15 | bench | see git log | `hold_client`, `show_client`, `check_held` |
+| 1 | WM holds a new Linux window until its frame is ready; wm_steps steps | done 2026-12-15 | bench | 81bec38 (and 4040158, timeline.py) | `hold_client`, `show_client`, `check_held`; pushed |
 | 2 | Bench session: xterm and a GTK program show with their frames, in place; timeline | done 2026-12-15 | bench | (no code) | see Findings |
-| 3 | EeePC: deploy, timeline before/after, HexChat and xterm by eye; BUGS.md | open | | | ask first |
+| 3 | EeePC: deploy, timeline before/after, HexChat and xterm by eye; BUGS.md | in progress | | | checkout at 81bec38; before measured; building there |
 
 ## Findings
 
@@ -72,6 +75,9 @@ The cost: the window shows about 300 ms later than now, but complete and in its 
 - Proxy stopped (SIGSTOP, lock still held): the xterm showed after 1021 ms without a frame; when the proxy went on (3 s),
   the frame came, the WM cascaded the xterm and the proxy moved the frame there 12 ms later (the old path). Possible later
   improvement, not done: `follow_native` also for windows placed without a hold, so that frame is placed in the same pass.
+
+- EeePC before (old WM 807a77b, 2026-12-15 14:32, `timeline.py` with `xterm -geometry 80x20`, three runs): the xterm maps
+  at 356/348/347 ms, frames.tsv comes at 589/538/544 ms and the frame maps at 603/549/557 ms: **bare for 246/201/210 ms**.
 
 ## To check on the EeePC
 

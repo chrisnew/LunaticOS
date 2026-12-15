@@ -2088,9 +2088,9 @@ static int bridge_alive(void);
 /* How long a new Linux window waits for its frame at most (hold_client) */
 #define FRAME_WAIT 1000 /* ms */
 
-/* Show CLIENT, a window that asked to be mapped, and activate it unless it
- * asks not to be. */
-static void show_client(struct client *client)
+/* Show CLIENT, a window that asked to be mapped, with FRAME (its frame, or
+ * none), and activate it unless it asks not to be. */
+static void show_client(struct client *client, xcb_window_t frame)
 {
     xcb_window_t w = client->id;
     int activate = client->activate_on_show;
@@ -2098,6 +2098,10 @@ static void show_client(struct client *client)
     client->activate_on_show = 0;
     set_wm_state(w, 1);
     xcb_map_window(conn, w);
+    /* Right after it, before the round trips below (focus_on_map, focus,
+     * restack): after them, the frame mapped 20 ms after its client on the
+     * EeePC, whose X server is busy with the new client meanwhile. */
+    if (frame) xcb_map_window(conn, frame);
     if (client->kind == KIND_NORMAL && !activate && !focus_on_map(w))
     {
         /* Shown without activation (an mshtml tooltip, which Wine manages):
@@ -2264,7 +2268,7 @@ static void manage_window(xcb_window_t w, int iconic)
         restack();
         return;
     }
-    show_client(client);
+    show_client(client, XCB_NONE);
 }
 
 /* Show the windows whose frame did not come within FRAME_WAIT (the proxy
@@ -2279,7 +2283,7 @@ static int check_held(void)
         if (!c->held) continue;
         if (!now) now = now_ms();
         int64_t left = c->held + FRAME_WAIT - now;
-        if (left <= 0) show_client(c);
+        if (left <= 0) show_client(c, XCB_NONE);
         else if (next < 0 || left < next) next = left;
     }
     return (int)next;
@@ -3291,9 +3295,8 @@ static void sync_frames(void)
         struct client *native = find_client(shown[i].native), *frame = find_client(shown[i].frame);
         if (!native || !native->held || !frame) continue;
         follow_native(native->id);
-        show_client(native);
-        xcb_map_window(conn, frame->id);
         frame_state(frame, 1, 0);
+        show_client(native, frame->id);
     }
     free(shown);
     write_geometry();
