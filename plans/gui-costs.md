@@ -1,6 +1,6 @@
 # Plan: cheaper window moves and drawing on the EeePC
 
-Status (2026-12-15): **tasks 1 and 2 done on the bench; task 3 next.** The user gave the go-ahead on 2026-12-15. Phase 1
+Status (2026-12-15): **tasks 1, 2 and 4 done (bench and here); task 3 could not run (the bench shows no network icon). Next: task 5 on the EeePC, which needs the user's go-ahead.** The user gave the go-ahead on 2026-12-15. Phase 1
 (tasks 1–3) is the quick fixes, found and checked on the bench today. Tasks 4–7 deploy and measure them on the EeePC.
 Phase 2 (tasks 8–11) profiles where the rest of the CPU goes: Xorg during a drag, the proxy when a Linux window moves
 itself, Notepad while typing.
@@ -129,8 +129,8 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 |---|---|---|---|
 | 1 | supervisor: lock requests come in a directory of their own | bench self-move: supervisor ≤ 5 wakeups/s (was 206); EeePC about −5% of a CPU in every move | done 2026-12-15, bench: 206 → 0 wakeups/s |
 | 2 | Wine L0003: a window change sends a mouse move only when the cursor is in the window's old or new rectangle | bench: xp-explorer near its idle level during a self-move with the pointer at 900,500 (was 298 wakeups/s); EeePC −6–12% of the process under the pointer | done 2026-12-15, bench: 298 → 0.2 wakeups/s |
-| 3 | Bench: do the notification area's repaints still ask the server for `UxSubclassInfo`? (Wine 0156, BUGS.md "fixed, untested") | at most 1 such GetProp per repaint (was 27) | open |
-| 4 | Profiling tools: debug symbols for Xorg and the intel driver; `tools/eeepc/profile.sh` | packages built and downloaded, the script committed | open |
+| 3 | Bench: do the notification area's repaints still ask the server for `UxSubclassInfo`? (Wine 0156, BUGS.md "fixed, untested") | at most 1 such GetProp per repaint (was 27) | not run 2026-12-15: the bench shows no network icon |
+| 4 | Profiling tools: debug symbols for Xorg and the intel driver; `tools/eeepc/profile.sh` | packages built and downloaded, the script committed | done 2026-12-15, here |
 | 5 | EeePC before: CPU and clock reads in a drag, a self-move and typing (ask first) | numbers | open |
 | 6 | EeePC: deploy tasks 1, 2 and 4's packages; the same measurements after (ask first) | drag and self-move lower by the supervisor's share; self-move also by the mouse move's | open |
 | 7 | D1: the clock (ask the user with task 5's numbers) | a decision | open |
@@ -302,6 +302,14 @@ area made 27 `GetProp("UxSubclassInfo")` server round trips. Check whether 0156 
 
 Commit (plan and BUGS.md): `BUGS: the notification area's repaints checked with Wine 0156`.
 
+**Result (2026-12-15): the bench shows no network icon.** The notification area of `w4w-render` (started with `+server`)
+holds the volume and power icons and the clock only: the container has no NetworkManager, which xptray's network icon
+comes from. BUGS.md is left as it is. Ways to still check it, for the user to choose (not done):
+- A probe that changes a tray icon of its own once a second with `Shell_NotifyIcon(NIM_MODIFY)`, as xptray does for
+  the network icon, and the same `propsum.py` count on the bench.
+- On the EeePC, where the icon shows: a `+server` session for a few minutes with traffic. That needs a log-off and on
+  with the debug channel, and the trace slows the session.
+
 ### Task 4: tools for profiling on the EeePC
 
 1. **The intel driver's symbols.**
@@ -351,6 +359,19 @@ Commit (plan and BUGS.md): `BUGS: the notification area's repaints checked with 
 
 Commit: `eeepc: debug symbols for Xorg and the intel driver, and profile.sh`.
 
+**Result (2026-12-15): done.**
+- `tools/eeepc/xorg-intel/build.sh` copies `xserver-xorg-video-intel-dbgsym` too. The rebuilt `intel_drv.so` has build
+  ID `2c6c6ae445d8d859df0d6f208f14438f19bfc410`, and the `-dbgsym` holds `.build-id/2c/6c6ae4….debug`. The rebuild is
+  byte for byte the earlier build, and the EeePC's installed driver (`2:2.99.917+git20210115-1+w4w1`, held) has the same
+  build ID (read with `readelf -n` over ssh). **So task 6 installs only the two `-dbgsym` packages; the driver stays.**
+- Xorg on the EeePC: `2:21.1.16-1.3+deb13u4`, build ID `e858b9a3…`, which `xserver-xorg-core-dbgsym` of that version
+  holds. It is in `.local/xorg-debug/` (the file name has `%3a` for the epoch's colon). As built: rootless Docker made
+  the plan's `chown UID:GID` an unknown owner here; `chown 0:0` in a container gave the file back to this user.
+- `tools/eeepc/profile.sh`: `sh -n`, `dash -n` and `shellcheck` pass. A dry run here, with stand-ins for `sudo` and
+  `perf` on the PATH, recorded every process of the names given, skipped a name with no process, ran the action with
+  `DISPLAY=:0`, reported its exit status and wrote `dso.txt` and one `sym.txt` section per process. Real perf runs in
+  task 8. A row in `tools/eeepc/README.md` "Measuring CPU" and a paragraph in the eeepc skill's "Traces".
+
 ### Task 5: EeePC before (ask first)
 
 Ask the user first: it drives their session for about ten minutes, they should leave it alone meanwhile, and no Windows
@@ -390,22 +411,21 @@ $E sample -- python3 /tmp/w4w-drive.py key Return type 'The quick brown fox jump
    fork/master && bridge-wm/build.sh`.
 2. Ask the user to log off. Then here run `wine/container-build.sh --deploy $H`, and there the prefix steps the eeepc
    skill lists for a Wine change (about 9 minutes).
-3. While logged off, install the symbols and the rebuilt driver. Use `dpkg -i`, since apt refuses to change the held
-   driver package:
+3. Install the two symbol packages (task 4: the installed driver is the same build, so it stays). Use `dpkg -i`;
+   first check the driver's build ID again, as it could have been reinstalled since:
 
    ```sh
-   scp .local/xorg-intel/xserver-xorg-video-intel*_amd64.deb .local/xorg-debug/xserver-xorg-core-dbgsym_*.deb $H:/tmp/
-   ssh $H 'sudo -n dpkg -i /tmp/xserver-xorg-video-intel_*_amd64.deb /tmp/xserver-xorg-video-intel-dbgsym_*_amd64.deb /tmp/xserver-xorg-core-dbgsym_*_amd64.deb && apt-mark showhold'
+   ssh $H 'readelf -n /usr/lib/xorg/modules/drivers/intel_drv.so | grep "Build ID"'   # must be 2c6c6ae445d8d859df0d6f208f14438f19bfc410
+   scp .local/xorg-intel/xserver-xorg-video-intel-dbgsym_*_amd64.deb .local/xorg-debug/xserver-xorg-core-dbgsym_*.deb $H:/tmp/
+   ssh $H 'sudo -n dpkg -i /tmp/xserver-xorg-video-intel-dbgsym_*_amd64.deb /tmp/xserver-xorg-core-dbgsym_*_amd64.deb && apt-mark showhold'
    ```
 
+   - If the build ID differs, stop and ask: the driver would have to be reinstalled from `.local/xorg-intel/` with it.
    - `apt-mark showhold` must still list `xserver-xorg-video-intel`.
    - LOG.md entry: what, why (profiling), undo (`sudo apt remove xserver-xorg-core-dbgsym
-     xserver-xorg-video-intel-dbgsym`; the driver is the same source and patch as before), and "Setup: not needed
-     (tools for working on this machine)".
+     xserver-xorg-video-intel-dbgsym`), and "Setup: not needed (tools for working on this machine)".
 4. The user logs on.
-   - Check: `pgrep -x supervisor`, and that Xorg started after the install
-     (`ps -o lstart= -p $(pgrep -x Xorg)`). If Xorg is older, the old driver is still loaded: ask the user before
-     restarting LightDM.
+   - Check: `pgrep -x supervisor`. (Symbols need no restart of Xorg: perf reads them from `/usr/lib/debug`.)
    - Ask the user to press Win+L once and unlock: the lock screen must come.
 5. The same measurements as task 5, in the same order. Write them under "EeePC", and add a line to
    `tools/eeepc/README.md` "Measured so far".
