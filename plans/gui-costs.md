@@ -1,10 +1,11 @@
 # Plan: cheaper window moves and drawing on the EeePC
 
-Status (2026-12-15): **tasks 1–7 done and on the EeePC (3d33c3a, cdc8d64, 5752354, aa176e1, d4dc9b6, a92551a and
-task 7's commit, pushed): a Linux window moving itself costs 65–66% of a CPU instead of 90%, a drag 57–61% instead of
+Status (2026-12-15): **tasks 1–7 done and on the EeePC (3d33c3a, cdc8d64, 5752354, aa176e1, d4dc9b6, a92551a,
+3688d2b, pushed): a Linux window moving itself costs 65–66% of a CPU instead of 90%, a drag 57–61% instead of
 70–74%. The EeePC boots with `intel_idle.max_cstate=2 tsc=reliable`: the clock is the TSC, no clock system calls are
-left, and idle power is not higher. Next: tasks 8–10 (profiling, about 15 minutes of driving): asked the user for the
-go-ahead.**
+left, and idle power is not higher. Tasks 8–10 (profiling) done the same evening; task 11's findings F1–F8 are under "Findings".
+Asked the user (2026-12-15, 23:58) which to plan: recommended F1 (Wine: cache the font metrics, ~4.5 points in a
+self-move), F6 (proxy table scan, ~0.6) and F4 (a, b: registry saves), then F2 after a test of Windows' behaviour.**
 Earlier questions, both answered:
 - **Task 6:** may tasks 1, 2 and 4 be deployed on the EeePC and measured again? It needs: the checkout updated and
   the bridge built there; the user logs off; the new Wine copied over and the prefix steps run (about 9 minutes);
@@ -152,10 +153,10 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | 5 | EeePC before: CPU and clock reads in a drag, a self-move and typing (ask first) | numbers | done 2026-12-15, EeePC |
 | 6 | EeePC: deploy tasks 1, 2 and 4's packages; the same measurements after (ask first) | drag and self-move lower by the supervisor's share; self-move also by the mouse move's | done 2026-12-15, EeePC: self-move (pointer away) 90% → 70%, drag −9 to −14 points |
 | 7 | D1: the clock (ask the user with task 5's numbers) | a decision | done 2026-12-15, EeePC: (b) plus `tsc=reliable`; clock system calls 3,758/s → 0, self-move 70% → 65–66%, idle power 9.26 → 8.83 W |
-| 8 | Profile Xorg during a caption drag (EeePC) | where its 18% go | open |
-| 9 | Profile the proxy during a self-move (EeePC) | where its 32% go | open |
-| 10 | Profile Notepad while typing (EeePC) | where its 29% go | open |
-| 11 | Findings: fix tasks with expected savings; ask the user which to do | a decision | open |
+| 8 | Profile Xorg during a caption drag (EeePC) | where its 18% go | done 2026-12-15, EeePC: 59% kernel (i915 ioctls, writes to clients, epoll), own code spread thin (F8) |
+| 9 | Profile the proxy during a self-move (EeePC) | where its 32% go | done 2026-12-15, EeePC: font measuring 18.6% (F1), IPC watch APC 9.4% (F3), hints read-back 3.4% (F5), table scan 2.4% (F6) |
+| 10 | Profile Notepad while typing (EeePC) | where its 29% go | done 2026-12-15, EeePC: scroll bar redrawn per key 17–18% (F2); registry save profiled (F4) |
+| 11 | Findings: fix tasks with expected savings; ask the user which to do | a decision | findings F1–F8 written 2026-12-15; asked the user which to plan |
 
 Tasks 8–10 can run in one EeePC sitting, with one go-ahead.
 
@@ -640,6 +641,49 @@ Under "Findings" below, one entry for each hot spot from tasks 8–10:
 
 Update the status line and ask the user which to plan. Stop there.
 
+### Tasks 8–10 as built (2026-12-15, EeePC, 23:42–23:52)
+
+The user's go-ahead at 23:42. A fresh session (logged on 23:30, booted with the TSC), the bench xterm `0x300000e`.
+Profiles are in `.local/profiles/` here (not in Git): `drag/`, `dragfp/` (with `script.gz`), `selffp/`, `selfdw/`.
+- Calibration first: `perf record -p` attaches at once on the Atom (a busy loop recorded for 4 s gave 4,014 samples
+  over 4.0 s), unlike the system-wide tracepoints of task 5, so `profile.sh`'s 0.3 s head start is enough.
+- `profile.sh` gained `CALLGRAPH=fp` (frame-pointer call graphs at 999 Hz: whole in the kernel) and prints flat lists
+  (`-g none`). New `tools/eeepc/kernelcalls.py`: groups a process's kernel samples by the system call they came from
+  (from `perf script`; `__x64_sys_*` are inlined into `x64_sys_call` on this kernel, so it takes the dispatcher's
+  callee). `perf script` must run as root with `-f` (the file is the user's; kernel symbols need root).
+- **Task 8 (drag, `dragfp`):** in the kernel: proxy 63% of its samples, wineserver 81%, Xorg 59%, wm 88%. Xorg's
+  kernel time: `ioctl` (i915 GEM) 17%, `writev` to clients 15%, `epoll_wait` 11%, `recvmsg` 8%. Its own code is
+  spread thin: `Dispatch`, `TryClientEvents`, `PickPointer`, `miMarkOverlappedWindows`, `compPaintChildrenToWindow`,
+  the XACE/Security hooks, `DamageReportDamage`, each under 0.5% of all samples; drawing (`libpixman`, `intel_drv.so`)
+  about 2%. No symbol stands out; the symbols resolved (named functions, not addresses), so the dbgsym packages match.
+  Of the kernel's own functions: scheduler 6–15% of each process, syscall entry/exit 4–9%, LSM hooks 2–7% (the kernel
+  runs lockdown, capability, landlock, yama, apparmor, tomoyo, bpf, ipe, ima, evm), memcg accounting 1–4%. The CPU has
+  no speculative-execution mitigations to pay for (all "Not affected").
+- **Task 9 (self-move, pointer away; `selffp` and `selfdw` with DWARF for the proxy):** the proxy 46% in the kernel
+  (`read` 16% and `write` 7.6%: wineserver round trips). Inclusive, of the proxy's samples:
+  - `NtUserSetWindowPos` 41%; inside it `get_min_max_info` 19.6% (`WM_WINDOWPOSCHANGING` → `default_window_proc`);
+  - **`get_text_metr_size` 18.6%**: `normalize_nonclientmetrics` measures the menu, caption and small caption fonts on
+    every `SPI_GETNONCLIENTMETRICS` (a font created, selected into the display DC through XRender, 52 characters
+    measured with `GetTextExtentExW`, deleted), and `get_min_max_info` asks four times per move (`adjust_window_rect`
+    twice, `get_system_metrics` twice);
+  - **`usr1_handler` 9.4%**: SIGUSR1 interrupts the proxy's ntsync `ioctl` wait so that it runs a system APC,
+    `read_changes_apc`: the completion of its `ReadDirectoryChangesW` on the IPC directory, once per `geometry.tsv`
+    rename. wineserver meanwhile spends 2.9% of its samples in `inotify_add_watch` and 3% in `close`;
+  - `X11DRV_ProcessEvents` 13.5%, of which `handle_wm_normal_hints_notify` → `XGetWMNormalHints` (a round trip to
+    Xorg) 3.4% and `X11DRV_ConfigureNotify` → `PostMessage` 2.7%;
+  - our own code: `frame_geometry`'s two loops over all 2048 slots of `clients[]` (92 bytes each, 188 KB) at
+    `0x4041ab`/`0x4041ef`, about 2.4% (mapped with `i686-w64-mingw32-nm`/`objdump` on the EeePC's `proxy.exe`).
+  The wm: 84% in the kernel, `openat`, `rename`, `write` and `close` of the IPC files about 35%, `poll` 23.5%.
+- **Task 10 (Notepad typing, `typedw2`; `typedw` caught a registry save):** of Notepad's samples, **`set_scroll_info`
+  → `refresh_scroll_bar` → `draw_scroll_bar` 17–18%**: the edit control calls `SetScrollInfo` with `redraw` on each
+  keystroke, and Wine's `set_scroll_info` (`dlls/win32u/scroll.c`) redraws whenever `redraw` is set, even when page,
+  position and range are unchanged (the text fitted, word wrap on: nothing changed). The themed scroll bar is drawn with
+  `TransparentBlt`/`StretchBlt` through new DCs and DIB sections each time (`NtGdiCreateCompatibleDC` 3.5%,
+  `NtGdiCreateDIBSection` 3.1%, `mmap` 4.2%, `NtGdiSelectFont` 5.5%). `window_surface_flush` 6%. In `typedw`,
+  wineserver's `periodic_save` → `save_subkeys` → `dump_value`/`dump_strW` and libc's stdio took most of its samples:
+  the registry save writes the files value by value through `fprintf`.
+- Closed afterwards: Notepad without saving (its "No"), the xterm by its PID; the screenshot shows a clean desktop.
+
 ## EeePC
 
 ### Before (task 5, 2026-12-15, EeePC at 4155ca3, Wine up to L0002)
@@ -805,17 +849,32 @@ spread. The drag's total depends on xp-explorer (2.2–4.5%), which varies from 
 
 ## Findings
 
-(Task 11.) Leads noted on the way, not yet measured as a share of CPU:
+(Task 11, 2026-12-15.) Savings are rough: the share × the process's CPU in that scenario on the EeePC (task 7's numbers:
+self-move proxy 25%, wineserver 14%, wm 7%; drag proxy 21%, Xorg 14%; typing Notepad 29%), in points of one CPU.
+Ordered by saving for the effort:
+
+| # | Hot spot | Change | Saving | Risk, size | WineHQ |
+|---|---|---|---|---|---|
+| F1 | Font measuring on every window move (`normalize_nonclientmetrics`, 18.6% of the proxy) | Wine patch: cache the three fonts' metrics in `win32u/sysparams.c`, keyed by their `LOGFONTW` and the DPI | self-move ~4.5; a drag probably similar (the proxy moves the frame with `SetWindowPos` each step; to check); every resizable Wine window's move or resize | low; one function | good (a cache, no change in behaviour) |
+| F2 | Scroll bar redrawn on every keystroke (`set_scroll_info`, 17–18% of Notepad) | Wine patch: with `redraw`, repaint only when something changed; first a test of what Windows does (`dlls/user32/tests/msg.c`-style: does `SetScrollInfo` with the same values send `WM_NCPAINT`/redraw?) | typing ~5 | medium: programs may count on the repaint; Windows' behaviour decides | maybe (needs the test) |
+| F3 | The geometry channel: `geometry.tsv` written and renamed per step (wm ~2.5), its `ReadDirectoryChangesW` completion as a SIGUSR1 system APC in the proxy (9.4%, ~2.4) and wineserver's `inotify_add_watch`/`close` (~0.8) | (a) wineserver: re-arm inotify only when the mask changes (`server/change.c`; to verify that it re-adds per read); (b) a channel without files for the per-step geometry, e.g. a pipe or `AF_UNIX` socket that the proxy reads through Wine | (a) ~0.5–1; (b) ~5 | (a) low; (b) a redesign of the bridge's IPC | (a) good |
+| F4 | Registry saves: up to 30 s after a change wineserver rewrites `system.reg` (10.9 MB) or `user.reg` (3.2 MB) value by value through stdio, ~1.1 s of CPU; the supervisor reads the registry again after each, ~0.35 s | (a) Wine: a buffered writer for `save_subkeys`/`dump_value`/`dump_strW` (the same bytes); (b) the supervisor reads only `user.reg`'s values it needs; (c) find what writes HKLM so often | ~1.4 s of CPU per save, a stall on the Atom | (a) low-medium (the file must stay identical); (b) low | (a) good |
+| F5 | winex11 reads `WM_NORMAL_HINTS` back after each change it made (`XGetWMNormalHints`, 3.4% of the proxy) | Wine: skip the read when the PropertyNotify's serial is Wine's own pending write, or do not rewrite unchanged hints (check which) | ~0.8, plus Xorg's side | medium (Wine 11's window state tracking) | maybe |
+| F6 | `frame_geometry` scans all 2048 slots of `clients[]` 2 + N times per step (2.4% of the proxy) | proxy.c: loop to the highest slot in use | ~0.6 | low; ours | – |
+| F7 | Kernel overheads of this machine: memcg accounting 1–4%, PSI ~1%, LSM hooks 2–7% of each process | boot options as in task 7: `cgroup.memory=nokmem`, `psi=0`; trimming `lsm=` costs security | maybe 1–3 together, to measure | low (nokmem, psi); LSMs: a security trade-off | – |
+| F8 | Xorg: no hot spot of its own (59% in the kernel, its code spread thin; drawing ~2%) | none direct: it follows the number of requests and events, which F3 and F5 lower | – | – | – |
+
+Earlier leads, still open:
 - **The power scheme does not follow the charger** (task 7, not a CPU cost): `session/screen.c` picks Power Options'
   AC or DC times when the session starts or the settings change (`apply_settings()`), not when the charger is pulled
   or plugged in. A session logged on with the charger in keeps the monitor on and never goes to standby on battery,
   and one logged on on battery would still go to standby after 5 idle minutes once plugged in. XP switches at once.
   Fix: watch `/sys/class/power_supply/*/online` (or UPower's `OnBattery`) and call `apply_settings()` when it
-  changes. Not yet in BUGS.md (offered to the user).
-- **Registry saves** (task 5): one save cost wineserver about 1.1 s and the supervisor about 0.4 s of CPU on the Atom
+  changes. In BUGS.md (the user's yes, 2026-12-15) as P2.
+- **Registry saves** (task 5, now F4): one save cost wineserver about 1.1 s and the supervisor about 0.4 s of CPU on the Atom
   (`system.reg` 10.9 MB, `user.reg` 3.2 MB). The supervisor's screen guard reads the registry again after every save of
-  either file, though it needs only a few values of `user.reg`. How often the files are saved is open: their times
-  were 21:38:20 (`user.reg`) and 21:39:19 (`system.reg`) on 2026-12-15; compare them later.
+  either file, though it needs only a few values of `user.reg`. The save timer is fixed at 30 s in
+  `server/registry.c` (`save_period`): it fires every 30 s and writes the branches modified since.
 - **uxtheme's SetPropW in OpenThemeData** (task 3): it changes the window's property serial even when the value is the
   same, so 0156's cache misses `ux_subapp` and `ux_subidlst` right after (4 requests per tray icon change; more in
   caption drags). The server could leave the serial alone when `set_property` stores the same type and value.

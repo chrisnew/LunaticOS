@@ -14,6 +14,8 @@
 #   sym.txt  the 60 largest functions of each process (--sort dso,sym)
 # owned by the user; perf.data is removed unless KEEP=1. CALLGRAPH=1 records
 # call graphs (--call-graph dwarf, at -F 249): Wine and Xorg have no frame pointers.
+# CALLGRAPH=fp records frame-pointer call graphs at -F 999: whole in the kernel
+# (which system calls the kernel time comes from), cut short in user code.
 #
 # Names come from debug info: Wine's Unix libraries (a dev build) and, with the
 # -dbgsym packages installed, Xorg and intel_drv.so. PE DLLs and .exe files show
@@ -36,7 +38,11 @@ done
 
 mkdir -p "$out"
 rm -f "$out/perf.data"
-if [ "${CALLGRAPH:-0}" = 1 ]; then rec='-F 249 --call-graph dwarf,16384'; else rec='-F 999'; fi
+case ${CALLGRAPH:-0} in
+1) rec='-F 249 --call-graph dwarf,16384' ;;
+fp) rec='-F 999 -g' ;;
+*) rec='-F 999' ;;
+esac
 echo "recording$labels for $secs s"
 # shellcheck disable=SC2086
 sudo -n perf record -q $rec -p "$pids" -o "$out/perf.data" -- sleep "$secs" &
@@ -52,7 +58,8 @@ status=0
 wait "$perf" || { echo "perf record failed" >&2; exit 1; }
 [ "$status" = 0 ] || echo "the action ended with status $status" >&2
 
-report() { sudo -n perf report -i "$out/perf.data" --stdio --no-children "$@" 2>/dev/null | grep -v -e '^#' -e '^$' || true; }
+# Flat lists (-g none); with a call graph, read it from perf.data (KEEP=1).
+report() { sudo -n perf report -i "$out/perf.data" --stdio --no-children -g none "$@" 2>/dev/null | grep -v -e '^#' -e '^$' || true; }
 report --sort comm,dso > "$out/dso.txt"
 : > "$out/sym.txt"
 for label in $labels; do

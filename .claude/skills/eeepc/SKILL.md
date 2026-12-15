@@ -63,6 +63,11 @@ Where a process spends its CPU: `tools/eeepc/profile.sh` (its head has the comma
 while an action runs and writes their libraries and largest functions. Wine's Unix libraries are named from the dev
 build's debug info; Xorg and `intel_drv.so` need `xserver-xorg-core-dbgsym` and `xserver-xorg-video-intel-dbgsym`
 (their install is in `tools/eeepc/LOG.md`). PE DLLs and `.exe` files show up only by file name.
+With `KEEP=1`, read `perf.data` there as root with `-f` (the file is the user's; kernel symbols need root):
+`sudo -n perf report -f ...` or `sudo -n perf script -f ... | gzip`. `CALLGRAPH=1` (DWARF) unwinds Wine's Unix side
+and shows which Win32 call a cost comes from (`--children`); `CALLGRAPH=fp` gives whole kernel stacks, and
+`tools/eeepc/kernelcalls.py` groups them by system call. `proxy.exe` is a 32-bit PE: map its addresses with
+`i686-w64-mingw32-nm -n` and `objdump -d` on the EeePC's copy in the `win4wine-wine-build` image.
 `tools/eeepc/clockreads.sh` counts clock reads per process while an action runs. perf takes up to 3 s to start
 system-wide tracing there: give it the action as its workload, never start the action beside it.
 `tools/eeepc/battery.sh` measures the battery's draw on battery power (idle power, before and after a change to the
