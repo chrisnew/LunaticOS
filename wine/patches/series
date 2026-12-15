@@ -5,6 +5,7 @@
 0005-uxtheme-disabled-scrollbar-arrows.patch
 0006-uxtheme-empty-window-theme.patch
 0007-uxtheme-shared-theme-images.patch
+L0001-uxtheme-no-props-of-null-window.patch
 0008-win32u-nc-right-click-hit-test.patch
 0009-win32u-mouse-leave-over-other-windows.patch
 0010-wineboot-skip-protected-startup-items.patch

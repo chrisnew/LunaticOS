@@ -1,0 +1,43 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] uxtheme: no window property is asked of a NULL window
+
+Purpose: opening a theme without a window costs no server requests.
+XP behavior: OpenThemeData(NULL, ...) opens the class's theme data;
+GetProp(NULL, ...) returns NULL, so a NULL window has no SetWindowTheme
+names.
+Wine before: open_theme_data read the window's SetWindowTheme names
+(UXTHEME_GetWindowProperty for the app name and the class list) also for
+a NULL window: two GetPropW calls, each a get_window_property request
+that fails with an invalid handle. Themed drawing opens themes without a
+window often: XP's frames and taskbar do it on every move step.
+Change: UXTHEME_GetWindowProperty returns NULL for a NULL window without
+calling GetPropW. open_theme_data sets the last error itself afterwards,
+so nothing else changes.
+Evidence: bench (tools/bench/propsum.py), the XP shell's proxy while an
+xterm moves itself 180 steps: 702 GetProp requests of a NULL window, 4 per
+step, -> 0; a caption drag of its frame 321 -> 2. Frames and taskbar look
+the same.
+Scope: all programs; only the two requests go.
+Upstream: good: a plain saving with no change in behaviour, in Wine's own code
+---
+ dlls/uxtheme/system.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/uxtheme/system.c b/dlls/uxtheme/system.c
+index e959a23..d1ec6a6 100644
+--- a/dlls/uxtheme/system.c
++++ b/dlls/uxtheme/system.c
+@@ -611,7 +611,12 @@ static HRESULT UXTHEME_SetWindowProperty(HWND hwnd, ATOM aProp, LPCWSTR pszValue
+ 
+ static LPWSTR UXTHEME_GetWindowProperty(HWND hwnd, ATOM aProp, LPWSTR pszBuffer, int dwLen)
+ {
+-    ATOM atValue = (ATOM)(size_t)GetPropW(hwnd, (LPCWSTR)MAKEINTATOM(aProp));
++    ATOM atValue;
++
++    /* A theme opened without a window (OpenThemeData(NULL, ...)) has no
++     * window properties: no failing server request for them. */
++    if (!hwnd) return NULL;
++    atValue = (ATOM)(size_t)GetPropW(hwnd, (LPCWSTR)MAKEINTATOM(aProp));
+     if(atValue) {
+         if(GetAtomNameW(atValue, pszBuffer, dwLen))
+             return pszBuffer;

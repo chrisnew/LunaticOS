@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 250 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 251 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -63,6 +63,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | 0005 | uxtheme: draw the arrows of a scroll bar disabled on one side in their disabled form | no | good |
 | 0006 | uxtheme: accept empty strings in SetWindowTheme | no | good |
 | 0007 | uxtheme: load and transfer shared theme images one thread at a time | no | maybe |
+| L0001 | uxtheme: OpenThemeData without a window asks no window property (the SetWindowTheme names) of the NULL window: before, two GetPropW calls that each failed in the wineserver. XP's frames and taskbar open themes without a window on every move step (4 requests per step on the bench) | no | good |
 | 0008 | win32u: hit-test where a right click on the caption was released with WM_NCHITTEST | no | good |
 | 0009 | win32u: TrackMouseEvent's tracking looks for the window under the cursor among all windows (moving onto another window stacked above gives WM_MOUSELEAVE; before, tracking never ended while the cursor was on a taskbar above the desktop's icon list, and the Windows 7 shell woke 25–175 times a second even when idle) | no | good |
 | 0010 | wineboot: do not start hidden system files in the Startup folder (desktop.ini, which holds the folder's name). Wine enumerated hidden files too and opened desktop.ini in Notepad; after a prefix update (`wineboot -u`) the wineserver never exited and preparing the Windows 7 shell session timed out | no | good |
@@ -492,7 +493,8 @@ The sorting so far:
 - **Good candidates:** a fix towards documented or measured Windows behaviour, with nothing of LunaticOS in it.
   - Wine fixes from the start: 0008, 0009, 0010, 0011, 0018.
   - uxtheme: 0001, 0002, 0004, 0005, 0006 (small fixes of documented APIs), 0084 (DrawThemeParentBackground's origin, measured
-    on XP), 0115 (DrawThemeParentBackgroundEx).
+    on XP), 0115 (DrawThemeParentBackgroundEx), L0001 (no property requests of a NULL window; GetProp(NULL) answers nothing
+    anyway).
   - From upstream's Windows 7 shell, general on their own: 0098 (SaferiIsExecutableFileType), 0099 and 0100 (xmllite), 0101
     (the surrogate's bitness), 0103 (HKCU\Software shared by both views, as documented for WOW64), 0104 (comdlg32's list
     redrawn), 0109 (GetNumberFormat of zero, measured on Windows 7), 0110 (WIC's Fant scaling), 0111 (broadcast

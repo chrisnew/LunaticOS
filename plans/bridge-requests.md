@@ -1,8 +1,8 @@
 # Plan: fewer wineserver requests in the bridge
 
-Status (2026-12-15): **in progress.** Tasks 0–6 done (cd5d81a, 2d5e4b5, 4fe5313, f86b4ef, 7151b64, 6edae27,
-ef90904, 95f19bc), task 7 done (its commit). Tasks 8 and 9 are built and checked on the bench (L0001, L0002); their
-commits are next, then task 10. The user allowed deployments to the EeePC on 2026-12-15 ("If you need to deploy things to the EeePC, feel free to do
+Status (2026-12-15): **in progress.** Tasks 0–7 done (cd5d81a, 2d5e4b5, 4fe5313, f86b4ef, 7151b64, 6edae27,
+ef90904, 95f19bc and the 0156 commit), task 8 done (its commit). Task 9 is built and checked on the bench (L0002); its
+commit is next, then task 10. The user allowed deployments to the EeePC on 2026-12-15 ("If you need to deploy things to the EeePC, feel free to do
 so"), so task 11 needs no further question for deploying. The bench saves less per task than this plan expected (see
 tasks 1 and 2): the user decided on 2026-12-15 to keep task 1 and go on with all tasks as planned, measuring each; task
 11's EeePC numbers decide what they were worth. The host's inotify limit is 512 now (the user raised it). How to get
@@ -122,7 +122,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | 5 | WM: a whole pass only for PropertyNotify of atoms the bridge reads | no WM pass per key press or click in Windows programs | done 2026-12-15, bench: no whole pass per key, WM wakeups halved |
 | 6 | Wine 0043: `GetKeyboardLayout` without registry reads on every call | about −50 requests per key event in every Windows program | done 2026-12-15, bench: no `open_key` per key, Notepad −70% requests while typing |
 | 7 | Wine 0156: cache absent properties too | absent-property GetProps answered in the process | done 2026-12-15, bench: drag's absent-name GetProps 30 → 12 (little left after task 4) |
-| 8 | Wine L patch: uxtheme asks no property of a NULL window | −2 per theme opened without a window | open |
+| 8 | Wine L patch: uxtheme asks no property of a NULL window | −2 per theme opened without a window | done 2026-12-15, bench: no GetProp of a NULL window, −5 requests/self-move step |
 | 9 | Wine L patch: the move loop's steps keep z-order and activation | caption drag: about −17 of 49/step | open |
 | 10 | The tray's inputs in a directory of their own | no tray wakes during moves | open |
 | 11 | EeePC: deploy, the same measurements after (ask first) | CPU numbers | open |
@@ -405,6 +405,21 @@ is a failing server request. Skip both for a NULL window. A general Wine fix, no
 - Done when: `propsum.py` shows no `null:badhwnd` in a drag or self-move slice; the frames and the taskbar look as before
   in a shot.
 - Commit: `Wine L0001: uxtheme asks no window property of a NULL window` (the number `patch-edit.py` gives).
+
+**Bench, 2026-12-15.** New patch L0001 (`uxtheme-no-props-of-null-window`), in the series after 0007 with the general
+uxtheme fixes (it needs no opt-in, and the order puts those first); verdict `good`. The same runs as task 7:
+
+| | Before | After (tasks 7 and 8) |
+|---|---|---|
+| Self-move: proxy GetProps of a NULL window, per run | 710 / 702 / 712 | 0 / 0 / 0 |
+| Self-move: proxy requests per run, without `update_window_zorder` | 4,696 / 4,699 / 4,766 | 3,785 / 3,794 / 3,804 |
+| Caption drag: proxy GetProps of a NULL window | 321 | 2 |
+| Caption drag: proxy requests (per step) | 7,946 (41) | 7,611 (39) |
+
+About −5 requests per self-move step, 4 of them the GetProps (the plan expected −2 per theme opened without a window).
+`update_window_zorder` (Expose of the xterms' border strips, not these tasks) is left out of the totals: it was 1,188 /
+90 / 0 per self-move before and 1,188 / 1,183 / 1,183 after, depending on how x1 and x2 lie after the first run. The
+frames and the taskbar look as before (whole-screen shot, `.local/tmp/t789/r7.png`).
 
 ### Task 9: the move loop (new L patch)
 
