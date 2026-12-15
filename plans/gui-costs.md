@@ -1,6 +1,6 @@
 # Plan: cheaper window moves and drawing on the EeePC
 
-Status (2026-12-15): **task 1 done on the bench; task 2 next.** The user gave the go-ahead on 2026-12-15. Phase 1
+Status (2026-12-15): **tasks 1 and 2 done on the bench; task 3 next.** The user gave the go-ahead on 2026-12-15. Phase 1
 (tasks 1–3) is the quick fixes, found and checked on the bench today. Tasks 4–7 deploy and measure them on the EeePC.
 Phase 2 (tasks 8–11) profiles where the rest of the CPU goes: Xorg during a drag, the proxy when a Linux window moves
 itself, Notepad while typing.
@@ -128,7 +128,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | # | Task | Expected | Status |
 |---|---|---|---|
 | 1 | supervisor: lock requests come in a directory of their own | bench self-move: supervisor ≤ 5 wakeups/s (was 206); EeePC about −5% of a CPU in every move | done 2026-12-15, bench: 206 → 0 wakeups/s |
-| 2 | Wine L0003: a window change sends a mouse move only when the cursor is in the window's old or new rectangle | bench: xp-explorer near its idle level during a self-move with the pointer at 900,500 (was 298 wakeups/s); EeePC −6–12% of the process under the pointer | open |
+| 2 | Wine L0003: a window change sends a mouse move only when the cursor is in the window's old or new rectangle | bench: xp-explorer near its idle level during a self-move with the pointer at 900,500 (was 298 wakeups/s); EeePC −6–12% of the process under the pointer | done 2026-12-15, bench: 298 → 0.2 wakeups/s |
 | 3 | Bench: do the notification area's repaints still ask the server for `UxSubclassInfo`? (Wine 0156, BUGS.md "fixed, untested") | at most 1 such GetProp per repaint (was 27) | open |
 | 4 | Profiling tools: debug symbols for Xorg and the intel driver; `tools/eeepc/profile.sh` | packages built and downloaded, the script committed | open |
 | 5 | EeePC before: CPU and clock reads in a drag, a self-move and typing (ask first) | numbers | open |
@@ -242,6 +242,36 @@ Checks on the bench, with Wine built (`wine/container-build.sh`), then `prefix` 
    the button shows its hover look (a shot).
 
 Done when checks 1–4 pass. Commit: `Wine L0003: a window change sends a mouse move only when the cursor is in its way`.
+
+**Result (2026-12-15, bench `w4w-render`): done.**
+- Check 1 (old Wine): Notepad at 710,100, pointer at 700,400: arrow (`40x40 hot 10,10 black 53 white 73`); Notepad moved
+  to 500,250: the I-beam (`black 26 white 64`); moved back: the arrow. `cursor-image.py` calls both "white arrow": its
+  verdict tells only XP's arrow from X's black one. It now has `--ascii`, which draws the image (the I-beam was drawn so).
+- Check 2 (L0003): the same three cursors.
+- Check 3, untraced, pointer at 901,501. A control build (L0003 taken out of the source, the server compiled and copied
+  into `.local/wine-install`, then restored; `cmp` showed the restored binary equal to the L0003 build) in the same setup:
+
+  | Run | xp-explorer | wineserver | proxy |
+  |---|---|---|---|
+  | idle, L0003 | 0.2, 0.3 | 70, 70 | 0, 0 |
+  | self-move, control | 297.3, 298.3 | 1,075, 1,066 | 917, 908 |
+  | self-move, L0003 (five runs) | 3.7, 35.3, 0.2, 0.2, 0.2 | 964, 968, 906, 959, 966 | 917, 882, 868, 915, 919 |
+  | caption drag, control (four) | 42, 37, 35, 33 | 1,097, 1,693, 1,056, 1,053 | 1,003, 992, 976, 971 |
+  | caption drag, L0003 (six) | 41, 34, 35, 34, 35, 38 | 1,072, 1,060, 1,063, 1,054, 1,060, 1,068 | 991, 981, 988, 984, 980, 981 |
+
+  The 35.3 had 293 reads in 6 s, once in five runs: most likely the taskbar clock's minute repaint (task 3's subject).
+  The drag is unchanged by L0003. Its xp-explorer level (33–42) is higher than in task 1 (20–22), but the control shows
+  the same, so that comes from the session (after `bench.sh prefix`), not the patch. A `+server` trace of a drag:
+  xp-explorer made 99 requests in 5 s (`get_window_list` 30, `set_queue_mask` 27, `send_message` 20, `get_message` 15),
+  none of them mouse input; the posted messages of the drag are mostly `WM_WINE_WINDOW_STATE_CHANGED` (0x8000000a) to
+  the frame.
+- Check 4: two caption drags moved x1's frame (shots). The pointer resting at 880,120 on the desktop, x1 moved
+  (`xdotool windowmove`) so that its close button arrived under it: the button took its hover look (pixel 255,120,104
+  against 228,100,70). Moved away: normal again. Moved back: hover again.
+- Upstream: `maybe` (that Windows sends no mouse move for a window moving elsewhere was not measured).
+- As built: the rectangles checked are the old and new window **and** visible rectangles (`is_point_in_window` tests
+  the visible one). The cursor is mapped raw → virtual → the window's DPI, and the parents' client offsets are taken off,
+  as `shallow_window_from_point` and `is_point_in_window` do.
 
 ### Task 3: the notification area's repaints (bench)
 

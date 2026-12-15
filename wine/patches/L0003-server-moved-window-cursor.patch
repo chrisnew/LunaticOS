@@ -1,0 +1,90 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] server: a window change sends a mouse move only when the cursor is in its way
+
+Purpose: a window that moves or changes size away from the pointer no
+longer wakes the program under the pointer.
+Windows behavior: a window that moves under a still pointer gets
+WM_MOUSEMOVE and WM_SETCURSOR, so the cursor shape follows what is under
+it. Whether Windows also sends a mouse move when a window moves elsewhere
+on the screen was not measured.
+Wine before: the set_window_pos handler called update_cursor_pos whenever
+a visible window's window or client rectangle changed, wherever the
+cursor was. That queues a WM_MOUSEMOVE at the last cursor position, and
+the window there answers with a hit test and WM_SETCURSOR. A Linux window
+that moves itself (GTK's header bar, here a script that moves an xterm)
+moves its frame in every step, so the program under the pointer, often
+the desktop, woke for every step.
+Change: the mouse move is queued only when the cursor lies in the
+window's old or new window or visible rectangle, mapped as
+shallow_window_from_point and is_point_in_window map it (raw to virtual
+coordinates, the window's DPI, the parents' client offsets). Only there
+can a move change which window is under the cursor or where the cursor is
+in it. 0250's branch for a window shown or hidden under the cursor is
+unchanged.
+Evidence: bench (tools/bench/measure.sh), an xterm moving itself 180
+steps with the pointer resting on the desktop outside its path: the
+desktop's process (xp-explorer) 297-298 wakeups/s with this patch's
+wineserver taken out, 0.2 with it (3.7 and 35.3 in two runs, one with
+the clock's minute repaint), wineserver 1,066-1,075 -> 906-967 wakeups/s.
+A caption drag unchanged. Notepad moved under a still pointer still turns
+the arrow into the I-beam and back when it moves away
+(tools/cursor-image.py); a frame whose close button arrives under the
+pointer shows the button's hover look, and loses it when the frame moves
+on.
+Scope: all programs; moves and size changes of visible windows.
+Upstream: maybe: general, but that Windows sends no mouse move for a window that moves away from the cursor was not measured; a probe could count WM_MOUSEMOVE while another window moves
+---
+ server/window.c | 25 ++++++++++++++++++++++++-
+ 1 file changed, 24 insertions(+), 1 deletion(-)
+
+diff --git a/server/window.c b/server/window.c
+index 07f648e..c3e3bd1 100644
+--- a/server/window.c
++++ b/server/window.c
+@@ -2663,10 +2663,27 @@ DECL_HANDLER(get_window_tree)
+ }
+ 
+ 
++/* check if the cursor is in one of a window's rectangles, given relative to its parent's
++ * client area, mapped as shallow_window_from_point and is_point_in_window map it */
++static int is_cursor_in_rects( struct window *win, const struct rectangle *rects, unsigned int count )
++{
++    const desktop_shm_t *desktop_shm = win->desktop->shared;
++    int x = desktop_shm->cursor.x, y = desktop_shm->cursor.y, offset_x = 0, offset_y = 0;
++    unsigned int i;
++
++    map_point_raw_to_virt( win->desktop, &x, &y );
++    map_dpi_point( win, &x, &y, 0, get_window_dpi( win ) );
++    client_to_screen( win->parent, &offset_x, &offset_y );
++    for (i = 0; i < count; i++)
++        if (point_in_rect( &rects[i], x - offset_x, y - offset_y )) return 1;
++    return 0;
++}
++
+ /* set the position and Z order of a window */
+ DECL_HANDLER(set_window_pos)
+ {
+     struct rectangle window_rect, client_rect, visible_rect, surface_rect, valid_rect, old_window, old_client;
++    struct rectangle old_visible;
+     const struct rectangle *extra_rects = get_req_data();
+     struct window *previous = NULL;
+     struct window *top, *win = get_window( req->handle );
+@@ -2738,11 +2755,17 @@ DECL_HANDLER(set_window_pos)
+     old_style = win->style;
+     old_window = win->window_rect;
+     old_client = win->client_rect;
++    old_visible = win->visible_rect;
+     set_window_pos( win, previous, flags, &window_rect, &client_rect,
+                     &visible_rect, &surface_rect, &valid_rect );
+     if ((win->style & old_style & WS_VISIBLE) && (memcmp( &old_client, &win->client_rect, sizeof(old_client) )
+         || memcmp( &old_window, &win->window_rect, sizeof(old_window) )))
+-        update_cursor_pos( win->desktop );
++    {
++        /* a move or resize changes the window under the cursor, or where the cursor is in it,
++         * only if the cursor is where the window was or is now */
++        const struct rectangle rects[] = { old_window, old_visible, win->window_rect, win->visible_rect };
++        if (is_cursor_in_rects( win, rects, ARRAY_SIZE(rects) )) update_cursor_pos( win->desktop );
++    }
+     /* a top-level window shown or hidden under the cursor changes the window it is
+      * over: that window gets WM_SETCURSOR, as on Windows, and the driver its cursor */
+     else if (((win->style ^ old_style) & WS_VISIBLE) && win->parent && win->parent == win->desktop->top_window)
