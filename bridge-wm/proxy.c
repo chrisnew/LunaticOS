@@ -46,6 +46,8 @@ static BOOL dirty = TRUE;
  * brought three or four of them in each step: 53% of a core in the proxy
  * and 44% in wineserver at 60 Hz. */
 static BOOL geometry_dirty;
+/* geometry_dirty came from geometry.tsv's notification (see the main loop). */
+static BOOL geometry_noticed;
 /* A file other than geometry.tsv changed: switch.tsv, shellkeys.tsv and
  * snapping.tsv are read again (each read is wineserver requests). */
 static BOOL files_changed = TRUE;
@@ -2335,14 +2337,14 @@ int wmain(int argc, WCHAR **argv)
         if (dirty)
         {
             dirty = FALSE;
-            geometry_dirty = FALSE;
+            geometry_dirty = geometry_noticed = FALSE;
             snapshot();
             shell_events();
             tray_sync();
         }
         else if (geometry_dirty)
         {
-            geometry_dirty = FALSE;
+            geometry_dirty = geometry_noticed = FALSE;
             syncing = 1;
             frame_geometry();
             syncing = 0;
@@ -2382,8 +2384,16 @@ int wmain(int argc, WCHAR **argv)
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
-        if (dirty || geometry_dirty) continue; /* Changes made by this pass. */
-        if (MsgWaitForMultipleObjects(1, &changes, FALSE, INFINITE, QS_ALLINPUT) == WAIT_OBJECT_0)
+        /* Changes made by this pass. When only a frame's move asks for a
+         * geometry pass, the WM's geometry.tsv for it is often written and
+         * waiting to be noticed (the WM writes it before it moves the
+         * frame): taken now, the file is read once, not again in a pass of
+         * its own. */
+        if (dirty || geometry_dirty)
+        {
+            if (dirty || geometry_noticed || WaitForSingleObject(changes, 0) != WAIT_OBJECT_0) continue;
+        }
+        else if (MsgWaitForMultipleObjects(1, &changes, FALSE, INFINITE, QS_ALLINPUT) != WAIT_OBJECT_0) continue;
         {
             DWORD size = 0;
             BOOL done = watch != INVALID_HANDLE_VALUE && GetOverlappedResult(watch, &watching, &size, FALSE);
@@ -2417,7 +2427,7 @@ int wmain(int argc, WCHAR **argv)
                         (n > 5 && !_wcsicmp(name + n - 5, L".tray")) || !_wcsicmp(name, L"frames.tsv") ||
                         !_wcsicmp(name, L"proxy.lock") || !_wcsicmp(name, L"ghosts.tsv")) {}
                     else if (!_wcsicmp(name, L"hung.tsv")) hung_changed();
-                    else if (!_wcsicmp(name, L"geometry.tsv")) geometry_dirty = TRUE;
+                    else if (!_wcsicmp(name, L"geometry.tsv")) geometry_dirty = geometry_noticed = TRUE;
                     else dirty = files_changed = TRUE;
                     if (!note->NextEntryOffset) break;
                     note = (FILE_NOTIFY_INFORMATION *)((char *)note + note->NextEntryOffset);

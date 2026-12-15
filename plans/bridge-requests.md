@@ -1,9 +1,10 @@
 # Plan: fewer wineserver requests in the bridge
 
-Status (2026-12-15): **in progress.** Task 0 done (cd5d81a, 2d5e4b5), task 1 done on the bench. Next: task 2. The
-bench saves less per task than this plan expected (the echo and the doubled passes were rare in this bench's runs and on
-the EeePC; see task 1): the user decided on 2026-12-15 to keep task 1 and go on with all tasks as planned, measuring
-each; task 11's EeePC numbers decide what they were worth. The host's inotify limit is 512 now (the user raised it).
+Status (2026-12-15): **in progress.** Tasks 0–2 done (cd5d81a, 2d5e4b5, 4fe5313, task 2's commit).
+Next: task 3. The bench saves less per task than this plan
+expected (see tasks 1 and 2): the user decided on 2026-12-15 to keep task 1 and go on with all tasks as planned,
+measuring each; task 11's EeePC numbers decide what they were worth. The host's inotify limit is 512 now (the user
+raised it). How to get numbers that compare: "How to work", "Learned in tasks 1 and 2".
 
 The bridge itself is quiet at idle (WM, tray, supervisor and proxy: 0 wakeups in 10 s). Its costs are in moving windows,
 in new windows and, through two Wine patches of ours, in every key press of every Windows program. On the EeePC
@@ -83,6 +84,19 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
   The proxy's PID is in `measure.sh`'s table. Write the numbers under the task (requests per step = the proxy's total ÷
   its `set_window_pos` count). A run where the window did not move (the last position `selfmove.py` prints is not
   418 209 after 180 steps) does not count.
+
+  Learned in tasks 1 and 2 (2026-12-15), for numbers that compare:
+  - `stop` keeps Xvfb, and with it the xterms of the last session (they doubled every per-frame request in a first
+    "after" run): `docker exec w4w-req pkill -x xterm` before each `start`. They also end after their `sleep`: give them
+    `sleep 86400`.
+  - Start x2 only once x1 is up (wait for `/tmp/x1`, then 1.5 s): started together, either may end up on top, and with x2
+    on top x1's exposed border strips are cut into more pieces (`update_window_zorder` 1,188 instead of 954 per
+    self-move, about 1.3 requests per step).
+  - Put the pointer at 512,300 first (`xdotool mousemove 512 300`): hit tests under the pointer are part of each step.
+  - Do the three self-moves first, then the caption drag from where they leave x1: `drag.sh 580 195 180 -2 -1`.
+  - The `+server` trace slows wineserver enough to change how the WM's and Wine's events interleave: untraced, the proxy
+    read `geometry.tsv` twice in about 40% of the self-move's steps, traced in 6%. `measure.sh` without '+server' gives
+    the wakeups and syscalls alone; compare those too where timing matters.
 - **Checks that the WM and proxy still behave:** `tests/wm_steps.sh` after a WM change (task 5), and by eye on the bench
   after a proxy change: both xterms keep their frames while dragged by caption and while moved by `selfmove.py`; the
   taskbar's context menu "Cascade Windows" still moves both with their frames; maximize and restore by the frame's button
@@ -100,7 +114,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 |---|---|---|---|
 | 0 | Commit the tools; bench skill note; EeePC "before" numbers (ask first) | | done 2026-12-15 (cd5d81a; EeePC numbers below) |
 | 1 | proxy: no echo of the WM's own frame moves | self-move: −6 requests/step in the proxy; no WM whole pass per step | done 2026-12-15, bench: no echo left, −1.5 requests/step (the echo was rare) |
-| 2 | proxy: one `frame_geometry` per change, not two | self-move: −7/step | open |
+| 2 | proxy: one `frame_geometry` per change, not two | self-move: −7/step | done 2026-12-15, bench: one read per step, −0.9 requests/step traced, −8% proxy wakeups untraced |
 | 3 | proxy: `shell_layout_pending` only until the layout was done | −3 per wake of the proxy, −12/self-move step | open |
 | 4 | proxy: its own maximized state in `struct client`; `SetPropW` stays for uxtheme | −8/self-move step | open |
 | 5 | WM: a whole pass only for PropertyNotify of atoms the bridge reads | no WM pass per key press or click in Windows programs | open |
@@ -190,6 +204,32 @@ when neither the file (its write time) nor a frame changed since the last one.
 - Done when: one `geometry.tsv` open per self-move step; `frames.tsv` still follows a theme change (Display Properties,
   Appearance: Windows Classic and back: both frames change and their clients stay inside); checks in "How to work".
 - Commit: `proxy: a frame's move reads geometry.tsv once`.
+
+**Bench, 2026-12-15.** After task 1 the second read came from the order of events, not from `WM_WINDOWPOSCHANGED` of
+frames at their clients: the WM renames `geometry.tsv` before it flushes the frame's move, so when Wine reports the move
+(the frame not yet at its client: task 1's mark), the file's notification is already waiting. The proxy ran a pass for
+the message, then another for the notification of the same write. A temporary counter of each pass's reasons, untraced,
+three self-moves (540 steps): 780 passes, 252 for a marked frame alone and 528 for the notification. The change: when a
+pass is asked for by messages only, the loop first takes a notification that is already waiting
+(`WaitForSingleObject(changes, 0)`), so one pass covers both. After: 520 passes for the same 540 steps, 223 of them for
+both reasons, none for a marked frame alone (1.44 → 0.96 passes per step). The WM wrote the file 178 times in a
+180-step self-move (counted with inotify): one read per step is the least there can be.
+
+| | Before (task 1's build) | After |
+|---|---|---|
+| Traced self-move: `geometry.tsv` opens (178 steps) | 189 / 191 | 178 / 178 / 178 |
+| Traced self-move: proxy requests (per step), x2 on top | 7,261 / 7,236 / 7,228 (40.6–40.8) | 6,992 / 7,158 / 7,100 (39.3–40.2) |
+| Untraced self-move: proxy wakeups/s | 1,962 / 2,010 / 2,019; 1,980 / 1,922 / 1,788 | 1,792 / 1,779 / 1,787; 1,793 / 1,773 / 1,780 |
+| Untraced self-move: proxy read syscalls | 12,107 / 12,469 / 12,533; 12,234 / 11,863 / 11,351 | 10,911 / 10,836 / 10,906; 10,931 / 10,805 / 10,829 |
+| Untraced self-move: wineserver wakeups/s | 1,861 / 1,912 / 1,915; 1,872 / 1,818 / 1,695 | 1,688 / 1,683; 1,692 / 1,675 (the third runs: 2,284 and 2,271, with the supervisor's reads doubled too: something else in the session) |
+
+The untraced runs are two sessions per build, alternated; CPU ticks varied with the host's load (the same build gave
+proxy 15–21 and 24–27 ticks), so they are left out. The untraced sessions had either xterm on top.
+
+Checks (bench-driver agent, pictures looked at): caption drag, a self-move, Display Properties' Appearance to Windows
+Classic and back (both frames changed, the clients' visible edges inside them; Display Properties covered their left
+parts), Cascade Windows, maximize and restore by button and double click, minimize and restore from the taskbar, Alt+Tab
+with Notepad: all as before. `measure.sh` now also runs without '+server' (counts alone).
 
 ### Task 3: shell_layout_pending
 
