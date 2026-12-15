@@ -1,7 +1,13 @@
 # Plan: cheaper window moves and drawing on the EeePC
 
-Status (2026-12-15): **tasks 1, 2, 4 and 5 done (3d33c3a, cdc8d64, 5752354 pushed; task 5's numbers under "EeePC").
-Next: task 3 by a probe on the bench (D2), then ask the user for task 6 (deployment) and D1 (task 7, the clock).** The user gave the go-ahead on 2026-12-15. Phase 1
+Status (2026-12-15): **tasks 1–5 done (3d33c3a, cdc8d64, 5752354, aa176e1 and task 3's commit, pushed). Waiting for
+the user (asked 2026-12-15):**
+- **Task 6:** may tasks 1, 2 and 4 be deployed on the EeePC and measured again? It needs: the checkout updated and
+  the bridge built there; the user logs off; the new Wine copied over and the prefix steps run (about 9 minutes);
+  the two `-dbgsym` packages installed with `dpkg -i` (a LOG.md entry); the user logs on and presses Win+L once; then
+  the same ten minutes of driving as task 5.
+- **D1 (task 7), the clock:** (a) keep it, or (b) boot with `intel_idle.max_cstate=2` so that the TSC stays the clock
+  source? The numbers and what (b) involves are under task 7. The user gave the go-ahead on 2026-12-15. Phase 1
 (tasks 1–3) is the quick fixes, found and checked on the bench today. Tasks 4–7 deploy and measure them on the EeePC.
 Phase 2 (tasks 8–11) profiles where the rest of the CPU goes: Xorg during a drag, the proxy when a Linux window moves
 itself, Notepad while typing.
@@ -135,7 +141,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 |---|---|---|---|
 | 1 | supervisor: lock requests come in a directory of their own | bench self-move: supervisor ≤ 5 wakeups/s (was 206); EeePC about −5% of a CPU in every move | done 2026-12-15, bench: 206 → 0 wakeups/s |
 | 2 | Wine L0003: a window change sends a mouse move only when the cursor is in the window's old or new rectangle | bench: xp-explorer near its idle level during a self-move with the pointer at 900,500 (was 298 wakeups/s); EeePC −6–12% of the process under the pointer | done 2026-12-15, bench: 298 → 0.2 wakeups/s |
-| 3 | Bench: do the notification area's repaints still ask the server for `UxSubclassInfo`? (Wine 0156, BUGS.md "fixed, untested") | at most 1 such GetProp per repaint (was 27) | not run 2026-12-15: the bench shows no network icon |
+| 3 | Bench: do the notification area's repaints still ask the server for `UxSubclassInfo`? (Wine 0156, BUGS.md "fixed, untested") | at most 1 such GetProp per repaint (was 27) | done 2026-12-15, bench, by a probe (D2): 0 |
 | 4 | Profiling tools: debug symbols for Xorg and the intel driver; `tools/eeepc/profile.sh` | packages built and downloaded, the script committed | done 2026-12-15, here |
 | 5 | EeePC before: CPU and clock reads in a drag, a self-move and typing (ask first) | numbers | done 2026-12-15, EeePC |
 | 6 | EeePC: deploy tasks 1, 2 and 4's packages; the same measurements after (ask first) | drag and self-move lower by the supervisor's share; self-move also by the mouse move's | open |
@@ -308,13 +314,25 @@ area made 27 `GetProp("UxSubclassInfo")` server round trips. Check whether 0156 
 
 Commit (plan and BUGS.md): `BUGS: the notification area's repaints checked with Wine 0156`.
 
-**Result (2026-12-15): the bench shows no network icon.** The notification area of `w4w-render` (started with `+server`)
-holds the volume and power icons and the clock only: the container has no NetworkManager, which xptray's network icon
-comes from. BUGS.md is left as it is. Ways to still check it, for the user to choose (not done):
-- A probe that changes a tray icon of its own once a second with `Shell_NotifyIcon(NIM_MODIFY)`, as xptray does for
-  the network icon, and the same `propsum.py` count on the bench.
-- On the EeePC, where the icon shows: a `+server` session for a few minutes with traffic. That needs a log-off and on
-  with the debug channel, and the trace slows the session.
+**Result (2026-12-15): done by a probe; no `UxSubclassInfo` request at all.**
+- The bench shows no network icon: the notification area of `w4w-render` holds the volume and power icons and the
+  clock only, as the container has no NetworkManager, which xptray's network icon comes from. The user chose a probe
+  (D2).
+- `tests/tray-blink.c` (`tray-blink-test.exe SECONDS [PERIOD]`, built by `tests/build.sh`): adds a tray icon of its own
+  and changes its image every PERIOD ms with `NIM_MODIFY` and `NIF_MESSAGE | NIF_ICON | NIF_TIP`, the flags xptray
+  sends; PERIOD 0 leaves it as it is (the control). Started 2.5 s before each 10 s `measure.sh` window, with `+server`:
+
+  | Run | xp-explorer wakeups/s | its requests in 10 s | GetProps | `UxSubclassInfo` |
+  |---|---|---|---|---|
+  | `tray-blink 14 1000` (10 changes in the window; 14 in all, PASS) | 53.0 | 448: `get_window_info` 54, `get_shared_icon` 50, `get_update_region` 50, `get_visible_region` 40, `get_window_property` 40, … | 40, all by atom and found | **0** |
+  | `tray-blink 14 0` (the control, PASS) | 10.3 | 98: `get_window_info` 54, `get_window_rectangles` 27, … | 0 | 0 |
+
+- The control holds: the repaints show (`get_update_region` 50 against 0).
+- So about 35 requests per icon change are left, none of them `UxSubclassInfo` (was 27 per repaint). The 40 GetProps
+  are uxtheme's `ux_subapp` (atom c01a) and `ux_subidlst` (c01b), 4 per change: `OpenThemeData` reads them for a
+  window, and its own `SetPropW` changes the window's property serial each time, so 0156's cache misses them (0156's
+  header says the same of caption drags). A lead for task 11, not done here.
+- BUGS.md (the user's local file, not in Git): the entry is "fixed", with these numbers, and off the waiting list.
 
 ### Task 4: tools for profiling on the EeePC
 
@@ -448,6 +466,18 @@ Commit: `eeepc: the supervisor's lock inbox and Wine L0003 deployed and measured
 ### Task 7: D1, the clock
 
 Write the question into this plan, then ask the user. The options:
+
+Task 5's numbers (each read a system call of about 3.9 µs; the share of one CPU it costs):
+
+| Scenario | Clock reads/s | Cost | Largest |
+|---|---|---|---|
+| idle, Firefox closed | 285 | 0.1% | wineserver |
+| idle, Firefox open (2026-12-15, before this plan) | 4,698 | 1.8% | Firefox 70% |
+| typing in Notepad | 2,330 | 0.9% | wineserver 0.5%, Xorg 0.2% |
+| caption drag | 4,210 | 1.6% | wineserver 0.9%, Xorg 0.5% |
+| a Linux window moving itself | 5,700 | 2.2% | wineserver 1.25%, Xorg 0.7% |
+
+**Asked 2026-12-15.**
 
 - **(a) Keep it as it is.** Clock reads cost what task 5 measured (as a share of one CPU in each scenario).
 - **(b) Boot with `intel_idle.max_cstate=2`** (C1E and C2 only, no C4).
@@ -591,4 +621,11 @@ Seen on the way:
 
 ## Findings
 
-(Task 11.)
+(Task 11.) Leads noted on the way, not yet measured as a share of CPU:
+- **Registry saves** (task 5): one save cost wineserver about 1.1 s and the supervisor about 0.4 s of CPU on the Atom
+  (`system.reg` 10.9 MB, `user.reg` 3.2 MB). The supervisor's screen guard reads the registry again after every save of
+  either file, though it needs only a few values of `user.reg`. How often the files are saved is open: their times
+  were 21:38:20 (`user.reg`) and 21:39:19 (`system.reg`) on 2026-12-15; compare them later.
+- **uxtheme's SetPropW in OpenThemeData** (task 3): it changes the window's property serial even when the value is the
+  same, so 0156's cache misses `ux_subapp` and `ux_subidlst` right after (4 requests per tray icon change; more in
+  caption drags). The server could leave the serial alone when `set_property` stores the same type and value.
