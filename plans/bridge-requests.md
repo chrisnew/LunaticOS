@@ -1,0 +1,279 @@
+# Plan: fewer wineserver requests in the bridge
+
+Status (2026-12-15): **in progress.** The user chose all tasks, in the order below (bridge first, then Wine, then the
+EeePC). Measured on the bench (w4w-tip, repo at 2df6399, `+server`). Task 0: tools and skill note committed; its EeePC
+"before" numbers wait for the user's OK. Meanwhile task 1 on the bench (container `w4w-req`).
+
+The bridge itself is quiet at idle (WM, tray, supervisor and proxy: 0 wakeups in 10 s). Its costs are in moving windows,
+in new windows and, through two Wine patches of ours, in every key press of every Windows program. On the EeePC
+(2026-11-26) a 60 Hz caption drag cost proxy 13–16% and wineserver 13% of a core; a Linux window moving itself (GTK's
+header bar) proxy 27–31% and wineserver 22%. Most of those requests turn out to be avoidable.
+
+## Decision (2026-12-15)
+
+The user: "all of it", in the suggested order: tasks 1–5 (bridge only), 6 (keyboard layouts), 7–9 (Wine patches), 10
+(the tray's own inbox), 11 (EeePC before/after). The EeePC is still the user's live machine: **ask before driving its
+session and before each deployment** (CLAUDE.md), also within this plan.
+
+## Measured on the bench (2026-12-15)
+
+Counts of wineserver requests, not speed (the bench is no measure of speed; the EeePC is). Tools, each with a usage line
+in its head: `tools/bench/measure.sh`, `tracesum.py`, `propsum.py`, `pollfile.py`, `drag.sh`, `selfmove.py`. With
+`bench.sh start NAME '+server'` the trace went to `xp-shell.log`, not `proxy.log` as the bench skill says (it goes to the
+stderr of whichever Wine process started the wineserver); `measure.sh` and `tracesum.py` find it themselves.
+
+| Scenario | Proxy requests | Where they go |
+|---|---|---|
+| Caption drag of an xterm's frame, 180 steps | 49 per step (44 in the middle of the drag) | Wine's move loop: no `SWP_NOZORDER`/`SWP_NOACTIVATE` in each step's `SetWindowPos` (defwnd.c `sys_command_size_move`), so each step looks for its z-order place (`get_window_list` and `get_window_info` of all 11 windows above), `update_window_zorder` ×2 and `set_foreground_window`; uxtheme's `GetProp(NULL)` ×2 |
+| The xterm moves itself (`selfmove.py`), 180 steps | 57 per step (64 in the middle; 58 in a repeat with 120 steps) | Echoed `geometry` commands ×6, `geometry.tsv` read twice ×7 each, `shell_layout_pending` 3 per loop turn (×4), `GetProp("Win4WineMaximized")` ×8, uxtheme `GetProp(NULL)` ×4 |
+| Typing 73 characters in Notepad, a menu, the Open dialog | Notepad: 10,937 in 9 s | 6,831 (62%) are registry requests of Wine 0043: `Keyboard Layout\Preload`, `Substitutes` and `Control\Keyboard Layouts` opened about 5–6 times per key event (about 50 requests per key event) |
+| A new xterm | 1,004 (and xp-explorer 1,032) | 56 `get_window_list` (EnumWindows) and 356 `get_window_info`: a whole pass for each WinEvent of the new frame and of the taskbar's reaction |
+
+Other findings:
+
+- **The echo.** When the WM moves a frame with its client (`follow_native`), Wine reports the move to the proxy
+  (`WM_WINE_WINDOW_STATE_CHANGED`, then `WM_WINDOWPOSCHANGED`; no flag tells it apart from a Win32 move) often before the
+  proxy has read the new `geometry.tsv`. `proxy_proc` then finds the frame "not at its client" (`frame_at_client`, stale
+  `c->x`) and writes a `geometry` command: 353 such commands in `proxy.log` after the self-move runs, 125 in one run of
+  178 steps. The WM throws each away as stale (`was_followed`), but each one woke the WM for a whole pass (glob,
+  `GetInputFocus` round trip, `frames.tsv`, a map or unmap for every frame). `pollfile.py` showed `frames.tsv` unchanged.
+- **GetProp.** Wine 0156 caches only properties that exist (`else cacheable = FALSE;` on an error). Over the whole bench
+  session the proxy made 46,373 requests, 6,930 of them GetProp: 3,915 for an absent named property (`Win4WineMaximized`,
+  mostly its own reads in `frame_geometry`) and 2,807 with a NULL window (uxtheme `open_theme_data(NULL, …)` →
+  `UXTHEME_GetWindowProperty` for `ux_subapp`/`ux_subidlst`). uxtheme (0069/0070/0083) also reads `Win4WineMaximized`
+  when it paints a frame, so the property must stay.
+- **WM whole passes on key presses.** Every key press in a Windows program sets `_NET_WM_USER_TIME` on its X window (34
+  PropertyNotify for 34 characters). `changes_bridge` (wm.c) returns 2 for every PropertyNotify, so each key press and
+  click costs the WM a whole pass.
+- **The tray broker** wakes for every rename in the IPC directory: 37/s during the caption drag, 62/s during the
+  self-move (`geometry.tsv`), although it only reads `*.tray` and `tray-size`.
+- **WinEvent hooks' cost to other programs** is small: Notepad's `start_hook_chain` were 271 of 10,937 (2.5%), mostly
+  `EVENT_OBJECT_VALUECHANGE`, which the proxy does not even hook. Not part of this plan.
+- Seen on the way, not the bridge, not in this plan: at idle an xp-explorer thread opens `\??\MountPointManager` and lists
+  it about once a second (about 20 requests/s).
+
+## How to work
+
+Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `eeepc` first.
+
+- **The user's own uncommitted work stays out of every commit:** `IDEAS.md`, `plans/xdg-folders.md`, `.claude/agents/`,
+  `.claude/skills/bench/SKILL.md` and `.claude/skills/screenshots/SKILL.md`. Never `git add -A`, `git add .` or
+  `git commit -a`. Add files by name, and look at `git diff --cached --stat` before each commit. For the bench skill (task
+  0) stage only your own lines with `tools/stage-edit.py`.
+- **Bench container:** use your own, `w4w-req` (`tools/bench/bench.sh up w4w-req` once). Others are running sessions of
+  their own (`docker ps -a`): leave them alone. The host is short of inotify instances; if `up` or `start` fails on that,
+  stop and tell the user (other containers hold them; do not stop those yourself).
+- **Measuring on the bench:** after each change, `stop`, `sync`, `start w4w-req '+server'` (and `prefix` after a Wine
+  build, see the bench skill), open the two xterms the same way each time, and run the same scenario before and after:
+
+  ```sh
+  B=tools/bench/bench.sh; C=w4w-req
+  docker exec -u tester -e DISPLAY=:5 $C sh -c 'cd /home/tester/win4wine
+    xterm -T x1 -geometry 60x15+80+60 -e sh -c "echo \$WINDOWID > /tmp/x1; exec sleep 3600" &
+    xterm -T x2 -geometry 60x15+160+120 -e sleep 3600 & sleep 3; printf "%x\n" $(cat /tmp/x1)'
+  # caption drag (x1's caption is at about 250,46 with that geometry; check with a shot first):
+  docker exec -u tester $C sh -c 'cd /home/tester/win4wine && sh tools/bench/measure.sh drag 5 sh tools/bench/drag.sh 250 46 180 2 1'
+  # self-move (XID from above):
+  docker exec -u tester $C sh -c 'cd /home/tester/win4wine && sh tools/bench/measure.sh self 5 python3 tools/bench/selfmove.py 0xXID 180'
+  docker exec -u tester $C sh -c 'cd /home/tester/win4wine && python3 tools/bench/tracesum.py /tmp/perf/self.trace 20'
+  docker exec -u tester $C sh -c 'cd /home/tester/win4wine && python3 tools/bench/tracesum.py /tmp/perf/self.trace --step PROXY_PID set_window_pos'
+  ```
+
+  The proxy's PID is in `measure.sh`'s table. Write the numbers under the task (requests per step = the proxy's total ÷
+  its `set_window_pos` count). A run where the window did not move (the last position `selfmove.py` prints is not
+  418 209 after 180 steps) does not count.
+- **Checks that the WM and proxy still behave:** `tests/wm_steps.sh` after a WM change (task 5), and by eye on the bench
+  after a proxy change: both xterms keep their frames while dragged by caption and while moved by `selfmove.py`; the
+  taskbar's context menu "Cascade Windows" still moves both with their frames; maximize and restore by the frame's button
+  and by double click on the caption; minimize and restore from the taskbar; Alt+Tab between them and Notepad.
+- One commit per task, pushed to `origin` (`master`), with the subject given. The body says the cause, the change and the
+  bench numbers before and after. End it with the attribution line your session gives you. After each task, put its
+  result (done, numbers, commit) into the table and under its heading, in that task's commit.
+- **Stop and ask** when a check fails twice, when a result contradicts this plan (for instance a task saves far less than
+  expected, or a needed behaviour depends on what you are removing), or when something needs a decision that is not here.
+  Do not work around it.
+
+## Tasks
+
+| # | Task | Expected (bench) | Status |
+|---|---|---|---|
+| 0 | Commit the tools; bench skill note; EeePC "before" numbers (ask first) | | tools and note committed 2026-12-15; EeePC part waits for the user's OK |
+| 1 | proxy: no echo of the WM's own frame moves | self-move: −6 requests/step in the proxy; no WM whole pass per step | open |
+| 2 | proxy: one `frame_geometry` per change, not two | self-move: −7/step | open |
+| 3 | proxy: `shell_layout_pending` only until the layout was done | −3 per wake of the proxy, −12/self-move step | open |
+| 4 | proxy: its own maximized state in `struct client`; `SetPropW` stays for uxtheme | −8/self-move step | open |
+| 5 | WM: a whole pass only for PropertyNotify of atoms the bridge reads | no WM pass per key press or click in Windows programs | open |
+| 6 | Wine 0043: `GetKeyboardLayout` without registry reads on every call | about −50 requests per key event in every Windows program | open |
+| 7 | Wine 0156: cache absent properties too | absent-property GetProps answered in the process | open |
+| 8 | Wine L patch: uxtheme asks no property of a NULL window | −2 per theme opened without a window | open |
+| 9 | Wine L patch: the move loop's steps keep z-order and activation | caption drag: about −17 of 49/step | open |
+| 10 | The tray's inputs in a directory of their own | no tray wakes during moves | open |
+| 11 | EeePC: deploy, the same measurements after (ask first) | CPU numbers | open |
+
+### Task 0: tools, skill note, EeePC before
+
+1. Commit the six tools (`tools/bench/measure.sh tracesum.py propsum.py pollfile.py drag.sh selfmove.py`) with this
+   plan: `bench: tools that count the bridge's wineserver requests per scenario`.
+2. In `.claude/skills/bench/SKILL.md`, section "Where a process spends its time": add a line for `measure.sh` and
+   `tracesum.py`/`propsum.py`/`pollfile.py`, and correct "writes the wineserver's requests to `proxy.log`" (it goes to the
+   stderr of the Wine process that started the wineserver, often `xp-shell.log`). The file has the user's own edits:
+   stage only your lines (`tools/stage-edit.py`). Same commit or a second one (`bench skill: ...`).
+3. EeePC before (ask the user first: it drives their session for about five minutes, and they should leave it alone; no
+   Windows program they care about may be open). Copy the self-move tool over and open an xterm there:
+
+   ```sh
+   E=tools/eeepc/eee.sh; H=$(head -1 .local/eeepc-host)
+   scp tools/bench/selfmove.py $H:/tmp/w4w-selfmove.py
+   $E x 'xterm -T bench -geometry 60x15+80+60 -e sh -c "echo \$WINDOWID > /tmp/w4w-xid; exec sleep 3600" > /dev/null 2>&1 < /dev/null & sleep 4; printf "%x\n" $(cat /tmp/w4w-xid)'
+   $E x 'python3 tools/eeepc/dragbench.py XID 240 60'                     # caption drag: CPU per process, lag
+   $E sample -- python3 /tmp/w4w-selfmove.py 0xXID 480                  # self-move: CPU and wakeups per process
+   $E drive chord Super_L+r sleep 2 type 'notepad' key Return wait Notepad sleep 2
+   $E sample 25 &   # then at once:
+   $E drive type 'The quick brown fox jumps over the lazy dog, again and again and again.' sleep 1 type 'The quick brown fox jumps over the lazy dog, again and again.'
+   ```
+
+   These EeePC commands were written on 2026-12-15 but not run yet (the bench's xterm line was): if one fails, fix it
+   and correct it here. The xterm's output must go to `/dev/null`, or ssh waits for it. Keep the ssh link quiet while
+   sampling (eeepc skill). Close Notepad without saving and the xterm afterwards. Write
+   all numbers under "EeePC" below, also runs that went wrong. Not a change to the machine: no LOG.md entry.
+
+### Task 1: no echo
+
+`proxy_proc` (`bridge-wm/proxy.c`, the `WM_WINDOWPOSCHANGED` branch with `!frame_at_client(c)`) calls `geometry_command`
+at once. Defer it: there, only mark the client (`c->frame_moved = 1`) and set `geometry_dirty`. In the main loop's
+geometry step (`frame_geometry`, which reads `geometry.tsv` and updates `c->x`…), after reading the file send
+`geometry_command` for each marked client whose frame still is not at its client (`frame_at_client`), and clear the
+marks. The WM writes `geometry.tsv` before it flushes its configure requests (`run()` in wm.c: `write_geometry`, then
+`xcb_flush`), so the file is new when Wine reports the move. Keep the `WM_EXITSIZEMOVE` command as it is.
+
+- Done when: self-move 180 steps → `docker exec -u tester w4w-req grep -c 'bridge command: geometry'
+  /home/tester/.local/state/win4wine/proxy.log` grows by at most 2 during the run (was 125); the WM's wakeups/s in
+  `measure.sh` drop; "Cascade Windows" from the taskbar still moves both xterms with their frames (a real Win32 move:
+  the WM must still get it); the checks in "How to work".
+- Commit: `proxy: a frame the WM moved is not sent back as a geometry command`.
+
+### Task 2: one frame_geometry per move
+
+A move of a frame by the WM now runs `frame_geometry` twice: once for `WM_WINDOWPOSCHANGED` (`geometry_dirty = TRUE` in
+`proxy_proc`) and once for the `geometry.tsv` notification. After task 1, check with `tracesum.py --step` how often
+`geometry.tsv` is opened per step (`create_file` with `access=80100080` followed by reads). Make it once: for instance,
+let `WM_WINDOWPOSCHANGED` set the flag only for frames that task 1 did not mark as moved by the WM, or skip the pass
+when neither the file (its write time) nor a frame changed since the last one.
+
+- Done when: one `geometry.tsv` open per self-move step; `frames.tsv` still follows a theme change (Display Properties,
+  Appearance: Windows Classic and back: both frames change and their clients stay inside); checks in "How to work".
+- Commit: `proxy: a frame's move reads geometry.tsv once`.
+
+### Task 3: shell_layout_pending
+
+The main loop calls `shell_layout_pending()` on every turn (`FindWindowW("Shell_TrayWnd")`, `IsWindowVisible`,
+`GetWindowThreadProcessId`: 3 requests). It is only needed until `shell_layout` has made its one attempt for the current
+taskbar. Call it only while no attempt was made yet for the taskbar the proxy knows, and on a whole pass (`dirty`, which
+window events and a new shell bring), so that a restarted shell (new taskbar, new PID) still gets its attempt.
+
+- Done when: `get_class_windows` with `class=L"Shell_TrayWnd"` no longer appears in a self-move step; after `pkill -f
+  xp-explorer.exe` in the container (the supervisor starts the shell again), `proxy.log` shows a new `shell layout sync`
+  line for the new taskbar and the taskbar looks right in a shot.
+- Commit: `proxy: the taskbar layout check runs only until it is done`.
+
+### Task 4: the maximized state
+
+The proxy reads its own `Win4WineMaximized` with `GetPropW` (in `frame_geometry` twice per client, `proxy_proc`'s
+`SC_MAXIMIZE`, `snap_zoomed`). Keep the state in `struct client` (set where the proxy sets and removes the property) and
+read that; keep `SetPropW`/`RemovePropW`, which uxtheme (0069/0070/0083) reads to paint the frame.
+
+- Done when: no `get_window_property` with `name=L"Win4WineMaximized"` from the proxy's thread in a self-move step
+  (uxtheme's in a paint may stay until task 7); maximize/restore by button, double click and the taskbar; a maximized
+  xterm's frame shows the restore button; window snapping (drag a caption to the left edge, then away) still works.
+- Commit: `proxy: the frames' maximized state is kept, not read back with GetProp`.
+
+### Task 5: the WM's whole passes
+
+`changes_bridge` (wm.c) returns 2 for every PropertyNotify. Return 2 only for the atoms whose change the bridge files can
+show: `WM_NAME`, `_NET_WM_NAME`, `_NET_WM_ICON`, `WM_HINTS`, `WM_TRANSIENT_FOR`, `_WIN4WINE_HWND`, `_WIN4WINE_CLASS`,
+`_NET_WM_WINDOW_TYPE`, and `WM_STATE` and `_NET_WM_STATE` of clients (check `handle_event`'s PropertyNotify case and
+`refresh` for anything else they read); 0 for the rest (`_NET_WM_USER_TIME`, the WM's own properties on root and frames).
+Read what each whole-pass step uses before excluding an atom.
+
+- Done when: `tests/wm_steps.sh` passes unchanged (no `--record`); typing 30 characters in Notepad on the bench gives
+  the WM under 5 wakeups/s in `measure.sh` (was about 31 during typing); a new xterm's title change shows on its taskbar
+  button (`printf '\033]0;renamed\007'` in it).
+- Commit: `wm: a property change starts a whole pass only when the bridge reads it`.
+
+### Task 6: GetKeyboardLayout (Wine 0043)
+
+In the XP shell, `NtUserGetKeyboardLayout` (win32u/input.c) calls `get_locale_kbd_layout()` →
+`get_preload_layouts()` whenever the thread has no `kbd_layout` of its own (most threads), on every call; key handling
+calls it 5–6 times per key event. Keep the answer: either in the thread (`thread->kbd_layout`, as Windows gives each
+thread the default input language when it starts) or in a process cache that a change of Preload invalidates. Read
+0043's header first: a change made in Text Services and Input Languages must still reach new programs, and the
+default-language switch (`set_default_input_lang`) and `ActivateKeyboardLayout` must still work. The fix goes into 0043
+itself (`wine/patch-edit.py`, `fold 0043`, skill `wine-patch`); its `Upstream:` verdict stays `no`, its row in
+`docs/patches.md` gets a sentence.
+
+- Done when: typing in Notepad (bench, `measure.sh`) gives under 1 `open_key` per key event (was about 18 of the three
+  keys); in Regional and Language Options, Languages, Details: add a second input language (German), OK, then a new
+  Notepad's language bar or Alt+Shift switches to it and back (`$B drive chord Alt_L+Shift_L`); remove it again.
+- Commit: `Wine 0043: GetKeyboardLayout keeps the input language instead of reading the registry each time`.
+
+### Task 7: absent properties in the GetProp cache (Wine 0156)
+
+0156 does not cache a property that is not found. Cache "not found" as `data = 0` too when the server answers
+`STATUS_OBJECT_NAME_NOT_FOUND` (not other errors), with the serial read before the request as now. A SetProp later
+changes the serial, so the entry goes stale by itself. Fold into 0156; its verdict stays.
+
+- Done when: `propsum.py` over a self-move slice shows no `named:notfound` for windows whose properties did not change;
+  window snapping, maximize (uxtheme's restore button) and Alt+Tab still work.
+- Commit: `Wine 0156: GetProp also caches properties that are not there`.
+
+### Task 8: uxtheme and NULL windows (new L patch)
+
+`open_theme_data` (uxtheme/system.c) calls `UXTHEME_GetWindowProperty(hwnd, …)` twice also for `hwnd == NULL`, and each
+is a failing server request. Skip both for a NULL window. A general Wine fix, not behind the opt-in;
+`wine/patch-edit.py new uxtheme-no-props-of-null-window.patch --after 0087` (or the last uxtheme patch); verdict `good`
+(no behaviour change; Windows answers the same).
+
+- Done when: `propsum.py` shows no `null:badhwnd` in a drag or self-move slice; the frames and the taskbar look as before
+  in a shot.
+- Commit: `Wine L0001: uxtheme asks no window property of a NULL window` (the number `patch-edit.py` gives).
+
+### Task 9: the move loop (new L patch)
+
+`sys_command_size_move` (win32u/defwnd.c) calls `NtUserSetWindowPos(hwnd, 0, …, hittest == HTCAPTION ? SWP_NOSIZE : 0)`
+in every step, so each step brings the window to the top and activates it. Add `SWP_NOZORDER | SWP_NOACTIVATE` to the
+steps after the first (the click already activated and raised the window). Not behind the opt-in if it is right for every
+program; judge the verdict in the header (`maybe`: Windows' exact flags cannot be checked without disassembly).
+
+- Done when: in a caption-drag step (`tracesum.py --step`) there is no `get_window_list`, no run of `get_window_info`
+  over the windows above, and no `set_foreground_window`; dragging an inactive xterm's frame and an inactive Notepad by
+  their captions still brings them to the front and activates them; resizing by a frame's corner still works.
+- Commit: `Wine L0002: the move loop keeps z-order and activation after its first step`.
+
+### Task 10: the tray's own inbox
+
+The tray broker (`bridge-wm/tray.c`) watches the whole IPC directory (`inotify_add_watch(..., IN_MOVED_TO)`) and wakes
+for every rename, though it reads only `*.tray` and `tray-size`. Move those two inputs into a subdirectory (`tray-in/`):
+the proxy writes them there (`write_file_command` with `L"tray"`, and `tray-size` in `tray_start`), with the temporary
+file in the same subdirectory or renamed into it from the IPC directory (same file system); the tray creates it (0700)
+and watches and lists only it. Update `tests/tray_host.py` and the IPC table in `docs/architecture.md`.
+
+- Done when: `tests/tray_host.py` passes (see `docs/development.md`); the tray's wakeups/s during a caption drag are near
+  0 (were 37); a StatusNotifierItem icon still answers clicks and its menu (the bench's tray tests, or `nm-applet` if
+  present).
+- Commit: `tray: its commands come in a directory of its own`.
+
+### Task 11: EeePC after
+
+Ask the user before deploying: the bridge changes need `bridge-wm/build.sh` there and a relogin (the WM); the Wine
+patches need `wine/container-build.sh --deploy` with the user logged off and the steps in the eeepc skill's "Deploying"
+table (about 9 minutes, then a logon). Log the deployment in `tools/eeepc/LOG.md`. Then repeat task 0's measurements the
+same way, compare in turn, and write both tables below. Update `tools/eeepc/README.md`'s "Measured so far" with the
+result and `docs/architecture.md` where behaviour changed (the proxy's geometry commands, the tray's inbox).
+
+- Done when: the numbers are written here and in the README, the user has looked at a drag and typing by eye, and the
+  plan's status says finished with the date.
+- Commit: `eeepc: fewer wineserver requests in the bridge, deployed and measured`.
+
+## EeePC
+
+(Task 0's and task 11's numbers go here.)

@@ -117,10 +117,18 @@ The bench counts calls, not speed, but it shows where the time and the wakeups g
 
 - `tools/bench/threadwake.sh NAME SECONDS xp-explorer wineserver`: context switches per second and CPU ticks of every thread
   of those processes. Wine threads are all named after their process; tell them apart by Wine thread id in a trace.
-- `bench.sh start NAME '+server'` writes the wineserver's requests to `proxy.log` (in `~/.local/state/win4wine`; `+relay`
-  and the other channels go to each program's log, the shell's to `xp-shell.log`). `python3 tools/bench/reqcount.py LOG
+- `bench.sh start NAME '+server'` traces the wineserver's requests to the stderr of the Wine process that started the
+  wineserver, often the shell's `xp-shell.log` (in `~/.local/state/win4wine`; `readlink /proc/$(pgrep -x wineserver)/fd/2`
+  names it). `+relay` and the other channels go to each program's own log. `python3 tools/bench/reqcount.py LOG
   auto|UNIX_PID [REQUEST]` gives the requests per thread per call of REQUEST (default `set_window_region`).
   `RelayInclude` needs `dll.*` (`user32.*;gdi32.*`); a bare `user32` matches nothing.
+- Requests per scenario ([plans/bridge-requests.md](../../../plans/bridge-requests.md), its "How to work" has the
+  commands): `tools/bench/measure.sh LABEL SECONDS [ACTION...]` (in the container, as `tester`) prints the wakeups/s, CPU
+  ticks and syscalls of the bridge's and Wine's processes while ACTION runs (`drag.sh` drags a caption at 60 Hz,
+  `selfmove.py XID STEPS` moves a Linux window itself, as GTK's header bar does) and keeps that time's trace as
+  `/tmp/perf/LABEL.trace`. `tracesum.py` sums a trace per process (`--step PID set_window_pos`: the requests of one step),
+  `propsum.py` its GetProps by kind and result, and `pollfile.py PATH SECONDS` shows whether an IPC file is rewritten with
+  the same contents (it polls, so it needs no inotify instance).
 - `tools/bench/pmp.sh NAME PID OUT` samples every thread's stack with gdb (`PMP_N` samples, `PMP_MS` apart; perf is not
   allowed here) from a sibling container with `CAP_SYS_PTRACE` (image `w4w-bench-gdb`, built the first time);
   `python3 tools/bench/pmp-report.py OUT [TID] [DEPTH]` sums them up. Only the unix side (`win32u.so`, `ntdll.so`,
