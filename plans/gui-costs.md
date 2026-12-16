@@ -1,11 +1,11 @@
 # Plan: cheaper window moves and drawing on the EeePC
 
-Status (2026-12-16): **tasks 1–17 done and on the EeePC: a self-move costs 46% of a CPU with the pointer away (90%
-before this plan) and 49% with it on the path; a drag 57–61% (70–74% before). The EeePC boots with
-`intel_idle.max_cstate=2 tsc=reliable`. The user chose (2026-12-16, D3) to go on with F3, F5 and F7: tasks 15–18.
-Tasks 15 (F3, the geometry channel without files) and 16 (F5, Wine L0005) are on the EeePC since task 17. Task 18
-(F7, boot options): the EeePC boots with them since 2026-12-16 02:02 (checked); not measured yet, the user has not
-logged on since the reboot. Next: task 18's steps 1–5 (under task 18, "Next"). F2 and F4 stay findings.**
+Status (2026-12-16): **finished: tasks 1–18 done and on the EeePC. A Linux window moving itself costs 40% of a CPU
+with the pointer away (90% before this plan) and 46–50% with it on the path; proxy, wineserver, Xorg and the WM
+together in a caption drag 44–47% (50–51% after task 17, 60% after bridge-requests.md). The EeePC boots with
+`intel_idle.max_cstate=2 tsc=reliable` (task 7) and, since task 18 (F7), `psi=0 cgroup.memory=nokmem
+randomize_kstack_offset=off lsm=lockdown,capability,landlock,yama,apparmor,bpf`, kept: −4 to −6 points in a
+self-move with the pointer away and in a drag. F2 and F4 stay findings, not chosen. Nothing left to do in this plan.**
 Earlier questions, both answered:
 - **Task 6:** may tasks 1, 2 and 4 be deployed on the EeePC and measured again? It needs: the checkout updated and
   the bridge built there; the user logs off; the new Wine copied over and the prefix steps run (about 9 minutes);
@@ -168,7 +168,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | 15 | F3: the WM publishes the geometry in `geometry.shm` and nudges `geometry.fifo`; the proxy reads the FIFO in a thread of its own, without wineserver | bench: no `read_directory_changes`, `read_change`, `open_file` or `close_handle` from the proxy per step of a self-move; no SIGUSR1; `wm_steps.txt` unchanged; EeePC proxy −2 to −3 points, wm −2 | done 2026-12-16, bench: proxy 24 → 17 requests per step, 895 → 596 wakeups/s; 15b (the frame's move taken before the pass): 15 requests, 508 wakeups/s, Xvfb 222 → 100 |
 | 16 | F5: Wine L0005, winex11 takes the `WM_NORMAL_HINTS` of its own pending write without reading them back | bench: no `GetProperty(WM_NORMAL_HINTS)` round trip per step; the hints' trace says no "mismatch" | done 2026-12-16, bench: 60 of 60 notifications taken without reading back, no mismatch |
 | 17 | EeePC: deploy 15 and 16, the self-move and the drag under `sample`, a proxy profile (ask first) | numbers | done 2026-12-16, EeePC: self-move 62% → 46% (pointer away), 68% → 49% (on the path); drag unchanged; `usr1_handler`, `read_changes_apc`, `XGetWMNormalHints` gone from the profile |
-| 18 | F7: boot options `psi=0 cgroup.memory=nokmem randomize_kstack_offset=off` and an `lsm=` without the inactive TOMOYO, IMA, EVM and IPE (ask first, as task 7) | EeePC: about −2 points in every move, to measure | in progress: booted with them 2026-12-16 (checked); measurements next |
+| 18 | F7: boot options `psi=0 cgroup.memory=nokmem randomize_kstack_offset=off` and an `lsm=` without the inactive TOMOYO, IMA, EVM and IPE (ask first, as task 7) | EeePC: about −2 points in every move, to measure | done 2026-12-16, EeePC: kept; self-move (pointer away) 46% → 40%, drag −4 to −5 points (the four processes), self-move on the path unchanged at 46–50%; PSI, memcg slab hooks, `prandom_u32_state`, TOMOYO gone from the profile |
 
 Tasks 8–10 can run in one EeePC sitting, with one go-ahead.
 
@@ -450,6 +450,9 @@ counted, 3 s after they were (1,076). Hence `clockreads.sh`.)
 - 480 steps end at `300 150`. The pointer point must lie outside the whole path: check with `$E x 'xwininfo -id XID'`
   that 900 > 418 + width + 10 and 500 > 209 + height + 30 (the frame adds a caption and borders). If not, pick a point
   on the desktop that is, and use it in task 6 too.
+- "On the path" means where Wine has the cursor, and only a motion seen by a Wine window moves it: run those self-moves
+  right after a drag, as the order above does. A `drive move` onto the xterm (a Linux window) leaves Wine's cursor
+  where it was (found in task 18).
 - Close Notepad without saving, and the xterm by its PID (`$E x 'pgrep -a -x xterm'`, then `kill PID`).
 - Write every number under "EeePC" below, including runs that went wrong. For the clock, write reads per second per
   process and their cost (reads/s × 3.9 µs, as a share of one CPU).
@@ -921,8 +924,8 @@ in a move that is about 2 points in all.
   last (`LSM_ORDER_LAST`), which the kernel always enables. Without a policy they return early, so this changes
   little. Nothing to fix.
 - The session ended there for the day (2026-12-16 ~02:25); at the user's request the EeePC was then suspended at the
-  logon screen (`sudo systemctl suspend`). **Next (a fresh session):** the user wakes the machine, logs on with the
-  charger in and leaves it alone. Then:
+  logon screen (`sudo systemctl suspend`). Next (a fresh session; done the same morning, "As built" below): the user
+  wakes the machine, logs on with the charger in and leaves it alone. Then:
   1. Check that the session runs as before (`tools/eeepc/eee.sh shot`, the proxy's log says "geometry channel in use").
   2. The measurements of task 17, with task 5's commands (its code block: the `xterm -T bench -geometry 60x15+80+60`
      line, which prints the XID; `sample 20` idle; `dragbench.py XID 240 60` twice; `sample -- python3
@@ -940,6 +943,51 @@ in a move that is about 2 points in all.
   5. Decide with the numbers: about 2 points or more, keep the options (the Boot row says so); within run-to-run
      spread (about 1 point), ask the user whether to keep them or undo them (LOG.md entry's Undo). Either way
      setup.sh sets no boot options: this is the machine's own trial, as the clock change was.
+- **As built (2026-12-16, 10:55–11:03, repo 694da67 there, the same Wine as task 17).** The user logged on at 10:55:23
+  with the charger in; the session reached `xp-shell` at 10:55:50, "geometry channel in use" in `proxy.log`, the
+  desktop as before (screenshot), no program open. `/proc/cmdline` and `/sys/kernel/security/lsm` as checked at
+  02:24. The bench xterm `0x300000e` at 80,60, 364×199 as before. The order of task 5's code block: idle, two drags,
+  two self-moves with the pointer where the second drag left it, two with it at 901,501. Then two more self-moves with
+  the pointer moved by XTest to (540,245), and a third drag with two self-moves after it (see below):
+
+  | Scenario | After task 17 | After task 18 |
+  |---|---|---|
+  | idle, `sample 20` | 3.8% / 151 (1 minute after logging on) | 3.5% / 125 (2 minutes after; 1 minute after: 10.6% / 409, wineserver still starting, 327 wakeups/s) |
+  | self-move, pointer at 901,501 | 46.4%, 46.3% | **40.0%, 40.6%** |
+  | — proxy / wineserver / Xorg / wm | 15.5, 14.8 / 8.7, 8.0 / 11.7, 12.6 / 4.1, 3.9 | 14.0, 13.9 / 6.9, 7.4 / 11.4, 10.7 / 3.6, 3.8 |
+  | — those four together | 40.0, 39.3 | **35.9, 35.8** |
+  | self-move, pointer on the path | 49.1%, 48.4% | 49.6%, 48.6%; after a third drag 47.6%, 45.7% |
+  | — proxy / wineserver / Xorg / wm | 16.6, 16.3 / 9.4, 8.8 / 11.6, 12.5 / 4.1, 4.2 | 19.2, 19.3 / 9.0, 8.9 / 10.8, 10.8 / 3.8, 3.8; then 18.9, 18.7 / 8.3, 8.4 / 10.6, 10.0 / 3.7, 3.9 |
+  | caption drag, proxy / wineserver / Xorg / wm | 20.0, 19.5 / 13.5, 13.2 / 14.5, 13.5 / 3.2, 3.7 | 18.2, 18.2, 18.5 / 12.5, 11.2, 11.7 / 13.0, 12.0, 12.5 / 3.2, 3.2, 3.2 |
+  | — those four together | 51.2, 49.9 | **46.9, 44.6, 45.9** |
+
+  - **Pointer away and drag: −4 to −6 points.** The whole session in the self-move 6 points less; proxy, wineserver,
+    Xorg and the WM 4 points less, each a little, as expected of kernel paths taken on every switch and system call.
+    That is more than the 2 points the leaf shares predicted. The drag is a fair check on the spread between sessions:
+    the changes of tasks 12–16 did not touch it, and over the sessions of tasks 7, 14 and 17 each process's mean of
+    its two runs stayed within 0.6 points (proxy 19.8–20.4, wineserver 13.4–13.5, Xorg 14.0–14.5); now the means are
+    1.5 points lower each (18.3, 11.8, 12.5).
+  - **Pointer on the path: the whole unchanged** (45.7–49.6% against 48.4–49.1%). wineserver, Xorg and the WM are
+    0.5–1.7 points lower, the proxy 2.5–3 points higher (18.7–19.3 against 16.3–16.6). The options cannot make user
+    code dearer, so the difference is likely in the runs: today the proxy costs 5 points more on the path than away
+    (1,020–1,050 against 902 wakeups/s), as in task 14 (24.6–25.0 against 19.5–19.8), but in task 17 only 1–1.5. So task
+    17's on-path runs probably had fewer mouse moves to the frame. Where Wine had its cursor then is not recorded.
+  - **Found on the way: "on the path" means where Wine has the cursor.** With the pointer moved by XTest from 901,501
+    to (540,245), which lies inside the xterm for the whole self-move, two runs cost 41.1% and 39.1% with the proxy at
+    902 wakeups/s, as with the pointer away: the pointer landed on the xterm, a Linux window, so no Wine process saw a
+    motion and wineserver kept the cursor at 901,501 (L0003 then sends no mouse moves). After a drag the last motion
+    is on the frame, so the cursor is where the drag left it. For the on-path case, run a drag first, as task 5's
+    order does; a `drive move` does not do it.
+  - **Profile** (`CALLGRAPH=1 KEEP=1`, a self-move with the pointer at 901,501, `.local/profiles/self18/` here, not in
+    Git; with `allsym.txt`, the whole symbol list of `perf report --sort sym -g none`; `perf.data` removed there):
+    665 samples, so only large shares mean much. Shares of all samples: proxy 38.6%, Xorg 28.9%, wineserver 22.2%,
+    wm 10.3% (task 17: 36.7, 30.8, 22.6, 9.9); the kernel's part about the same (proxy 21.8, wineserver 18.0, Xorg
+    18.7 with `[i915]`, wm 8.5). **`psi_*`, `__memcg_slab_*_hook`, `prandom_u32_state` and `tomoyo_*` are not in
+    the whole list** (in task 17's top 60 alone: `psi_group_change` 0.58%, `tomoyo_domain` 0.24%, `prandom_u32_state`
+    0.23%, `psi_task_switch` 0.11%, `__memcg_slab_free_hook` 0.10%). Left of the LSMs, as leaf: AppArmor about 1.4%
+    (`aa_file_perm` 0.61%, `apparmor_*`), the BPF LSM 0.70%, the `security_*` hooks 0.48%. They stay, as planned.
+  - **Kept** (step 5: about 2 points or more), recorded in LOG.md's Boot row and entry. The test xterm closed by its
+    PID; the desktop clean (screenshot). setup.sh unchanged: the machine's own choice.
 
 ### Tasks 8–10 as built (2026-12-15, EeePC, 23:42–23:52)
 
@@ -1161,7 +1209,7 @@ Ordered by saving for the effort:
 | F4 | Registry saves: up to 30 s after a change wineserver rewrites `system.reg` (10.9 MB) or `user.reg` (3.2 MB) value by value through stdio, ~1.1 s of CPU; the supervisor reads the registry again after each, ~0.35 s | (a) Wine: a buffered writer for `save_subkeys`/`dump_value`/`dump_strW` (the same bytes); (b) the supervisor reads only `user.reg`'s values it needs; (c) find what writes HKLM so often | ~1.4 s of CPU per save, a stall on the Atom | (a) low-medium (the file must stay identical); (b) low | (a) good |
 | F5 | winex11 reads `WM_NORMAL_HINTS` back after each change it made (`XGetWMNormalHints`, 3.4% of the proxy) | Wine: skip the read when the PropertyNotify's serial is Wine's own pending write, or do not rewrite unchanged hints (check which) | ~0.8, plus Xorg's side | medium (Wine 11's window state tracking) | maybe |
 | F6 | `frame_geometry` scans all 2048 slots of `clients[]` 2 + N times per step (2.4% of the proxy) | proxy.c: loop to the highest slot in use | ~0.6 | low; ours | – |
-| F7 | Kernel overheads of this machine: memcg accounting 1–4%, PSI ~1%, LSM hooks 2–7% of each process | boot options as in task 7: `cgroup.memory=nokmem`, `psi=0`; trimming `lsm=` costs security | maybe 1–3 together, to measure | low (nokmem, psi); LSMs: a security trade-off | – |
+| F7 | Kernel overheads of this machine: memcg accounting 1–4%, PSI ~1%, LSM hooks 2–7% of each process | boot options as in task 7: `cgroup.memory=nokmem`, `psi=0`; trimming `lsm=` costs security | maybe 1–3 together, to measure; measured (task 18): −4 to −6 in a self-move with the pointer away and in a drag | low (nokmem, psi); LSMs: a security trade-off | – |
 | F8 | Xorg: no hot spot of its own (59% in the kernel, its code spread thin; drawing ~2%) | none direct: it follows the number of requests and events, which F3 and F5 lower | – | – | – |
 
 Earlier leads, still open:

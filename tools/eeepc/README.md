@@ -166,6 +166,13 @@ On 2026-11-23, a 60 Hz drag of an xterm by its XP caption cost about 40% of a co
   move reaches Wine before the proxy looks, and winex11 no longer reads back its own size hints. A Linux window moving
   itself 62% → 46% of one CPU with the pointer elsewhere, 68% → 49% with it on the path (proxy 19.7 → 15.2,
   wineserver 14.4 → 8.4, WM 7.3 → 4.0, Xorg 14 → 12). A caption drag unchanged.
+- **Kernel boot options, 2026-12-16** (plans/gui-costs.md task 18, repo 694da67, its LOG.md): the EeePC also boots with
+  `psi=0 cgroup.memory=nokmem randomize_kstack_offset=off lsm=lockdown,capability,landlock,yama,apparmor,bpf` (no
+  pressure statistics, no kernel memory counted per cgroup, no random stack offset per system call, no TOMOYO or IPE).
+  A Linux window moving itself with the pointer elsewhere 46% → 40% of one CPU; proxy, wineserver, Xorg and the WM in
+  a caption drag 50–51% → 45–47% (proxy, wineserver and Xorg about 1.5 points less each; over the three sessions before, the drag's numbers had
+  stayed within 0.6 points). With the pointer on the path unchanged at 46–50%. On-path runs need a drag first: a pointer
+  moved by XTest onto a Linux window leaves Wine's cursor where it was.
 - **Notification area repaints:** Wine 0156 fixed the 27 `GetProp("UxSubclassInfo")` round trips per repaint
   (checked on the bench with `tests/tray-blink.c`, 2026-12-15).
 
