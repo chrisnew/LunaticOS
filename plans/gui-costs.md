@@ -3,9 +3,9 @@
 Status (2026-12-16): **tasks 1–17 done and on the EeePC: a self-move costs 46% of a CPU with the pointer away (90%
 before this plan) and 49% with it on the path; a drag 57–61% (70–74% before). The EeePC boots with
 `intel_idle.max_cstate=2 tsc=reliable`. The user chose (2026-12-16, D3) to go on with F3, F5 and F7: tasks 15–18.
-Tasks 15 (F3, the geometry channel without files) and 16 (F5, Wine L0005) are on the EeePC since task 17. Next: task
-18 (F7, boot options), which the user left to my discretion; its reboot needs the user at the machine. F2 and F4 stay
-findings.**
+Tasks 15 (F3, the geometry channel without files) and 16 (F5, Wine L0005) are on the EeePC since task 17. Task 18
+(F7, boot options): the EeePC boots with them since 2026-12-16 02:02 (checked); not measured yet, the user has not
+logged on since the reboot. Next: task 18's steps 1–5 (under task 18, "Next"). F2 and F4 stay findings.**
 Earlier questions, both answered:
 - **Task 6:** may tasks 1, 2 and 4 be deployed on the EeePC and measured again? It needs: the checkout updated and
   the bridge built there; the user logs off; the new Wine copied over and the prefix steps run (about 9 minutes);
@@ -168,7 +168,7 @@ Read `CLAUDE.md`, `CLAUDE.local.md` and the skills `bench`, `wine-patch` and `ee
 | 15 | F3: the WM publishes the geometry in `geometry.shm` and nudges `geometry.fifo`; the proxy reads the FIFO in a thread of its own, without wineserver | bench: no `read_directory_changes`, `read_change`, `open_file` or `close_handle` from the proxy per step of a self-move; no SIGUSR1; `wm_steps.txt` unchanged; EeePC proxy −2 to −3 points, wm −2 | done 2026-12-16, bench: proxy 24 → 17 requests per step, 895 → 596 wakeups/s; 15b (the frame's move taken before the pass): 15 requests, 508 wakeups/s, Xvfb 222 → 100 |
 | 16 | F5: Wine L0005, winex11 takes the `WM_NORMAL_HINTS` of its own pending write without reading them back | bench: no `GetProperty(WM_NORMAL_HINTS)` round trip per step; the hints' trace says no "mismatch" | done 2026-12-16, bench: 60 of 60 notifications taken without reading back, no mismatch |
 | 17 | EeePC: deploy 15 and 16, the self-move and the drag under `sample`, a proxy profile (ask first) | numbers | done 2026-12-16, EeePC: self-move 62% → 46% (pointer away), 68% → 49% (on the path); drag unchanged; `usr1_handler`, `read_changes_apc`, `XGetWMNormalHints` gone from the profile |
-| 18 | F7: boot options `psi=0 cgroup.memory=nokmem randomize_kstack_offset=off` and an `lsm=` without the inactive TOMOYO, IMA, EVM and IPE (ask first, as task 7) | EeePC: about −2 points in every move, to measure | – |
+| 18 | F7: boot options `psi=0 cgroup.memory=nokmem randomize_kstack_offset=off` and an `lsm=` without the inactive TOMOYO, IMA, EVM and IPE (ask first, as task 7) | EeePC: about −2 points in every move, to measure | in progress: booted with them 2026-12-16 (checked); measurements next |
 
 Tasks 8–10 can run in one EeePC sitting, with one go-ahead.
 
@@ -910,6 +910,36 @@ in a move that is about 2 points in all.
   `CONFIG_RANDOMIZE_KSTACK_OFFSET_DEFAULT=y`, `CONFIG_PSI=y` (on by default), `CONFIG_INIT_ON_ALLOC_DEFAULT_ON=y`
   (not in either set: its share in the profiles is small and mixed with page faults). Set B's value:
   `lsm=lockdown,capability,landlock,yama,apparmor,bpf`.
+- Progress (2026-12-16): sets A and B together, as the checks above found nothing enforced by the LSMs that B drops
+  (one reboot instead of two; if the gain is clear, a second trial can split them). 02:01: `/etc/default/grub` kept as
+  `grub.before-f7`, the four options added, `update-grub` (all four entries carry them); LOG.md entry "Boot with
+  `psi=0 …` (a trial)" and the Boot row. The session had only its own processes (the user logged on at 01:52 for task
+  17's measurements). 02:00:53 `sudo systemctl reboot`; the machine came up at about 02:02.
+- Checked at 02:24, at the logon screen (nobody logged on yet): `/proc/cmdline` carries all four options;
+  `/proc/pressure` is gone; `/sys/kernel/security/lsm` is `lockdown,capability,landlock,yama,apparmor,bpf,ima,evm`.
+  TOMOYO and IPE are gone, but **IMA and EVM stay whatever `lsm=` says**: since Linux 6.9 they are LSMs registered
+  last (`LSM_ORDER_LAST`), which the kernel always enables. Without a policy they return early, so this changes
+  little. Nothing to fix.
+- The session ended there for the day (2026-12-16 ~02:25); at the user's request the EeePC was then suspended at the
+  logon screen (`sudo systemctl suspend`). **Next (a fresh session):** the user wakes the machine, logs on with the
+  charger in and leaves it alone. Then:
+  1. Check that the session runs as before (`tools/eeepc/eee.sh shot`, the proxy's log says "geometry channel in use").
+  2. The measurements of task 17, with task 5's commands (its code block: the `xterm -T bench -geometry 60x15+80+60`
+     line, which prints the XID; `sample 20` idle; `dragbench.py XID 240 60` twice; `sample -- python3
+     /tmp/w4w-selfmove.py 0xXID 480` with the pointer on the path twice; `drive move 900 500 sleep 0.3 move 901 501`,
+     then the self-move twice more). Leave out the clock reads. The reboot emptied the EeePC's `/tmp` (a tmpfs): copy
+     `tools/bench/selfmove.py` to `/tmp/w4w-selfmove.py` and `tools/eeepc/profile.sh` to `/tmp/w4w-profile.sh`
+     again first. Leave ssh quiet while `sample` runs. Compare with task 17's table.
+  3. A profile of a self-move with the pointer at 901,501, as task 17's: `$E x 'CALLGRAPH=1 KEEP=1 sh
+     /tmp/w4w-profile.sh /tmp/w4w-prof/self18 10 proxy.exe,wineserver,Xorg,wm python3 /tmp/w4w-selfmove.py 0xXID 480'`
+     (task 9's form). PSI (`psi_group_change`), `__memcg_slab_*_hook`, `prandom_u32_state` and `tomoyo_*` should be
+     gone from the kernel's leaf functions. Copy it to `.local/profiles/self18/`, remove `perf.data` there afterwards,
+     and close the test xterm (its PID with `kill`, never `pkill -f`).
+  4. Record: the numbers here, row 18 of the task table, LOG.md's entry "Boot with `psi=0 …`" (its Result line,
+     with the IMA/EVM remark) and the README's measurements; commit and push.
+  5. Decide with the numbers: about 2 points or more, keep the options (the Boot row says so); within run-to-run
+     spread (about 1 point), ask the user whether to keep them or undo them (LOG.md entry's Undo). Either way
+     setup.sh sets no boot options: this is the machine's own trial, as the clock change was.
 
 ### Tasks 8–10 as built (2026-12-15, EeePC, 23:42–23:52)
 
