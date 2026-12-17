@@ -39,6 +39,8 @@
 #include <glib-unix.h>
 #include <gdk-pixbuf/gdk-pixbuf.h>
 
+#include "session-watch.h"
+
 #define NOTIFICATIONS "org.freedesktop.Notifications"
 #define OBJECT "/org/freedesktop/Notifications"
 #define MAX_NOTIFICATIONS 32
@@ -1057,54 +1059,6 @@ static gboolean quit(gpointer data)
     return G_SOURCE_REMOVE;
 }
 
-static gboolean proxy_running(const char *ipc)
-{
-    char *path = g_build_filename(ipc, "proxy.lock", NULL);
-    struct flock lock = {0};
-    gboolean running = FALSE;
-    int fd = open(path, O_RDWR | O_CLOEXEC);
-    if (fd >= 0)
-    {
-        lock.l_type = F_WRLCK;
-        lock.l_whence = SEEK_SET;
-        if (fcntl(fd, F_GETLK, &lock) == 0 && lock.l_type != F_UNLCK) running = TRUE;
-        close(fd);
-    }
-    g_free(path);
-    return running;
-}
-
-static gboolean supervisor_alive(const char *ipc)
-{
-    char *path = g_build_filename(ipc, "supervisor.pid", NULL), *text = NULL;
-    gboolean alive = FALSE;
-    if (g_file_get_contents(path, &text, NULL, NULL))
-    {
-        char *end;
-        long pid = strtol(text, &end, 10);
-        if (end != text && pid > 0 && pid <= INT_MAX && (kill((pid_t)pid, 0) == 0 || errno == EPERM))
-            alive = TRUE;
-    }
-    g_free(text);
-    g_free(path);
-    return alive;
-}
-
-/* Do not leave the notification bus name to a session that has ended. */
-static gboolean session_still_there(gpointer data)
-{
-    (void)data;
-    static gint64 started;
-    if (!started) started = g_get_monotonic_time();
-    if (g_get_monotonic_time() - started > 30 * G_USEC_PER_SEC &&
-        !proxy_running(host.ipc) && !supervisor_alive(host.ipc))
-    {
-        fprintf(stderr, "the session's proxy and supervisor are gone; exiting\n");
-        g_main_loop_quit(host.loop);
-    }
-    return G_SOURCE_CONTINUE;
-}
-
 int main(int argc, char **argv)
 {
     char *ipc = NULL;
@@ -1130,11 +1084,12 @@ int main(int argc, char **argv)
     host.notifications = g_hash_table_new_full(g_direct_hash, g_direct_equal, NULL, notification_free);
     host.icon_paths = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
     host.loop = g_main_loop_new(NULL, FALSE);
+    /* No notification name for a session that has already ended. */
+    if (!session_end_quits(host.ipc, host.loop)) return 0;
     owner = g_bus_own_name(G_BUS_TYPE_SESSION, NOTIFICATIONS, G_BUS_NAME_OWNER_FLAGS_DO_NOT_QUEUE, bus_acquired,
                            name_acquired, name_lost, NULL, NULL);
     g_unix_signal_add(SIGTERM, quit, NULL);
     g_unix_signal_add(SIGINT, quit, NULL);
-    g_timeout_add_seconds(5, session_still_there, NULL);
     g_main_loop_run(host.loop);
     if (host.owned) cleanup();
     if (host.tsv) g_bytes_unref(host.tsv);

@@ -119,6 +119,32 @@ def lines(ipc):
     return (read(ipc / 'notify.tsv') or '').splitlines()
 
 
+def session_end(work, environment):
+    """The host ends with the session's supervisor (supervisor.pid), by a
+    pidfd, and does not start for a supervisor that has already ended."""
+    ipc = work / 'ended'
+    ipc.mkdir()
+    supervisor = subprocess.Popen(['sleep', '60'])
+    (ipc / 'supervisor.pid').write_text(f'{supervisor.pid}\n')
+    host = subprocess.Popen([str(NOTIFY), '--ipc', str(ipc)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, env=environment)
+    check(wait(lambda: (ipc / 'notify.tsv').exists()), 'a host with a supervisor starts')
+    supervisor.kill()
+    supervisor.wait()
+    try:
+        host.wait(3)
+    except subprocess.TimeoutExpired:
+        host.kill()
+    output = host.communicate()[0]
+    check(host.returncode == 0 and 'supervisor has ended' in output,
+          'the host ends with the supervisor: %r %r' % (host.returncode, output))
+    check(not (ipc / 'notify.tsv').exists(), 'and removes its files')
+    late = subprocess.run([str(NOTIFY), '--ipc', str(ipc)], capture_output=True, text=True, timeout=5,
+                          env=environment)
+    check(late.returncode == 0 and 'has ended' in late.stderr and not (ipc / 'notify.tsv').exists(),
+          'no host for a supervisor that has ended: %r' % late.stderr)
+
+
 def main():
     global subscription
     work = Path(tempfile.mkdtemp(prefix='notifications-'))
@@ -140,15 +166,17 @@ def main():
               'host owns org.freedesktop.Notifications')
 
         # The WM's and the proxy's files in the IPC directory do not wake the
-        # host: it watches only its inbox, and has no timer of its own.
+        # host: it watches only its inbox, and has no timer of its own (6 s:
+        # longer than the 5 s poll it once had).
         time.sleep(0.5)
         before = switches(host.pid)
         for n in range(50):
             (ipc / f'geometry-{n}.tmp').write_text('x')
             (ipc / f'geometry-{n}.tmp').replace(ipc / 'geometry.tsv')
-        time.sleep(1)
+        time.sleep(6)
         after = switches(host.pid)
-        check(after - before == 0, 'idle host not woken by other IPC files: %d context switches' % (after - before))
+        check(after - before == 0, 'idle host not woken by other IPC files or timers in 6 s: %d context switches'
+              % (after - before))
 
         capabilities = call(bus, 'GetCapabilities', None).unpack()[0]
         check({'actions', 'body', 'body-markup', 'icon-static'} <= set(capabilities),
@@ -265,6 +293,7 @@ def main():
         host.wait(5)
         log.close()
     check(not (ipc / 'notify.tsv').exists(), 'notify.tsv removed when the host stops')
+    session_end(work, environment)
     if failures:
         print((work / 'notify.log').read_text())
         sys.exit(1)

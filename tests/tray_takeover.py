@@ -85,6 +85,44 @@ def owner(bus):
         return None
 
 
+def switches(pid):
+    """Context switches of all of a process's threads so far."""
+    total = 0
+    for task in Path(f'/proc/{pid}/task').iterdir():
+        for line in (task / 'status').read_text().splitlines():
+            if 'ctxt_switches:' in line:
+                total += int(line.split()[1])
+    return total
+
+
+def session_end(work, environment):
+    """A host with a supervisor (supervisor.pid) does not wake while idle,
+    and ends with the supervisor, by a pidfd: no polling."""
+    ipc = work / 'ended'
+    ipc.mkdir()
+    supervisor = subprocess.Popen(['sleep', '60'])
+    (ipc / 'supervisor.pid').write_text(f'{supervisor.pid}\n')
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    host = subprocess.Popen([str(TRAY), '--ipc', str(ipc)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, env=environment)
+    check(wait(lambda: owner(bus) == host.pid), 'a host with a supervisor owns the watcher')
+    time.sleep(0.5)
+    before = switches(host.pid)
+    time.sleep(6)
+    idle = switches(host.pid) - before
+    check(idle == 0, 'the idle host does not wake in 6 s: %d context switches' % idle)
+    supervisor.kill()
+    supervisor.wait()
+    try:
+        host.wait(3)
+    except subprocess.TimeoutExpired:
+        host.kill()
+    output = host.communicate()[0]
+    check(host.returncode == 0 and 'supervisor has ended' in output,
+          'the host ends with the supervisor: %r %r' % (host.returncode, output))
+    check(wait(lambda: owner(bus) is None), 'and gives the watcher name back')
+
+
 def main():
     work = Path(tempfile.mkdtemp(prefix='tray-takeover-'))
     stale, live, other = work / 'stale', work / 'live', work / 'other'
@@ -135,6 +173,7 @@ def main():
     other_text = (work / 'other.log').read_text()
     check('another StatusNotifierWatcher' in other_text, 'the live session keeps the watcher: %r' % other_text)
     check(not (live / 'tray.tsv').exists(), 'live tray.tsv removed when the host stops')
+    session_end(work, environment)
     if failures:
         for name in ('stale.log', 'live.log', 'other.log'):
             print('--- %s' % name)

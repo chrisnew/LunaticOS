@@ -1,6 +1,6 @@
 # Linux notifications as XP balloons (upstream PR #45)
 
-Status (2026-12-18): **tasks 1–3 done (bench), task 4 next.** The user's go: 2026-12-18 ("once the deploy to the EeePC confirmed to be
+Status (2026-12-18): **tasks 1–4 done (bench), task 5 next.** The user's go: 2026-12-18 ("once the deploy to the EeePC confirmed to be
 working", after the upstream sync of 2026-12-17, which is finished).
 
 ## Why
@@ -32,7 +32,7 @@ found the code and tests solid but its plumbing costly on the Atom. Taking it me
 | 1 | Take the PR's commit onto master (`git cherry-pick pr45`, author kept): proxy.c conflicts (our `tray-in`, the switcher block we removed), docs into ours in English (architecture.md, development.md; README/INSTALL only what fits). Bridge builds; `tests/notifications.py`, `tests/tray_takeover.py`, `tests/tray_host.py` pass in a bench container (dbus-daemon and python3-gi into `tools/bench/Dockerfile` if missing) | done 2026-12-18, bench |
 | 2 | `notify-in`: the proxy's `*.notify` answers into a subdirectory `notify-in` (0700, made by whichever starts first, as `tray-in`), which notify.c alone watches; notify.c stops watching the IPC directory | done 2026-12-18, bench (2991b3b) |
 | 3 | The proxy reads `notify.tsv` and `tray-ids.tsv` only when they changed (their own dirty flags, as `geometry_dirty`), not on every full pass; `.tmp-notify` / `.tmp-tray` temp files are not taken for changes | done 2026-12-18, bench |
-| 4 | No 5 s polling in notify.c and tray.c: they end with the session by an event (the supervisor's pidfd or `PR_SET_PDEATHSIG`, or the supervisor ends them); the stale-host takeover stays | open |
+| 4 | No 5 s polling in notify.c and tray.c: they end with the session by an event (the supervisor's pidfd or `PR_SET_PDEATHSIG`, or the supervisor ends them); the stale-host takeover stays | done 2026-12-18, bench |
 | 5 | Behaviour: a balloon click sends `"default"` when the sender offers it (else nothing, or the first action: check the spec); no `persistence` capability, or a timeout-0 notification ends with its balloon | open |
 | 6 | Remove the Windows 7 paths (`WIN4WINE_SHELL=win7`, NIIF_LARGE_ICON) and share `proxy_running`/`supervisor_alive` between the two helpers | open |
 | 7 | Setup: nothing new to build against (same pkg-config set as tray); check that no other notification daemon is D-Bus-activated in our session first (the EeePC: `ls /usr/share/dbus-1/services/ | grep -i notif`); `libnotify-bin` (notify-send) only if a test needs it | open |
@@ -81,6 +81,19 @@ After: (task 9)
   skill): its balloon comes from its own icon (the PID match), a click gives `ActionInvoked default` and
   `NotificationClosed 2`. Found: notify.c's own 5 s default expiry removes a notification before XP's balloon (10 s at
   least, held while the user is idle) has ended, so a click after 5 s comes too late: see task 5.
+- **Task 4** (2026-12-18, bench): a pidfd on the supervisor. New `session/session-watch.h` (static functions, so both
+  helpers stay one source file and build.sh is unchanged): `session_end_quits(ipc, loop)` reads `supervisor.pid`, opens a
+  pidfd and quits the main loop when the process ends (any way, SIGKILL included); `FALSE` when it has already ended (the
+  helper exits before taking its name); no `supervisor.pid` (tests, by hand) means no watch. The PR's
+  `session_still_there` 5 s timers are gone from both helpers; the stale-host takeover stays (a host of an older build, or
+  one without `supervisor.pid`). As built, part of task 6 done here: `proxy_running` and `supervisor_alive` are in that
+  header as `session_proxy_running` and `session_supervisor_alive`, used by tray.c's takeover; notify.c no longer needs
+  them. Tests: `tests/notifications.py` idles 6 s (longer than a 5 s poll) and checks 0 context switches, a host ends with
+  its supervisor (a `sleep` killed) and none starts for an ended one; `tests/tray_takeover.py` the same for the tray host
+  (0 switches in 6 s, ends, gives the watcher name back). The PR's tray fails both new checks (1 switch in 6 s; still
+  there when the supervisor ended). In the bench session, `kill -9` of the supervisor ends tray and notify within a second.
+  No supervisor change in this task, but the EeePC's supervisor predates the PR (no `supervisor.pid`, no notify): task 9
+  needs one relogin for all of it.
 
 ## Notes
 

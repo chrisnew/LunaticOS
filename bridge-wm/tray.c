@@ -48,6 +48,8 @@
 #include <xcb/shape.h>
 #include <xcb/xtest.h>
 
+#include "../session/session-watch.h"
+
 #define WATCHER "org.kde.StatusNotifierWatcher"
 #define ITEM "org.kde.StatusNotifierItem"
 #define MENU "com.canonical.dbusmenu"
@@ -1674,43 +1676,6 @@ static char *process_ipc(pid_t pid)
     return NULL;
 }
 
-/* Whether the proxy of that session still holds proxy.lock (a POSIX lock
- * under wineserver's lock file). */
-static gboolean proxy_running(const char *ipc)
-{
-    char *path = g_build_filename(ipc, "proxy.lock", NULL);
-    struct flock lock = {0};
-    gboolean running = FALSE;
-    int fd = open(path, O_RDWR | O_CLOEXEC);
-    if (fd >= 0)
-    {
-        lock.l_type = F_WRLCK;
-        lock.l_whence = SEEK_SET;
-        if (fcntl(fd, F_GETLK, &lock) == 0 && lock.l_type != F_UNLCK) running = TRUE;
-        close(fd);
-    }
-    g_free(path);
-    return running;
-}
-
-/* The supervisor of a session that is still starting (its proxy is not yet
- * there) writes this. */
-static gboolean supervisor_alive(const char *ipc)
-{
-    char *path = g_build_filename(ipc, "supervisor.pid", NULL), *text = NULL;
-    gboolean alive = FALSE;
-    if (g_file_get_contents(path, &text, NULL, NULL))
-    {
-        char *end;
-        long pid = strtol(text, &end, 10);
-        if (end != text && pid > 0 && pid <= INT_MAX && (kill((pid_t)pid, 0) == 0 || errno == EPERM))
-            alive = TRUE;
-    }
-    g_free(text);
-    g_free(path);
-    return alive;
-}
-
 static GPtrArray *registered_items(void)
 {
     GPtrArray *items = g_ptr_array_new_with_free_func(g_free);
@@ -1794,7 +1759,7 @@ static host_state previous_host(GPtrArray **harvested, pid_t *owner, char **owne
     g_free(exe);
     g_free(self);
     if (!(ipc = process_ipc((pid_t)pid))) return HOST_OTHER;
-    if (proxy_running(ipc) || supervisor_alive(ipc))
+    if (session_proxy_running(ipc) || session_supervisor_alive(ipc))
     {
         fprintf(stderr, "another StatusNotifierWatcher (this login's tray host %d) owns the name; exiting\n",
                 (int)pid);
@@ -2019,24 +1984,6 @@ static gboolean stop(gpointer data)
     return G_SOURCE_REMOVE;
 }
 
-/* A session that ended without stopping its tray must not keep the watcher
- * forever. The proxy's lock and the supervisor's PID say whether this tray's
- * session still exists; the first half minute covers the startup before the
- * proxy is there. */
-static gboolean session_still_there(gpointer data)
-{
-    (void)data;
-    static gint64 started;
-    if (!started) started = g_get_monotonic_time();
-    if (g_get_monotonic_time() - started > 30 * G_USEC_PER_SEC &&
-        !proxy_running(host.ipc) && !supervisor_alive(host.ipc))
-    {
-        fprintf(stderr, "the session's proxy and supervisor are gone; exiting\n");
-        g_main_loop_quit(host.loop);
-    }
-    return G_SOURCE_CONTINUE;
-}
-
 static void add_theme_dir(const char *data_dir)
 {
     const char *subdirs[2] = {"icons", "pixmaps"};
@@ -2076,6 +2023,8 @@ int main(int argc, char **argv)
         return 1;
     }
     host.loop = g_main_loop_new(NULL, FALSE);
+    /* No watcher name for a session that has already ended. */
+    if (!session_end_quits(host.ipc, host.loop)) return 0;
     /* The proxy also makes tray-in when it starts first. */
     host.inbox = ipc_path("tray-in");
     if ((mkdir(host.inbox, 0700) && errno != EEXIST) || (host.changes = inotify_init1(IN_NONBLOCK | IN_CLOEXEC)) < 0 ||
@@ -2137,7 +2086,6 @@ int main(int argc, char **argv)
     g_unix_signal_add(SIGTERM, stop, NULL);
     g_unix_signal_add(SIGINT, stop, NULL);
     g_unix_signal_add(SIGHUP, stop, NULL);
-    g_timeout_add_seconds(5, session_still_there, NULL);
     commands();
     g_main_loop_run(host.loop);
     if (host.xembed) xembed_close(host.xembed);
