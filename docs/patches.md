@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 261 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 262 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -192,6 +192,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | U0004 | win32u: in external shell sessions a process that had the foreground keeps the right to set it for 2 s while its `SetWindowPlacement` calls follow each other, and a window of its own that it restores from minimized becomes the foreground window too: Show Desktop's second press restores the windows from the bottom up, each activated, in their old stacking with the active one active again (with 0051's `PLACE_FOREGROUND`). The proxy reports a frame's activation to the WM 80 ms later and sends the Win32 Z order ("stack") after restores. Upstream's 0384 | yes | no |
 | U0005 | win32u: in external shell sessions an activation sent from another thread is dated when the foreground changed, not when it was sent (0089's rule): the taskbar's late activation, sent by a folder window's thread after Alt+F4, no longer looks newer than the Start menu's and closes it. Upstream's 0385 | yes | no |
 | U0006 | server: in external shell sessions the thread that gets a hotkey (`WM_HOTKEY`) gets the user's input (the key's time) and its process counts as the last one pressed in, so it may set the foreground window, as on Windows. Upstream's 0386 (measured with ReactOS's Show Desktop; XP's sets no foreground, and the proxy's Win+arrow hotkeys get the same right) | yes | no |
+| U0007 | winex11: in external shell sessions an `_NET_ACTIVE_WINDOW` that is neither a Wine window nor the root leaves the Win32 foreground as it is: before, winex11 gave it to the desktop window and took it from the proxy's frame of the Linux window the WM had activated, so its taskbar button restored the window instead of minimizing it. Upstream's 0387 (measured in the Windows 7 session; the XP session has the same proxy and race) | yes | no |
 
 The labwc and wlroots patches are in `wayland/patches/` ([wayland.md](wayland.md)). Their format is the same as the Wine patches'.
 

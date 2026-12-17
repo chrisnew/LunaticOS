@@ -94,6 +94,7 @@ U0003-win32u-external-minimize-activates-next.patch
 U0004-win32u-external-show-desktop-restore-foreground.patch
 U0005-win32u-external-activation-dated-at-change.patch
 U0006-server-external-hotkey-user-input.patch
+U0007-winex11-external-foreign-active-window.patch
 0090-explorer-external-folder-shell.patch
 0091-uxtheme-negative-theme-margins.patch
 0092-user32-external-switch-to-this-window.patch
