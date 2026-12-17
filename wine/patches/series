@@ -11,6 +11,7 @@ L0001-uxtheme-no-props-of-null-window.patch
 0010-wineboot-skip-protected-startup-items.patch
 0011-ntdll-basic-information-zero-attributes.patch
 U0011-comctl32-treeview-width-after-custom-draw.patch
+U0012-kernelbase-compare-string-stop-on-null.patch
 0012-services-xp-scm-readiness.patch
 0013-setupapi-no-dock-station.patch
 0014-wuaueng-shutdown-update-check.patch
