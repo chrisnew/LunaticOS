@@ -227,6 +227,15 @@ then `docker network connect w4w-net w4w-bench` and a peer started from the same
 says it is not running, `start`; afterwards, stopped again, empty that file. For a server that stalls only the PPD download,
 `tools/bench/cups-hang-ppd.py` (usage in its head). A CUPS that never answers: `tools/bench/cups-noaccept.py SOCKET [FILL]` (usage in its head; the name must end in `hang.sock`) never `accept()`s, and its backlog of 5 holds 6 connections. With the backlog full, libcups loops at 100% of a core and never times out (connect() gives EAGAIN, which it takes for success; found 2026-12-01, fixed by Wine 0193 and 0196): a program such as `tests/cups-calls.c`, which checks `getpeername`, says "not connected" at once. Never check such a server with `lpstat -r`: it can loop too. For one that accepts and holds the sockets (`held.append(s.accept()[0])` in a loop), `cups-calls jobs` gives `0x0500` after 3 s. `cupsGetPPD3` ignores its timeout callback, so a limit needs `httpWait`.
 
+## Notifications
+
+`session/notify.c` shows Linux notifications as XP balloons ([plans/notifications.md](../../../plans/notifications.md)). With
+the session's D-Bus (`export $(tr '\0' '\n' < /proc/$(pgrep -x supervisor | head -1)/environ | grep '^DBUS_SESSION_BUS_ADDRESS=')`
+in `bench.sh sh`), `python3 tools/bench/sni-notify.py [--no-icon] [--actions default,Open] [--timeout MS] SUMMARY [BODY]`
+sends one from a program with a tray icon of its own (or without, `--no-icon`) and prints the signals that come back. XP's
+Explorer holds a balloon back while the user is idle: `drive NAME move 500 300 move 510 310` first. `tests/notifications.py`
+(no session, no X) checks notify.c itself.
+
 ## Gotchas
 
 - Rootless Docker: the container's user cannot read this machine's scratchpad. Pipe scripts in (`bench.sh sh`), and get files

@@ -1,6 +1,6 @@
 # Linux notifications as XP balloons (upstream PR #45)
 
-Status (2026-12-18): **tasks 1–2 done (bench), task 3 next.** The user's go: 2026-12-18 ("once the deploy to the EeePC confirmed to be
+Status (2026-12-18): **tasks 1–3 done (bench), task 4 next.** The user's go: 2026-12-18 ("once the deploy to the EeePC confirmed to be
 working", after the upstream sync of 2026-12-17, which is finished).
 
 ## Why
@@ -31,7 +31,7 @@ found the code and tests solid but its plumbing costly on the Atom. Taking it me
 |---|---|---|
 | 1 | Take the PR's commit onto master (`git cherry-pick pr45`, author kept): proxy.c conflicts (our `tray-in`, the switcher block we removed), docs into ours in English (architecture.md, development.md; README/INSTALL only what fits). Bridge builds; `tests/notifications.py`, `tests/tray_takeover.py`, `tests/tray_host.py` pass in a bench container (dbus-daemon and python3-gi into `tools/bench/Dockerfile` if missing) | done 2026-12-18, bench |
 | 2 | `notify-in`: the proxy's `*.notify` answers into a subdirectory `notify-in` (0700, made by whichever starts first, as `tray-in`), which notify.c alone watches; notify.c stops watching the IPC directory | done 2026-12-18, bench (2991b3b) |
-| 3 | The proxy reads `notify.tsv` and `tray-ids.tsv` only when they changed (their own dirty flags, as `geometry_dirty`), not on every full pass; `.tmp-notify` / `.tmp-tray` temp files are not taken for changes | open |
+| 3 | The proxy reads `notify.tsv` and `tray-ids.tsv` only when they changed (their own dirty flags, as `geometry_dirty`), not on every full pass; `.tmp-notify` / `.tmp-tray` temp files are not taken for changes | done 2026-12-18, bench |
 | 4 | No 5 s polling in notify.c and tray.c: they end with the session by an event (the supervisor's pidfd or `PR_SET_PDEATHSIG`, or the supervisor ends them); the stale-host takeover stays | open |
 | 5 | Behaviour: a balloon click sends `"default"` when the sender offers it (else nothing, or the first action: check the spec); no `persistence` capability, or a timeout-0 notification ends with its balloon | open |
 | 6 | Remove the Windows 7 paths (`WIN4WINE_SHELL=win7`, NIIF_LARGE_ICON) and share `proxy_running`/`supervisor_alive` between the two helpers | open |
@@ -68,6 +68,19 @@ After: (task 9)
   directory wake the idle host 0 times: the PR's notify.c fails that check (50 context switches), this one passes. In the
   bench session a click on the balloon of a notification with a `default` action gives `click 1 1` in the proxy's log and
   `ActionInvoked(1, 'default')`, `NotificationClosed(1, 2)` on the bus.
+- **Task 3** (2026-12-18, bench): `notify.tsv` sets `notice_dirty`, which runs `notice_sync` alone after any whole pass
+  (also set by TaskbarCreated, the retry timer and the "everything" cases: overflow, errors); the whole pass no longer
+  reads it. As built, simpler than the plan for `tray-ids.tsv`: no flag; it is read by `notice_show` just before a
+  notification looks for its tray icon (a rare event), so its changes cost nothing and the order of `tray.tsv` and
+  `tray-ids.tsv` events cannot leave stale metadata. `notify-*` files (icons, actions, written before `notify.tsv`),
+  `tray-ids.tsv`, `*.tmp-notify` and `*.tmp-tray` are ignored by the directory watch (`*.tmp-tray` was a whole pass for
+  every tray change before the PR too). Measured on the bench with `tools/bench/measure.sh` while 10 notifications
+  arrive and are closed (9 s, `/tmp/burst.sh`: Notify, 0.3 s, CloseNotification, 0.3 s), the PR's proxy against this one,
+  twice each: proxy.exe **172 and 200 wakeups/s, 1955 and 2273 read calls → 32 and 32 wakeups/s, 370 and 377**. New helper
+  `tools/bench/sni-notify.py` (a tray icon and notifications from one process, prints the signals back; in the bench
+  skill): its balloon comes from its own icon (the PID match), a click gives `ActionInvoked default` and
+  `NotificationClosed 2`. Found: notify.c's own 5 s default expiry removes a notification before XP's balloon (10 s at
+  least, held while the user is idle) has ended, so a click after 5 s comes too late: see task 5.
 
 ## Notes
 

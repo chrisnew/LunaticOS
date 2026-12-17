@@ -292,6 +292,9 @@ It owns `org.freedesktop.Notifications` on the session bus and has the proxy sho
 - **Balloons**: the proxy shows one at a time with `Shell_NotifyIconW(NIF_INFO)`. If a tray icon belongs to the sender (same
   process, else `desktop-entry`, `Id`, `IconName` or the tooltip), the balloon comes from that icon; else from a temporary
   icon with the application's icon. Urgency picks the balloon's icon (info, none, error). XP keeps a balloon 10 to 30 s.
+  The proxy reads `notify.tsv` when it changes, on its own (not a whole pass, which costs about 9 ms on the Atom), and
+  `tray-ids.tsv` only when a notification is about to show; the hosts' icons, actions and temporary files (`*.tmp-notify`,
+  `*.tmp-tray`) bring no pass at all.
 - **Answers**: a balloon click, a click on the temporary icon or an action from its right-click menu, and the balloon's end come
   back as `*.notify` files in `notify-in/`, the host's inbox, which is all it watches; notify.c sends `ActionInvoked` and `NotificationClosed` (1 expired, 2 dismissed, 3 closed by
   `CloseNotification`).

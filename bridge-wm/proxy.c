@@ -70,6 +70,8 @@ static BOOL geometry_noticed;
 /* A file other than geometry.tsv changed: switch.tsv, shellkeys.tsv and
  * snapping.tsv are read again (each read is wineserver requests). */
 static BOOL files_changed = TRUE;
+/* notify.tsv changed: notice_sync alone, not a whole pass. */
+static BOOL notice_dirty = TRUE;
 /* The X11 WM's geometry channel (wm.c, open_geometry_channel): its text in
  * geometry/text.shm under a sequence lock, and the FIFO geometry/changes.fifo,
  * which gets a byte after each change. Read by geometry_reader, a thread of
@@ -1786,6 +1788,9 @@ static void tray_menu(struct tray_icon *t)
     }
 }
 
+/* The tray icons' processes and names from tray-ids.tsv, read only when a
+ * notification is about to show: the file changes with the tray, and a
+ * whole pass should not read it for nothing. */
 static void tray_metadata(void)
 {
     WCHAR path[MAX_PATH + 32];
@@ -1872,7 +1877,6 @@ static void tray_sync(void)
         }
         else if (tray_icons[i].menu_pending) tray_menu(&tray_icons[i]);
     }
-    tray_metadata();
 }
 
 static LRESULT CALLBACK tray_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
@@ -2226,6 +2230,7 @@ static void notice_show(struct notice *notice)
     notice_icon(notice);
     notice_image(notice);
     notice_actions(notice);
+    tray_metadata();
     tied = notice_tray(notice);
     if (tied)
     {
@@ -2494,13 +2499,13 @@ static LRESULT CALLBACK notice_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 notices[i].owner = NULL;
                 notices[i].owner_id = 0;
             }
-        dirty = TRUE;
+        notice_dirty = TRUE;
         return 0;
     }
     if (msg == WM_TIMER && wp == NOTICE_RETRY_TIMER)
     {
         KillTimer(hwnd, NOTICE_RETRY_TIMER);
-        dirty = TRUE;
+        notice_dirty = TRUE;
         return 0;
     }
     if (msg == WM_TIMER && wp == NOTICE_TIMEOUT_TIMER)
@@ -3348,6 +3353,11 @@ int wmain(int argc, WCHAR **argv)
             snapshot();
             shell_events();
             tray_sync();
+        }
+        if (notice_dirty)
+        {
+            /* After the tray, so that a notification finds its icon. */
+            notice_dirty = FALSE;
             notice_sync();
         }
         else if (geometry_dirty)
@@ -3411,9 +3421,9 @@ int wmain(int argc, WCHAR **argv)
         {
             HANDLE handles[2] = {changes, geometry_event};
             DWORD count = geometry_view ? 2 : 1, woke;
-            if (dirty || geometry_dirty)
+            if (dirty || geometry_dirty || notice_dirty)
             {
-                if (dirty || geometry_noticed) continue;
+                if (dirty || notice_dirty || geometry_noticed) continue;
                 woke = WaitForMultipleObjects(count, handles, FALSE, 0);
             }
             else woke = MsgWaitForMultipleObjects(count, handles, FALSE, INFINITE, QS_ALLINPUT);
@@ -3431,13 +3441,13 @@ int wmain(int argc, WCHAR **argv)
             if (watch == INVALID_HANDLE_VALUE)
             {
                 FindNextChangeNotification(changes);
-                dirty = files_changed = TRUE;
+                dirty = files_changed = notice_dirty = TRUE;
                 hung_changed();
                 continue;
             }
             if (!done || !size)
             {
-                dirty = files_changed = TRUE; /* an overflow or an error: everything */
+                dirty = files_changed = notice_dirty = TRUE; /* an overflow or an error: everything */
                 hung_changed();
                 geometry_attach();
             }
@@ -3454,12 +3464,18 @@ int wmain(int argc, WCHAR **argv)
                     /* The proxy's own files (commands for the WM, which
                      * removes them, the tray and notification hosts'
                      * inboxes and frames.tsv) and temporary files, which
-                     * are renamed to their real names, change nothing here. */
+                     * are renamed to their real names, change nothing here.
+                     * Neither do the notification host's icons and actions,
+                     * written before notify.tsv, nor tray-ids.tsv: they are
+                     * read when a notification shows. */
                     if ((n > 4 && (!_wcsicmp(name + n - 4, L".cmd") || !_wcsicmp(name + n - 4, L".tmp"))) ||
-                        !_wcsicmp(name, L"tray-in") || !_wcsicmp(name, L"notify-in") ||
-                        !_wcsicmp(name, L"frames.tsv") ||
+                        (n > 9 && !_wcsicmp(name + n - 9, L".tmp-tray")) ||
+                        (n > 11 && !_wcsicmp(name + n - 11, L".tmp-notify")) ||
+                        !_wcsnicmp(name, L"notify-", 7) || !_wcsicmp(name, L"tray-ids.tsv") ||
+                        !_wcsicmp(name, L"tray-in") || !_wcsicmp(name, L"frames.tsv") ||
                         !_wcsicmp(name, L"proxy.lock") || !_wcsicmp(name, L"ghosts.tsv") ||
                         !_wcsicmp(name, L"geometry.new")) {}
+                    else if (!_wcsicmp(name, L"notify.tsv")) notice_dirty = TRUE;
                     else if (!_wcsicmp(name, L"hung.tsv")) hung_changed();
                     else if (!_wcsicmp(name, L"geometry")) geometry_attach();
                     else if (!_wcsicmp(name, L"geometry.tsv")) geometry_dirty = geometry_noticed = TRUE;
@@ -3481,7 +3497,7 @@ int wmain(int argc, WCHAR **argv)
                 changes = FindFirstChangeNotificationW(directory, FALSE,
                                                        FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE);
                 if (changes == INVALID_HANDLE_VALUE) return 4;
-                dirty = files_changed = TRUE;
+                dirty = files_changed = notice_dirty = TRUE;
             }
         }
     }
