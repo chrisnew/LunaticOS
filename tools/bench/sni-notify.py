@@ -3,7 +3,8 @@
 notification balloons (plans/notifications.md) on the bench or the EeePC.
 
   sni-notify.py [--no-icon] [--wait S] [--app NAME] [--icon NAME]
-                [--actions KEY,LABEL,...] [--timeout MS] SUMMARY [BODY]
+                [--actions KEY,LABEL,...] [--timeout MS] [--urgency low|normal|critical]
+                SUMMARY [BODY]
 
 Run it with the session's D-Bus (DBUS_SESSION_BUS_ADDRESS of the supervisor).
 Unless --no-icon, it shows a StatusNotifierItem (a blue square, tooltip "Disk
@@ -40,6 +41,7 @@ def main():
     parser.add_argument('--icon', default='')
     parser.add_argument('--actions', default='')
     parser.add_argument('--timeout', type=int, default=-1)
+    parser.add_argument('--urgency', choices=('low', 'normal', 'critical'), default='normal')
     parser.add_argument('summary')
     parser.add_argument('body', nargs='?', default='')
     args = parser.parse_args()
@@ -71,7 +73,8 @@ def main():
     reply = bus.call_sync('org.freedesktop.Notifications', '/org/freedesktop/Notifications',
                           'org.freedesktop.Notifications', 'Notify',
                           GLib.Variant('(susssasa{sv}i)', (args.app, 0, args.icon, args.summary, args.body,
-                                                          actions, {}, args.timeout)),
+                                                          actions, {'urgency': GLib.Variant('y', ('low', 'normal', 'critical').index(args.urgency))},
+                                                          args.timeout)),
                           None, 0, -1, None)
     nid = reply.unpack()[0]
     print('id', nid, flush=True)

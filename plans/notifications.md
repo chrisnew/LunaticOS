@@ -1,6 +1,6 @@
 # Linux notifications as XP balloons (upstream PR #45)
 
-Status (2026-12-18): **tasks 1–7 done (bench), task 8 next.** The user's go: 2026-12-18 ("once the deploy to the EeePC confirmed to be
+Status (2026-12-18): **tasks 1–8 done (bench), task 9 (EeePC) next.** The user's go: 2026-12-18 ("once the deploy to the EeePC confirmed to be
 working", after the upstream sync of 2026-12-17, which is finished).
 
 ## Why
@@ -36,7 +36,7 @@ found the code and tests solid but its plumbing costly on the Atom. Taking it me
 | 5 | Behaviour: a balloon click sends `"default"` when the sender offers it (else nothing, or the first action: check the spec); no `persistence` capability, or a timeout-0 notification ends with its balloon | done 2026-12-18, bench |
 | 6 | Remove the Windows 7 paths (`WIN4WINE_SHELL=win7`, NIIF_LARGE_ICON) and share `proxy_running`/`supervisor_alive` between the two helpers | done 2026-12-18, bench (sharing in task 4) |
 | 7 | Setup: nothing new to build against (same pkg-config set as tray); check that no other notification daemon is D-Bus-activated in our session first (the EeePC: `ls /usr/share/dbus-1/services/ | grep -i notif`); `libnotify-bin` (notify-send) only if a test needs it | done 2026-12-18 (nothing new) |
-| 8 | Bench: notify-send and a program with a tray icon (e.g. nm-applet or a test SNI) show balloons; pictures | open |
+| 8 | Bench: notify-send and a program with a tray icon (e.g. nm-applet or a test SNI) show balloons; pictures | done 2026-12-18, bench |
 | 9 | EeePC (ask first): deploy, relogin, a few apps' notifications; idle wakeups and CPU with `eee.sh sample` before and after (the bar: no new idle wakeups); showcase picture from there; IDEAS.md entry closed | open |
 
 ## Idle measurements (EeePC)
@@ -130,6 +130,13 @@ After: (task 9)
   EeePC checks `tools/bench/sni-notify.py`, and the EeePC has `python3-gi`). Since the supervisor starts notify.c right
   after the tray, before any application, a daemon that some other package activates over D-Bus would only get the name
   if notify.c is missing.
+- **Task 8** (2026-12-18, bench, besides the checks of tasks 1–5): `tools/bench/sni-notify.py` got `--urgency`; a critical
+  notification shows XP's error balloon on the sender's icon; three notifications sent within a second show one after
+  another, each for its 10 s while the pointer moves, each closed with reason 1 when its balloon ended (with the PR's
+  5 s timers the second and third would have expired before their turn). Idle in the running session (20 s,
+  `tools/bench/measure.sh` and `/proc`): notify 0 and tray 0 context switches, proxy 0. nm-applet is not used: the
+  container has no NetworkManager, and `sni-notify.py` covers both paths (own icon, temporary icon). The pictures stayed
+  in the session's scratchpad: the showcase ones are taken on the EeePC (task 9).
 
 ## Notes
 
