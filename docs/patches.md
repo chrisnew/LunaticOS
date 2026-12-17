@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 258 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 259 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -189,6 +189,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | U0001 | winex11: in external shell sessions no `_NET_ACTIVE_WINDOW` is sent for a window that is minimized in Win32. Show Desktop minimizes the active window with `SW_SHOWMINNOACTIVE`, so it stays active; when Wine activated it again later, the WM restored its iconic X window (EWMH), and the next Win+D minimized it instead of restoring the others (2 of 5 cycles). Upstream's 0381 | yes | no |
 | U0002 | server, winex11: in external shell sessions a program that has not had the foreground yet, in its first 30 s, may not take it when the user has pressed a key or button in another process since it was created (as Windows' foreground lock), and winex11 maps such a window with `_NET_WM_USER_TIME` 0. A click on the Start button right after starting a program no longer has the menu closed by the program's window. Our WM already leaves such a window unfocused (`focus_on_map`). Upstream's 0382 | yes | no |
 | U0003 | win32u: in external shell sessions minimizing the active window (its taskbar button or Minimize) activates the next window in the Z order, or the top one while the taskbar has the foreground, as on Windows; before, the minimized window stayed active and no X window had the keyboard. Upstream's 0383 | yes | no |
+| U0004 | win32u: in external shell sessions a process that had the foreground keeps the right to set it for 2 s while its `SetWindowPlacement` calls follow each other, and a window of its own that it restores from minimized becomes the foreground window too: Show Desktop's second press restores the windows from the bottom up, each activated, in their old stacking with the active one active again (with 0051's `PLACE_FOREGROUND`). The proxy reports a frame's activation to the WM 80 ms later and sends the Win32 Z order ("stack") after restores. Upstream's 0384 | yes | no |
 
 The labwc and wlroots patches are in `wayland/patches/` ([wayland.md](wayland.md)). Their format is the same as the Wine patches'.
 
