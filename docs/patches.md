@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 259 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 260 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -190,6 +190,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | U0002 | server, winex11: in external shell sessions a program that has not had the foreground yet, in its first 30 s, may not take it when the user has pressed a key or button in another process since it was created (as Windows' foreground lock), and winex11 maps such a window with `_NET_WM_USER_TIME` 0. A click on the Start button right after starting a program no longer has the menu closed by the program's window. Our WM already leaves such a window unfocused (`focus_on_map`). Upstream's 0382 | yes | no |
 | U0003 | win32u: in external shell sessions minimizing the active window (its taskbar button or Minimize) activates the next window in the Z order, or the top one while the taskbar has the foreground, as on Windows; before, the minimized window stayed active and no X window had the keyboard. Upstream's 0383 | yes | no |
 | U0004 | win32u: in external shell sessions a process that had the foreground keeps the right to set it for 2 s while its `SetWindowPlacement` calls follow each other, and a window of its own that it restores from minimized becomes the foreground window too: Show Desktop's second press restores the windows from the bottom up, each activated, in their old stacking with the active one active again (with 0051's `PLACE_FOREGROUND`). The proxy reports a frame's activation to the WM 80 ms later and sends the Win32 Z order ("stack") after restores. Upstream's 0384 | yes | no |
+| U0005 | win32u: in external shell sessions an activation sent from another thread is dated when the foreground changed, not when it was sent (0089's rule): the taskbar's late activation, sent by a folder window's thread after Alt+F4, no longer looks newer than the Start menu's and closes it. Upstream's 0385 | yes | no |
 
 The labwc and wlroots patches are in `wayland/patches/` ([wayland.md](wayland.md)). Their format is the same as the Wine patches'.
 
