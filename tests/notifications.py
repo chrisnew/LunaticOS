@@ -12,6 +12,7 @@ first.
 """
 import os
 from pathlib import Path
+import stat
 import struct
 import subprocess
 import sys
@@ -76,10 +77,11 @@ def argb(path):
 
 
 def command(ipc, text, number=[0]):
+    """An answer as the proxy writes it, into the host's inbox notify-in."""
     number[0] += 1
-    tmp = ipc / f'test-{number[0]}.tmp'
+    tmp = ipc / 'notify-in' / f'test-{number[0]}.tmp'
     tmp.write_text(text + '\n')
-    tmp.replace(ipc / f'test-{number[0]}.notify')
+    tmp.replace(ipc / 'notify-in' / f'test-{number[0]}.notify')
 
 
 def call(bus, method, parameters):
@@ -101,6 +103,16 @@ def on_signal(connection, sender, path, interface, name, parameters, data):
 
 def wait_signal(predicate, timeout=5.0):
     return wait(lambda: any(predicate(*s) for s in signals), timeout)
+
+
+def switches(pid):
+    """Context switches of all of a process's threads so far."""
+    total = 0
+    for task in Path(f'/proc/{pid}/task').iterdir():
+        for line in (task / 'status').read_text().splitlines():
+            if line.endswith('ctxt_switches:') or 'ctxt_switches:' in line:
+                total += int(line.split()[1])
+    return total
 
 
 def lines(ipc):
@@ -127,6 +139,17 @@ def main():
                                          None, 0, -1, None).unpack()[0]),
               'host owns org.freedesktop.Notifications')
 
+        # The WM's and the proxy's files in the IPC directory do not wake the
+        # host: it watches only its inbox, and has no timer of its own.
+        time.sleep(0.5)
+        before = switches(host.pid)
+        for n in range(50):
+            (ipc / f'geometry-{n}.tmp').write_text('x')
+            (ipc / f'geometry-{n}.tmp').replace(ipc / 'geometry.tsv')
+        time.sleep(1)
+        after = switches(host.pid)
+        check(after - before == 0, 'idle host not woken by other IPC files: %d context switches' % (after - before))
+
         capabilities = call(bus, 'GetCapabilities', None).unpack()[0]
         check({'actions', 'body', 'body-markup', 'icon-static'} <= set(capabilities),
               'capabilities: %r' % capabilities)
@@ -141,6 +164,8 @@ def main():
                                                                        bytes((255, 0, 0, 255)) * 16))},
                        timeout=0)
         check(first == 1, 'Notify returns id 1: %r' % first)
+        inbox = ipc / 'notify-in'
+        check(inbox.is_dir() and stat.S_IMODE(inbox.stat().st_mode) == 0o700, 'the inbox notify-in, 0700')
         tsv = ipc / 'notify.tsv'
         check(wait(lambda: len(lines(ipc)) == 1 and lines(ipc)[0].startswith('1\t1\t0\tae\t')),
               'notification in notify.tsv: %r' % lines(ipc))

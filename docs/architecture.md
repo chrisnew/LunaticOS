@@ -132,7 +132,7 @@ same directory and then renamed, so readers never see a half-written file. Each 
 | `tray.tsv`, `tray-ID.argb`, `menu-ID.tsv` | tray → proxy | Tray icons ("Tray icons" below) |
 | `tray-ids.tsv` | tray → proxy | `ID TAB PID TAB Id TAB IconName` per StatusNotifierItem: the process and names a notification is matched with ("Notifications" below) |
 | `notify.tsv`, `notify-ID.argb`, `notify-ID-image.argb`, `notify-ID.actions` | notify → proxy | Linux notifications ("Notifications" below) |
-| `*.notify` | proxy → notify | A balloon clicked, an action chosen, a balloon ended |
+| `notify-in/*.notify` | proxy → notify | A balloon clicked, an action chosen, a balloon ended. `notify-in` (0700) is the notification host's own inbox, made by whichever of the two starts first, as `tray-in`: the host watches only it (the PR watched the whole IPC directory) |
 | `supervisor.pid` | supervisor → tray, notify | The supervisor's PID: whether a session that left a tray host behind still exists |
 | `tray-in/*.tray`, `tray-in/tray-size` | proxy → tray | Clicks on tray icons and menu choices, and the notification area's icon size. `tray-in` (0700) is the tray host's own inbox, made by whichever of the two starts first: the host watches only it, so the WM's and the proxy's other files do not wake it (until 2026-12-16, `geometry.tsv` in every step of a move) |
 | `lock-in/lock-request` | WM (Win+L), the permission prompt (Win+L) and Wine's LockWorkStation → supervisor | `lock`; the supervisor removes it and locks the screen. `lock-in` (0700) is a directory of its own, made by the supervisor's screen guard when it starts, so that the supervisor does not wake for the other files (until 2026-12-15 it watched the whole IPC directory and woke about 200 times a second while a window moved) |
@@ -293,7 +293,7 @@ It owns `org.freedesktop.Notifications` on the session bus and has the proxy sho
   process, else `desktop-entry`, `Id`, `IconName` or the tooltip), the balloon comes from that icon; else from a temporary
   icon with the application's icon. Urgency picks the balloon's icon (info, none, error). XP keeps a balloon 10 to 30 s.
 - **Answers**: a balloon click, a click on the temporary icon or an action from its right-click menu, and the balloon's end come
-  back as `*.notify` files; notify.c sends `ActionInvoked` and `NotificationClosed` (1 expired, 2 dismissed, 3 closed by
+  back as `*.notify` files in `notify-in/`, the host's inbox, which is all it watches; notify.c sends `ActionInvoked` and `NotificationClosed` (1 expired, 2 dismissed, 3 closed by
   `CloseNotification`).
 - If another daemon owns the name (another desktop), it does nothing. It and the tray host exit 30 s after neither the
   session's proxy (`proxy.lock`) nor its supervisor (`supervisor.pid`) is there any more.

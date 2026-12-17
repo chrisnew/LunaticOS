@@ -94,11 +94,13 @@ static char frames_text[MAX_CLIENTS * 96];
 static BOOL frames_written;
 
 /* Commands for the WM end in .cmd in the IPC directory; those for the tray
- * host end in .tray in its own subdirectory, tray-in, so that the host does
- * not wake for every file the WM and the proxy write. */
+ * host end in .tray in its own subdirectory, tray-in, and those for the
+ * notification host in .notify in notify-in, so that neither host wakes for
+ * every file the WM and the proxy write. */
 static void write_file_command(const char *data, const WCHAR *suffix)
 {
-    const WCHAR *inbox = wcscmp(suffix, L"tray") ? L"" : L"\\tray-in";
+    const WCHAR *inbox = !wcscmp(suffix, L"tray") ? L"\\tray-in" : !wcscmp(suffix, L"notify") ? L"\\notify-in"
+                                                                                       : L"";
     WCHAR temp[MAX_PATH + 64], target[MAX_PATH + 64];
     fprintf(stderr, "bridge command: %s", data);
     DWORD written;
@@ -2538,6 +2540,11 @@ static LRESULT CALLBACK notice_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 static void notice_start(void)
 {
     WNDCLASSW cls = {0};
+    WCHAR path[MAX_PATH + 32];
+    /* notify-in is the notification host's inbox; whichever starts first
+     * makes it. */
+    swprintf(path, MAX_PATH + 32, L"%ls\\notify-in", directory);
+    CreateDirectoryW(path, NULL);
     cls.lpfnWndProc = notice_proc;
     cls.hInstance = GetModuleHandleW(NULL);
     cls.lpszClassName = L"Win4WineNotice";
@@ -3445,12 +3452,12 @@ int wmain(int argc, WCHAR **argv)
                     name[length] = 0;
                     n = length;
                     /* The proxy's own files (commands for the WM, which
-                     * removes them, the tray host's inbox and frames.tsv)
-                     * and temporary files, which are renamed to their real
-                     * names, change nothing here. */
+                     * removes them, the tray and notification hosts'
+                     * inboxes and frames.tsv) and temporary files, which
+                     * are renamed to their real names, change nothing here. */
                     if ((n > 4 && (!_wcsicmp(name + n - 4, L".cmd") || !_wcsicmp(name + n - 4, L".tmp"))) ||
-                        (n > 7 && !_wcsicmp(name + n - 7, L".notify")) ||
-                        !_wcsicmp(name, L"tray-in") || !_wcsicmp(name, L"frames.tsv") ||
+                        !_wcsicmp(name, L"tray-in") || !_wcsicmp(name, L"notify-in") ||
+                        !_wcsicmp(name, L"frames.tsv") ||
                         !_wcsicmp(name, L"proxy.lock") || !_wcsicmp(name, L"ghosts.tsv") ||
                         !_wcsicmp(name, L"geometry.new")) {}
                     else if (!_wcsicmp(name, L"hung.tsv")) hung_changed();

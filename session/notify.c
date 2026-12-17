@@ -16,8 +16,11 @@
  * - notify-ID-image.argb: the notification image (W4I1), Windows 7's large
  *   balloon icon.
  * - notify-ID.actions: "SEQ" then "INDEX TAB LABEL" per action, when any.
- * - from the proxy, *.notify: "click ID SEQ", "action ID SEQ INDEX" or
- *   "closed ID SEQ REASON" (reason 1 expired, 2 dismissed).
+ * - from the proxy, in the subdirectory notify-in (its own, so that this
+ *   host does not wake for every file the WM, the proxy and the tray write;
+ *   made by whichever of the proxy and this host starts first), *.notify:
+ *   "click ID SEQ", "action ID SEQ INDEX" or "closed ID SEQ REASON" (reason 1
+ *   expired, 2 dismissed).
  *
  * tests/notifications.py checks it against a private session bus. */
 #define _GNU_SOURCE
@@ -29,6 +32,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/inotify.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <gio/gio.h>
@@ -107,6 +111,7 @@ struct notification
 static struct
 {
     char *ipc;
+    char *inbox; /* ipc/notify-in: the proxy's *.notify */
     GDBusConnection *bus;
     GMainLoop *loop;
     GHashTable *notifications; /* id: struct notification */
@@ -892,7 +897,7 @@ static void invoke_action(struct notification *notification, int index)
 
 static void process_command(const char *name)
 {
-    char *path = ipc_path(name), *text = NULL;
+    char *path = g_build_filename(host.inbox, name, NULL), *text = NULL;
     unsigned id = 0, seq = 0, index = 0, reason = CLOSED_DISMISSED;
     struct notification *notification;
     if (g_file_get_contents(path, &text, NULL, NULL))
@@ -1005,18 +1010,27 @@ static void name_lost(GDBusConnection *bus, const char *name, gpointer data)
     g_main_loop_quit(host.loop);
 }
 
+/* This host's files, and the answers left in its inbox by an earlier one. */
 static void cleanup(void)
 {
     GDir *dir = g_dir_open(host.ipc, 0, NULL);
     const char *name;
     while (dir && (name = g_dir_read_name(dir)))
     {
-        if (g_str_has_prefix(name, "notify") || g_str_has_suffix(name, ".notify"))
+        if (g_str_has_prefix(name, "notify") && strcmp(name, "notify-in"))
         {
             char *path = g_build_filename(host.ipc, name, NULL);
             unlink(path);
             g_free(path);
         }
+    }
+    if (dir) g_dir_close(dir);
+    dir = g_dir_open(host.inbox, 0, NULL);
+    while (dir && (name = g_dir_read_name(dir)))
+    {
+        char *path = g_build_filename(host.inbox, name, NULL);
+        unlink(path);
+        g_free(path);
     }
     if (dir) g_dir_close(dir);
 }
@@ -1025,11 +1039,13 @@ static void name_acquired(GDBusConnection *bus, const char *name, gpointer data)
 {
     (void)bus, (void)name, (void)data;
     host.owned = 1;
+    /* The proxy also makes notify-in when it starts first. */
+    if (mkdir(host.inbox, 0700) && errno != EEXIST) perror(host.inbox);
     cleanup();
     write_tsv();
     host.changes = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
-    if (host.changes < 0 || inotify_add_watch(host.changes, host.ipc, IN_MOVED_TO) < 0)
-        perror("notifications: inotify");
+    if (host.changes < 0 || inotify_add_watch(host.changes, host.inbox, IN_MOVED_TO) < 0)
+        perror(host.inbox);
     else
         g_unix_fd_add(host.changes, G_IO_IN, changes_ready, NULL);
 }
@@ -1108,6 +1124,7 @@ int main(int argc, char **argv)
     if (error) g_error_free(error);
     signal(SIGPIPE, SIG_IGN);
     host.ipc = g_canonicalize_filename(ipc, NULL);
+    host.inbox = ipc_path("notify-in");
     g_free(ipc);
     host.changes = -1;
     host.notifications = g_hash_table_new_full(g_direct_hash, g_direct_equal, NULL, notification_free);
@@ -1128,6 +1145,7 @@ int main(int argc, char **argv)
     g_hash_table_destroy(host.icon_paths);
     if (host.icon_dirs) g_ptr_array_free(host.icon_dirs, TRUE);
     g_main_loop_unref(host.loop);
+    g_free(host.inbox);
     g_free(host.ipc);
     return 0;
 }
