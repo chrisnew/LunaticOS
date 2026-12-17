@@ -9,6 +9,20 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Maximized captions and Display Properties' sample as on XP
+
+A maximized window's caption is drawn as XP draws it, inside the frame that lies off the screen, with the title moved in by
+Luna's caption margins: My Computer's maximized caption below is pixel for pixel XP's at 96 DPI. Display Properties »
+**Appearance** shows its sample (inactive window, active window, message box) placed and sized as on XP, with scroll bars and
+8-point text, and dialog frames take the same columns of Luna's image as XP. From upstream win4wine, with fixes for Large
+Fonts and 120 DPI ([plan](../plans/upstream-sync-2026-12-17.md)).
+
+<img src="images/showcase/maximized-caption-luna.png" alt="The top of a maximized My Computer window: the blue Luna caption with the title My Computer and the minimize, restore and close buttons, then the menu bar, toolbar and address bar" width="1024" />
+
+<img src="images/showcase/display-properties-appearance-sample.png" alt="Display Properties on the Appearance tab: the sample with an inactive window behind an active window with a scroll bar, and a Message Box with an OK button, above the Windows and buttons, Color scheme and Font size lists" width="406" />
+
+*EeePC, 2026-12-18 (repo d8b9e38).*
+
 ## Search Companion with Rover
 
 Start » Search, F3 or a folder's Search button show XP's Search Companion with Rover the dog. He sits by the balloon's

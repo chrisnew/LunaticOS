@@ -1,6 +1,6 @@
 # Taking upstream win4wine's work of 2026-12-13 to 12-17 into LunaticOS
 
-Status (2026-12-17): **porting.** Tasks 1–4 done on the bench; tasks 5–8 ported (U0001–U0012, 0061/0073/0083/0086/0089/0140/0212 changed; win32u and uxtheme compile); task 9 done on the bench 2026-12-17. **Task 10 running (user's go 2026-12-18):** EeePC checkout at 8dc4c5d; Wine copied (`container-build.sh --deploy`, debug build, patch digest f667bb8e… matches the series); `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` done there (exit 0; only the known xattr warning; Debian's polkit helper is setuid, so the socket step did nothing; PulseAudio present, no sound server added); `tools/eeepc/prefix-steps.sh` done (346 s; setup stages the prefix only after its own Wine build); LOG.md entry written. **Next: the user logs on at the EeePC**, then the checks (Show Desktop, Windows key, taskbar minimize, Start after launch, maximized caption, Appearance sample) and showcase pictures. PR #45: decided 2026-12-18, start plans/notifications.md once the EeePC deploy is confirmed working.
+Status (2026-12-17): **porting.** Tasks 1–4 done on the bench; tasks 5–8 ported (U0001–U0012, 0061/0073/0083/0086/0089/0140/0212 changed; win32u and uxtheme compile); task 9 done on the bench 2026-12-17. **Task 10: checked on the EeePC 2026-12-18 (repo d8b9e38); merge mark next.** PR #45: the user's go (2026-12-18) for plans/notifications.md now that the deploy works.
 
 ## Why
 
@@ -30,7 +30,18 @@ other patches are not repeated here (our IDs are fixed).
 | 7 | `1d25fe6` (new 0223 only) | CompareString's NORM_STOP_ON_NULL (XP's Start menu, UserAssist) | done 2026-12-17 (U0012, verdict good) |
 | 8 | `b2e946b` `6e12f3c` `2610b7e` | XP's maximized captions, Display Properties sample, dialog frames, Large Fonts buttons, fonts at 120 DPI (0061, 0073, 0086, 0144=our 0140, 0172=our 0212) | done 2026-12-17; 0212's verdict good → maybe (new XP-session parts) |
 | 9 | — | Wine build, bench test of Show Desktop / Start / taskbar minimize / Display Properties | done 2026-12-17, bench (w4w-bench): Wine builds without errors; probes theme-sys96 and window-metrics-dpi ok (96 DPI); Win+D twice ×3 with Notepad, My Computer, xterm: all back in the same order, the active one active again; Win+D with the key held: no Start menu; Windows key twice: the menu closes (afterwards no window is active, the taskbar keeps the focus: compare with XP on the EeePC); taskbar minimize of Notepad and of xterm activates the next window; Start clicked 0.3 s after starting Notepad stays open; maximized Notepad and the Appearance sample look right. Pictures in the session's scratchpad (bench/), not kept |
-| 10 | — | EeePC (ask first): push, `git checkout -B master fork/master`, `scripts/setup.sh` (polkit socket step, sound server check), `bridge-wm/build.sh`, Wine `container-build.sh --deploy` (a dev build; ~30 min here), log off and on; check Show Desktop, Windows key, taskbar minimize, maximized captions; showcase pictures of the maximized caption and the Appearance sample from the EeePC (docs/showcase.md); then the merge mark and docs/upstream-sync.md row | open |
+| 10 | — | EeePC (ask first): push, `git checkout -B master fork/master`, `scripts/setup.sh` (polkit socket step, sound server check), `bridge-wm/build.sh`, Wine `container-build.sh --deploy` (a dev build; ~30 min here), log off and on; check Show Desktop, Windows key, taskbar minimize, maximized captions; showcase pictures of the maximized caption and the Appearance sample from the EeePC (docs/showcase.md); then the merge mark and docs/upstream-sync.md row | done 2026-12-18, EeePC: setup and prefix steps as in tools/eeepc/LOG.md; Win+D twice ×3 back to the same screen (but the clock), Win+D with the key held no Start menu, Windows key twice closes the menu, taskbar minimize activates the next window (Notepad, xterm), Start clicked 1.0/1.5 s after starting Notepad stays open; showcase: maximized caption and Appearance sample |
+
+### Follow-ups found on the EeePC (not fixed in this sync)
+
+- **Start clicked 0.3 s after starting Notepad still closes** (U0002): on the Atom Notepad's process is created after the
+  click, and U0002 only refuses the foreground for a press after the process was created. Windows dates the lock from the
+  launch; a fix would date it from the CreateProcess call of the parent (explorer). P3; bench and Fedora VM do not show it.
+- **After the second Windows key closes the Start menu, no window is active** (bench and EeePC): the taskbar keeps the focus.
+  To compare with real XP before changing anything.
+- **A burst of 26 `CoCreateInstanceEx ... {2559a1f4/5-21d7-11d4-bdaf-00c04f60b9f0}` fixmes in the first 30 s** of the first
+  session after the deploy (the Start menu's Internet and E-mail items asking for IShellFolder; the session before had 2).
+  None afterwards, also not on opening the Start menu. Watch at the next logons.
 
 ## Out of band: upstream PR #45
 

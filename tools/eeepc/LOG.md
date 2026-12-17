@@ -107,7 +107,12 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Show Desktop fixes, XP's maximized captions and Display Properties sample, polkit 126's helper socket.
 - **Result:** setup exit 0 (only the known warning about 8 KB extended attributes on /home). Its new steps changed nothing
   here: `/usr/lib/polkit-1/polkit-agent-helper-1` is setuid (Debian's polkit), so the helper socket is not started;
-  PulseAudio is installed, so no PipeWire. Session checks: below, once logged on.
+  PulseAudio is installed, so no PipeWire. After the user logged on (00:29), driven from here with Notepad, My Computer
+  (maximized) and an xterm: Win+D twice, 3 cycles: the screen after the second press equals the one before but for 61
+  pixels (the clock); Win+D with the Windows key held 1.5 s: no Start menu; the Windows key twice closes the menu;
+  minimizing Notepad and then xterm from the taskbar activates the next window; Start clicked 1.0 s and 1.5 s after
+  starting Notepad stays open (at 0.3 s Notepad still took the foreground: its process did not exist yet on the Atom);
+  the maximized caption and Display Properties' Appearance sample pictured (docs/showcase.md).
 - **Undo:** `mv .local/wine-install .local/wine-install-new && mv .local/wine-install-old .local/wine-install`, the
   prefix steps again, and `git checkout -B master 694da67`.
 - **Setup:** setup.sh itself (no step of this machine's own).
