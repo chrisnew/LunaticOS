@@ -1,6 +1,6 @@
 # Taking upstream win4wine's work of 2026-12-13 to 12-17 into LunaticOS
 
-Status (2026-12-17): **porting.** Tasks 1–4 done on the bench; tasks 5–8 ported (U0001–U0012, 0061/0073/0083/0086/0089/0140/0212 changed; win32u and uxtheme compile); task 9 done on the bench 2026-12-17. **Task 10: checked on the EeePC 2026-12-18 (repo d8b9e38); merge mark next.** PR #45: the user's go (2026-12-18) for plans/notifications.md now that the deploy works.
+Status (2026-12-18): **porting.** Tasks 1–4 done on the bench; tasks 5–8 ported (U0001–U0012, 0061/0073/0083/0086/0089/0140/0212 changed; win32u and uxtheme compile); task 9 done on the bench 2026-12-17. **Finished 2026-12-18:** ported, checked on the bench and the EeePC, merge mark up to `b9f0097` with its row in docs/upstream-sync.md. Next sync: `tools/upstream-sync.py list` starts after `b9f0097`. Next work: plans/notifications.md (PR #45). PR #45: the user's go (2026-12-18) for plans/notifications.md now that the deploy works.
 
 ## Why
 
