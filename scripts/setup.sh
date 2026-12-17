@@ -167,6 +167,10 @@ elif [[ ! -e /etc/X11/default-display-manager ]]; then
     # No display manager yet: LightDM with its usual login screen.
     packages+=(lightdm lightdm-gtk-greeter)
 fi
+# A sound server for Wine and the session's sounds and volume, where a
+# minimal system (a server or cloud image) has none
+command -v pipewire-pulse >/dev/null || command -v pulseaudio >/dev/null ||
+    packages+=(pipewire pipewire-pulse wireplumber)
 missing=()
 for package in "${packages[@]}"; do
     dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -q 'install ok installed' || missing+=("$package")
@@ -176,6 +180,12 @@ if ((${#missing[@]})); then
     sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${missing[@]}"
 else
     printf 'All installed\n'
+fi
+# A sound server installed above starts with the next logon; the user's
+# systemd may outlive it (another session, lingering), so start it now when
+# nothing answers yet.
+if [[ -n ${XDG_RUNTIME_DIR:-} && ! -S $XDG_RUNTIME_DIR/pulse/native ]] && command -v pipewire-pulse >/dev/null; then
+    systemctl --user start pipewire.socket pipewire-pulse.socket 2>/dev/null || true
 fi
 # Samba runs only while something is shared (plans/samba.md); Debian starts
 # it as soon as it is installed.
