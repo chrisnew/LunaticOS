@@ -1,6 +1,6 @@
 # Linux notifications as XP balloons (upstream PR #45)
 
-Status (2026-12-18): **task 1 done (bench), task 2 next.** The user's go: 2026-12-18 ("once the deploy to the EeePC confirmed to be
+Status (2026-12-18): **tasks 1–2 done (bench), task 3 next.** The user's go: 2026-12-18 ("once the deploy to the EeePC confirmed to be
 working", after the upstream sync of 2026-12-17, which is finished).
 
 ## Why
@@ -30,7 +30,7 @@ found the code and tests solid but its plumbing costly on the Atom. Taking it me
 | # | What | Status |
 |---|---|---|
 | 1 | Take the PR's commit onto master (`git cherry-pick pr45`, author kept): proxy.c conflicts (our `tray-in`, the switcher block we removed), docs into ours in English (architecture.md, development.md; README/INSTALL only what fits). Bridge builds; `tests/notifications.py`, `tests/tray_takeover.py`, `tests/tray_host.py` pass in a bench container (dbus-daemon and python3-gi into `tools/bench/Dockerfile` if missing) | done 2026-12-18, bench |
-| 2 | `notify-in`: the proxy's `*.notify` answers into a subdirectory `notify-in` (0700, made by whichever starts first, as `tray-in`), which notify.c alone watches; notify.c stops watching the IPC directory | open |
+| 2 | `notify-in`: the proxy's `*.notify` answers into a subdirectory `notify-in` (0700, made by whichever starts first, as `tray-in`), which notify.c alone watches; notify.c stops watching the IPC directory | done 2026-12-18, bench (2991b3b) |
 | 3 | The proxy reads `notify.tsv` and `tray-ids.tsv` only when they changed (their own dirty flags, as `geometry_dirty`), not on every full pass; `.tmp-notify` / `.tmp-tray` temp files are not taken for changes | open |
 | 4 | No 5 s polling in notify.c and tray.c: they end with the session by an event (the supervisor's pidfd or `PR_SET_PDEATHSIG`, or the supervisor ends them); the stale-host takeover stays | open |
 | 5 | Behaviour: a balloon click sends `"default"` when the sender offers it (else nothing, or the first action: check the spec); no `persistence` capability, or a timeout-0 notification ends with its balloon | open |
@@ -61,6 +61,13 @@ After: (task 9)
   already in the image). In the session: `gdbus call ... Notify` shows an XP balloon on a temporary icon (picture in the
   scratchpad only; showcase pictures come from the EeePC). **XP's Explorer holds a balloon back while the user is idle** (no
   input since before it came): the first two waited until the pointer moved. That is XP's behaviour, kept.
+- **Task 2** (2026-12-18, bench, 2991b3b): the proxy writes `*.notify` into `notify-in/` (`write_file_command`;
+  `notice_start` makes the directory when it starts first, notify.c with mode 0700 when it does) and ignores `notify-in` in
+  its own directory watch; notify.c watches only `notify-in` and empties it when it takes the name.
+  `tests/notifications.py` writes its answers there, checks the inbox is 0700, and checks that 50 renames in the IPC
+  directory wake the idle host 0 times: the PR's notify.c fails that check (50 context switches), this one passes. In the
+  bench session a click on the balloon of a notification with a `default` action gives `click 1 1` in the proxy's log and
+  `ActionInvoked(1, 'default')`, `NotificationClosed(1, 2)` on the bus.
 
 ## Notes
 
