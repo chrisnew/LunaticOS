@@ -168,7 +168,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | 0070 | uxtheme: decide the window's shape from the caption's shape | yes | no |
 | 0071 | uxtheme, user32: redraw only the needed parts of Luna frames | yes | no |
 | 0072 | user32, uxtheme: show and track the caption's help button | yes | no |
-| 0073 | uxtheme: match theme image scaling, placement and selection to XP (scaling copies the part to 32 bpp once and picks pixels) | yes | no |
+| 0073 | uxtheme: match theme image scaling, placement and selection to XP (scaling copies the part to 32 bpp once and picks pixels). In the XP session a part whose margins leave no source rows (or columns) between them, drawn larger than the margins, gets them grown in proportion, as XP does (Luna Silver's maximized caption had a see-through band at 120 DPI or with Large Fonts) | yes | no |
 | 0074 | uxtheme: match theme image alpha premultiplication to XP | yes | no |
 | 0075 | uxtheme: send a per-window theme change number in SetWindowTheme | yes | no |
 | 0076 | uxtheme: use Japanese XP's Luna font settings (the ones in the prefix) | yes | no |
@@ -299,7 +299,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 |---|---|---|---|
 | 0138 | win32u: XP's menu bar. Items start at the bar's top edge (19 px), the last row is COLOR_MENU (white in Luna). The menu bar of a disabled window (a message box's owner and the like) is grey | yes (XP session) | no |
 | 0139 | comctl32: XP's Common Controls 6 (compared with real hardware using xpcmp.exe). Progress bar blocks, the status bar's height (24 px) and text position, the header's height (keeping the value at creation) and the remaining area (part 0), list view and list box text positions, group boxes, check and radio labels, drop-down buttons, the track bar's channel, tabs | yes (XP session) | no |
-| 0140 | uxtheme: TS_MIN from the content margins for XP themes too, and caption text without an icon 2 px further in | yes (XP session) | no |
+| 0140 | uxtheme: TS_MIN from the content margins for XP themes too, and caption text without an icon 2 px further in. A maximized window's caption image is drawn inside its frame (off the screen), as on XP, and its title moves by the difference between MAXCAPTION's and CAPTION's caption margins (6 px in Silver): Notepad's maximized caption in Blue and Silver is pixel-identical to XP's at 96 DPI | yes (XP session) | no |
 | 0141 | user32: load XP's system icons (IDI_APPLICATION and others) from XP's user32.dll (placed by the prefix as data in `C:\xp\res\user32-xp.dll`); shrinking picks pixels | yes (XP session) | no |
 | 0142 | user32: XP's message box layout (decided in pixels and rounded to dialog units; matches 30 cases on real hardware), and DrawFocusRect's checkerboard (XOR with the DC's text and background colours) | yes (XP session) | no |
 | 0143 | ntdll: the ReactOS shell (ros-explorer.exe) uses `C:\ros\comctl32.dll` next to it (ReactOS's Common Controls 6; the same mechanism as 0126). Other programs keep Wine's assembly (it used to be replaced, and 32-bit apps could not create buttons and the like) | yes (`WIN4WINE_SHELL=reactos`) | no |
