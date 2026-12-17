@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 262 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 263 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -101,6 +101,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | 0027 | win32u: return another process's standard system menu to the taskbar | yes | no |
 | 0028 | server, win32u: let the taskbar read the icons of other processes' windows | yes | no |
 | 0029 | win32u: open the Start menu with Ctrl+Esc and the Windows key. Whether the Windows key was alone or with other keys is told by the server's key toggle bit (when another thread handled Win+R's R release later, the dialog that opened was not activated) | yes | no |
+| U0008 | win32u: 0029's Windows key counts as pressed alone only with no other key or button event on the desktop since its press (the server's `keystate_serial` in the desktop's shared memory): Win+D with the key held no longer opens the Start menu when the release went to the window Win+D activated in another process. Upstream's 0388, rewritten for our 0029 (without their Windows 7 Start menu check) | yes | no |
 | 0030 | winex11, win32u: update the work area without a display mode change. When the work area changes, refit maximized windows to it (as Windows does; switching Windows 7's taskbar between small and large icons left the bottom of maximized windows hidden behind the taskbar) | yes | no |
 | 0031 | winex11: the window's owner decides its maximized size | yes | no |
 | 0032 | winex11: keep the screen below popups that do not draw themselves | yes | no |
