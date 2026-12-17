@@ -1963,8 +1963,7 @@ static void tray_start(void)
  * where FLAGS has any of a (actions), e (error), l (low urgency), s (silent).
  * A notification whose process (or Id/IconName) matches a tray item is shown
  * on that item's icon; otherwise a temporary notification-area icon uses the
- * application icon. Windows 7 gets its large balloon icon through
- * NIIF_LARGE_ICON. Clicks go back as *.notify files. */
+ * application icon. Clicks go back as *.notify files. */
 #define MAX_NOTICES 32
 #define MAX_NOTICE_ACTIONS 8
 #define NOTICE_CALLBACK (WM_APP + 0x11)
@@ -1993,9 +1992,8 @@ struct notice
     DWORD balloon; /* the balloon's time asked of XP, ms */
     unsigned pid;
     HICON icon, retired;
-    HICON image, retired_image;
-    FILETIME icon_time, image_time;
-    DWORD icon_size, image_size;
+    FILETIME icon_time;
+    DWORD icon_size;
     HWND owner; /* the notification area icon the balloon belongs to */
     UINT owner_id;
     unsigned action_seq, action_count;
@@ -2011,7 +2009,6 @@ static int notice_hiding;
  * press on the icon while its balloon shows as NIN_BALLOONUSERCLICK, before
  * the press itself, and a right-click there should open the icon's menu. */
 static int notice_click_pending;
-static int notice_win7;
 
 static struct notice *notice_find(unsigned id)
 {
@@ -2033,8 +2030,6 @@ static void notice_release(struct notice *notice)
 {
     if (notice->icon) DestroyIcon(notice->icon);
     if (notice->retired) DestroyIcon(notice->retired);
-    if (notice->image) DestroyIcon(notice->image);
-    if (notice->retired_image) DestroyIcon(notice->retired_image);
     memset(notice, 0, sizeof(*notice));
 }
 
@@ -2068,12 +2063,6 @@ static void notice_load(unsigned id, const WCHAR *suffix, HICON *icon, HICON *re
 static void notice_icon(struct notice *notice)
 {
     notice_load(notice->id, L"", &notice->icon, &notice->retired, &notice->icon_time, &notice->icon_size);
-}
-
-static void notice_image(struct notice *notice)
-{
-    notice_load(notice->id, L"-image", &notice->image, &notice->retired_image, &notice->image_time,
-                &notice->image_size);
 }
 
 static void notice_actions(struct notice *notice)
@@ -2167,7 +2156,7 @@ static void notice_dismiss(struct notice *notice)
         notice_remove_icon();
         return;
     }
-    data.cbSize = notice_win7 ? sizeof(data) : NOTIFYICONDATAW_V3_SIZE;
+    data.cbSize = NOTIFYICONDATAW_V3_SIZE;
     data.hWnd = notice->owner;
     data.uID = notice->owner_id;
     data.uFlags = NIF_INFO;
@@ -2277,7 +2266,6 @@ static void notice_show(struct notice *notice)
     NOTIFYICONDATAW data = {0};
     struct tray_icon *tied;
     notice_icon(notice);
-    notice_image(notice);
     notice_actions(notice);
     tray_metadata();
     tied = notice_tray(notice);
@@ -2287,7 +2275,7 @@ static void notice_show(struct notice *notice)
         notice->owner = tray_window;
         notice->owner_id = tied->id;
         notice_remove_icon();
-        data.cbSize = notice_win7 ? sizeof(data) : NOTIFYICONDATAW_V3_SIZE;
+        data.cbSize = NOTIFYICONDATAW_V3_SIZE;
         data.hWnd = tray_window;
         data.uID = tied->id;
         data.uFlags = NIF_INFO;
@@ -2304,7 +2292,7 @@ static void notice_show(struct notice *notice)
             swprintf(notice->tip, ARRAYSIZE(notice->tip), L"%ls - %ls", notice->app, notice->title);
         else
             lstrcpynW(notice->tip, *notice->title ? notice->title : notice->app, ARRAYSIZE(notice->tip));
-        data.cbSize = notice_win7 ? sizeof(data) : NOTIFYICONDATAW_V3_SIZE;
+        data.cbSize = NOTIFYICONDATAW_V3_SIZE;
         data.hWnd = notice_window;
         data.uID = NOTICE_ID;
         data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
@@ -2321,21 +2309,8 @@ static void notice_show(struct notice *notice)
         notice_added = 1;
         data.uFlags |= NIF_INFO;
     }
-    if (notice_win7)
-    {
-        /* Windows 7 shows a large picture in the balloon, apart from the
-         * notification area's small icon. */
-        data.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON;
-        data.hBalloonIcon = notice->image ? notice->image :
-                            notice->icon ? notice->icon : tied && tied->icon ? tied->icon : default_icon;
-        if (notice->flags & NOTICE_SILENT) data.dwInfoFlags |= NIIF_NOSOUND;
-    }
-    else
-    {
-        data.dwInfoFlags = notice->flags & NOTICE_ERROR ? NIIF_ERROR :
-                           notice->flags & NOTICE_LOW ? NIIF_NONE : NIIF_INFO;
-        if (notice->flags & NOTICE_SILENT) data.dwInfoFlags |= NIIF_NOSOUND;
-    }
+    data.dwInfoFlags = notice->flags & NOTICE_ERROR ? NIIF_ERROR : notice->flags & NOTICE_LOW ? NIIF_NONE : NIIF_INFO;
+    if (notice->flags & NOTICE_SILENT) data.dwInfoFlags |= NIIF_NOSOUND;
     /* XP's balloon stays between 10 and 30 seconds whatever it is asked;
      * one without a timeout of its own the longest. */
     notice->balloon = notice->timeout ? (notice->timeout < 10000 ? 10000 :
@@ -2521,7 +2496,6 @@ static void notice_sync(void)
                 MultiByteToWideChar(CP_UTF8, 0, field[8], -1, notice->desktop, ARRAYSIZE(notice->desktop));
                 notice->action_seq = 0;
                 notice->icon_size = 0;
-                notice->image_size = 0;
             }
         }
         fclose(file);

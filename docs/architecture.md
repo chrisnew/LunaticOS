@@ -131,7 +131,7 @@ same directory and then renamed, so readers never see a half-written file. Each 
 | `icon-XID.argb` | WM → proxy | A Linux window's icon ("Icons" below) |
 | `tray.tsv`, `tray-ID.argb`, `menu-ID.tsv` | tray → proxy | Tray icons ("Tray icons" below) |
 | `tray-ids.tsv` | tray → proxy | `ID TAB PID TAB Id TAB IconName` per StatusNotifierItem: the process and names a notification is matched with ("Notifications" below) |
-| `notify.tsv`, `notify-ID.argb`, `notify-ID-image.argb`, `notify-ID.actions` | notify → proxy | Linux notifications ("Notifications" below) |
+| `notify.tsv`, `notify-ID.argb`, `notify-ID.actions` | notify → proxy | Linux notifications ("Notifications" below) |
 | `notify-in/*.notify` | proxy → notify | A balloon clicked, an action chosen, a balloon ended. `notify-in` (0700) is the notification host's own inbox, made by whichever of the two starts first, as `tray-in`: the host watches only it (the PR watched the whole IPC directory) |
 | `supervisor.pid` | supervisor → tray, notify | The supervisor's PID: the tray and notification hosts end with it (a pidfd), and a new tray host tells from it whether the session of an old one still exists |
 | `tray-in/*.tray`, `tray-in/tray-size` | proxy → tray | Clicks on tray icons and menu choices, and the notification area's icon size. `tray-in` (0700) is the tray host's own inbox, made by whichever of the two starts first: the host watches only it, so the WM's and the proxy's other files do not wake it (until 2026-12-16, `geometry.tsv` in every step of a move) |
@@ -285,8 +285,8 @@ It owns `org.freedesktop.Notifications` on the session bus and has the proxy sho
 
 - **Notify**: the app name, summary, body, icons, actions, urgency and timeout go to `notify.tsv` (one line per notification,
   oldest first: `ID TAB SEQ TAB TIMEOUT TAB FLAGS TAB PID TAB APP TAB TITLE TAB BODY TAB DESKTOP`; FLAGS has `a` actions, `e`
-  critical, `l` low, `s` silent), the application's icon (`app_icon`, `desktop-entry`) to `notify-ID.argb` and the
-  notification's image (`image-data`, `image-path`) to `notify-ID-image.argb`, both 32x32 W4I1, and the actions to
+  critical, `l` low, `s` silent), the application's icon (`app_icon`, `desktop-entry`, else the notification's image,
+  `image-data`, `image-path`) to `notify-ID.argb` (32x32 W4I1), for a temporary icon, and the actions to
   `notify-ID.actions` (all but `default`, with their indexes). Markup is reduced to text, whitespace to single spaces.
   `replaces_id` keeps the ID with a new SEQ. At most 32 are kept. No `persistence`: there is no list of past ones.
 - **Balloons**: the proxy shows one at a time with `Shell_NotifyIconW(NIF_INFO)`. If a tray icon belongs to the sender (same

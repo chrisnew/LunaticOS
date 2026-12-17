@@ -1,6 +1,6 @@
 # Linux notifications as XP balloons (upstream PR #45)
 
-Status (2026-12-18): **tasks 1–5 done (bench), task 6 next.** The user's go: 2026-12-18 ("once the deploy to the EeePC confirmed to be
+Status (2026-12-18): **tasks 1–6 done (bench), task 7 next.** The user's go: 2026-12-18 ("once the deploy to the EeePC confirmed to be
 working", after the upstream sync of 2026-12-17, which is finished).
 
 ## Why
@@ -34,7 +34,7 @@ found the code and tests solid but its plumbing costly on the Atom. Taking it me
 | 3 | The proxy reads `notify.tsv` and `tray-ids.tsv` only when they changed (their own dirty flags, as `geometry_dirty`), not on every full pass; `.tmp-notify` / `.tmp-tray` temp files are not taken for changes | done 2026-12-18, bench |
 | 4 | No 5 s polling in notify.c and tray.c: they end with the session by an event (the supervisor's pidfd or `PR_SET_PDEATHSIG`, or the supervisor ends them); the stale-host takeover stays | done 2026-12-18, bench |
 | 5 | Behaviour: a balloon click sends `"default"` when the sender offers it (else nothing, or the first action: check the spec); no `persistence` capability, or a timeout-0 notification ends with its balloon | done 2026-12-18, bench |
-| 6 | Remove the Windows 7 paths (`WIN4WINE_SHELL=win7`, NIIF_LARGE_ICON) and share `proxy_running`/`supervisor_alive` between the two helpers | open |
+| 6 | Remove the Windows 7 paths (`WIN4WINE_SHELL=win7`, NIIF_LARGE_ICON) and share `proxy_running`/`supervisor_alive` between the two helpers | done 2026-12-18, bench (sharing in task 4) |
 | 7 | Setup: nothing new to build against (same pkg-config set as tray); check that no other notification daemon is D-Bus-activated in our session first (the EeePC: `ls /usr/share/dbus-1/services/ | grep -i notif`); `libnotify-bin` (notify-send) only if a test needs it | open |
 | 8 | Bench: notify-send and a program with a tray icon (e.g. nm-applet or a test SNI) show balloons; pictures | open |
 | 9 | EeePC (ask first): deploy, relogin, a few apps' notifications; idle wakeups and CPU with `eee.sh sample` before and after (the bar: no new idle wakeups); showcase picture from there; IDEAS.md entry closed | open |
@@ -112,6 +112,13 @@ After: (task 9)
   `NotificationClosed 2` only; a 1 s timeout with the pointer moving → `NotificationClosed 1` after XP's 10 s.
   `tests/notifications.py`: no `persistence`, a 1 s timeout does not end it within 2 s, `closed … 1` does, `default`
   later in the list, a click without `default`, only `default` → no menu file.
+- **Task 6** (2026-12-18, bench): the proxy's `notice_win7`, `NIIF_USER | NIIF_LARGE_ICON` and `hBalloonIcon` branch and
+  the notice's second icon are gone (`cbSize` is always `NOTIFYICONDATAW_V3_SIZE`). As built, beyond the plan:
+  `notify-ID-image.argb` existed only for that large Windows 7 icon, so notify.c no longer writes it; the notification's
+  image now only stands in for the temporary tray icon when there is no application icon (and is not decoded when there
+  is one). `tests/notification-balloon.c` lost its Windows 7 branch and still passes headless (`add=1 modify=1
+  found=1`); `tests/notifications.py` checks that no image file is written and the icon is the application's. The
+  sharing of `proxy_running`/`supervisor_alive` was done in task 4 (`session/session-watch.h`).
 
 ## Notes
 

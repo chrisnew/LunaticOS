@@ -5,7 +5,7 @@ org.freedesktop.Notifications API.
 Runs on a private session bus (dbus-run-session) and a temporary IPC
 directory: capabilities and server information, a notification's markup,
 application icon and notification image, sender PID, actions in
-notify.tsv/notify-ID.argb/notify-ID-image.argb/notify-ID.actions, replacing
+notify.tsv/notify-ID.argb/notify-ID.actions, replacing
 a notification, the balloon's end as NotificationClosed, CloseNotification, the
 proxy's click/action/closed commands, and a second host deferring to the
 first.
@@ -202,16 +202,13 @@ def main():
               fields[5:8] == ['Test App', 'Build done', 'Line 1 Line 2 & more'] and fields[8] == '',
               'markup stripped, whitespace folded, sender pid: %r' % fields)
         icon = ipc / 'notify-1.argb'
-        image = ipc / 'notify-1-image.argb'
         check(wait(icon.exists), 'application icon written')
-        check(wait(image.exists), 'notification image written')
+        check(not (ipc / 'notify-1-image.argb').exists(), 'no image file (a Windows 7 balloon\'s)')
         if icon.exists():
             magic, width, height, pixels = argb(icon)
             check((magic, width, height) == (b'W4I1', 32, 32), 'W4I1 32x32')
-            check(pixels[16 * 32 + 16] == 0xff00c800, 'application icon pixel: %08x' % pixels[16 * 32 + 16])
-        if image.exists():
-            check(argb(image)[3][16 * 32 + 16] == 0xffff0000,
-                  'notification image pixel: %08x' % argb(image)[3][16 * 32 + 16])
+            check(pixels[16 * 32 + 16] == 0xff00c800,
+                  'the application icon, not the image: %08x' % pixels[16 * 32 + 16])
         actions = ipc / 'notify-1.actions'
         check(wait(lambda: read(actions) == '1\n1\tReply\n'),
               'actions written, "default" left to the click: %r' % read(actions))

@@ -13,8 +13,6 @@
  *   "ID TAB SEQ TAB TIMEOUT TAB FLAGS TAB PID TAB APP TAB TITLE TAB BODY TAB DESKTOP".
  *   FLAGS has any of a (actions), e (error), l (low urgency), s (silent).
  * - notify-ID.argb: the application icon (W4I1), for a temporary tray icon.
- * - notify-ID-image.argb: the notification image (W4I1), Windows 7's large
- *   balloon icon.
  * - notify-ID.actions: "SEQ" then "INDEX TAB LABEL" per action other than
  *   "default" (a click on the balloon), when there are any.
  *
@@ -115,7 +113,6 @@ struct notification
     struct action actions[MAX_ACTIONS];
     int action_count;
     GBytes *icon;  /* app icon, W4I1; the temporary tray icon */
-    GBytes *image; /* notification image, W4I1; Windows 7's large balloon icon */
 };
 
 static struct
@@ -166,10 +163,6 @@ static void unlink_notification(unsigned id)
     char name[64];
     char *path;
     snprintf(name, sizeof(name), "notify-%u.argb", id);
-    path = ipc_path(name);
-    unlink(path);
-    g_free(path);
-    snprintf(name, sizeof(name), "notify-%u-image.argb", id);
     path = ipc_path(name);
     unlink(path);
     g_free(path);
@@ -602,7 +595,6 @@ static void notification_free(gpointer data)
         g_free(notification->actions[i].label);
     }
     if (notification->icon) g_bytes_unref(notification->icon);
-    if (notification->image) g_bytes_unref(notification->image);
     g_free(notification->app);
     g_free(notification->summary);
     g_free(notification->body);
@@ -626,21 +618,6 @@ static void write_icon(struct notification *notification)
         unlink(path);
         g_free(path);
     }
-}
-
-static void write_image(struct notification *notification)
-{
-    char name[64];
-    char *path;
-    snprintf(name, sizeof(name), "notify-%u-image.argb", notification->id);
-    if (notification->image)
-    {
-        write_atomic(name, g_bytes_get_data(notification->image, NULL), g_bytes_get_size(notification->image));
-        return;
-    }
-    path = ipc_path(name);
-    unlink(path);
-    g_free(path);
 }
 
 static void write_actions(struct notification *notification)
@@ -697,7 +674,6 @@ static void write_tsv(void)
 static void write_notification(struct notification *notification)
 {
     write_icon(notification);
-    write_image(notification);
     write_actions(notification);
     write_tsv();
 }
@@ -754,7 +730,7 @@ static guint notify(const char *sender, const char *app, guint replaces, const c
     const char *sound = NULL, *desktop;
     int flags = 0;
     char *title, *text;
-    GdkPixbuf *app_picture_value, *image_picture_value;
+    GdkPixbuf *picture;
     if (notification)
     {
         id = replaces;
@@ -770,8 +746,7 @@ static guint notify(const char *sender, const char *app, guint replaces, const c
         g_free(notification->body);
         g_free(notification->desktop);
         if (notification->icon) g_bytes_unref(notification->icon);
-        if (notification->image) g_bytes_unref(notification->image);
-        notification->icon = notification->image = NULL;
+        notification->icon = NULL;
     }
     else
     {
@@ -842,19 +817,13 @@ static guint notify(const char *sender, const char *app, guint replaces, const c
     for (int i = 0; i < notification->action_count; i++)
         if (strcmp(notification->actions[i].id, "default")) flags |= FLAG_ACTIONS;
     notification->flags = flags;
-    app_picture_value = app_picture(app_icon, hints);
-    image_picture_value = image_picture(hints);
-    if (!app_picture_value && image_picture_value) app_picture_value = g_object_ref(image_picture_value);
-    if (!image_picture_value && app_picture_value) image_picture_value = g_object_ref(app_picture_value);
-    if (app_picture_value)
+    /* The temporary tray icon's: the application's icon, else the
+     * notification's image. XP's balloon has no room for a picture. */
+    if (!(picture = app_picture(app_icon, hints))) picture = image_picture(hints);
+    if (picture)
     {
-        notification->icon = pixbuf_bytes(app_picture_value, ICON_SIZE);
-        g_object_unref(app_picture_value);
-    }
-    if (image_picture_value)
-    {
-        notification->image = pixbuf_bytes(image_picture_value, ICON_SIZE);
-        g_object_unref(image_picture_value);
+        notification->icon = pixbuf_bytes(picture, ICON_SIZE);
+        g_object_unref(picture);
     }
     write_notification(notification);
     return id;
