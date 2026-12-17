@@ -10,8 +10,8 @@
  *   helpers itself at a log off; this covers a supervisor that could not.
  * - proxy.lock: the proxy holds its first byte while it runs.
  *
- * A header of static functions, so that both helpers' builds stay one
- * source file each. */
+ * A header of static inline functions (an unused one brings no warning), so
+ * that both helpers' builds stay one source file each. */
 #ifndef W4W_SESSION_WATCH_H
 #define W4W_SESSION_WATCH_H
 
@@ -28,7 +28,7 @@
 #include <glib-unix.h>
 
 /* The PID in IPC/supervisor.pid, or 0 if there is none. */
-static pid_t session_supervisor(const char *ipc)
+static inline pid_t session_supervisor(const char *ipc)
 {
     char *path = g_build_filename(ipc, "supervisor.pid", NULL), *text = NULL, *end;
     long pid = 0;
@@ -43,7 +43,7 @@ static pid_t session_supervisor(const char *ipc)
 }
 
 /* Whether the supervisor named in IPC/supervisor.pid still runs. */
-static gboolean session_supervisor_alive(const char *ipc)
+static inline gboolean session_supervisor_alive(const char *ipc)
 {
     pid_t pid = session_supervisor(ipc);
     return pid > 0 && (kill(pid, 0) == 0 || errno == EPERM);
@@ -51,7 +51,7 @@ static gboolean session_supervisor_alive(const char *ipc)
 
 /* Whether that session's proxy still holds proxy.lock (a POSIX lock under
  * wineserver's lock file). */
-static gboolean session_proxy_running(const char *ipc)
+static inline gboolean session_proxy_running(const char *ipc)
 {
     char *path = g_build_filename(ipc, "proxy.lock", NULL);
     struct flock lock = {0};
@@ -68,7 +68,7 @@ static gboolean session_proxy_running(const char *ipc)
     return running;
 }
 
-static gboolean session_ended(gint fd, GIOCondition condition, gpointer loop)
+static inline gboolean session_ended(gint fd, GIOCondition condition, gpointer loop)
 {
     (void)fd, (void)condition;
     fprintf(stderr, "the session's supervisor has ended; exiting\n");
@@ -79,7 +79,7 @@ static gboolean session_ended(gint fd, GIOCondition condition, gpointer loop)
 /* Quit LOOP when the session's supervisor ends. FALSE if it has already
  * ended (the caller should exit); TRUE otherwise, also when there is no
  * supervisor.pid to watch (a test, or a helper started by hand). */
-static gboolean session_end_quits(const char *ipc, GMainLoop *loop)
+static inline gboolean session_end_quits(const char *ipc, GMainLoop *loop)
 {
     pid_t pid = session_supervisor(ipc);
     int fd;
