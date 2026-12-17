@@ -121,7 +121,7 @@ packages=(
     # the session: X, the WM and tray bridge, recovery terminal, root cursor,
     # Mouse Properties' settings (xinput, session/settings.c)
     xserver-xorg x11-xserver-utils x11-xkb-utils xinput xterm
-    # the WM, the tray bridge, the session's programs, the lock screen, the Welcome screen
+    # the WM, the tray and notification bridges (GLib, GdkPixbuf), the session's programs, the lock screen, the Welcome screen
     # and the permission prompt, all in C (bridge-wm/*.c, session/*.c, greeter/*.c):
     # bridge-wm/build.sh stops the setup without them
     libxcb1-dev libxcb-composite0-dev libxcb-damage0-dev libxcb-shape0-dev libxcb-xtest0-dev libxcb-randr0-dev

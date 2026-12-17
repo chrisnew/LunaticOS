@@ -1,6 +1,6 @@
 # Linux notifications as XP balloons (upstream PR #45)
 
-Status (2026-12-18): **tasks 1–6 done (bench), task 7 next.** The user's go: 2026-12-18 ("once the deploy to the EeePC confirmed to be
+Status (2026-12-18): **tasks 1–7 done (bench), task 8 next.** The user's go: 2026-12-18 ("once the deploy to the EeePC confirmed to be
 working", after the upstream sync of 2026-12-17, which is finished).
 
 ## Why
@@ -35,7 +35,7 @@ found the code and tests solid but its plumbing costly on the Atom. Taking it me
 | 4 | No 5 s polling in notify.c and tray.c: they end with the session by an event (the supervisor's pidfd or `PR_SET_PDEATHSIG`, or the supervisor ends them); the stale-host takeover stays | done 2026-12-18, bench |
 | 5 | Behaviour: a balloon click sends `"default"` when the sender offers it (else nothing, or the first action: check the spec); no `persistence` capability, or a timeout-0 notification ends with its balloon | done 2026-12-18, bench |
 | 6 | Remove the Windows 7 paths (`WIN4WINE_SHELL=win7`, NIIF_LARGE_ICON) and share `proxy_running`/`supervisor_alive` between the two helpers | done 2026-12-18, bench (sharing in task 4) |
-| 7 | Setup: nothing new to build against (same pkg-config set as tray); check that no other notification daemon is D-Bus-activated in our session first (the EeePC: `ls /usr/share/dbus-1/services/ | grep -i notif`); `libnotify-bin` (notify-send) only if a test needs it | open |
+| 7 | Setup: nothing new to build against (same pkg-config set as tray); check that no other notification daemon is D-Bus-activated in our session first (the EeePC: `ls /usr/share/dbus-1/services/ | grep -i notif`); `libnotify-bin` (notify-send) only if a test needs it | done 2026-12-18 (nothing new) |
 | 8 | Bench: notify-send and a program with a tray icon (e.g. nm-applet or a test SNI) show balloons; pictures | open |
 | 9 | EeePC (ask first): deploy, relogin, a few apps' notifications; idle wakeups and CPU with `eee.sh sample` before and after (the bar: no new idle wakeups); showcase picture from there; IDEAS.md entry closed | open |
 
@@ -119,6 +119,17 @@ After: (task 9)
   is one). `tests/notification-balloon.c` lost its Windows 7 branch and still passes headless (`add=1 modify=1
   found=1`); `tests/notifications.py` checks that no image file is written and the icon is the application's. The
   sharing of `proxy_running`/`supervisor_alive` was done in task 4 (`session/session-watch.h`).
+- **Task 7** (2026-12-18): nothing new for setup. notify.c needs `gio-2.0`, `gio-unix-2.0` and `gdk-pixbuf-2.0`, which
+  `libglib2.0-dev` and `libgdk-pixbuf-2.0-dev` in setup.sh's packages already bring (for the tray); `sys/pidfd.h` is in
+  Debian 13's glibc 2.41. Only the comment over those packages now names the notification bridge. The bench image already
+  has `dbus`, `python3-gi` and `libglib2.0-bin` (gdbus). EeePC (read-only, 2026-12-18): no file in
+  `/usr/share/dbus-1/services` or `~/.local/share/dbus-1/services` names `org.freedesktop.Notifications`;
+  `notification-daemon` 3.20 is installed (a Recommends of `network-manager-gnome`, which setup installs, so a fresh
+  install has it too) but ships no D-Bus service file, only a binary and a `.desktop` file that nothing starts, so it
+  cannot take the name. No `libnotify-bin`: no test needs `notify-send` (the tests use Python's GIO, the bench and
+  EeePC checks `tools/bench/sni-notify.py`, and the EeePC has `python3-gi`). Since the supervisor starts notify.c right
+  after the tray, before any application, a daemon that some other package activates over D-Bus would only get the name
+  if notify.c is missing.
 
 ## Notes
 
