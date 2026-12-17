@@ -1,6 +1,7 @@
 # Linux notifications as XP balloons (upstream PR #45)
 
-Status (2026-12-18): **tasks 1–8 done (bench), task 9 (EeePC) next.** The user's go: 2026-12-18 ("once the deploy to the EeePC confirmed to be
+Status (2026-12-18): **tasks 1–8 done (bench); task 9: 584c84f deployed and built on the EeePC, waiting for the user
+to log off and on** (the new supervisor writes `supervisor.pid` and starts notify; the proxy and tray come with it). The user's go: 2026-12-18 ("once the deploy to the EeePC confirmed to be
 working", after the upstream sync of 2026-12-17, which is finished).
 
 ## Why
@@ -37,7 +38,7 @@ found the code and tests solid but its plumbing costly on the Atom. Taking it me
 | 6 | Remove the Windows 7 paths (`WIN4WINE_SHELL=win7`, NIIF_LARGE_ICON) and share `proxy_running`/`supervisor_alive` between the two helpers | done 2026-12-18, bench (sharing in task 4) |
 | 7 | Setup: nothing new to build against (same pkg-config set as tray); check that no other notification daemon is D-Bus-activated in our session first (the EeePC: `ls /usr/share/dbus-1/services/ | grep -i notif`); `libnotify-bin` (notify-send) only if a test needs it | done 2026-12-18 (nothing new) |
 | 8 | Bench: notify-send and a program with a tray icon (e.g. nm-applet or a test SNI) show balloons; pictures | done 2026-12-18, bench |
-| 9 | EeePC (ask first): deploy, relogin, a few apps' notifications; idle wakeups and CPU with `eee.sh sample` before and after (the bar: no new idle wakeups); showcase picture from there; IDEAS.md entry closed | open |
+| 9 | EeePC (ask first): deploy, relogin, a few apps' notifications; idle wakeups and CPU with `eee.sh sample` before and after (the bar: no new idle wakeups); showcase picture from there; IDEAS.md entry closed | in progress: deployed, relogin asked |
 
 ## Idle measurements (EeePC)
 
@@ -137,6 +138,16 @@ After: (task 9)
   `tools/bench/measure.sh` and `/proc`): notify 0 and tray 0 context switches, proxy 0. nm-applet is not used: the
   container has no NetworkManager, and `sni-notify.py` covers both paths (own icon, temporary icon). The pictures stayed
   in the session's scratchpad: the showcase ones are taken on the EeePC (task 9).
+- **Task 9** (2026-12-18, EeePC), so far: the "before" numbers are above (taken first, on 8dc4c5d; up to master's
+  88684a6 only plans and docs changed). Deployed: `git fetch fork && git checkout -B master fork/master` (71c96b2), then
+  `bridge-wm/build.sh` (6 min 43 s on the Atom). It warned `-Wunused-function` for the two `session-watch.h` functions
+  that notify.c does not use (the bench's `sync` hides the build's output): fixed in 584c84f (`static inline`), deployed
+  and built again without warnings. No `scripts/setup.sh` run: task 7 found nothing new for it. No change outside the
+  checkout, so no LOG.md entry. Read-only on the EeePC: Windows programs are open (`explorer.exe`, `winampa.exe`), so no
+  `pkill -x proxy.exe`; the relogin brings everything at once. nm-applet is installed but not running in the session.
+  **Open question to the user: log off and on.** After that: check that notify runs and owns the name, idle
+  `eee.sh sample 60` (twice) and the helpers' context switches over 60 s, notifications (`tools/bench/sni-notify.py`
+  there, with and without a tray icon; whatever real application sends some), showcase pictures, IDEAS.md.
 
 ## Notes
 
