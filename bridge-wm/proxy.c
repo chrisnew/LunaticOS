@@ -59,6 +59,7 @@ static void notice_balloon(UINT owner_id, UINT event);
 static void notice_tray_removed(unsigned id);
 static void notice_remove_icon(void);
 static void notice_show_next(void);
+static void notice_right_button(UINT owner_id);
 /* Only geometry.tsv changed, or a frame moved: frame_geometry alone. A whole
  * pass (windows.tsv, icons, every top-level window for the shell, the tray)
  * cost about 9 ms on an Atom N550, and a Linux window that moved itself
@@ -1887,11 +1888,13 @@ static LRESULT CALLBACK tray_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         unsigned i;
         POINT pt;
         UINT event = LOWORD(lp);
-        if (event == NIN_BALLOONUSERCLICK || event == NIN_BALLOONTIMEOUT || event == NIN_BALLOONHIDE)
+        if (event == NIN_BALLOONSHOW || event == NIN_BALLOONUSERCLICK || event == NIN_BALLOONTIMEOUT ||
+            event == NIN_BALLOONHIDE)
         {
             notice_balloon(wp, event);
             return 0;
         }
+        if (event == WM_RBUTTONDOWN) notice_right_button(wp);
         GetCursorPos(&pt);
         switch (event)
         {
@@ -1968,6 +1971,7 @@ static void tray_start(void)
 #define NOTICE_ADVANCE (WM_APP + 0x12)
 #define NOTICE_RETRY_TIMER 0x574f
 #define NOTICE_TIMEOUT_TIMER 0x5750
+#define NOTICE_CLICK_TIMER 0x5751
 #define NOTICE_ID 0x4e54
 #define NOTICE_ACTIONS 0x01
 #define NOTICE_ERROR 0x02
@@ -1976,6 +1980,7 @@ static void tray_start(void)
 
 struct notice_action
 {
+    unsigned index; /* in the sender's list, for "action ID SEQ INDEX" */
     WCHAR label[128];
 };
 
@@ -1985,6 +1990,7 @@ struct notice
     int active, seen, current, done, tied;
     unsigned line;
     DWORD timeout, flags;
+    DWORD balloon; /* the balloon's time asked of XP, ms */
     unsigned pid;
     HICON icon, retired;
     HICON image, retired_image;
@@ -2001,6 +2007,10 @@ static struct notice notices[MAX_NOTICES];
 static HWND notice_window;
 static int notice_added;
 static int notice_hiding;
+/* A click on the balloon that waits for NOTICE_CLICK_TIMER: XP reports any
+ * press on the icon while its balloon shows as NIN_BALLOONUSERCLICK, before
+ * the press itself, and a right-click there should open the icon's menu. */
+static int notice_click_pending;
 static int notice_win7;
 
 static struct notice *notice_find(unsigned id)
@@ -2097,6 +2107,7 @@ static void notice_actions(struct notice *notice)
             escaped[j++] = raw[i++];
         }
         escaped[j] = 0;
+        notice->actions[notice->action_count].index = index;
         wcscpy(notice->actions[notice->action_count++].label, escaped);
     }
     fclose(file);
@@ -2174,17 +2185,21 @@ static void notice_balloon(UINT owner_id, UINT event)
     switch (event)
     {
     case NIN_BALLOONUSERCLICK:
-        snprintf(data, sizeof(data), "click %u %u\n", notice->id, notice->seq);
-        write_file_command(data, L"notify");
-        notice->done = 1;
-        PostMessageW(notice_window, NOTICE_ADVANCE, 0, 0);
+        notice_click_pending = 1;
+        SetTimer(notice_window, NOTICE_CLICK_TIMER, 200, NULL);
+        break;
+    case NIN_BALLOONSHOW:
+        /* Shown now: XP holds a balloon back while the user is idle. The
+         * timer only keeps a missing callback from stopping the queue, so it
+         * starts here and leaves XP's own count, which runs only while the
+         * user is active, room. */
+        SetTimer(notice_window, NOTICE_TIMEOUT_TIMER, notice->balloon + 30000, NULL);
         break;
     case NIN_BALLOONTIMEOUT:
-        if (notice->timeout)
-        {
-            snprintf(data, sizeof(data), "closed %u %u 1\n", notice->id, notice->seq);
-            write_file_command(data, L"notify");
-        }
+        /* Its time ran out, or the user closed it: the notification ends with
+         * its balloon, also one without a timeout of its own. */
+        snprintf(data, sizeof(data), "closed %u %u 1\n", notice->id, notice->seq);
+        write_file_command(data, L"notify");
         notice->done = 1;
         PostMessageW(notice_window, NOTICE_ADVANCE, 0, 0);
         break;
@@ -2194,6 +2209,40 @@ static void notice_balloon(UINT owner_id, UINT event)
         notice->done = 1;
         PostMessageW(notice_window, NOTICE_ADVANCE, 0, 0);
         break;
+    }
+}
+
+/* The click on the balloon, once no right button came with it. */
+static void notice_click(void)
+{
+    struct notice *notice = notice_current();
+    char data[80];
+    KillTimer(notice_window, NOTICE_CLICK_TIMER);
+    if (!notice_click_pending) return;
+    notice_click_pending = 0;
+    if (!notice || notice->done) return;
+    snprintf(data, sizeof(data), "click %u %u\n", notice->id, notice->seq);
+    write_file_command(data, L"notify");
+    notice->done = 1;
+    PostMessageW(notice_window, NOTICE_ADVANCE, 0, 0);
+}
+
+/* The right button on an icon whose balloon shows: no click. The temporary
+ * icon then shows the actions on WM_RBUTTONUP (notice_proc); an
+ * application's own icon its own menu, and the notification is dismissed. */
+static void notice_right_button(UINT owner_id)
+{
+    struct notice *notice = notice_current();
+    if (!notice || notice->owner_id != owner_id || notice->done) return;
+    KillTimer(notice_window, NOTICE_CLICK_TIMER);
+    notice_click_pending = 0;
+    if (notice->tied)
+    {
+        char data[80];
+        snprintf(data, sizeof(data), "closed %u %u 2\n", notice->id, notice->seq);
+        write_file_command(data, L"notify");
+        notice->done = 1;
+        PostMessageW(notice_window, NOTICE_ADVANCE, 0, 0);
     }
 }
 
@@ -2287,23 +2336,28 @@ static void notice_show(struct notice *notice)
                            notice->flags & NOTICE_LOW ? NIIF_NONE : NIIF_INFO;
         if (notice->flags & NOTICE_SILENT) data.dwInfoFlags |= NIIF_NOSOUND;
     }
-    /* XP's balloon stays between 10 and 30 seconds whatever it is asked. */
-    data.uTimeout = notice->timeout ? (notice->timeout < 10000 ? 10000 :
-                                       notice->timeout > 30000 ? 30000 : notice->timeout) : 30000;
+    /* XP's balloon stays between 10 and 30 seconds whatever it is asked;
+     * one without a timeout of its own the longest. */
+    notice->balloon = notice->timeout ? (notice->timeout < 10000 ? 10000 :
+                                         notice->timeout > 30000 ? 30000 : notice->timeout) : 30000;
+    data.uTimeout = notice->balloon;
     lstrcpynW(data.szInfoTitle, notice->title, ARRAYSIZE(data.szInfoTitle));
     lstrcpynW(data.szInfo, notice->body, ARRAYSIZE(data.szInfo));
-    if (!Shell_NotifyIconW(NIM_MODIFY, &data))
-        fprintf(stderr, "Shell_NotifyIcon balloon for notice %u failed\n", notice->id);
     notice->current = 1;
     notice->done = 0;
     notice->shown_seq = notice->seq;
+    if (!Shell_NotifyIconW(NIM_MODIFY, &data))
     {
-        /* The shell should end the balloon itself; this timer keeps a missing
-         * callback from stopping the queue. */
-        UINT timeout = notice->timeout ? (notice->timeout < 10000 ? 10000 :
-                                         notice->timeout > 30000 ? 30000 : notice->timeout) : 30000;
-        SetTimer(notice_window, NOTICE_TIMEOUT_TIMER, timeout + 2000, NULL);
+        /* Never shown: the next one, rather than a queue that waits for good. */
+        char text[80];
+        fprintf(stderr, "Shell_NotifyIcon balloon for notice %u failed\n", notice->id);
+        snprintf(text, sizeof(text), "closed %u %u 1\n", notice->id, notice->seq);
+        write_file_command(text, L"notify");
+        notice->done = 1;
+        PostMessageW(notice_window, NOTICE_ADVANCE, 0, 0);
     }
+    /* The timer that keeps a missing callback from stopping the queue starts
+     * when XP says the balloon shows (NIN_BALLOONSHOW, notice_balloon). */
 }
 
 static void notice_show_next(void)
@@ -2365,11 +2419,18 @@ static void notice_menu(struct notice *notice)
     if (chosen > 0 && (unsigned)chosen <= notice->action_count)
     {
         char data[96];
-        snprintf(data, sizeof(data), "action %u %u %d\n", notice->id, notice->seq, chosen - 1);
+        snprintf(data, sizeof(data), "action %u %u %u\n", notice->id, notice->seq, notice->actions[chosen - 1].index);
         write_file_command(data, L"notify");
-        notice->done = 1;
-        PostMessageW(notice_window, NOTICE_ADVANCE, 0, 0);
     }
+    else
+    {
+        /* Closed without a choice: XP hid the balloon at the press. */
+        char data[80];
+        snprintf(data, sizeof(data), "closed %u %u 2\n", notice->id, notice->seq);
+        write_file_command(data, L"notify");
+    }
+    notice->done = 1;
+    PostMessageW(notice_window, NOTICE_ADVANCE, 0, 0);
 }
 
 static int notice_fields(char *line, char **field, int count)
@@ -2508,6 +2569,11 @@ static LRESULT CALLBACK notice_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         notice_dirty = TRUE;
         return 0;
     }
+    if (msg == WM_TIMER && wp == NOTICE_CLICK_TIMER)
+    {
+        notice_click();
+        return 0;
+    }
     if (msg == WM_TIMER && wp == NOTICE_TIMEOUT_TIMER)
     {
         struct notice *current;
@@ -2517,7 +2583,7 @@ static LRESULT CALLBACK notice_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     }
     if (msg != NOTICE_CALLBACK || notice_hiding) return DefWindowProcW(hwnd, msg, wp, lp);
-    if (LOWORD(lp) == NIN_BALLOONUSERCLICK || LOWORD(lp) == NIN_BALLOONTIMEOUT ||
+    if (LOWORD(lp) == NIN_BALLOONSHOW || LOWORD(lp) == NIN_BALLOONUSERCLICK || LOWORD(lp) == NIN_BALLOONTIMEOUT ||
         LOWORD(lp) == NIN_BALLOONHIDE)
     {
         notice_balloon(NOTICE_ID, LOWORD(lp));
@@ -2535,6 +2601,9 @@ static LRESULT CALLBACK notice_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         PostMessageW(hwnd, NOTICE_ADVANCE, 0, 0);
         break;
     }
+    case WM_RBUTTONDOWN:
+        notice_right_button(NOTICE_ID);
+        break;
     case WM_RBUTTONUP:
         notice_menu(notice);
         break;

@@ -6,7 +6,7 @@ Runs on a private session bus (dbus-run-session) and a temporary IPC
 directory: capabilities and server information, a notification's markup,
 application icon and notification image, sender PID, actions in
 notify.tsv/notify-ID.argb/notify-ID-image.argb/notify-ID.actions, replacing
-a notification, the timeout's NotificationClosed, CloseNotification, the
+a notification, the balloon's end as NotificationClosed, CloseNotification, the
 proxy's click/action/closed commands, and a second host deferring to the
 first.
 """
@@ -179,8 +179,8 @@ def main():
               % (after - before))
 
         capabilities = call(bus, 'GetCapabilities', None).unpack()[0]
-        check({'actions', 'body', 'body-markup', 'icon-static'} <= set(capabilities),
-              'capabilities: %r' % capabilities)
+        check({'actions', 'body', 'body-markup', 'icon-static'} <= set(capabilities) and
+              'persistence' not in capabilities, 'capabilities, without persistence: %r' % capabilities)
         information = call(bus, 'GetServerInformation', None).unpack()
         check(information[0] == 'win4wine' and information[3] == '1.2',
               'server information: %r' % (information,))
@@ -213,16 +213,22 @@ def main():
             check(argb(image)[3][16 * 32 + 16] == 0xffff0000,
                   'notification image pixel: %08x' % argb(image)[3][16 * 32 + 16])
         actions = ipc / 'notify-1.actions'
-        check(wait(lambda: read(actions) == '1\n0\tOpen\n1\tReply\n'),
-              'actions written: %r' % read(actions))
+        check(wait(lambda: read(actions) == '1\n1\tReply\n'),
+              'actions written, "default" left to the click: %r' % read(actions))
 
         second = notify(bus, replaces=first, summary='Changed', body='Again', timeout=1000)
         check(second == first, 'replacing keeps the id')
         check(wait(lambda: lines(ipc) and lines(ipc)[0].startswith('1\t2\t1000\t')),
               'replacement has a new sequence and no actions: %r' % lines(ipc))
         check(not actions.exists(), 'actions of the replaced notification removed')
+        # The balloon's end, not a timer of the host's, expires it: XP holds
+        # a balloon back while the user is idle.
+        time.sleep(2)
+        check(lines(ipc) and not any(name == 'NotificationClosed' for name, _ in signals),
+              'a 1 s timeout does not end the notification before its balloon')
+        command(ipc, f'closed {first} 2 1')
         check(wait_signal(lambda name, args: name == 'NotificationClosed' and args == (first, 1), 3.0),
-              'timeout closes the notification (reason 1)')
+              'the balloon\'s end closes the notification (reason 1)')
         check(wait(lambda: not lines(ipc)), 'expired notification removed')
 
         third = notify(bus, summary='Close me', timeout=0)
@@ -239,6 +245,27 @@ def main():
               'click invokes the default action')
         check(wait_signal(lambda name, args: name == 'NotificationClosed' and args == (fourth, 2)),
               'click closes the notification (reason 2)')
+
+        # "default" anywhere in the list; the menu file leaves it out and
+        # keeps the others' indexes.
+        later = notify(bus, summary='Default later', actions=('reply', 'Reply', 'default', 'Open'), timeout=0)
+        check(wait(lambda: read(ipc / f'notify-{later}.actions') ==
+                   f'{lines(ipc)[0].split(chr(9))[1]}\n0\tReply\n'),
+              'the menu lists the actions but "default": %r' % read(ipc / f'notify-{later}.actions'))
+        command(ipc, f'click {later} {lines(ipc)[0].split(chr(9))[1]}')
+        check(wait_signal(lambda name, args: name == 'ActionInvoked' and args == (later, 'default')),
+              'click invokes "default" wherever it is in the list')
+        plain = notify(bus, summary='No default', actions=('reply', 'Reply'), timeout=0)
+        check(wait(lambda: lines(ipc) and lines(ipc)[0].split('\t')[0] == str(plain)), 'a notification without "default"')
+        command(ipc, f'click {plain} {lines(ipc)[0].split(chr(9))[1]}')
+        check(wait_signal(lambda name, args: name == 'NotificationClosed' and args == (plain, 2)) and
+              not any(name == 'ActionInvoked' and args[0] == plain for name, args in signals),
+              'a click without "default" invokes nothing and dismisses it')
+        only = notify(bus, summary='Only default', actions=('default', 'Open'), timeout=0)
+        check(wait(lambda: lines(ipc) and lines(ipc)[0].split('\t')[3] == '' and
+                   not (ipc / f'notify-{only}.actions').exists()),
+              'only "default": no menu: %r' % lines(ipc))
+        call(bus, 'CloseNotification', GLib.Variant('(u)', (only,)))
 
         fifth = notify(bus, summary='Choose me', actions=('default', 'Open', 'reply', 'Reply'), timeout=0)
         check(wait(lambda: lines(ipc) and lines(ipc)[0].split('\t')[0] == str(fifth)),

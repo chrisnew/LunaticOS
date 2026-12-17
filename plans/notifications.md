@@ -1,6 +1,6 @@
 # Linux notifications as XP balloons (upstream PR #45)
 
-Status (2026-12-18): **tasks 1–4 done (bench), task 5 next.** The user's go: 2026-12-18 ("once the deploy to the EeePC confirmed to be
+Status (2026-12-18): **tasks 1–5 done (bench), task 6 next.** The user's go: 2026-12-18 ("once the deploy to the EeePC confirmed to be
 working", after the upstream sync of 2026-12-17, which is finished).
 
 ## Why
@@ -33,7 +33,7 @@ found the code and tests solid but its plumbing costly on the Atom. Taking it me
 | 2 | `notify-in`: the proxy's `*.notify` answers into a subdirectory `notify-in` (0700, made by whichever starts first, as `tray-in`), which notify.c alone watches; notify.c stops watching the IPC directory | done 2026-12-18, bench (2991b3b) |
 | 3 | The proxy reads `notify.tsv` and `tray-ids.tsv` only when they changed (their own dirty flags, as `geometry_dirty`), not on every full pass; `.tmp-notify` / `.tmp-tray` temp files are not taken for changes | done 2026-12-18, bench |
 | 4 | No 5 s polling in notify.c and tray.c: they end with the session by an event (the supervisor's pidfd or `PR_SET_PDEATHSIG`, or the supervisor ends them); the stale-host takeover stays | done 2026-12-18, bench |
-| 5 | Behaviour: a balloon click sends `"default"` when the sender offers it (else nothing, or the first action: check the spec); no `persistence` capability, or a timeout-0 notification ends with its balloon | open |
+| 5 | Behaviour: a balloon click sends `"default"` when the sender offers it (else nothing, or the first action: check the spec); no `persistence` capability, or a timeout-0 notification ends with its balloon | done 2026-12-18, bench |
 | 6 | Remove the Windows 7 paths (`WIN4WINE_SHELL=win7`, NIIF_LARGE_ICON) and share `proxy_running`/`supervisor_alive` between the two helpers | open |
 | 7 | Setup: nothing new to build against (same pkg-config set as tray); check that no other notification daemon is D-Bus-activated in our session first (the EeePC: `ls /usr/share/dbus-1/services/ | grep -i notif`); `libnotify-bin` (notify-send) only if a test needs it | open |
 | 8 | Bench: notify-send and a program with a tray icon (e.g. nm-applet or a test SNI) show balloons; pictures | open |
@@ -94,6 +94,24 @@ After: (task 9)
   there when the supervisor ended). In the bench session, `kill -9` of the supervisor ends tray and notify within a second.
   No supervisor change in this task, but the EeePC's supervisor predates the PR (no `supervisor.pid`, no notify): task 9
   needs one relogin for all of it.
+- **Task 5** (2026-12-18, bench). The spec (Desktop Notifications 1.2) names `default` as the action a click invokes;
+  without one a click only dismisses. Done: notify.c's `default_action` picks it wherever it is in the list; the
+  `.actions` file (the menu) leaves `default` out and keeps each action's index, which the proxy now sends back (it sent
+  the menu position); the `a` flag only when there are other actions; `persistence` dropped; every balloon end (also
+  timeout 0) sends `closed 1`. **As built, beyond the plan:** (1) notify.c's own expiry timers are gone (found in task 3):
+  they ended a notification after 5 s although XP's balloon shows at least 10 s, expired queued ones before their
+  balloon, and lost one that XP holds back while the user is idle; now the balloon decides (`-1` = 10 s), and the proxy's
+  guard timer starts at `NIN_BALLOONSHOW` (+30 s) instead of at the request. On the bench a notification sent 20 s into
+  an idle session was still listed and showing after 15 s. (2) XP reports any press on an icon whose balloon shows as
+  `NIN_BALLOONUSERCLICK` before the press (logged: 0x402 show, 0x200, 0x405 click, 0x204 right down), so in the PR a
+  right-click on the temporary icon invoked the default action and its actions menu could never open. The proxy now waits
+  200 ms (`NOTICE_CLICK_TIMER`) for a right button: on the temporary icon it opens the menu (closed without a choice =
+  dismissed), on an application's own icon that icon's menu, and the notification is dismissed. Checked on the bench with
+  `sni-notify.py`: balloon click on a tied icon → `ActionInvoked default`, `NotificationClosed 2`; right-click on the
+  temporary icon → menu with "Remind me later" only → `ActionInvoked later`; right-click on a tied icon →
+  `NotificationClosed 2` only; a 1 s timeout with the pointer moving → `NotificationClosed 1` after XP's 10 s.
+  `tests/notifications.py`: no `persistence`, a 1 s timeout does not end it within 2 s, `closed … 1` does, `default`
+  later in the list, a click without `default`, only `default` → no menu file.
 
 ## Notes
 

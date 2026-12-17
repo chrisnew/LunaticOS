@@ -15,7 +15,15 @@
  * - notify-ID.argb: the application icon (W4I1), for a temporary tray icon.
  * - notify-ID-image.argb: the notification image (W4I1), Windows 7's large
  *   balloon icon.
- * - notify-ID.actions: "SEQ" then "INDEX TAB LABEL" per action, when any.
+ * - notify-ID.actions: "SEQ" then "INDEX TAB LABEL" per action other than
+ *   "default" (a click on the balloon), when there are any.
+ *
+ * A notification ends when the proxy says its balloon ended ("closed"), when
+ * it is clicked or an action is chosen, or by CloseNotification; this host
+ * has no timers. XP's Explorer decides how long a balloon shows: 10 to 30 s
+ * (expire_timeout within that, the server's default -1 as 10 s), counted only
+ * while the user is active, and it holds a balloon back while the user is
+ * idle; a timer here would end a notification the user has not seen.
  * - from the proxy, in the subdirectory notify-in (its own, so that this
  *   host does not wake for every file the WM, the proxy and the tray write;
  *   made by whichever of the proxy and this host starts first), *.notify:
@@ -45,7 +53,8 @@
 #define OBJECT "/org/freedesktop/Notifications"
 #define MAX_NOTIFICATIONS 32
 #define MAX_ACTIONS 8
-#define DEFAULT_TIMEOUT 5000
+/* For expire_timeout -1; XP's balloons show at least 10 s. */
+#define DEFAULT_TIMEOUT 10000
 #define MAX_TIMEOUT 30000
 #define ICON_SIZE 32
 #define VERSION "0.19"
@@ -105,7 +114,6 @@ struct notification
     char *app, *summary, *body, *desktop;
     struct action actions[MAX_ACTIONS];
     int action_count;
-    guint timer;
     GBytes *icon;  /* app icon, W4I1; the temporary tray icon */
     GBytes *image; /* notification image, W4I1; Windows 7's large balloon icon */
 };
@@ -588,11 +596,6 @@ static struct notification *find_notification(guint id)
 static void notification_free(gpointer data)
 {
     struct notification *notification = data;
-    if (notification->timer)
-    {
-        g_source_remove(notification->timer);
-        notification->timer = 0;
-    }
     for (int i = 0; i < notification->action_count; i++)
     {
         g_free(notification->actions[i].id);
@@ -647,16 +650,18 @@ static void write_actions(struct notification *notification)
     GString *text;
     snprintf(name, sizeof(name), "notify-%u.actions", notification->id);
     path = ipc_path(name);
-    if (!notification->action_count)
+    if (!(notification->flags & FLAG_ACTIONS))
     {
         unlink(path);
         g_free(path);
         return;
     }
+    /* The menu's actions; "default" is the balloon's click. */
     text = g_string_new(NULL);
     g_string_append_printf(text, "%u\n", notification->seq);
     for (int i = 0; i < notification->action_count; i++)
-        g_string_append_printf(text, "%d\t%s\n", i, notification->actions[i].label);
+        if (strcmp(notification->actions[i].id, "default"))
+            g_string_append_printf(text, "%d\t%s\n", i, notification->actions[i].label);
     write_atomic(name, text->str, text->len);
     g_string_free(text, TRUE);
     g_free(path);
@@ -701,37 +706,11 @@ static void remove_notification(guint id, guint reason)
 {
     struct notification *notification = find_notification(id);
     if (!notification) return;
-    if (notification->timer)
-    {
-        g_source_remove(notification->timer);
-        notification->timer = 0;
-    }
     g_queue_remove(&host.order, notification);
     g_hash_table_remove(host.notifications, GUINT_TO_POINTER(id));
     unlink_notification(id);
     emit("NotificationClosed", g_variant_new("(uu)", id, reason));
     write_tsv();
-}
-
-static gboolean expire(gpointer data)
-{
-    guint id = GPOINTER_TO_UINT(data);
-    struct notification *notification = find_notification(id);
-    if (notification) notification->timer = 0;
-    remove_notification(id, CLOSED_EXPIRED);
-    return G_SOURCE_REMOVE;
-}
-
-static void schedule_timeout(struct notification *notification)
-{
-    if (notification->timer)
-    {
-        g_source_remove(notification->timer);
-        notification->timer = 0;
-    }
-    if (notification->timeout)
-        notification->timer = g_timeout_add(MIN(notification->timeout, (guint)G_MAXUINT), expire,
-                                            GUINT_TO_POINTER(notification->id));
 }
 
 static void add_action(struct notification *notification, const char *id, const char *label)
@@ -780,11 +759,6 @@ static guint notify(const char *sender, const char *app, guint replaces, const c
     {
         id = replaces;
         notification->seq = host.next_seq = host.next_seq % G_MAXUINT + 1;
-        if (notification->timer)
-        {
-            g_source_remove(notification->timer);
-            notification->timer = 0;
-        }
         for (int i = 0; i < notification->action_count; i++)
         {
             g_free(notification->actions[i].id);
@@ -865,7 +839,8 @@ static guint notify(const char *sender, const char *app, guint replaces, const c
             g_variant_unref(label);
         }
     }
-    if (notification->action_count) flags |= FLAG_ACTIONS;
+    for (int i = 0; i < notification->action_count; i++)
+        if (strcmp(notification->actions[i].id, "default")) flags |= FLAG_ACTIONS;
     notification->flags = flags;
     app_picture_value = app_picture(app_icon, hints);
     image_picture_value = image_picture(hints);
@@ -882,8 +857,17 @@ static guint notify(const char *sender, const char *app, guint replaces, const c
         g_object_unref(image_picture_value);
     }
     write_notification(notification);
-    schedule_timeout(notification);
     return id;
+}
+
+/* The action a click on the balloon invokes: "default", if the sender
+ * offers it (the specification's key for it); else none, and the click only
+ * dismisses. */
+static int default_action(struct notification *notification)
+{
+    for (int i = 0; i < notification->action_count; i++)
+        if (!strcmp(notification->actions[i].id, "default")) return i;
+    return -1;
 }
 
 static void invoke_action(struct notification *notification, int index)
@@ -910,7 +894,7 @@ static void process_command(const char *name)
             notification = find_notification(id);
             if (notification && notification->seq == seq)
             {
-                if (!strncmp(text, "click", 5)) invoke_action(notification, 0);
+                if (!strncmp(text, "click", 5)) invoke_action(notification, default_action(notification));
                 else if (!strncmp(text, "action", 6)) invoke_action(notification, (int)index);
                 else remove_notification(id, reason == CLOSED_EXPIRED ? CLOSED_EXPIRED : CLOSED_DISMISSED);
             }
@@ -969,7 +953,9 @@ static void method_call(GDBusConnection *bus, const char *sender, const char *pa
     }
     if (!strcmp(method, "GetCapabilities"))
     {
-        const char *capabilities[] = {"actions", "body", "body-markup", "icon-static", "persistence", NULL};
+        /* No "persistence": a notification ends with its balloon, and there
+         * is no list of past ones to find it in. */
+        const char *capabilities[] = {"actions", "body", "body-markup", "icon-static", NULL};
         g_dbus_method_invocation_return_value(invocation, g_variant_new("(^as)", capabilities));
         return;
     }

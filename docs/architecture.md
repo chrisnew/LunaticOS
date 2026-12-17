@@ -287,17 +287,25 @@ It owns `org.freedesktop.Notifications` on the session bus and has the proxy sho
   oldest first: `ID TAB SEQ TAB TIMEOUT TAB FLAGS TAB PID TAB APP TAB TITLE TAB BODY TAB DESKTOP`; FLAGS has `a` actions, `e`
   critical, `l` low, `s` silent), the application's icon (`app_icon`, `desktop-entry`) to `notify-ID.argb` and the
   notification's image (`image-data`, `image-path`) to `notify-ID-image.argb`, both 32x32 W4I1, and the actions to
-  `notify-ID.actions`. Markup is reduced to text, whitespace to single spaces. `replaces_id` keeps the ID with a new SEQ.
-  At most 32 are kept; the default timeout is 5 s.
+  `notify-ID.actions` (all but `default`, with their indexes). Markup is reduced to text, whitespace to single spaces.
+  `replaces_id` keeps the ID with a new SEQ. At most 32 are kept. No `persistence`: there is no list of past ones.
 - **Balloons**: the proxy shows one at a time with `Shell_NotifyIconW(NIF_INFO)`. If a tray icon belongs to the sender (same
   process, else `desktop-entry`, `Id`, `IconName` or the tooltip), the balloon comes from that icon; else from a temporary
   icon with the application's icon. Urgency picks the balloon's icon (info, none, error). XP keeps a balloon 10 to 30 s.
   The proxy reads `notify.tsv` when it changes, on its own (not a whole pass, which costs about 9 ms on the Atom), and
   `tray-ids.tsv` only when a notification is about to show; the hosts' icons, actions and temporary files (`*.tmp-notify`,
   `*.tmp-tray`) bring no pass at all.
-- **Answers**: a balloon click, a click on the temporary icon or an action from its right-click menu, and the balloon's end come
-  back as `*.notify` files in `notify-in/`, the host's inbox, which is all it watches; notify.c sends `ActionInvoked` and `NotificationClosed` (1 expired, 2 dismissed, 3 closed by
-  `CloseNotification`).
+- **How long**: a notification lasts as long as its balloon. notify.c has no timers; XP shows a balloon 10 to 30 s
+  (`expire_timeout` within that, `-1` 10 s, `0` 30 s), counts that time only while the user is active and holds a balloon
+  back while the user is idle, so a notification that comes while nobody is there waits for them. The proxy's own guard
+  against a lost callback starts at `NIN_BALLOONSHOW` (the balloon's time + 30 s).
+- **Answers**: come back as `*.notify` files in `notify-in/`, the host's inbox, which is all it watches; notify.c sends
+  `ActionInvoked` and `NotificationClosed` (1 expired, 2 dismissed, 3 closed by `CloseNotification`). A click on the
+  balloon (or the temporary icon) invokes `default` if the sender offers it, else only dismisses. The balloon's end,
+  timed out or closed with its X, expires the notification, also one with timeout 0. XP reports any press on an icon whose
+  balloon shows as a balloon click, before the press: the proxy waits 200 ms for a right button, which instead opens the
+  temporary icon's menu of the other actions (a menu closed without a choice dismisses), or an application's own icon's
+  menu, and dismisses the notification.
 - If another daemon owns the name (another desktop), it does nothing.
 - It and the tray host end with the session's supervisor (`session/session-watch.h`): a pidfd on the process in
   `supervisor.pid` quits them when it ends, also by a crash or SIGKILL, and neither starts for a supervisor that has ended.
