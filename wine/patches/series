@@ -90,6 +90,7 @@ L0001-uxtheme-no-props-of-null-window.patch
 0089-win32u-external-stale-activation.patch
 U0001-winex11-external-minimized-no-net-active.patch
 U0002-server-external-starting-program-foreground-lock.patch
+U0003-win32u-external-minimize-activates-next.patch
 0090-explorer-external-folder-shell.patch
 0091-uxtheme-negative-theme-margins.patch
 0092-user32-external-switch-to-this-window.patch
