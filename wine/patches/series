@@ -29,6 +29,7 @@ L0001-uxtheme-no-props-of-null-window.patch
 0028-win32u-external-foreign-icons.patch
 0029-win32u-external-task-list-keys.patch
 U0008-win32u-external-win-key-alone-until-other-event.patch
+U0009-win32u-external-xp-start-menu-win-key-closes.patch
 0030-winex11-external-workarea-refresh.patch
 0031-winex11-external-owner-maximize.patch
 0032-winex11-external-popup-underlay.patch
