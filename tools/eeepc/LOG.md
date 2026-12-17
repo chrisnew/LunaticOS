@@ -97,6 +97,21 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-18: Upstream sync of 2026-12-17 deployed (repo 8dc4c5d): Wine U0001–U0012, setup run again
+
+- **What:** with the user logged off: `git fetch fork && git checkout -B master fork/master` (8dc4c5d); here
+  `wine/container-build.sh --deploy 192.168.1.9` (debug build; the old install is `.local/wine-install-old`); there
+  `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (it stops
+  without `--media`), then `tools/eeepc/prefix-steps.sh` (346 s; setup stages the prefix only after a Wine build of its own).
+- **Why:** [plans/upstream-sync-2026-12-17.md](../../plans/upstream-sync-2026-12-17.md) task 10: upstream's foreground and
+  Show Desktop fixes, XP's maximized captions and Display Properties sample, polkit 126's helper socket.
+- **Result:** setup exit 0 (only the known warning about 8 KB extended attributes on /home). Its new steps changed nothing
+  here: `/usr/lib/polkit-1/polkit-agent-helper-1` is setuid (Debian's polkit), so the helper socket is not started;
+  PulseAudio is installed, so no PipeWire. Session checks: below, once logged on.
+- **Undo:** `mv .local/wine-install .local/wine-install-new && mv .local/wine-install-old .local/wine-install`, the
+  prefix steps again, and `git checkout -B master 694da67`.
+- **Setup:** setup.sh itself (no step of this machine's own).
+
 ### 2026-12-16: Boot with `psi=0 cgroup.memory=nokmem randomize_kstack_offset=off lsm=…` (a trial, kept)
 
 - **What:** `sudo cp -p /etc/default/grub /etc/default/grub.before-f7`, then in `/etc/default/grub` the line

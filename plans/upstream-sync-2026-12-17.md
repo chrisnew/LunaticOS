@@ -1,6 +1,6 @@
 # Taking upstream win4wine's work of 2026-12-13 to 12-17 into LunaticOS
 
-Status (2026-12-17): **porting.** Tasks 1–4 done on the bench; tasks 5–8 ported (U0001–U0012, 0061/0073/0083/0086/0089/0140/0212 changed; win32u and uxtheme compile); task 9 done on the bench 2026-12-17. **Next: task 10, the EeePC (waiting for the user's go: deploy Wine, bridge, setup) and the merge mark.** Open question: PR #45 (below).
+Status (2026-12-17): **porting.** Tasks 1–4 done on the bench; tasks 5–8 ported (U0001–U0012, 0061/0073/0083/0086/0089/0140/0212 changed; win32u and uxtheme compile); task 9 done on the bench 2026-12-17. **Task 10 running (user's go 2026-12-18):** EeePC checkout at 8dc4c5d; Wine copied (`container-build.sh --deploy`, debug build, patch digest f667bb8e… matches the series); `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` done there (exit 0; only the known xattr warning; Debian's polkit helper is setuid, so the socket step did nothing; PulseAudio present, no sound server added); `tools/eeepc/prefix-steps.sh` done (346 s; setup stages the prefix only after its own Wine build); LOG.md entry written. **Next: the user logs on at the EeePC**, then the checks (Show Desktop, Windows key, taskbar minimize, Start after launch, maximized caption, Appearance sample) and showcase pictures. PR #45: decided 2026-12-18, start plans/notifications.md once the EeePC deploy is confirmed working.
 
 ## Why
 
@@ -56,7 +56,7 @@ Review (2026-12-17, read and trial-picked in a scratch worktree, nothing committ
   alone watches; (2) the proxy rereads `notify.tsv`/`tray-ids.tsv` only when they change, temp files filtered; (3) no 5 s
   polling: PR_SET_PDEATHSIG or a pidfd on the supervisor (keep the stale-host takeover); (4) a click sends `"default"`
   when offered, drop `persistence`; (5) drop the Windows 7 paths; (6) its own plan, showcase entry, idle measurement on the
-  EeePC. Not part of this sync: **open question for the user**: take it now as its own plan (plans/notifications.md)?
+  EeePC. **User's answer (2026-12-18):** yes, as its own plan (plans/notifications.md), once this sync's EeePC deploy is confirmed working.
 
 ## Not taken
 
