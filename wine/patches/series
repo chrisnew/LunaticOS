@@ -88,6 +88,7 @@ L0001-uxtheme-no-props-of-null-window.patch
 0087-uxtheme-external-theme-refresh.patch
 0088-winex11-external-rootless-screen.patch
 0089-win32u-external-stale-activation.patch
+U0001-winex11-external-minimized-no-net-active.patch
 0090-explorer-external-folder-shell.patch
 0091-uxtheme-negative-theme-margins.patch
 0092-user32-external-switch-to-this-window.patch

@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 255 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 256 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -180,12 +180,13 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | 0086 | uxtheme: OpenThemeDataFromFile (classes of a theme file that is not active), SetSystemVisualStyle, DrawNCPreview (Display Properties' preview; text in the language of the calling themeui.dll, the title in the style's title text colour), GetThemeParseErrorInfo. Styles can be chosen, previewed and applied in XP's Display Properties. In the XP session Wine's own Light style is not listed (AshesTom) | no | maybe |
 | 0087 | uxtheme, user32: in the external shell, other processes reload the theme too when it changes (watching ThemeManager's registry changes, redrawing frames with WM_THEMECHANGED). A style applied in XP's Display Properties takes effect at once on the taskbar and folder windows as well. If the new style was loaded after WM_THEMECHANGED, it is sent again to that process's windows (the Start button's width after switching back from Classic) (AshesTom) | yes | no |
 
-### The Wayland session (0088–0089)
+### The Wayland session, activation and Show Desktop (0088–0089, U0001–)
 
 | No. | Contents | Opt-in | Upstream |
 |---|---|---|---|
 | 0088 | winex11: on a rootless X server (Xwayland), build screen reads from each window's contents (the grey log off screen) | yes | no |
 | 0089 | win32u: do not activate a window another thread brought to the foreground if the receiving thread has since brought one of its own windows to the foreground (the send time is attached). In the Wayland session, a jump list or XP's Start menu shown right after a taskbar click turned inactive at once because of the taskbar's late activation | yes | no |
+| U0001 | winex11: in external shell sessions no `_NET_ACTIVE_WINDOW` is sent for a window that is minimized in Win32. Show Desktop minimizes the active window with `SW_SHOWMINNOACTIVE`, so it stays active; when Wine activated it again later, the WM restored its iconic X window (EWMH), and the next Win+D minimized it instead of restoring the others (2 of 5 cycles). Upstream's 0381 | yes | no |
 
 The labwc and wlroots patches are in `wayland/patches/` ([wayland.md](wayland.md)). Their format is the same as the Wine patches'.
 
