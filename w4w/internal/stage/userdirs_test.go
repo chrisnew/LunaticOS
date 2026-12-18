@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"win4wine/w4w/internal/testkit"
 	"win4wine/w4w/internal/winerun"
 )
 
@@ -271,5 +272,46 @@ func TestUserDirsAgain(t *testing.T) {
 	if len(before) != len(after) || c.link("Desktop") != filepath.Join(c.home, "Desktop") ||
 		!c.exists(filepath.Join(c.home, "Desktop/x.lnk")) {
 		t.Errorf("before %v, after %v", before, after)
+	}
+}
+
+// StageFolders marks My Pictures and My Music linked to their XDG folders,
+// through the link, and no other link.
+func TestUserDirsMarked(t *testing.T) {
+	c := newUserDirsCase(t, standardDirs)
+	c.makeStandard()
+	wine := testkit.Install(t, filepath.Join(c.home, "..", "runtime"))
+	t.Setenv("PATH", c.bin+":/usr/bin:/bin") // the stand-in wine's tools; user-dirs.dirs exists
+	c.write(filepath.Join(c.prefix, "drive_c/windows/system32/mydocs.dll"), "")
+	StageUserDirs(c.prefix)
+	elsewhere := filepath.Join(c.home, "elsewhere")
+	c.mkdir(elsewhere)
+	if err := os.Remove(filepath.Join(c.profile, "Music")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(elsewhere, filepath.Join(c.profile, "Music")); err != nil {
+		t.Fatal(err)
+	}
+	favorites := filepath.Join(c.profile, "Favorites")
+	if err := os.Symlink(filepath.Join(c.home, "Pictures"), favorites); err != nil {
+		t.Fatal(err)
+	}
+	StageFolders(c.prefix, wine.Path)
+	if !c.exists(filepath.Join(c.home, "Pictures/desktop.ini")) {
+		t.Errorf("no desktop.ini in the linked My Pictures")
+	}
+	if c.exists(filepath.Join(elsewhere, "desktop.ini")) {
+		t.Errorf("desktop.ini written into a link to elsewhere")
+	}
+	user := winerun.LoginName()
+	var folders []string
+	for _, call := range wine.Calls(t) {
+		if len(call.Args) == 3 && call.Args[0] == "attrib" && call.Args[1] == "+s" && !strings.HasSuffix(call.Args[2], `\desktop.ini`) {
+			folders = append(folders, call.Args[2])
+		}
+	}
+	want := `C:\users\` + user + `\Pictures`
+	if len(folders) != 1 || folders[0] != want {
+		t.Errorf("attrib +s on %q, want only %q", folders, want)
 	}
 }

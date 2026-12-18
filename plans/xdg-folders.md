@@ -1,9 +1,9 @@
 # Plan: share the user folders between XP and Linux (XDG user directories)
 
-Status (2026-12-18): **task 1 done (unit tests), task 2 next.** The user picked this plan as the next feature
+Status (2026-12-18): **tasks 1 and 2 done (unit tests), task 3 next** (the bench). The user picked this plan as the next feature
 (plans/follow-up-2026-12-16.md task 6) and chose **A** for My Documents: it stays the home folder `H:\`. Brought up to
 date with the Go code of the 2026-12-13 port on 2026-12-18 (it was written for the Python `prefix/*.py`, now gone).
-Not yet tried in a session: that is task 3, after task 2.
+Not yet tried in a session: that is task 3.
 
 Goal: a file saved in XP's My Pictures, My Music, My Videos, Downloads or on the XP desktop is in the matching Linux folder
 (`~/Pictures`, `~/Music`, ...), and the other way round. XP programs keep seeing ordinary `C:\users\cr\...` paths. For the
@@ -95,9 +95,9 @@ Slideshow screen saver.
 
 | # | Task | Status | Where checked | Commit | Notes |
 |---|---|---|---|---|---|
-| 1 | `StageUserDirs` in `w4w/internal/stage/userdirs.go`, Go tests first, `xdg-user-dirs` in setup.sh and the bench's Dockerfile | done 2026-12-18 | Go tests (amd64, 386) | this commit | see As built |
-| 2 | `StageFolders` marks linked Pictures and Music, tests | open | - | - | next |
-| 3 | Bench: the checks below, from a prefix with real folders as on the EeePC | open | - | - | stop if XP deletes through a link |
+| 1 | `StageUserDirs` in `w4w/internal/stage/userdirs.go`, Go tests first, `xdg-user-dirs` in setup.sh and the bench's Dockerfile | done 2026-12-18 | Go tests (amd64, 386) | 4cd9c96 | see As built |
+| 2 | `StageFolders` marks linked Pictures and Music, tests | done 2026-12-18 | Go tests (amd64, 386) | this commit | see As built |
+| 3 | Bench: the checks below, from a prefix with real folders as on the EeePC | open | - | - | next; stop if XP deletes through a link |
 | 4 | Screenshots, showcase, docs (architecture.md, INSTALL.md, IDEAS.md) | open | - | - | skill `screenshots` |
 | 5 | EeePC: back up, deploy through setup, log out and in, checks, LOG.md | open | - | - | **ask the user first** |
 
@@ -172,6 +172,11 @@ folders are compared without case. Twelve tests in `userdirs_test.go`, all pass 
    `desktop.ini` that is itself a link is never written through.
 3. Update the comment above `StageFolders` (it says "never a link to the user's home").
 4. Tests pass, build, commit `stage: XP's names and icons for the linked My Pictures and My Music`, push, update the table.
+
+**As built (2026-12-18):** `linkedUserDir(prefix, relative, folder)` in userdirs.go (instead of an exported
+`xdgTarget(name)`: it reads user-dirs.dirs itself and compares both paths resolved). Test `TestUserDirsMarked`: the
+linked My Pictures gets `desktop.ini` in `~/Pictures` and `attrib +s`; Music linked elsewhere and a Favorites link to
+`~/Pictures` are not marked.
 
 ### Task 3: on the bench
 

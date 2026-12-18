@@ -410,8 +410,10 @@ func hidden(path string) bool {
 }
 
 // StageFolders gives the prefix's own special folders XP's names and icons.
-// Only real directories inside the prefix are marked, never a link to the
-// user's home, and a desktop.ini other than ours is kept as it is.
+// Real directories inside the prefix are marked, and My Pictures and My
+// Music also when they are links to their XDG folders (StageUserDirs), as
+// XP marks them; any other link is left alone. A desktop.ini other than ours
+// is kept as it is.
 func StageFolders(prefix, wine string) {
 	user := winerun.LoginName()
 	mydocs := pyshutil.IsFile(filepath.Join(ShellSystem(prefix), "mydocs.dll"))
@@ -420,7 +422,10 @@ func StageFolders(prefix, wine string) {
 		relative := strings.ReplaceAll(f.relative, "{user}", user)
 		folder := filepath.Join(prefix, "drive_c", relative)
 		ini := filepath.Join(folder, "desktop.ini")
-		if !pyshutil.IsDir(folder) || pyshutil.IsSymlink(folder) || pyshutil.IsSymlink(ini) {
+		if !pyshutil.IsDir(folder) || pyshutil.IsSymlink(ini) {
+			continue
+		}
+		if pyshutil.IsSymlink(folder) && !linkedUserDir(prefix, f.relative, folder) {
 			continue
 		}
 		needsMydocs := false

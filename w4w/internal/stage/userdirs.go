@@ -222,3 +222,24 @@ func linkUserDir(folder, target, user string) {
 	}
 	fmt.Printf("user folders: %s -> %s (%d moved)\n", show, target, len(move))
 }
+
+// linkedUserDir is whether FOLDER, the special folder RELATIVE of
+// specialFolders, is My Pictures or My Music linked to its XDG folder:
+// StageFolders marks only those of the links.
+func linkedUserDir(prefix, relative, folder string) bool {
+	name := filepath.Base(relative)
+	if relative != "users/{user}/"+name || (name != "Pictures" && name != "Music") {
+		return false
+	}
+	data, err := os.ReadFile(userDirsConfig())
+	if err != nil {
+		return false
+	}
+	target, ok := xdgTarget(prefix, string(data), name)
+	if !ok {
+		return false
+	}
+	want, err1 := filepath.EvalSymlinks(target)
+	got, err2 := filepath.EvalSymlinks(folder)
+	return err1 == nil && err2 == nil && want == got
+}
