@@ -374,6 +374,14 @@ var xpClasses = []struct {
 		"{bf50b68e-29b8-4386-ae9c-9734d5117cd5}"}},
 }
 
+// ieCommand replaces %MSIEXPLORE%, which XP's setup defines as IE's path.
+// XP's shdocvw quotes it itself ("""%MSIEXPLORE%""" in its REGINST, the
+// desktop's Internet icon's OpenHomePage command), so the path goes in bare,
+// as on XP: a quoted one made the command ""...iexplore.exe"" and the icon
+// opened Open With. iexplore.exe is in both Program Files folders, so
+// %ProgramFiles% works for 32-bit and 64-bit callers.
+var ieCommand = xpreg.Rename{Old: "%MSIEXPLORE%", New: `%ProgramFiles%\Internet Explorer\iexplore.exe`}
+
 // XPRegistrations is xp_registrations(assets): XP's own registry entries
 // for XP_CLASSES, as .reg text.
 func XPRegistrations(assets string) string {
@@ -381,9 +389,7 @@ func XPRegistrations(assets string) string {
 	for _, c := range xpClasses {
 		// XP Explorer is C:\xp\xp-explorer.exe here; Wine's explorer.exe has no such resources.
 		renames := []xpreg.Rename{{Old: `C:\windows\explorer.exe`, New: `C:\xp\xp-explorer.exe`},
-			{Old: "@explorer.exe,", New: `@C:\xp\xp-explorer.exe,`},
-			// XP's setup defines this string as IE's command line.
-			{Old: "%MSIEXPLORE%", New: `"%ProgramFiles%\Internet Explorer\iexplore.exe"`}}
+			{Old: "@explorer.exe,", New: `@C:\xp\xp-explorer.exe,`}, ieCommand}
 		text, err := xpreg.Reginst(filepath.Join(assets, "system32", c.dll), "")
 		must(err)
 		for key, values := range xpreg.Convert(text, c.dll, c.classes, renames).All() {
@@ -589,7 +595,7 @@ func XPDefaults(assets, prefix, wine string, folders bool) {
 	texts := []string{
 		xpreg.HiveEntries(reginst(shell32, ""), "HKCR", []string{"CLSID"}, xpreg.Options{Extra: module("shell32.dll"),
 			Renames: []xpreg.Rename{{Old: `C:\windows\explorer.exe`, New: `C:\xp\xp-explorer.exe`},
-				{Old: "%MSIEXPLORE%", New: `"%ProgramFiles%\Internet Explorer\iexplore.exe"`}}}),
+				ieCommand}}),
 		XPRegistrations(assets)}
 	inf := filepath.Join(assets, "inf")
 	userExplorer := strings.ReplaceAll(explorerKey, "SOFTWARE", "Software")
