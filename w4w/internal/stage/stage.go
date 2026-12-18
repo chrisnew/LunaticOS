@@ -358,6 +358,40 @@ var specialFolders = func() []specialFolder {
 	return folders
 }()
 
+// ini is the desktop.ini that StageFolders writes into FOLDER for USER.
+func (f specialFolder) ini(folder, user string) string {
+	var lines []string
+	for _, s := range f.sections {
+		lines = append(lines, "["+s.name+"]")
+		for _, en := range s.entries {
+			value := en.value
+			if en.none || value == "" {
+				if en.key == "Owner" {
+					value = user
+				} else {
+					value = filepath.Base(folder)
+				}
+			}
+			lines = append(lines, en.key+"="+value)
+		}
+	}
+	return strings.Join(lines, "\r\n") + "\r\n"
+}
+
+// ourIni is whether PATH is the desktop.ini that StageFolders writes into
+// the profile folder FOLDER (users/USER/NAME): such a file is ours to drop.
+func ourIni(path, folder, user string) bool {
+	for _, f := range specialFolders {
+		if filepath.Base(f.relative) != filepath.Base(folder) || !strings.HasPrefix(f.relative, "users/{user}/") ||
+			strings.Count(f.relative, "/") != 2 {
+			continue
+		}
+		data, err := os.ReadFile(path)
+		return err == nil && string(data) == f.ini(folder, user)
+	}
+	return false
+}
+
 // hidden is whether Wine records the DOS hidden attribute of PATH.
 func hidden(path string) bool {
 	value, err := xattr.Get(path, "user.DOSATTRIB", true)
@@ -400,22 +434,7 @@ func StageFolders(prefix, wine string) {
 		if needsMydocs && !mydocs {
 			continue
 		}
-		var lines []string
-		for _, s := range f.sections {
-			lines = append(lines, "["+s.name+"]")
-			for _, en := range s.entries {
-				value := en.value
-				if en.none || value == "" {
-					if en.key == "Owner" {
-						value = user
-					} else {
-						value = filepath.Base(folder)
-					}
-				}
-				lines = append(lines, en.key+"="+value)
-			}
-		}
-		content := strings.Join(lines, "\r\n") + "\r\n"
+		content := f.ini(folder, user)
 		if pyshutil.Exists(ini) {
 			// Earlier versions left ours visible; repair only those.
 			if hidden(ini) {
@@ -534,6 +553,8 @@ func Main(args []string) int {
 	StageMedia(prefix, wine)
 	StageQuickLaunch(prefix)
 	if wine != "" {
+		// XP's user folders are the Linux ones; then their XP names and icons.
+		StageUserDirs(prefix)
 		StageFolders(prefix, wine)
 	}
 	return 0

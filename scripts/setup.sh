@@ -143,6 +143,8 @@ packages=(
     # My Network Places' Properties and View network connections open NetworkManager's connection
     # editor (nm-connection-editor): dead-ends.md task 5
     network-manager-gnome
+    # XP's My Pictures, My Music, the desktop … are the XDG user folders (w4w stage, plans/xdg-folders.md)
+    xdg-user-dirs
     # System Properties' Computer Name renames the computer (session/settings.c, Wine 0225):
     # the new name resolves without /etc/hosts
     libnss-myhostname

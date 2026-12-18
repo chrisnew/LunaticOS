@@ -1,8 +1,9 @@
 # Plan: share the user folders between XP and Linux (XDG user directories)
 
-Status (2026-12-18): **decided, task 1 next.** The user picked this plan as the next feature (plans/follow-up-2026-12-16.md
-task 6) and chose **A** for My Documents: it stays the home folder `H:\`. Brought up to date with the Go code of the
-2026-12-13 port on 2026-12-18 (it was written for the Python `prefix/*.py`, now gone). Nothing built yet.
+Status (2026-12-18): **task 1 done (unit tests), task 2 next.** The user picked this plan as the next feature
+(plans/follow-up-2026-12-16.md task 6) and chose **A** for My Documents: it stays the home folder `H:\`. Brought up to
+date with the Go code of the 2026-12-13 port on 2026-12-18 (it was written for the Python `prefix/*.py`, now gone).
+Not yet tried in a session: that is task 3, after task 2.
 
 Goal: a file saved in XP's My Pictures, My Music, My Videos, Downloads or on the XP desktop is in the matching Linux folder
 (`~/Pictures`, `~/Music`, ...), and the other way round. XP programs keep seeing ordinary `C:\users\cr\...` paths. For the
@@ -94,8 +95,8 @@ Slideshow screen saver.
 
 | # | Task | Status | Where checked | Commit | Notes |
 |---|---|---|---|---|---|
-| 1 | `StageUserDirs` in `w4w/internal/stage/userdirs.go`, Go tests first, `xdg-user-dirs` in setup.sh and the bench's Dockerfile | open | - | - | next |
-| 2 | `StageFolders` marks linked Pictures and Music, tests | open | - | - | |
+| 1 | `StageUserDirs` in `w4w/internal/stage/userdirs.go`, Go tests first, `xdg-user-dirs` in setup.sh and the bench's Dockerfile | done 2026-12-18 | Go tests (amd64, 386) | this commit | see As built |
+| 2 | `StageFolders` marks linked Pictures and Music, tests | open | - | - | next |
 | 3 | Bench: the checks below, from a prefix with real folders as on the EeePC | open | - | - | stop if XP deletes through a link |
 | 4 | Screenshots, showcase, docs (architecture.md, INSTALL.md, IDEAS.md) | open | - | - | skill `screenshots` |
 | 5 | EeePC: back up, deploy through setup, log out and in, checks, LOG.md | open | - | - | **ask the user first** |
@@ -152,6 +153,11 @@ Files: new `w4w/internal/stage/userdirs.go` and `w4w/internal/stage/userdirs_tes
    rules), push, mark task 1 done in this table.
 
 Done when: all tests pass, the commit is pushed. Not yet visible in a session: that is task 3.
+
+**As built (2026-12-18):** as planned. The `desktop.ini` text moved out of `StageFolders` into `specialFolder.ini`;
+`ourIni` tells our own file (only for `users/{user}/NAME` entries of `specialFolders`). `xdgTarget(prefix, text, name)`
+also refuses a folder that holds the prefix (`XDG_PICTURES_DIR="$HOME/.local"` would make a loop), and names in both
+folders are compared without case. Twelve tests in `userdirs_test.go`, all pass on amd64 and 386 (`go vet` on arm64).
 
 ### Task 2: `StageFolders` and linked folders
 
