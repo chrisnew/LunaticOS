@@ -97,7 +97,24 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
-### 2026-12-18: Check pass of the "fixed, untested" bugs (repo c604b12): the theme switched and put back
+### 2026-12-18: The desktop's Internet Explorer icon deployed (repo be45838): setup run again, extras 66
+
+- **What:** the user logged off; `git fetch fork && git checkout -B master fork/master` (be45838);
+  `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (log
+  `~/setup-2026-12-18c.log`; it applied extras 66 to the prefix); the user logged on.
+- **Why:** [plans/follow-up-2026-12-16.md](../../plans/follow-up-2026-12-16.md) task 7: a double click on the desktop's
+  Internet Explorer icon opened Open With, because the 32-bit view's
+  `HKCR\CLSID\{871C5380-42A0-1069-A2EA-08002B30309D}\Shell\OpenHomePage\Command` was quoted twice.
+- **Result:** setup ran to "Done" (only the known 8 KB extended-attribute warning). The key is now
+  `"%ProgramFiles%\Internet Explorer\iexplore.exe"` with one pair of quotes. Driven from here: a double click on the icon
+  opened IE6 on about:blank (3.9 s to its window), and again after closing it (2.4 s); IE closed afterwards. Other values in
+  `system.reg` that start with two quotes: only Office XP's own `"" /outnews …` commands under
+  `HKLM\Software\Clients\News\Microsoft Outlook`, written by Office's installer (not this cause, left alone).
+- **Undo:** `git checkout -B master c604b12` and setup again would bring the old value back; not wanted.
+- **Setup:** be45838, `w4w extras` (Version 66), which setup runs.
+
+### 2026-12-18: Check pass
+ of the "fixed, untested" bugs (repo c604b12): the theme switched and put back
 
 - **What:** driven from here with the user's OK ([plans/follow-up-2026-12-16.md](../../plans/follow-up-2026-12-16.md)
   task 1). In the prefix: Display Properties » Themes, the user's "Windows XP (Modified)" saved as
