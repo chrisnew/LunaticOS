@@ -326,6 +326,14 @@ Ask the user before anything. Then:
   Pictures opens `H:\Pictures` in **1.9 s** (the user's Filmstrip view) with Picture Tasks; a picture copied into
   `~/Pictures` over ssh showed in the open window within 4 s with its thumbnail, and in the My Pictures Slideshow
   preview (the dialog was cancelled: the user's screen saver stays 3D Flying Objects); My Documents shows "My Music" and
-  "My Pictures". The test picture was removed. Delete and restore were not tried on the user's own files (bench only).
+  "My Pictures". The test picture was removed.
+  - **Delete and restore (user: "Feel free to do so", 2026-12-18)**, with two test files of ours, not the user's: a JPEG
+    in `~/Pictures` and a text file in `~/Desktop` (it showed on the XP desktop at once). Deleted from My Pictures
+    (`H:\Pictures`) the JPEG went to `H:\RECYCLER` (`~/RECYCLER`, `Dh3.jpg`); deleted from the desktop
+    (`C:\users\cr\Desktop`) the text file went to `C:\RECYCLER` (`Dc3.txt`). Each time only that file went; the six
+    links, the 11 shortcuts and the other pictures stayed. Restore this item, one at a time (the bin also held four items
+    of the user's, left there), put each back into `~/Pictures` and `~/Desktop`. The test files were removed afterwards
+    over ssh (the desktop icon went at once). The Delete key once did nothing on the desktop (pressed right after the
+    click); the context menu's Delete worked.
   LOG.md entry and a "Current state" row; pictures in docs/showcase.md replaced with EeePC ones (no personal photos in
   them: My Pictures is cropped above the filmstrip).

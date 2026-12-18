@@ -117,7 +117,9 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   same icons as before. Start » My Pictures opens `H:\Pictures` in 1.9 s with Picture Tasks; a picture copied into
   `~/Pictures` over ssh showed in the open window within 4 s with its thumbnail, and in the My Pictures Slideshow's
   preview; My Documents says "My Pictures" and "My Music". The test picture was removed again; the screen saver dialog
-  was cancelled (still 3D Flying Objects, 20 minutes).
+  was cancelled (still 3D Flying Objects, 20 minutes). Later, with the user's OK: two test files of ours deleted from
+  My Pictures and from the desktop went to `~/RECYCLER` and `C:\RECYCLER` alone (links, shortcuts, pictures stayed);
+  Restore this item put each back; the test files were then removed.
 - **Undo:** log off; in the profile remove the six links (Downloads was one before) and `tar -xf
   ~/xdg-backup-2026-12-18/users-cr.tar -C ~/win4wine/.local/prefix/drive_c/users`; move the moved files back out of
   `~/Desktop`, `~/Music`, `~/Pictures/Screenshots`; set My Pictures, My Music, My Video, My Videos back to
