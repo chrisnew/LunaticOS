@@ -33,9 +33,13 @@ Mail Recipient drop target.
 
 ## Print pictures with a small preview tool
 
-Picture Tasks » "Print pictures" only says "Not implemented yet" now: XP's photo printing wizard needs mshtml
+Picture Tasks » "Print pictures" only said "Not implemented yet": XP's photo printing wizard needs mshtml
 ([plans/dead-ends.md](plans/dead-ends.md), task 8). A small tool of our own could show the selected pictures, let one choose
 the printer (CUPS, default selected) and a simple layout, and send them off.
+
+Done another way, and on the EeePC: XP's own Photo Printing Wizard runs on IE6's engine since
+[plans/mshtml.md](plans/mshtml.md) (Wine 0213, 0216–0219); checked there on 2026-12-18 (pictures, layouts, preview). No tool
+of our own is needed.
 
 ## Network Neighborhood
 
@@ -47,6 +51,10 @@ on the EeePC: [plans/samba.md](plans/samba.md).
 ## Make Internet Explorer working again
 
 Right now it seems it’s broken.
+
+Done and on the EeePC: IE6 opens plain HTTP pages (checked 2026-12-18, BUGS.md "Internet Explorer cannot open web pages").
+HTTPS stays out (the user's decision, 2026-12-06: the Start menu's Internet opens the Linux browser). Its desktop icon
+opens Open With instead: an open P1 bug in BUGS.md (its command is quoted twice).
 
 ## Wayland session on par with X11
 

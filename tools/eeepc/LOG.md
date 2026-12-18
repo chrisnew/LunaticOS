@@ -97,6 +97,20 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-18: Check pass of the "fixed, untested" bugs (repo c604b12): the theme switched and put back
+
+- **What:** driven from here with the user's OK ([plans/follow-up-2026-12-16.md](../../plans/follow-up-2026-12-16.md)
+  task 1). In the prefix: Display Properties » Themes, the user's "Windows XP (Modified)" saved as
+  `Z:\tmp\w4w-before.theme`, then Windows Classic and Windows XP applied, then the saved theme applied again. Samba ran
+  for about a minute for a share of `/tmp/w4w-share-test` made and removed from XP's Sharing tab.
+- **Why:** to check Wine 0154 (My Computer's icon after a theme switch) and the Sharing tab.
+- **Result:** colours, wallpaper and screen saver (3D Flying Objects, 20 minutes) are as before. Changed: the non-client
+  fonts in `Control Panel\Desktop\WindowMetrics` (were Times New Roman and Microsoft Sans Serif, now Luna's Tahoma),
+  `BorderWidth` 0 → 1, `UserPreferencesMask` byte 2 07 → 05; menus look the same. The current theme names the file in
+  `/tmp`, gone at the next boot. No usershare is left, smbd and nmbd are stopped.
+- **Undo:** none needed; the old font values are in the plan's notes if wanted (Display Properties » Appearance).
+- **Setup:** none: a check, nothing installed.
+
 ### 2026-12-18: Preview, the charger and Run `wmplayer` deployed (repo c604b12): setup run again, extras 65
 
 - **What:** the session logged off from Start (HexChat was open); `git fetch fork && git checkout -B master fork/master`
