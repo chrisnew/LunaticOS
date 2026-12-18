@@ -826,9 +826,15 @@ func installWMP(assets, prefix, wine string, env []string) {
 	}
 	texts := []string{r.Text()}
 	inf := readINF(filepath.Join(source, "wmp.inf"))
-	folder := `%ProgramFiles%\Windows Media Player`
+	// XP's setup puts the folders' paths in wmp.inf's values: most of them are
+	// REG_SZ (App Paths, Clients\Media, Player.Path, AutoPlay's icons), where
+	// %ProgramFiles% stays as it is, and Start » Run "wmplayer" found nothing.
+	// The player is in both Program Files folders, and C:\Program Files is the
+	// same path for 32-bit and 64-bit programs.
+	programFiles := `C:\Program Files`
+	folder := programFiles + `\Windows Media Player`
 	// wmp.inf's system32 files are beside wmplayer.exe here.
-	dirs := map[string]string{"11": folder, "16422": "%ProgramFiles%", "49001": "%ProgramFiles%", "49301": folder,
+	dirs := map[string]string{"11": folder, "16422": programFiles, "49001": programFiles, "49301": folder,
 		"24": "C:", "10": "%SystemRoot%"}
 	runonce := []string{`Software\Microsoft\Windows\CurrentVersion\RunOnce`}
 	for _, root := range []string{"HKLM", "HKCR", "HKCU"} {
