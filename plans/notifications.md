@@ -1,11 +1,10 @@
 # Linux notifications as XP balloons (upstream PR #45)
 
-Status (2026-12-18): **finished, on the EeePC** (584c84f, checked there 2026-12-18 after the user's relogin). Not tried
-there yet: a real application's notification (HexChat runs there; a private message while its window is not active
-should give a balloon on its tray icon) and a click on a balloon there (both checked on the bench). The user's private
-message test in HexChat (2026-12-18) gave no balloon because HexChat sent none: its `hexchat.conf` has
-`input_balloon_priv = 0` (Preferences » Alerts » "Show notifications on: Private messages" off; only the tray icon
-blinks, `input_tray_priv = 1`). Next: the user ticks that box and tries again. The user's go: 2026-12-18 ("once the deploy to the EeePC confirmed to be
+Status (2026-12-18): **finished, on the EeePC** (584c84f, checked there 2026-12-18 after the user's relogin). Checked there with a real
+application too: HexChat's private-message notifications show as balloons on its tray icon, and a click on one brings
+HexChat up (the proxy's log: `click 10 10`; the others `closed N N 1` when their balloon ran out). HexChat sends none
+until Preferences » Alerts » "Show notifications on: Private messages" is ticked (`input_balloon_priv`, off by
+default): the user's first test gave no balloon for that reason. Nothing open remains in this plan. The user's go: 2026-12-18 ("once the deploy to the EeePC confirmed to be
 working", after the upstream sync of 2026-12-17, which is finished).
 
 ## Why
