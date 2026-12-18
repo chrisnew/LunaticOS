@@ -1,10 +1,9 @@
 # Plan: share the user folders between XP and Linux (XDG user directories)
 
-Status (2026-12-18): **tasks 1–4 done on the bench** (code 4cd9c96, f4079c3, 8210b40; pictures and docs). **Next: task
-5, the EeePC — asked the user 2026-12-18, waiting for the OK.** In task 3 the user answered the one open question
-(option 2 of [Open](#open-the-names-in-my-documents)): My Pictures, My Music and My Video point into My Documents
-(`H:\Pictures` …), built in 3b. The user picked this plan as the next feature (plans/follow-up-2026-12-16.md task 6) and
-chose **A** for My Documents: it stays the home folder `H:\`.
+Status (2026-12-18): **finished**, on the bench and on the EeePC (tasks 1–5; code 4cd9c96, f4079c3, 8210b40, docs
+2907990). XP's Desktop, My Pictures, My Music, My Videos and Downloads are the Linux folders; My Documents stays the home
+folder `H:\` (decision A), with My Pictures, My Music and My Video pointing into it (`H:\Pictures` …, the user's answer
+in task 3). Nothing is left open; a later language other than English is under Risks.
 
 Goal: a file saved in XP's My Pictures, My Music, My Videos, Downloads or on the XP desktop is in the matching Linux folder
 (`~/Pictures`, `~/Music`, ...), and the other way round. XP programs keep seeing ordinary `C:\users\cr\...` paths. For the
@@ -116,8 +115,8 @@ Asked the user 2026-12-18 (task 3 finding above). **Answered 2026-12-18: option 
 | 2 | `StageFolders` marks linked Pictures and Music, tests | done 2026-12-18 | Go tests (amd64, 386) | this commit | see As built |
 | 3 | Bench: the checks below, from a prefix with real folders as on the EeePC | done 2026-12-18 | bench `w4w-xdg` | (no code) | see Findings; the names in My Documents went to 3b |
 | 3b | My Pictures, My Music, My Video = `H:\Pictures`, `H:\Music`, `H:\Videos` (Open, option 2): by hand on the bench, then `w4w create` and `extras` | done 2026-12-18 | bench `w4w-xdg` | 8210b40 | in `w4w stage`, not create/extras: see As built |
-| 4 | Screenshots, showcase, docs (architecture.md, INSTALL.md, IDEAS.md) | done 2026-12-18 | bench | this commit | IDEAS.md: the user's own uncommitted entry, updated in the working tree only |
-| 5 | EeePC: back up, deploy through setup, log out and in, checks, LOG.md | asked 2026-12-18, waiting | - | - | **ask the user first** |
+| 4 | Screenshots, showcase, docs (architecture.md, INSTALL.md, IDEAS.md) | done 2026-12-18 | bench, pictures replaced from the EeePC in task 5 | 2907990 | IDEAS.md: the user's own uncommitted entry, updated in the working tree only |
+| 5 | EeePC: back up, deploy through setup, log out and in, checks, LOG.md | done 2026-12-18 | EeePC | (deploy of 2907990) | LOG.md entry of 2026-12-18 |
 
 ### Task 1: `StageUserDirs`
 
@@ -248,7 +247,7 @@ Skill `screenshots`: My Pictures with a picture copied from Linux, the desktop w
 [INSTALL.md](../INSTALL.md) ("What the script does": `xdg-user-dirs`, which folders are shared), and the IDEAS.md entry
 "Share user folders between Windows and Linux" (done, pointing here; commit only that entry with `tools/stage-edit.py`).
 
-**As built (2026-12-18):** bench pictures in [docs/showcase.md](../docs/showcase.md) "My Pictures, My Music and the
+**As built (2026-12-18):** pictures in [docs/showcase.md](../docs/showcase.md) "My Pictures, My Music and the
 desktop are the Linux folders":
 
 <img src="../docs/images/showcase/xdg-my-pictures.png" alt="My Pictures at H:\Pictures with Picture Tasks and a picture made by a Linux program" width="799" />
@@ -259,7 +258,7 @@ desktop are the Linux folders":
 
 architecture.md (the session's startup order: a bullet on the user folders), INSTALL.md (step 6). The IDEAS.md entry
 "Share user folders between Windows and Linux" is the user's own uncommitted note: its last line was updated in the
-working tree, not committed. Replace the pictures with EeePC ones in task 5.
+working tree, not committed. The pictures were replaced with EeePC ones in task 5 (same files).
 
 ### Task 5: on the EeePC (ask first)
 
@@ -312,3 +311,21 @@ Ask the user before anything. Then:
     not probed further. Before this plan the same entries were plain "Pictures"/"Music" folders (when they existed).
   - Pictures kept in the scratchpad for task 4 (`keep/`: pics2, mydocs, ss3, desk3, and after 3b mydocs-after,
     pics-after); they may be gone in a later session: take new ones then.
+- **Task 5, EeePC, 2026-12-18 (user: "Go ahead"):** state read first: only Downloads linked; no `user-dirs.dirs`;
+  `~/Pictures` (25xp.jpg, 994286.jpeg, Thumbs.db) exists, `~/Desktop`, `~/Music`, `~/Videos`, `~/Documents` do not.
+  Profile: Desktop with 11 program shortcuts (`.lnk`), Pictures with our `desktop.ini` (177 bytes) and an empty
+  `Screenshots`, Music with our `desktop.ini` and one MP3, Documents and Videos empty. No name in both. Locale
+  `en_US.UTF-8` (English folder names). Backup: `~/xdg-backup-2026-12-18/users-cr.tar` (452 entries, links not followed)
+  and `user.reg`. Checkout 2907990; logged off from Start (an XTerm was open); `scripts/setup.sh --media …sp3….iso` (log
+  `~/setup-2026-12-18d.log`): exit 0, only the known 8 KB extended-attribute warning, w4w rebuilt; "XP Explorer additions:
+  up to date", so setup did not run `w4w stage` (it runs it only after the additions; on a fresh install it always
+  does). The links came with the next logon's stage (supervisor) when the user logged on.
+- **Task 5 results (EeePC, 2026-12-18):** `user folders:` lines in the supervisor's log: Desktop (11 moved), Documents
+  (0), Pictures (1: `Screenshots`), Music (1: the MP3), Videos (0), "My Pictures is H:\Pictures"; Downloads was a link
+  already. `user-dirs.dirs` written in English. The desktop shows the same icons as before the change. Start » My
+  Pictures opens `H:\Pictures` in **1.9 s** (the user's Filmstrip view) with Picture Tasks; a picture copied into
+  `~/Pictures` over ssh showed in the open window within 4 s with its thumbnail, and in the My Pictures Slideshow
+  preview (the dialog was cancelled: the user's screen saver stays 3D Flying Objects); My Documents shows "My Music" and
+  "My Pictures". The test picture was removed. Delete and restore were not tried on the user's own files (bench only).
+  LOG.md entry and a "Current state" row; pictures in docs/showcase.md replaced with EeePC ones (no personal photos in
+  them: My Pictures is cropped above the filmstrip).

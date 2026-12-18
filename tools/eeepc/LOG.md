@@ -72,6 +72,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | sudo | Without a password again since 2026-12-01 (`/etc/sudoers`: `%sudo ALL=(ALL:ALL) NOPASSWD: ALL`, `cr` is in `sudo`), set back by the user for the work on [plans/performance.md](../../plans/performance.md). Before: a password from 2026-11-30, when the user removed `NOPASSWD` "for the time being" | **Take it out again before the event:** with `NOPASSWD`, anyone with a terminal in the session is root without seeing the permission prompt | 2026-12-01 |
 | Go | `golang-go` (Debian's, 1.24), installed by `scripts/setup.sh` since 2026-12-13 | Builds the `w4w` tools (`.local/bin/w4w`) that extract, create and update the prefix, in place of the Python scripts | 2026-12-13 |
 | Show-off | `screenfetch` | Shows people what's running on the machine | 2026-11-27 |
+| User folders | Profile `Desktop`, `Documents`, `Pictures`, `Music`, `Videos` (and `Downloads`, since the prefix was made) are links to `~/Desktop` …; `~/.config/user-dirs.dirs` (written by `xdg-user-dirs-update`); My Pictures, My Music, My Video(s) = `H:\Pictures`, `H:\Music`, `H:\Videos` (`.xp-shell-folders`). Backup of before: `~/xdg-backup-2026-12-18` | [plans/xdg-folders.md](../../plans/xdg-folders.md), made by `w4w stage` at each logon | 2026-12-18 |
 
 ## Open
 
@@ -96,6 +97,35 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-12-18: The user folders are the Linux ones (repo 2907990): setup run again, links made at the next logon
+
+- **What:** read first: only `Downloads` in the profile was a link; no `~/.config/user-dirs.dirs`. Backup:
+  `~/xdg-backup-2026-12-18/users-cr.tar` (`tar -C ~/win4wine/.local/prefix/drive_c/users -cf … cr`, links not followed,
+  452 entries) and a copy of the prefix's `user.reg`. The user logged off (from Start; an XTerm was open);
+  `git fetch fork && git checkout -B master fork/master` (2907990);
+  `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (log
+  `~/setup-2026-12-18d.log`); the user logged on. The logon's `w4w stage` ran `xdg-user-dirs-update` (it wrote
+  `user-dirs.dirs` and made `~/Desktop`, `~/Documents`, `~/Music`, `~/Public`, `~/Templates`, `~/Videos`), moved the
+  profile's files over and made the links; it set My Pictures, My Music, My Video(s) to `H:\Pictures`, `H:\Music`,
+  `H:\Videos` (`.xp-shell-folders` in the prefix).
+- **Why:** [plans/xdg-folders.md](../../plans/xdg-folders.md): XP's My Pictures, My Music, the desktop … are the Linux
+  folders, so that a picture saved in Linux shows in My Pictures and its slideshow.
+- **Result:** setup exit 0 (only the known 8 KB extended-attribute warning; "XP Explorer additions: up to date", so setup
+  itself did not run `w4w stage`). `supervisor` log: Desktop → `~/Desktop` (11 shortcuts moved), Pictures (1 moved:
+  `Screenshots`), Music (1 moved: the MP3), Documents and Videos (0); Downloads was a link already. The desktop shows the
+  same icons as before. Start » My Pictures opens `H:\Pictures` in 1.9 s with Picture Tasks; a picture copied into
+  `~/Pictures` over ssh showed in the open window within 4 s with its thumbnail, and in the My Pictures Slideshow's
+  preview; My Documents says "My Pictures" and "My Music". The test picture was removed again; the screen saver dialog
+  was cancelled (still 3D Flying Objects, 20 minutes).
+- **Undo:** log off; in the profile remove the six links (Downloads was one before) and `tar -xf
+  ~/xdg-backup-2026-12-18/users-cr.tar -C ~/win4wine/.local/prefix/drive_c/users`; move the moved files back out of
+  `~/Desktop`, `~/Music`, `~/Pictures/Screenshots`; set My Pictures, My Music, My Video, My Videos back to
+  `%USERPROFILE%\…` (User Shell Folders) and `C:\users\cr\…` (Shell Folders), or copy back `user.reg` from the backup
+  (it is older: anything since then in HKCU is lost); remove `.xp-shell-folders` and `~/.config/user-dirs.dirs`. The
+  next logon would link them again unless the commit is reverted.
+- **Setup:** 4cd9c96, f4079c3, 8210b40: `w4w stage` (`StageUserDirs`, `StageShellFolders`), which setup and every logon
+  run; `xdg-user-dirs` in setup.sh's packages.
 
 ### 2026-12-18: The desktop's Internet Explorer icon deployed (repo be45838): setup run again, extras 66
 

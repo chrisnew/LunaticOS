@@ -16,13 +16,13 @@ picture saved by a Linux program is in My Pictures at once, without F5, with its
 the My Pictures Slideshow screen saver; what XP saves is in the Linux folder. My Documents is the home folder, with My
 Pictures and My Music inside it as on XP ([plan](../plans/xdg-folders.md)).
 
-<img src="images/showcase/xdg-my-pictures.png" alt="My Pictures at H:\Pictures with Picture Tasks (View as a slide show, Print pictures), a picture called from-linux made by a Linux program, a folder Made in XP and three older pictures" width="799" />
+<img src="images/showcase/xdg-my-pictures.png" alt="My Pictures at H:\Pictures with Picture Tasks (View as a slide show, Print this picture, Set as desktop background), showing a picture labelled Saved on Linux that was just copied into ~/Pictures" width="800" />
 
-<img src="images/showcase/xdg-my-documents.png" alt="My Documents, the home folder, with My Music and My Pictures in XP's icons beside the other Linux folders Desktop, Documents, Downloads, Public, Templates and Videos" width="801" />
+<img src="images/showcase/xdg-my-documents.png" alt="My Documents, the home folder, with My Music and My Pictures in XP's icons among the other folders of the home folder" width="800" />
 
-<img src="images/showcase/xdg-slideshow.png" alt="Display Properties, Screen Saver tab, with My Pictures Slideshow chosen and one of the pictures from ~/Pictures in the preview" width="404" />
+<img src="images/showcase/xdg-slideshow.png" alt="Display Properties, Screen Saver tab, with My Pictures Slideshow chosen and the picture Saved on Linux in the preview" width="404" />
 
-*Bench, 2026-12-18 (repo 8210b40).*
+*EeePC, 2026-12-18 (repo 2907990); the picture was copied into `~/Pictures` over ssh.*
 
 ## Linux notifications as XP balloons
 
