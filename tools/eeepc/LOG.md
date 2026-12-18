@@ -97,6 +97,23 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-18: Preview, the charger and Run `wmplayer` deployed (repo c604b12): setup run again, extras 65
+
+- **What:** the session logged off from Start (HexChat was open); `git fetch fork && git checkout -B master fork/master`
+  (c604b12); `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso`
+  (log `~/setup-2026-12-18b.log`; it applied extras 65 and staged the prefix itself, and rebuilt the supervisor); the user
+  logged on.
+- **Why:** [plans/follow-up-2026-12-16.md](../../plans/follow-up-2026-12-16.md) tasks 3–5: Preview with a viewer already
+  open closed it and showed nothing; Power Options kept the power source of the logon; Run `wmplayer` found nothing.
+- **Result:** setup exit 0 (only the known 8 KB extended-attribute warning). Driven from here: Preview of
+  `H:\Pictures\25xp.jpg`, then of a second picture with the viewer open: the same viewer shows the second one; Start » Run
+  `wmplayer` opens the player in 1.7 s. The user pulled the charger, plugged it in and pulled it again: `~/.xsession-errors`
+  says "running on batteries", "plugged in", "running on batteries" (`AC0/online` 0 at 13:53). The monitor and standby
+  times on battery were not timed.
+- **Undo:** `git checkout -B master 8dc4c5d` and setup again (extras goes back only with a prefix restored from a backup;
+  the added registry values are harmless).
+- **Setup:** setup.sh itself (extras 65, the supervisor); no step of this machine's own.
+
 ### 2026-12-18: Upstream sync of 2026-12-17 deployed (repo 8dc4c5d): Wine U0001–U0012, setup run again
 
 - **What:** with the user logged off: `git fetch fork && git checkout -B master fork/master` (8dc4c5d); here
