@@ -19,6 +19,7 @@ Git; write the host from `CLAUDE.local.md` there if it is missing). The machine,
 E=tools/eeepc/eee.sh
 $E shot /path/in/scratchpad/now.png            # its screen, then Read the PNG; a crop: ... now.png 300x40+724+560
 $E sample 30                                   # CPU and wakeups per process over 30 s (sample.py --help)
+# Helpers that wake too rarely for sample (notify, tray, wm): tools/eeepc/ctxsw.sh, its head has the commands
 # Who got the keyboard (after Alt+F4, Alt+Tab, a closed window): copy tools/eeepc/focuswatch.py over, run it
 # in the background with `$E x`, press the keys, then read its output
 # Which window gets the keyboard when Notepad closes, 30 times over: tools/close-focus.py (in the checkout, $E x)

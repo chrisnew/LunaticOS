@@ -22,6 +22,8 @@ Done and on the EeePC: [plans/iso-mount.md](plans/iso-mount.md). AutoRun is buil
 
 Linux apps pushing notifications need to be handled somehow.
 
+Done and on the EeePC: [plans/notifications.md](plans/notifications.md) (from upstream PR #45).
+
 ## E-mail this file through the Linux mail program
 
 File and Folder Tasks » "E-mail this file" (and Send To » Mail Recipient) only says "Not implemented yet" now

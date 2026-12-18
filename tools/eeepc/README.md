@@ -99,6 +99,7 @@ another one.
 | Tool | What it does |
 |---|---|
 | `sample.py SECONDS [DELAY]`, `sample.py -- COMMAND...` | CPU (percent of one logical CPU), wakeups a second and RSS of the user's processes and Xorg, from `/proc` |
+| `ctxsw.sh SECONDS NAME...` | Copy it to `/tmp/w4w-ctxsw.sh` there: the context switches of each named process (all threads) over SECONDS, for helpers that wake too rarely for `sample.py` (notify, tray, supervisor, wm, proxy.exe; a 5 s poll would be 12 a minute) |
 | `login-time.py copy DIR`, `run DIR [options]`, `processes [PID]` | The XP session's start, step by step, and its processes' memory, on an Xvfb with a copy of the prefix and Wine, next to the live session; `processes` gives the live session's memory. The screen saver must be off, and old and new must be compared in turn (see its head and [plans/performance.md](../../plans/performance.md)) |
 | `logoff-watch.sh OUTDIR [NAME...]` | Run there with `sudo`, then log off: the signals sent to the named processes and their senders (a kernel trace instance, removed afterwards), what the first one writes and how it exits (`strace`), the processes every 0.2 s and logind's sessions before and after. By default for Redshift and Xorg |
 | `prefix-steps.sh` | Copy it to `/tmp/w4w-prefix-steps.sh` there and start it with `nohup`, the user logged off, after `wine/container-build.sh --deploy`: the prefix additions setup.sh runs after a Wine build (`w4w extras`, `linux-apps`, `w4w pins`, `w4w stage`), 9 to 12 minutes; its log ends with "prefix steps done" |

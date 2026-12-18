@@ -9,6 +9,23 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Linux notifications as XP balloons
+
+A Linux program's notification (`notify-send`, a chat or mail client, a low battery) shows as an XP balloon: on the
+program's own icon in the notification area when it has one, otherwise on a temporary icon with the program's icon, which
+goes away with the balloon. Critical notifications get XP's error balloon. Clicking the balloon does what the program
+offers as its default, a right-click on a temporary icon lists its other choices, and several notifications show one after
+another, each for as long as XP shows a balloon. From upstream win4wine's pull request #45, made cheaper for the Atom
+([plan](../plans/notifications.md)).
+
+<img src="images/showcase/notification-balloon-app-icon.png" alt="An XP balloon titled Disk check finished with the text No errors were found on drive C:, pointing at a blue square icon in the notification area" width="330" />
+
+<img src="images/showcase/notification-balloon-temporary-icon.png" alt="An XP balloon titled Updates are ready with the text 12 packages can be installed. Click here to install them., pointing at a temporary gear icon in the notification area" width="420" />
+
+<img src="images/showcase/notification-balloon-critical.png" alt="An XP error balloon with a red cross, titled Battery is low, with the text 7% remaining (about 9 minutes). Plug in the charger." width="410" />
+
+*EeePC, 2026-12-18 (repo 584c84f), sent with `tools/bench/sni-notify.py`.*
+
 ## Maximized captions and Display Properties' sample as on XP
 
 A maximized window's caption is drawn as XP draws it, inside the frame that lies off the screen, with the title moved in by

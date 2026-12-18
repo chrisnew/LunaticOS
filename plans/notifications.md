@@ -1,7 +1,8 @@
 # Linux notifications as XP balloons (upstream PR #45)
 
-Status (2026-12-18): **tasks 1–8 done (bench); task 9: 584c84f deployed and built on the EeePC, waiting for the user
-to log off and on** (the new supervisor writes `supervisor.pid` and starts notify; the proxy and tray come with it). The user's go: 2026-12-18 ("once the deploy to the EeePC confirmed to be
+Status (2026-12-18): **finished, on the EeePC** (584c84f, checked there 2026-12-18 after the user's relogin). Not tried
+there yet: a real application's notification (HexChat runs there; a private message while its window is not active
+should give a balloon on its tray icon) and a click on a balloon there (both checked on the bench). The user's go: 2026-12-18 ("once the deploy to the EeePC confirmed to be
 working", after the upstream sync of 2026-12-17, which is finished).
 
 ## Why
@@ -38,7 +39,7 @@ found the code and tests solid but its plumbing costly on the Atom. Taking it me
 | 6 | Remove the Windows 7 paths (`WIN4WINE_SHELL=win7`, NIIF_LARGE_ICON) and share `proxy_running`/`supervisor_alive` between the two helpers | done 2026-12-18, bench (sharing in task 4) |
 | 7 | Setup: nothing new to build against (same pkg-config set as tray); check that no other notification daemon is D-Bus-activated in our session first (the EeePC: `ls /usr/share/dbus-1/services/ | grep -i notif`); `libnotify-bin` (notify-send) only if a test needs it | done 2026-12-18 (nothing new) |
 | 8 | Bench: notify-send and a program with a tray icon (e.g. nm-applet or a test SNI) show balloons; pictures | done 2026-12-18, bench |
-| 9 | EeePC (ask first): deploy, relogin, a few apps' notifications; idle wakeups and CPU with `eee.sh sample` before and after (the bar: no new idle wakeups); showcase picture from there; IDEAS.md entry closed | in progress: deployed, relogin asked |
+| 9 | EeePC (ask first): deploy, relogin, a few apps' notifications; idle wakeups and CPU with `eee.sh sample` before and after (the bar: no new idle wakeups); showcase picture from there; IDEAS.md entry closed | done 2026-12-18, EeePC |
 
 ## Idle measurements (EeePC)
 
@@ -48,7 +49,12 @@ xptray 0.8% and 17/s, wineserver 0.8% and 113–117/s, Xorg 0.2–0.3% and 6.5/s
 from `/proc/PID/task/*/status` over 60 s (scratch script, `ctxsw.sh`): tray 0, supervisor 0, wm 0 context switches; proxy.exe 6
 (0.1/s). The PR's 5 s polls would be 0.2/s per helper, under sample.py's cutoff: that is why they are counted this way.
 
-After: (task 9)
+After (2026-12-18, repo 584c84f, after the relogin; the session idle with HexChat minimized and no Explorer window
+open, so the totals are not the same scene as before; `eee.sh sample`'s `sample.py 60 5`, twice, with
+[`tools/eeepc/ctxsw.sh`](../tools/eeepc/ctxsw.sh) beside it): **3.6% of one CPU, 125 wakeups/s** and **3.5%, 120 wakeups/s**
+(xp-explorer 1.9–2.0% and 17–19/s, xptray 0.8% and 13/s, wineserver 0.5% and 83–85/s, Xorg 0.1% and 2.3/s, hexchat 2.2/s).
+Over 60 s, three times: notify 2, 0, 0 context switches; tray 0; supervisor 0; wm 3, 0, 0; proxy.exe 6 (0.1/s, as before).
+The bar is met: the notification service and the tray wake for nothing while idle, the proxy no more than before.
 
 ## Progress
 
@@ -148,6 +154,23 @@ After: (task 9)
   **Open question to the user: log off and on.** After that: check that notify runs and owns the name, idle
   `eee.sh sample 60` (twice) and the helpers' context switches over 60 s, notifications (`tools/bench/sni-notify.py`
   there, with and without a tray icon; whatever real application sends some), showcase pictures, IDEAS.md.
+  After the relogin (10:48, by the user): notify (PID 29027) owns `org.freedesktop.Notifications`
+  (`GetConnectionUnixProcessID`), `GetServerInformation` answers `win4wine 0.19 / 1.2`, capabilities `actions body
+  body-markup icon-static`; `supervisor.pid` and `notify-in/` are there. With `tools/bench/sni-notify.py` over ssh (no
+  input into the session): a notification from a process with a tray icon shows on that icon (info balloon); one with
+  `--no-icon` and `--icon software-update-available` on a temporary icon with that icon (the gear from the HighContrast
+  theme), which is gone after it; `--urgency critical` gives the error balloon; the proxy answers `closed ID ID 1` when a
+  balloon ran out, `closed ID ID 2` when the sender (and its icon) ended first, including one still queued behind another
+  balloon. One crop taken while a second sender's icon was added showed two "show hidden icons" chevrons; the same
+  order again (six crops, 0.7 s apart) showed one, so it was most likely caught mid-repaint: not reproduced, no bug filed.
+  Idle numbers above; the helpers' count is now [`tools/eeepc/ctxsw.sh`](../tools/eeepc/ctxsw.sh) (eeepc skill).
+  Pictures: [docs/showcase.md](../docs/showcase.md#linux-notifications-as-xp-balloons)
+  (`notification-balloon-app-icon.png`, `-temporary-icon.png`, `-critical.png`, crops of the tray, since the taskbar
+  showed the user's own chat window). IDEAS.md "Notification manager" closed with a link to this plan.
+
+  ![A balloon on the sender's own tray icon](../docs/images/showcase/notification-balloon-app-icon.png)
+  ![A balloon on a temporary icon](../docs/images/showcase/notification-balloon-temporary-icon.png)
+  ![A critical notification as XP's error balloon](../docs/images/showcase/notification-balloon-critical.png)
 
 ## Notes
 
