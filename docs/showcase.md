@@ -9,6 +9,21 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## My Pictures, My Music and the desktop are the Linux folders
+
+XP's desktop, My Pictures, My Music, My Videos and Downloads are the Linux folders `~/Desktop`, `~/Pictures` and so on: a
+picture saved by a Linux program is in My Pictures at once, without F5, with its thumbnail and XP's Picture Tasks, and in
+the My Pictures Slideshow screen saver; what XP saves is in the Linux folder. My Documents is the home folder, with My
+Pictures and My Music inside it as on XP ([plan](../plans/xdg-folders.md)).
+
+<img src="images/showcase/xdg-my-pictures.png" alt="My Pictures at H:\Pictures with Picture Tasks (View as a slide show, Print pictures), a picture called from-linux made by a Linux program, a folder Made in XP and three older pictures" width="799" />
+
+<img src="images/showcase/xdg-my-documents.png" alt="My Documents, the home folder, with My Music and My Pictures in XP's icons beside the other Linux folders Desktop, Documents, Downloads, Public, Templates and Videos" width="801" />
+
+<img src="images/showcase/xdg-slideshow.png" alt="Display Properties, Screen Saver tab, with My Pictures Slideshow chosen and one of the pictures from ~/Pictures in the preview" width="404" />
+
+*Bench, 2026-12-18 (repo 8210b40).*
+
 ## Linux notifications as XP balloons
 
 A Linux program's notification (`notify-send`, a chat or mail client, a low battery) shows as an XP balloon: on the

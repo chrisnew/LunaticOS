@@ -1,10 +1,10 @@
 # Plan: share the user folders between XP and Linux (XDG user directories)
 
-Status (2026-12-18): **tasks 1, 2, 3 and 3b done on the bench; next: task 4** (screenshots and docs), then task 5 (the
-EeePC, ask first). In task 3 the user answered the one open question (option 2 of
-[Open](#open-the-names-in-my-documents)): My Pictures, My Music and My Video point into My Documents (`H:\Pictures` …),
-built in 3b. The user picked this plan as the next feature (plans/follow-up-2026-12-16.md task 6) and chose **A** for My
-Documents: it stays the home folder `H:\`. Brought up to date with the Go code of the 2026-12-13 port on 2026-12-18.
+Status (2026-12-18): **tasks 1–4 done on the bench** (code 4cd9c96, f4079c3, 8210b40; pictures and docs). **Next: task
+5, the EeePC — asked the user 2026-12-18, waiting for the OK.** In task 3 the user answered the one open question
+(option 2 of [Open](#open-the-names-in-my-documents)): My Pictures, My Music and My Video point into My Documents
+(`H:\Pictures` …), built in 3b. The user picked this plan as the next feature (plans/follow-up-2026-12-16.md task 6) and
+chose **A** for My Documents: it stays the home folder `H:\`.
 
 Goal: a file saved in XP's My Pictures, My Music, My Videos, Downloads or on the XP desktop is in the matching Linux folder
 (`~/Pictures`, `~/Music`, ...), and the other way round. XP programs keep seeing ordinary `C:\users\cr\...` paths. For the
@@ -115,9 +115,9 @@ Asked the user 2026-12-18 (task 3 finding above). **Answered 2026-12-18: option 
 | 1 | `StageUserDirs` in `w4w/internal/stage/userdirs.go`, Go tests first, `xdg-user-dirs` in setup.sh and the bench's Dockerfile | done 2026-12-18 | Go tests (amd64, 386) | 4cd9c96 | see As built |
 | 2 | `StageFolders` marks linked Pictures and Music, tests | done 2026-12-18 | Go tests (amd64, 386) | this commit | see As built |
 | 3 | Bench: the checks below, from a prefix with real folders as on the EeePC | done 2026-12-18 | bench `w4w-xdg` | (no code) | see Findings; the names in My Documents went to 3b |
-| 3b | My Pictures, My Music, My Video = `H:\Pictures`, `H:\Music`, `H:\Videos` (Open, option 2): by hand on the bench, then `w4w create` and `extras` | done 2026-12-18 | bench `w4w-xdg` | this commit | in `w4w stage`, not create/extras: see As built |
-| 4 | Screenshots, showcase, docs (architecture.md, INSTALL.md, IDEAS.md) | open | - | - | next; skill `screenshots` |
-| 5 | EeePC: back up, deploy through setup, log out and in, checks, LOG.md | open | - | - | **ask the user first** |
+| 3b | My Pictures, My Music, My Video = `H:\Pictures`, `H:\Music`, `H:\Videos` (Open, option 2): by hand on the bench, then `w4w create` and `extras` | done 2026-12-18 | bench `w4w-xdg` | 8210b40 | in `w4w stage`, not create/extras: see As built |
+| 4 | Screenshots, showcase, docs (architecture.md, INSTALL.md, IDEAS.md) | done 2026-12-18 | bench | this commit | IDEAS.md: the user's own uncommitted entry, updated in the working tree only |
+| 5 | EeePC: back up, deploy through setup, log out and in, checks, LOG.md | asked 2026-12-18, waiting | - | - | **ask the user first** |
 
 ### Task 1: `StageUserDirs`
 
@@ -247,6 +247,19 @@ Skill `screenshots`: My Pictures with a picture copied from Linux, the desktop w
 (what `w4w stage` does before a session: the table row near line 32 and the session start near line 317),
 [INSTALL.md](../INSTALL.md) ("What the script does": `xdg-user-dirs`, which folders are shared), and the IDEAS.md entry
 "Share user folders between Windows and Linux" (done, pointing here; commit only that entry with `tools/stage-edit.py`).
+
+**As built (2026-12-18):** bench pictures in [docs/showcase.md](../docs/showcase.md) "My Pictures, My Music and the
+desktop are the Linux folders":
+
+<img src="../docs/images/showcase/xdg-my-pictures.png" alt="My Pictures at H:\Pictures with Picture Tasks and a picture made by a Linux program" width="799" />
+
+<img src="../docs/images/showcase/xdg-my-documents.png" alt="My Documents with My Music and My Pictures in XP's icons" width="801" />
+
+<img src="../docs/images/showcase/xdg-slideshow.png" alt="My Pictures Slideshow's preview with a picture from ~/Pictures" width="404" />
+
+architecture.md (the session's startup order: a bullet on the user folders), INSTALL.md (step 6). The IDEAS.md entry
+"Share user folders between Windows and Linux" is the user's own uncommitted note: its last line was updated in the
+working tree, not committed. Replace the pictures with EeePC ones in task 5.
 
 ### Task 5: on the EeePC (ask first)
 

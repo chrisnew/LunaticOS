@@ -316,7 +316,16 @@ It owns `org.freedesktop.Notifications` on the session bus and has the proxy sho
 - Startup order: XP's logon screen → WM (waited for until it sets `_NET_SUPPORTING_WM_CHECK`, at most 3 s) → tray → notify → fcitx5 →
   updating the prefix (`w4w stage`), with the keyboard layout (`.local/bridge/keyboard apply`, `session/keyboard.c`) set beside it; both end before
   the shell starts → proxy → the XP shell. No Wine starts before the shell, except by `w4w stage` to update the prefix after a
-  new Wine, and it stops that one: Wine's desktop process keeps the environment of the program that started it.
+  new Wine (or to write the user folders' registry values when they change, below), and it stops that one: Wine's desktop
+  process keeps the environment of the program that started it.
+- **The user folders are the Linux ones** (`w4w stage`, `w4w/internal/stage/userdirs.go`, [plan](../plans/xdg-folders.md)):
+  before each session the profile's Desktop, Documents, Pictures, Music, Videos and Downloads become links to the XDG user
+  folders (`~/Desktop`, `~/Pictures` …, from `~/.config/user-dirs.dirs`, which `xdg-user-dirs-update` writes when it is
+  missing). Wine makes such a link only when it creates the profile folder. A real folder's files move over first, only
+  when no name is in both; nothing is overwritten. Templates and Public stay XP's. `StageFolders` marks the linked Pictures
+  and Music with XP's `desktop.ini`, and My Pictures, My Music and My Video point into My Documents (`H:\Pictures` …, the
+  home folder), as on XP, so that XP names them "My Pictures" there and shows Picture Tasks; one `regedit` import when
+  these values change (`.xp-shell-folders` in the prefix).
 - Once the taskbar is up, the screen saver and lock screen, the permission prompt's agent and the USB sticks start at once. The
   rest waits, so that the desktop is usable sooner: the Linux apps' Start menu after 5 s, network drives after 10 s, Samba after
   12 s, My Network Places after 15 s, and the Start menu's most used programs (`startmenu.exe recent`, in the shell's Wine)

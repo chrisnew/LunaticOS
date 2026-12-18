@@ -81,6 +81,11 @@ once. Setup rewrites the session and replaces a Python Welcome screen with the C
 4. Extracts only the needed files from the ISO (`.local/assets`), and finds out the XP's language (Japanese or English).
 5. Generates the locale of that language (`ja_JP.UTF-8` or `en_US.UTF-8`).
 6. Creates the XP prefix (`.local/prefix`), with that XP's fonts and settings (see "English XP" below).
+   **XP's desktop, My Pictures, My Music, My Videos and Downloads are your Linux folders** (`~/Desktop`, `~/Pictures`, …,
+   the XDG user folders of `xdg-user-dirs`): from the first logon, and on an existing install from the next one, the
+   prefix's folders become links to them. Files already in XP's folders move into the Linux ones; when a name is in both,
+   that folder is left as it is and the session's log says so. My Documents stays your home folder, with My Pictures and
+   My Music inside it as on XP.
 7. Writes `~/.config/win4wine/session.json` and registers the session "XP Shell (Wine, X11)".
 8. On a virtual machine whose virtual graphics card is slow to read back from (QEMU's standard VGA, Hyper-V, VirtualBox's
    VBoxVGA and VBoxSVGA), makes X draw in memory first (`/etc/X11/xorg.conf.d/20-win4wine-shadowfb.conf`, modesetting's
