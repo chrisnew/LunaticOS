@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"win4wine/w4w/internal/testkit"
+	"win4wine/w4w/internal/textenc"
 	"win4wine/w4w/internal/winerun"
 )
 
@@ -313,5 +314,85 @@ func TestUserDirsMarked(t *testing.T) {
 	want := `C:\users\` + user + `\Pictures`
 	if len(folders) != 1 || folders[0] != want {
 		t.Errorf("attrib +s on %q, want only %q", folders, want)
+	}
+}
+
+// My Pictures, My Music and My Video are under H:\ when the profile folder
+// is linked to its XDG folder in the home folder; else Wine's default.
+func TestShellFolders(t *testing.T) {
+	outside := t.TempDir()
+	c := newUserDirsCase(t, `XDG_PICTURES_DIR="$HOME/Bilder"
+XDG_MUSIC_DIR="$HOME/Media/Musik"
+XDG_VIDEOS_DIR="`+outside+`"
+`)
+	for _, dir := range []string{"Bilder", "Media/Musik"} {
+		c.mkdir(filepath.Join(c.home, dir))
+	}
+	user := winerun.LoginName()
+	check := func(want map[string][2]string) {
+		t.Helper()
+		got := map[string][2]string{}
+		for _, f := range ShellFolders(c.prefix) {
+			got[f.name] = [2]string{f.expand, f.plain}
+		}
+		for name, w := range want {
+			if got[name] != w {
+				t.Errorf("%s: %q, want %q", name, got[name], w)
+			}
+		}
+	}
+	defaults := map[string][2]string{
+		"My Pictures": {`%USERPROFILE%\Pictures`, `C:\users\` + user + `\Pictures`},
+		"My Music":    {`%USERPROFILE%\Music`, `C:\users\` + user + `\Music`},
+		"My Video":    {`%USERPROFILE%\Videos`, `C:\users\` + user + `\Videos`},
+		"My Videos":   {`%USERPROFILE%\Videos`, `C:\users\` + user + `\Videos`},
+	}
+	check(defaults) // nothing linked yet
+	StageUserDirs(c.prefix)
+	check(map[string][2]string{
+		"My Pictures": {`H:\Bilder`, `H:\Bilder`},
+		"My Music":    {`H:\Media\Musik`, `H:\Media\Musik`},
+		"My Video":    defaults["My Video"], // linked, but not in the home folder
+	})
+	// A profile folder left real (a name in both) keeps the default.
+	if err := os.Remove(filepath.Join(c.profile, "Pictures")); err != nil {
+		t.Fatal(err)
+	}
+	c.mkdir(filepath.Join(c.profile, "Pictures"))
+	check(map[string][2]string{"My Pictures": defaults["My Pictures"]})
+}
+
+// StageShellFolders imports the values once, and again only when they change.
+func TestStageShellFolders(t *testing.T) {
+	c := newUserDirsCase(t, standardDirs)
+	c.makeStandard()
+	wine := testkit.Install(t, filepath.Join(c.home, "..", "runtime"))
+	t.Setenv("PATH", c.bin+":/usr/bin:/bin")
+	StageUserDirs(c.prefix)
+	regedits := func() []testkit.Call {
+		var found []testkit.Call
+		for _, call := range wine.Calls(t) {
+			if call.Program == "wine" && len(call.Args) > 0 && strings.HasSuffix(call.Args[0], "regedit.exe") {
+				found = append(found, call)
+			}
+		}
+		return found
+	}
+	StageShellFolders(c.prefix, wine.Path)
+	calls := regedits()
+	if len(calls) != 1 {
+		t.Fatalf("%d regedit runs, want 1", len(calls))
+	}
+	text := textenc.UTF16(calls[0].File)
+	for _, want := range []string{`[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders]`,
+		`"My Pictures"="H:\\Pictures"`, `"My Video"="H:\\Videos"`, `"My Music"=hex(2):`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no %q in\n%s", want, text)
+		}
+	}
+	wine.Reset(t)
+	StageShellFolders(c.prefix, wine.Path)
+	if n := len(regedits()); n != 0 {
+		t.Errorf("%d regedit runs the second time, want 0", n)
 	}
 }

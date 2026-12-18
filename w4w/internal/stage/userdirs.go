@@ -8,9 +8,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"win4wine/w4w/internal/pyshutil"
+	"win4wine/w4w/internal/textenc"
 	"win4wine/w4w/internal/winerun"
+	"win4wine/w4w/internal/xputil"
 )
 
 // XP's My Pictures, My Music, the desktop and the other user folders are the
@@ -242,4 +245,107 @@ func linkedUserDir(prefix, relative, folder string) bool {
 	want, err1 := filepath.EvalSymlinks(target)
 	got, err2 := filepath.EvalSymlinks(folder)
 	return err1 == nil && err2 == nil && want == got
+}
+
+// shellFolderValues are the registry names of the folders that XP shows
+// inside My Documents (H:\, the home folder): XP's own and Wine's.
+var shellFolderValues = []struct {
+	name   string
+	values []string
+}{
+	{"Pictures", []string{"My Pictures"}},
+	{"Music", []string{"My Music"}},
+	{"Videos", []string{"My Video", "My Videos"}},
+}
+
+// shellFolder is one value for both Explorer keys: User Shell Folders gets
+// expand, Shell Folders plain.
+type shellFolder struct{ name, expand, plain string }
+
+// ShellFolders are the values that StageShellFolders writes: a profile
+// folder linked to its XDG folder in the home folder is that folder under
+// H:\ (My Documents), as XP keeps My Pictures in My Documents, so that XP
+// calls it My Pictures there and not "USER's Pictures"; any other is
+// Wine's default, the profile folder.
+func ShellFolders(prefix string) []shellFolder {
+	user := winerun.LoginName()
+	profile := filepath.Join(prefix, "drive_c/users", user)
+	text, _ := os.ReadFile(userDirsConfig())
+	home, _ := filepath.EvalSymlinks(os.Getenv("HOME"))
+	var result []shellFolder
+	for _, f := range shellFolderValues {
+		expand := `%USERPROFILE%\` + f.name
+		plain := `C:\users\` + user + `\` + f.name
+		folder := filepath.Join(profile, f.name)
+		if target, ok := xdgTarget(prefix, string(text), f.name); ok && home != "" && pyshutil.IsSymlink(folder) {
+			want, err1 := filepath.EvalSymlinks(target)
+			got, err2 := filepath.EvalSymlinks(folder)
+			if err1 == nil && err2 == nil && want == got && within(want, home) {
+				relative, err := filepath.Rel(home, want)
+				if err == nil && relative != "." {
+					expand = `H:\` + strings.ReplaceAll(relative, "/", `\`)
+					plain = expand
+				}
+			}
+		}
+		for _, value := range f.values {
+			result = append(result, shellFolder{value, expand, plain})
+		}
+	}
+	return result
+}
+
+// StageShellFolders writes ShellFolders into the prefix's registry, when
+// they differ from what it wrote last (.xp-shell-folders).
+func StageShellFolders(prefix, wine string) {
+	folders := ShellFolders(prefix)
+	var lines []string
+	for _, f := range folders {
+		lines = append(lines, f.name+"="+f.expand+"|"+f.plain)
+	}
+	want := strings.Join(lines, "\n") + "\n"
+	marker := filepath.Join(prefix, ".xp-shell-folders")
+	if data, err := os.ReadFile(marker); err == nil && string(data) == want {
+		return
+	}
+	env := winerun.Unset(winerun.Env(nil, "WINEPREFIX="+prefix, "WINEDEBUG=-all"), "WINEARCH")
+	defer func() {
+		server := filepath.Join(filepath.Dir(wine), "wineserver")
+		xputil.Run(env, false, 15*time.Second, server, "-k")
+		xputil.Run(env, false, 15*time.Second, server, "-w")
+	}()
+	// One import, not a Wine start per value.
+	quote := func(text string) string { return `"` + strings.ReplaceAll(text, `\`, `\\`) + `"` }
+	var b strings.Builder
+	b.WriteString("Windows Registry Editor Version 5.00\r\n\r\n")
+	explorer := `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\`
+	b.WriteString("[" + explorer + "User Shell Folders]\r\n")
+	for _, f := range folders {
+		b.WriteString(quote(f.name) + "=hex(2):" + winerun.HexBytes(textenc.UTF16LEBytes(f.expand+"\x00")) + "\r\n")
+	}
+	b.WriteString("\r\n[" + explorer + "Shell Folders]\r\n")
+	for _, f := range folders {
+		b.WriteString(quote(f.name) + "=" + quote(f.plain) + "\r\n")
+	}
+	b.WriteString("\r\n")
+	// Not fatal: a failed stage would end the session before it starts.
+	temp, err := os.MkdirTemp("", "w4w-shell-folders")
+	if err != nil {
+		fmt.Printf("user folders: %v\n", err)
+		return
+	}
+	defer os.RemoveAll(temp)
+	reg := filepath.Join(temp, "shell-folders.reg")
+	if err := textenc.WriteUTF16(reg, b.String()); err != nil {
+		fmt.Printf("user folders: %v\n", err)
+		return
+	}
+	status := xputil.RunQuiet(env, false, 120*time.Second, wine, `C:\windows\syswow64\regedit.exe`, "/S",
+		winerun.WindowsPath(reg))
+	if status != 0 {
+		fmt.Printf("user folders: regedit failed (%d), the shell folders stay as they were\n", status)
+		return
+	}
+	must(xputil.WriteText(marker, want))
+	fmt.Printf("user folders: My Pictures is %s\n", folders[0].plain)
 }

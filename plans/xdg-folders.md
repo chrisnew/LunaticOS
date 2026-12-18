@@ -1,9 +1,10 @@
 # Plan: share the user folders between XP and Linux (XDG user directories)
 
-Status (2026-12-18): **tasks 1 and 2 done (unit tests), task 3 next** (the bench). The user picked this plan as the next feature
-(plans/follow-up-2026-12-16.md task 6) and chose **A** for My Documents: it stays the home folder `H:\`. Brought up to
-date with the Go code of the 2026-12-13 port on 2026-12-18 (it was written for the Python `prefix/*.py`, now gone).
-Not yet tried in a session: that is task 3.
+Status (2026-12-18): **tasks 1, 2, 3 and 3b done on the bench; next: task 4** (screenshots and docs), then task 5 (the
+EeePC, ask first). In task 3 the user answered the one open question (option 2 of
+[Open](#open-the-names-in-my-documents)): My Pictures, My Music and My Video point into My Documents (`H:\Pictures` …),
+built in 3b. The user picked this plan as the next feature (plans/follow-up-2026-12-16.md task 6) and chose **A** for My
+Documents: it stays the home folder `H:\`. Brought up to date with the Go code of the 2026-12-13 port on 2026-12-18.
 
 Goal: a file saved in XP's My Pictures, My Music, My Videos, Downloads or on the XP desktop is in the matching Linux folder
 (`~/Pictures`, `~/Music`, ...), and the other way round. XP programs keep seeing ordinary `C:\users\cr\...` paths. For the
@@ -69,8 +70,10 @@ Slideshow screen saver.
 
 ## Decisions
 
-- **Symlinks in the profile, not registry paths.** `C:\users\cr\Pictures` points to `~/Pictures`. Pointing
-  `User Shell Folders` at `H:\Pictures` would show drive H: paths where XP shows profile paths.
+- **Symlinks in the profile.** `C:\users\cr\Pictures` points to `~/Pictures`, for programs that build the path from
+  `%USERPROFILE%`. **And (user, 2026-12-18) My Pictures, My Music and My Video point into My Documents**
+  (`User Shell Folders` = `H:\Pictures`, `H:\Music`, `H:\Videos`), as on XP, where they are inside My Documents:
+  otherwise XP names them "USER's Pictures" in My Documents (task 3).
 - **Shared: Desktop, Pictures, Music, Videos, Downloads, and the profile's Documents.** **Not shared: Templates** (XP keeps
   the "New" menu's templates there, and it is under `AppData`), **Public / All Users** (XDG's Public is a different thing),
   and everything in `AppData`.
@@ -91,14 +94,29 @@ Slideshow screen saver.
   The alternatives were B (`~/Documents`, Pictures and Music not inside it) and C (`~/Documents` with the XDG folders
   moved into it, Linux paths become `~/Documents/Pictures`).
 
+## Open: the names in My Documents
+
+Asked the user 2026-12-18 (task 3 finding above). **Answered 2026-12-18: option 2**, built in task 3b. Options:
+
+- **1. Leave it.** My Documents shows "tester's Pictures" and "tester's Music" with XP's icons; the Start menu, the folder
+  tree and the desktop say "My Pictures"/"My Music" and open `C:\users\tester\Pictures`. No more work.
+- **2. My Pictures and My Music point into My Documents** (`User Shell Folders` "My Pictures" = `H:\Pictures`, "My Music"
+  = `H:\Music`, and "My Video" = `H:\Videos`), as on XP, where they are `My Documents\My Pictures`. My Documents then
+  shows "My Pictures"/"My Music"; the Start menu's My Pictures opens `H:\Pictures` (address bar `H:\Pictures`). The
+  profile links stay, for programs that build `%USERPROFILE%\Pictures`; browsing to `C:\users\tester\Pictures` would
+  show "tester's Pictures" instead (rarely seen). Work: `w4w create` and, for existing prefixes, `w4w/internal/extras`
+  with `Version` raised; tried on the bench first, dropped if XP still says "tester's". It reverses the plan's decision
+  "symlinks, not registry paths" for these three values only.
+
 ## Tasks
 
 | # | Task | Status | Where checked | Commit | Notes |
 |---|---|---|---|---|---|
 | 1 | `StageUserDirs` in `w4w/internal/stage/userdirs.go`, Go tests first, `xdg-user-dirs` in setup.sh and the bench's Dockerfile | done 2026-12-18 | Go tests (amd64, 386) | 4cd9c96 | see As built |
 | 2 | `StageFolders` marks linked Pictures and Music, tests | done 2026-12-18 | Go tests (amd64, 386) | this commit | see As built |
-| 3 | Bench: the checks below, from a prefix with real folders as on the EeePC | open | - | - | next; stop if XP deletes through a link |
-| 4 | Screenshots, showcase, docs (architecture.md, INSTALL.md, IDEAS.md) | open | - | - | skill `screenshots` |
+| 3 | Bench: the checks below, from a prefix with real folders as on the EeePC | done 2026-12-18 | bench `w4w-xdg` | (no code) | see Findings; the names in My Documents went to 3b |
+| 3b | My Pictures, My Music, My Video = `H:\Pictures`, `H:\Music`, `H:\Videos` (Open, option 2): by hand on the bench, then `w4w create` and `extras` | done 2026-12-18 | bench `w4w-xdg` | this commit | in `w4w stage`, not create/extras: see As built |
+| 4 | Screenshots, showcase, docs (architecture.md, INSTALL.md, IDEAS.md) | open | - | - | next; skill `screenshots` |
 | 5 | EeePC: back up, deploy through setup, log out and in, checks, LOG.md | open | - | - | **ask the user first** |
 
 ### Task 1: `StageUserDirs`
@@ -203,6 +221,25 @@ Check, with a shot for each (Read the PNG):
 
 Long look-and-click runs can go to the `bench-driver` agent (skill `bench`). Write every finding in "Findings".
 
+### Task 3b: My Pictures, My Music and My Video inside My Documents
+
+**As built (2026-12-18):** by hand first (`reg add` of the three values in both Explorer keys, bench): My Documents
+then says "My Music" and "My Pictures", and Start » My Pictures opens `H:\Pictures` **with XP's Picture Tasks** (View as
+a slide show, Print pictures), which the profile path did not show. Then built in `w4w stage`, not in `w4w create` or
+`extras` as the Open section guessed, because the path follows `user-dirs.dirs`: `ShellFolders(prefix)` and
+`StageShellFolders(prefix, wine)` in userdirs.go, called in `Main` after `StageFolders`.
+- A profile folder linked to its XDG folder **inside the home folder** gets `H:\` plus the path relative to the home
+  (`~/Bilder` → `H:\Bilder`); any other (not linked, a name in both, a folder outside the home) gets Wine's default
+  (`%USERPROFILE%\Pictures`, `C:\users\USER\Pictures`). Names: `My Pictures`, `My Music`, and `My Video` (XP's) plus
+  `My Videos` (Wine's).
+- One `regedit /S` import (32-bit regedit, HKCU), only when the values differ from `.xp-shell-folders` in the prefix,
+  which records what was written. **Not fatal**: the supervisor ends the session when `w4w stage` fails, so a failed
+  import prints a line and leaves the marker unwritten (tried again at the next logon).
+- Tests `TestShellFolders`, `TestStageShellFolders` (one import, none the second time).
+- Bench: values reset to Wine's default, `sync`, `start`: `user folders: My Pictures is H:\Pictures`, `user.reg` has
+  all eight values; My Documents and Start » My Pictures as in the hand test; a second session imports nothing.
+- The "Pictures" under Other Places in My Pictures is XP's Shared Pictures (Wine's `Public\Pictures`): not new.
+
 ### Task 4: pictures and docs
 
 Skill `screenshots`: My Pictures with a picture copied from Linux, the desktop with a file saved from Linux; picture in
@@ -222,7 +259,9 @@ Ask the user before anything. Then:
    follow-up plan did (it builds w4w and runs `w4w stage`), log in. Repeat task 3's checks there (skill `eeepc`), and time
    opening My Pictures with the demo's pictures in it.
 4. LOG.md entry (skill `eeepc`), with the "Setup:" line (it came through setup). Undo: remove each link, make the folder
-   again, `tar -xf` the backup; remove `~/.config/user-dirs.dirs`.
+   again, `tar -xf` the backup; remove `~/.config/user-dirs.dirs`; set `My Pictures`, `My Music`, `My Video`, `My Videos`
+   back to `%USERPROFILE%\…` (User Shell Folders) and `C:\users\cr\…` (Shell Folders), and remove
+   `<prefix>/.xp-shell-folders`. Before step 2, also save both keys: `wine reg export` of each into the backup folder.
 
 ## Risks
 
@@ -236,4 +275,27 @@ Ask the user before anything. Then:
 
 ## Findings
 
-(none yet)
+- **Task 3, 2026-12-18:** own bench container `w4w-xdg` (the image rebuilt for `xdg-user-dirs`). `bench.sh up` does not run
+  `w4w stage`; the first `start` does. So the EeePC's state is made by hand between `up` and the first `start`: real
+  profile Pictures (our `desktop.ini`, `Screenshots`, three JPEGs), Music (our `desktop.ini`), Desktop (a text file),
+  `~/Pictures` present, no `user-dirs.dirs`.
+- **Task 3 results (bench, 2026-12-18), all as wanted:**
+  - First session: `supervisor.log` has six `user folders:` lines (Desktop 1 moved, Pictures 4 moved, the others 0);
+    `xdg-user-dirs-update` wrote `user-dirs.dirs` and made the folders. Our `desktop.ini` was dropped and written again
+    through the link by `StageFolders`: `~/Pictures` has `user.DOSATTRIB` 0x4 (system), its `desktop.ini` 0x6.
+  - The XP desktop shows the moved text file; My Pictures (Run `explorer /e,C:\users\tester\Pictures`) shows the moved
+    JPEGs with thumbnails, and "My Pictures"/"My Music" with XP's icons in the folder tree.
+  - Linux → XP: a JPEG made in `~/Pictures` and a text file in `~/Desktop` appeared in the open window and on the desktop
+    within 4 s, **no F5**. XP → Linux: New » Folder in My Pictures is in `~/Pictures` at once. XP's `Thumbs.db` shows
+    in `~/Pictures` (expected, Risks).
+  - Delete to the Recycle Bin from My Pictures and from the desktop: only that file went (to `C:\RECYCLER`, the same
+    file system), the links and other files stayed; Restore all items put each back into `~/Pictures`, `~/Desktop`.
+  - A second session: no `user folders:` lines, six links. After `bench.sh prefix` (Wine update of the prefix and
+    `w4w stage`): the six links unchanged.
+  - Display Properties » Screen Saver » My Pictures Slideshow: the preview shows a picture from `~/Pictures`.
+  - **Not as the plan expected:** My Documents (`H:\`) shows the two folders with XP's icons but named **"tester's
+    Pictures"** and **"tester's Music"**, not "My Pictures"/"My Music". Probably XP names a `[DeleteOnCopy]` folder
+    "OWNER's …" when its path is not the user's own special folder path (`H:\Pictures` ≠ `C:\users\tester\Pictures`);
+    not probed further. Before this plan the same entries were plain "Pictures"/"Music" folders (when they existed).
+  - Pictures kept in the scratchpad for task 4 (`keep/`: pics2, mydocs, ss3, desk3, and after 3b mydocs-after,
+    pics-after); they may be gone in a later session: take new ones then.

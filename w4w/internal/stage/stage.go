@@ -561,6 +561,8 @@ func Main(args []string) int {
 		// XP's user folders are the Linux ones; then their XP names and icons.
 		StageUserDirs(prefix)
 		StageFolders(prefix, wine)
+		// ... and inside My Documents, as on XP.
+		StageShellFolders(prefix, wine)
 	}
 	return 0
 }
