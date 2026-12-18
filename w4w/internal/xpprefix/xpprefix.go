@@ -365,8 +365,13 @@ var xpClasses = []struct {
 		// a folder view, saved when a window navigates back or closes.
 		"{95ce8412-7027-11d1-b879-006008059382}", "{7febaf7c-18cf-11d2-993f-00a0c91f3880}"}},
 	// The desktop's Internet icon (it opens Internet Explorer 6) and ShellWindows,
-	// which IE6 asks for; Wine registers both to its own ieframe.dll.
-	{"shdocvw.dll", []string{"{871c5380-42a0-1069-a2ea-08002b30309d}", "{9ba05972-f6a8-11cf-a442-00a0c90a8f39}"}},
+	// which IE6 asks for; Wine registers both to its own ieframe.dll. And the
+	// "IShellFolder marshaler app compat stub": XP's shdocvw names it as the
+	// proxy/stub of IShellFolder and IShellFolder2 in the 32-bit view when it
+	// loads, but only its INF registers the class. Without it, Preview with a
+	// Picture and Fax Viewer already open closed that viewer and showed nothing.
+	{"shdocvw.dll", []string{"{871c5380-42a0-1069-a2ea-08002b30309d}", "{9ba05972-f6a8-11cf-a442-00a0c90a8f39}",
+		"{bf50b68e-29b8-4386-ae9c-9734d5117cd5}"}},
 }
 
 // XPRegistrations is xp_registrations(assets): XP's own registry entries
