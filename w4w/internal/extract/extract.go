@@ -78,10 +78,13 @@ var files = concat(
 	// dialog and texts, and win32k.sys, for the "(Not Responding)" of a hung
 	// window's title, a message of its message table (bridge-wm/hung.c). And
 	// a connection's Properties (xp-explorer/helpers/netprops.c): netcfgx.dll's
-	// TCP/IP pages and texts, and the network INFs that name the items.
+	// TCP/IP pages and texts, and the network INFs that name the items. And
+	// irprops.cpl, whose icons are the Bluetooth devices' pictures in our
+	// Bluetooth Devices (xp-explorer/helpers/lunaticbt.c, which takes its pages
+	// and texts from xpsp2res.dll); it stays in C:\xp\tray, beside Wine's own.
 	fromKeys(keys("stobject.dll", "powercfg.cpl", "batmeter.dll", "netshell.dll", "sndvol32.exe", "xpsp2res.dll",
 		"hotplug.dll", "newdev.dll", "winsrv.dll", "win32k.sys", "netcfgx.dll", "nettcpip.inf",
-		"netmscli.inf", "netserv.inf", "netpschd.inf"), "tray"),
+		"netmscli.inf", "netserv.inf", "netpschd.inf", "irprops.cpl"), "tray"),
 	// Internet Explorer 6 for the desktop's Internet icon, installed beside its
 	// iexplore.exe (`w4w extras`), never over Wine's system DLLs; and
 	// mshta.exe, which shows LunaticOS's Help and Support pages with its engine.
@@ -301,9 +304,10 @@ func missingGroups(output string) []string {
 		fonts = append(fonts, "fonts/"+f.name)
 	}
 	checks := map[string][]string{
-		"cpl":  {"cpl/desk.cpl", "cpl/sysdm.cpl"},
-		"tray": {"tray/hotplug.dll", "tray/winsrv.dll", "tray/win32k.sys", "tray/netcfgx.dll", "tray/nettcpip.inf"},
-		"ie":   {"ie/iexplore.exe", "ie/mshta.exe"}, "wmp": {"wmp/wmplayer.exe"}, "inf": {"inf/hivecls.inf"},
+		"cpl": {"cpl/desk.cpl", "cpl/sysdm.cpl"},
+		"tray": {"tray/hotplug.dll", "tray/winsrv.dll", "tray/win32k.sys", "tray/netcfgx.dll", "tray/nettcpip.inf",
+			"tray/irprops.cpl"},
+		"ie": {"ie/iexplore.exe", "ie/mshta.exe"}, "wmp": {"wmp/wmplayer.exe"}, "inf": {"inf/hivecls.inf"},
 		"shell": {"shell/shimgvw.dll", "shell/photowiz.dll"},
 		"media": {"media"}, "duser": {"system32/duser.dll"}, "intl": {"intl/input.dll"},
 		"themes": {"themes/Windows Classic.theme"}, "screensavers": {"screensavers/ssstars.scr"},

@@ -57,7 +57,8 @@ image a CD drive (linux-launch.exe, iso-mount); network drives over SMB, with
 XP's Map Network Drive and Disconnect dialogs and a network provider of ours
 (lunaticnp.dll, smb-connect); XP's Sharing tab, which shares folders through
 Samba (ntshrui.dll, lunaticshare.dll, smb-share); Control Panel's User
-Accounts, which opens XP's accounts dialog (our nusrmgr.cpl); and XP's Regional
+Accounts, which opens XP's accounts dialog (our nusrmgr.cpl); Control Panel's
+Bluetooth Devices in XP's look (our bthprops.cpl, plans/bluetooth.md); and XP's Regional
 and Language Options, whose input languages the session's keyboard layout follows
 (session/keyboard.c); and XP's database components, ADO and the Jet 4.0 engine,
 for programs with an Access database (plans/jet.md); XP's accessories and games
@@ -78,7 +79,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "66"
+const Version = "67"
 
 // Marker is the file that records the applied version.
 const Marker = ".xp-extras"
@@ -96,8 +97,11 @@ var (
 	// opens XP's dialog in netplwiz.dll in place of XP's HTML panel; our
 	// systray.exe (xp-explorer/helpers/systray.c), which Sounds and Audio Devices
 	// runs to show the volume icon; and our helpctr.exe (xp-explorer/helpers/helpctr.c),
-	// which the Start menu's Help and Support and F1 run: it opens our help pages.
-	systemHelpers = []string{"nusrmgr.cpl", "systray.exe", "helpctr.exe"}
+	// which the Start menu's Help and Support and F1 run: it opens our help pages;
+	// and our bthprops.cpl (xp-explorer/helpers/lunaticbt.c), Control Panel's
+	// Bluetooth Devices, over Wine's file of that name, whose Bluetooth API it
+	// forwards.
+	systemHelpers = []string{"nusrmgr.cpl", "systray.exe", "helpctr.exe", "bthprops.cpl"}
 	// Stand-ins for XP programs LunaticOS lacks (xp-explorer/helpers/notimpl.c,
 	// plans/dead-ends.md): "Not implemented yet", or a Linux program. They go into
 	// the system directory only where no other file of the name is, and are
@@ -360,6 +364,9 @@ func registry(language string) *xpprefix.Reg {
 	// Everywhere else Wine's own proxies, though XP's file is in syswow64. An
 	// extraction without it leaves XP Explorer with Wine's too.
 	r.Add(`HKCU\Software\Wine\DllOverrides`, "actxprxy", "builtin")
+	// Our Bluetooth Devices over Wine's bthprops.cpl, which has no applet (the
+	// key carries the extension: Wine's builtin has the same name).
+	r.Add(`HKCU\Software\Wine\DllOverrides`, "bthprops.cpl", "native,builtin")
 	// The device classes' icons (their Icon, -id) are XP's setupapi.dll's (Wine
 	// patch 0242; copyFiles places it).
 	r.Add(`HKLM\Software\Wine\Setupapi`, "ClassIcons", `C:\xp\res\setupapi.dll`)

@@ -110,6 +110,9 @@ static void xp_string(UINT id, const WCHAR *otherwise, WCHAR *buffer, int chars)
 static void load_xp_files(void)
 {
     if (!xp_res) xp_res = LoadLibraryExW(L"xpsp2res.dll", NULL, LOAD_LIBRARY_AS_DATAFILE);
+    /* XP's irprops.cpl, for its pictures, is in C:\xp\tray (w4w extract): the
+     * system directory's is Wine's. */
+    if (!xp_icons) xp_icons = LoadLibraryExW(L"C:\\xp\\tray\\irprops.cpl", NULL, LOAD_LIBRARY_AS_DATAFILE);
     if (!xp_icons) xp_icons = LoadLibraryExW(L"irprops.cpl", NULL, LOAD_LIBRARY_AS_DATAFILE);
 }
 

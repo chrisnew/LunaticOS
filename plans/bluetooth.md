@@ -17,8 +17,10 @@ the wizard BlueZ says Connected, but PulseAudio has no output for it until its p
 the demo: option (a). **6b done on the bench** (Wine L0010: `BluetoothSetServiceState` connects a profile through
 BlueZ; the wizard's install step calls it for an audio device's or a peripheral's services). Not yet on the EeePC: that
 needs a Wine deploy (the user logged off) and the new applet, and asks the user first. **Task 7 done on the bench**
-(a device's Properties, the General tab); its Services tab needs Wine work and is task 7b, later. **Next:** task 8a
-(setup installs the applet, `irprops.cpl` and the override; bench first), then task 8 (the notification-area icon).
+(a device's Properties, the General tab); its Services tab needs Wine work and is task 7b, later. **Task 8a done on
+the bench** (setup installs the applet, XP's `irprops.cpl` and the override; checked on a prefix made afresh). **Next:**
+task 8 (the notification-area icon) on the bench; the EeePC step of 6b, 7 and 8a (Wine with L0010, then `setup.sh`)
+waits for the user's yes, see "Task 8a".
 
 Goal: the EeePC's built-in Bluetooth works after every boot and resume, and the XP shell handles it the way XP SP2/SP3 did:
 **Bluetooth Devices** in the Control Panel, the **Add Bluetooth Device Wizard** for pairing, the Bluetooth icon in the
@@ -134,12 +136,12 @@ Decided (by the plan, unless the user says otherwise):
 | 4 | How good the chip is: range, pairing, audio to the user's headphones or speaker | in progress | EeePC | | JBL GO paired (by the user, `bluetoothctl`) and plays, 5.4 % CPU (Findings); left: a longer piece, range, running Wine streams |
 | 5 | Our applet: Bluetooth Devices with its Devices and Options tabs | done 2026-12-20 | bench | 771e750f, 923e75c2 (L0008) | see Task 5's As built |
 | 6 | The Add Bluetooth Device Wizard: search, passkey or none, pairing, finish | done 2026-12-20 | bench (mock), EeePC | fd0d0509, 75598841 (L0009), 5882cb58 (mock), 5847c978 | Wine L0009; checked on the EeePC 2026-12-20 (pairing; audio needs 6b) |
-| 6b | Connect the device after pairing, so that a speaker plays at once | done 2026-12-20 | bench (mock); EeePC pending | 9a809982 (L0010), 2ba4985e (mock), (applet: this commit) | Option (a): Wine L0010 and the wizard's install step; see Task 6, "As built (6b)". On the EeePC: a speaker that plays right after the wizard, still to check |
+| 6b | Connect the device after pairing, so that a speaker plays at once | done 2026-12-20 | bench (mock); EeePC pending | 9a809982 (L0010), 2ba4985e (mock), 424808cd (applet) | Option (a): Wine L0010 and the wizard's install step; see Task 6, "As built (6b)". On the EeePC: a speaker that plays right after the wizard, still to check |
 | 6c | Devices that need a PIN or a typed passkey (older devices, keyboards) | open, later | | | Wine's agent rejects `RequestPinCode`, `RequestPasskey`, `DisplayPasskey`: a Wine patch, then the wizard's two PIN choices |
-| 7 | A device's Properties (General, Services) and Remove | done 2026-12-20 (General) | bench (mock) | (this commit) | General tab; Remove was done in task 5; Services is 7b. See "Task 7" |
+| 7 | A device's Properties (General, Services) and Remove | done 2026-12-20 (General) | bench (mock) | 94dc5e53 | General tab; Remove was done in task 5; Services is 7b. See "Task 7" |
 | 7b | Properties: the Services tab, and renaming a device | open, later | | | Wine: `BluetoothEnumerateInstalledServices` and `BluetoothUpdateDeviceRecord` are stubs, and `winebth.sys` does not read a classic device's `UUIDs`. See "Task 7" |
 | 8 | The Bluetooth icon in the notification area (xptray) | open | | | XP shows it while a radio is there |
-| 8a | Install through setup (`w4w extras`), Control Panel entry, the EeePC | open | | | Wine L0006-L0009 deploy with it |
+| 8a | Install through setup (`w4w extras`), Control Panel entry, the EeePC | done 2026-12-20 on the bench; EeePC pending | bench (fresh prefix) | (this commit) | `w4w extract` (tray: `irprops.cpl`), `w4w extras` 67 (`bthprops.cpl`, override). Category View: not listed (a general gap, see "Task 8a") |
 | 9 | Screenshots, showcase, docs | open | | | |
 
 ### Task 1: the start-up fix (after D1)
@@ -462,6 +464,33 @@ speaker (Findings: Debian has no `module-switch-on-connect`).
   BlueZ, and `BluetoothEnumerateInstalledServices` to return them (Windows returns the enabled ones; BlueZ enables
   every profile it supports, so its list would be the device's UUIDs that BlueZ has a profile for). Little to show at
   the event, so after 8a, 8 and 9.
+
+### Task 8a: install through setup
+
+#### As built (2026-12-20, bench)
+
+- `w4w extract`: `irprops.cpl` joins the "tray" group, so it lands in `C:\xp\tray` beside `xpsp2res.dll`; Wine's own
+  `irprops.cpl` in the system directory stays. `--missing` checks for it, so an existing extraction gets the tray group
+  again (setup's `--only=tray` from the media).
+- `w4w extras` (Version 67): our `bthprops.cpl` is a system helper, copied into `syswow64` at apply and at every `stage`
+  (logon) as `nusrmgr.cpl` is; `HKCU\Software\Wine\DllOverrides` `bthprops.cpl` = `native,builtin`.
+- The applet loads `C:\xp\tray\irprops.cpl` first (then the name, as before).
+- Checked on the bench with a prefix made afresh (`bench.sh rm`, `up`; `irprops.cpl` put into `.local/assets/tray` by
+  hand from `localres/bluetooth/IRPROPS.CP_`, as there is no XP ISO here; the extraction itself runs on the EeePC): the
+  files and the override are there, Control Panel's Classic View shows "Bluetooth Devices" with its logo and opens it,
+  and the wizard's search shows the phone's picture from `C:\xp\tray`.
+- **Category View:** Bluetooth Devices is in no category (XP had it under "Printers and Other Hardware"). Mouse,
+  Keyboard and Game Controllers are missing there too, so it is a general gap in how XP's shell32 sorts applets here;
+  XP's `hivesft.inf` value (`Extended Properties\{305CA226-...} 2`, `%SystemRoot%\system32\bthprops.cpl` = 2) did
+  not change it on the bench. Not followed further for Bluetooth.
+- `go test ./...` in `w4w`: extract and extras pass; `internal/stage` fails `TestQuickLaunchKept` (and, here,
+  `TestQuickLaunchLanguage`) on HEAD without this change too: older, not ours.
+- **The EeePC step (asks the user first; they log off for the Wine):** checkout to master; `wine/container-build.sh
+  --deploy 192.168.1.9` (L0010); restore Wine's own `syswow64/irprops.cpl` there (put over by hand on 2026-12-20, LOG.md;
+  from `.local/wine-install/lib/wine/i386-windows/irprops.cpl`); then `scripts/setup.sh --media
+  ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (keeps the deployed Wine, extracts the
+  tray group again, extras 67). Then the user logs on: the JBL GO through the wizard should play at once (6b), and its
+  Properties shows its General tab (7). LOG.md entry with "Setup: yes".
 
 ## Later
 
