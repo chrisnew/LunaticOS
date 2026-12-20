@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 268 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 269 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -199,6 +199,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | U0006 | server: in external shell sessions the thread that gets a hotkey (`WM_HOTKEY`) gets the user's input (the key's time) and its process counts as the last one pressed in, so it may set the foreground window, as on Windows. Upstream's 0386 (measured with ReactOS's Show Desktop; XP's sets no foreground, and the proxy's Win+arrow hotkeys get the same right) | yes | no |
 | U0007 | winex11: in external shell sessions an `_NET_ACTIVE_WINDOW` that is neither a Wine window nor the root leaves the Win32 foreground as it is: before, winex11 gave it to the desktop window and took it from the proxy's frame of the Linux window the WM had activated, so its taskbar button restored the window instead of minimizing it. Upstream's 0387 (measured in the Windows 7 session; the XP session has the same proxy and race) | yes | no |
 | U0010 | win32u: in external shell sessions a thread ignores a late deactivation of one of its windows when the foreground already went to another of its own windows: the proxy holds every Linux window's frame in one thread, and when the taskbar moved the foreground from one frame to another, no window was left active (the WM not asked to focus, Ctrl+Esc opening nothing). Upstream's 0390 | yes | no |
+| U0014 | winex11.drv: in the shell sessions Wine's windows select `LeaveWindowMask`, and the pointer leaving one for a Linux window (a `LeaveNotify` that is not to a child, not from a grab) becomes a mouse move to the pointer, so the window left gets `WM_MOUSELEAVE`: a Quick Launch tooltip stayed open over an xterm, and one hovered briefly opened after the pointer had left. Upstream's 0246 (added 2026-12-19; their issue #43) | yes | no |
 
 The labwc and wlroots patches are in `wayland/patches/` ([wayland.md](wayland.md)). Their format is the same as the Wine patches'.
 
