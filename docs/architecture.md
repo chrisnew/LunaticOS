@@ -1051,15 +1051,21 @@ D-Bus. Headphones and speakers play through the sound server's Bluetooth part (`
 - **Bluetooth Devices** (`xp-explorer/helpers/lunaticbt.c`, built as `bthprops.cpl`): XP's own Bluetooth UI needs XP's
   private bthport driver interface, which `winebth.sys` does not have, so this applet builds XP SP2's pages from
   `xpsp2res.dll` (dialogs, strings, bitmaps, the flashlight AVI) and `irprops.cpl` (device pictures, in `C:\xp\tray`)
-  on Wine's public Bluetooth API: Devices and Options tabs, a device's Properties (General), and the Add Bluetooth Device
-  Wizard (search, pairing with Wine's agent, then `BluetoothSetServiceState` for an audio device's or a peripheral's
-  profiles, which BlueZ's `Pair` leaves unconnected). Its `.def` forwards the Bluetooth API that Wine's own 32-bit
+  on Wine's public Bluetooth API: Devices and Options tabs; a device's Properties, with the General page (its name can be
+  changed: `BluetoothUpdateDeviceRecord`, BlueZ's `Alias`) and the Services page (`BluetoothEnumerateInstalledServices`,
+  each with a check box: `BluetoothSetServiceState` connects or disconnects the profile now; BlueZ has no switch to keep
+  one off); and the Add Bluetooth Device Wizard (search; pairing with Wine's agent by just works, numeric comparison (our
+  Yes/No question on XP's passkey page), a PIN from XP's passkey choices, or a passkey shown or typed; then
+  `BluetoothSetServiceState` for an audio device's or a peripheral's profiles, which BlueZ's `Pair` leaves unconnected).
+  The names of services are our own table: BlueZ passes on only their UUIDs. Its `.def` forwards the Bluetooth API that Wine's own 32-bit
   `bthprops.cpl` gives programs. `w4w extras` copies it into `syswow64` with `bthprops.cpl` = `native,builtin`.
   `control bthprops.cpl,,add` runs the wizard on its own, `,,1` opens the Options tab.
 - **The notification icon** (`xptray.exe`): XP's icon while Wine has a radio (`BluetoothFindFirstRadio`, again on each
   arrival or removal of `GUID_BTHPORT_DEVICE_INTERFACE`, no polling) and Options' check box allows it; XP's menu 2140.
 - **Wine patches:** L0006 (the radio's address), L0007 (a crash when a radio goes), L0008 (`BluetoothRemoveDevice`),
-  L0009 (pairing requests in 32-bit programs), L0010 (`BluetoothSetServiceState` through BlueZ's `ConnectProfile`).
+  L0009 (pairing requests in 32-bit programs), L0010 (`BluetoothSetServiceState` through BlueZ's `ConnectProfile`),
+  L0011 (PIN and passkey requests from BlueZ reach the program), L0012 (a device's installed services, its name from
+  `Alias`, renaming; names as UTF-8).
 - **The bench** has no radio: `tools/bench/bluez-mock.py` stands in for `bluetoothd` on the system bus (`bench.sh bt`).
 
 ## The Recycle Bin

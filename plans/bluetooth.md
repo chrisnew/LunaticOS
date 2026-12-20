@@ -3,7 +3,8 @@
 Status (2026-12-21): **Bluetooth Devices, the Add Bluetooth Device Wizard and the notification icon work on the
 EeePC**, installed by setup (Wine L0006-L0012, our `bthprops.cpl`): pairing a speaker (plays at once) or a keyboard,
 PIN and passkey pairing (bench), a device's Properties with its Services page and renaming, Remove, Options. Tasks 0
-and 2-9 done, with EeePC pictures in [docs/showcase.md](../docs/showcase.md#bluetooth-devices-and-the-add-bluetooth-device-wizard).
+and 2-9 done, with EeePC pictures in [docs/showcase.md](../docs/showcase.md#bluetooth-devices-and-the-add-bluetooth-device-wizard), described in
+[docs/architecture.md](../docs/architecture.md#bluetooth) and named in the README's "What it does".
 
 Open:
 - **Task 1**: the start-up fix is deployed (8 good boots), but no failed boot seen yet to show it working. The check
@@ -147,7 +148,7 @@ Decided (by the plan, unless the user says otherwise):
 | 7b | Properties: the Services tab, and renaming a device | done 2026-12-21 | bench (probe, applet), EeePC (Services, rename) | 000cd779 (L0012), bce6db7e, 84572bc7 (applet) | Wine L0012 and the applet's Services page and renaming; see "Task 7b". Left as it is (7b-1, the user): Audio Sink checked again connects A2DP but PulseAudio keeps the card "off" until the speaker reconnects |
 | 8 | The Bluetooth icon in the notification area (xptray) | done 2026-12-20 | bench (mock), EeePC | d1660a46 | XP's icon and menu 2140; see "Task 8" |
 | 8a | Install through setup (`w4w extras`), Control Panel entry, the EeePC | done 2026-12-20 | bench (fresh prefix), EeePC (setup run, adbb65fb) | 29953c16 | `w4w extract` (tray: `irprops.cpl`), `w4w extras` 67 (`bthprops.cpl`, override). Category View: not listed (a general gap, see "Task 8a") |
-| 9 | Screenshots, showcase, docs | done 2026-12-20 | EeePC pictures | ba2d6613 | [showcase](../docs/showcase.md#bluetooth-devices-and-the-add-bluetooth-device-wizard): tray menu, wizard search and finish, Devices, Properties; docs/architecture.md "Bluetooth" |
+| 9 | Screenshots, showcase, docs | done 2026-12-20 | EeePC pictures | ba2d6613 | [showcase](../docs/showcase.md#bluetooth-devices-and-the-add-bluetooth-device-wizard): tray menu, wizard search and finish, Devices, Properties; docs/architecture.md "Bluetooth"; 2026-12-21: docs/architecture.md up to L0012 (Services, renaming, PIN/passkey), README's "What it does" names Bluetooth (the user asked) |
 | 10 | Pair a real phone on the EeePC through the wizard; retake the wizard's search picture | open | | | See "Task 10". Needs the user's phone and their time at the EeePC |
 | 11 | The Bluetooth File Transfer Wizard: Send a File, Receive a File | open: D4 first | | | XP's `fsquirt.exe` cannot run (task 3); see "Task 11" |
 
