@@ -71,6 +71,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Permission prompt | The XP session runs `session/polkit_agent.py`; `credui.dll` in `~/win4wine/.local/assets/credui` (not in Git). Switch: `"permission_prompt": false` in `session.json` | Asks for an administrator's password when Linux wants one ([plans/uac.md](../../plans/uac.md)) | 2026-11-30 |
 | sudo | Without a password again since 2026-12-01 (`/etc/sudoers`: `%sudo ALL=(ALL:ALL) NOPASSWD: ALL`, `cr` is in `sudo`), set back by the user for the work on [plans/performance.md](../../plans/performance.md). Before: a password from 2026-11-30, when the user removed `NOPASSWD` "for the time being" | **Take it out again before the event:** with `NOPASSWD`, anyone with a terminal in the session is root without seeing the permission prompt | 2026-12-01 |
 | Go | `golang-go` (Debian's, 1.24), installed by `scripts/setup.sh` since 2026-12-13 | Builds the `w4w` tools (`.local/bin/w4w`) that extract, create and update the prefix, in place of the Python scripts | 2026-12-13 |
+| Bluetooth | `bluez` (`bluetooth.service` enabled by the user), `pulseaudio-module-bluetooth`; `bluetooth-setup`'s udev rule, unit and `/usr/local/libexec/win4wine-bt-retry` | The built-in Broadcom module sometimes does not start after a boot or resume; it is bound to `btusb` again ([plans/bluetooth.md](../../plans/bluetooth.md)). A speaker plays through PulseAudio | 2026-12-20 |
 | Show-off | `screenfetch` | Shows people what's running on the machine | 2026-11-27 |
 | User folders | Profile `Desktop`, `Documents`, `Pictures`, `Music`, `Videos` (and `Downloads`, since the prefix was made) are links to `~/Desktop` …; `~/.config/user-dirs.dirs` (written by `xdg-user-dirs-update`); My Pictures, My Music, My Video(s) = `H:\Pictures`, `H:\Music`, `H:\Videos` (`.xp-shell-folders`). Backup of before: `~/xdg-backup-2026-12-18` | [plans/xdg-folders.md](../../plans/xdg-folders.md), made by `w4w stage` at each logon | 2026-12-18 |
 
@@ -98,6 +99,24 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-12-20: Bluetooth start-up fix deployed (repo 5e26c0d): `bluetooth-setup` run
+
+- **What:** `git fetch fork && git checkout -B master fork/master` (5e26c0d, also the other commits since 2907990:
+  Wine U0013–U0020 and 0138 changes, not active until a new Wine install; the WM's Print Screen, active after the next
+  logon), `bridge-wm/build.sh` (6 min 51 s), `sudo .local/bridge/bluetooth-setup` (`--check` said 1 before, 0 after).
+  It wrote `/usr/local/libexec/win4wine-bt-retry`, `/etc/systemd/system/win4wine-bt-retry@.service` and
+  `/etc/udev/rules.d/70-win4wine-bt-retry.rules`. Then reboots, until one boot shows the chip's timeout.
+- **Why:** [plans/bluetooth.md](../../plans/bluetooth.md), task 1: the controller's first command after a boot or a
+  resume sometimes times out (`0x1009 tx timeout`), and the controller stays unusable until `btusb` is reloaded.
+- **Result:** 8 reboots between 15:24 and 15:37 (the user was logged off; a loop from the development machine,
+  stopped when the user asked why the machine kept rebooting: they had not expected it). **No boot showed the
+  timeout**: every one logged `win4wine-bt-retry[…]: hci0 started` at 29–31 s and `bluetoothctl list` showed
+  `74:F0:6D:B7:C5:11`. Of the ten boots before 2026-12-20, five failed; those had `bluetooth.service` disabled.
+  The rebind on a real failure is still unchecked.
+- **Undo:** `sudo ~/win4wine/.local/bridge/bluetooth-setup --undo`.
+- **Setup:** `scripts/setup.sh` runs `.local/bridge/bluetooth-setup` (commit 1f086ef9); here that step was run alone,
+  not the whole setup.sh, which would also rebuild Wine for the new patches.
 
 ### 2026-12-20: `pulseaudio-module-bluetooth` installed: a Bluetooth speaker plays
 

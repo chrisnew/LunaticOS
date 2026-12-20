@@ -1,10 +1,13 @@
 # Plan: Bluetooth, with XP's own Bluetooth Devices and File Transfer Wizard
 
-Status (2026-12-20): task 0 done on the EeePC. D1 and D2 answered. **Audio works**: the user's JBL GO speaker plays
-through the EeePC's chip (task 4, Findings). **Task 1's code is written and committed** (see its As built): tests pass in
-the bench image, and a forced rebind on the EeePC brought the controller back. Left for task 1: deploy it to the EeePC
-through setup and check it on a boot that fails (reboots there, asked of the user 2026-12-20). Next after that: tasks 2,
-3a and 3 (Wine's view of the radio, Bluetooth on the bench, XP's applet).
+Status (2026-12-20, evening): task 0 done on the EeePC; D1, D2 answered; audio works (task 4). **Task 1 deployed on
+the EeePC** (5e26c0d, LOG.md): 8 reboots, all started the chip fine, none failed, so the rebind on a real failure is
+unchecked. The reboots were my mistake (the user had not expected them). **No more reboots without an explicit yes**;
+the check waits for the user's own boots (`sudo journalctl -b | grep win4wine-bt-retry`, `journalctl -k -b | grep
+0x1009`). **Task 3a done** (9b353a17: BlueZ mock, `bench.sh bt`). **Task 2 done on the bench**: Wine sees the radio,
+a radio that comes later, the paired device and an inquiry's finds, after two Wine patches: L0006 (9bf0606a, radio
+address byte order) and L0007 (9dc9b832, winedevice crashed when a radio went away). Neither is on the EeePC yet (a
+Wine deploy needs the user logged off: ask). **Next: task 3**, XP's `bthprops.cpl` and `fsquirt.exe` on the bench.
 
 Goal: the EeePC's built-in Bluetooth works after every boot and resume, and the XP shell handles it the way XP SP2/SP3 did:
 **Bluetooth Devices** in the Control Panel, the **Add Bluetooth Device Wizard** for pairing, the Bluetooth icon in the
@@ -113,10 +116,10 @@ Decided (by the plan, unless the user says otherwise):
 | # | Task | Status | Where checked | Commit | Notes |
 |---|---|---|---|---|---|
 | 0 | Look at the chip: why no controller, what it can do | done 2026-12-20 | EeePC | (this plan) | [Findings](#findings-2026-12-20); LOG.md entry of 2026-12-20 |
-| 1 | Start-up fix: rebind a controller that has no address, at boot and after resume | code done; EeePC check open | bench image (tests), EeePC (`--force`) | (task 1 commit) | see As built; deploy and reboots asked |
-| 2 | Does `winebth.sys` see the radio and nearby devices? | open | | | after task 1, on the EeePC (or the bench, see 3a) |
+| 1 | Start-up fix: rebind a controller that has no address, at boot and after resume | deployed 2026-12-20; check on a failed boot open | bench image (tests), EeePC (8 good boots) | 1f086ef9 | see As built; no failed boot seen yet |
+| 2 | Does `winebth.sys` see the radio and nearby devices? | done 2026-12-20 | bench (mock) | 9bf0606a, 9dc9b832 | yes, after Wine L0006 and L0007; EeePC after the next Wine deploy. See Task 2 |
 | 3 | XP's `bthprops.cpl` and `fsquirt.exe` under Wine: what works, what is missing | open | | | 3a first |
-| 3a | Bluetooth on the bench | open | | | |
+| 3a | Bluetooth on the bench | done 2026-12-20 | bench | 9b353a17 | `tools/bench/bluez-mock.py`, `bench.sh bt`; `bluez` in the image's Dockerfile |
 | 4 | How good the chip is: range, pairing, audio to the user's headphones or speaker | in progress | EeePC | | JBL GO paired (by the user, `bluetoothctl`) and plays, 5.4 % CPU (Findings); left: a longer piece, range, running Wine streams |
 | 5–8 | Extract, Wine patches, tray icon, audio: written after task 3 | open | | | |
 | 9 | Screenshots, showcase, docs | open | | | |
@@ -175,7 +178,45 @@ A small probe (the bench skill has how probes are built and run): `BluetoothFind
 may only look for adapters when the session starts, and the chip came up later (that would be a Wine patch: watch BlueZ's
 `InterfacesAdded`).
 
+#### Results on the bench (2026-12-20)
+
+Probe `tests/bluetooth-radio.c` (`bluetooth-radio-test.exe [SECONDS]`, built by `tests/build.sh`; run with
+`WINEPREFIX=$P $W 'Z:\tmp\probes\bluetooth-radio-test.exe'` in `bench.sh sh`: **WINEPREFIX is needed**, else Wine
+makes `~/.wine`). With the mock's radio up when the session starts: one radio, class 0x7c010c, manufacturer 15,
+connectable, and the paired speaker (`remembered=1 authenticated=1`). Two bugs:
+
+- **The radio's address is byte-reversed**: `11:C5:B7:6D:F0:74` for `74:F0:6D:B7:C5:11`; a device's address is right.
+  Both go through `parse_mac_address` in `dbus.c`; the difference must be later (radio info IOCTL). Not found yet.
+- **winedevice.exe crashes when a radio is removed** (`bt radio remove`): "Unhandled page fault on read access to
+  0000000000000070 (thread 00c0)" after the radio's `IRP_MN_REMOVE_DEVICE`. Cause: `remove_bluetooth_radio`
+  (`winebth.c`) invalidates the radio's relations, then the bus's; ntoskrnl's queue of invalidated devices
+  (`IoInvalidateDeviceRelations`, `device_enum_thread_proc` in `pnp.c`) is a **stack**, so the bus goes first, removes
+  and deletes the radio, and then the radio's own entry sends `IRP_MN_QUERY_DEVICE_RELATIONS` to the freed device.
+  Afterwards Wine has no Bluetooth until the next logon, and a radio added later is never seen. On the EeePC this
+  happens at every rebind by task 1 and every resume while the session runs. Fix planned: ntoskrnl handles the
+  invalidations in the order they were made (a queue). (ntoskrnl's `remove_device` does not remove a device's
+  children, as Windows does, which is why winebth invalidates the radio first.)
+- **As built:** Wine L0006 (`bluetoothapis`: the radio's `BTH_ADDR` copied as it is, 9bf0606a) and L0007 (`ntoskrnl`:
+  invalidations handled oldest first, 9dc9b832), both "good" for WineHQ. After them on the bench: the address reads
+  `74:F0:6D:B7:C5:11`; five removals and additions of the radio without a crash; a radio added after the session's
+  start is found with its paired device; a 5 s inquiry (`bluetooth-radio-test.exe 5`) finds the phone in range
+  (`remembered=0`, `seen` set) in 4.1 s.
+- A latent Wine bug, not patched: `bluez_filter`'s `InterfacesAdded` loop runs `while (iter_has_next)`, which skips the
+  last interface of the signal. bluetoothd always lists `org.freedesktop.DBus.Properties` after `Adapter1` and
+  `Device1` (checked on this development machine), so it never bites; the first mock sent `Adapter1` alone and a late
+  radio was not found until the mock listed interfaces as bluetoothd does.
+- Wine's agent answers only `RequestConfirmation` (numeric comparison) and `AuthorizeService`; `RequestPinCode` and
+  `RequestPasskey` get `Rejected`: legacy devices with a PIN cannot pair. Matters for task 3 and old phones.
+
 ### Task 3a: Bluetooth on the bench
+
+**As built (2026-12-20):** the mock (`tools/bench/bluez-mock.py`, its head has the commands; `bench.sh bt NAME …`),
+started by `bench.sh start` without a radio. `btvirt` was not taken: Bluetooth sockets work only in the host's
+network namespace, so it would share controllers with this laptop's own bluetoothd. Checked with `bluetoothctl` in
+the container: discovery, and pairing the speaker. Until the image is built again, install `bluez` into an existing
+container by hand (`apt-get install --no-install-recommends bluez`) for its D-Bus policy.
+
+Planned before:
 
 The bench has no radio. Options, to try in a throwaway container first:
 
