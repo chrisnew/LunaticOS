@@ -23,11 +23,12 @@ as soon as it finishes. A device's Properties show its type, address and connect
 
 <img src="images/showcase/bluetooth-wizard-done.png" alt="Completing the Add Bluetooth Device Wizard: the Bluetooth device was successfully connected to your computer, on XP's blue Bluetooth watermark" width="501" />
 
-<img src="images/showcase/bluetooth-devices.png" alt="Bluetooth Devices, Devices tab, with JBL GO, Connected, under the heading Audio devices" width="366" />
+<img src="images/showcase/bluetooth-devices.png" alt="Bluetooth Devices, Devices tab, with JBL GO, Connected, and XP's grey speaker picture under the heading Audio devices" width="366" />
 
-<img src="images/showcase/bluetooth-properties.png" alt="JBL GO Properties, General tab: Type of device Headset (Audio Device), its address, last connected 12/20/2026 at 6:57 PM, Connection Connected" width="367" />
+<img src="images/showcase/bluetooth-properties.png" alt="JBL GO Properties, General tab, with XP's speaker picture: Type of device Headset (Audio Device), its address, last connected 12/20/2026 at 8:20 PM, Connection Connected" width="367" />
 
-*EeePC, 2026-12-20 (repo e6504a43), with a JBL GO speaker, which played XP's tada.wav right after the wizard.*
+*EeePC, 2026-12-20 (repo e6504a43; Bluetooth Devices and Properties f33ebd7d), with a JBL GO speaker, which played XP's
+tada.wav right after the wizard. The wizard's list shows the speaker picture too since f33ebd7d (the picture above is older).*
 
 ## Print Screen copies the screen to the clipboard
 
