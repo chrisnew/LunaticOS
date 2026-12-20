@@ -36,9 +36,10 @@ Trusted no. **`bluez_sink.0C_A6_94_FB_01_F3.a2dp_sink` appeared by itself and is
 before L0010: none). `paplay` of XP's `tada.wav` on the default output: played, and **the user heard it from the JBL GO**.
 **So 6b, 7, 8a and 8 are checked on the EeePC.** **Task 9 done**: five EeePC pictures in
 [docs/showcase.md](../docs/showcase.md#bluetooth-devices-and-the-add-bluetooth-device-wizard), the applet and the icon in
-docs/architecture.md. **Next** (all small, open): the speaker's own picture in the tile and Properties (still the
-Bluetooth logo; to find in an XP file), "Alert me when a new Bluetooth device wants to connect" cut at "wants to"
-(bench); then task 4's leftovers with the user (a longer piece, range, a Windows player over Bluetooth); 7b and 6c
+docs/architecture.md. **Task 5's two leftovers done on the bench** (2026-12-20, night): audio devices show XP's
+speaker (`mmsys.cpl` 4379) in the tile and in Properties, and the Options check boxes are widened to their text, so
+"Alert me when a new Bluetooth device wants to connect" shows whole; on the EeePC with its next bridge build (ask
+first). **Next**: task 4's leftovers with the user (a longer piece, range, a Windows player over Bluetooth); 7b and 6c
 later. Then (done above) the user logs on; the JBL GO through the wizard should play at once (6b); Properties
 (7), the tray icon (8). Then task 9 (showcase, with EeePC pictures).
 
@@ -342,7 +343,7 @@ Icons (sheets made with `tools/bench/pe_resources.py --icons DIR FILE` and `mont
 `xpsp2res.dll` 200, 300, 1009 the Bluetooth logo (1009 the small blue one, for the notification area); `irprops.cpl`
 151 Bluetooth radio, 159 phone, 160 and 161 computer, 162 mouse and keyboard, 166 PDA, 167 printer, 168 scanner, 158
 camera, 153 serial device, 129 laptop. **No headset or speaker icon** in either: take it from another XP file
-(`mmsys.cpl`'s speaker, to check). `irprops.cpl` is not in the prefix yet: `w4w extract` must bring it (task 8a).
+(`mmsys.cpl`'s speaker: **4379**, in the prefixes at `C:\xp\native\mmsys.cpl`; used since 2026-12-20). `irprops.cpl` is not in the prefix yet: `w4w extract` must bring it (task 8a).
 
 How the applet is made (as `nusrmgr.cpl`, `xp-explorer/helpers/lunaticusers.c`): C, public Win32 APIs, built by
 `bridge-wm/build.sh` with MinGW, its pages made with `CreatePropertySheetPageW` on `xpsp2res.dll`'s templates
@@ -355,7 +356,7 @@ its own name (`lunaticbt.cpl`) and Wine's stays. Recommended: the first, if forw
 
 ### Task 5: the applet, Devices and Options
 
-1. Done 2026-12-20: the icons, see "Our applet: what XP's files give" (left: the speaker icon's file and ID).
+1. Done 2026-12-20: the icons, see "Our applet: what XP's files give" (the speaker: `mmsys.cpl` 4379).
 2. `xp-explorer/helpers/lunaticbt.c` (+ `.def`): `CPlApplet` (CPL_INQUIRE with strings 1015/1016 and the icon), the
    property sheet "Bluetooth Devices" with Devices (107) and Options (135), Hardware (134) only if it can show the radio.
    Devices: the paired devices (`BluetoothFindFirstDevice` with `fReturnAuthenticated|fReturnRemembered`, no inquiry),
@@ -387,9 +388,11 @@ its own name (`lunaticbt.cpl`) and Wine's stays. Recommended: the first, if forw
   picture yet); discovery on + Apply → the mock's `Set Discoverable=True` and the probe says `discoverable=1`; Remove →
   XP's question → the mock's `RemoveDevice`, the list empty. **Found:** Wine L0008 (`BluetoothRemoveDevice` passed the
   address in the wrong byte order; every removal failed).
-- Left: the speaker picture (still to find in an XP file); "Alert me when a new Bluetooth device wants to connect" is cut
-  at "wants to" (the line is wider in our font than XP's template allows: widen the control at run time, as other
-  pages of ours do, or leave it); `irprops.cpl` is put into the prefix by hand on the bench until task 8a.
+- Done later (2026-12-20, bench): the speaker picture (`mmsys.cpl` 4379, for the "Audio devices" group, in the tile
+  and Properties; the Bluetooth logo if the file is missing); "Alert me when a new Bluetooth device wants to connect"
+  was cut at "wants to" (wider in our font than XP's template allows): `fit_check_box()` widens each Options check box
+  to its text at WM_INITDIALOG, up to 217 dialog units inside the group boxes and 220 below them. Until task 8a,
+  `irprops.cpl` was put into the prefix by hand on the bench.
 - How it was installed on the bench (until 8a): `cp bthprops.cpl irprops.cpl $P/drive_c/windows/syswow64/`, the
   override above, then `.local/bridge/win4wine-wine 'C:\windows\syswow64\control.exe' bthprops.cpl` (the 64-bit
   `control.exe` loads Wine's 64-bit builtin, which has no applet).

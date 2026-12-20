@@ -68,6 +68,7 @@
 #define ICON_PRINTER 167
 #define ICON_SCANNER 168
 #define ICON_CAMERA 158
+#define ICON_SPEAKER 4379 /* in mmsys.cpl */
 
 /* An inquiry's length in units of 1.28 s, as BluetoothFindFirstDevice counts:
  * about ten seconds, as XP searched; and a short one, to find a device again. */
@@ -81,7 +82,7 @@ enum group { COMPUTERS, PDAS, PHONES, AUDIO, PERIPHERALS, IMAGING, OTHERS, GROUP
 static const WCHAR settings_key[] = L"Software\\win4wine\\Bluetooth";
 
 static HINSTANCE self;
-static HMODULE xp_res, xp_icons;
+static HMODULE xp_res, xp_icons, xp_sound;
 
 struct entry
 {
@@ -116,6 +117,8 @@ static void load_xp_files(void)
      * system directory's is Wine's. */
     if (!xp_icons) xp_icons = LoadLibraryExW(L"C:\\xp\\tray\\irprops.cpl", NULL, LOAD_LIBRARY_AS_DATAFILE);
     if (!xp_icons) xp_icons = LoadLibraryExW(L"irprops.cpl", NULL, LOAD_LIBRARY_AS_DATAFILE);
+    /* irprops.cpl has no audio picture: XP's Sounds and Audio Devices' speaker. */
+    if (!xp_sound) xp_sound = LoadLibraryExW(L"C:\\xp\\native\\mmsys.cpl", NULL, LOAD_LIBRARY_AS_DATAFILE);
 }
 
 static HICON xp_icon(HMODULE module, UINT id, int size)
@@ -158,7 +161,7 @@ static enum group group_of(ULONG cod, UINT *icon)
         *icon = ICON_PHONE;
         return PHONES;
     case 4:
-        *icon = 0; /* no audio picture in irprops.cpl: the Bluetooth logo */
+        *icon = ICON_SPEAKER;
         return AUDIO;
     case 5:
         *icon = ICON_INPUT;
@@ -263,7 +266,7 @@ static void show_devices(struct devices *devices, const BLUETOOTH_DEVICE_INFO *i
         else if (info->fConnected) xp_string(STR_CONNECTED, L"Connected", entry->line, ARRAYSIZE(entry->line));
         else if (info->fAuthenticated) xp_string(STR_PASSKEY, L"Passkey enabled", entry->line, ARRAYSIZE(entry->line));
         else xp_string(STR_NO_PASSKEY, L"No passkey", entry->line, ARRAYSIZE(entry->line));
-        entry->icon = icon ? xp_icon(xp_icons, icon, 32) : NULL;
+        entry->icon = icon ? xp_icon(icon == ICON_SPEAKER ? xp_sound : xp_icons, icon, 32) : NULL;
         if (!entry->icon) entry->icon = logo(32);
         present[entry->group] = TRUE;
     }
@@ -1488,6 +1491,39 @@ static BOOL options_apply(HWND page)
     return !failed;
 }
 
+/* XP's template gives its check boxes the width XP's font needs; in Wine's the
+ * text is a little wider, and Wine wraps it out of sight ("Alert me when a new
+ * Bluetooth device wants to"). Widen a box that is too narrow, up to RIGHT
+ * (dialog units: the group box's inner edge or the page's margin). */
+static void fit_check_box(HWND page, UINT id, int right)
+{
+    HWND box = GetDlgItem(page, id);
+    WCHAR text[128], plain[128];
+    RECT rect, limit = { 0, 0, right, 0 };
+    SIZE size;
+    HFONT old;
+    HDC dc;
+    int i, j, needed;
+
+    if (!box || !GetWindowTextW(box, text, ARRAYSIZE(text))) return;
+    for (i = j = 0; text[i]; i++)
+        if (text[i] != '&' || text[i + 1] == '&') plain[j++] = text[i];
+    plain[j] = 0;
+    dc = GetDC(box);
+    old = SelectObject(dc, (HFONT)SendMessageW(box, WM_GETFONT, 0, 0));
+    GetTextExtentPoint32W(dc, plain, j, &size);
+    SelectObject(dc, old);
+    ReleaseDC(box, dc);
+    GetWindowRect(box, &rect);
+    MapWindowPoints(NULL, page, (POINT *)&rect, 2);
+    MapDialogRect(page, &limit);
+    /* The box, the gap after it and a little to spare. */
+    needed = GetSystemMetrics(SM_CXMENUCHECK) + 6 + size.cx;
+    if (rect.right - rect.left >= needed) return;
+    SetWindowPos(box, NULL, 0, 0, min(needed, limit.right - rect.left), rect.bottom - rect.top,
+                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
 static INT_PTR CALLBACK options_page(HWND page, UINT message, WPARAM wparam, LPARAM lparam)
 {
     switch (message)
@@ -1502,6 +1538,12 @@ static INT_PTR CALLBACK options_page(HWND page, UINT message, WPARAM wparam, LPA
         EnableWindow(GetDlgItem(page, IDC_RADIO_OFF), FALSE);
         /* XP's help topics behind the link are not here. */
         ShowWindow(GetDlgItem(page, IDC_LINK), SW_HIDE);
+        /* Inside the group boxes up to 217 dialog units; below them the page's margin, 220. */
+        fit_check_box(page, IDC_DISCOVERY, 217);
+        fit_check_box(page, IDC_CONNECT, 217);
+        fit_check_box(page, IDC_ALERT, 217);
+        fit_check_box(page, IDC_TRAY, 220);
+        fit_check_box(page, IDC_RADIO_OFF, 220);
         options_state(page);
         return TRUE;
     case WM_COMMAND:
