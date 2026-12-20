@@ -13,6 +13,7 @@ L0001-uxtheme-no-props-of-null-window.patch
 U0011-comctl32-treeview-width-after-custom-draw.patch
 U0012-kernelbase-compare-string-stop-on-null.patch
 U0013-server-hook-counts-removed-hooks.patch
+U0019-setupapi-addreg-view-flags.patch
 0012-services-xp-scm-readiness.patch
 0013-setupapi-no-dock-station.patch
 0014-wuaueng-shutdown-update-check.patch
@@ -271,3 +272,4 @@ U0015-win32u-scroll-corner-size-grip.patch
 U0016-win32u-refit-frames.patch
 U0017-user32-themed-caption-button-widths.patch
 U0018-uxtheme-themed-frame-hit-test.patch
+U0020-setupapi-win2k-disk-prompts.patch

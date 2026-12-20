@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 273 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 275 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, U0011, U0012, U0013, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, U0011, U0012, U0013, U0019, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -71,6 +71,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | U0011 | comctl32: a tree view item's text width is measured again after `CDDS_ITEMPREPAINT` when the handler asked for its callback text there (which resets the width); MMC 1.2 did, and its tree names were drawn into a 4-pixel rectangle. Upstream's 0391 (Windows 2000's MMC); it belongs with 0001–0011 | no | good |
 | U0012 | kernelbase: `CompareStringEx` with `NORM_STOP_ON_NULL` (0x10000000) ends each string at its first null within its length, as measured on XP SP3 and Windows 7; Wine accepted and ignored the flag and compared past the null. XP's shlwapi passes it for `StrIsIntlEqual`, which XP's Start menu uses on its UserAssist value names. Upstream's 0223 (added 2026-12-17); it belongs with 0001–0011 | no | good |
 | U0013 | server: a hook removed while its chain runs (left listed with proc 0 until the chain is released) is counted off the thread's and the desktop's hook counts once; when its thread ended it was counted off again, the count went below zero and wineserver aborted on the assert at the end of the session, losing registry changes not yet saved (a font size chosen just before logging off). Upstream's 0226 (added 2026-12-18 as 0225); it belongs with 0001–0011 | no | good |
+| U0019 | setupapi: an INF's AddReg and DelReg entries with `FLG_ADDREG_64BITKEY` or `FLG_ADDREG_32BITKEY` work in that registry view, and DelReg deletes its value whatever its other flags (measured on Windows 2000; XP's font.inf deletes the other font size's LogPixels this way). Wine ignored the view flags and skipped DelReg entries without `FLG_ADDREG_DELREG_BIT`. Upstream's 0209 (added 2026-12-08 as 0208 for their Windows 2000 prefix; the DelReg part on 2026-12-18); it belongs with 0001–0011; tests/setupapi-delreg.c | no | good |
 
 ### APIs XP's parts call (0012–0018)
 
@@ -428,6 +429,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0016 | win32u: in the shell session a successful `SPI_SETNONCLIENTMETRICS` sends every top-level window `WM_WINE_NCMETRICS`; its thread reloads the non-client metrics and the menu font and refits the frame, keeping the client size, as XP does in every process: a new visual style, colour scheme or font size in Display Properties changed open windows' captions only after the program was started again. Upstream's 0374 (their win32u-win7-refit-frames, made general on 2026-12-19; their issue #43), without its Windows 7 small icon sizes; tests/ncm-frames.c | yes | no |
 | U0017 | user32, uxtheme: with Luna, `SM_CXSIZE` and `iCaptionWidth` are the style's caption bar height and `SM_CXSMSIZE` its small caption button width at the DPI (25 and 17 at 96 DPI), as measured on XP whatever was stored; uxtheme notes them in the theme manager's key for user32. XP's tool windows get Luna's small caption, frame and 13x13 close button with square corners, and their hit test (`HTCLOSE` around that button, `HTCAPTION` for the rest of the caption); Wine drew the classic caption with Luna's big close button. Upstream's 0227 (added 2026-12-18 as 0226, with its later tool-window and Windows 7 changes); tests/caption-button-widths.c, tests/tool-window-caption.c | yes | no |
 | U0018 | uxtheme, win32u: with Luna a window's frame hit-tests as measured on XP: the caption sizes where the style's caption sizing template covers it (its rounded corners), the bottom corners are 18 and 17 pixels, the sides below the caption have no corners, a fixed frame beside the caption is the caption; `GetTitleBarInfo`'s title bar starts at the frame when the caption has no icon. Wine kept the classic regions (corners 29 pixels down the sides). Upstream's 0343 (added 2026-12-18 as 0340), with the helpers it needs from their Windows 7 patches 0341 and 0342; tests/frame-hit-test.c | yes | no |
+| U0020 | setupapi: in the shell session `SetupScanFileQueue` with `SPQ_SCAN_INFORM_USER` asks, with XP's own setupapi.dll message, whether to keep files that are all there, and the default queue callback asks for a missing file's disk when its owner is visible and skips the file when the owner is hidden. Wine answered `SPFILENOTIFY_NEEDMEDIA` with the same folder, and the queue asked again after every failed copy: a missing file looped forever (Display Properties hung on a font size change). Upstream's 0398 (added 2026-12-18 as 0393) | yes | maybe |
 
 ## Order
 
@@ -571,7 +573,8 @@ The sorting so far:
     and the ClassIcons value, are ours), 0212 (GetThemeSys* reading the handle's theme is documented; the 96 DPI
     functions and XP's fixed sizes are behind the XP-session check), U0015 (the size grip and its hit test are measured on
     Windows but behind the opt-in; DrawFrameControl's measured grip bands would go on their own), U0016 (refitting open windows on
-    SPI_SETNONCLIENTMETRICS, measured on XP and 7; would go without the shell check, with ncm-frames as a test).
+    SPI_SETNONCLIENTMETRICS, measured on XP and 7; would go without the shell check, with ncm-frames as a test), U0020 (the default
+    queue callback's endless NEEDMEDIA loop is a Wine bug for every program and would go on its own; the prompts are XP's).
   - Large, or upstream may want another design: 0007 (a real race, fixed with a process-wide lock around every theme blit),
     0094 and 0097 (stubs and new DLLs for Windows 7's shell: one function at a time, for a program that needs it), 0095
     (RegisterMessagePumpHook, after ReactOS), 0102 (MUI files: check Wine and Wine Staging first), 0105, 0106 and 0108 (they

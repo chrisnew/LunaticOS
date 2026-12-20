@@ -1,0 +1,82 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] setupapi: AddReg and DelReg honour the registry view flags
+
+Purpose: the machine-wide defaults that the Windows 2000 prefix takes from
+the user's setup INFs (time zones, fonts, the IniFileMapping that keeps
+Display Properties' screen saver in the user's registry) reached only the
+32-bit view, so Wine's kernel32, which reads IniFileMapping from the
+64-bit view, wrote the chosen screen saver into system.ini and the session
+never saw it.
+Windows behavior: an AddReg or DelReg entry with FLG_ADDREG_64BITKEY
+(0x1000) works in the 64-bit view of the registry, one with
+FLG_ADDREG_32BITKEY (0x4000) in the 32-bit view, whichever process runs
+the INF; without either, in the process's own view.
+Wine before: both flags were ignored; a 32-bit process wrote everything
+under Wow6432Node.
+Change: the key is opened or created with KEY_WOW64_64KEY or
+KEY_WOW64_32KEY when the entry has the flag.
+Windows also deletes every DelReg entry whatever its other flags (on
+Windows 2000, 0x10003, 0x10001, 0x2 and none all deleted the value;
+0x10003 is no FLG_DELREG_MULTI_SZ_DELSTRING there); Wine skipped those
+without FLG_ADDREG_DELREG_BIT. Windows 2000's and XP's font.inf delete the
+other font size's LogPixels this way before adding theirs with
+FLG_ADDREG_NOCLOBBER, so Wine kept the old DPI (tests/setupapi-delreg.c).
+Scope: every program; INF entries without the flags are unchanged.
+Upstream: good: documented INF flags (FLG_ADDREG_64BITKEY, FLG_ADDREG_32BITKEY) and DelReg behaviour measured on Windows 2000, no opt-in; the comment needs Wine style and the probe a conformance test
+---
+ dlls/setupapi/install.c | 21 +++++++++++++++++----
+ 1 file changed, 17 insertions(+), 4 deletions(-)
+
+diff --git a/dlls/setupapi/install.c b/dlls/setupapi/install.c
+index 8fcfc8b..c6c4b35 100644
+--- a/dlls/setupapi/install.c
++++ b/dlls/setupapi/install.c
+@@ -483,6 +483,7 @@ static BOOL registry_callback( HINF hinf, PCWSTR field, void *arg )
+     {
+         DWORD options = 0;
+         WCHAR buffer[MAX_INF_STRING_LENGTH];
++        REGSAM view;
+         INT flags;
+ 
+         /* get root */
+@@ -504,24 +505,36 @@ static BOOL registry_callback( HINF hinf, PCWSTR field, void *arg )
+         }
+         else
+         {
++            /* win4wine: Windows deletes every DelReg entry, whatever its
++             * flags (Windows 2000: 0x10003, 0x10001, 0x2 and none all
++             * deleted the value; 0x10003 is no FLG_DELREG_MULTI_SZ_DELSTRING
++             * there). Windows 2000's and XP's font.inf delete the other
++             * font size's LogPixels this way before adding theirs with
++             * FLG_ADDREG_NOCLOBBER. */
+             if (!flags) flags = FLG_ADDREG_DELREG_BIT;
+-            else if (!(flags & FLG_ADDREG_DELREG_BIT)) continue;  /* ignore this entry */
++            else if (!(flags & FLG_ADDREG_DELREG_BIT))
++                flags = FLG_ADDREG_DELVAL | (flags & (FLG_DELREG_KEYONLY_COMMON | FLG_ADDREG_64BITKEY |
++                                                      FLG_ADDREG_32BITKEY));
+         }
+         /* Wine extension: magic support for symlinks */
+         if (flags >> 16 == REG_LINK) options = REG_OPTION_OPEN_LINK | REG_OPTION_CREATE_LINK;
++        /* the registry view the entry names, as on Windows */
++        if (flags & FLG_ADDREG_64BITKEY) view = KEY_WOW64_64KEY;
++        else if (flags & FLG_ADDREG_32BITKEY) view = KEY_WOW64_32KEY;
++        else view = 0;
+ 
+         if (info->delete || (flags & FLG_ADDREG_OVERWRITEONLY))
+         {
+-            if (RegOpenKeyExW( root_key, buffer, options, MAXIMUM_ALLOWED, &hkey ))
++            if (RegOpenKeyExW( root_key, buffer, options, MAXIMUM_ALLOWED | view, &hkey ))
+                 continue;  /* ignore if it doesn't exist */
+         }
+         else
+         {
+             DWORD res = RegCreateKeyExW( root_key, buffer, 0, NULL, options,
+-                                         MAXIMUM_ALLOWED, NULL, &hkey, NULL );
++                                         MAXIMUM_ALLOWED | view, NULL, &hkey, NULL );
+             if (res == ERROR_ALREADY_EXISTS && (options & REG_OPTION_CREATE_LINK))
+                 res = RegCreateKeyExW( root_key, buffer, 0, NULL, REG_OPTION_OPEN_LINK,
+-                                       MAXIMUM_ALLOWED, NULL, &hkey, NULL );
++                                       MAXIMUM_ALLOWED | view, NULL, &hkey, NULL );
+             if (res)
+             {
+                 ERR( "could not create key %p %s\n", root_key, debugstr_w(buffer) );
