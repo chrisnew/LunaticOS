@@ -19,8 +19,11 @@ static BOOL CALLBACK dump(HWND hwnd, LPARAM unused)
     GetWindowRect(hwnd, &r);
     GetWindowTextW(hwnd, text, 512);
     WideCharToMultiByte(CP_UTF8, 0, text, -1, utf8, sizeof(utf8), NULL, NULL);
-    printf("%08lx visible=%d iconic=%d rect=%ld,%ld,%ld,%ld class=%ls title=%s\n", (unsigned long)(uintptr_t)hwnd,
-           IsWindowVisible(hwnd), IsIconic(hwnd), r.left,r.top,r.right,r.bottom, cls, utf8);
+    /* The owner and styles decide whether the taskbar shows a button for it. */
+    printf("%08lx visible=%d iconic=%d rect=%ld,%ld,%ld,%ld owner=%08lx style=%08lx exstyle=%08lx class=%ls title=%s\n",
+           (unsigned long)(uintptr_t)hwnd, IsWindowVisible(hwnd), IsIconic(hwnd), r.left,r.top,r.right,r.bottom,
+           (unsigned long)(uintptr_t)GetWindow(hwnd, GW_OWNER), (unsigned long)GetWindowLongW(hwnd, GWL_STYLE),
+           (unsigned long)GetWindowLongW(hwnd, GWL_EXSTYLE), cls, utf8);
     if (unused == 1) EnumChildWindows(hwnd, dump, 0);
     return TRUE;
 }

@@ -18,9 +18,10 @@ the demo: option (a). **6b done on the bench** (Wine L0010: `BluetoothSetService
 BlueZ; the wizard's install step calls it for an audio device's or a peripheral's services). Not yet on the EeePC: that
 needs a Wine deploy (the user logged off) and the new applet, and asks the user first. **Task 7 done on the bench**
 (a device's Properties, the General tab); its Services tab needs Wine work and is task 7b, later. **Task 8a done on
-the bench** (setup installs the applet, XP's `irprops.cpl` and the override; checked on a prefix made afresh). **Next:**
-task 8 (the notification-area icon) on the bench; the EeePC step of 6b, 7 and 8a (Wine with L0010, then `setup.sh`)
-waits for the user's yes, see "Task 8a".
+the bench** (setup installs the applet, XP's `irprops.cpl` and the override; checked on a prefix made afresh). **Task 8
+done on the bench** (XP's Bluetooth icon in the notification area, with XP's menu). **Next:** the EeePC step of 6b, 7,
+8a and 8 (Wine with L0010, then `setup.sh`; it waits for the user's yes, see "Task 8a"), then task 9 (showcase, with
+EeePC pictures).
 
 Goal: the EeePC's built-in Bluetooth works after every boot and resume, and the XP shell handles it the way XP SP2/SP3 did:
 **Bluetooth Devices** in the Control Panel, the **Add Bluetooth Device Wizard** for pairing, the Bluetooth icon in the
@@ -140,8 +141,8 @@ Decided (by the plan, unless the user says otherwise):
 | 6c | Devices that need a PIN or a typed passkey (older devices, keyboards) | open, later | | | Wine's agent rejects `RequestPinCode`, `RequestPasskey`, `DisplayPasskey`: a Wine patch, then the wizard's two PIN choices |
 | 7 | A device's Properties (General, Services) and Remove | done 2026-12-20 (General) | bench (mock) | 94dc5e53 | General tab; Remove was done in task 5; Services is 7b. See "Task 7" |
 | 7b | Properties: the Services tab, and renaming a device | open, later | | | Wine: `BluetoothEnumerateInstalledServices` and `BluetoothUpdateDeviceRecord` are stubs, and `winebth.sys` does not read a classic device's `UUIDs`. See "Task 7" |
-| 8 | The Bluetooth icon in the notification area (xptray) | open | | | XP shows it while a radio is there |
-| 8a | Install through setup (`w4w extras`), Control Panel entry, the EeePC | done 2026-12-20 on the bench; EeePC pending | bench (fresh prefix) | (this commit) | `w4w extract` (tray: `irprops.cpl`), `w4w extras` 67 (`bthprops.cpl`, override). Category View: not listed (a general gap, see "Task 8a") |
+| 8 | The Bluetooth icon in the notification area (xptray) | done 2026-12-20 | bench (mock); EeePC pending | (this commit) | XP's icon and menu 2140; see "Task 8" |
+| 8a | Install through setup (`w4w extras`), Control Panel entry, the EeePC | done 2026-12-20 on the bench; EeePC pending | bench (fresh prefix) | 29953c16 | `w4w extract` (tray: `irprops.cpl`), `w4w extras` 67 (`bthprops.cpl`, override). Category View: not listed (a general gap, see "Task 8a") |
 | 9 | Screenshots, showcase, docs | open | | | |
 
 ### Task 1: the start-up fix (after D1)
@@ -491,6 +492,29 @@ speaker (Findings: Debian has no `module-switch-on-connect`).
   ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (keeps the deployed Wine, extracts the
   tray group again, extras 67). Then the user logs on: the JBL GO through the wizard should play at once (6b), and its
   Properties shows its General tab (7). LOG.md entry with "Setup: yes".
+
+### Task 8: the notification-area icon
+
+#### As built (2026-12-20, bench)
+
+- xptray shows XP's icon (`xpsp2res.dll` 1009, tip "Bluetooth Devices" 1015) while Wine has a radio and Options'
+  "Show the Bluetooth icon" is on (`HKCU\Software\win4wine\Bluetooth`, `TrayIcon`). The radio comes from
+  `BluetoothFindFirstRadio` once at start and again on each arrival or removal of a `GUID_BTHPORT_DEVICE_INTERFACE`
+  (`RegisterDeviceNotification`): no polling, no new idle wake-ups. Options' Apply posts
+  "win4wine-bluetooth-settings" to xptray, which shows or hides the icon at once.
+- Right-click: XP's menu 2140 in its own words. Add a Bluetooth Device (`control bthprops.cpl,,add`: the wizard on its
+  own), Show Bluetooth Devices (default, also the double-click), Open Bluetooth Settings (`,,1`: the Options page),
+  Remove Bluetooth Icon (`TrayIcon` = 0; back through Options, as on XP). Send a File, Receive a File and Join a
+  Personal Area Network are greyed (no File Transfer Wizard or PAN yet); Turn the radio on/off are left out (no Win32
+  call; XP showed them only for radios that could).
+- The applet takes `CPL_STARTWPARMSW` (`add`, a page number), and started by `control.exe` (whose window is hidden)
+  its sheet or wizard has no owner, so it gets a taskbar button as on XP; from Control Panel's window it stays owned.
+- Checked on the bench: icon there with the mock's radio, gone on `bt radio remove`, back on `radio add`; each menu item;
+  Options off/Apply/on/Apply; double-click. Picture: `.local/showcase-pending/bluetooth/bench-tray-menu.png`.
+- Seen, older and not Bluetooth's: on the bench a right-click on a notification icon now and then (1 in 3, for the
+  volume icon as well) also opens the taskbar's own menu over the icon's; and Escape does not close xptray's menus.
+  Not seen on the EeePC yet; to watch for there.
+- `inspect.exe dump` now prints each window's owner and styles (how the missing taskbar button was found).
 
 ## Later
 

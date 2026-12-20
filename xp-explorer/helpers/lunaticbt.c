@@ -13,7 +13,9 @@
  *
  * Pages: Devices (the paired devices, grouped as XP groups them; Add, which runs
  * XP's Add Bluetooth Device Wizard; Remove) and Options (discovery,
- * connections), a device's Properties (General). Public Win32 APIs only. */
+ * connections), a device's Properties (General). `control bthprops.cpl,,add`
+ * runs the wizard on its own, `,,1` opens the Options page (xptray's menu).
+ * Public Win32 APIs only. */
 #ifndef UNICODE
 #define UNICODE
 #endif
@@ -1415,6 +1417,14 @@ static INT_PTR CALLBACK devices_page(HWND page, UINT message, WPARAM wparam, LPA
     return FALSE;
 }
 
+/* xptray shows the Bluetooth icon (task 8): it reads the settings again. */
+static void tell_tray(void)
+{
+    HWND tray = FindWindowW(L"XPTrayHelper", NULL);
+
+    if (tray) PostMessageW(tray, RegisterWindowMessageW(L"win4wine-bluetooth-settings"), 0, 0);
+}
+
 static DWORD setting(const WCHAR *name, DWORD otherwise)
 {
     DWORD value = otherwise, size = sizeof(value);
@@ -1469,6 +1479,7 @@ static BOOL options_apply(HWND page)
     }
     save_setting(L"Alert", IsDlgButtonChecked(page, IDC_ALERT) == BST_CHECKED);
     save_setting(L"TrayIcon", IsDlgButtonChecked(page, IDC_TRAY) == BST_CHECKED);
+    tell_tray();
     if (failed)
     {
         xp_string(STR_NAME, L"Bluetooth Devices", title, ARRAYSIZE(title));
@@ -1552,12 +1563,11 @@ static HPROPSHEETPAGE make_page(UINT template, DLGPROC procedure, DWORD flags, U
     return CreatePropertySheetPageW(&page);
 }
 
-static void show_sheet(HWND owner)
+/* What both the sheet and the wizard on its own need; FALSE without XP's file. */
+static BOOL prepare(HWND owner)
 {
     INITCOMMONCONTROLSEX controls = { sizeof(controls), ICC_WIN95_CLASSES | ICC_LINK_CLASS };
-    HPROPSHEETPAGE pages[2];
-    PROPSHEETHEADERW header;
-    WCHAR caption[64];
+    WCHAR text[256], caption[64];
 
     InitCommonControlsEx(&controls);
     load_xp_files();
@@ -1565,16 +1575,34 @@ static void show_sheet(HWND owner)
     {
         MessageBoxW(owner, L"Bluetooth Devices needs xpsp2res.dll from the Windows XP CD.", L"Bluetooth Devices",
                     MB_OK | MB_ICONERROR);
-        return;
+        return FALSE;
     }
     if (!open_radio())
     {
-        WCHAR text[256];
-
         xp_string(STR_NO_RADIO, L"The Bluetooth radio is not currently plugged in.", text, ARRAYSIZE(text));
         xp_string(STR_NAME, L"Bluetooth Devices", caption, ARRAYSIZE(caption));
         MessageBoxW(owner, text, caption, MB_OK | MB_ICONINFORMATION);
     }
+    return TRUE;
+}
+
+static void close_radio(void)
+{
+    if (radio)
+    {
+        CloseHandle(radio);
+        radio = NULL;
+    }
+}
+
+/* The sheet, on page START (0 Devices, 1 Options). */
+static void show_sheet(HWND owner, UINT start)
+{
+    HPROPSHEETPAGE pages[2];
+    PROPSHEETHEADERW header;
+    WCHAR caption[64];
+
+    if (!prepare(owner)) return;
     pages[0] = make_page(DLG_DEVICES, devices_page, 0, 0, 0, NULL);
     pages[1] = make_page(DLG_OPTIONS, options_page, 0, 0, 0, NULL);
     xp_string(STR_NAME, L"Bluetooth Devices", caption, ARRAYSIZE(caption));
@@ -1586,13 +1614,27 @@ static void show_sheet(HWND owner)
     header.hIcon = logo(16);
     header.pszCaption = caption;
     header.nPages = ARRAYSIZE(pages);
+    header.nStartPage = start < ARRAYSIZE(pages) ? start : 0;
     header.phpage = pages;
     PropertySheetW(&header);
-    if (radio)
-    {
-        CloseHandle(radio);
-        radio = NULL;
-    }
+    close_radio();
+}
+
+/* The notification area's "Add a Bluetooth Device": the wizard on its own, as
+ * on XP; without a radio only XP's message. */
+static void wizard_alone(HWND owner)
+{
+    if (!prepare(owner)) return;
+    if (radio) add_device_wizard(owner);
+    close_radio();
+}
+
+/* control.exe's window is hidden: then the sheet goes without an owner, and a
+ * window of its own gets a taskbar button (Control Panel's window stays the
+ * owner). */
+static HWND owner_of(HWND window)
+{
+    return window && IsWindowVisible(window) ? window : NULL;
 }
 
 LONG CALLBACK CPlApplet(HWND window, UINT message, LPARAM first, LPARAM second)
@@ -1629,8 +1671,19 @@ LONG CALLBACK CPlApplet(HWND window, UINT message, LPARAM first, LPARAM second)
         return 0;
     }
     case CPL_DBLCLK:
-        show_sheet(window);
+        show_sheet(owner_of(window), 0);
         return 0;
+    case CPL_STARTWPARMSW:
+    {
+        /* control bthprops.cpl,,add (the wizard on its own) or ,,1 (the
+         * Options page), as the notification area's menu starts it. */
+        const WCHAR *parameters = (const WCHAR *)second;
+
+        if (parameters && !lstrcmpiW(parameters, L"add")) wizard_alone(owner_of(window));
+        else show_sheet(owner_of(window),
+                        parameters && *parameters >= '0' && *parameters <= '9' ? *parameters - '0' : 0);
+        return TRUE;
+    }
     }
     return 0;
 }

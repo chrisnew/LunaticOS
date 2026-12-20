@@ -49,6 +49,9 @@ $B drive w4w-bench rclick 560 470 sleep 1.5          # then shot, Read, pick the
 $B drive w4w-bench windows                            # titles of the viewable windows
 ```
 
+A window's owner and styles (why it has no taskbar button, say): `.local/bridge/inspect.exe dump` in `bench.sh sh`,
+through `.local/bridge/win4wine-wine` (`tree` adds the child windows).
+
 - Look before you click: take a shot, read the coordinates off it, click, take another. Windows cascade, so positions
   change from run to run.
 - `wait TITLE` returns when a window with that title maps. That is before it takes keyboard input, and a prompt can carry the

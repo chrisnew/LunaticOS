@@ -6,6 +6,8 @@
  *   power    /sys/class/power_supply (battery level, AC, time remaining)
  *   network  /sys/class/net, /proc/net/route and nmcli (SSID, signal, speed)
  *   volume   a bash helper on pactl subscribe (PulseAudio) or wpctl (PipeWire)
+ *   Bluetooth Wine's radios (bluetoothapis), while Bluetooth Devices' Options
+ *            show the icon; its menu runs our bthprops.cpl
  * and shows XP's own icons, flyouts and the Network Connections panel, from
  * the user's ISO extracted into C:\xp\tray.
  *
@@ -41,13 +43,15 @@
 #define ID_HOTPLUG   4
 #define ID_NEW_HARDWARE 5
 #define ID_DRIVES    6           /* network drives that were not reconnected */
-#define ID_COUNT     7
+#define ID_BLUETOOTH 7
+#define ID_COUNT     8
 #define WM_DRIVE     (WM_APP + 4)  /* wParam: the drive; lParam: event and flags */
 #define WM_EJECTED   (WM_APP + 5)  /* wParam: the drive; lParam: the error */
 #define WM_NOT_FORMATTED (WM_APP + 6)  /* wParam: the drive */
 #define WM_UNLOCKING (WM_APP + 7)  /* wParam: how long an unlocked drive may still take to arrive, ms */
 #define WM_UNLOCK_REPLY (WM_APP + 8)  /* to the password dialog; wParam: REPLY_... */
 #define WM_DRIVES_FAILED (WM_APP + 9)  /* network drives could not be reconnected */
+#define WM_BLUETOOTH (WM_APP + 10) /* a radio came or went */
 #define TIMER_NEW_HARDWARE 8
 #define TIMER_BALLOON 9
 #define TIMER_DRIVES 10
@@ -184,6 +188,7 @@ static struct { const WCHAR *file; int id; HICON icon; } xp_icons[] = {
     { L"stobject.dll", 210, NULL },  /* 13 safely remove hardware */
     { L"newdev.dll", 200, NULL },    /* 14 found new hardware */
     { L"C:\\xp\\native\\shell32.dll", 11, NULL }, /* 15 disconnected network drive */
+    { L"xpsp2res.dll", 1009, NULL }, /* 16 Bluetooth */
 };
 
 /* Where XP's FILE is: among the files extracted for these icons, unless it
@@ -1858,12 +1863,22 @@ static void poll(void)
     tick++;
 }
 
+static void show_bluetooth(void);
+static BOOL find_bluetooth_radio(void);
+static BOOL bluetooth_radio, bluetooth_checked;
+
 static void add_all(void)
 {
     for (int i = 0; i < ID_COUNT; i++) icons[i].shown = FALSE;
     tick = 0;
     poll();
     hotplug_icon();
+    if (!bluetooth_checked)
+    {
+        bluetooth_radio = find_bluetooth_radio();
+        bluetooth_checked = TRUE;
+    }
+    show_bluetooth();
 }
 
 static void run_settings(UINT command);
@@ -3450,6 +3465,114 @@ static void run_settings(UINT command)
     }
 }
 
+/* ---- Bluetooth (plans/bluetooth.md, task 8) ------------------------------
+ * XP's icon while Wine has a radio and Bluetooth Devices' Options show it
+ * (HKCU\Software\win4wine\Bluetooth, TrayIcon; the applet posts
+ * "win4wine-bluetooth-settings" when it changes). Radios come and go as device
+ * interfaces of GUID_BTHPORT_DEVICE_INTERFACE: no polling. */
+#define BLUETOOTH_KEY L"Software\\win4wine\\Bluetooth"
+/* The items of XP's menu 2140 in xpsp2res.dll, by its own command IDs. */
+#define CMD_BT_ADD 2141
+#define CMD_BT_DEVICES 2142
+#define CMD_BT_SEND 2143
+#define CMD_BT_RECEIVE 2144
+#define CMD_BT_PAN 2146
+#define CMD_BT_SETTINGS 2147
+#define CMD_BT_REMOVE_ICON 2158
+static const GUID bthport_interface = {0x0850302a, 0xb344, 0x4fda, {0x9b, 0xe9, 0x90, 0x57, 0x6b, 0x8d, 0x46, 0xf0}};
+static UINT bluetooth_settings;
+
+/* Whether Wine has a Bluetooth radio; bluetoothapis is loaded the first time. */
+static BOOL find_bluetooth_radio(void)
+{
+    typedef HANDLE (WINAPI *find_first_radio)(const void *, HANDLE *);
+    typedef BOOL (WINAPI *find_radio_close)(HANDLE);
+    static find_first_radio find_first;
+    static find_radio_close find_close;
+    struct { DWORD size; } params = { sizeof(params) };
+    HANDLE find, radio;
+
+    if (!find_first)
+    {
+        HMODULE api = LoadLibraryW(L"bluetoothapis.dll");
+        if (!api) return FALSE;
+        find_first = (find_first_radio)(void *)GetProcAddress(api, "BluetoothFindFirstRadio");
+        find_close = (find_radio_close)(void *)GetProcAddress(api, "BluetoothFindRadioClose");
+        if (!find_first || !find_close) return FALSE;
+    }
+    if (!(find = find_first(&params, &radio))) return FALSE;
+    CloseHandle(radio);
+    find_close(find);
+    return TRUE;
+}
+
+static void show_bluetooth(void)
+{
+    DWORD wanted = 1, size = sizeof(wanted);
+    WCHAR tip[64];
+    RegGetValueW(HKEY_CURRENT_USER, BLUETOOTH_KEY, L"TrayIcon", RRF_RT_REG_DWORD, NULL, &wanted, &size);
+    xp_text(L"xpsp2res.dll", 1015, L"Bluetooth Devices", tip, ARRAYSIZE(tip));
+    set_icon(ID_BLUETOOTH, bluetooth_radio && wanted, xp_icon(16), tip, NULL, NULL, 0);
+}
+
+/* Bluetooth Devices (our bthprops.cpl) through the 32-bit control.exe, with
+ * ARGUMENTS after its name: ",,add" the wizard, ",,1" the Options page. */
+static void run_bluetooth(const WCHAR *arguments)
+{
+    WCHAR directory[MAX_PATH], program[MAX_PATH], line[MAX_PATH * 2];
+    STARTUPINFOW startup = {.cb = sizeof(startup)};
+    PROCESS_INFORMATION process;
+    UINT length = GetSystemDirectoryW(directory, MAX_PATH);
+    if (!length || length > MAX_PATH - 32) return;
+    swprintf(program, MAX_PATH, L"%ls\\control.exe", directory);
+    swprintf(line, ARRAYSIZE(line), L"\"%ls\" bthprops.cpl%ls", program, arguments);
+    if (!CreateProcessW(program, line, NULL, NULL, FALSE, 0, NULL, NULL, &startup, &process)) return;
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+}
+
+static void bluetooth_menu(void)
+{
+    /* Sending and receiving files and PAN are not there yet; switching the
+     * radio has no Win32 call, and XP showed those items only for radios that
+     * could. */
+    static const struct { UINT command; const WCHAR *fallback; BOOL works; } items[] = {
+        {CMD_BT_ADD, L"&Add a Bluetooth Device", TRUE}, {CMD_BT_DEVICES, L"Show Bluetooth &Devices", TRUE},
+        {CMD_BT_SEND, L"&Send a File", FALSE}, {CMD_BT_RECEIVE, L"&Receive a File", FALSE},
+        {CMD_BT_PAN, L"&Join a Personal Area Network", FALSE}, {CMD_BT_SETTINGS, L"&Open Bluetooth Settings", TRUE},
+    };
+    HMENU menu = CreatePopupMenu();
+    WCHAR text[128];
+    POINT cursor;
+    UINT command;
+    DWORD off = 0;
+    for (unsigned i = 0; i < ARRAYSIZE(items); i++)
+    {
+        xp_menu_text(L"xpsp2res.dll", 2140, items[i].command, items[i].fallback, text, ARRAYSIZE(text));
+        AppendMenuW(menu, MF_STRING | (items[i].works ? 0 : MF_GRAYED), items[i].command, text);
+    }
+    AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
+    xp_menu_text(L"xpsp2res.dll", 2140, CMD_BT_REMOVE_ICON, L"Remove Bluetooth &Icon", text, ARRAYSIZE(text));
+    AppendMenuW(menu, MF_STRING, CMD_BT_REMOVE_ICON, text);
+    SetMenuDefaultItem(menu, CMD_BT_DEVICES, FALSE);
+    GetCursorPos(&cursor);
+    SetForegroundWindow(window);
+    command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, cursor.x, cursor.y, 0, window, NULL);
+    PostMessageW(window, WM_NULL, 0, 0);
+    DestroyMenu(menu);
+    switch (command)
+    {
+    case CMD_BT_ADD: run_bluetooth(L",,add"); break;
+    case CMD_BT_DEVICES: run_bluetooth(L""); break;
+    case CMD_BT_SETTINGS: run_bluetooth(L",,1"); break;
+    case CMD_BT_REMOVE_ICON:
+        /* Back through Bluetooth Devices' Options, as on XP. */
+        RegSetKeyValueW(HKEY_CURRENT_USER, BLUETOOTH_KEY, L"TrayIcon", REG_DWORD, &off, sizeof(off));
+        show_bluetooth();
+        break;
+    }
+}
+
 static void context_menu(UINT id)
 {
     HMENU menu = CreatePopupMenu();
@@ -3513,19 +3636,34 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
         add_all();
         return 0;
     }
+    if (message == bluetooth_settings && bluetooth_settings)
+    {
+        show_bluetooth();
+        return 0;
+    }
     switch (message)
     {
     case WM_DEVICECHANGE:
     {
         const DEV_BROADCAST_VOLUME *volume = (const DEV_BROADCAST_VOLUME *)lparam;
+        const DEV_BROADCAST_DEVICEINTERFACE_W *radio = (const DEV_BROADCAST_DEVICEINTERFACE_W *)lparam;
         if ((wparam == DBT_DEVICEARRIVAL || wparam == DBT_DEVICEREMOVECOMPLETE) && volume &&
             volume->dbcv_devicetype == DBT_DEVTYP_VOLUME)
             /* Answer at once: the broadcaster waits. */
             for (int i = 2; i < 26; i++)
                 if (volume->dbcv_unitmask & (1u << i))
                     PostMessageW(hwnd, WM_DRIVE, i, MAKELPARAM(wparam == DBT_DEVICEARRIVAL, volume->dbcv_flags));
+        if ((wparam == DBT_DEVICEARRIVAL || wparam == DBT_DEVICEREMOVECOMPLETE) && radio &&
+            radio->dbcc_devicetype == DBT_DEVTYP_DEVICEINTERFACE &&
+            IsEqualGUID(&radio->dbcc_classguid, &bthport_interface))
+            PostMessageW(hwnd, WM_BLUETOOTH, 0, 0);
         return TRUE;
     }
+    case WM_BLUETOOTH:
+        bluetooth_radio = find_bluetooth_radio();
+        bluetooth_checked = TRUE;
+        show_bluetooth();
+        return 0;
     case WM_DRIVE:
         if (LOWORD(lparam)) drive_arrived((int)wparam);
         else drive_removed((int)wparam, HIWORD(lparam));
@@ -3614,6 +3752,12 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
             if (LOWORD(lparam) == NIN_BALLOONUSERCLICK || LOWORD(lparam) == WM_LBUTTONUP ||
                 LOWORD(lparam) == NIN_BALLOONTIMEOUT)
                 set_icon(ID_DRIVES, FALSE, NULL, L"", NULL, NULL, 0);
+            return 0;
+        }
+        if (wparam == ID_BLUETOOTH)
+        {
+            if (LOWORD(lparam) == WM_LBUTTONDBLCLK) run_bluetooth(L"");
+            else if (LOWORD(lparam) == WM_RBUTTONUP) bluetooth_menu();
             return 0;
         }
         switch (LOWORD(lparam))
@@ -3706,6 +3850,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, WCHAR *command_line,
     window = CreateWindowW(L"XPTrayHelper", L"XP notification icons", WS_POPUP, 0, 0, 0, 0, NULL, NULL, instance, NULL);
     if (!window) return 1;
     read_services();
+    /* Wine's Bluetooth radios as they come and go (show_bluetooth). */
+    {
+        DEV_BROADCAST_DEVICEINTERFACE_W filter = {.dbcc_size = sizeof(filter),
+                                                  .dbcc_devicetype = DBT_DEVTYP_DEVICEINTERFACE,
+                                                  .dbcc_classguid = bthport_interface};
+        RegisterDeviceNotificationW(window, &filter, DEVICE_NOTIFY_WINDOW_HANDLE);
+        bluetooth_settings = RegisterWindowMessageW(L"win4wine-bluetooth-settings");
+    }
     /* The window the settings dialogs find by its class (a dialog class, for
      * stobject's Power Meter template: its own procedure here). */
     {
