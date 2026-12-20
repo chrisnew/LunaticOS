@@ -151,3 +151,4 @@ compile "$out/tool-window-caption-test.exe" "$root/tests/tool-window-caption.c" 
     -Wl,--major-subsystem-version,4,--minor-subsystem-version,0
 compile "$out/frame-hit-test-test.exe" "$root/tests/frame-hit-test.c" -luxtheme -lgdi32 -luser32 \
     -Wl,--major-subsystem-version,4,--minor-subsystem-version,0
+compile "$out/stretch-centres-test.exe" "$root/tests/stretch-centres.c" -lgdi32

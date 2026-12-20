@@ -142,7 +142,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | 0053 | win32u: use measured advance widths for monochrome text | yes | no |
 | 0054 | user32: match DrawText's centring, wrapping and underlines to XP | yes | no |
 | 0055 | win32u: keep HALFTONE's coordinate mapping while clipping | yes | no |
-| 0056 | win32u: match TransparentBlt's scaling to XP | yes | no |
+| 0056 | win32u: match TransparentBlt's scaling to XP; the DIB engine's StretchBlt, AlphaBlend and DrawIconEx take the source pixel under each destination pixel's centre, as measured on XP (16 to 20 pixels gave 0 1 1 2 where XP gives 0 1 2 2; upstream's change of 2026-12-18, tests/stretch-centres.c) | yes | no |
 | 0057 | user32: match the size and position of classic caption glyphs to XP | yes | no |
 | 0058 | user32: match icon alpha premultiplication to XP | yes | no |
 | 0059 | conhost: use two cells for double-byte characters | yes | no |
