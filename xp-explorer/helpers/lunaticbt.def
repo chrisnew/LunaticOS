@@ -18,6 +18,7 @@ EXPORTS
     BluetoothIsDiscoverable=bluetoothapis.BluetoothIsDiscoverable
     BluetoothRegisterForAuthenticationEx=bluetoothapis.BluetoothRegisterForAuthenticationEx
     BluetoothRemoveDevice=bluetoothapis.BluetoothRemoveDevice
+    BluetoothSetServiceState=bluetoothapis.BluetoothSetServiceState
     BluetoothSdpEnumAttributes=bluetoothapis.BluetoothSdpEnumAttributes
     BluetoothSdpGetAttributeValue=bluetoothapis.BluetoothSdpGetAttributeValue
     BluetoothSdpGetContainerElementData=bluetoothapis.BluetoothSdpGetContainerElementData

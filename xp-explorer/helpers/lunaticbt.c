@@ -487,6 +487,7 @@ static void make_list(HWND page, struct devices *devices)
 #define WM_SEARCHED (WM_APP + 1)
 #define WM_COMPARE (WM_APP + 2)
 #define WM_PAIRED (WM_APP + 3)
+#define WM_INSTALLED (WM_APP + 4)
 #define TIMER_PROGRESS 1
 #define TIMER_NEXT 2
 
@@ -518,6 +519,51 @@ struct pairing
     BLUETOOTH_DEVICE_INFO device;
     AUTHENTICATION_REQUIREMENTS requirements;
 };
+
+/* What "Installing Bluetooth device" connects after pairing, by group: the
+ * profile a speaker plays through (A2DP's audio sink; else hands-free, then
+ * headset), and HID for mice and keyboards. The Bluetooth SIG's UUIDs. */
+static const GUID audio_sink = { 0x0000110b, 0x0000, 0x1000, { 0x80, 0x00, 0x00, 0x80, 0x5f, 0x9b, 0x34, 0xfb } };
+static const GUID handsfree = { 0x0000111e, 0x0000, 0x1000, { 0x80, 0x00, 0x00, 0x80, 0x5f, 0x9b, 0x34, 0xfb } };
+static const GUID headset = { 0x00001108, 0x0000, 0x1000, { 0x80, 0x00, 0x00, 0x80, 0x5f, 0x9b, 0x34, 0xfb } };
+static const GUID hid = { 0x00001124, 0x0000, 0x1000, { 0x80, 0x00, 0x00, 0x80, 0x5f, 0x9b, 0x34, 0xfb } };
+
+static int services_of(enum group group, const GUID **services)
+{
+    static const GUID *audio[] = { &audio_sink, &handsfree, &headset };
+    static const GUID *input[] = { &hid };
+
+    if (group == AUDIO)
+    {
+        memcpy(services, audio, sizeof(audio));
+        return ARRAYSIZE(audio);
+    }
+    if (group == PERIPHERALS)
+    {
+        memcpy(services, input, sizeof(input));
+        return ARRAYSIZE(input);
+    }
+    return 0;
+}
+
+/* Connects the first of the device's services that it has: BlueZ connects a
+ * profile only when asked (its Pair connects none). */
+static DWORD install_device(const BLUETOOTH_DEVICE_INFO *device)
+{
+    typedef DWORD (WINAPI *set_state_function)(HANDLE, const BLUETOOTH_DEVICE_INFO *, const GUID *, DWORD);
+    set_state_function set_state =
+        (set_state_function)(void *)GetProcAddress(GetModuleHandleW(L"bluetoothapis.dll"),
+                                                   "BluetoothSetServiceState");
+    const GUID *services[4];
+    UINT icon;
+    int count = services_of(group_of(device->ulClassofDevice, &icon), services), i;
+    DWORD error = ERROR_SUCCESS;
+
+    if (!set_state) return ERROR_CALL_NOT_IMPLEMENTED;
+    for (i = 0; i < count; i++)
+        if (!(error = set_state(NULL, device, services[i], BLUETOOTH_SERVICE_ENABLE))) break;
+    return error;
+}
 
 static HPROPSHEETPAGE make_page(UINT template, DLGPROC procedure, DWORD flags, UINT title, LPARAM data,
                                 const WCHAR *caption);
@@ -861,6 +907,14 @@ static DWORD WINAPI pairing_thread(void *data)
                          : ERROR_CALL_NOT_IMPLEMENTED;
 
     PostMessageW(pairing->page, WM_PAIRED, error, 0);
+    if (!error || error == ERROR_NO_MORE_ITEMS)
+    {
+        const GUID *services[4];
+        UINT icon;
+
+        if (services_of(group_of(pairing->device.ulClassofDevice, &icon), services))
+            PostMessageW(pairing->page, WM_INSTALLED, install_device(&pairing->device), 0);
+    }
     HeapFree(GetProcessHeap(), 0, pairing);
     return 0;
 }
@@ -966,15 +1020,32 @@ static void paired(HWND page, struct wizard *wizard, DWORD error)
     mark(page, IDC_MARK_CONNECT, error ? 'r' : 'a');
     if (!error)
     {
+        const GUID *services[4];
+        UINT icon;
+
         wizard->added = TRUE;
         if (wizard->compared) mark(page, IDC_MARK_PASSKEY, 'a');
-        /* Installing: BlueZ connects the device's profiles itself; nothing of
-         * Windows' to install here. */
-        mark(page, IDC_MARK_INSTALL, 'a');
         xp_string(STR_HEAD_INSTALLING, L"Windows is installing your device.", title, ARRAYSIZE(title));
         PropSheet_SetHeaderTitle(GetParent(page), PropSheet_HwndToIndex(GetParent(page), page), title);
+        /* Installing: the pairing thread connects the device's audio or input
+         * profile and says so with WM_INSTALLED; a device without one is done. */
+        if (services_of(group_of(wizard->device.ulClassofDevice, &icon), services))
+        {
+            mark(page, IDC_MARK_INSTALL, '4');
+            return;
+        }
+        mark(page, IDC_MARK_INSTALL, 'a');
     }
     /* A moment to see the marks, then the last page. */
+    SetTimer(page, TIMER_NEXT, 700, NULL);
+}
+
+/* The device is paired either way; a profile that did not connect (the
+ * device went out of range) leaves a cross, and the device can be connected
+ * later. */
+static void installed(HWND page, DWORD error)
+{
+    mark(page, IDC_MARK_INSTALL, error ? 'r' : 'a');
     SetTimer(page, TIMER_NEXT, 700, NULL);
 }
 
@@ -1010,6 +1081,9 @@ static INT_PTR CALLBACK connecting_page(HWND page, UINT message, WPARAM wparam, 
         return TRUE;
     case WM_PAIRED:
         paired(page, wizard, (DWORD)wparam);
+        return TRUE;
+    case WM_INSTALLED:
+        installed(page, (DWORD)wparam);
         return TRUE;
     case WM_TIMER:
         if (wparam != TIMER_NEXT) break;

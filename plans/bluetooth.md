@@ -14,8 +14,10 @@ bold; now the icon font, Tahoma 8 pt, as XP's list views) and Remove's refresh (
 which first disconnects it, had removed it). **6b answered: the speaker does not connect its audio by itself**: after
 the wizard BlueZ says Connected, but PulseAudio has no output for it until its profiles are connected
 (`bluetoothctl connect` did it once by hand; PulseAudio then made it the default output by itself). So 6b is needed for
-the demo: option (a), recommended (a Wine API that exists on Windows, and upstream-worthy). **Next:** 6b (a), then task 7
-(Properties), on the bench.
+the demo: option (a). **6b done on the bench** (Wine L0010: `BluetoothSetServiceState` connects a profile through
+BlueZ; the wizard's install step calls it for an audio device's or a peripheral's services). Not yet on the EeePC: that
+needs a Wine deploy (the user logged off) and the new applet, and asks the user first. **Next:** task 7 (Properties), on
+the bench.
 
 Goal: the EeePC's built-in Bluetooth works after every boot and resume, and the XP shell handles it the way XP SP2/SP3 did:
 **Bluetooth Devices** in the Control Panel, the **Add Bluetooth Device Wizard** for pairing, the Bluetooth icon in the
@@ -130,8 +132,8 @@ Decided (by the plan, unless the user says otherwise):
 | 3a | Bluetooth on the bench | done 2026-12-20 | bench | 9b353a17 | `tools/bench/bluez-mock.py`, `bench.sh bt`; `bluez` in the image's Dockerfile |
 | 4 | How good the chip is: range, pairing, audio to the user's headphones or speaker | in progress | EeePC | | JBL GO paired (by the user, `bluetoothctl`) and plays, 5.4 % CPU (Findings); left: a longer piece, range, running Wine streams |
 | 5 | Our applet: Bluetooth Devices with its Devices and Options tabs | done 2026-12-20 | bench | 771e750f, 923e75c2 (L0008) | see Task 5's As built |
-| 6 | The Add Bluetooth Device Wizard: search, passkey or none, pairing, finish | done 2026-12-20 | bench (mock), EeePC | fd0d0509, 75598841 (L0009), 5882cb58 (mock), the font fix's commit | Wine L0009; checked on the EeePC 2026-12-20 (pairing; audio needs 6b) |
-| 6b | Connect the device after pairing, so that a speaker plays at once | open, next | | | BlueZ's `Pair` does not connect; Wine's `BluetoothSetServiceState` is a stub. The JBL GO does not connect by itself (EeePC, 2026-12-20): option (a) in Task 6 |
+| 6 | The Add Bluetooth Device Wizard: search, passkey or none, pairing, finish | done 2026-12-20 | bench (mock), EeePC | fd0d0509, 75598841 (L0009), 5882cb58 (mock), 5847c978 | Wine L0009; checked on the EeePC 2026-12-20 (pairing; audio needs 6b) |
+| 6b | Connect the device after pairing, so that a speaker plays at once | done 2026-12-20 | bench (mock); EeePC pending | 9a809982 (L0010), 2ba4985e (mock), (applet: this commit) | Option (a): Wine L0010 and the wizard's install step; see Task 6, "As built (6b)". On the EeePC: a speaker that plays right after the wizard, still to check |
 | 6c | Devices that need a PIN or a typed passkey (older devices, keyboards) | open, later | | | Wine's agent rejects `RequestPinCode`, `RequestPasskey`, `DisplayPasskey`: a Wine patch, then the wizard's two PIN choices |
 | 7 | A device's Properties (General, Services) and Remove | open | | | |
 | 8 | The Bluetooth icon in the notification area (xptray) | open | | | XP shows it while a radio is there |
@@ -345,7 +347,7 @@ its own name (`lunaticbt.cpl`) and Wine's stays. Recommended: the first, if forw
 #### As built (2026-12-20)
 
 - `xp-explorer/helpers/lunaticbt.c` (+ `.def`, `.rc` with the Common Controls 6 manifest at ID 123, `.manifest`),
-  built by `bridge-wm/build.sh` as `.local/bridge/bthprops.cpl`; the `.def` forwards the 22 functions Wine's
+  built by `bridge-wm/build.sh` as `.local/bridge/bthprops.cpl`; the `.def` forwards the 23 functions Wine's
   `bluetoothapis` implements, as Wine's own 32-bit `bthprops.cpl` does. **Name settled: `bthprops.cpl`.** It needs
   `DllOverrides` `bthprops.cpl` = `native,builtin` (Wine has a builtin of that name; the key carries the extension).
 - Devices: Wine's listview has no tile view and no groups (`LV_VIEW_TILE` is a FIXME), so the template's list view is
@@ -422,6 +424,23 @@ speaker (Findings: Debian has no `module-switch-on-connect`).
     and the wizard calls it for the device's audio services.
   - (b) Wine's `winebth.sys` sets `Trusted` and calls `Connect` after a pairing it started, as Windows' own pairing
     leaves the device connected.
+
+#### As built (6b, 2026-12-20)
+
+- Option (a). Wine L0010: `BluetoothSetServiceState(radio, device, service, BLUETOOTH_SERVICE_ENABLE or _DISABLE)` sends
+  a new private IOCTL (`IOCTL_WINEBTH_RADIO_SET_SERVICE_STATE`, 0xac) to `winebth.sys`, which calls BlueZ's
+  `Device1.ConnectProfile` or `DisconnectProfile` with the service's UUID. `AlreadyConnected` and `NotConnected` count as
+  done; a profile BlueZ calls an invalid argument gives `ERROR_SERVICE_DOES_NOT_EXIST` (1060), as Microsoft documents.
+  Upstream: maybe (Windows keeps a service enabled for good; this connects it now).
+- The wizard: after "Windows is pairing" comes "Windows is installing your device." (the second mark). For an audio
+  device it tries A2DP sink (0x110b), Handsfree (0x111e), Headset (0x1108), the first that connects wins; for a keyboard
+  or mouse HID (0x1124); other devices skip the step. The mark becomes a check, or a cross with the failure page.
+- The mock: `ConnectProfile(s)`, `DisconnectProfile(s)` with BlueZ's answers; `list` shows `profile:110b`.
+- Checked on the bench: the wizard pairs the speaker, the mock logs `ConnectProfile ... 0000110b`, both marks are checks.
+  `tests/bluetooth-service.c EA:DC:99:45:F4:66`: six PASS (enable from disconnected, enable again, disable, disable
+  again, an unoffered service 1060, a bad flag 87).
+- Still to check on the EeePC (asks the user first; a Wine deploy needs them logged off): the JBL GO plays right after
+  the wizard, without `bluetoothctl`.
 
 ## Later
 
