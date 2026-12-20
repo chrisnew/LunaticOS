@@ -174,6 +174,13 @@ inquiry of SECONDS. Run probes with `WINEPREFIX=$P $W …` in `bench.sh sh`: wit
 Since `start` may begin the wineserver from another process, a `DEBUG` trace of `winedevice.exe` can land in
 `xp-shell.log` instead of `proxy.log`: grep both.
 
+- As bluetoothd does, the mock forgets a device it found but that is not paired 30 s after a search ends (its log:
+  `temporary NAME removed`).
+- Wine's agent registers with the mock once, when the session starts: after the mock is restarted (`kill` its
+  `/run/bluez-mock.pid`, new code copied in), `stop` and `start` the session, then add the radio and devices again.
+- A new build of a DLL or applet that a running program has loaded goes in with `rm` and then `cp`: `cp` over it
+  changes the running program's code, which then crashes.
+
 `tools/bench/pe_resources.py` lists the icons, strings and dialog templates of an XP file.
 
 ## Network shares

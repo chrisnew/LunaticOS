@@ -329,12 +329,20 @@ class Mock:
             return
         if device.get('pairing_call'):
             raise Failed('Operation already in progress', 'InProgress')
+        # The connection that pairing makes keeps the device: bluetoothd removes
+        # no temporary device while it is connected.
+        timer = self.timers.pop(path, None)
+        if timer:
+            GLib.source_remove(timer)
 
         def done(error=None):
             device.pop('pairing_call', None)
             if error:
                 print(f'Pair {path}: {error[1]}', flush=True)
                 invocation.return_dbus_error(*error)
+                return
+            if path not in self.objects:
+                invocation.return_dbus_error('org.freedesktop.DBus.Error.UnknownObject', 'Device removed')
                 return
             device['paired'] = True
             self.change(path, DEVICE, Paired=True, Bonded=True, Connected=True, UUIDs=KINDS[device['kind']][2])
