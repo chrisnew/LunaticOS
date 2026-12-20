@@ -677,7 +677,30 @@ Steps:
 #### Step 3, the EeePC (the user's yes 2026-12-20, 23:20, logged off)
 
 **Deployed 23:20-23:43** (LOG.md): checkout bce6db7e, bridge built, Wine with L0012, prefix steps (591 s, no errors);
-the new applet is in `syswow64`. **Now: the user logs on** with the JBL GO on; then the checks below.
+the new applet is in `syswow64`. **In the session (2026-12-20 23:59 - 12-21 00:02, the user logged on, the JBL GO on):**
+
+- `bluetoothctl info`: the JBL GO offers 1108, 110b, 110c, 110d, 110e, 110f, 111e, 1131, 1200. The Services page listed
+  the six of them in L0012's list, all checked, but **"Remote Control" twice** (110e and 110f share the name). Fixed in
+  the applet: services of one name are one row, whose box covers them all (bench: off → `DisconnectProfile` for 110e
+  and 110f, on → `ConnectProfile` for both). The mock's speaker now offers the JBL GO's nine UUIDs (6 installed).
+- Audio Sink off + Apply: the speaker's PulseAudio output went away, the speaker stayed connected (its other profiles).
+  On + Apply: bluetoothd connected A2DP again (its log: the endpoint's `fd ready`, 23:58:41) and PulseAudio lists
+  `a2dp_sink` as available, **but the card's profile stayed "off"**, so no output came back.
+  `pactl set-card-profile bluez_card.0C_A6_94_FB_01_F3 a2dp_sink` by hand brought it back (and the default output).
+  PulseAudio sets the card to "off" when A2DP goes and does not pick A2DP again while the device stays connected
+  (`module-bluetooth-policy` is loaded). Open: see "Question 7b-1" below.
+- Renamed to "Lautsprecher Küche": `bluetoothctl` showed `Alias: Lautsprecher Küche`, the Devices list the new name;
+  the empty name gave "JBL GO" back (`Alias: JBL GO`).
+- Picture: after the fixed applet is in (it reaches the prefix at the next logon's stage, or by hand now).
+
+**Question 7b-1 (to the user): what happens after Audio Sink is checked again?**
+- (a) Leave it: checking Audio Sink again connects A2DP, but the sound comes back only after the speaker reconnects
+  (switched off and on) or by `pactl`. Unchecking Audio Sink is not part of the demo. Written into As built.
+- (b) PulseAudio fix in setup: a small PulseAudio rule or script that picks `a2dp_sink` when a Bluetooth card is "off"
+  and A2DP becomes available (e.g. `module-switch-on-connect` does not cover it; needs a look at PulseAudio 17's
+  `module-bluetooth-policy` options first). Every install would get it.
+- (c) Make "Audio Sink" mean the whole device for audio devices: unchecking disconnects the speaker, checking connects
+  it (`Device1.Connect`), so PulseAudio makes a new card with A2DP. Simple, but the other boxes then do nothing.
 
 With the user logged off: checkout to `fork/master` (bce6db7e or later), `wine/container-build.sh --deploy
 192.168.1.9` (L0012), `bridge-wm/build.sh` there (the applet); LOG.md entry ("Setup: yes", the applet and Wine come

@@ -69,8 +69,9 @@ INTERFACES = {
 DEFAULTS = {'s': '', 'b': False, 'u': 0, 'q': 0, 'y': 0, 'n': 0, 'o': '/', 'as': []}
 
 # kind: (Class of Device, Icon, UUIDs, pairing)
-AUDIO = ['0000110b-0000-1000-8000-00805f9b34fb', '0000110c-0000-1000-8000-00805f9b34fb',
-         '0000110e-0000-1000-8000-00805f9b34fb', '0000111e-0000-1000-8000-00805f9b34fb']
+# A JBL GO's (bluetoothctl info on the EeePC, 2026-12-21).
+AUDIO = [f'0000{uuid:04x}-0000-1000-8000-00805f9b34fb'
+         for uuid in (0x1108, 0x110b, 0x110c, 0x110d, 0x110e, 0x110f, 0x111e, 0x1131, 0x1200)]
 KINDS = {
     'phone': (0x5a020c, 'phone', ['00001105-0000-1000-8000-00805f9b34fb', '0000112f-0000-1000-8000-00805f9b34fb',
                                   '00001200-0000-1000-8000-00805f9b34fb'], 'confirm'),

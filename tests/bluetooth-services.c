@@ -10,7 +10,7 @@
  * renames the device (a name with an umlaut, as Bluetooth names are UTF-8),
  * waits up to 5 s for BluetoothGetDeviceInfo to give the new name, and gives the
  * device its own name back with an empty name. COUNT, if given, is the number of
- * installed services expected (tools/bench/bluez-mock.py's speaker: 4; its phone: 0).
+ * installed services expected (tools/bench/bluez-mock.py's speaker: 6; its phone: 0).
  * Exit code: 0 when all pass, 1 when one fails, 2 on an error (no such paired
  * device). Built by tests/build.sh. */
 #include <windows.h>

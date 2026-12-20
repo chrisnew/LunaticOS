@@ -184,7 +184,7 @@ mock shows devices one per second in a search, and the probe searches for 5 s: k
 remove` the rest), or it reports "not found".
 
 `tests/bluetooth-services.c` (`bluetooth-services-test.exe ADDRESS [COUNT]`) lists a paired device's installed services
-(the mock's speaker has 4, its phone 0) and renames it and back (plans/bluetooth.md, task 7b).
+(the mock's speaker has 6, its phone 0) and renames it and back (plans/bluetooth.md, task 7b).
 
 - As bluetoothd does, the mock forgets a device it found but that is not paired 30 s after a search ends (its log:
   `temporary NAME removed`).

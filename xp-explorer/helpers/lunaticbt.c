@@ -1655,6 +1655,7 @@ struct services
     const struct entry *entry;
     GUID guids[32];
     BOOL enabled[32]; /* as last applied */
+    DWORD row[32];    /* the service whose row this one shares: two UUIDs of one name (AVRCP's) are one row */
     DWORD count;
     BOOL filling;
 };
@@ -1685,16 +1686,28 @@ static void fill_services(HWND page, struct services *services)
     for (i = 0; i < services->count; i++)
     {
         LVITEMW item = { 0 };
+        LVFINDINFOW find = { 0 };
         WCHAR name[64];
+        int row;
 
         service_name(&services->guids[i], name, ARRAYSIZE(name));
+        services->enabled[i] = TRUE;
+        services->row[i] = i;
+        find.flags = LVFI_STRING;
+        find.psz = name;
+        if ((row = (int)SendMessageW(list, LVM_FINDITEMW, -1, (LPARAM)&find)) >= 0)
+        {
+            item.mask = LVIF_PARAM;
+            item.iItem = row;
+            if (SendMessageW(list, LVM_GETITEMW, 0, (LPARAM)&item)) services->row[i] = (DWORD)item.lParam;
+            continue;
+        }
         item.mask = LVIF_TEXT | LVIF_PARAM;
         item.iItem = i;
         item.pszText = name;
         item.lParam = i;
         /* XP's list sorts its items: each keeps its service's index. */
         ListView_SetCheckState(list, (int)SendMessageW(list, LVM_INSERTITEMW, 0, (LPARAM)&item), TRUE);
-        services->enabled[i] = TRUE;
     }
     services->filling = FALSE;
 }
@@ -1708,29 +1721,32 @@ static BOOL apply_services(HWND page, struct services *services)
     HWND list = GetDlgItem(page, IDC_SERVICES_LIST);
     HCURSOR cursor = SetCursor(LoadCursorW(NULL, IDC_WAIT));
     BOOL ok = TRUE;
-    DWORD position, i, error;
+    int rows = (int)SendMessageW(list, LVM_GETITEMCOUNT, 0, 0), position;
+    DWORD i, error;
 
-    for (position = 0; position < services->count && set_state; position++)
+    for (position = 0; position < rows && ok && set_state; position++)
     {
         LVITEMW item = { 0 };
         BOOL checked = ListView_GetCheckState(list, position) != 0;
 
         item.mask = LVIF_PARAM;
-        item.iItem = (int)position;
-
-        if (!SendMessageW(list, LVM_GETITEMW, 0, (LPARAM)&item) || (i = (DWORD)item.lParam) >= services->count ||
-            checked == services->enabled[i])
-            continue;
-        error = set_state(NULL, &services->entry->info, &services->guids[i],
-                          checked ? BLUETOOTH_SERVICE_ENABLE : BLUETOOTH_SERVICE_DISABLE);
-        if (error)
+        item.iItem = position;
+        if (!SendMessageW(list, LVM_GETITEMW, 0, (LPARAM)&item)) continue;
+        /* Every service of the row. */
+        for (i = 0; i < services->count; i++)
         {
-            SetCursor(cursor);
-            show_error(page, error);
-            ok = FALSE;
-            break;
+            if (services->row[i] != (DWORD)item.lParam || checked == services->enabled[i]) continue;
+            error = set_state(NULL, &services->entry->info, &services->guids[i],
+                              checked ? BLUETOOTH_SERVICE_ENABLE : BLUETOOTH_SERVICE_DISABLE);
+            if (error)
+            {
+                SetCursor(cursor);
+                show_error(page, error);
+                ok = FALSE;
+                break;
+            }
+            services->enabled[i] = checked;
         }
-        services->enabled[i] = checked;
     }
     SetCursor(cursor);
     return ok;
