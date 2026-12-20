@@ -97,7 +97,7 @@ struct devices
     struct entry *entries;
     int count;
     int heading_height, tile_height;
-    HFONT bold;
+    HFONT font, bold;
 };
 
 static HANDLE radio;
@@ -323,8 +323,29 @@ static void remove_device(HWND page, struct devices *devices)
     {
         xp_string(STR_REMOVE_FAILED, L"Error removing device", question, ARRAYSIZE(question));
         MessageBoxW(page, question, title, MB_OK | MB_ICONERROR);
+        fill_list(devices);
     }
-    fill_list(devices);
+    else
+    {
+        /* BlueZ removes a connected device only after it has disconnected it,
+         * and the radio still lists it for that moment: the list drops it
+         * itself. */
+        BLUETOOTH_DEVICE_INFO *infos = HeapAlloc(GetProcessHeap(), 0, (devices->count + 1) * sizeof(*infos));
+        BLUETOOTH_ADDRESS gone = entry->info.Address;
+        int i, count = 0;
+
+        if (!infos)
+        {
+            fill_list(devices);
+            update_buttons(page, devices);
+            return;
+        }
+        for (i = 0; i < devices->count; i++)
+            if (!devices->entries[i].heading && devices->entries[i].info.Address.ullLong != gone.ullLong)
+                infos[count++] = devices->entries[i].info;
+        show_devices(devices, infos, count, FALSE, -1);
+        HeapFree(GetProcessHeap(), 0, infos);
+    }
     update_buttons(page, devices);
 }
 
@@ -379,7 +400,6 @@ static void draw_entry(struct devices *devices, const DRAWITEMSTRUCT *draw)
 static void make_list(HWND page, struct devices *devices)
 {
     HWND template = GetDlgItem(page, IDC_LIST);
-    HFONT font = (HFONT)SendMessageW(page, WM_GETFONT, 0, 0);
     LOGFONTW logfont;
     TEXTMETRICW metrics;
     RECT rect;
@@ -395,12 +415,17 @@ static void make_list(HWND page, struct devices *devices)
     SetWindowPos(devices->list, template, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     DestroyWindow(template);
     SetWindowLongPtrW(devices->list, GWLP_ID, IDC_LIST);
-    SendMessageW(devices->list, WM_SETFONT, (WPARAM)font, FALSE);
-    GetObjectW(font ? font : GetStockObject(DEFAULT_GUI_FONT), sizeof(logfont), &logfont);
+    /* XP's list views write in the icon font (Tahoma 8 pt), their group
+     * headings in its bold; the page's own font is Wine's bitmap MS Sans Serif,
+     * whose bold is crude. */
+    if (!SystemParametersInfoW(SPI_GETICONTITLELOGFONT, sizeof(logfont), &logfont, 0))
+        GetObjectW(GetStockObject(DEFAULT_GUI_FONT), sizeof(logfont), &logfont);
+    devices->font = CreateFontIndirectW(&logfont);
     logfont.lfWeight = FW_BOLD;
     devices->bold = CreateFontIndirectW(&logfont);
+    SendMessageW(devices->list, WM_SETFONT, (WPARAM)devices->font, FALSE);
     dc = GetDC(page);
-    SelectObject(dc, font);
+    SelectObject(dc, devices->font);
     GetTextMetricsW(dc, &metrics);
     ReleaseDC(page, dc);
     devices->heading_height = metrics.tmHeight + 12;
@@ -764,6 +789,7 @@ static INT_PTR CALLBACK search_page(HWND page, UINT message, WPARAM wparam, LPAR
         KillTimer(page, TIMER_PROGRESS);
         free_entries(&wizard->list);
         if (wizard->list.bold) DeleteObject(wizard->list.bold);
+        if (wizard->list.font) DeleteObject(wizard->list.font);
         break;
     }
     return FALSE;
@@ -1168,6 +1194,7 @@ static INT_PTR CALLBACK devices_page(HWND page, UINT message, WPARAM wparam, LPA
         if (!devices) break;
         free_entries(devices);
         if (devices->bold) DeleteObject(devices->bold);
+        if (devices->font) DeleteObject(devices->font);
         HeapFree(GetProcessHeap(), 0, devices);
         SetWindowLongPtrW(page, DWLP_USER, 0);
         break;

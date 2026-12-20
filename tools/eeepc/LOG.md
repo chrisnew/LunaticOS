@@ -117,7 +117,14 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   32-bit programs never getting a pairing request. Our Bluetooth Devices applet with its Add Bluetooth Device Wizard
   (task 6) is to be tried with the user's JBL GO.
 - **Result:** the install, the build and the prefix steps went through; the applet's file and the override are in place
-  (`md5sum` equal to `.local/bridge/bthprops.cpl`). The test in the session is still to come.
+  (`md5sum` equal to `.local/bridge/bthprops.cpl`). In the session, 17:00-17:08: Start, Run, `control bthprops.cpl`
+  opens it with the JBL GO (paired earlier with `bluetoothctl`); Remove removed it from BlueZ (`bluetoothctl info`: not
+  available). The applet was then replaced by a build with XP's list font and the Remove refresh fix (same place, `rm`
+  then `cp`, the applet closed). The user put the speaker into pairing mode; the Add Bluetooth Device Wizard found it
+  ("New device") in its 10 s search and paired it with "Don't use a passkey": Paired, Bonded, Connected yes, Trusted no.
+  **No audio output came**: PulseAudio had no `bluez_sink` 15 s later, as BlueZ's `Pair` connects no profile (plan task
+  6b). `bluetoothctl connect 0C:A6:94:FB:01:F3` (once, by hand, nothing kept) made `bluez_sink...a2dp_sink`, which
+  PulseAudio made the default output by itself.
 - **Undo:** Wine: `mv .local/wine-install .local/wine-install-new && mv .local/wine-install-old .local/wine-install`,
   logged off. The applet: `cp ~/win4wine/.local/bt-backup/bthprops.cpl $D/`,
   `cp ~/win4wine/.local/wine-install/lib/wine/i386-windows/irprops.cpl $D/` (Wine's own; the old one had no backup),

@@ -7,11 +7,15 @@ Bluetooth Device Wizard pairs the mock's speaker (just works) and phone (numeric
 L0009 (a 32-bit program never got a pairing request). Not installed by setup yet (task 8a), so no showcase picture yet.
 **On the EeePC since 2026-12-20 evening** (the user's yes): Wine with
 L0006-L0009, the checkout at fd0d0509, the bridge built, the prefix steps run, and by hand (LOG.md, until 8a) our
-`bthprops.cpl`, XP's `irprops.cpl` and the override. **Waiting for the user to log on** for the wizard test with the JBL
-GO. It was paired with `bluetoothctl` (task 4), so the test is: Bluetooth Devices (Start, Run, `control bthprops.cpl`)
-shows it; Remove it; the user puts the speaker into pairing mode (hold its Bluetooth button); Add, search, pick it,
-"Don't use a passkey", pairing. Then does it play (6b: does it connect by itself after `Pair`)? **Next after that:** task 7
-(Properties) on the bench.
+`bthprops.cpl`, XP's `irprops.cpl` and the override. **Task 6 checked on the EeePC** (2026-12-20, 17:00-17:08): the applet lists
+the JBL GO, Remove removes it, and the wizard found it in pairing mode and paired it ("Don't use a passkey"). Two fixes
+from that test: XP's list font (the user found the headings "a bit off": they were the page's bitmap MS Sans Serif in
+bold; now the icon font, Tahoma 8 pt, as XP's list views) and Remove's refresh (the list showed the device until BlueZ,
+which first disconnects it, had removed it). **6b answered: the speaker does not connect its audio by itself**: after
+the wizard BlueZ says Connected, but PulseAudio has no output for it until its profiles are connected
+(`bluetoothctl connect` did it once by hand; PulseAudio then made it the default output by itself). So 6b is needed for
+the demo: option (a), recommended (a Wine API that exists on Windows, and upstream-worthy). **Next:** 6b (a), then task 7
+(Properties), on the bench.
 
 Goal: the EeePC's built-in Bluetooth works after every boot and resume, and the XP shell handles it the way XP SP2/SP3 did:
 **Bluetooth Devices** in the Control Panel, the **Add Bluetooth Device Wizard** for pairing, the Bluetooth icon in the
@@ -126,8 +130,8 @@ Decided (by the plan, unless the user says otherwise):
 | 3a | Bluetooth on the bench | done 2026-12-20 | bench | 9b353a17 | `tools/bench/bluez-mock.py`, `bench.sh bt`; `bluez` in the image's Dockerfile |
 | 4 | How good the chip is: range, pairing, audio to the user's headphones or speaker | in progress | EeePC | | JBL GO paired (by the user, `bluetoothctl`) and plays, 5.4 % CPU (Findings); left: a longer piece, range, running Wine streams |
 | 5 | Our applet: Bluetooth Devices with its Devices and Options tabs | done 2026-12-20 | bench | 771e750f, 923e75c2 (L0008) | see Task 5's As built |
-| 6 | The Add Bluetooth Device Wizard: search, passkey or none, pairing, finish | done 2026-12-20 | bench (mock) | fd0d0509, 75598841 (L0009), 5882cb58 (mock) | Wine L0009; EeePC with 8a |
-| 6b | Connect the device after pairing, so that a speaker plays at once | open | | | BlueZ's `Pair` does not connect; Wine's `BluetoothSetServiceState` is a stub. Check on the EeePC first whether the JBL GO connects by itself; see Task 6 |
+| 6 | The Add Bluetooth Device Wizard: search, passkey or none, pairing, finish | done 2026-12-20 | bench (mock), EeePC | fd0d0509, 75598841 (L0009), 5882cb58 (mock), the font fix's commit | Wine L0009; checked on the EeePC 2026-12-20 (pairing; audio needs 6b) |
+| 6b | Connect the device after pairing, so that a speaker plays at once | open, next | | | BlueZ's `Pair` does not connect; Wine's `BluetoothSetServiceState` is a stub. The JBL GO does not connect by itself (EeePC, 2026-12-20): option (a) in Task 6 |
 | 6c | Devices that need a PIN or a typed passkey (older devices, keyboards) | open, later | | | Wine's agent rejects `RequestPinCode`, `RequestPasskey`, `DisplayPasskey`: a Wine patch, then the wizard's two PIN choices |
 | 7 | A device's Properties (General, Services) and Remove | open | | | |
 | 8 | The Bluetooth icon in the notification area (xptray) | open | | | XP shows it while a radio is there |
@@ -408,6 +412,9 @@ speaker (Findings: Debian has no `module-switch-on-connect`).
   - The phone (comparison): the mock's six digits appear; Yes pairs it ("Phones and modems").
   - No: the mock's `Pair` fails with `Rejected`, and the failure page shows 2079; Back, Next, Yes pairs it.
   - A pairing the device never answers: the failure page after the mock's 25 s timeout.
+- On the EeePC (2026-12-20): pairs the JBL GO; pictures kept in `.local/showcase-pending/bluetooth/` for task 9.
+  Fixed then: the tile list's font is XP's icon font (Tahoma 8 pt; headings in its bold), and Remove drops the entry
+  from the list itself (BlueZ removes a connected device only once it has disconnected it).
 - **Not done (6b):** after pairing, Windows "installs" the device's services. Here nothing connects the device, since
   BlueZ's `Pair` only pairs. The mock connects by itself, a real speaker may not. Options, to choose once the EeePC shows
   what the JBL GO does:
