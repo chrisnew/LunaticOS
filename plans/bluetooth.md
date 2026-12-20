@@ -48,17 +48,13 @@ by itself** (PulseAudio 17, no setup change needed; see "Task 4: a playing strea
 own CPU use: the same on the built-in card (52 %), so not Bluetooth; its main thread draws** (Modern skin, ~64,000
 Wine system calls/s, each with an `arch_prctl` on the Atom; see "Task 4: Winamp's own CPU use"). The classic-skin
 test was offered; the user stopped there (Winamp unchanged). **Task 4 closed** (2026-12-20, the user: range is
-skipped too). **Now: task 6c** (devices that need a PIN or a typed passkey; design in "Task 6c"): Wine L0011 and the mock done
+skipped too). **Task 6c** (devices that need a PIN or a typed passkey; design in "Task 6c"): Wine L0011 and the mock done
 and checked on the bench with `tests/bluetooth-auth.c`; **the wizard's passkey choices done on the bench** (step 3,
 pictures in the showcase). **On the EeePC since 22:44** (Wine with L0011, the applet; LOG.md): the user's iClever
 keyboard paired through the wizard, but without a passkey asked (bluetoothd's `autopair`, see "Task 6c"). **6c done.**
-Next: 7b (Properties' Services tab, renaming), **in a fresh session** (the user, 2026-12-20 night). Where 7b starts:
-"Task 7", "Not done (7b)": Wine first (`winebth.sys` reads a classic device's `UUIDs`, `BluetoothEnumerateInstalledServices`
-returns them, `BluetoothUpdateDeviceRecord` sets BlueZ's `Alias`), as a new L patch after L0011 (skill `wine-patch`),
-with a probe and the mock (`tools/bench/bluez-mock.py` already gives paired devices `UUIDs`); then XP's Services page
-(dialog 139) in the applet. Range another
-day, 7b and 6c later. Then (done above) the user logs on; the JBL GO through the wizard should play at once (6b); Properties
-(7), the tray icon (8). Then task 9 (showcase, with EeePC pictures).
+**Now: 7b** (Properties' Services tab, renaming; a fresh session, 2026-12-20 late): design and steps in "Task 7b";
+step 1 (Wine L0012) done on the bench (`tests/bluetooth-services.c`, 15 PASS); step 2, the applet's Services page
+and renaming, next. Range another day.
 
 Goal: the EeePC's built-in Bluetooth works after every boot and resume, and the XP shell handles it the way XP SP2/SP3 did:
 **Bluetooth Devices** in the Control Panel, the **Add Bluetooth Device Wizard** for pairing, the Bluetooth icon in the
@@ -186,7 +182,7 @@ Decided (by the plan, unless the user says otherwise):
 | 6b | Connect the device after pairing, so that a speaker plays at once | done 2026-12-20 | bench (mock), EeePC (speaker plays after the wizard) | 9a809982 (L0010), 2ba4985e (mock), 424808cd (applet) | Option (a): Wine L0010 and the wizard's install step; see Task 6, "As built (6b)". On the EeePC 2026-12-20: the JBL GO's sink came by itself and played |
 | 6c | Devices that need a PIN or a typed passkey (older devices, keyboards) | done 2026-12-20 | bench (probe, wizard), EeePC (deployed; the user's keyboard pairs, without a passkey asked) | 6b981831 (L0011), 21fdf5ad (wizard) | Wine's agent rejects `RequestPinCode`, `RequestPasskey`, `DisplayPasskey`: a Wine patch, then the wizard's two PIN choices |
 | 7 | A device's Properties (General, Services) and Remove | done 2026-12-20 (General) | bench (mock), EeePC | 94dc5e53 | General tab; Remove was done in task 5; Services is 7b. See "Task 7" |
-| 7b | Properties: the Services tab, and renaming a device | open, later | | | Wine: `BluetoothEnumerateInstalledServices` and `BluetoothUpdateDeviceRecord` are stubs, and `winebth.sys` does not read a classic device's `UUIDs`. See "Task 7" |
+| 7b | Properties: the Services tab, and renaming a device | under way 2026-12-20: step 1 (Wine L0012) done on the bench, step 2 (applet) next | bench (probe) | (L0012) | Wine: `BluetoothEnumerateInstalledServices` and `BluetoothUpdateDeviceRecord` are stubs, and `winebth.sys` does not read a classic device's `UUIDs`. Design and steps in "Task 7b" |
 | 8 | The Bluetooth icon in the notification area (xptray) | done 2026-12-20 | bench (mock), EeePC | d1660a46 | XP's icon and menu 2140; see "Task 8" |
 | 8a | Install through setup (`w4w extras`), Control Panel entry, the EeePC | done 2026-12-20 | bench (fresh prefix), EeePC (setup run, adbb65fb) | 29953c16 | `w4w extract` (tray: `irprops.cpl`), `w4w extras` 67 (`bthprops.cpl`, override). Category View: not listed (a general gap, see "Task 8a") |
 | 9 | Screenshots, showcase, docs | done 2026-12-20 | EeePC pictures | ba2d6613 | [showcase](../docs/showcase.md#bluetooth-devices-and-the-add-bluetooth-device-wizard): tray menu, wizard search and finish, Devices, Properties; docs/architecture.md "Bluetooth" |
@@ -615,6 +611,52 @@ Steps:
   BlueZ, and `BluetoothEnumerateInstalledServices` to return them (Windows returns the enabled ones; BlueZ enables
   every profile it supports, so its list would be the device's UUIDs that BlueZ has a profile for). Little to show at
   the event, so after 8a, 8 and 9.
+
+### Task 7b: the Services tab and renaming (design, 2026-12-20, late)
+
+What XP's files give: dialog 139 "Services" ("This Bluetooth device offers the following services. To use a service,
+select the check box.", a check-box list view 1036, an animation 1056 in the same place for XP's SDP query, the help
+link 1068). **No names of services** in `xpsp2res.dll` (only 2090 "Dial-up networking (DUN)" and 2095 "Serial port
+(SPP) '%s'"): XP took them from the device's SDP records. BlueZ gives only the records' UUIDs (`Device1.UUIDs`), so the
+applet names them itself (a table of the usual 16-bit UUIDs, Windows' wording). XP's General page has the name as an
+edit box (1042): that is renaming.
+
+Steps:
+
+1. **Wine L0012** (`winebth.sys`, `bluetoothapis`), after L0011:
+   - `winebth.sys` reads `Alias` beside `Name`: a device's name is its `Alias` (what the user named it; BlueZ gives the
+     remote name when none is set), except when `Alias` is BlueZ's stand-in for a nameless device (the address with
+     dashes): then `Name` as before.
+   - Private IOCTL `IOCTL_WINEBTH_RADIO_GET_DEVICE_SERVICES` (0xad): the paired device's `UUIDs`, read from BlueZ when
+     asked (`Properties.Get`), not kept.
+   - Private IOCTL `IOCTL_WINEBTH_RADIO_SET_DEVICE_NAME` (0xae): sets `Alias` (`Properties.Set`); an empty name resets it.
+   - `BluetoothEnumerateInstalledServices(radio, info, &count, guids)`: the device's UUIDs that Linux's Bluetooth stack
+     connects (BlueZ with an audio server: A2DP 110a/110b, AVRCP 110c/110e/110f, Headset 1108, Handsfree 111e, HID 1124,
+     PAN 1115/1116/1117), as Windows returns the services it has a driver for. `ERROR_MORE_DATA` when `count` is too small.
+   - `BluetoothUpdateDeviceRecord(info)`: sets the name (`szName`), as Microsoft documents (only the name is updated).
+   - bthprops.cpl forwards both. Probe `tests/bluetooth-services.c` (enumerate with count 0 and with a buffer; rename,
+     read back with `BluetoothGetDeviceInfo`, rename back), on the mock (it already keeps `UUIDs` and a writable `Alias`).
+2. **The applet**: Properties gets XP's Services page (139): the installed services, checked, with names; unchecking and
+   Apply call `BluetoothSetServiceState(…DISABLE)` (L0010: disconnects the profile now), checking it again `…ENABLE`. The
+   animation and the help link hidden. General: the name editable, Apply calls `BluetoothUpdateDeviceRecord`, and
+   the Devices list shows the new name.
+3. Bench check with the mock (speaker: four services; rename and back), pictures; then the EeePC (asks the user: a
+   Wine deploy needs them logged off).
+
+#### As built (step 1, 2026-12-20, bench)
+
+- Wine L0012 as designed. Also: device names are now read as UTF-8 (`BTH_DEVICE_INFO.name` is UTF-8; Wine used the ANSI
+  code page, so a name with an umlaut came out wrong), and the rename sends UTF-8 (D-Bus refuses anything else). A device
+  that is not paired, or unknown, has no installed services (`ERROR_SUCCESS`, count 0). Verdict: maybe.
+- Our `bthprops.cpl` forwards both new functions (its `.def`): 32-bit programs get our applet as `bthprops.cpl`.
+- The mock: an empty `Alias` gives the device's own name back, as bluetoothd does.
+- `tests/bluetooth-services.c` on the bench: the speaker 4 installed services (110b, 110c, 110e, 111e), the phone 0 (it
+  offers 1105, 112f, 1200); count 0 → `ERROR_MORE_DATA`; the rename to "Probe Lautsprecher ä" reached the mock as UTF-8
+  and was read back; the empty name gave "JBL GO" back. 15 PASS for each device.
+
+**What "unchecked" means here:** Windows uninstalls a disabled service for good. BlueZ has no per-profile switch, so
+unchecking disconnects the profile now (as L0010 does) and BlueZ may connect it again when the device next connects;
+the page shows it checked again when opened anew. Said in the patch's verdict and in As built.
 
 ### Task 8a: install through setup
 

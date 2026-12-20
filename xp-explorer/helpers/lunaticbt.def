@@ -6,6 +6,7 @@ EXPORTS
     BluetoothAuthenticateDeviceEx=bluetoothapis.BluetoothAuthenticateDeviceEx
     BluetoothEnableDiscovery=bluetoothapis.BluetoothEnableDiscovery
     BluetoothEnableIncomingConnections=bluetoothapis.BluetoothEnableIncomingConnections
+    BluetoothEnumerateInstalledServices=bluetoothapis.BluetoothEnumerateInstalledServices
     BluetoothFindDeviceClose=bluetoothapis.BluetoothFindDeviceClose
     BluetoothFindFirstDevice=bluetoothapis.BluetoothFindFirstDevice
     BluetoothFindFirstRadio=bluetoothapis.BluetoothFindFirstRadio
@@ -25,3 +26,4 @@ EXPORTS
     BluetoothSdpGetElementData=bluetoothapis.BluetoothSdpGetElementData
     BluetoothSendAuthenticationResponseEx=bluetoothapis.BluetoothSendAuthenticationResponseEx
     BluetoothUnregisterAuthentication=bluetoothapis.BluetoothUnregisterAuthentication
+    BluetoothUpdateDeviceRecord=bluetoothapis.BluetoothUpdateDeviceRecord

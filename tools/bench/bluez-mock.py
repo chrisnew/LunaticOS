@@ -177,6 +177,9 @@ class Mock:
 
     def set(self, bus, sender, path, interface, name, value):
         print(f'Set {path} {name}={value.unpack()}', flush=True)
+        if interface == DEVICE and name == 'Alias' and not value.unpack():
+            # As bluetoothd: an empty alias gives the device's own name back.
+            value = GLib.Variant('s', self.objects[path][DEVICE]['Name'])
         self.change(path, interface, **{name: value.unpack()})
         if interface == ADAPTER and name == 'Discoverable' and value.unpack():
             timeout = self.objects[path][ADAPTER].get('DiscoverableTimeout', 180)

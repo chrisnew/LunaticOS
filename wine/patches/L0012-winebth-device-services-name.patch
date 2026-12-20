@@ -1,0 +1,822 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] winebth: a paired device's services are listed and it can be renamed
+
+Purpose: LunaticOS's Bluetooth Devices applet shows XP's Services page for a
+device (its services, each with a check box) and renames a device from XP's
+General page, as XP's Bluetooth Devices did.
+Windows behavior: BluetoothEnumerateInstalledServices(radio, device, &count,
+guids) gives the GUIDs of the services enabled on the device;
+ERROR_MORE_DATA when count is too small, the number needed in count.
+BluetoothUpdateDeviceRecord(device) updates the local computer's record of
+the device: only its name (Microsoft's documentation). BTH_DEVICE_INFO's
+name is UTF-8.
+Wine before: both were stubs (calling one ended the program). winebth read
+a device's Name but not its Alias, so a name the user gave a device with
+bluetoothctl was not seen, and nothing read a classic device's UUIDs.
+bluetoothapis turned device names into Unicode from the ANSI code page, so
+a name with an umlaut came out wrong.
+Change: winebth keeps BlueZ's Device1.Alias beside Name; a device's name is
+its Alias unless that is BlueZ's stand-in for a nameless device (the address
+with dashes). Two new private IOCTLs on the radio:
+IOCTL_WINEBTH_RADIO_GET_DEVICE_SERVICES reads a paired device's UUIDs from
+BlueZ when asked (Properties.Get), IOCTL_WINEBTH_RADIO_SET_DEVICE_NAME sets
+its Alias (an empty name gives back the device's own).
+BluetoothEnumerateInstalledServices returns the device's UUIDs that Linux's
+Bluetooth stack connects by itself (A2DP, AVRCP, Headset, Handsfree, HID,
+PAN), as Windows returns those it has a driver for; an unknown or unpaired
+device has none. BluetoothUpdateDeviceRecord sends the name as UTF-8.
+Device names are read as UTF-8. bthprops.cpl forwards both functions.
+Evidence: tests/bluetooth-services.c on the bench with
+tools/bench/bluez-mock.py: its speaker has 4 installed services (110b, 110c,
+110e, 111e), its phone 0 (it offers 1105, 112f, 1200); count 0 gives
+ERROR_MORE_DATA, a count without a buffer 87, an unknown device 0 services,
+a wrong size 1306; a rename to "Probe Lautsprecher ä" reaches the mock as
+UTF-8 and BluetoothGetDeviceInfo reads it back; an empty name gives the
+device's own name back (15 PASS each).
+Scope: every program; no opt-in.
+Upstream: maybe: the functions are documented and the IOCTLs follow winebth's own pattern, but which services count as installed is a fixed list of what BlueZ and an audio server connect, the Alias-over-Name rule is a choice, and tests need BlueZ or a mock; the UTF-8 fix for names would go on its own.
+---
+ dlls/bluetoothapis/bluetoothapis.spec |   4 +-
+ dlls/bluetoothapis/main.c             | 156 +++++++++++++++++++++++++++++++++-
+ dlls/bthprops.cpl/bthprops.cpl.spec   |   4 +-
+ dlls/winebth.sys/dbus.c               | 146 +++++++++++++++++++++++++++++++
+ dlls/winebth.sys/unixlib.c            |  20 +++++
+ dlls/winebth.sys/unixlib.h            |  18 ++++
+ dlls/winebth.sys/unixlib_priv.h       |   3 +
+ dlls/winebth.sys/winebluetooth.c      |  60 ++++++++++++-
+ dlls/winebth.sys/winebth.c            |  78 +++++++++++++++++
+ dlls/winebth.sys/winebth_priv.h       |   7 +-
+ include/bluetoothapis.h               |   4 +-
+ include/wine/winebth.h                |  18 ++++
+ 12 files changed, 508 insertions(+), 10 deletions(-)
+
+diff --git a/dlls/bluetoothapis/bluetoothapis.spec b/dlls/bluetoothapis/bluetoothapis.spec
+index 4c94080..d27d52b 100644
+--- a/dlls/bluetoothapis/bluetoothapis.spec
++++ b/dlls/bluetoothapis/bluetoothapis.spec
+@@ -3,7 +3,7 @@
+ @ stub BluetoothDisconnectDevice
+ @ stdcall BluetoothEnableDiscovery(ptr long)
+ @ stdcall BluetoothEnableIncomingConnections(ptr long)
+-@ stub BluetoothEnumerateInstalledServices
++@ stdcall BluetoothEnumerateInstalledServices(ptr ptr ptr ptr)
+ @ stub BluetoothEnumerateInstalledServicesEx
+ @ stub BluetoothEnumerateLocalServices
+ @ stub BluetoothFindBrowseGroupClose
+@@ -65,7 +65,7 @@
+ @ stdcall BluetoothSetServiceState(ptr ptr ptr long)
+ @ stub BluetoothSetServiceStateEx
+ @ stdcall BluetoothUnregisterAuthentication(long)
+-@ stub BluetoothUpdateDeviceRecord
++@ stdcall BluetoothUpdateDeviceRecord(ptr)
+ @ stub BthpCheckForUnsupportedGuid
+ @ stub BthpCleanupBRDeviceNode
+ @ stub BthpCleanupDeviceLocalServices
+diff --git a/dlls/bluetoothapis/main.c b/dlls/bluetoothapis/main.c
+index f25e620..19e5197 100644
+--- a/dlls/bluetoothapis/main.c
++++ b/dlls/bluetoothapis/main.c
+@@ -140,7 +140,7 @@ static void device_info_from_bth_info( BLUETOOTH_DEVICE_INFO *info, const BTH_DE
+     info->fAuthenticated = !!(bth_info->flags & BDIF_PAIRED);
+ 
+     if (bth_info->flags & BDIF_NAME)
+-        MultiByteToWideChar( CP_ACP, 0, bth_info->name, -1, info->szName, ARRAY_SIZE( info->szName ) );
++        MultiByteToWideChar( CP_UTF8, 0, bth_info->name, -1, info->szName, ARRAY_SIZE( info->szName ) );
+ }
+ 
+ static BOOL device_find_next( struct bluetooth_find_device *find, BLUETOOTH_DEVICE_INFO *info )
+@@ -755,7 +755,7 @@ static void bluetooth_auth_wizard_ask_response( struct bluetooth_auth_wizard_lis
+     if (request->device_info.flags & BDIF_NAME)
+     {
+         resource_id = IDS_AUTH_WIZARD_NAMED_PAIR_REQUEST;
+-        MultiByteToWideChar( CP_ACP, 0, request->device_info.name, -1, name_or_addr, ARRAY_SIZE( name_or_addr ) );
++        MultiByteToWideChar( CP_UTF8, 0, request->device_info.name, -1, name_or_addr, ARRAY_SIZE( name_or_addr ) );
+     }
+     else
+     {
+@@ -1263,6 +1263,158 @@ DWORD WINAPI BluetoothSetServiceState( HANDLE radio, const BLUETOOTH_DEVICE_INFO
+     return ret;
+ }
+ 
++/* The services of a remote device that Linux's Bluetooth stack (BlueZ, with an audio server for the audio profiles)
++ * connects by itself, as Windows installs a service it has a driver for. By their 16-bit UUIDs. */
++static BOOL service_is_installable( const GUID *service )
++{
++    static const USHORT installable[] = {
++        0x1108, /* Headset */
++        0x110a, /* Audio Source */
++        0x110b, /* Audio Sink */
++        0x110c, /* A/V Remote Control Target */
++        0x110e, /* A/V Remote Control */
++        0x110f, /* A/V Remote Control Controller */
++        0x1115, /* PAN User */
++        0x1116, /* Network Access Point */
++        0x1117, /* Group Ad-hoc Network */
++        0x111e, /* Handsfree */
++        0x1124, /* Human Interface Device */
++    };
++    GUID base = BTH_LE_ATT_BLUETOOTH_BASE_GUID;
++    int i;
++
++    base.Data1 = service->Data1;
++    if (!IsEqualGUID( service, &base ))
++        return FALSE;
++    for (i = 0; i < ARRAY_SIZE( installable ); i++)
++        if (service->Data1 == installable[i])
++            return TRUE;
++    return FALSE;
++}
++
++/* The installed services of a device on one radio: ERROR_NOT_FOUND if the radio has no such paired device. */
++static DWORD radio_get_installed_services( HANDLE radio, BTH_ADDR address, GUID *services, DWORD *count )
++{
++    struct winebth_radio_get_device_services_params *params;
++    const DWORD room = 64;
++    DWORD size, bytes, i, ret = ERROR_SUCCESS;
++
++    size = offsetof( struct winebth_radio_get_device_services_params, services[room] );
++    if (!(params = calloc( 1, size )))
++        return ERROR_OUTOFMEMORY;
++    params->address = address;
++    if (!DeviceIoControl( radio, IOCTL_WINEBTH_RADIO_GET_DEVICE_SERVICES, params, sizeof( params->address ), params,
++                          size, &bytes, NULL ))
++    {
++        ret = GetLastError();
++        free( params );
++        return ret;
++    }
++
++    *count = 0;
++    for (i = 0; i < min( params->count, room ); i++)
++    {
++        if (!service_is_installable( &params->services[i] ))
++            continue;
++        services[(*count)++] = params->services[i];
++    }
++    free( params );
++    return ERROR_SUCCESS;
++}
++
++/*********************************************************************
++ *  BluetoothEnumerateInstalledServices
++ */
++DWORD WINAPI BluetoothEnumerateInstalledServices( HANDLE radio, const BLUETOOTH_DEVICE_INFO *device_info,
++                                                  DWORD *count, GUID *services )
++{
++    BLUETOOTH_FIND_RADIO_PARAMS find_params = {0};
++    HBLUETOOTH_RADIO_FIND radio_find;
++    GUID found[64];
++    DWORD found_count = 0, ret;
++    BTH_ADDR address;
++
++    TRACE( "(%p, %p, %p, %p)\n", radio, device_info, count, services );
++
++    if (!device_info || !count || (*count && !services))
++        return ERROR_INVALID_PARAMETER;
++    if (device_info->dwSize != sizeof( *device_info ))
++        return ERROR_REVISION_MISMATCH;
++
++    /* winebth.sys takes the address in BlueZ's byte order, as for IOCTL_WINEBTH_RADIO_START_AUTH. */
++    address = RtlUlonglongByteSwap( device_info->Address.ullLong ) >> 16;
++
++    if (radio)
++        ret = radio_get_installed_services( radio, address, found, &found_count );
++    else
++    {
++        find_params.dwSize = sizeof( find_params );
++        if (!(radio_find = BluetoothFindFirstRadio( &find_params, &radio )))
++            ret = GetLastError() == ERROR_NO_MORE_ITEMS ? ERROR_NOT_FOUND : GetLastError();
++        else
++        {
++            do {
++                ret = radio_get_installed_services( radio, address, found, &found_count );
++                CloseHandle( radio );
++                if (ret != ERROR_NOT_FOUND)
++                    break;
++            } while (BluetoothFindNextRadio( radio_find, &radio ));
++            BluetoothFindRadioClose( radio_find );
++        }
++    }
++    /* A device that is not paired has no services installed. */
++    if (ret == ERROR_NOT_FOUND)
++        found_count = 0;
++    else if (ret)
++        return ret;
++
++    if (services)
++        memcpy( services, found, min( *count, found_count ) * sizeof( *services ) );
++    ret = found_count > *count ? ERROR_MORE_DATA : ERROR_SUCCESS;
++    *count = found_count;
++    return ret;
++}
++
++/*********************************************************************
++ *  BluetoothUpdateDeviceRecord
++ */
++DWORD WINAPI BluetoothUpdateDeviceRecord( const BLUETOOTH_DEVICE_INFO *device_info )
++{
++    struct winebth_radio_set_device_name_params params = {0};
++    BLUETOOTH_FIND_RADIO_PARAMS find_params = {0};
++    HBLUETOOTH_RADIO_FIND radio_find;
++    DWORD bytes, ret = ERROR_NOT_FOUND;
++    HANDLE radio;
++
++    TRACE( "(%p)\n", device_info );
++
++    if (!device_info)
++        return ERROR_INVALID_PARAMETER;
++    if (device_info->dwSize != sizeof( *device_info ))
++        return ERROR_REVISION_MISMATCH;
++    TRACE( "address %s, name %s\n", debugstr_addr( device_info->Address.rgBytes ), debugstr_w( device_info->szName ) );
++
++    /* Only the name is updated, as Microsoft documents. Bluetooth names are UTF-8. */
++    params.address = RtlUlonglongByteSwap( device_info->Address.ullLong ) >> 16;
++    if (device_info->szName[0] &&
++        !WideCharToMultiByte( CP_UTF8, 0, device_info->szName, -1, params.name, sizeof( params.name ), NULL, NULL ))
++        return ERROR_INVALID_PARAMETER;
++
++    find_params.dwSize = sizeof( find_params );
++    if (!(radio_find = BluetoothFindFirstRadio( &find_params, &radio )))
++        return GetLastError() == ERROR_NO_MORE_ITEMS ? ERROR_NOT_FOUND : GetLastError();
++    do {
++        if (DeviceIoControl( radio, IOCTL_WINEBTH_RADIO_SET_DEVICE_NAME, &params, sizeof( params ), NULL, 0, &bytes,
++                             NULL ))
++            ret = ERROR_SUCCESS;
++        else if (GetLastError() != ERROR_NOT_FOUND)
++            ret = GetLastError();
++        CloseHandle( radio );
++    } while (ret == ERROR_NOT_FOUND && BluetoothFindNextRadio( radio_find, &radio ));
++    BluetoothFindRadioClose( radio_find );
++    return ret;
++}
++
+ BOOL WINAPI DllMain( HINSTANCE inst, DWORD reason, void *reserved )
+ {
+     TRACE( "(%p, %lu, %p)\n", inst, reason, reserved );
+diff --git a/dlls/bthprops.cpl/bthprops.cpl.spec b/dlls/bthprops.cpl/bthprops.cpl.spec
+index 6ff8caa..deb0aa4 100644
+--- a/dlls/bthprops.cpl/bthprops.cpl.spec
++++ b/dlls/bthprops.cpl/bthprops.cpl.spec
+@@ -7,7 +7,7 @@
+ @ stub BluetoothDisplayDeviceProperties
+ @ stdcall -import BluetoothEnableDiscovery(ptr long)
+ @ stdcall -import BluetoothEnableIncomingConnections(ptr long)
+-@ stub BluetoothEnumerateInstalledServices
++@ stdcall -import BluetoothEnumerateInstalledServices(ptr ptr ptr ptr)
+ @ stub BluetoothEnumerateInstalledServicesEx
+ @ stub BluetoothFindBrowseGroupClose
+ @ stub BluetoothFindClassIdClose
+@@ -56,7 +56,7 @@
+ @ stub BluetoothSetLocalServiceInfo
+ @ stdcall -import BluetoothSetServiceState(ptr ptr ptr long)
+ @ stdcall -import BluetoothUnregisterAuthentication(long)
+-@ stub BluetoothUpdateDeviceRecord
++@ stdcall -import BluetoothUpdateDeviceRecord(ptr)
+ @ stub BthpEnableAllServices
+ @ stub BthpFindPnpInfo
+ @ stub BthpMapStatusToErr
+diff --git a/dlls/winebth.sys/dbus.c b/dlls/winebth.sys/dbus.c
+index c29bde3..0564468 100644
+--- a/dlls/winebth.sys/dbus.c
++++ b/dlls/winebth.sys/dbus.c
+@@ -743,6 +743,17 @@ static void bluez_device_prop_from_dict_entry( const char *prop_name, DBusMessag
+         props->name[ARRAYSIZE( props->name ) - 1] = '\0';
+         *props_mask |= WINEBLUETOOTH_DEVICE_PROPERTY_NAME;
+     }
++    else if (wanted_props_mask & WINEBLUETOOTH_DEVICE_PROPERTY_ALIAS &&
++             !strcmp( prop_name, "Alias" ) &&
++             p_dbus_message_iter_get_arg_type( variant ) == DBUS_TYPE_STRING)
++    {
++        const char *alias_str;
++
++        p_dbus_message_iter_get_basic( variant, &alias_str );
++        memcpy( props->alias, alias_str, min( strlen( alias_str ) + 1, ARRAYSIZE( props->alias ) ) );
++        props->alias[ARRAYSIZE( props->alias ) - 1] = '\0';
++        *props_mask |= WINEBLUETOOTH_DEVICE_PROPERTY_ALIAS;
++    }
+     else if (wanted_props_mask & WINEBLUETOOTH_DEVICE_PROPERTY_ADDRESS &&
+         !strcmp( prop_name, "Address" ) &&
+         p_dbus_message_iter_get_arg_type( variant ) == DBUS_TYPE_STRING)
+@@ -1494,6 +1505,132 @@ NTSTATUS bluez_device_set_service_state( void *connection, const char *device_pa
+     return STATUS_SUCCESS;
+ }
+ 
++/* The services a device offers are the UUIDs of its SDP records, which BlueZ keeps as Device1.UUIDs. They are read
++ * when asked for, not kept with the device's other properties. */
++NTSTATUS bluez_device_get_services( void *connection, const char *device_path, GUID *services, UINT32 *count )
++{
++    static const char *device_iface = BLUEZ_INTERFACE_DEVICE, *prop_name = "UUIDs";
++    DBusMessageIter iter, variant, array;
++    DBusMessage *request, *reply;
++    UINT32 room = *count;
++    NTSTATUS status;
++    DBusError error;
++
++    TRACE( "(%p, %s, %p, %u)\n", connection, debugstr_a( device_path ), services, room );
++
++    *count = 0;
++    request = p_dbus_message_new_method_call( BLUEZ_DEST, device_path, DBUS_INTERFACE_PROPERTIES, "Get" );
++    if (!request)
++        return STATUS_NO_MEMORY;
++    if (!p_dbus_message_append_args( request, DBUS_TYPE_STRING, &device_iface, DBUS_TYPE_STRING, &prop_name,
++                                     DBUS_TYPE_INVALID ))
++    {
++        p_dbus_message_unref( request );
++        return STATUS_NO_MEMORY;
++    }
++
++    p_dbus_error_init( &error );
++    status = bluez_dbus_send_and_wait_for_reply( connection, request, &reply, &error );
++    if (status)
++    {
++        p_dbus_error_free( &error );
++        return status;
++    }
++    if (!reply)
++    {
++        ERR( "Failed to get the UUIDs of device %s: %s: %s\n", debugstr_a( device_path ), debugstr_a( error.name ),
++             debugstr_a( error.message ) );
++        status = bluez_dbus_error_to_ntstatus( &error );
++        p_dbus_error_free( &error );
++        return status;
++    }
++    p_dbus_error_free( &error );
++
++    if (p_dbus_message_iter_init( reply, &iter ) && p_dbus_message_iter_get_arg_type( &iter ) == DBUS_TYPE_VARIANT)
++    {
++        p_dbus_message_iter_recurse( &iter, &variant );
++        if (p_dbus_message_iter_get_arg_type( &variant ) == DBUS_TYPE_ARRAY)
++        {
++            p_dbus_message_iter_recurse( &variant, &array );
++            while (p_dbus_message_iter_get_arg_type( &array ) == DBUS_TYPE_STRING)
++            {
++                const char *uuid_str;
++                GUID uuid;
++
++                p_dbus_message_iter_get_basic( &array, &uuid_str );
++                if (parse_uuid( &uuid, uuid_str ))
++                {
++                    if (*count < room)
++                        services[*count] = uuid;
++                    (*count)++;
++                }
++                else
++                    WARN( "Failed to parse UUID %s of device %s\n", debugstr_a( uuid_str ), debugstr_a( device_path ) );
++                p_dbus_message_iter_next( &array );
++            }
++        }
++    }
++    p_dbus_message_unref( reply );
++
++    return *count > room ? STATUS_BUFFER_OVERFLOW : STATUS_SUCCESS;
++}
++
++/* The name the local computer keeps for a device is BlueZ's Device1.Alias. An empty one makes BlueZ use the device's
++ * own name again. */
++NTSTATUS bluez_device_set_alias( void *connection, const char *device_path, const char *alias )
++{
++    static const char *device_iface = BLUEZ_INTERFACE_DEVICE, *prop_name = "Alias";
++    DBusMessage *request, *reply;
++    DBusMessageIter iter, variant;
++    NTSTATUS status;
++    DBusError error;
++
++    TRACE( "(%p, %s, %s)\n", connection, debugstr_a( device_path ), debugstr_a( alias ) );
++
++    request = p_dbus_message_new_method_call( BLUEZ_DEST, device_path, DBUS_INTERFACE_PROPERTIES, "Set" );
++    if (!request)
++        return STATUS_NO_MEMORY;
++    p_dbus_message_iter_init_append( request, &iter );
++    if (!p_dbus_message_iter_append_basic( &iter, DBUS_TYPE_STRING, &device_iface ) ||
++        !p_dbus_message_iter_append_basic( &iter, DBUS_TYPE_STRING, &prop_name ) ||
++        !p_dbus_message_iter_open_container( &iter, DBUS_TYPE_VARIANT, DBUS_TYPE_STRING_AS_STRING, &variant ))
++    {
++        p_dbus_message_unref( request );
++        return STATUS_NO_MEMORY;
++    }
++    if (!p_dbus_message_iter_append_basic( &variant, DBUS_TYPE_STRING, &alias ))
++    {
++        p_dbus_message_iter_abandon_container( &iter, &variant );
++        p_dbus_message_unref( request );
++        return STATUS_NO_MEMORY;
++    }
++    if (!p_dbus_message_iter_close_container( &iter, &variant ))
++    {
++        p_dbus_message_unref( request );
++        return STATUS_NO_MEMORY;
++    }
++
++    p_dbus_error_init( &error );
++    status = bluez_dbus_send_and_wait_for_reply( connection, request, &reply, &error );
++    if (status)
++    {
++        p_dbus_error_free( &error );
++        return status;
++    }
++    if (!reply)
++    {
++        ERR( "Failed to set the alias of device %s: %s: %s\n", debugstr_a( device_path ), debugstr_a( error.name ),
++             debugstr_a( error.message ) );
++        status = bluez_dbus_error_to_ntstatus( &error );
++        p_dbus_error_free( &error );
++        return status;
++    }
++    p_dbus_message_unref( reply );
++    p_dbus_error_free( &error );
++
++    return STATUS_SUCCESS;
++}
++
+ static BOOL bluez_event_list_queue_new_event( struct list *event_list,
+                                               enum winebluetooth_watcher_event_type event_type,
+                                               union winebluetooth_watcher_event_data event );
+@@ -2025,6 +2162,7 @@ static DBusHandlerResult bluez_filter( DBusConnection *conn, DBusMessage *msg, v
+             DBusMessageIter changed_props_iter, invalid_props_iter, variant;
+             const static struct bluez_object_property_masks device_prop_masks[] = {
+                 { "Name", WINEBLUETOOTH_DEVICE_PROPERTY_NAME },
++                { "Alias", WINEBLUETOOTH_DEVICE_PROPERTY_ALIAS },
+                 { "Address", WINEBLUETOOTH_DEVICE_PROPERTY_ADDRESS },
+                 { "Connected", WINEBLUETOOTH_DEVICE_PROPERTY_CONNECTED },
+                 { "Paired", WINEBLUETOOTH_DEVICE_PROPERTY_PAIRED },
+@@ -2746,5 +2884,13 @@ NTSTATUS bluez_device_start_pairing( void *connection, void *watcher_ctx, struct
+ {
+     return STATUS_NOT_SUPPORTED;
+ }
++NTSTATUS bluez_device_get_services( void *connection, const char *device_path, GUID *services, UINT32 *count )
++{
++    return STATUS_NOT_SUPPORTED;
++}
++NTSTATUS bluez_device_set_alias( void *connection, const char *device_path, const char *alias )
++{
++    return STATUS_NOT_SUPPORTED;
++}
+ 
+ #endif /* SONAME_LIBDBUS_1 */
+diff --git a/dlls/winebth.sys/unixlib.c b/dlls/winebth.sys/unixlib.c
+index aa4b987..d1867a1 100644
+--- a/dlls/winebth.sys/unixlib.c
++++ b/dlls/winebth.sys/unixlib.c
+@@ -263,6 +263,24 @@ static NTSTATUS bluetooth_device_set_service_state( void *args )
+     return bluez_device_set_service_state( dbus_connection, params->device->str, &params->service, params->enable );
+ }
+ 
++static NTSTATUS bluetooth_device_get_services( void *args )
++{
++    struct bluetooth_device_get_services_params *params = args;
++
++    if (!dbus_connection) return STATUS_NOT_SUPPORTED;
++    params->count = ARRAY_SIZE( params->services );
++    return bluez_device_get_services( dbus_connection, params->device->str, params->services, &params->count );
++}
++
++static NTSTATUS bluetooth_device_set_alias( void *args )
++{
++    struct bluetooth_device_set_alias_params *params = args;
++
++    if (!dbus_connection) return STATUS_NOT_SUPPORTED;
++    params->alias[ARRAY_SIZE( params->alias ) - 1] = '\0';
++    return bluez_device_set_alias( dbus_connection, params->device->str, params->alias );
++}
++
+ static NTSTATUS bluetooth_device_start_pairing( void *args )
+ {
+     struct bluetooth_device_start_pairing_params *params = args;
+@@ -312,6 +330,8 @@ const unixlib_entry_t __wine_unix_call_funcs[] = {
+     bluetooth_device_disconnect,
+     bluetooth_device_start_pairing,
+     bluetooth_device_set_service_state,
++    bluetooth_device_get_services,
++    bluetooth_device_set_alias,
+ 
+     bluetooth_auth_agent_enable_incoming,
+     bluetooth_auth_send_response,
+diff --git a/dlls/winebth.sys/unixlib.h b/dlls/winebth.sys/unixlib.h
+index fc4336a..ee3f1d3 100644
+--- a/dlls/winebth.sys/unixlib.h
++++ b/dlls/winebth.sys/unixlib.h
+@@ -86,6 +86,22 @@ struct bluetooth_device_set_service_state_params
+     BOOL enable;
+ };
+ 
++/* At most this many of a device's services are returned; BlueZ lists a dozen or so. */
++#define BLUETOOTH_MAX_DEVICE_SERVICES 64
++
++struct bluetooth_device_get_services_params
++{
++    unix_name_t device;
++    GUID services[BLUETOOTH_MAX_DEVICE_SERVICES];
++    UINT32 count;
++};
++
++struct bluetooth_device_set_alias_params
++{
++    unix_name_t device;
++    char alias[BLUETOOTH_MAX_NAME_SIZE];
++};
++
+ struct bluetooth_adapter_get_unique_name_params
+ {
+     unix_name_t adapter;
+@@ -157,6 +173,8 @@ enum bluetoothapis_funcs
+     unix_bluetooth_device_disconnect,
+     unix_bluetooth_device_start_pairing,
+     unix_bluetooth_device_set_service_state,
++    unix_bluetooth_device_get_services,
++    unix_bluetooth_device_set_alias,
+ 
+     unix_bluetooth_auth_agent_enable_incoming,
+     unix_bluetooth_auth_send_response,
+diff --git a/dlls/winebth.sys/unixlib_priv.h b/dlls/winebth.sys/unixlib_priv.h
+index b02db63..9a39a20 100644
+--- a/dlls/winebth.sys/unixlib_priv.h
++++ b/dlls/winebth.sys/unixlib_priv.h
+@@ -64,6 +64,9 @@ extern NTSTATUS bluez_auth_agent_send_response( void *auth_agent, struct unix_na
+ extern NTSTATUS bluez_device_disconnect( void *connection, const char *device_path );
+ extern NTSTATUS bluez_device_set_service_state( void *connection, const char *device_path, const GUID *service,
+                                                 BOOL enable );
++extern NTSTATUS bluez_device_get_services( void *connection, const char *device_path, GUID *services,
++                                           UINT32 *count );
++extern NTSTATUS bluez_device_set_alias( void *connection, const char *device_path, const char *alias );
+ extern NTSTATUS bluez_device_start_pairing( void *dbus_connection, void *watcher_ctx, struct unix_name *device, IRP *irp );
+ extern NTSTATUS bluez_watcher_init( void *connection, void **ctx );
+ extern void bluez_watcher_close( void *connection, void *ctx );
+diff --git a/dlls/winebth.sys/winebluetooth.c b/dlls/winebth.sys/winebluetooth.c
+index 3c03124..5140ca7 100644
+--- a/dlls/winebth.sys/winebluetooth.c
++++ b/dlls/winebth.sys/winebluetooth.c
+@@ -21,6 +21,8 @@
+  */
+ 
+ #include <stdarg.h>
++#include <stdlib.h>
++#include <string.h>
+ 
+ #include <ntstatus.h>
+ #define WIN32_NO_STATUS
+@@ -157,11 +159,67 @@ NTSTATUS winebluetooth_device_set_service_state( winebluetooth_device_t device,
+     return UNIX_BLUETOOTH_CALL( bluetooth_device_set_service_state, &args );
+ }
+ 
++NTSTATUS winebluetooth_device_get_services( winebluetooth_device_t device, GUID *services, ULONG *count )
++{
++    struct bluetooth_device_get_services_params *args;
++    NTSTATUS status;
++
++    TRACE( "(%p, %p, %lu)\n", (void *)device.handle, services, *count );
++
++    if (!(args = calloc( 1, sizeof( *args ) )))
++        return STATUS_NO_MEMORY;
++    args->device = device.handle;
++    status = UNIX_BLUETOOTH_CALL( bluetooth_device_get_services, args );
++    if (!status || status == STATUS_BUFFER_OVERFLOW)
++    {
++        memcpy( services, args->services, min( *count, min( args->count, ARRAY_SIZE( args->services ) ) ) *
++                                          sizeof( *services ) );
++        status = args->count > *count ? STATUS_BUFFER_OVERFLOW : STATUS_SUCCESS;
++        *count = args->count;
++    }
++    free( args );
++    return status;
++}
++
++NTSTATUS winebluetooth_device_set_name( winebluetooth_device_t device, const char *name )
++{
++    struct bluetooth_device_set_alias_params args = {0};
++
++    TRACE( "(%p, %s)\n", (void *)device.handle, debugstr_a( name ) );
++
++    args.device = device.handle;
++    memcpy( args.alias, name, min( strlen( name ) + 1, sizeof( args.alias ) ) );
++    args.alias[ARRAY_SIZE( args.alias ) - 1] = '\0';
++    return UNIX_BLUETOOTH_CALL( bluetooth_device_set_alias, &args );
++}
++
++/* BlueZ's stand-in Alias for a device without a name is its address with dashes ("0C-A6-94-FB-01-F3"). */
++static BOOL alias_is_address( const char *alias )
++{
++    int i;
++
++    if (strlen( alias ) != 17)
++        return FALSE;
++    for (i = 0; i < 17; i++)
++    {
++        char c = alias[i];
++        if (i % 3 == 2 ? c != '-' : !((c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f')))
++            return FALSE;
++    }
++    return TRUE;
++}
++
+ void winebluetooth_device_properties_to_info( winebluetooth_device_props_mask_t props_mask,
+                                               const struct winebluetooth_device_properties *props,
+                                               BTH_DEVICE_INFO *info )
+ {
+-    if (props_mask & WINEBLUETOOTH_DEVICE_PROPERTY_NAME)
++    /* The name the user gave a device comes first, as on Windows. */
++    if (props_mask & WINEBLUETOOTH_DEVICE_PROPERTY_ALIAS && props->alias[0] && !alias_is_address( props->alias ))
++    {
++        info->flags |= BDIF_NAME;
++        memcpy( info->name, props->alias, sizeof( info->name ) );
++    }
++    else if (props_mask & WINEBLUETOOTH_DEVICE_PROPERTY_NAME)
+     {
+         info->flags |= BDIF_NAME;
+         memcpy( info->name, props->name, sizeof( info->name ) );
+diff --git a/dlls/winebth.sys/winebth.c b/dlls/winebth.sys/winebth.c
+index 58fe782..23d7bc4 100644
+--- a/dlls/winebth.sys/winebth.c
++++ b/dlls/winebth.sys/winebth.c
+@@ -297,6 +297,31 @@ static NTSTATUS bluetooth_remote_device_dispatch( DEVICE_OBJECT *device, struct
+     return status;
+ }
+ 
++/* Finds a paired device of the radio by its address (in BlueZ's byte order) and returns a reference to it. */
++static BOOL bluetooth_radio_find_paired_device( struct bluetooth_radio *ext, BTH_ADDR address,
++                                                winebluetooth_device_t *handle )
++{
++    struct bluetooth_remote_device *device;
++    BOOL found = FALSE;
++
++    EnterCriticalSection( &device_list_cs );
++    LIST_FOR_EACH_ENTRY( device, &ext->remote_devices, struct bluetooth_remote_device, entry )
++    {
++        EnterCriticalSection( &device->props_cs );
++        found = device->props_mask & WINEBLUETOOTH_DEVICE_PROPERTY_ADDRESS &&
++                device->props.address.ullLong == address && device->props.paired;
++        LeaveCriticalSection( &device->props_cs );
++
++        if (found)
++        {
++            winebluetooth_device_dup(( *handle = device->device ));
++            break;
++        }
++    }
++    LeaveCriticalSection( &device_list_cs );
++    return found;
++}
++
+ static NTSTATUS bluetooth_radio_dispatch( DEVICE_OBJECT *device, struct bluetooth_radio *ext, IRP *irp )
+ {
+     IO_STACK_LOCATION *stack = IoGetCurrentIrpStackLocation( irp );
+@@ -638,6 +663,57 @@ static NTSTATUS bluetooth_radio_dispatch( DEVICE_OBJECT *device, struct bluetoot
+         }
+         break;
+     }
++    case IOCTL_WINEBTH_RADIO_GET_DEVICE_SERVICES:
++    {
++        const SIZE_T min_size = offsetof( struct winebth_radio_get_device_services_params, services[0] );
++        struct winebth_radio_get_device_services_params *params = irp->AssociatedIrp.SystemBuffer;
++        winebluetooth_device_t device_handle;
++        ULONG count;
++
++        if (!params || insize < sizeof( params->address ) || outsize < min_size)
++        {
++            status = STATUS_INVALID_USER_BUFFER;
++            break;
++        }
++        if (!bluetooth_radio_find_paired_device( ext, params->address, &device_handle ))
++        {
++            status = STATUS_NOT_FOUND;
++            break;
++        }
++        count = (outsize - min_size) / sizeof( params->services[0] );
++        status = winebluetooth_device_get_services( device_handle, params->services, &count );
++        winebluetooth_device_free( device_handle );
++        if (!status || status == STATUS_BUFFER_OVERFLOW)
++        {
++            ULONG room = (outsize - min_size) / sizeof( params->services[0] );
++
++            params->count = count;
++            irp->IoStatus.Information = offsetof( struct winebth_radio_get_device_services_params,
++                                                  services[min( count, room )] );
++            status = count > room ? STATUS_MORE_ENTRIES : STATUS_SUCCESS;
++        }
++        break;
++    }
++    case IOCTL_WINEBTH_RADIO_SET_DEVICE_NAME:
++    {
++        struct winebth_radio_set_device_name_params *params = irp->AssociatedIrp.SystemBuffer;
++        winebluetooth_device_t device_handle;
++
++        if (!params || insize < sizeof( *params ))
++        {
++            status = STATUS_INVALID_PARAMETER;
++            break;
++        }
++        params->name[ARRAY_SIZE( params->name ) - 1] = '\0';
++        if (!bluetooth_radio_find_paired_device( ext, params->address, &device_handle ))
++        {
++            status = STATUS_NOT_FOUND;
++            break;
++        }
++        status = winebluetooth_device_set_name( device_handle, params->name );
++        winebluetooth_device_free( device_handle );
++        break;
++    }
+     default:
+         FIXME( "Unimplemented IOCTL code: %#lx\n", code );
+         break;
+@@ -1077,6 +1153,8 @@ static void bluetooth_radio_update_device_props( struct winebluetooth_watcher_ev
+                 device->props_mask &= ~event.invalid_props_mask;
+                 if (event.changed_props_mask & WINEBLUETOOTH_DEVICE_PROPERTY_NAME)
+                     memcpy( device->props.name, event.props.name, sizeof( event.props.name ));
++                if (event.changed_props_mask & WINEBLUETOOTH_DEVICE_PROPERTY_ALIAS)
++                    memcpy( device->props.alias, event.props.alias, sizeof( event.props.alias ));
+                 if (event.changed_props_mask & WINEBLUETOOTH_DEVICE_PROPERTY_ADDRESS)
+                     device->props.address = event.props.address;
+                 if (event.changed_props_mask & WINEBLUETOOTH_DEVICE_PROPERTY_CONNECTED)
+diff --git a/dlls/winebth.sys/winebth_priv.h b/dlls/winebth.sys/winebth_priv.h
+index 42b1aba..0960f46 100644
+--- a/dlls/winebth.sys/winebth_priv.h
++++ b/dlls/winebth.sys/winebth_priv.h
+@@ -169,12 +169,13 @@ typedef UINT16 winebluetooth_device_props_mask_t;
+ #define WINEBLUETOOTH_DEVICE_PROPERTY_LEGACY_PAIRING (1 << 4)
+ #define WINEBLUETOOTH_DEVICE_PROPERTY_TRUSTED        (1 << 5)
+ #define WINEBLUETOOTH_DEVICE_PROPERTY_CLASS          (1 << 6)
++#define WINEBLUETOOTH_DEVICE_PROPERTY_ALIAS          (1 << 7)
+ 
+ #define WINEBLUETOOTH_DEVICE_ALL_PROPERTIES                                                 \
+     (WINEBLUETOOTH_DEVICE_PROPERTY_NAME | WINEBLUETOOTH_DEVICE_PROPERTY_ADDRESS |           \
+      WINEBLUETOOTH_DEVICE_PROPERTY_CONNECTED | WINEBLUETOOTH_DEVICE_PROPERTY_PAIRED |       \
+      WINEBLUETOOTH_DEVICE_PROPERTY_LEGACY_PAIRING | WINEBLUETOOTH_DEVICE_PROPERTY_TRUSTED | \
+-     WINEBLUETOOTH_DEVICE_PROPERTY_CLASS)
++     WINEBLUETOOTH_DEVICE_PROPERTY_CLASS | WINEBLUETOOTH_DEVICE_PROPERTY_ALIAS)
+ 
+ union winebluetooth_property
+ {
+@@ -201,6 +202,8 @@ struct winebluetooth_device_properties
+ {
+     BLUETOOTH_ADDRESS address;
+     CHAR name[BLUETOOTH_MAX_NAME_SIZE];
++    /* The name the user gave the device (BlueZ's Alias), else the device's own name. */
++    CHAR alias[BLUETOOTH_MAX_NAME_SIZE];
+     BOOL connected;
+     BOOL paired;
+     BOOL legacy_pairing;
+@@ -245,6 +248,8 @@ void winebluetooth_device_properties_to_info( winebluetooth_device_props_mask_t
+                                               BTH_DEVICE_INFO *info );
+ NTSTATUS winebluetooth_device_disconnect( winebluetooth_device_t device );
+ NTSTATUS winebluetooth_device_set_service_state( winebluetooth_device_t device, const GUID *service, BOOL enable );
++NTSTATUS winebluetooth_device_get_services( winebluetooth_device_t device, GUID *services, ULONG *count );
++NTSTATUS winebluetooth_device_set_name( winebluetooth_device_t device, const char *name );
+ 
+ NTSTATUS winebluetooth_auth_send_response( winebluetooth_device_t device, BLUETOOTH_AUTHENTICATION_METHOD method,
+                                            UINT32 numeric_or_passkey, const UCHAR *pin, UCHAR pin_length,
+diff --git a/include/bluetoothapis.h b/include/bluetoothapis.h
+index b87e8e6..57c5cd6 100644
+--- a/include/bluetoothapis.h
++++ b/include/bluetoothapis.h
+@@ -250,7 +250,7 @@ DWORD WINAPI BluetoothAuthenticateMultipleDevices(HWND, HANDLE, DWORD, BLUETOOTH
+ BOOL  WINAPI BluetoothDisplayDeviceProperties(HWND, BLUETOOTH_DEVICE_INFO *);
+ BOOL  WINAPI BluetoothEnableDiscovery(HANDLE, BOOL);
+ BOOL  WINAPI BluetoothEnableIncomingConnections(HANDLE, BOOL);
+-DWORD WINAPI BluetoothEnumerateInstalledServices(HANDLE, BLUETOOTH_DEVICE_INFO *, DWORD *, GUID *);
++DWORD WINAPI BluetoothEnumerateInstalledServices(HANDLE, const BLUETOOTH_DEVICE_INFO *, DWORD *, GUID *);
+ BOOL  WINAPI BluetoothFindDeviceClose(HBLUETOOTH_DEVICE_FIND);
+ HBLUETOOTH_DEVICE_FIND WINAPI BluetoothFindFirstDevice(BLUETOOTH_DEVICE_SEARCH_PARAMS *, BLUETOOTH_DEVICE_INFO *);
+ HBLUETOOTH_RADIO_FIND  WINAPI BluetoothFindFirstRadio(BLUETOOTH_FIND_RADIO_PARAMS *, HANDLE *);
+@@ -276,7 +276,7 @@ DWORD WINAPI BluetoothSendAuthenticationResponse(HANDLE, BLUETOOTH_DEVICE_INFO *
+ DWORD WINAPI BluetoothSendAuthenticationResponseEx(HANDLE, BLUETOOTH_AUTHENTICATE_RESPONSE *);
+ DWORD WINAPI BluetoothSetServiceState(HANDLE, const BLUETOOTH_DEVICE_INFO *, const GUID *, DWORD);
+ BOOL  WINAPI BluetoothUnregisterAuthentication(HBLUETOOTH_AUTHENTICATION_REGISTRATION);
+-DWORD WINAPI BluetoothUpdateDeviceRecord(BLUETOOTH_DEVICE_INFO *);
++DWORD WINAPI BluetoothUpdateDeviceRecord(const BLUETOOTH_DEVICE_INFO *);
+ 
+ #ifdef __cplusplus
+ }
+diff --git a/include/wine/winebth.h b/include/wine/winebth.h
+index f933fe7..428ac32 100644
+--- a/include/wine/winebth.h
++++ b/include/wine/winebth.h
+@@ -37,6 +37,10 @@
+ #define IOCTL_WINEBTH_RADIO_REMOVE_DEVICE      CTL_CODE(FILE_DEVICE_BLUETOOTH, 0xab, METHOD_BUFFERED, FILE_ANY_ACCESS)
+ /* Connect or disconnect one of a paired device's services (profiles). */
+ #define IOCTL_WINEBTH_RADIO_SET_SERVICE_STATE  CTL_CODE(FILE_DEVICE_BLUETOOTH, 0xac, METHOD_BUFFERED, FILE_ANY_ACCESS)
++/* Get the services (the UUIDs of its SDP records) that a paired device offers. */
++#define IOCTL_WINEBTH_RADIO_GET_DEVICE_SERVICES CTL_CODE(FILE_DEVICE_BLUETOOTH, 0xad, METHOD_BUFFERED, FILE_ANY_ACCESS)
++/* Set the name the local computer keeps for a paired device; an empty one gives back the device's own. */
++#define IOCTL_WINEBTH_RADIO_SET_DEVICE_NAME    CTL_CODE(FILE_DEVICE_BLUETOOTH, 0xae, METHOD_BUFFERED, FILE_ANY_ACCESS)
+ 
+ /* Get all primary GATT services for the LE device. */
+ #define IOCTL_WINEBTH_LE_DEVICE_GET_GATT_SERVICES CTL_CODE(FILE_DEVICE_BLUETOOTH, 0xc0, METHOD_BUFFERED, FILE_ANY_ACCESS)
+@@ -74,6 +78,20 @@ struct winebth_radio_set_service_state_params
+     unsigned int enable : 1;
+ };
+ 
++struct winebth_radio_get_device_services_params
++{
++    /* In: the device. Out: how many services it offers, and as many of them as fit. */
++    BTH_ADDR address;
++    ULONG count;
++    GUID services[0];
++};
++
++struct winebth_radio_set_device_name_params
++{
++    BTH_ADDR address;
++    CHAR name[BTH_MAX_NAME_SIZE]; /* UTF-8 */
++};
++
+ struct winebth_radio_send_auth_response_params
+ {
+     BTH_ADDR address;

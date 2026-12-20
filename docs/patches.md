@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 281 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 282 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -78,6 +78,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | L0009 | sechost: in a 32-bit (WoW64) process a device handle's custom event (`DEV_BROADCAST_HANDLE`, made by the 64-bit `ntoskrnl` and passed on by `plugplay` as bytes) is converted from the 64-bit layout before it is handed out; it was read with the 32-bit layout, so its GUID was wrong and bluetoothapis dropped every pairing request (a phone's numeric comparison never reached the program). Bench, tools/bench/bluez-mock.py | no | good |
 | L0010 | bluetoothapis: `BluetoothSetServiceState` (a stub that ended the program) connects or disconnects one service of a paired device through a new private IOCTL of `winebth.sys`, which calls BlueZ's `ConnectProfile`/`DisconnectProfile`; BlueZ's `Pair` connects no profile, so a paired speaker had no audio. Bench, tests/bluetooth-service.c | no | maybe |
 | L0011 | winebth: devices that need a PIN or a typed passkey pair. The BlueZ agent handled only `RequestConfirmation` and rejected `RequestPinCode`, `RequestPasskey`, `DisplayPasskey` and `DisplayPinCode`; now they reach the program as the methods `LEGACY`, `PASSKEY` and `PASSKEY_NOTIFICATION`, and `BluetoothSendAuthenticationResponseEx` sends a PIN or a passkey back (its IOCTL carries the PIN). Also fixes a cancelled request's double free and BlueZ's error name for a rejection. Bench, tests/bluetooth-auth.c with tools/bench/bluez-mock.py | no | good |
+| L0012 | winebth: a paired device's services and its name. `BluetoothEnumerateInstalledServices` (a stub) returns the device's UUIDs that BlueZ and an audio server connect (A2DP, AVRCP, Headset, Handsfree, HID, PAN), read from BlueZ through a new private IOCTL; `BluetoothUpdateDeviceRecord` (a stub) sets BlueZ's `Alias` through another; `winebth.sys` takes `Alias` as the device's name, and device names are read as UTF-8. Bench, tests/bluetooth-services.c with tools/bench/bluez-mock.py | no | maybe |
 
 ### APIs XP's parts call (0012–0018)
 
@@ -597,7 +598,8 @@ The sorting so far:
     set of system colours for every process is right, but upstream would want it for every session and through the server
     or a change notification, not a message to every window), L0010 (BluetoothSetServiceState connects the profile at once
     through BlueZ, where Windows installs the service and keeps it enabled; upstream may want the state kept, and a test
-    needs a paired device).
+    needs a paired device), L0012 (the installed services are a fixed list of what BlueZ and an audio server connect,
+    where Windows goes by its drivers; the Alias-over-Name rule is a choice; the UTF-8 fix for names would go on its own).
 - **Not for upstream:** what exists for XP's shell or for LunaticOS's own mechanisms: 0012, 0013, 0014 (XP's explorer and its
   waits), 0015 and 0016 (XP's Display Properties), 0019 (the opt-in itself), 0024, 0025, 0026 and 0159 (the session, the WM and
   the proxy), 0107 (prefixes that hold Windows 7's shell registrations), 0144 (allows every program: a workaround), 0145 (XP's
