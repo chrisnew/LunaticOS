@@ -100,6 +100,21 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-20: Wine with L0011 deployed (repo fa6f86cb): pairing with a PIN or a passkey
+
+- **What:** with the user logged off (their yes, 22:20): `git fetch fork && git checkout -B master fork/master`
+  (fa6f86cb), `bridge-wm/build.sh` (the applet with the wizard's passkey choices), from the dev machine
+  `wine/container-build.sh --deploy 192.168.1.9` (debug build with Wine L0011; the previous install, up to L0010, is
+  `wine-install-old`), then `tools/eeepc/prefix-steps.sh` (22:33, 624 s, no errors).
+- **Why:** [plans/bluetooth.md](../../plans/bluetooth.md) task 6c: devices that ask for a PIN or a passkey (keyboards,
+  Bluetooth 2.0 phones and headsets) could not be paired; L0011 and the wizard's passkey page fix that.
+- **Result:** `syswow64/bthprops.cpl` equal to `.local/bridge`'s (md5 `d30934e5…`); the deployed `winebth.so` knows
+  `RequestPinCode`. Pairing the user's Bluetooth keyboard: see the plan (task 6c, step 4).
+- **Undo:** Wine: `mv .local/wine-install .local/wine-install-new && mv .local/wine-install-old .local/wine-install`,
+  logged off; the applet: check out the commit before 21fdf5ad, `bridge-wm/build.sh`, prefix steps.
+- **Setup:** yes: setup builds Wine from `wine/patches` (L0011 in the series, 6b981831) and the bridge, and `w4w extras`
+  installs the applet (21fdf5ad); nothing here was done by hand.
+
 ### 2026-12-20: Wine with L0010 deployed (repo 58abd531); setup run: Bluetooth Devices through setup
 
 - **What:** with the user logged off (their yes): `git fetch fork && git checkout -B master fork/master` (58abd531); from

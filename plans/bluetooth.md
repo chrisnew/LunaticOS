@@ -574,6 +574,13 @@ Steps:
 - **Asked the user (2026-12-20, 22:20):** (a) is there a device at hand that pairs with a PIN or a passkey (a
   Bluetooth keyboard, an older phone or headset)? (b) may Wine with L0011 be deployed to the EeePC and setup run (needs
   them logged off)? Meanwhile 7b starts on the bench.
+  **Answers:** (a) a Bluetooth keyboard; (b) yes, the user logs off. Steps then: checkout `fork/master`,
+  `bridge-wm/build.sh` there (the applet), `wine/container-build.sh --deploy 192.168.1.9` here,
+  `tools/eeepc/prefix-steps.sh` there (extras put the applet in), LOG.md entry; then the user logs on and pairs the
+  keyboard through the wizard.
+  **Done 22:21-22:44:** logged off at 22:20; checkout fa6f86cb, bridge built, Wine with L0011 deployed, prefix steps
+  624 s without errors, the prefix's applet equal to the build (LOG.md entry). Asked the user to log on and put the
+  keyboard in pairing mode.
 
 ### Task 7: a device's Properties
 
