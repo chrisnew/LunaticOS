@@ -55,7 +55,8 @@ INTERFACES = {
          'Icon': ('s', 0), 'Paired': ('b', 0), 'Bonded': ('b', 0), 'Trusted': ('b', 1), 'Blocked': ('b', 1),
          'LegacyPairing': ('b', 0), 'RSSI': ('n', 0), 'Connected': ('b', 0), 'UUIDs': ('as', 0),
          'Adapter': ('o', 0), 'ServicesResolved': ('b', 0)},
-        {'Pair': ((), ''), 'CancelPairing': ((), ''), 'Connect': ((), ''), 'Disconnect': ((), '')}),
+        {'Pair': ((), ''), 'CancelPairing': ((), ''), 'Connect': ((), ''), 'Disconnect': ((), ''),
+         'ConnectProfile': (('s',), ''), 'DisconnectProfile': (('s',), '')}),
     'org.bluez.AgentManager1': (
         {}, {'RegisterAgent': (('o', 's'), ''), 'UnregisterAgent': (('o',), ''),
              'RequestDefaultAgent': (('o',), '')}),
@@ -224,7 +225,13 @@ class Mock:
             elif method == 'Connect':
                 self.connect(path)
             elif method == 'Disconnect':
+                self.devices[self.name_of(path)]['profiles'] = set()
                 self.change(path, DEVICE, Connected=False, ServicesResolved=False)
+            elif method in ('ConnectProfile', 'DisconnectProfile'):
+                uuid = parameters.unpack()[0].lower()
+                self.set_profile(path, uuid, method == 'ConnectProfile')
+                print(f'{method} {path} {uuid}', flush=True)
+                return invocation.return_value(None)
             else:
                 raise Failed(f'{method} is not in the mock', 'NotSupported')
             print(f'{method} {path}', flush=True)
@@ -402,6 +409,25 @@ class Mock:
                           lambda *a: None)
         done(('org.bluez.Error.AuthenticationCanceled', 'Authentication Canceled'))
 
+    def set_profile(self, path, uuid, connect):
+        # As bluetoothd: a UUID the device does not offer is an invalid argument; a profile that is already in the
+        # state asked for gets AlreadyConnected or NotConnected.
+        device = self.devices[self.name_of(path)]
+        profiles = device.setdefault('profiles', set())
+        if uuid not in [u.lower() for u in self.objects[path][DEVICE]['UUIDs']]:
+            raise Failed('Invalid arguments in method call', 'InvalidArguments')
+        if connect:
+            if not device['in_range']:
+                raise Failed('Page Timeout', 'Failed')
+            if uuid in profiles:
+                raise Failed('Already Connected', 'AlreadyConnected')
+            profiles.add(uuid)
+            self.change(path, DEVICE, Connected=True)
+        else:
+            if uuid not in profiles:
+                raise Failed('Not Connected', 'NotConnected')
+            profiles.discard(uuid)
+
     def connect(self, path):
         device = self.devices[self.name_of(path)]
         if not device['in_range']:
@@ -419,6 +445,7 @@ class Mock:
                 flags = [k for k in ('in_range', 'hidden', 'paired') if device[k]]
                 flags += ['listed'] if state else []
                 flags += ['connected'] if state.get('Connected') else []
+                flags += [f'profile:{u[4:8]}' for u in sorted(device.get('profiles', ()))]
                 lines.append(f'{name}: {device["kind"]} {device["address"]} {device["pairing"]} {" ".join(flags)}')
             return '\n'.join(lines)
         if what == 'radio' and verb == 'add':
