@@ -44,8 +44,10 @@ Properties show the speaker, the Options label is whole; showcase pictures of De
 the wizard's search picture still shows the logo (taken before); retake it at the next pairing. **Task 4 (2026-12-20, 21:19)**: Winamp played a whole song cleanly to the JBL GO; the Bluetooth path
 costs ~9 % CPU, Winamp itself 52-73 % (its own matter, see Findings). **Now (2026-12-20, 21:30)**: what an already
 playing Wine program does when the speaker connects: **checked on the EeePC, its stream moves to the speaker and back
-by itself** (PulseAudio 17, no setup change needed; see "Task 4: a playing stream when the speaker connects"). Next:
-Winamp's own CPU use (the same song on the built-in card, then what its main thread waits on). Range another
+by itself** (PulseAudio 17, no setup change needed; see "Task 4: a playing stream when the speaker connects"). **Winamp's
+own CPU use: the same on the built-in card (52 %), so not Bluetooth; its main thread draws** (Modern skin, ~64,000
+Wine system calls/s, each with an `arch_prctl` on the Atom; see "Task 4: Winamp's own CPU use"). Asked: try the
+classic skin. Range another
 day, 7b and 6c later. Then (done above) the user logs on; the JBL GO through the wizard should play at once (6b); Properties
 (7), the tray icon (8). Then task 9 (showcase, with EeePC pictures).
 
@@ -601,6 +603,35 @@ Wine patches, scripts, tools). It would only matter where the user has chosen a 
 `pavucontrol`): then a newly connected speaker would not take over. Not done, as nothing in the session can choose one;
 an install with PipeWire (setup installs it where neither server is there) has WirePlumber's own rule for this.
 So steps 2 and 3 of the request (a fix through setup, then the EeePC) are not needed.
+
+### Task 4: Winamp's own CPU use
+
+Asked the user (21:40) to switch the speaker off so that Winamp plays on the built-in card; then `eee.sh sample 30`
+(read only), per-thread CPU, and what the main thread waits on (`strace -c` on that thread, ~10 s, and
+`tools/eeepc/profile.sh` with perf on `winamp.exe`).
+
+**Measured (EeePC, 2026-12-20 21:33-21:37; the user's yes; Winamp 5.0 with its "Winamp Modern" skin in the compact
+windowshade bar with the scrolling title, `out_ds.dll`, the same song):**
+
+- **On the built-in card: Winamp 52.1 %** (1842 wakeups/s), PulseAudio 16.0 %, wineserver 5.4 %, 79.7 % in all
+  (`eee.sh sample 30`). The same as on the speaker (52-73 %): **not Bluetooth**. PulseAudio costs more on the card
+  (16 %) than with SBC to the speaker (8-9 %).
+- Per thread over 10 s (`/proc/PID/task/*/stat`): **main thread 39.7 %** (804 voluntary switches/s), another Winamp
+  thread 4.8 %, Wine's `audio_client_main` 4.0 % and `audio_client_timer` 2.9 %, `wine_dsound_mixer` 2.4 %.
+- **The main thread does not wait, it draws.** `perf stat -t` over 5 s: **64,400 `arch_prctl(ARCH_SET_FS)`/s**, i.e.
+  ~64,000 Wine system calls a second from 32-bit code (the Atom has no FSGSBASE: every entry into Wine's Unix side
+  sets FS by system call, as with Half-Life in eeepc-performance), against 650 wineserver requests/s and 137 ntsync
+  ioctls/s (the short waits in GetMessage); no `clock_gettime`, no `pselect6`. `strace -c` (10 s, slowed by strace):
+  `arch_prctl` 94 % of its system-call time.
+- perf (10 s, `profile.sh`): Winamp's own 32-bit code ~19 %, the kernel ~22 % (system-call entry and
+  `native_write_msr`, the FS base), `win32u.so` ~10 % (GDI: `GDI_GetObjPtr`, `REGION_RegionOp`, `alloc_gdi_handle`).
+  With call graphs (8 s): below `NtUserDispatchMessage`, the drawing calls `NtGdiRestoreDC` 3.6 %, `NtGdiSelectFont`
+  3.0 %, `NtGdiCreateRectRgn` 2.2 %, `NtGdiCombineRgn` 2.1 %, `NtUserGetDCEx`, `NtGdiSetRectRgn`, `NtGdiGetRgnBox`,
+  `NtGdiBitBlt`/`StretchBlt`, `NtUserWindowFromPoint`, `NtUserGetCursorPos`: a skin engine that redraws its window
+  many times a second, region by region, minimised or not.
+- Suspect: **the Modern skin** (Winamp 3's engine, built into Winamp 5), its timers (scrolling title, the small
+  visualiser) and its region-based drawing. The cheap test: the same song with the classic skin ("<Base Skin>",
+  Alt+S), which changes the user's Winamp setting; asked (21:40).
 
 ## Later
 
