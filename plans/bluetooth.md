@@ -42,9 +42,11 @@ speaker (`mmsys.cpl` 4379) in the tile and in Properties, and the Options check 
 20:07 with the user logged off and their yes; the logon's stage put the new applet in): the JBL GO tile and its
 Properties show the speaker, the Options label is whole; showcase pictures of Devices and Properties replaced. Open, small:
 the wizard's search picture still shows the logo (taken before); retake it at the next pairing. **Task 4 (2026-12-20, 21:19)**: Winamp played a whole song cleanly to the JBL GO; the Bluetooth path
-costs ~9 % CPU, Winamp itself 52-73 % (its own matter, see Findings). **Next**: range (another day, with the user), what
-an already playing Wine program does when the speaker connects; 7b and 6c
-later. Then (done above) the user logs on; the JBL GO through the wizard should play at once (6b); Properties
+costs ~9 % CPU, Winamp itself 52-73 % (its own matter, see Findings). **Now (2026-12-20, 21:30)**: what an already
+playing Wine program does when the speaker connects: **checked on the EeePC, its stream moves to the speaker and back
+by itself** (PulseAudio 17, no setup change needed; see "Task 4: a playing stream when the speaker connects"). Next:
+Winamp's own CPU use (the same song on the built-in card, then what its main thread waits on). Range another
+day, 7b and 6c later. Then (done above) the user logs on; the JBL GO through the wizard should play at once (6b); Properties
 (7), the tray icon (8). Then task 9 (showcase, with EeePC pictures).
 
 Goal: the EeePC's built-in Bluetooth works after every boot and resume, and the XP shell handles it the way XP SP2/SP3 did:
@@ -167,7 +169,7 @@ Decided (by the plan, unless the user says otherwise):
 | 2 | Does `winebth.sys` see the radio and nearby devices? | done 2026-12-20 | bench (mock) | 9bf0606a, 9dc9b832 | yes, after Wine L0006 and L0007; EeePC after the next Wine deploy. See Task 2 |
 | 3 | XP's `bthprops.cpl` and `fsquirt.exe` under Wine: what works, what is missing | done 2026-12-20 | bench | (this plan) | XP's parts need XP's private bthport interface; D3 asked |
 | 3a | Bluetooth on the bench | done 2026-12-20 | bench | 9b353a17 | `tools/bench/bluez-mock.py`, `bench.sh bt`; `bluez` in the image's Dockerfile |
-| 4 | How good the chip is: range, pairing, audio to the user's headphones or speaker | in progress | EeePC | | JBL GO paired (by the user, `bluetoothctl`) and plays, 5.4 % CPU (Findings); Winamp played a whole song to it cleanly (2026-12-20, Bluetooth path ~9 %, Winamp itself 52-73 %); left: range (another day, the user's choice), running Wine streams |
+| 4 | How good the chip is: range, pairing, audio to the user's headphones or speaker | in progress | EeePC | | JBL GO paired (by the user, `bluetoothctl`) and plays, 5.4 % CPU (Findings); Winamp played a whole song to it cleanly (2026-12-20, Bluetooth path ~9 %, Winamp itself 52-73 %); a playing Winamp's stream moves to the speaker when it connects and back when it goes (PulseAudio itself, 2026-12-20 21:32); left: range (another day, the user's choice) |
 | 5 | Our applet: Bluetooth Devices with its Devices and Options tabs | done 2026-12-20 | bench, EeePC (speaker picture, Options label) | 771e750f, 923e75c2 (L0008), f33ebd7d | see Task 5's As built |
 | 6 | The Add Bluetooth Device Wizard: search, passkey or none, pairing, finish | done 2026-12-20 | bench (mock), EeePC | fd0d0509, 75598841 (L0009), 5882cb58 (mock), 5847c978 | Wine L0009; checked on the EeePC 2026-12-20 (pairing; audio needs 6b) |
 | 6b | Connect the device after pairing, so that a speaker plays at once | done 2026-12-20 | bench (mock), EeePC (speaker plays after the wizard) | 9a809982 (L0010), 2ba4985e (mock), 424808cd (applet) | Option (a): Wine L0010 and the wizard's install step; see Task 6, "As built (6b)". On the EeePC 2026-12-20: the JBL GO's sink came by itself and played |
@@ -561,6 +563,44 @@ speaker (Findings: Debian has no `module-switch-on-connect`).
 
 EeePC, 2026-12-20 (repo e6504a43). The bench pictures and the afternoon's EeePC ones stay in
 `.local/showcase-pending/bluetooth/` (not in Git).
+
+### Task 4: a playing stream when the speaker connects
+
+Before the check (EeePC, 2026-12-20 21:30, read only): PulseAudio 17.0; modules loaded include
+`module-bluetooth-policy`, `module-bluetooth-discover`, `module-stream-restore`, `module-default-device-restore`,
+`module-switch-on-port-available`, but **not `module-switch-on-connect`** (Debian's `default.pa` does not load it);
+`~/.config/pulse/*-default-sink` is empty (no default chosen by the user). The JBL GO paired, not connected; Winamp
+open, not playing (no sink input); default sink the built-in card.
+
+The check (asked 21:30): the user presses Play in Winamp (built-in card), then switches the speaker on; we read
+`pactl list short sink-inputs` and the default sink. Open questions after it: (a) the stream moves by itself: nothing
+to do; (b) only the default moves, the stream stays: `module-switch-on-connect` through setup (step 2 of the request).
+
+**First result (21:28):** the user pressed Play, then switched the speaker on. 10 s later: default sink
+`bluez_sink.0C_A6_94_FB_01_F3.a2dp_sink`, Winamp's sink input #12 (`module-stream-restore.id =
+sink-input-by-application-name:Winamp`) on it, RUNNING; the built-in card SUSPENDED. So the stream is on the speaker
+without `module-switch-on-connect`: PulseAudio 17 moves streams without a chosen sink to a new default. To see that it
+moved (not started there): `pactl subscribe` logs to `/tmp/pa-subscribe.log` on the EeePC (5 min, read only), and the
+user switches the speaker off and on again (asked 21:31).
+
+**Result (21:30-21:32): the stream moves both ways by itself; nothing to fix.** The user heard the song move to the
+built-in speakers when the JBL GO went off and back to it when it came on. The events (one sink input, #13, the whole
+time, so Winamp kept its stream and PulseAudio moved it):
+
+| Time | Event |
+|---|---|
+| 21:31:33 | new sink input #13 on sink #2 (the JBL GO; Winamp's next song) |
+| 21:31:54 | speaker off: sink #2 removed, sink input #13 changed (to the built-in card, #0) |
+| 21:32:19 | speaker on: new sink #3 (`bluez_sink…a2dp_sink`, module #22), sink input #13 changed (to #3) |
+| 21:32:24 | sink #0 changed (suspended) |
+
+Why: PulseAudio 17 makes the new Bluetooth sink the default when the user has not chosen one
+(`~/.config/pulse/*-default-sink` empty), and moves streams without a sink of their own to the new default;
+`module-switch-on-connect` is not needed. Nothing in LunaticOS sets a default sink (searched: session, bridge-wm, w4w,
+Wine patches, scripts, tools). It would only matter where the user has chosen a default output themselves (e.g. with
+`pavucontrol`): then a newly connected speaker would not take over. Not done, as nothing in the session can choose one;
+an install with PipeWire (setup installs it where neither server is there) has WirePlumber's own rule for this.
+So steps 2 and 3 of the request (a fix through setup, then the EeePC) are not needed.
 
 ## Later
 
