@@ -30,6 +30,19 @@ as soon as it finishes. A device's Properties show its type, address and connect
 *EeePC, 2026-12-20 (repo e6504a43; Bluetooth Devices and Properties f33ebd7d), with a JBL GO speaker, which played XP's
 tada.wav right after the wizard. The wizard's list shows the speaker picture too since f33ebd7d (the picture above is older).*
 
+Devices that need a passkey pair too: a Bluetooth 2.0 phone or headset gets the passkey chosen for it, the one from
+its documentation or the user's own, as on XP; a keyboard shows the six digits to type on it, with XP's note about
+ENTER; a device that shows a passkey gets it typed in the wizard.
+
+<img src="images/showcase/bluetooth-wizard-passkey-choice.png" alt="Add Bluetooth Device Wizard, Do you need a passkey to add your device?, with Use the passkey found in the documentation chosen and 1111 typed beside it; Choose a passkey for me, Let me choose my own passkey and Don't use a passkey below" width="502" />
+
+<img src="images/showcase/bluetooth-wizard-keyboard-passkey.png" alt="Windows is exchanging passkeys: Connecting, Please enter the passkey on your Bluetooth device now, Passkey 667149, and the note that a Bluetooth keyboard may need ENTER after the passkey" width="502" />
+
+<img src="images/showcase/bluetooth-wizard-typed-passkey.png" alt="Windows is exchanging passkeys: Type the passkey that Sony Ericsson MBW shows, then click Next, with 319212 typed in the Passkey box and Next enabled" width="502" />
+
+*Bench, 2026-12-20 (repo, Wine L0011), with tools/bench/bluez-mock.py's headset (printed PIN), keyboard and passkey
+device.*
+
 ## Print Screen copies the screen to the clipboard
 
 Print Screen copies the whole screen, and Alt+Print Screen the active window, to the clipboard as on XP, for XP's Paint or any

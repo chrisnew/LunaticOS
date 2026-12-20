@@ -148,6 +148,13 @@ static BOOL open_radio(void)
 
 /* The group and picture of a device, from its Class of Device (Bluetooth
  * Assigned Numbers, "Baseband"): major class in bits 8-12, minor in 2-7. */
+/* A peripheral whose minor class has the keyboard bit (the Bluetooth SIG's
+ * Class of Device: bits 7-6 of a peripheral, 01 keyboard, 11 combo). */
+static BOOL is_keyboard(ULONG cod)
+{
+    return ((cod >> 8) & 0x1f) == 5 && (cod & 0x40);
+}
+
 static enum group group_of(ULONG cod, UINT *icon)
 {
     UINT major = (cod >> 8) & 0x1f, minor = (cod >> 2) & 0x3f;
@@ -487,12 +494,15 @@ static void make_list(HWND page, struct devices *devices)
 #define STR_FAILED_NO_ANSWER 2084
 #define STR_FAILED_TERMINATED 2088
 #define STR_HEAD_INSTALLING 2116
+#define STR_ENTER_PASSKEY 2117
+#define STR_PASSKEY_LENGTH 2123
+#define IDC_TYPED_PASSKEY 1200
 #define BMP_WATERMARK 142
 #define BMP_HEADER 143
 #define AVI_SEARCH 140
 
 #define WM_SEARCHED (WM_APP + 1)
-#define WM_COMPARE (WM_APP + 2)
+#define WM_REQUEST (WM_APP + 2)
 #define WM_PAIRED (WM_APP + 3)
 #define WM_INSTALLED (WM_APP + 4)
 #define TIMER_PROGRESS 1
@@ -500,13 +510,18 @@ static void make_list(HWND page, struct devices *devices)
 
 enum outcome { ADDED, FAILED, CANCELLED };
 
+/* Page 144's choices, in its order. */
+enum passkey_choice { CHOOSE_FOR_ME, FROM_DOCUMENTATION, OWN_PASSKEY, NO_PASSKEY };
+
 struct wizard
 {
     HFONT title_font, mark_font;
     struct devices list;
     BLUETOOTH_DEVICE_INFO *found;
     int found_count;
-    BOOL searched, searching, pairing, no_passkey, compared;
+    BOOL searched, searching, pairing, compared, typing;
+    enum passkey_choice choice;
+    WCHAR passkey[BTH_MAX_PIN_SIZE + 1];
     BLUETOOTH_DEVICE_INFO device;
     HBLUETOOTH_AUTHENTICATION_REGISTRATION registration;
     enum outcome outcome;
@@ -831,9 +846,10 @@ static INT_PTR CALLBACK search_page(HWND page, UINT message, WPARAM wparam, LPAR
                 return TRUE;
             }
             wizard->device = entry->info;
-            /* XP's advice (strings 2121, 2122): headsets and mice have no place
-             * to enter a passkey. */
-            wizard->no_passkey = entry->group == AUDIO || entry->group == PERIPHERALS;
+            /* XP's advice (strings 2120-2122): a keyboard takes a passkey chosen
+             * for it, headsets and mice have no place to enter one. */
+            wizard->choice = is_keyboard(entry->info.ulClassofDevice) ? CHOOSE_FOR_ME
+                             : entry->group == AUDIO || entry->group == PERIPHERALS ? NO_PASSKEY : CHOOSE_FOR_ME;
             return TRUE;
         }
         }
@@ -848,32 +864,95 @@ static INT_PTR CALLBACK search_page(HWND page, UINT message, WPARAM wparam, LPAR
     return FALSE;
 }
 
-/* Page 144: the passkey. Wine's BlueZ agent answers no PIN requests yet, so the
- * two choices that need one stay off; "Choose a passkey for me" lets the device
- * show its own (Secure Simple Pairing), compared on the next page. */
+/* An edit's balloon with one of XP's strings, as XP's wizard warns of an empty
+ * passkey; a message box where the edit has no balloons. */
+static void warn(HWND page, UINT edit_id, UINT id, const WCHAR *otherwise)
+{
+    WCHAR text[256], title[64];
+    EDITBALLOONTIP tip;
+
+    ZeroMemory(&tip, sizeof(tip));
+    tip.cbStruct = sizeof(tip);
+    xp_string(id, otherwise, text, ARRAYSIZE(text));
+    xp_string(STR_WIZARD, L"Add Bluetooth Device Wizard", title, ARRAYSIZE(title));
+    tip.pszTitle = title;
+    tip.pszText = text;
+    tip.ttiIcon = TTI_WARNING;
+    SetFocus(GetDlgItem(page, edit_id));
+    if (!SendDlgItemMessageW(page, edit_id, EM_SHOWBALLOONTIP, 0, (LPARAM)&tip))
+        MessageBoxW(GetParent(page), text, title, MB_OK | MB_ICONWARNING);
+}
+
+/* Page 144: the passkey. A device of Bluetooth 2.0 asks for a PIN (Wine L0011
+ * passes BlueZ's RequestPinCode on): the one chosen for the user, the one from
+ * its documentation or the user's own. Devices of 2.1 and later choose their
+ * method themselves (a comparison, a passkey shown or typed), whatever is
+ * chosen here; "Don't use a passkey" answers a PIN request with no. */
+static void passkey_edits(HWND page)
+{
+    EnableWindow(GetDlgItem(page, IDC_DOCUMENTATION_PASSKEY), IsDlgButtonChecked(page, IDC_FROM_DOCUMENTATION));
+    EnableWindow(GetDlgItem(page, IDC_OWN_PASSKEY), IsDlgButtonChecked(page, IDC_OWN));
+}
+
 static INT_PTR CALLBACK passkey_page(HWND page, UINT message, WPARAM wparam, LPARAM lparam)
 {
-    static const UINT pin_controls[] = { IDC_FROM_DOCUMENTATION, IDC_DOCUMENTATION_PASSKEY, IDC_OWN, IDC_OWN_PASSKEY };
+    static const UINT radios[] = { IDC_CHOOSE_FOR_ME, IDC_FROM_DOCUMENTATION, IDC_OWN, IDC_NO_PASSKEY };
     struct wizard *wizard = wizard_of(page, message, lparam);
     unsigned int i;
 
-    (void)wparam;
     switch (message)
     {
     case WM_INITDIALOG:
-        for (i = 0; i < ARRAYSIZE(pin_controls); i++) EnableWindow(GetDlgItem(page, pin_controls[i]), FALSE);
+        SendDlgItemMessageW(page, IDC_DOCUMENTATION_PASSKEY, EM_LIMITTEXT, BTH_MAX_PIN_SIZE, 0);
+        SendDlgItemMessageW(page, IDC_OWN_PASSKEY, EM_LIMITTEXT, BTH_MAX_PIN_SIZE, 0);
         return TRUE;
+    case WM_COMMAND:
+        if (HIWORD(wparam) != BN_CLICKED) break;
+        for (i = 0; i < ARRAYSIZE(radios); i++)
+            if (LOWORD(wparam) == radios[i])
+            {
+                passkey_edits(page);
+                if (radios[i] == IDC_FROM_DOCUMENTATION) SetFocus(GetDlgItem(page, IDC_DOCUMENTATION_PASSKEY));
+                if (radios[i] == IDC_OWN) SetFocus(GetDlgItem(page, IDC_OWN_PASSKEY));
+            }
+        break;
     case WM_NOTIFY:
         switch (((NMHDR *)lparam)->code)
         {
         case PSN_SETACTIVE:
-            CheckDlgButton(page, IDC_CHOOSE_FOR_ME, wizard->no_passkey ? BST_UNCHECKED : BST_CHECKED);
-            CheckDlgButton(page, IDC_NO_PASSKEY, wizard->no_passkey ? BST_CHECKED : BST_UNCHECKED);
+            for (i = 0; i < ARRAYSIZE(radios); i++)
+                CheckDlgButton(page, radios[i], i == (unsigned int)wizard->choice ? BST_CHECKED : BST_UNCHECKED);
+            passkey_edits(page);
             buttons(page, PSWIZB_BACK | PSWIZB_NEXT);
             return TRUE;
         case PSN_WIZNEXT:
-            wizard->no_passkey = IsDlgButtonChecked(page, IDC_NO_PASSKEY) == BST_CHECKED;
+        {
+            UINT edit_id = 0;
+
+            for (i = 0; i < ARRAYSIZE(radios); i++)
+                if (IsDlgButtonChecked(page, radios[i]) == BST_CHECKED) wizard->choice = (enum passkey_choice)i;
+            wizard->passkey[0] = 0;
+            if (wizard->choice == FROM_DOCUMENTATION) edit_id = IDC_DOCUMENTATION_PASSKEY;
+            if (wizard->choice == OWN_PASSKEY) edit_id = IDC_OWN_PASSKEY;
+            if (edit_id)
+            {
+                GetDlgItemTextW(page, edit_id, wizard->passkey, ARRAYSIZE(wizard->passkey));
+                if (!wizard->passkey[0])
+                {
+                    warn(page, edit_id, STR_ENTER_PASSKEY, L"Enter the passkey for the Bluetooth device.");
+                    SetWindowLongPtrW(page, DWLP_MSGRESULT, -1);
+                    return TRUE;
+                }
+            }
+            else if (wizard->choice == CHOOSE_FOR_ME)
+            {
+                /* Eight digits, as XP's advice asks (2123: 8 to 16). */
+                srand(GetTickCount() ^ (GetCurrentProcessId() << 16));
+                for (i = 0; i < 8; i++) wizard->passkey[i] = L'0' + rand() % 10;
+                wizard->passkey[8] = 0;
+            }
             return TRUE;
+        }
         }
         break;
     }
@@ -927,10 +1006,10 @@ static DWORD WINAPI pairing_thread(void *data)
 }
 
 /* Called by Wine's Bluetooth API on a thread of its own when the device asks
- * for a comparison: the page asks the user. */
+ * for a PIN, a passkey or a comparison: the page answers or asks the user. */
 static BOOL CALLBACK pairing_request(void *data, BLUETOOTH_AUTHENTICATION_CALLBACK_PARAMS *params)
 {
-    PostMessageW(data, WM_COMPARE, params->authenticationMethod, params->Numeric_Value);
+    PostMessageW(data, WM_REQUEST, params->authenticationMethod, params->Numeric_Value);
     return TRUE;
 }
 
@@ -965,53 +1044,145 @@ static void start_pairing(HWND page, struct wizard *wizard)
     show(page, IDC_PASSKEY_TEXT, FALSE);
     show(page, IDC_PASSKEY_LABEL, FALSE);
     show(page, IDC_PASSKEY, FALSE);
+    show(page, IDC_TYPED_PASSKEY, FALSE);
+    show(page, IDC_KEYBOARD_NOTE, FALSE);
     buttons(page, 0);
     wizard->pairing = TRUE;
     wizard->compared = FALSE;
+    wizard->typing = FALSE;
     BluetoothRegisterForAuthenticationEx(&wizard->device, &wizard->registration, pairing_request, page);
     if (pairing)
     {
         pairing->page = page;
         pairing->device = wizard->device;
-        pairing->requirements = wizard->no_passkey ? MITMProtectionNotRequired : MITMProtectionRequired;
+        pairing->requirements = wizard->choice == NO_PASSKEY ? MITMProtectionNotRequired : MITMProtectionRequired;
         if (!(thread = CreateThread(NULL, 0, pairing_thread, pairing, 0, NULL))) HeapFree(GetProcessHeap(), 0, pairing);
     }
     if (thread) CloseHandle(thread);
     else PostMessageW(page, WM_PAIRED, ERROR_NOT_ENOUGH_MEMORY, 0);
 }
 
-/* The device shows a six-digit number and asks whether this computer shows the
- * same: XP knew only passkeys, so the number takes the passkey's place on the
- * page, and the question is ours. */
-static void compare(HWND page, struct wizard *wizard, BLUETOOTH_AUTHENTICATION_METHOD method, ULONG value)
+static void respond(struct wizard *wizard, BLUETOOTH_AUTHENTICATION_METHOD method, ULONG value, BOOL negative)
 {
     BLUETOOTH_AUTHENTICATE_RESPONSE response;
-    WCHAR number[16], question[256], title[64];
-    BOOL same;
 
-    wsprintfW(number, L"%06lu", value);
-    SetDlgItemTextW(page, IDC_PASSKEY, number);
-    SetDlgItemTextW(page, IDC_PASSKEY_TEXT, method == BLUETOOTH_AUTHENTICATION_METHOD_NUMERIC_COMPARISON
-                    ? L"Check that your device shows the same passkey, and confirm it there."
-                    : L"Please enter the passkey on your Bluetooth device now.");
-    show(page, IDC_MARK_PASSKEY, TRUE);
-    show(page, IDC_PASSKEY_TEXT, TRUE);
-    show(page, IDC_PASSKEY_LABEL, TRUE);
-    show(page, IDC_PASSKEY, TRUE);
-    mark(page, IDC_MARK_PASSKEY, '4');
-    if (method != BLUETOOTH_AUTHENTICATION_METHOD_NUMERIC_COMPARISON) return;
-    wsprintfW(question, L"Does %s show the passkey %s?", wizard->device.szName[0] ? wizard->device.szName : L"the device",
-              number);
-    xp_string(STR_WIZARD, L"Add Bluetooth Device Wizard", title, ARRAYSIZE(title));
-    same = MessageBoxW(GetParent(page), question, title, MB_YESNO | MB_ICONQUESTION) == IDYES;
     ZeroMemory(&response, sizeof(response));
     response.bthAddressRemote = wizard->device.Address;
     response.authMethod = method;
-    response.numericCompInfo.NumericValue = value;
-    response.negativeResponse = !same;
+    response.negativeResponse = negative;
+    if (method == BLUETOOTH_AUTHENTICATION_METHOD_LEGACY)
+        response.pinInfo.pinLength = (UCHAR)WideCharToMultiByte(CP_ACP, 0, wizard->passkey, -1,
+                                                                (char *)response.pinInfo.pin,
+                                                                sizeof(response.pinInfo.pin), NULL, NULL);
+    if (method == BLUETOOTH_AUTHENTICATION_METHOD_LEGACY && response.pinInfo.pinLength)
+        response.pinInfo.pinLength--; /* WideCharToMultiByte counted the null */
+    else if (method == BLUETOOTH_AUTHENTICATION_METHOD_PASSKEY)
+        response.passkeyInfo.passkey = value;
+    else
+        response.numericCompInfo.NumericValue = value;
     BluetoothSendAuthenticationResponseEx(NULL, &response);
+}
+
+/* The passkey step of page 143 with TEXT beside its mark and, where there is
+ * one, the passkey in XP's "Passkey:" row. */
+static void passkey_step(HWND page, const WCHAR *text, const WCHAR *passkey)
+{
+    SetDlgItemTextW(page, IDC_PASSKEY_TEXT, text);
+    if (passkey) SetDlgItemTextW(page, IDC_PASSKEY, passkey);
+    show(page, IDC_MARK_PASSKEY, TRUE);
+    show(page, IDC_PASSKEY_TEXT, TRUE);
+    show(page, IDC_PASSKEY_LABEL, passkey != NULL);
+    show(page, IDC_PASSKEY, passkey != NULL);
+    mark(page, IDC_MARK_PASSKEY, '4');
+}
+
+/* What the device asks for while pairing:
+ * - a comparison (Secure Simple Pairing): the device shows a six-digit number
+ *   and asks whether this computer shows the same. XP knew only passkeys, so the
+ *   number takes the passkey's place on the page, and the question is ours.
+ * - a passkey to type on the device (a keyboard): XP's own lines.
+ * - a PIN (Bluetooth 2.0): page 144's passkey goes at once; one chosen for the
+ *   user or the user's own is shown, to be typed on the device as on XP.
+ * - a passkey the device shows: our line, and an edit in the "Passkey:" row;
+ *   Next sends it. */
+static void request(HWND page, struct wizard *wizard, BLUETOOTH_AUTHENTICATION_METHOD method, ULONG value)
+{
+    WCHAR number[16], text[256], title[64];
+    const WCHAR *name = wizard->device.szName[0] ? wizard->device.szName : L"the device";
+    BOOL same;
+
+    wsprintfW(number, L"%06lu", value);
+    switch (method)
+    {
+    case BLUETOOTH_AUTHENTICATION_METHOD_NUMERIC_COMPARISON:
+        passkey_step(page, L"Check that your device shows the same passkey, and confirm it there.", number);
+        wsprintfW(text, L"Does %s show the passkey %s?", name, number);
+        xp_string(STR_WIZARD, L"Add Bluetooth Device Wizard", title, ARRAYSIZE(title));
+        same = MessageBoxW(GetParent(page), text, title, MB_YESNO | MB_ICONQUESTION) == IDYES;
+        respond(wizard, method, value, !same);
+        wizard->compared = TRUE;
+        mark(page, IDC_MARK_PASSKEY, same ? 'a' : 'r');
+        break;
+    case BLUETOOTH_AUTHENTICATION_METHOD_PASSKEY_NOTIFICATION:
+        passkey_step(page, L"Please enter the passkey on your Bluetooth device now.", number);
+        show(page, IDC_KEYBOARD_NOTE, is_keyboard(wizard->device.ulClassofDevice));
+        respond(wizard, method, value, FALSE);
+        wizard->compared = TRUE;
+        break;
+    case BLUETOOTH_AUTHENTICATION_METHOD_LEGACY:
+        if (wizard->choice == NO_PASSKEY)
+        {
+            /* The device wants a PIN after all: no, and the failure page sends
+             * the user Back to choose one. */
+            respond(wizard, method, 0, TRUE);
+            break;
+        }
+        if (wizard->choice == FROM_DOCUMENTATION)
+            passkey_step(page, L"Using the passkey from the device's documentation.", NULL);
+        else
+        {
+            passkey_step(page, L"Please enter the passkey on your Bluetooth device now.", wizard->passkey);
+            show(page, IDC_KEYBOARD_NOTE, is_keyboard(wizard->device.ulClassofDevice));
+        }
+        respond(wizard, method, 0, FALSE);
+        wizard->compared = TRUE;
+        break;
+    case BLUETOOTH_AUTHENTICATION_METHOD_PASSKEY:
+        wsprintfW(text, L"Type the passkey that %s shows, then click Next.", name);
+        passkey_step(page, text, NULL);
+        show(page, IDC_PASSKEY_LABEL, TRUE);
+        SetDlgItemTextW(page, IDC_TYPED_PASSKEY, L"");
+        show(page, IDC_TYPED_PASSKEY, TRUE);
+        SetFocus(GetDlgItem(page, IDC_TYPED_PASSKEY));
+        wizard->typing = TRUE;
+        buttons(page, PSWIZB_NEXT);
+        break;
+    default:
+        respond(wizard, method, 0, TRUE);
+        break;
+    }
+}
+
+/* Next while a typed passkey is asked for: it goes to the device, and the page
+ * waits for the pairing's end. */
+static BOOL send_typed_passkey(HWND page, struct wizard *wizard)
+{
+    WCHAR typed[16];
+
+    GetDlgItemTextW(page, IDC_TYPED_PASSKEY, typed, ARRAYSIZE(typed));
+    if (!typed[0])
+    {
+        warn(page, IDC_TYPED_PASSKEY, STR_ENTER_PASSKEY, L"Enter the passkey for the Bluetooth device.");
+        return FALSE;
+    }
+    wizard->typing = FALSE;
+    respond(wizard, BLUETOOTH_AUTHENTICATION_METHOD_PASSKEY, wcstoul(typed, NULL, 10), FALSE);
+    show(page, IDC_TYPED_PASSKEY, FALSE);
+    SetDlgItemTextW(page, IDC_PASSKEY, typed);
+    show(page, IDC_PASSKEY, TRUE);
     wizard->compared = TRUE;
-    mark(page, IDC_MARK_PASSKEY, same ? 'a' : 'r');
+    buttons(page, 0);
+    return TRUE;
 }
 
 static void paired(HWND page, struct wizard *wizard, DWORD error)
@@ -1020,6 +1191,8 @@ static void paired(HWND page, struct wizard *wizard, DWORD error)
 
     stop_pairing(wizard);
     wizard->pairing = FALSE;
+    wizard->typing = FALSE;
+    show(page, IDC_TYPED_PASSKEY, FALSE);
     /* Already paired (BlueZ's AlreadyExists) counts as added. */
     if (error == ERROR_NO_MORE_ITEMS) error = ERROR_SUCCESS;
     wizard->error = error;
@@ -1081,10 +1254,20 @@ static INT_PTR CALLBACK connecting_page(HWND page, UINT message, WPARAM wparam, 
             SendMessageW(control, WM_SETFONT, (WPARAM)wizard->mark_font, FALSE);
         }
         show(page, IDC_KEYBOARD_NOTE, FALSE);
+        /* The "Passkey:" row takes a typed passkey in an edit of the
+         * template's static's place. */
+        GetWindowRect(GetDlgItem(page, IDC_PASSKEY), &rect);
+        MapWindowPoints(NULL, page, (POINT *)&rect, 2);
+        CreateWindowExW(WS_EX_CLIENTEDGE, L"Edit", L"", WS_CHILD | WS_TABSTOP | ES_NUMBER | ES_AUTOHSCROLL,
+                        rect.left, rect.top, 84 * (rect.right - rect.left) / 200, rect.bottom - rect.top, page,
+                        (HMENU)IDC_TYPED_PASSKEY, NULL, NULL);
+        SendDlgItemMessageW(page, IDC_TYPED_PASSKEY, WM_SETFONT,
+                            SendMessageW(page, WM_GETFONT, 0, 0), FALSE);
+        SendDlgItemMessageW(page, IDC_TYPED_PASSKEY, EM_LIMITTEXT, 6, 0);
         return TRUE;
     }
-    case WM_COMPARE:
-        compare(page, wizard, (BLUETOOTH_AUTHENTICATION_METHOD)wparam, (ULONG)lparam);
+    case WM_REQUEST:
+        request(page, wizard, (BLUETOOTH_AUTHENTICATION_METHOD)wparam, (ULONG)lparam);
         return TRUE;
     case WM_PAIRED:
         paired(page, wizard, (DWORD)wparam);
@@ -1110,6 +1293,16 @@ static INT_PTR CALLBACK connecting_page(HWND page, UINT message, WPARAM wparam, 
             start_pairing(page, wizard);
             return TRUE;
         }
+        case PSN_WIZNEXT:
+            /* Next is on during pairing only while a typed passkey is asked for;
+             * the page moves on by itself once paired. */
+            if (wizard->typing)
+            {
+                send_typed_passkey(page, wizard);
+                SetWindowLongPtrW(page, DWLP_MSGRESULT, -1);
+                return TRUE;
+            }
+            break;
         case PSN_QUERYCANCEL:
             /* Wine's API cannot stop a pairing; the device's own timeout ends it. */
             stop_pairing(wizard);

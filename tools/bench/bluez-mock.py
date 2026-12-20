@@ -11,8 +11,8 @@
 Options of device add: --kind phone|speaker|headset|mouse|keyboard|computer (its class and icon; default phone),
 --label TEXT (its name; default DEVICE), --address AA:BB:.., --pairing confirm|justworks|pin|passkey|display|
 keyboard|refuse (default: confirm for a phone or computer, justworks for the rest), --pin TEXT (for --pairing pin:
-the PIN printed in the device's documentation; without it the device takes any PIN, as a phone whose user types the
-same one), --hidden (in range, but not discoverable), --paired (paired already, as after an earlier session).
+the PIN printed in the device's documentation; without it the device takes any PIN after 5 s, as a phone whose user
+types the same one), --hidden (in range, but not discoverable), --paired (paired already, as after an earlier session).
 
 bench.sh runs "bluez-mock.py serve" as root on the container's system bus, where it owns org.bluez: Wine's
 winebth.sys and bluetoothctl talk to it as to bluetoothd 5.82. It covers what winebth.sys uses (dlls/winebth.sys/
@@ -410,8 +410,12 @@ class Mock:
             if device.get('pin') and pin != device['pin']:
                 GLib.timeout_add(800, lambda: done(('org.bluez.Error.AuthenticationFailed',
                                                     'Authentication Failed')) and False)
-            else:
+            elif device.get('pin'):
                 paired_after(pin)
+            else:
+                # A phone: its user types the same PIN on it, which takes a while.
+                print(f'{name}: the user types {pin} on it', flush=True)
+                GLib.timeout_add(5000, lambda: done() and False)
 
         def check_passkey(passkey):
             if passkey != device['passkey']:

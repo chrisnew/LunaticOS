@@ -49,7 +49,8 @@ own CPU use: the same on the built-in card (52 %), so not Bluetooth; its main th
 Wine system calls/s, each with an `arch_prctl` on the Atom; see "Task 4: Winamp's own CPU use"). The classic-skin
 test was offered; the user stopped there (Winamp unchanged). **Task 4 closed** (2026-12-20, the user: range is
 skipped too). **Now: task 6c** (devices that need a PIN or a typed passkey; design in "Task 6c"): Wine L0011 and the mock done
-and checked on the bench with `tests/bluetooth-auth.c`; next the wizard's passkey choices (step 3). Then 7b. Range another
+and checked on the bench with `tests/bluetooth-auth.c`; **the wizard's passkey choices done on the bench** (step 3,
+pictures in the showcase). Open for 6c: the EeePC (a Wine deploy and a device of the user's that needs a PIN). Next: 7b. Range another
 day, 7b and 6c later. Then (done above) the user logs on; the JBL GO through the wizard should play at once (6b); Properties
 (7), the tray icon (8). Then task 9 (showcase, with EeePC pictures).
 
@@ -177,7 +178,7 @@ Decided (by the plan, unless the user says otherwise):
 | 5 | Our applet: Bluetooth Devices with its Devices and Options tabs | done 2026-12-20 | bench, EeePC (speaker picture, Options label) | 771e750f, 923e75c2 (L0008), f33ebd7d | see Task 5's As built |
 | 6 | The Add Bluetooth Device Wizard: search, passkey or none, pairing, finish | done 2026-12-20 | bench (mock), EeePC | fd0d0509, 75598841 (L0009), 5882cb58 (mock), 5847c978 | Wine L0009; checked on the EeePC 2026-12-20 (pairing; audio needs 6b) |
 | 6b | Connect the device after pairing, so that a speaker plays at once | done 2026-12-20 | bench (mock), EeePC (speaker plays after the wizard) | 9a809982 (L0010), 2ba4985e (mock), 424808cd (applet) | Option (a): Wine L0010 and the wizard's install step; see Task 6, "As built (6b)". On the EeePC 2026-12-20: the JBL GO's sink came by itself and played |
-| 6c | Devices that need a PIN or a typed passkey (older devices, keyboards) | in progress (2026-12-20): Wine L0011 and the mock done on the bench; the wizard next | bench (probe) | (L0011 commit) | Wine's agent rejects `RequestPinCode`, `RequestPasskey`, `DisplayPasskey`: a Wine patch, then the wizard's two PIN choices |
+| 6c | Devices that need a PIN or a typed passkey (older devices, keyboards) | done on the bench 2026-12-20 (Wine L0011, the mock, the wizard); the EeePC open (a Wine deploy and a device that needs a PIN) | bench (probe, wizard) | 6b981831 (L0011), (wizard commit) | Wine's agent rejects `RequestPinCode`, `RequestPasskey`, `DisplayPasskey`: a Wine patch, then the wizard's two PIN choices |
 | 7 | A device's Properties (General, Services) and Remove | done 2026-12-20 (General) | bench (mock), EeePC | 94dc5e53 | General tab; Remove was done in task 5; Services is 7b. See "Task 7" |
 | 7b | Properties: the Services tab, and renaming a device | open, later | | | Wine: `BluetoothEnumerateInstalledServices` and `BluetoothUpdateDeviceRecord` are stubs, and `winebth.sys` does not read a classic device's `UUIDs`. See "Task 7" |
 | 8 | The Bluetooth icon in the notification area (xptray) | done 2026-12-20 | bench (mock), EeePC | d1660a46 | XP's icon and menu 2140; see "Task 8" |
@@ -538,6 +539,38 @@ Steps:
   radio handle (NULL is a semi-stub that fails), and the mock shows one device per second, so with eight devices in
   range a 5 s search missed the last (noted in the bench skill).
 - Next: step 3, the wizard.
+
+#### Step 3, the wizard (2026-12-20, done on the bench)
+
+- Page 144: all four choices on, each edit (16 characters at most) only with its choice. Preselected by XP's advice
+  (2120-2122): "Choose a passkey for me" for keyboards and other devices, "Don't use a passkey" for audio devices and
+  mice. An empty edit gets XP's 2117 ("Enter the passkey for the Bluetooth device.") in a balloon. "Choose a passkey
+  for me" makes up eight digits (2123: 8 to 16).
+- Page 143 answers each request (`WM_REQUEST`): a comparison as before; a passkey to type on the device
+  (`PASSKEY_NOTIFICATION`) and a PIN chosen for the user or the user's own: XP's "Please enter the passkey on your
+  Bluetooth device now." with "Passkey: …", and XP's note about ENTER for a keyboard; a PIN from the documentation: our
+  line "Using the passkey from the device's documentation."; "Don't use a passkey" and a PIN request: no, so the
+  failure page sends the user Back; a passkey the device shows (`PASSKEY`): our line "Type the passkey that NAME shows,
+  then click Next." with an edit in the "Passkey:" row (ours, over the template's static), and Next sends it.
+- The mock: a PIN device without `--pin` (a phone whose user types the same PIN) answers after 5 s, so page 143 can be
+  seen.
+- **Checked on the bench** (w4w-bt, the bench driver, 20:12-20:18 bench time), every run ending on XP's success page:
+  - The PIN phone "Nokia 6230i": "Choose a passkey for me" preselected; page 143 showed "Passkey: 80764565", the
+    mock got `RequestPinCode: 80764565`.
+  - The headset "Jabra BT250" (PIN 0000): "Don't use a passkey" preselected; the documentation choice with an empty
+    edit warned with 2117; 1111 failed with XP's 2079 (incorrect passkey); Back kept the choice and the edit; 0000
+    paired, then the install step connected A2DP (`ConnectProfile … 110b`).
+  - The keyboard (DisplayPasskey): "Passkey: 667149" and XP's ENTER note; the mock typed 6 of 6, paired, HID
+    connected.
+  - The passkey device "Sony Ericsson MBW": our line and the edit, Next on; Next with nothing typed warned; the
+    mock's 319212 typed, Next: `RequestPasskey: 319212`, paired.
+  - Pictures: [docs/showcase.md](../docs/showcase.md#bluetooth-devices-and-the-add-bluetooth-device-wizard) (page
+    144, the keyboard's passkey, a typed passkey; bench pictures, to be replaced from the EeePC).
+- Seen: the warning about an empty edit comes as a message box, not a balloon: Wine's edit control does not take
+  `EM_SHOWBALLOONTIP`, and the applet falls back to a message box. A device that is paired already is listed as
+  "Already connected" in a new search (task 6's design).
+- Next: step 4 on the EeePC. That needs a Wine deploy with L0011 and the applet through setup (the user logged off,
+  their yes), and a device of the user's that asks for a PIN or a passkey (an older phone or headset, a keyboard).
 
 ### Task 7: a device's Properties
 
