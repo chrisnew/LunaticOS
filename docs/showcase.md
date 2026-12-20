@@ -9,6 +9,26 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Bluetooth Devices and the Add Bluetooth Device Wizard
+
+Control Panel's Bluetooth Devices and XP's Bluetooth icon in the notification area, in XP SP2's own pages, texts and
+pictures, on Wine's Bluetooth stack and BlueZ. The icon is there while there is a radio; its menu adds a device, shows the
+devices or opens the settings. The Add Bluetooth Device Wizard searches, pairs and connects: a Bluetooth speaker plays
+as soon as it finishes. A device's Properties show its type, address and connection
+([plan](../plans/bluetooth.md)).
+
+<img src="images/showcase/bluetooth-tray-menu.png" alt="The notification area's Bluetooth icon with XP's menu: Add a Bluetooth Device, Show Bluetooth Devices in bold, Send a File, Receive a File and Join a Personal Area Network greyed, Open Bluetooth Settings, Remove Bluetooth Icon" width="190" />
+
+<img src="images/showcase/bluetooth-wizard-search.png" alt="Add Bluetooth Device Wizard, Select the Bluetooth device that you want to add, listing JBL GO as a new device with the Bluetooth logo" width="501" />
+
+<img src="images/showcase/bluetooth-wizard-done.png" alt="Completing the Add Bluetooth Device Wizard: the Bluetooth device was successfully connected to your computer, on XP's blue Bluetooth watermark" width="501" />
+
+<img src="images/showcase/bluetooth-devices.png" alt="Bluetooth Devices, Devices tab, with JBL GO, Connected, under the heading Audio devices" width="366" />
+
+<img src="images/showcase/bluetooth-properties.png" alt="JBL GO Properties, General tab: Type of device Headset (Audio Device), its address, last connected 12/20/2026 at 6:57 PM, Connection Connected" width="367" />
+
+*EeePC, 2026-12-20 (repo e6504a43), with a JBL GO speaker, which played XP's tada.wav right after the wizard.*
+
 ## Print Screen copies the screen to the clipboard
 
 Print Screen copies the whole screen, and Alt+Print Screen the active window, to the clipboard as on XP, for XP's Paint or any
