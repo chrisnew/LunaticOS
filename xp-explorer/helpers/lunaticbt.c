@@ -11,9 +11,9 @@
  * Built as bthprops.cpl (bridge-wm/build.sh), it also forwards the Bluetooth API
  * that Wine's 32-bit bthprops.cpl gives XP programs (lunaticbt.def).
  *
- * Pages: Devices (the paired devices, grouped as XP groups them; Remove) and
- * Options (discovery, connections). Add and Properties are tasks 6 and 7 of the
- * plan. Public Win32 APIs only. */
+ * Pages: Devices (the paired devices, grouped as XP groups them; Add, which runs
+ * XP's Add Bluetooth Device Wizard; Remove) and Options (discovery,
+ * connections). Properties is task 7 of the plan. Public Win32 APIs only. */
 #ifndef UNICODE
 #define UNICODE
 #endif
@@ -24,6 +24,8 @@
 #include <cpl.h>
 #include <prsht.h>
 #include <bluetoothapis.h>
+#include <stdlib.h>
+#include <wchar.h>
 
 /* xpsp2res.dll: dialogs, strings, the Bluetooth logo. */
 #define DLG_DEVICES 107
@@ -39,12 +41,15 @@
 #define IDC_RADIO_OFF 1110
 #define IDC_DEFAULTS 1096
 #define IDC_LINK 1068
+#define STR_WIZARD 2045
 #define STR_NAME 1015
 #define STR_INFO 1016
 #define STR_CONNECTED 1017
 #define STR_GROUP_FIRST 1027 /* computers, PDAs, phones, audio, peripherals, imaging, others */
 #define STR_PASSKEY 2113
 #define STR_NO_PASSKEY 2114
+#define STR_ALREADY_ADDED 2118
+#define STR_NEW_DEVICE 2119
 #define STR_NO_RADIO 2111
 #define STR_REMOVE_QUESTION 3051
 #define STR_REMOVE_FAILED 2110
@@ -61,6 +66,11 @@
 #define ICON_PRINTER 167
 #define ICON_SCANNER 168
 #define ICON_CAMERA 158
+
+/* An inquiry's length in units of 1.28 s, as BluetoothFindFirstDevice counts:
+ * about ten seconds, as XP searched; and a short one, to find a device again. */
+#define SEARCH_UNITS 8
+#define FIND_AGAIN_UNITS 4
 
 enum group { COMPUTERS, PDAS, PHONES, AUDIO, PERIPHERALS, IMAGING, OTHERS, GROUPS };
 
@@ -174,58 +184,85 @@ static int compare_entries(const struct entry *a, const struct entry *b)
     return lstrcmpiW(a->text, b->text);
 }
 
-/* The paired devices, with a heading for each group that has one, as XP's tab
- * lists them. No inquiry: only what the radio remembers. */
-static void fill_list(struct devices *devices)
+/* The devices the radio knows: with an inquiry (units of 1.28 s), every one in
+ * range too; without (0), only the ones it remembers. The caller frees the array. */
+static int find_devices(HANDLE find_radio, int units, BLUETOOTH_DEVICE_INFO **out)
 {
+    BOOL inquiry = units > 0;
     BLUETOOTH_DEVICE_SEARCH_PARAMS search;
-    BLUETOOTH_DEVICE_INFO info;
+    BLUETOOTH_DEVICE_INFO info, *infos;
     HBLUETOOTH_DEVICE_FIND find;
-    BOOL present[GROUPS] = { FALSE };
-    int capacity = 16, i, j;
+    int capacity = 16, count = 0;
 
-    SendMessageW(devices->list, LB_RESETCONTENT, 0, 0);
-    free_entries(devices);
-    devices->entries = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, capacity * sizeof(*devices->entries));
-    if (!devices->entries || !radio) return;
-
+    *out = NULL;
+    if (!find_radio || !(infos = HeapAlloc(GetProcessHeap(), 0, capacity * sizeof(*infos)))) return 0;
     ZeroMemory(&search, sizeof(search));
     search.dwSize = sizeof(search);
     search.fReturnAuthenticated = search.fReturnRemembered = TRUE;
-    search.hRadio = radio;
+    search.fReturnUnknown = search.fReturnConnected = inquiry;
+    search.fIssueInquiry = inquiry;
+    search.cTimeoutMultiplier = units;
+    search.hRadio = find_radio;
     ZeroMemory(&info, sizeof(info));
     info.dwSize = sizeof(info);
     if ((find = BluetoothFindFirstDevice(&search, &info)))
     {
         do
         {
-            struct entry *entry;
-            UINT icon;
-
-            if (!info.fRemembered && !info.fAuthenticated) continue;
-            if (devices->count + GROUPS + 1 >= capacity)
+            if (!inquiry && !info.fRemembered && !info.fAuthenticated) continue;
+            if (count == capacity)
             {
-                struct entry *more = HeapReAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, devices->entries,
-                                                 2 * capacity * sizeof(*more));
+                BLUETOOTH_DEVICE_INFO *more = HeapReAlloc(GetProcessHeap(), 0, infos, 2 * capacity * sizeof(*more));
                 if (!more) break;
-                devices->entries = more;
+                infos = more;
                 capacity *= 2;
             }
-            entry = &devices->entries[devices->count++];
-            entry->info = info;
-            entry->group = group_of(info.ulClassofDevice, &icon);
-            lstrcpynW(entry->text, info.szName[0] ? info.szName : L"?", ARRAYSIZE(entry->text));
-            if (info.fConnected) xp_string(STR_CONNECTED, L"Connected", entry->line, ARRAYSIZE(entry->line));
-            else if (info.fAuthenticated) xp_string(STR_PASSKEY, L"Passkey enabled", entry->line, ARRAYSIZE(entry->line));
-            else xp_string(STR_NO_PASSKEY, L"No passkey", entry->line, ARRAYSIZE(entry->line));
-            entry->icon = icon ? xp_icon(xp_icons, icon, 32) : NULL;
-            if (!entry->icon) entry->icon = logo(32);
-            present[entry->group] = TRUE;
+            infos[count++] = info;
             info.dwSize = sizeof(info);
         } while (BluetoothFindNextDevice(find, &info));
         BluetoothFindDeviceClose(find);
     }
-    for (i = 0; i < GROUPS; i++)
+    *out = infos;
+    return count;
+}
+
+/* The list's entries: on the Devices tab with a heading for each group that has
+ * a device, as XP's tab lists them; in the wizard without headings, only the
+ * group chosen in "Search for" (or all), each marked new or already added. */
+static void show_devices(struct devices *devices, const BLUETOOTH_DEVICE_INFO *infos, int count, BOOL wizard,
+                         int only)
+{
+    BOOL present[GROUPS] = { FALSE };
+    int i, j;
+
+    SendMessageW(devices->list, LB_RESETCONTENT, 0, 0);
+    free_entries(devices);
+    devices->entries = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, (count + GROUPS) * sizeof(*devices->entries));
+    if (!devices->entries) return;
+    for (i = 0; i < count; i++)
+    {
+        const BLUETOOTH_DEVICE_INFO *info = &infos[i];
+        struct entry *entry;
+        enum group group;
+        UINT icon;
+
+        group = group_of(info->ulClassofDevice, &icon);
+        if (only >= 0 && (int)group != only) continue;
+        entry = &devices->entries[devices->count++];
+        entry->info = *info;
+        entry->group = group;
+        lstrcpynW(entry->text, info->szName[0] ? info->szName : L"?", ARRAYSIZE(entry->text));
+        if (wizard && info->fAuthenticated)
+            xp_string(STR_ALREADY_ADDED, L"Already connected", entry->line, ARRAYSIZE(entry->line));
+        else if (wizard) xp_string(STR_NEW_DEVICE, L"New device", entry->line, ARRAYSIZE(entry->line));
+        else if (info->fConnected) xp_string(STR_CONNECTED, L"Connected", entry->line, ARRAYSIZE(entry->line));
+        else if (info->fAuthenticated) xp_string(STR_PASSKEY, L"Passkey enabled", entry->line, ARRAYSIZE(entry->line));
+        else xp_string(STR_NO_PASSKEY, L"No passkey", entry->line, ARRAYSIZE(entry->line));
+        entry->icon = icon ? xp_icon(xp_icons, icon, 32) : NULL;
+        if (!entry->icon) entry->icon = logo(32);
+        present[entry->group] = TRUE;
+    }
+    for (i = 0; i < GROUPS && !wizard; i++)
     {
         struct entry *heading;
 
@@ -247,6 +284,16 @@ static void fill_list(struct devices *devices)
         SendMessageW(devices->list, LB_ADDSTRING, 0, (LPARAM)i);
 }
 
+/* The Devices tab: the paired devices. No inquiry: only what the radio remembers. */
+static void fill_list(struct devices *devices)
+{
+    BLUETOOTH_DEVICE_INFO *infos;
+    int count = find_devices(radio, 0, &infos);
+
+    show_devices(devices, infos, count, FALSE, -1);
+    HeapFree(GetProcessHeap(), 0, infos);
+}
+
 static struct entry *selected(struct devices *devices)
 {
     LRESULT index = SendMessageW(devices->list, LB_GETCURSEL, 0, 0);
@@ -258,8 +305,8 @@ static struct entry *selected(struct devices *devices)
 static void update_buttons(HWND page, struct devices *devices)
 {
     EnableWindow(GetDlgItem(page, IDC_REMOVE), selected(devices) != NULL);
-    /* The Add Bluetooth Device Wizard and a device's Properties: tasks 6 and 7. */
-    EnableWindow(GetDlgItem(page, IDC_ADD), FALSE);
+    EnableWindow(GetDlgItem(page, IDC_ADD), radio != NULL);
+    /* A device's Properties: task 7. */
     EnableWindow(GetDlgItem(page, IDC_PROPERTIES), FALSE);
 }
 
@@ -360,6 +407,728 @@ static void make_list(HWND page, struct devices *devices)
     devices->tile_height = max(44, 2 * metrics.tmHeight + 12);
 }
 
+/* The Add Bluetooth Device Wizard: XP's pages, in XP's order. */
+#define DLG_WELCOME 101
+#define DLG_SEARCH 147
+#define DLG_PASSKEY 144
+#define DLG_CONNECTING 143
+#define DLG_COMPLETING 140
+#define IDC_TITLE 1012
+#define IDC_READY 1061
+#define IDC_SEARCH_FOR 1051
+#define IDC_PROGRESS 1052
+#define IDC_ANIMATION 1056
+#define IDC_NONE_FOUND 1078
+#define IDC_SEARCH_AGAIN 3
+#define IDC_CHOOSE_FOR_ME 1070
+#define IDC_FROM_DOCUMENTATION 1074
+#define IDC_DOCUMENTATION_PASSKEY 1061
+#define IDC_OWN 1112
+#define IDC_OWN_PASSKEY 1060
+#define IDC_NO_PASSKEY 1071
+#define IDC_EXPLAIN 1065
+#define IDC_MARK_CONNECT 1107
+#define IDC_MARK_PASSKEY 1108
+#define IDC_MARK_INSTALL 1109
+#define IDC_PASSKEY_TEXT 1105
+#define IDC_PASSKEY_LABEL 1101
+#define IDC_PASSKEY 1060
+#define IDC_KEYBOARD_NOTE 1113
+#define IDC_SUCCESS 1063
+#define IDC_FAILURE 1064
+#define IDC_CANCELLED 1103
+#define IDC_WARNING 1082
+#define IDC_DETAILS 1073
+#define IDC_TO_FINISH 1061
+#define IDC_TO_CANCEL 1062
+#define IDC_DISCOVERY_NOTE 1102
+#define STR_ALL_DEVICES 1026
+#define STR_TITLE_FONT 2046
+#define STR_TITLE_SIZE 2047
+#define STR_HEAD_PASSKEY 2048
+#define STR_HEAD_EXCHANGING 2050
+#define STR_HEAD_SEARCH 2066
+#define STR_NOTHING_FOUND 2075
+#define STR_FAILED_EXCHANGE 2079
+#define STR_FAILED_TIMEOUT 2081
+#define STR_FAILED_REFUSED 2083
+#define STR_FAILED_NO_ANSWER 2084
+#define STR_FAILED_TERMINATED 2088
+#define STR_HEAD_INSTALLING 2116
+#define BMP_WATERMARK 142
+#define BMP_HEADER 143
+#define AVI_SEARCH 140
+
+#define WM_SEARCHED (WM_APP + 1)
+#define WM_COMPARE (WM_APP + 2)
+#define WM_PAIRED (WM_APP + 3)
+#define TIMER_PROGRESS 1
+#define TIMER_NEXT 2
+
+enum outcome { ADDED, FAILED, CANCELLED };
+
+struct wizard
+{
+    HFONT title_font, mark_font;
+    struct devices list;
+    BLUETOOTH_DEVICE_INFO *found;
+    int found_count;
+    BOOL searched, searching, pairing, no_passkey, compared;
+    BLUETOOTH_DEVICE_INFO device;
+    HBLUETOOTH_AUTHENTICATION_REGISTRATION registration;
+    enum outcome outcome;
+    DWORD error;
+    BOOL added;
+};
+
+struct found
+{
+    BLUETOOTH_DEVICE_INFO *infos;
+    int count;
+};
+
+struct pairing
+{
+    HWND page;
+    BLUETOOTH_DEVICE_INFO device;
+    AUTHENTICATION_REQUIREMENTS requirements;
+};
+
+static HPROPSHEETPAGE make_page(UINT template, DLGPROC procedure, DWORD flags, UINT title, LPARAM data,
+                                const WCHAR *caption);
+
+static struct wizard *wizard_of(HWND page, UINT message, LPARAM lparam)
+{
+    if (message == WM_INITDIALOG)
+        SetWindowLongPtrW(page, DWLP_USER, ((PROPSHEETPAGEW *)lparam)->lParam);
+    return (struct wizard *)GetWindowLongPtrW(page, DWLP_USER);
+}
+
+static void show(HWND page, UINT id, BOOL visible)
+{
+    ShowWindow(GetDlgItem(page, id), visible ? SW_SHOW : SW_HIDE);
+}
+
+/* XP's wizards set their exterior pages' titles in the font the strings name
+ * ("Verdana Bold", 12 points). */
+static HFONT title_font(HWND page)
+{
+    WCHAR face[LF_FACESIZE], size[8], *bold;
+    HDC dc = GetDC(page);
+    int points, height;
+
+    xp_string(STR_TITLE_FONT, L"Verdana Bold", face, ARRAYSIZE(face));
+    xp_string(STR_TITLE_SIZE, L"12", size, ARRAYSIZE(size));
+    if ((bold = wcsstr(face, L" Bold"))) *bold = 0;
+    points = _wtoi(size);
+    height = -MulDiv(points ? points : 12, GetDeviceCaps(dc, LOGPIXELSY), 72);
+    ReleaseDC(page, dc);
+    return CreateFontW(height, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                       CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH | FF_SWISS, face);
+}
+
+static void set_title(HWND page, struct wizard *wizard)
+{
+    if (!wizard->title_font) wizard->title_font = title_font(page);
+    SendDlgItemMessageW(page, IDC_TITLE, WM_SETFONT, (WPARAM)wizard->title_font, FALSE);
+}
+
+static void buttons(HWND page, DWORD which)
+{
+    PropSheet_SetWizButtons(GetParent(page), which);
+}
+
+/* Page 101: welcome. Next only once the device is said to be ready. */
+static INT_PTR CALLBACK welcome_page(HWND page, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    struct wizard *wizard = wizard_of(page, message, lparam);
+
+    switch (message)
+    {
+    case WM_INITDIALOG:
+        set_title(page, wizard);
+        return TRUE;
+    case WM_COMMAND:
+        if (LOWORD(wparam) == IDC_READY)
+            buttons(page, IsDlgButtonChecked(page, IDC_READY) == BST_CHECKED ? PSWIZB_NEXT : 0);
+        break;
+    case WM_NOTIFY:
+        if (((NMHDR *)lparam)->code == PSN_SETACTIVE)
+        {
+            buttons(page, IsDlgButtonChecked(page, IDC_READY) == BST_CHECKED ? PSWIZB_NEXT : 0);
+            return TRUE;
+        }
+        break;
+    }
+    return FALSE;
+}
+
+/* The inquiry blocks for its whole length, so it runs here and hands its
+ * finds to the page; with its own radio handle, as the page may be gone. */
+static DWORD WINAPI search_thread(void *data)
+{
+    BLUETOOTH_FIND_RADIO_PARAMS params = { sizeof(params) };
+    HWND page = data;
+    HBLUETOOTH_RADIO_FIND find;
+    HANDLE own = NULL;
+    struct found *found = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(*found));
+
+    if (!found) return 0;
+    if ((find = BluetoothFindFirstRadio(&params, &own)))
+    {
+        BluetoothFindRadioClose(find);
+        found->count = find_devices(own, SEARCH_UNITS, &found->infos);
+        CloseHandle(own);
+    }
+    if (!PostMessageW(page, WM_SEARCHED, 0, (LPARAM)found))
+    {
+        HeapFree(GetProcessHeap(), 0, found->infos);
+        HeapFree(GetProcessHeap(), 0, found);
+    }
+    return 0;
+}
+
+static int search_filter(HWND page)
+{
+    LRESULT index = SendDlgItemMessageW(page, IDC_SEARCH_FOR, CB_GETCURSEL, 0, 0);
+
+    return index == CB_ERR ? -1 : (int)index - 1;
+}
+
+static void search_buttons(HWND page, struct wizard *wizard)
+{
+    struct entry *entry = selected(&wizard->list);
+
+    /* A device that is already added has nothing more to add. */
+    buttons(page, PSWIZB_BACK | (!wizard->searching && entry && !entry->info.fAuthenticated ? PSWIZB_NEXT : 0));
+}
+
+static void search_results(HWND page, struct wizard *wizard)
+{
+    BOOL none;
+
+    show_devices(&wizard->list, wizard->found, wizard->found_count, TRUE, search_filter(page));
+    none = !wizard->list.count;
+    if (none)
+    {
+        WCHAR text[512];
+
+        xp_string(STR_NOTHING_FOUND, L"Windows cannot find any Bluetooth devices.", text, ARRAYSIZE(text));
+        SetDlgItemTextW(page, IDC_NONE_FOUND, text);
+    }
+    ShowWindow(wizard->list.list, none ? SW_HIDE : SW_SHOW);
+    show(page, IDC_NONE_FOUND, none);
+    search_buttons(page, wizard);
+}
+
+static void start_search(HWND page, struct wizard *wizard)
+{
+    HWND animation = GetDlgItem(page, IDC_ANIMATION);
+    HANDLE thread;
+
+    wizard->searching = wizard->searched = TRUE;
+    ShowWindow(wizard->list.list, SW_HIDE);
+    show(page, IDC_NONE_FOUND, FALSE);
+    ShowWindow(animation, SW_SHOW);
+    if (SendMessageW(animation, ACM_OPENW, (WPARAM)xp_res, (LPARAM)MAKEINTRESOURCEW(AVI_SEARCH)))
+        SendMessageW(animation, ACM_PLAY, (WPARAM)-1, MAKELONG(0, 0xffff));
+    EnableWindow(GetDlgItem(page, IDC_SEARCH_AGAIN), FALSE);
+    EnableWindow(GetDlgItem(page, IDC_SEARCH_FOR), FALSE);
+    SendDlgItemMessageW(page, IDC_PROGRESS, PBM_SETRANGE32, 0, SEARCH_UNITS * 128 / 10);
+    SendDlgItemMessageW(page, IDC_PROGRESS, PBM_SETPOS, 0, 0);
+    SendDlgItemMessageW(page, IDC_PROGRESS, PBM_SETSTEP, 1, 0);
+    show(page, IDC_PROGRESS, TRUE);
+    SetTimer(page, TIMER_PROGRESS, 100, NULL);
+    search_buttons(page, wizard);
+    if ((thread = CreateThread(NULL, 0, search_thread, page, 0, NULL))) CloseHandle(thread);
+    else PostMessageW(page, WM_SEARCHED, 0, 0);
+}
+
+static void search_done(HWND page, struct wizard *wizard, struct found *found)
+{
+    HWND animation = GetDlgItem(page, IDC_ANIMATION);
+
+    KillTimer(page, TIMER_PROGRESS);
+    SendMessageW(animation, ACM_STOP, 0, 0);
+    SendMessageW(animation, ACM_OPENW, 0, 0);
+    ShowWindow(animation, SW_HIDE);
+    show(page, IDC_PROGRESS, FALSE);
+    EnableWindow(GetDlgItem(page, IDC_SEARCH_AGAIN), TRUE);
+    EnableWindow(GetDlgItem(page, IDC_SEARCH_FOR), TRUE);
+    HeapFree(GetProcessHeap(), 0, wizard->found);
+    wizard->found = found ? found->infos : NULL;
+    wizard->found_count = found ? found->count : 0;
+    HeapFree(GetProcessHeap(), 0, found);
+    wizard->searching = FALSE;
+    search_results(page, wizard);
+}
+
+/* Measuring and drawing the owner-drawn list, for the Devices tab and the search. */
+static BOOL list_message(struct devices *devices, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    if (message == WM_MEASUREITEM)
+    {
+        MEASUREITEMSTRUCT *measure = (MEASUREITEMSTRUCT *)lparam;
+
+        if (measure->CtlID != IDC_LIST) return FALSE;
+        measure->itemHeight = (int)measure->itemID < devices->count && devices->entries[measure->itemID].heading
+                                  ? devices->heading_height : devices->tile_height;
+        return TRUE;
+    }
+    if (message == WM_DRAWITEM && wparam == IDC_LIST)
+    {
+        draw_entry(devices, (const DRAWITEMSTRUCT *)lparam);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+/* Page 147: the search, with XP's flashlight while it runs. */
+static INT_PTR CALLBACK search_page(HWND page, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    struct wizard *wizard = wizard_of(page, message, lparam);
+    int i;
+
+    switch (message)
+    {
+    case WM_INITDIALOG:
+        make_list(page, &wizard->list);
+        for (i = 0; i <= GROUPS; i++)
+        {
+            WCHAR text[128];
+
+            xp_string(STR_ALL_DEVICES + i, L"All devices", text, ARRAYSIZE(text));
+            SendDlgItemMessageW(page, IDC_SEARCH_FOR, CB_ADDSTRING, 0, (LPARAM)text);
+        }
+        SendDlgItemMessageW(page, IDC_SEARCH_FOR, CB_SETCURSEL, 0, 0);
+        show(page, IDC_ANIMATION, FALSE);
+        show(page, IDC_NONE_FOUND, FALSE);
+        show(page, IDC_PROGRESS, FALSE);
+        return TRUE;
+    case WM_MEASUREITEM:
+    case WM_DRAWITEM:
+        return list_message(&wizard->list, message, wparam, lparam);
+    case WM_TIMER:
+        if (wparam == TIMER_PROGRESS) SendDlgItemMessageW(page, IDC_PROGRESS, PBM_STEPIT, 0, 0);
+        return TRUE;
+    case WM_CTLCOLORSTATIC:
+        /* The flashlight searches on the list's white, where the devices will be. */
+        if ((HWND)lparam != GetDlgItem(page, IDC_ANIMATION)) break;
+        SetBkColor((HDC)wparam, GetSysColor(COLOR_WINDOW));
+        return (INT_PTR)GetSysColorBrush(COLOR_WINDOW);
+    case WM_SEARCHED:
+        search_done(page, wizard, (struct found *)lparam);
+        return TRUE;
+    case WM_COMMAND:
+        switch (LOWORD(wparam))
+        {
+        case IDC_SEARCH_AGAIN:
+            if (!wizard->searching) start_search(page, wizard);
+            return TRUE;
+        case IDC_SEARCH_FOR:
+            if (HIWORD(wparam) == CBN_SELCHANGE && !wizard->searching) search_results(page, wizard);
+            return TRUE;
+        case IDC_LIST:
+            if (HIWORD(wparam) == LBN_SELCHANGE) search_buttons(page, wizard);
+            else if (HIWORD(wparam) == LBN_DBLCLK && !wizard->searching && selected(&wizard->list) &&
+                     !selected(&wizard->list)->info.fAuthenticated)
+                PropSheet_PressButton(GetParent(page), PSBTN_NEXT);
+            return TRUE;
+        }
+        break;
+    case WM_NOTIFY:
+        switch (((NMHDR *)lparam)->code)
+        {
+        case PSN_SETACTIVE:
+            if (!wizard->searched) start_search(page, wizard);
+            else search_buttons(page, wizard);
+            return TRUE;
+        case PSN_WIZNEXT:
+        {
+            struct entry *entry = selected(&wizard->list);
+
+            if (!entry)
+            {
+                SetWindowLongPtrW(page, DWLP_MSGRESULT, -1);
+                return TRUE;
+            }
+            wizard->device = entry->info;
+            /* XP's advice (strings 2121, 2122): headsets and mice have no place
+             * to enter a passkey. */
+            wizard->no_passkey = entry->group == AUDIO || entry->group == PERIPHERALS;
+            return TRUE;
+        }
+        }
+        break;
+    case WM_DESTROY:
+        KillTimer(page, TIMER_PROGRESS);
+        free_entries(&wizard->list);
+        if (wizard->list.bold) DeleteObject(wizard->list.bold);
+        break;
+    }
+    return FALSE;
+}
+
+/* Page 144: the passkey. Wine's BlueZ agent answers no PIN requests yet, so the
+ * two choices that need one stay off; "Choose a passkey for me" lets the device
+ * show its own (Secure Simple Pairing), compared on the next page. */
+static INT_PTR CALLBACK passkey_page(HWND page, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    static const UINT pin_controls[] = { IDC_FROM_DOCUMENTATION, IDC_DOCUMENTATION_PASSKEY, IDC_OWN, IDC_OWN_PASSKEY };
+    struct wizard *wizard = wizard_of(page, message, lparam);
+    unsigned int i;
+
+    (void)wparam;
+    switch (message)
+    {
+    case WM_INITDIALOG:
+        for (i = 0; i < ARRAYSIZE(pin_controls); i++) EnableWindow(GetDlgItem(page, pin_controls[i]), FALSE);
+        return TRUE;
+    case WM_NOTIFY:
+        switch (((NMHDR *)lparam)->code)
+        {
+        case PSN_SETACTIVE:
+            CheckDlgButton(page, IDC_CHOOSE_FOR_ME, wizard->no_passkey ? BST_UNCHECKED : BST_CHECKED);
+            CheckDlgButton(page, IDC_NO_PASSKEY, wizard->no_passkey ? BST_CHECKED : BST_UNCHECKED);
+            buttons(page, PSWIZB_BACK | PSWIZB_NEXT);
+            return TRUE;
+        case PSN_WIZNEXT:
+            wizard->no_passkey = IsDlgButtonChecked(page, IDC_NO_PASSKEY) == BST_CHECKED;
+            return TRUE;
+        }
+        break;
+    }
+    return FALSE;
+}
+
+static DWORD WINAPI pairing_thread(void *data)
+{
+    /* Not in MinGW's import library for bluetoothapis (on Windows it is
+     * bthprops.cpl's, this file's): taken from Wine's bluetoothapis.dll. */
+    typedef DWORD (WINAPI *authenticate_function)(HWND, HANDLE, BLUETOOTH_DEVICE_INFO *,
+                                                  PBLUETOOTH_OOB_DATA_INFO, AUTHENTICATION_REQUIREMENTS);
+    authenticate_function authenticate =
+        (authenticate_function)(void *)GetProcAddress(GetModuleHandleW(L"bluetoothapis.dll"),
+                                                      "BluetoothAuthenticateDeviceEx");
+    BLUETOOTH_FIND_RADIO_PARAMS params = { sizeof(params) };
+    struct pairing *pairing = data;
+    BLUETOOTH_DEVICE_INFO info = pairing->device;
+    HBLUETOOTH_RADIO_FIND find;
+    HANDLE own = NULL;
+    DWORD error;
+
+    /* BlueZ forgets a device it found but did not pair 30 s after the search
+     * (its TemporaryTimeout): one that is gone is looked for again. */
+    if ((find = BluetoothFindFirstRadio(&params, &own)))
+    {
+        BluetoothFindRadioClose(find);
+        if (BluetoothGetDeviceInfo(own, &info) != ERROR_SUCCESS)
+        {
+            BLUETOOTH_DEVICE_INFO *infos;
+
+            find_devices(own, FIND_AGAIN_UNITS, &infos);
+            HeapFree(GetProcessHeap(), 0, infos);
+        }
+        CloseHandle(own);
+    }
+    error = authenticate ? authenticate(NULL, NULL, &pairing->device, NULL, pairing->requirements)
+                         : ERROR_CALL_NOT_IMPLEMENTED;
+
+    PostMessageW(pairing->page, WM_PAIRED, error, 0);
+    HeapFree(GetProcessHeap(), 0, pairing);
+    return 0;
+}
+
+/* Called by Wine's Bluetooth API on a thread of its own when the device asks
+ * for a comparison: the page asks the user. */
+static BOOL CALLBACK pairing_request(void *data, BLUETOOTH_AUTHENTICATION_CALLBACK_PARAMS *params)
+{
+    PostMessageW(data, WM_COMPARE, params->authenticationMethod, params->Numeric_Value);
+    return TRUE;
+}
+
+/* A step of page 143: an arrow while it runs, a check when done, a cross when
+ * it failed (Marlett's glyphs), nothing before. */
+static void mark(HWND page, UINT id, WCHAR glyph)
+{
+    WCHAR text[2] = { glyph, 0 };
+
+    SetDlgItemTextW(page, id, text);
+}
+
+static void stop_pairing(struct wizard *wizard)
+{
+    if (wizard->registration)
+    {
+        BluetoothUnregisterAuthentication(wizard->registration);
+        wizard->registration = NULL;
+    }
+}
+
+static void start_pairing(HWND page, struct wizard *wizard)
+{
+    struct pairing *pairing = HeapAlloc(GetProcessHeap(), 0, sizeof(*pairing));
+    HANDLE thread = NULL;
+
+    mark(page, IDC_MARK_CONNECT, '4');
+    mark(page, IDC_MARK_PASSKEY, 0);
+    mark(page, IDC_MARK_INSTALL, 0);
+    SetDlgItemTextW(page, IDC_EXPLAIN, L"");
+    show(page, IDC_MARK_PASSKEY, FALSE);
+    show(page, IDC_PASSKEY_TEXT, FALSE);
+    show(page, IDC_PASSKEY_LABEL, FALSE);
+    show(page, IDC_PASSKEY, FALSE);
+    buttons(page, 0);
+    wizard->pairing = TRUE;
+    wizard->compared = FALSE;
+    BluetoothRegisterForAuthenticationEx(&wizard->device, &wizard->registration, pairing_request, page);
+    if (pairing)
+    {
+        pairing->page = page;
+        pairing->device = wizard->device;
+        pairing->requirements = wizard->no_passkey ? MITMProtectionNotRequired : MITMProtectionRequired;
+        if (!(thread = CreateThread(NULL, 0, pairing_thread, pairing, 0, NULL))) HeapFree(GetProcessHeap(), 0, pairing);
+    }
+    if (thread) CloseHandle(thread);
+    else PostMessageW(page, WM_PAIRED, ERROR_NOT_ENOUGH_MEMORY, 0);
+}
+
+/* The device shows a six-digit number and asks whether this computer shows the
+ * same: XP knew only passkeys, so the number takes the passkey's place on the
+ * page, and the question is ours. */
+static void compare(HWND page, struct wizard *wizard, BLUETOOTH_AUTHENTICATION_METHOD method, ULONG value)
+{
+    BLUETOOTH_AUTHENTICATE_RESPONSE response;
+    WCHAR number[16], question[256], title[64];
+    BOOL same;
+
+    wsprintfW(number, L"%06lu", value);
+    SetDlgItemTextW(page, IDC_PASSKEY, number);
+    SetDlgItemTextW(page, IDC_PASSKEY_TEXT, method == BLUETOOTH_AUTHENTICATION_METHOD_NUMERIC_COMPARISON
+                    ? L"Check that your device shows the same passkey, and confirm it there."
+                    : L"Please enter the passkey on your Bluetooth device now.");
+    show(page, IDC_MARK_PASSKEY, TRUE);
+    show(page, IDC_PASSKEY_TEXT, TRUE);
+    show(page, IDC_PASSKEY_LABEL, TRUE);
+    show(page, IDC_PASSKEY, TRUE);
+    mark(page, IDC_MARK_PASSKEY, '4');
+    if (method != BLUETOOTH_AUTHENTICATION_METHOD_NUMERIC_COMPARISON) return;
+    wsprintfW(question, L"Does %s show the passkey %s?", wizard->device.szName[0] ? wizard->device.szName : L"the device",
+              number);
+    xp_string(STR_WIZARD, L"Add Bluetooth Device Wizard", title, ARRAYSIZE(title));
+    same = MessageBoxW(GetParent(page), question, title, MB_YESNO | MB_ICONQUESTION) == IDYES;
+    ZeroMemory(&response, sizeof(response));
+    response.bthAddressRemote = wizard->device.Address;
+    response.authMethod = method;
+    response.numericCompInfo.NumericValue = value;
+    response.negativeResponse = !same;
+    BluetoothSendAuthenticationResponseEx(NULL, &response);
+    wizard->compared = TRUE;
+    mark(page, IDC_MARK_PASSKEY, same ? 'a' : 'r');
+}
+
+static void paired(HWND page, struct wizard *wizard, DWORD error)
+{
+    WCHAR title[128];
+
+    stop_pairing(wizard);
+    wizard->pairing = FALSE;
+    /* Already paired (BlueZ's AlreadyExists) counts as added. */
+    if (error == ERROR_NO_MORE_ITEMS) error = ERROR_SUCCESS;
+    wizard->error = error;
+    wizard->outcome = error ? FAILED : ADDED;
+    mark(page, IDC_MARK_CONNECT, error ? 'r' : 'a');
+    if (!error)
+    {
+        wizard->added = TRUE;
+        if (wizard->compared) mark(page, IDC_MARK_PASSKEY, 'a');
+        /* Installing: BlueZ connects the device's profiles itself; nothing of
+         * Windows' to install here. */
+        mark(page, IDC_MARK_INSTALL, 'a');
+        xp_string(STR_HEAD_INSTALLING, L"Windows is installing your device.", title, ARRAYSIZE(title));
+        PropSheet_SetHeaderTitle(GetParent(page), PropSheet_HwndToIndex(GetParent(page), page), title);
+    }
+    /* A moment to see the marks, then the last page. */
+    SetTimer(page, TIMER_NEXT, 700, NULL);
+}
+
+/* Page 143: pairing. */
+static INT_PTR CALLBACK connecting_page(HWND page, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    static const UINT marks[] = { IDC_MARK_CONNECT, IDC_MARK_PASSKEY, IDC_MARK_INSTALL };
+    struct wizard *wizard = wizard_of(page, message, lparam);
+    unsigned int i;
+
+    switch (message)
+    {
+    case WM_INITDIALOG:
+    {
+        RECT rect;
+
+        GetWindowRect(GetDlgItem(page, IDC_MARK_CONNECT), &rect);
+        wizard->mark_font = CreateFontW(rect.bottom - rect.top, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                                        SYMBOL_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
+                                        DEFAULT_PITCH, L"Marlett");
+        for (i = 0; i < ARRAYSIZE(marks); i++)
+        {
+            HWND control = GetDlgItem(page, marks[i]);
+
+            SetWindowLongW(control, GWL_STYLE, (GetWindowLongW(control, GWL_STYLE) & ~SS_TYPEMASK) | SS_CENTER);
+            SendMessageW(control, WM_SETFONT, (WPARAM)wizard->mark_font, FALSE);
+        }
+        show(page, IDC_KEYBOARD_NOTE, FALSE);
+        return TRUE;
+    }
+    case WM_COMPARE:
+        compare(page, wizard, (BLUETOOTH_AUTHENTICATION_METHOD)wparam, (ULONG)lparam);
+        return TRUE;
+    case WM_PAIRED:
+        paired(page, wizard, (DWORD)wparam);
+        return TRUE;
+    case WM_TIMER:
+        if (wparam != TIMER_NEXT) break;
+        KillTimer(page, TIMER_NEXT);
+        buttons(page, PSWIZB_NEXT);
+        PropSheet_PressButton(GetParent(page), PSBTN_NEXT);
+        return TRUE;
+    case WM_NOTIFY:
+        switch (((NMHDR *)lparam)->code)
+        {
+        case PSN_SETACTIVE:
+        {
+            WCHAR title[128];
+
+            xp_string(STR_HEAD_EXCHANGING, L"Windows is exchanging passkeys.", title, ARRAYSIZE(title));
+            PropSheet_SetHeaderTitle(GetParent(page), PropSheet_HwndToIndex(GetParent(page), page), title);
+            start_pairing(page, wizard);
+            return TRUE;
+        }
+        case PSN_QUERYCANCEL:
+            /* Wine's API cannot stop a pairing; the device's own timeout ends it. */
+            stop_pairing(wizard);
+            break;
+        }
+        break;
+    case WM_DESTROY:
+        stop_pairing(wizard);
+        break;
+    }
+    return FALSE;
+}
+
+/* XP's explanations of a failed passkey exchange, for the errors Wine's BlueZ
+ * driver gives (winebth.sys's bluez_dbus_error_to_ntstatus). */
+static UINT failure_text(DWORD error)
+{
+    switch (error)
+    {
+    case ERROR_TIMEOUT:
+    case ERROR_SEM_TIMEOUT:
+        return STR_FAILED_TIMEOUT;
+    case ERROR_ACCESS_DENIED:
+        return STR_FAILED_REFUSED;
+    case ERROR_DEVICE_NOT_CONNECTED:
+    case ERROR_NOT_READY:
+        return STR_FAILED_NO_ANSWER;
+    case ERROR_OPERATION_ABORTED:
+        return STR_FAILED_TERMINATED;
+    }
+    return STR_FAILED_EXCHANGE;
+}
+
+/* Page 140: completing. No COM ports here (no serial profiles); the discovery
+ * hint only while the computer can be found. */
+static INT_PTR CALLBACK completing_page(HWND page, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    static const UINT com_ports[] = { 1066, 1072, 1060, 1067, 1059, IDC_LINK };
+    struct wizard *wizard = wizard_of(page, message, lparam);
+    unsigned int i;
+
+    (void)wparam;
+    switch (message)
+    {
+    case WM_INITDIALOG:
+        set_title(page, wizard);
+        for (i = 0; i < ARRAYSIZE(com_ports); i++) show(page, com_ports[i], FALSE);
+        show(page, IDC_TO_CANCEL, FALSE);
+        return TRUE;
+    case WM_NOTIFY:
+        switch (((NMHDR *)lparam)->code)
+        {
+        case PSN_SETACTIVE:
+        {
+            BOOL discoverable = radio && BluetoothIsDiscoverable(radio);
+            WCHAR details[512];
+
+            show(page, IDC_SUCCESS, wizard->outcome == ADDED);
+            show(page, IDC_FAILURE, wizard->outcome == FAILED);
+            show(page, IDC_WARNING, wizard->outcome == FAILED);
+            show(page, IDC_CANCELLED, wizard->outcome == CANCELLED);
+            show(page, IDC_DETAILS, wizard->outcome == FAILED);
+            if (wizard->outcome == FAILED)
+            {
+                xp_string(failure_text(wizard->error), L"The passkey exchange failed.", details, ARRAYSIZE(details));
+                SetDlgItemTextW(page, IDC_DETAILS, details);
+            }
+            show(page, IDC_DISCOVERY_NOTE, wizard->outcome == ADDED && discoverable);
+            show(page, IDC_DISCOVERY, wizard->outcome == ADDED && discoverable);
+            buttons(page, PSWIZB_FINISH | (wizard->outcome == FAILED ? PSWIZB_BACK : 0));
+            EnableWindow(GetDlgItem(GetParent(page), IDCANCEL), FALSE);
+            return TRUE;
+        }
+        case PSN_WIZBACK:
+            /* Back to the passkey, to try again. */
+            EnableWindow(GetDlgItem(GetParent(page), IDCANCEL), TRUE);
+            SetWindowLongPtrW(page, DWLP_MSGRESULT, DLG_PASSKEY);
+            return TRUE;
+        case PSN_WIZFINISH:
+            if (IsDlgButtonChecked(page, IDC_DISCOVERY) == BST_CHECKED && radio) BluetoothEnableDiscovery(radio, FALSE);
+            return TRUE;
+        }
+        break;
+    }
+    return FALSE;
+}
+
+/* Returns whether a device was added, for the Devices tab to list it. */
+static BOOL add_device_wizard(HWND owner)
+{
+    struct wizard wizard;
+    HPROPSHEETPAGE pages[5];
+    PROPSHEETHEADERW header;
+    HBITMAP watermark, banner;
+    WCHAR caption[64];
+
+    ZeroMemory(&wizard, sizeof(wizard));
+    xp_string(STR_WIZARD, L"Add Bluetooth Device Wizard", caption, ARRAYSIZE(caption));
+    pages[0] = make_page(DLG_WELCOME, welcome_page, PSP_HIDEHEADER, 0, (LPARAM)&wizard, caption);
+    pages[1] = make_page(DLG_SEARCH, search_page, 0, STR_HEAD_SEARCH, (LPARAM)&wizard, caption);
+    pages[2] = make_page(DLG_PASSKEY, passkey_page, 0, STR_HEAD_PASSKEY, (LPARAM)&wizard, caption);
+    pages[3] = make_page(DLG_CONNECTING, connecting_page, 0, STR_HEAD_EXCHANGING, (LPARAM)&wizard, caption);
+    pages[4] = make_page(DLG_COMPLETING, completing_page, PSP_HIDEHEADER, 0, (LPARAM)&wizard, caption);
+    watermark = LoadImageW(xp_res, MAKEINTRESOURCEW(BMP_WATERMARK), IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION);
+    banner = LoadImageW(xp_res, MAKEINTRESOURCEW(BMP_HEADER), IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION);
+    ZeroMemory(&header, sizeof(header));
+    header.dwSize = sizeof(header);
+    header.dwFlags = PSH_WIZARD97 | PSH_WATERMARK | PSH_HEADER | PSH_USEHBMWATERMARK | PSH_USEHBMHEADER |
+                     PSH_USEHICON;
+    header.hwndParent = owner;
+    header.hInstance = self;
+    header.hIcon = logo(16);
+    header.pszCaption = caption;
+    header.nPages = ARRAYSIZE(pages);
+    header.phpage = pages;
+    header.hbmWatermark = watermark;
+    header.hbmHeader = banner;
+    PropertySheetW(&header);
+    if (watermark) DeleteObject(watermark);
+    if (banner) DeleteObject(banner);
+    HeapFree(GetProcessHeap(), 0, wizard.found);
+    if (wizard.title_font) DeleteObject(wizard.title_font);
+    if (wizard.mark_font) DeleteObject(wizard.mark_font);
+    return wizard.added;
+}
+
 static INT_PTR CALLBACK devices_page(HWND page, UINT message, WPARAM wparam, LPARAM lparam)
 {
     struct devices *devices = (struct devices *)GetWindowLongPtrW(page, DWLP_USER);
@@ -375,18 +1144,8 @@ static INT_PTR CALLBACK devices_page(HWND page, UINT message, WPARAM wparam, LPA
         update_buttons(page, devices);
         return TRUE;
     case WM_MEASUREITEM:
-    {
-        MEASUREITEMSTRUCT *measure = (MEASUREITEMSTRUCT *)lparam;
-
-        if (!devices || measure->CtlID != IDC_LIST) break;
-        measure->itemHeight = (int)measure->itemID < devices->count && devices->entries[measure->itemID].heading
-                                  ? devices->heading_height : devices->tile_height;
-        return TRUE;
-    }
     case WM_DRAWITEM:
-        if (!devices || wparam != IDC_LIST) break;
-        draw_entry(devices, (const DRAWITEMSTRUCT *)lparam);
-        return TRUE;
+        return devices && list_message(devices, message, wparam, lparam);
     case WM_COMMAND:
         if (!devices) break;
         if (LOWORD(wparam) == IDC_LIST && HIWORD(wparam) == LBN_SELCHANGE)
@@ -399,6 +1158,11 @@ static INT_PTR CALLBACK devices_page(HWND page, UINT message, WPARAM wparam, LPA
             update_buttons(page, devices);
         }
         else if (LOWORD(wparam) == IDC_REMOVE) remove_device(page, devices);
+        else if (LOWORD(wparam) == IDC_ADD && add_device_wizard(GetParent(page)))
+        {
+            fill_list(devices);
+            update_buttons(page, devices);
+        }
         break;
     case WM_DESTROY:
         if (!devices) break;
@@ -518,15 +1282,33 @@ static INT_PTR CALLBACK options_page(HWND page, UINT message, WPARAM wparam, LPA
     return FALSE;
 }
 
-static HPROPSHEETPAGE make_page(UINT template, DLGPROC procedure)
+/* A page from XP's template; a wizard page's header title from XP's strings
+ * (the page keeps a copy). */
+static HPROPSHEETPAGE make_page(UINT template, DLGPROC procedure, DWORD flags, UINT title, LPARAM data,
+                                const WCHAR *caption)
 {
     PROPSHEETPAGEW page;
+    WCHAR text[256];
 
     ZeroMemory(&page, sizeof(page));
     page.dwSize = sizeof(page);
+    page.dwFlags = flags;
     page.hInstance = xp_res;
     page.pszTemplate = MAKEINTRESOURCEW(template);
     page.pfnDlgProc = procedure;
+    page.lParam = data;
+    /* XP's wizard templates have no caption: each page carries the wizard's. */
+    if (caption)
+    {
+        page.dwFlags |= PSP_USETITLE;
+        page.pszTitle = caption;
+    }
+    if (title)
+    {
+        xp_string(title, L"", text, ARRAYSIZE(text));
+        page.dwFlags |= PSP_USEHEADERTITLE;
+        page.pszHeaderTitle = text;
+    }
     return CreatePropertySheetPageW(&page);
 }
 
@@ -553,8 +1335,8 @@ static void show_sheet(HWND owner)
         xp_string(STR_NAME, L"Bluetooth Devices", caption, ARRAYSIZE(caption));
         MessageBoxW(owner, text, caption, MB_OK | MB_ICONINFORMATION);
     }
-    pages[0] = make_page(DLG_DEVICES, devices_page);
-    pages[1] = make_page(DLG_OPTIONS, options_page);
+    pages[0] = make_page(DLG_DEVICES, devices_page, 0, 0, 0, NULL);
+    pages[1] = make_page(DLG_OPTIONS, options_page, 0, 0, 0, NULL);
     xp_string(STR_NAME, L"Bluetooth Devices", caption, ARRAYSIZE(caption));
     ZeroMemory(&header, sizeof(header));
     header.dwSize = sizeof(header);

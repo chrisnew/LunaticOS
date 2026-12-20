@@ -1,11 +1,12 @@
 # Plan: Bluetooth, with XP's own Bluetooth Devices and File Transfer Wizard
 
-Status (2026-12-20, late): task 0 done; D1, D2, D3 answered (our own applet in XP's look). Audio works (task 4).
+Status (2026-12-20, evening): task 0 done; D1, D2, D3 answered (our own applet in XP's look). Audio works (task 4).
 Task 1 deployed on the EeePC (8 good boots, a failed one not yet seen; **no more reboots without an explicit yes**, the
-check waits for the user's own boots). Tasks 2, 3, 3a done on the bench (Wine L0006, L0007). **Task 5 done on the
-bench**: our `bthprops.cpl` (Devices and Options, XP's templates and strings) works with the mock; it found Wine L0008
-(Remove failed). Not installed by setup yet (task 8a), so no showcase picture yet. None of the Wine patches is on the
-EeePC (a Wine deploy needs the user logged off: ask). **Next: task 6**, the Add Bluetooth Device Wizard.
+check waits for the user's own boots). Tasks 2, 3, 3a and 5 done on the bench. **Task 6 done on the bench**: the Add
+Bluetooth Device Wizard pairs the mock's speaker (just works) and phone (numeric comparison, Yes and No), after Wine
+L0009 (a 32-bit program never got a pairing request). Not installed by setup yet (task 8a), so no showcase picture yet.
+None of the Wine patches (L0006-L0009) is on the EeePC (a Wine deploy needs the user logged off: ask). **Next:** task 7
+(Properties) on the bench; 6b (connect after pairing) needs the real speaker, so it waits for the EeePC deploy.
 
 Goal: the EeePC's built-in Bluetooth works after every boot and resume, and the XP shell handles it the way XP SP2/SP3 did:
 **Bluetooth Devices** in the Control Panel, the **Add Bluetooth Device Wizard** for pairing, the Bluetooth icon in the
@@ -120,10 +121,12 @@ Decided (by the plan, unless the user says otherwise):
 | 3a | Bluetooth on the bench | done 2026-12-20 | bench | 9b353a17 | `tools/bench/bluez-mock.py`, `bench.sh bt`; `bluez` in the image's Dockerfile |
 | 4 | How good the chip is: range, pairing, audio to the user's headphones or speaker | in progress | EeePC | | JBL GO paired (by the user, `bluetoothctl`) and plays, 5.4 % CPU (Findings); left: a longer piece, range, running Wine streams |
 | 5 | Our applet: Bluetooth Devices with its Devices and Options tabs | done 2026-12-20 | bench | 771e750f, 923e75c2 (L0008) | see Task 5's As built |
-| 6 | The Add Bluetooth Device Wizard: search, passkey or none, pairing, finish | open | | | see Task 6; the speaker first (D2) |
+| 6 | The Add Bluetooth Device Wizard: search, passkey or none, pairing, finish | done 2026-12-20 | bench (mock) | the wizard's commit, 75598841 (L0009), 5882cb58 (mock) | Wine L0009; EeePC with 8a |
+| 6b | Connect the device after pairing, so that a speaker plays at once | open | | | BlueZ's `Pair` does not connect; Wine's `BluetoothSetServiceState` is a stub. Check on the EeePC first whether the JBL GO connects by itself; see Task 6 |
+| 6c | Devices that need a PIN or a typed passkey (older devices, keyboards) | open, later | | | Wine's agent rejects `RequestPinCode`, `RequestPasskey`, `DisplayPasskey`: a Wine patch, then the wizard's two PIN choices |
 | 7 | A device's Properties (General, Services) and Remove | open | | | |
 | 8 | The Bluetooth icon in the notification area (xptray) | open | | | XP shows it while a radio is there |
-| 8a | Install through setup (`w4w extras`), Control Panel entry, the EeePC | open | | | Wine L0006/L0007 deploy with it |
+| 8a | Install through setup (`w4w extras`), Control Panel entry, the EeePC | open | | | Wine L0006-L0009 deploy with it |
 | 9 | Screenshots, showcase, docs | open | | | |
 
 ### Task 1: the start-up fix (after D1)
@@ -367,6 +370,46 @@ Pages 101 → 147 → 144 → 143 → 140, as on XP, run by the Devices tab's Ad
 page 143 in place of the passkey ("Passkey:" field 1060) with a Yes/No question in XP's style, or ask the user. The
 speaker (D2) pairs without either: that path first. After pairing, check on the EeePC that PulseAudio switches to the
 speaker (Findings: Debian has no `module-switch-on-connect`).
+
+#### As built (2026-12-20)
+
+- In `xp-explorer/helpers/lunaticbt.c`; the Devices tab's Add runs it and lists the new device afterwards. XP's pages
+  from `xpsp2res.dll` as a Wizard97 sheet: watermark bitmap 142, header bitmap 143, the header titles 2066, 2048, 2050
+  and 2116, the exterior titles in the font strings 2046/2047 name (Verdana Bold, 12 pt). Each page carries the caption
+  2045 (`PSP_USETITLE`): XP's templates have none, and Wine's sheet showed an empty title bar.
+  - 101 welcome: Next once "My device is set up and ready to be found." is ticked.
+  - 147 search: a thread runs `BluetoothFindFirstDevice` with an inquiry of 8 × 1.28 s (Wine returns only at the end),
+    while XP's flashlight (AVI 140) plays on white and the progress bar fills. Then the owner-drawn tile list of task 5,
+    without headings: "New device" (2119) or "Already connected" (2118; Next stays off for those). "Search for"
+    (1026-1033) filters by group; Search Again; nothing found shows XP's 2075 in the template's edit 1078.
+  - 144 passkey: "Choose a passkey for me" or "Don't use a passkey" (the default for audio devices and peripherals, as
+    XP's advice 2121/2122 says). The two choices that need a PIN are off (6c). Wine ignores the choice
+    (`BluetoothAuthenticateDeviceEx` only checks it): the device decides how it pairs.
+  - 143 pairing: `BluetoothRegisterForAuthenticationEx` for the device, then `BluetoothAuthenticateDeviceEx` on a
+    thread (taken with `GetProcAddress` from `bluetoothapis.dll`: MinGW's import library lacks it). A numeric
+    comparison shows the six digits in XP's passkey field with our line "Check that your device shows the same
+    passkey, and confirm it there." and our question "Does NAME show the passkey NNNNNN?" (XP knew no comparison), then
+    `BluetoothSendAuthenticationResponseEx`. Marks are Marlett's arrow, check and cross in the template's statics.
+    Before pairing, `BluetoothGetDeviceInfo` checks that BlueZ still knows the device. BlueZ forgets a found device
+    30 s after the search (its `TemporaryTimeout`), so a gone one is searched for again (4 × 1.28 s).
+  - 140 completing: XP's success text 1063, or failure 1064 with XP's explanation by error (2079, 2081, 2083, 2084,
+    2088) and Back to the passkey page; "Turn discovery off" only while the computer is discoverable; no COM ports.
+- **Found:** Wine L0009. A 32-bit process got every device handle event in the 64-bit drivers' layout, so bluetoothapis
+  saw a wrong GUID and dropped the pairing request. Wine's own question (a MessageBox) would not have come either.
+  Also a mock bug: it removed a temporary device while pairing it and never answered `Pair` (fixed: a device being
+  paired keeps its object, as bluetoothd's connection keeps it).
+- Checked on the bench (mock, Wine with L0006-L0009):
+  - The speaker (just works): pairs, then "JBL GO, Connected" under "Audio devices".
+  - The phone (comparison): the mock's six digits appear; Yes pairs it ("Phones and modems").
+  - No: the mock's `Pair` fails with `Rejected`, and the failure page shows 2079; Back, Next, Yes pairs it.
+  - A pairing the device never answers: the failure page after the mock's 25 s timeout.
+- **Not done (6b):** after pairing, Windows "installs" the device's services. Here nothing connects the device, since
+  BlueZ's `Pair` only pairs. The mock connects by itself, a real speaker may not. Options, to choose once the EeePC shows
+  what the JBL GO does:
+  - (a) Wine: `BluetoothSetServiceState` (now a stub) connects or disconnects a profile with BlueZ's `ConnectProfile`,
+    and the wizard calls it for the device's audio services.
+  - (b) Wine's `winebth.sys` sets `Trusted` and calls `Connect` after a pairing it started, as Windows' own pairing
+    leaves the device connected.
 
 ## Later
 
