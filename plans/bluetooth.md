@@ -50,7 +50,9 @@ Wine system calls/s, each with an `arch_prctl` on the Atom; see "Task 4: Winamp'
 test was offered; the user stopped there (Winamp unchanged). **Task 4 closed** (2026-12-20, the user: range is
 skipped too). **Now: task 6c** (devices that need a PIN or a typed passkey; design in "Task 6c"): Wine L0011 and the mock done
 and checked on the bench with `tests/bluetooth-auth.c`; **the wizard's passkey choices done on the bench** (step 3,
-pictures in the showcase). Open for 6c: the EeePC (a Wine deploy and a device of the user's that needs a PIN). Next: 7b. Range another
+pictures in the showcase). **On the EeePC since 22:44** (Wine with L0011, the applet; LOG.md): the user's iClever
+keyboard paired through the wizard, but without a passkey asked (bluetoothd's `autopair`, see "Task 6c"). **6c done.**
+Next: 7b (Properties' Services tab, renaming). Range another
 day, 7b and 6c later. Then (done above) the user logs on; the JBL GO through the wizard should play at once (6b); Properties
 (7), the tray icon (8). Then task 9 (showcase, with EeePC pictures).
 
@@ -178,7 +180,7 @@ Decided (by the plan, unless the user says otherwise):
 | 5 | Our applet: Bluetooth Devices with its Devices and Options tabs | done 2026-12-20 | bench, EeePC (speaker picture, Options label) | 771e750f, 923e75c2 (L0008), f33ebd7d | see Task 5's As built |
 | 6 | The Add Bluetooth Device Wizard: search, passkey or none, pairing, finish | done 2026-12-20 | bench (mock), EeePC | fd0d0509, 75598841 (L0009), 5882cb58 (mock), 5847c978 | Wine L0009; checked on the EeePC 2026-12-20 (pairing; audio needs 6b) |
 | 6b | Connect the device after pairing, so that a speaker plays at once | done 2026-12-20 | bench (mock), EeePC (speaker plays after the wizard) | 9a809982 (L0010), 2ba4985e (mock), 424808cd (applet) | Option (a): Wine L0010 and the wizard's install step; see Task 6, "As built (6b)". On the EeePC 2026-12-20: the JBL GO's sink came by itself and played |
-| 6c | Devices that need a PIN or a typed passkey (older devices, keyboards) | done on the bench 2026-12-20 (Wine L0011, the mock, the wizard); the EeePC open (a Wine deploy and a device that needs a PIN) | bench (probe, wizard) | 6b981831 (L0011), 21fdf5ad (wizard) | Wine's agent rejects `RequestPinCode`, `RequestPasskey`, `DisplayPasskey`: a Wine patch, then the wizard's two PIN choices |
+| 6c | Devices that need a PIN or a typed passkey (older devices, keyboards) | done 2026-12-20 | bench (probe, wizard), EeePC (deployed; the user's keyboard pairs, without a passkey asked) | 6b981831 (L0011), 21fdf5ad (wizard) | Wine's agent rejects `RequestPinCode`, `RequestPasskey`, `DisplayPasskey`: a Wine patch, then the wizard's two PIN choices |
 | 7 | A device's Properties (General, Services) and Remove | done 2026-12-20 (General) | bench (mock), EeePC | 94dc5e53 | General tab; Remove was done in task 5; Services is 7b. See "Task 7" |
 | 7b | Properties: the Services tab, and renaming a device | open, later | | | Wine: `BluetoothEnumerateInstalledServices` and `BluetoothUpdateDeviceRecord` are stubs, and `winebth.sys` does not read a classic device's `UUIDs`. See "Task 7" |
 | 8 | The Bluetooth icon in the notification area (xptray) | done 2026-12-20 | bench (mock), EeePC | d1660a46 | XP's icon and menu 2140; see "Task 8" |
@@ -581,6 +583,15 @@ Steps:
   **Done 22:21-22:44:** logged off at 22:20; checkout fa6f86cb, bridge built, Wine with L0011 deployed, prefix steps
   624 s without errors, the prefix's applet equal to the build (LOG.md entry). Asked the user to log on and put the
   keyboard in pairing mode.
+- **Step 4 on the EeePC (2026-12-20, ~22:45):** the user's iClever IC-BK10 keyboard (class 0x002540,
+  `LegacyPairing: yes`) paired through the wizard from the tray icon's menu ("Choose a passkey for me"): Paired,
+  Bonded, Connected, HID; the keyboard works. **No passkey was asked for** (the user: "probably that keyboard doesn't
+  require a PIN code or a passkey"). Likely cause: bluetoothd's built-in `autopair` plugin answers a keyboard's PIN
+  request itself. It first makes up six digits and has the agent show them (`DisplayPinCode`); if the keyboard rejects
+  them within 500 ms (a keyboard with a fixed PIN), it tries `0000` itself. bluetoothd logged nothing about it, so this
+  is inferred from BlueZ's `plugins/autopair.c`, not seen. So the PIN and passkey pages are checked on the bench only;
+  on the EeePC, L0011 and the new wizard pair a real keyboard. A device that really asks (a phone of Bluetooth 2.0, a
+  keyboard that wants its digits typed) would show them; none is at hand.
 
 ### Task 7: a device's Properties
 
