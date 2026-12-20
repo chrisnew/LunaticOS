@@ -30,6 +30,9 @@
 #   tools/bench/bench.sh logs NAME          the session's logs
 #   tools/bench/bench.sh usb NAME ARGS...   plug and pull out fake USB sticks
 #                                           (tools/bench/udisks-mock.py)
+#   tools/bench/bench.sh bt NAME ARGS...    a fake Bluetooth radio and devices around it
+#                                           (tools/bench/bluez-mock.py); there is no radio
+#                                           until "bt NAME radio add"
 #   tools/bench/bench.sh smb NAME [stop]    another computer, "laptop", with Samba
 #                                           shares (tools/bench/smb-peer.sh), on a
 #                                           network with NAME; before "start", so
@@ -72,6 +75,21 @@ udisks() {
         echo \$! > /run/udisks-mock.pid
         for i in \$(seq 50); do grep -q serving /tmp/udisks-mock.log && exit 0; sleep 0.1; done
         cat /tmp/udisks-mock.log; exit 1"
+}
+
+# The fake BlueZ (bluez-mock.py), as root on the system bus, before the session: Wine's
+# winebth.sys looks for org.bluez when it starts. Without a radio, as with a chip that did not
+# start, until "bt NAME radio add". Needs bluez's D-Bus policy (the image has the package).
+bluez() {
+    docker exec "$name" test -f /usr/share/dbus-1/system.d/bluetooth.conf || return 0
+    docker exec "$name" sh -c "kill -0 \$(cat /run/bluez-mock.pid 2>/dev/null) 2>/dev/null && exit 0
+        mkdir -p /run/dbus
+        kill -0 \$(cat /run/dbus/pid 2>/dev/null) 2>/dev/null || { rm -f /run/dbus/pid; dbus-daemon --system --fork; }
+        dbus-send --system --type=method_call --dest=org.freedesktop.DBus / org.freedesktop.DBus.ReloadConfig
+        python3 -I $checkout/tools/bench/bluez-mock.py serve > /tmp/bluez-mock.log 2>&1 &
+        echo \$! > /run/bluez-mock.pid
+        for i in \$(seq 50); do grep -q serving /tmp/bluez-mock.log && exit 0; sleep 0.1; done
+        cat /tmp/bluez-mock.log; exit 1"
 }
 
 # Avahi in the session's container, for My Network Places: it needs the system
@@ -212,6 +230,7 @@ EOF
 start)
     debug=${1:-}
     udisks
+    bluez
     samba
     cups
     accounts
@@ -275,6 +294,12 @@ usb)
     udisks
     docker exec "$name" test -b /dev/sdb || { echo "This container has no fake device nodes: make it with 'up' again" >&2; exit 1; }
     docker exec "$name" python3 -I "$checkout/tools/bench/udisks-mock.py" "$@"
+    ;;
+bt)
+    bluez
+    docker exec "$name" test -f /usr/share/dbus-1/system.d/bluetooth.conf ||
+        { echo "This container's image has no bluez: build the image again ('image')" >&2; exit 1; }
+    docker exec "$name" python3 -I "$checkout/tools/bench/bluez-mock.py" "$@"
     ;;
 smb)
     peer=$name-laptop network=$name-net

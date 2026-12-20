@@ -155,6 +155,25 @@ A stick's files are in `/tmp/udisks-mock/NAME` in the container (`--dir DIR` for
 `/media/tester/LABEL` to them. `start` runs the mock before the session, since mountmgr looks for UDisks2 only when it starts.
 `tests/hotplug-probe.c` shows the drives, the `WM_DEVICECHANGE` messages and ejects as a program sees them.
 
+## Bluetooth
+
+`tools/bench/bluez-mock.py` stands in for bluetoothd on the system bus: Wine's `winebth.sys` and the real `bluetoothctl`
+talk to it. `start` runs it **without a radio** (as on a boot where the chip did not start); `bench.sh bt NAME` drives it
+(its head has every option). It needs `bluez` in the image for its D-Bus policy (in the Dockerfile since 2026-12-20; an
+older container: `apt-get install --no-install-recommends bluez` in it, as root).
+
+```sh
+$B bt w4w-bt radio add                                   # 74:F0:6D:B7:C5:11 "cr-eeepc", as the EeePC's
+$B bt w4w-bt device add jbl --kind speaker --label 'JBL GO' --paired
+$B bt w4w-bt device add phone --kind phone --label 'Nokia 6300'   # pairing asks Wine's agent to confirm a number
+$B bt w4w-bt radio remove                                # also: device remove|connect|disconnect NAME, list
+```
+
+`tests/bluetooth-radio.c` (`bluetooth-radio-test.exe [SECONDS]`) prints the radios and devices a program sees, with an
+inquiry of SECONDS. Run probes with `WINEPREFIX=$P $W …` in `bench.sh sh`: without `WINEPREFIX`, Wine makes `~/.wine`.
+Since `start` may begin the wineserver from another process, a `DEBUG` trace of `winedevice.exe` can land in
+`xp-shell.log` instead of `proxy.log`: grep both.
+
 `tools/bench/pe_resources.py` lists the icons, strings and dialog templates of an XP file.
 
 ## Network shares
