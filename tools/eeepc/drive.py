@@ -56,7 +56,9 @@ def type_char(ch):
     # Levels: 0 plain, 1 Shift, 4 AltGr (ISO_Level3_Shift), 5 Shift+AltGr.
     found = [p for p in d.keysym_to_keycodes(sym) if p[1] in (0, 1, 4, 5)]
     assert found, f'no key for {ch!r} in this layout'
-    keycode, level = min(found, key=lambda p: p[1])
+    # Prefer the main keyboard's keys (evdev keycodes up to 135): the German layout also puts ( and ) unshifted on
+    # 187 and 188, keys a laptop does not have, and Wine's keyboard map ignores them.
+    keycode, level = min(found, key=lambda p: (p[0] > 135, p[1]))
     mods = ([code('Shift_L')] if level in (1, 5) else []) + ([code('ISO_Level3_Shift')] if level >= 4 else [])
     for m in mods: ev(X.KeyPress, m)
     ev(X.KeyPress, keycode); ev(X.KeyRelease, keycode)
