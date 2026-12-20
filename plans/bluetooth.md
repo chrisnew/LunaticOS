@@ -46,8 +46,9 @@ costs ~9 % CPU, Winamp itself 52-73 % (its own matter, see Findings). **Now (202
 playing Wine program does when the speaker connects: **checked on the EeePC, its stream moves to the speaker and back
 by itself** (PulseAudio 17, no setup change needed; see "Task 4: a playing stream when the speaker connects"). **Winamp's
 own CPU use: the same on the built-in card (52 %), so not Bluetooth; its main thread draws** (Modern skin, ~64,000
-Wine system calls/s, each with an `arch_prctl` on the Atom; see "Task 4: Winamp's own CPU use"). Asked: try the
-classic skin. Range another
+Wine system calls/s, each with an `arch_prctl` on the Atom; see "Task 4: Winamp's own CPU use"). The classic-skin
+test was offered; the user stopped there (Winamp unchanged). **Next**: range (task 4, when the user has time); 7b and
+6c later. Range another
 day, 7b and 6c later. Then (done above) the user logs on; the JBL GO through the wizard should play at once (6b); Properties
 (7), the tray icon (8). Then task 9 (showcase, with EeePC pictures).
 
@@ -631,7 +632,10 @@ windowshade bar with the scrolling title, `out_ds.dll`, the same song):**
   many times a second, region by region, minimised or not.
 - Suspect: **the Modern skin** (Winamp 3's engine, built into Winamp 5), its timers (scrolling title, the small
   visualiser) and its region-based drawing. The cheap test: the same song with the classic skin ("<Base Skin>",
-  Alt+S), which changes the user's Winamp setting; asked (21:40).
+  Alt+S), which changes the user's Winamp setting; asked (21:40). **The user: stop here** (2026-12-20): Winamp stays
+as it is, the finding stays here. If it is taken up again: the classic-skin test first; a Wine-side gain would have
+to cut the number of Unix calls (as Wine 0157 batched OpenGL), since the `arch_prctl` per call cannot be avoided
+without FSGSBASE.
 
 ## Later
 
