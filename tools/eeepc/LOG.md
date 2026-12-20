@@ -100,6 +100,17 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-21: the applet with one row per service name (repo 84572bc7)
+
+- **What:** with the user logged on (their yes for the 7b deploy): `git checkout -B master fork/master` (84572bc7),
+  `bridge-wm/build.sh`, then the new `.local/bridge/bthprops.cpl` into `.local/prefix/drive_c/windows/syswow64/` (`rm`,
+  `cp`; no process had it loaded), as the logon's stage does. Also, in the 7b test, `pactl set-card-profile
+  bluez_card.0C_A6_94_FB_01_F3 a2dp_sink` once, to give back the speaker's output the test had taken away.
+- **Why:** [plans/bluetooth.md](../../plans/bluetooth.md) task 7b: the JBL GO's Services page showed "Remote Control" twice.
+- **Result:** md5 `0f361791…` in both places; the page shows five rows. The speaker's output and default sink back.
+- **Undo:** none needed (the next logon's stage puts the same file there).
+- **Setup:** yes: `w4w extras` and the stage install the applet from the bridge build; nothing else was changed.
+
 ### 2026-12-20: Wine with L0012 deployed (repo bce6db7e): a device's services and its name
 
 - **What:** with the user logged off (their yes, 23:20): `git fetch fork && git checkout -B master fork/master`

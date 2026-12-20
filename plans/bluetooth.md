@@ -52,11 +52,10 @@ skipped too). **Task 6c** (devices that need a PIN or a typed passkey; design in
 and checked on the bench with `tests/bluetooth-auth.c`; **the wizard's passkey choices done on the bench** (step 3,
 pictures in the showcase). **On the EeePC since 22:44** (Wine with L0011, the applet; LOG.md): the user's iClever
 keyboard paired through the wizard, but without a passkey asked (bluetoothd's `autopair`, see "Task 6c"). **6c done.**
-**Now: 7b** (Properties' Services tab, renaming; a fresh session, 2026-12-20 late): design and steps in "Task 7b";
-steps 1 (Wine L0012, `tests/bluetooth-services.c` 15 PASS) and 2 (the applet's Services page and renaming, picture in
-the showcase) done on the bench. **Next: step 3, the EeePC** (asks the user first: a Wine deploy needs them logged off;
-then setup or the logon's stage brings the applet), then the JBL GO's Services page and a rename there, and an EeePC
-picture. Range another day.
+**7b (Properties' Services tab, renaming)**: steps 1 and 2 done on the bench, **step 3 on the EeePC 2026-12-21**: the
+JBL GO's Services page (five rows, EeePC picture in the showcase) and renaming with an umlaut and back work; a doubled
+"Remote Control" row fixed (84572bc7). **Open: question 7b-1** ("Task 7b", step 3): Audio Sink unchecked and checked
+again connects A2DP, but PulseAudio's card stays "off", so no sound until `pactl` or a reconnect. Range another day.
 
 Goal: the EeePC's built-in Bluetooth works after every boot and resume, and the XP shell handles it the way XP SP2/SP3 did:
 **Bluetooth Devices** in the Control Panel, the **Add Bluetooth Device Wizard** for pairing, the Bluetooth icon in the
@@ -184,7 +183,7 @@ Decided (by the plan, unless the user says otherwise):
 | 6b | Connect the device after pairing, so that a speaker plays at once | done 2026-12-20 | bench (mock), EeePC (speaker plays after the wizard) | 9a809982 (L0010), 2ba4985e (mock), 424808cd (applet) | Option (a): Wine L0010 and the wizard's install step; see Task 6, "As built (6b)". On the EeePC 2026-12-20: the JBL GO's sink came by itself and played |
 | 6c | Devices that need a PIN or a typed passkey (older devices, keyboards) | done 2026-12-20 | bench (probe, wizard), EeePC (deployed; the user's keyboard pairs, without a passkey asked) | 6b981831 (L0011), 21fdf5ad (wizard) | Wine's agent rejects `RequestPinCode`, `RequestPasskey`, `DisplayPasskey`: a Wine patch, then the wizard's two PIN choices |
 | 7 | A device's Properties (General, Services) and Remove | done 2026-12-20 (General) | bench (mock), EeePC | 94dc5e53 | General tab; Remove was done in task 5; Services is 7b. See "Task 7" |
-| 7b | Properties: the Services tab, and renaming a device | under way 2026-12-20: steps 1 (Wine L0012) and 2 (applet) done on the bench; step 3: deployed on the EeePC 23:43, checks in the session next | bench (probe, applet) | 000cd779 (L0012), bce6db7e (applet) | Wine: `BluetoothEnumerateInstalledServices` and `BluetoothUpdateDeviceRecord` are stubs, and `winebth.sys` does not read a classic device's `UUIDs`. Design and steps in "Task 7b" |
+| 7b | Properties: the Services tab, and renaming a device | under way 2026-12-20: steps 1 (Wine L0012) and 2 (applet) done on the bench; step 3 on the EeePC: Services and renaming work; question 7b-1 open (Audio Sink on again leaves PulseAudio's card off) | bench (probe, applet), EeePC (Services, rename) | 000cd779 (L0012), bce6db7e, 84572bc7 (applet) | Wine: `BluetoothEnumerateInstalledServices` and `BluetoothUpdateDeviceRecord` are stubs, and `winebth.sys` does not read a classic device's `UUIDs`. Design and steps in "Task 7b" |
 | 8 | The Bluetooth icon in the notification area (xptray) | done 2026-12-20 | bench (mock), EeePC | d1660a46 | XP's icon and menu 2140; see "Task 8" |
 | 8a | Install through setup (`w4w extras`), Control Panel entry, the EeePC | done 2026-12-20 | bench (fresh prefix), EeePC (setup run, adbb65fb) | 29953c16 | `w4w extract` (tray: `irprops.cpl`), `w4w extras` 67 (`bthprops.cpl`, override). Category View: not listed (a general gap, see "Task 8a") |
 | 9 | Screenshots, showcase, docs | done 2026-12-20 | EeePC pictures | ba2d6613 | [showcase](../docs/showcase.md#bluetooth-devices-and-the-add-bluetooth-device-wizard): tray menu, wizard search and finish, Devices, Properties; docs/architecture.md "Bluetooth" |
@@ -672,7 +671,7 @@ Steps:
   `DisconnectProfile` (its "Not Connected" counts as done), on again + Apply → `ConnectProfile ... 0000110b`; renamed to
   "Wohnzimmer" → the mock's `Set Alias=Wohnzimmer`, the Devices list shows it; the name cleared → `Alias=` and "JBL GO"
   again in the page and the list. The phone: empty Services page.
-- Pictured: ![The Services page](../docs/images/showcase/bluetooth-services.png) (bench; an EeePC one after step 3).
+- Pictured: ![The Services page](../docs/images/showcase/bluetooth-services.png) (EeePC since 2026-12-21; step 3).
 
 #### Step 3, the EeePC (the user's yes 2026-12-20, 23:20, logged off)
 
@@ -691,7 +690,9 @@ the new applet is in `syswow64`. **In the session (2026-12-20 23:59 - 12-21 00:0
   (`module-bluetooth-policy` is loaded). Open: see "Question 7b-1" below.
 - Renamed to "Lautsprecher Küche": `bluetoothctl` showed `Alias: Lautsprecher Küche`, the Devices list the new name;
   the empty name gave "JBL GO" back (`Alias: JBL GO`).
-- Picture: after the fixed applet is in (it reaches the prefix at the next logon's stage, or by hand now).
+- The fixed applet (84572bc7) on the EeePC at 00:15: checkout, `bridge-wm/build.sh`, the new `bthprops.cpl` put into
+  `syswow64` as the logon's stage does (LOG.md). The JBL GO's page: five rows, "Remote Control" once; the iClever
+  keyboard's: "Drivers for keyboard, mice, etc. (HID)", checked. **EeePC picture** in the showcase (replaces the bench one).
 
 **Question 7b-1 (to the user): what happens after Audio Sink is checked again?**
 - (a) Leave it: checking Audio Sink again connects A2DP, but the sound comes back only after the speaker reconnects

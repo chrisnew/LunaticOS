@@ -47,9 +47,9 @@ A device's Properties also have XP's Services page: the services Linux uses with
 one disconnects it), and the General page renames the device (the name goes to BlueZ, so Linux shows it too; an empty
 name gives the device its own back).
 
-<img src="images/showcase/bluetooth-services.png" alt="JBL GO Properties, Services tab: This Bluetooth device offers the following services, with Audio Sink, Handsfree Telephony, Remote Control and Remote Control Target, all checked" width="366" />
+<img src="images/showcase/bluetooth-services.png" alt="JBL GO Properties, Services tab: This Bluetooth device offers the following services, with Audio Sink, Handsfree Telephony, Headset, Remote Control and Remote Control Target, all checked" width="367" />
 
-*Bench, 2026-12-20 (Wine L0012, the applet's Services page), with tools/bench/bluez-mock.py's speaker.*
+*EeePC, 2026-12-21 (repo 84572bc7, Wine L0012), with the JBL GO speaker.*
 
 ## Print Screen copies the screen to the clipboard
 
