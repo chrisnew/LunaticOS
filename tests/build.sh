@@ -144,3 +144,4 @@ compile "$out/agent-frame-test.exe" "$root/tests/agent-frame.c" -luser32 -lgdi32
 compile "$out/region-create-test.exe" "$root/tests/region-create.c" -lgdi32
 compile "$out/caret-owner-test.exe" "$root/tests/caret-owner.c" -luser32
 compile "$out/size-grip-test.exe" "$root/tests/size-grip.c" -luser32 -lgdi32
+compile "$out/ncm-frames-test.exe" -municode "$root/tests/ncm-frames.c" -luser32
