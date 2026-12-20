@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 269 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 270 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -424,6 +424,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | L0003 | server: a visible window that moves or changes size makes the server send a mouse move to the window under the pointer only when the pointer is in the window's old or new rectangle (window or visible, mapped as the server finds the window under the cursor): only then can the window under the pointer, or the place in it, change. Before, every step of a Linux window moving itself woke the program under the resting pointer, often the desktop (bench: xp-explorer 298 → 0.2 wakeups/s, wineserver 1,070 → 940). It belongs with 0001–0011, after 0250 | no | maybe |
 | L0004 | win32u: `get_text_metr_size` keeps the fonts it measured (the whole `LOGFONTW`, its text metrics and average width; six at most), measured again when the `LOGFONTW` differs or the process added or removed fonts. `SPI_GETNONCLIENTMETRICS` measured the menu, caption and small caption fonts every time, and each move or resize of a window with a sizing border asks for it four times (`get_min_max_info`): 18.6% of the proxy's CPU in a self-move on the EeePC. The values stay the same (`tests/nonclient-metrics.c`: 6.1 → 0.3 µs per call on the bench). It belongs with 0001–0011, after L0003 | no | maybe |
 | L0005 | winex11: the PropertyNotify of Wine's own `WM_NORMAL_HINTS` write (its serial that of the pending write or older) takes the hints from `pending_state` instead of reading the property back with `XGetWMNormalHints`: requests on one connection are processed in order, and only the client writes its `WM_NORMAL_HINTS` (ICCCM). The hints carry the position, so every step of a move wrote them and read them back, a round trip to the X server (3.4% of the proxy's CPU in a self-move on the EeePC). The state tracked stays the same (`+x11drv`: 60 writes, 60 notifications at the expected serial, no mismatch, before and after). It belongs with 0001–0011, after L0004 | no | good |
+| U0015 | win32u, user32, uxtheme: in the shell session the corner between a window's two scroll bars is filled whole and, at the bottom corner of a sizable window that is not maximized, carries a size grip (classic: `DrawFrameControl`, Luna: the style's `SBP_SIZEBOX`) whose hit test is `HTBOTTOMRIGHT`, so Notepad, folder windows and regedit size from it as on XP; a child's grip at its parent's corner sizes the top-level window. `DrawFrameControl`'s `DFCS_SCROLLSIZEGRIP` draws the bands measured on XP, 2000 and 7 from 4 to 48 pixels. Wine filled the corner a pixel short, without a grip, with `HTSIZE`. Upstream's 0225 (added 2026-12-18 as 0224); tests/size-grip.c | yes | no |
 
 ## Order
 
@@ -565,7 +566,8 @@ The sorting so far:
     the scheme's event is documented and right for every app; the XP-session check would go, and it needs a test), 0242 (the
     device manager functions are documented and would go one at a time with tests; the devices made from /proc and XP's INFs,
     and the ClassIcons value, are ours), 0212 (GetThemeSys* reading the handle's theme is documented; the 96 DPI
-    functions and XP's fixed sizes are behind the XP-session check).
+    functions and XP's fixed sizes are behind the XP-session check), U0015 (the size grip and its hit test are measured on
+    Windows but behind the opt-in; DrawFrameControl's measured grip bands would go on their own).
   - Large, or upstream may want another design: 0007 (a real race, fixed with a process-wide lock around every theme blit),
     0094 and 0097 (stubs and new DLLs for Windows 7's shell: one function at a time, for a program that needs it), 0095
     (RegisterMessagePumpHook, after ReactOS), 0102 (MUI files: check Wine and Wine Staging first), 0105, 0106 and 0108 (they
