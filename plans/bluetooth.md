@@ -19,9 +19,14 @@ BlueZ; the wizard's install step calls it for an audio device's or a peripheral'
 needs a Wine deploy (the user logged off) and the new applet, and asks the user first. **Task 7 done on the bench**
 (a device's Properties, the General tab); its Services tab needs Wine work and is task 7b, later. **Task 8a done on
 the bench** (setup installs the applet, XP's `irprops.cpl` and the override; checked on a prefix made afresh). **Task 8
-done on the bench** (XP's Bluetooth icon in the notification area, with XP's menu). **Next:** the EeePC step of 6b, 7,
-8a and 8 (Wine with L0010, then `setup.sh`; it waits for the user's yes, see "Task 8a"), then task 9 (showcase, with
-EeePC pictures).
+done on the bench** (XP's Bluetooth icon in the notification area, with XP's menu). **EeePC step under way** (the user's
+yes, 2026-12-20 evening, logged off): checkout 58abd531, Wine with L0010 deployed, Wine's own `syswow64/irprops.cpl`
+put back, `scripts/setup.sh --media … --wine-install ~/win4wine/.local/wine-install` running (log
+`~/setup-bluetooth.log`). At 18:20 it had kept the deployed Wine (no build), built the bridge, extracted the tray
+group again from the ISO (`irprops.cpl` now in `.local/assets/tray`, 380416 bytes: `w4w extract`'s first run from real
+media for it) and was in the prefix additions (since 18:11); it ended without errors (extras 67; the applet, XP's
+`irprops.cpl` in `C:\xp\tray` and the override in place; LOG.md entry). Then: the user logs on; the JBL GO through the wizard should play at once (6b); Properties
+(7), the tray icon (8). Then task 9 (showcase, with EeePC pictures).
 
 Goal: the EeePC's built-in Bluetooth works after every boot and resume, and the XP shell handles it the way XP SP2/SP3 did:
 **Bluetooth Devices** in the Control Panel, the **Add Bluetooth Device Wizard** for pairing, the Bluetooth icon in the

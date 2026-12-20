@@ -71,7 +71,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Permission prompt | The XP session runs `session/polkit_agent.py`; `credui.dll` in `~/win4wine/.local/assets/credui` (not in Git). Switch: `"permission_prompt": false` in `session.json` | Asks for an administrator's password when Linux wants one ([plans/uac.md](../../plans/uac.md)) | 2026-11-30 |
 | sudo | Without a password again since 2026-12-01 (`/etc/sudoers`: `%sudo ALL=(ALL:ALL) NOPASSWD: ALL`, `cr` is in `sudo`), set back by the user for the work on [plans/performance.md](../../plans/performance.md). Before: a password from 2026-11-30, when the user removed `NOPASSWD` "for the time being" | **Take it out again before the event:** with `NOPASSWD`, anyone with a terminal in the session is root without seeing the permission prompt | 2026-12-01 |
 | Go | `golang-go` (Debian's, 1.24), installed by `scripts/setup.sh` since 2026-12-13 | Builds the `w4w` tools (`.local/bin/w4w`) that extract, create and update the prefix, in place of the Python scripts | 2026-12-13 |
-| Bluetooth | `bluez` (`bluetooth.service` enabled by the user), `pulseaudio-module-bluetooth`; `bluetooth-setup`'s udev rule, unit and `/usr/local/libexec/win4wine-bt-retry` | The built-in Broadcom module sometimes does not start after a boot or resume; it is bound to `btusb` again ([plans/bluetooth.md](../../plans/bluetooth.md)). A speaker plays through PulseAudio. In the prefix by hand until plan task 8a: our `bthprops.cpl` and XP's `irprops.cpl` in `syswow64`, DllOverride `bthprops.cpl` = `native,builtin` | 2026-12-20 |
+| Bluetooth | `bluez` (`bluetooth.service` enabled by the user), `pulseaudio-module-bluetooth`; `bluetooth-setup`'s udev rule, unit and `/usr/local/libexec/win4wine-bt-retry` | The built-in Broadcom module sometimes does not start after a boot or resume; it is bound to `btusb` again ([plans/bluetooth.md](../../plans/bluetooth.md)). A speaker plays through PulseAudio. In the prefix through setup since 2026-12-20 evening (`w4w extras` 67, `w4w extract` tray): our `bthprops.cpl` in `syswow64`, XP's `irprops.cpl` in `C:\xp\tray`, DllOverride `bthprops.cpl` = `native,builtin` | 2026-12-20 |
 | Show-off | `screenfetch` | Shows people what's running on the machine | 2026-11-27 |
 | User folders | Profile `Desktop`, `Documents`, `Pictures`, `Music`, `Videos` (and `Downloads`, since the prefix was made) are links to `~/Desktop` …; `~/.config/user-dirs.dirs` (written by `xdg-user-dirs-update`); My Pictures, My Music, My Video(s) = `H:\Pictures`, `H:\Music`, `H:\Videos` (`.xp-shell-folders`). Backup of before: `~/xdg-backup-2026-12-18` | [plans/xdg-folders.md](../../plans/xdg-folders.md), made by `w4w stage` at each logon | 2026-12-18 |
 
@@ -99,6 +99,25 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-12-20: Wine with L0010 deployed (repo 58abd531); setup run: Bluetooth Devices through setup
+
+- **What:** with the user logged off (their yes): `git fetch fork && git checkout -B master fork/master` (58abd531); from
+  the dev machine `wine/container-build.sh --deploy 192.168.1.9` (debug build with Wine L0010; the previous install,
+  L0006-L0009, is `wine-install-old`); Wine's own `irprops.cpl` put back over the XP one copied by hand earlier today
+  (`cp .local/wine-install/lib/wine/i386-windows/irprops.cpl .local/prefix/drive_c/windows/syswow64/`); then
+  `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso --wine-install
+  ~/win4wine/.local/wine-install` (log `~/setup-bluetooth.log`, 18:0x-18:2x).
+- **Why:** L0010 makes the Add Bluetooth Device Wizard connect the speaker's audio after pairing (plan task 6b); setup now
+  brings the applet, XP's `irprops.cpl` and the override (task 8a), and xptray's Bluetooth icon (task 8).
+- **Result:** setup kept the deployed Wine, built the bridge, extracted the tray group again (16 files, `irprops.cpl`
+  among them), ran extras 67 ("Added"), no errors. In the prefix: `syswow64/bthprops.cpl` equal to `.local/bridge`'s
+  (md5 `c01c0c21…`), `C:\xp\tray\irprops.cpl`, `"bthprops.cpl"="native,builtin"`. The session test follows.
+- **Undo:** Wine: `mv .local/wine-install .local/wine-install-new && mv .local/wine-install-old .local/wine-install`,
+  logged off. The applet: `.local/bt-backup/bthprops.cpl` (Wine's placeholder) over `syswow64/bthprops.cpl` and
+  `wine reg delete 'HKCU\Software\Wine\DllOverrides' /v bthprops.cpl /f` (extras puts both back on its next run).
+- **Setup:** yes: this entry is setup's own run (repo 29953c16, `w4w extract` tray, `w4w extras` 67). It also closes the
+  "not yet" of the entry below.
 
 ### 2026-12-20: Wine with L0006-L0009 deployed (repo fd0d0509); Bluetooth Devices put into the prefix by hand
 
@@ -129,8 +148,8 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   logged off. The applet: `cp ~/win4wine/.local/bt-backup/bthprops.cpl $D/`,
   `cp ~/win4wine/.local/wine-install/lib/wine/i386-windows/irprops.cpl $D/` (Wine's own; the old one had no backup),
   `wine reg delete 'HKCU\Software\Wine\DllOverrides' /v bthprops.cpl /f`.
-- **Setup:** Wine: the patches are in `wine/patches/`, built by `scripts/setup.sh`. The applet: **not yet**, plan task 8a
-  (`w4w extras` puts it and the override in, `w4w extract` brings `irprops.cpl`).
+- **Setup:** Wine: the patches are in `wine/patches/`, built by `scripts/setup.sh`. The applet: since 29953c16 (plan task
+  8a), run on this machine in the entry above.
 
 ### 2026-12-20: Bluetooth start-up fix deployed (repo 5e26c0d): `bluetooth-setup` run
 
