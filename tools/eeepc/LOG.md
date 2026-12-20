@@ -112,7 +112,11 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   brings the applet, XP's `irprops.cpl` and the override (task 8a), and xptray's Bluetooth icon (task 8).
 - **Result:** setup kept the deployed Wine, built the bridge, extracted the tray group again (16 files, `irprops.cpl`
   among them), ran extras 67 ("Added"), no errors. In the prefix: `syswow64/bthprops.cpl` equal to `.local/bridge`'s
-  (md5 `c01c0c21…`), `C:\xp\tray\irprops.cpl`, `"bthprops.cpl"="native,builtin"`. The session test follows.
+  (md5 `c01c0c21…`), `C:\xp\tray\irprops.cpl`, `"bthprops.cpl"="native,builtin"`. In the session (18:57-19:32): the
+  Bluetooth icon in the notification area with XP's menu; the JBL GO's Properties; Remove; then, the speaker in pairing
+  mode, Add a Bluetooth Device from the icon's menu paired it ("Don't use a passkey") and
+  `bluez_sink.0C_A6_94_FB_01_F3.a2dp_sink` appeared by itself as the default output; `paplay` of XP's `tada.wav` came out
+  of the speaker (the user heard it).
 - **Undo:** Wine: `mv .local/wine-install .local/wine-install-new && mv .local/wine-install-old .local/wine-install`,
   logged off. The applet: `.local/bt-backup/bthprops.cpl` (Wine's placeholder) over `syswow64/bthprops.cpl` and
   `wine reg delete 'HKCU\Software\Wine\DllOverrides' /v bthprops.cpl /f` (extras puts both back on its next run).

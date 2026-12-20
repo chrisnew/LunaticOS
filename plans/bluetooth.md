@@ -25,7 +25,17 @@ put back, `scripts/setup.sh --media … --wine-install ~/win4wine/.local/wine-in
 `~/setup-bluetooth.log`). At 18:20 it had kept the deployed Wine (no build), built the bridge, extracted the tray
 group again from the ISO (`irprops.cpl` now in `.local/assets/tray`, 380416 bytes: `w4w extract`'s first run from real
 media for it) and was in the prefix additions (since 18:11); it ended without errors (extras 67; the applet, XP's
-`irprops.cpl` in `C:\xp\tray` and the override in place; LOG.md entry). Then: the user logs on; the JBL GO through the wizard should play at once (6b); Properties
+`irprops.cpl` in `C:\xp\tray` and the override in place; LOG.md entry). **In the session (18:57-18:58):** the
+Bluetooth icon is there; its menu is XP's (no taskbar menu over it); Show Bluetooth Devices opens the sheet with a
+taskbar button, the JBL GO "Connected" (it had reconnected by itself, with a `bluez_sink` already); its Properties:
+"Headset (Audio Device)" (the class it reports), address, last connected now, Connected; Remove removed it from BlueZ
+(its sink went too). Pictures in `.local/showcase-pending/bluetooth/eeepc-*`. **19:30-19:32, the user's speaker in
+pairing mode:** Add a Bluetooth Device from the icon's menu ran the wizard on its own (taskbar button); the search found
+"JBL GO, New device"; "Don't use a passkey"; both marks checked, the completing page. BlueZ: Paired, Bonded, Connected,
+Trusted no. **`bluez_sink.0C_A6_94_FB_01_F3.a2dp_sink` appeared by itself and is the default output** (this afternoon,
+before L0010: none). `paplay` of XP's `tada.wav` on the default output: played, and **the user heard it from the JBL GO**.
+**So 6b, 7, 8a and 8 are checked on the EeePC.** **Next:** task 9 (showcase, with the EeePC pictures in
+`.local/showcase-pending/bluetooth/`). Then (done above) the user logs on; the JBL GO through the wizard should play at once (6b); Properties
 (7), the tray icon (8). Then task 9 (showcase, with EeePC pictures).
 
 Goal: the EeePC's built-in Bluetooth works after every boot and resume, and the XP shell handles it the way XP SP2/SP3 did:
@@ -142,12 +152,12 @@ Decided (by the plan, unless the user says otherwise):
 | 4 | How good the chip is: range, pairing, audio to the user's headphones or speaker | in progress | EeePC | | JBL GO paired (by the user, `bluetoothctl`) and plays, 5.4 % CPU (Findings); left: a longer piece, range, running Wine streams |
 | 5 | Our applet: Bluetooth Devices with its Devices and Options tabs | done 2026-12-20 | bench | 771e750f, 923e75c2 (L0008) | see Task 5's As built |
 | 6 | The Add Bluetooth Device Wizard: search, passkey or none, pairing, finish | done 2026-12-20 | bench (mock), EeePC | fd0d0509, 75598841 (L0009), 5882cb58 (mock), 5847c978 | Wine L0009; checked on the EeePC 2026-12-20 (pairing; audio needs 6b) |
-| 6b | Connect the device after pairing, so that a speaker plays at once | done 2026-12-20 | bench (mock); EeePC pending | 9a809982 (L0010), 2ba4985e (mock), 424808cd (applet) | Option (a): Wine L0010 and the wizard's install step; see Task 6, "As built (6b)". On the EeePC: a speaker that plays right after the wizard, still to check |
+| 6b | Connect the device after pairing, so that a speaker plays at once | done 2026-12-20 | bench (mock), EeePC (speaker plays after the wizard) | 9a809982 (L0010), 2ba4985e (mock), 424808cd (applet) | Option (a): Wine L0010 and the wizard's install step; see Task 6, "As built (6b)". On the EeePC: a speaker that plays right after the wizard, still to check |
 | 6c | Devices that need a PIN or a typed passkey (older devices, keyboards) | open, later | | | Wine's agent rejects `RequestPinCode`, `RequestPasskey`, `DisplayPasskey`: a Wine patch, then the wizard's two PIN choices |
-| 7 | A device's Properties (General, Services) and Remove | done 2026-12-20 (General) | bench (mock) | 94dc5e53 | General tab; Remove was done in task 5; Services is 7b. See "Task 7" |
+| 7 | A device's Properties (General, Services) and Remove | done 2026-12-20 (General) | bench (mock), EeePC | 94dc5e53 | General tab; Remove was done in task 5; Services is 7b. See "Task 7" |
 | 7b | Properties: the Services tab, and renaming a device | open, later | | | Wine: `BluetoothEnumerateInstalledServices` and `BluetoothUpdateDeviceRecord` are stubs, and `winebth.sys` does not read a classic device's `UUIDs`. See "Task 7" |
-| 8 | The Bluetooth icon in the notification area (xptray) | done 2026-12-20 | bench (mock); EeePC pending | d1660a46 | XP's icon and menu 2140; see "Task 8" |
-| 8a | Install through setup (`w4w extras`), Control Panel entry, the EeePC | done 2026-12-20 on the bench; EeePC pending | bench (fresh prefix) | 29953c16 | `w4w extract` (tray: `irprops.cpl`), `w4w extras` 67 (`bthprops.cpl`, override). Category View: not listed (a general gap, see "Task 8a") |
+| 8 | The Bluetooth icon in the notification area (xptray) | done 2026-12-20 | bench (mock), EeePC | d1660a46 | XP's icon and menu 2140; see "Task 8" |
+| 8a | Install through setup (`w4w extras`), Control Panel entry, the EeePC | done 2026-12-20 | bench (fresh prefix), EeePC (setup run, adbb65fb) | 29953c16 | `w4w extract` (tray: `irprops.cpl`), `w4w extras` 67 (`bthprops.cpl`, override). Category View: not listed (a general gap, see "Task 8a") |
 | 9 | Screenshots, showcase, docs | open | | | |
 
 ### Task 1: the start-up fix (after D1)
