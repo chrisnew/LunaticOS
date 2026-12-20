@@ -13,7 +13,7 @@
  *
  * Pages: Devices (the paired devices, grouped as XP groups them; Add, which runs
  * XP's Add Bluetooth Device Wizard; Remove) and Options (discovery,
- * connections). Properties is task 7 of the plan. Public Win32 APIs only. */
+ * connections), a device's Properties (General). Public Win32 APIs only. */
 #ifndef UNICODE
 #define UNICODE
 #endif
@@ -306,8 +306,7 @@ static void update_buttons(HWND page, struct devices *devices)
 {
     EnableWindow(GetDlgItem(page, IDC_REMOVE), selected(devices) != NULL);
     EnableWindow(GetDlgItem(page, IDC_ADD), radio != NULL);
-    /* A device's Properties: task 7. */
-    EnableWindow(GetDlgItem(page, IDC_PROPERTIES), FALSE);
+    EnableWindow(GetDlgItem(page, IDC_PROPERTIES), selected(devices) != NULL);
 }
 
 static void remove_device(HWND page, struct devices *devices)
@@ -1229,6 +1228,141 @@ static BOOL add_device_wizard(HWND owner)
     return wizard.added;
 }
 
+/* A device's Properties: XP's General page (138). The name stays read-only:
+ * renaming needs BluetoothUpdateDeviceRecord, a stub in Wine. The Services
+ * page (139) waits for the device's services from Wine (plan task 7b). */
+#define DLG_GENERAL 138
+#define IDC_GENERAL_ICON 1041
+#define IDC_GENERAL_NAME 1042
+#define IDC_GENERAL_TYPE 1038
+#define IDC_GENERAL_ADDRESS 1049
+#define IDC_GENERAL_LAST 1052
+#define IDC_GENERAL_CONNECTION 1051
+#define STR_UNKNOWN 1018
+#define STR_PROPERTIES 1025
+#define STR_NOT_CONNECTED 144
+#define STR_DATE_AT_TIME 2064
+
+/* XP's names of the classes of device (strings 2001-2044), by major and minor class. */
+static UINT device_type(ULONG cod)
+{
+    static const UINT computers[] = { 2029, 2030, 2031, 2032, 2033, 2034, 2035 };
+    static const UINT phones[] = { 2036, 2037, 2038, 2039, 2040 };
+    static const UINT audio[] = { 2041, 2042, 2043, 0, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010,
+                                  2011, 2012, 2013, 0, 2014 };
+    static const UINT pointing[] = { 2017, 2018, 2019, 2020, 2021 };
+    UINT major = (cod >> 8) & 0x1f, minor = (cod >> 2) & 0x3f;
+
+    switch (major)
+    {
+    case 0: return 2028;
+    case 1: return minor < ARRAYSIZE(computers) ? computers[minor] : 2029;
+    case 2: return minor < ARRAYSIZE(phones) ? phones[minor] : 2036;
+    case 3: return 2026;
+    case 4: return minor < ARRAYSIZE(audio) && audio[minor] ? audio[minor] : 2041;
+    case 5:
+        if ((minor >> 4) == 1) return 2015;
+        if ((minor >> 4) == 2) return 2016;
+        return (minor & 0xf) < ARRAYSIZE(pointing) ? pointing[minor & 0xf] : 2017;
+    case 6:
+        if (minor & 0x20) return 2025;
+        if (minor & 0x10) return 2024;
+        if (minor & 0x08) return 2023;
+        if (minor & 0x04) return 2022;
+        return 2027;
+    }
+    return 2027;
+}
+
+static BOOL known_time(const SYSTEMTIME *time)
+{
+    return time->wYear >= 1601;
+}
+
+/* "Last connected": when Wine says, or now for a device connected now (Wine
+ * keeps no time of a device's last connection); else Unknown. Wine's times are
+ * UTC, as Windows'. */
+static void last_connected(const BLUETOOTH_DEVICE_INFO *info, WCHAR *text, int chars)
+{
+    SYSTEMTIME now, local;
+    const SYSTEMTIME *when = NULL;
+    WCHAR format[32], date[64], clock[64];
+    const DWORD_PTR args[] = { (DWORD_PTR)date, (DWORD_PTR)clock };
+
+    if (known_time(&info->stLastUsed)) when = &info->stLastUsed;
+    else if (info->fConnected)
+    {
+        GetSystemTime(&now);
+        when = &now;
+    }
+    if (!when || !SystemTimeToTzSpecificLocalTime(NULL, when, &local) ||
+        !GetDateFormatW(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &local, NULL, date, ARRAYSIZE(date)) ||
+        !GetTimeFormatW(LOCALE_USER_DEFAULT, TIME_NOSECONDS, &local, NULL, clock, ARRAYSIZE(clock)))
+    {
+        xp_string(STR_UNKNOWN, L"Unknown", text, chars);
+        return;
+    }
+    xp_string(STR_DATE_AT_TIME, L"%1 at %2", format, ARRAYSIZE(format));
+    if (!FormatMessageW(FORMAT_MESSAGE_FROM_STRING | FORMAT_MESSAGE_ARGUMENT_ARRAY, format, 0, 0, text, chars,
+                        (va_list *)args))
+        wsprintfW(text, L"%s %s", date, clock);
+}
+
+static INT_PTR CALLBACK general_page(HWND page, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    const struct entry *entry;
+    WCHAR text[128];
+    const BYTE *rgb;
+
+    (void)wparam;
+    switch (message)
+    {
+    case WM_INITDIALOG:
+        entry = (const struct entry *)((PROPSHEETPAGEW *)lparam)->lParam;
+        /* The entry's icon belongs to the list: the page gets its own. */
+        SendDlgItemMessageW(page, IDC_GENERAL_ICON, STM_SETICON, (WPARAM)CopyIcon(entry->icon), 0);
+        SetDlgItemTextW(page, IDC_GENERAL_NAME, entry->text);
+        SendDlgItemMessageW(page, IDC_GENERAL_NAME, EM_SETREADONLY, TRUE, 0);
+        xp_string(device_type(entry->info.ulClassofDevice), L"Unclassified Device", text, ARRAYSIZE(text));
+        SetDlgItemTextW(page, IDC_GENERAL_TYPE, text);
+        rgb = entry->info.Address.rgBytes;
+        wsprintfW(text, L"%02x:%02x:%02x:%02x:%02x:%02x", rgb[5], rgb[4], rgb[3], rgb[2], rgb[1], rgb[0]);
+        SetDlgItemTextW(page, IDC_GENERAL_ADDRESS, text);
+        last_connected(&entry->info, text, ARRAYSIZE(text));
+        SetDlgItemTextW(page, IDC_GENERAL_LAST, text);
+        if (entry->info.fConnected) xp_string(STR_CONNECTED, L"Connected", text, ARRAYSIZE(text));
+        else xp_string(STR_NOT_CONNECTED, L"Not connected", text, ARRAYSIZE(text));
+        SetDlgItemTextW(page, IDC_GENERAL_CONNECTION, text);
+        return TRUE;
+    case WM_DESTROY:
+        DestroyIcon((HICON)SendDlgItemMessageW(page, IDC_GENERAL_ICON, STM_GETICON, 0, 0));
+        break;
+    }
+    return FALSE;
+}
+
+static void device_properties(HWND page, struct devices *devices)
+{
+    struct entry *entry = selected(devices);
+    HPROPSHEETPAGE pages[1];
+    PROPSHEETHEADERW header;
+    WCHAR format[64], caption[BLUETOOTH_MAX_NAME_SIZE + 64];
+
+    if (!entry) return;
+    pages[0] = make_page(DLG_GENERAL, general_page, 0, 0, (LPARAM)entry, NULL);
+    xp_string(STR_PROPERTIES, L"%s Properties", format, ARRAYSIZE(format));
+    wsprintfW(caption, format, entry->text);
+    ZeroMemory(&header, sizeof(header));
+    header.dwSize = sizeof(header);
+    header.dwFlags = PSH_NOCONTEXTHELP | PSH_NOAPPLYNOW;
+    header.hwndParent = GetParent(page);
+    header.hInstance = self;
+    header.pszCaption = caption;
+    header.nPages = ARRAYSIZE(pages);
+    header.phpage = pages;
+    PropertySheetW(&header);
+}
+
 static INT_PTR CALLBACK devices_page(HWND page, UINT message, WPARAM wparam, LPARAM lparam)
 {
     struct devices *devices = (struct devices *)GetWindowLongPtrW(page, DWLP_USER);
@@ -1257,6 +1391,8 @@ static INT_PTR CALLBACK devices_page(HWND page, UINT message, WPARAM wparam, LPA
                 SendMessageW(devices->list, LB_SETCURSEL, index + 1, 0);
             update_buttons(page, devices);
         }
+        else if (LOWORD(wparam) == IDC_LIST && HIWORD(wparam) == LBN_DBLCLK) device_properties(page, devices);
+        else if (LOWORD(wparam) == IDC_PROPERTIES) device_properties(page, devices);
         else if (LOWORD(wparam) == IDC_REMOVE) remove_device(page, devices);
         else if (LOWORD(wparam) == IDC_ADD && add_device_wizard(GetParent(page)))
         {

@@ -16,8 +16,9 @@ the wizard BlueZ says Connected, but PulseAudio has no output for it until its p
 (`bluetoothctl connect` did it once by hand; PulseAudio then made it the default output by itself). So 6b is needed for
 the demo: option (a). **6b done on the bench** (Wine L0010: `BluetoothSetServiceState` connects a profile through
 BlueZ; the wizard's install step calls it for an audio device's or a peripheral's services). Not yet on the EeePC: that
-needs a Wine deploy (the user logged off) and the new applet, and asks the user first. **Next:** task 7 (Properties), on
-the bench.
+needs a Wine deploy (the user logged off) and the new applet, and asks the user first. **Task 7 done on the bench**
+(a device's Properties, the General tab); its Services tab needs Wine work and is task 7b, later. **Next:** task 8a
+(setup installs the applet, `irprops.cpl` and the override; bench first), then task 8 (the notification-area icon).
 
 Goal: the EeePC's built-in Bluetooth works after every boot and resume, and the XP shell handles it the way XP SP2/SP3 did:
 **Bluetooth Devices** in the Control Panel, the **Add Bluetooth Device Wizard** for pairing, the Bluetooth icon in the
@@ -135,7 +136,8 @@ Decided (by the plan, unless the user says otherwise):
 | 6 | The Add Bluetooth Device Wizard: search, passkey or none, pairing, finish | done 2026-12-20 | bench (mock), EeePC | fd0d0509, 75598841 (L0009), 5882cb58 (mock), 5847c978 | Wine L0009; checked on the EeePC 2026-12-20 (pairing; audio needs 6b) |
 | 6b | Connect the device after pairing, so that a speaker plays at once | done 2026-12-20 | bench (mock); EeePC pending | 9a809982 (L0010), 2ba4985e (mock), (applet: this commit) | Option (a): Wine L0010 and the wizard's install step; see Task 6, "As built (6b)". On the EeePC: a speaker that plays right after the wizard, still to check |
 | 6c | Devices that need a PIN or a typed passkey (older devices, keyboards) | open, later | | | Wine's agent rejects `RequestPinCode`, `RequestPasskey`, `DisplayPasskey`: a Wine patch, then the wizard's two PIN choices |
-| 7 | A device's Properties (General, Services) and Remove | open | | | |
+| 7 | A device's Properties (General, Services) and Remove | done 2026-12-20 (General) | bench (mock) | (this commit) | General tab; Remove was done in task 5; Services is 7b. See "Task 7" |
+| 7b | Properties: the Services tab, and renaming a device | open, later | | | Wine: `BluetoothEnumerateInstalledServices` and `BluetoothUpdateDeviceRecord` are stubs, and `winebth.sys` does not read a classic device's `UUIDs`. See "Task 7" |
 | 8 | The Bluetooth icon in the notification area (xptray) | open | | | XP shows it while a radio is there |
 | 8a | Install through setup (`w4w extras`), Control Panel entry, the EeePC | open | | | Wine L0006-L0009 deploy with it |
 | 9 | Screenshots, showcase, docs | open | | | |
@@ -441,6 +443,25 @@ speaker (Findings: Debian has no `module-switch-on-connect`).
   again, an unoffered service 1060, a bad flag 87).
 - Still to check on the EeePC (asks the user first; a Wine deploy needs them logged off): the JBL GO plays right after
   the wizard, without `bluetoothctl`.
+
+### Task 7: a device's Properties
+
+#### As built (2026-12-20, bench)
+
+- Properties (and a double-click on a tile) opens "*name* Properties" (string 1025) with XP's General page (dialog 138):
+  the device's picture, its name, "Type of device" from its class of device in XP's own names (strings 2001-2044, e.g.
+  "Loudspeaker (Audio Device)", "Mobile Phone"), the address, "Last connected" and "Connection" ("Connected" 1017,
+  "Not connected" 144).
+- "Last connected": Wine keeps no time of a device's last connection (`stLastUsed` is set only in a pairing request),
+  so a device connected now shows now ("%1 at %2", 2064), another one "Unknown" (1018).
+- The name is read-only: renaming needs `BluetoothUpdateDeviceRecord` (a stub in Wine; BlueZ's `Alias` would do it).
+- Checked on the bench with the mock's speaker, connected and disconnected; picture in
+  `.local/showcase-pending/bluetooth/bench-properties-general.png` (for task 9; EeePC pictures preferred).
+- **Not done (7b):** XP's Services page (139) lists the device's services with a check box each (checked = installed;
+  unchecking calls `BluetoothSetServiceState`). It needs Wine: `winebth.sys` to read a classic device's `UUIDs` from
+  BlueZ, and `BluetoothEnumerateInstalledServices` to return them (Windows returns the enabled ones; BlueZ enables
+  every profile it supports, so its list would be the device's UUIDs that BlueZ has a profile for). Little to show at
+  the event, so after 8a, 8 and 9.
 
 ## Later
 
