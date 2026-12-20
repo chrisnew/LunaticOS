@@ -48,7 +48,8 @@ by itself** (PulseAudio 17, no setup change needed; see "Task 4: a playing strea
 own CPU use: the same on the built-in card (52 %), so not Bluetooth; its main thread draws** (Modern skin, ~64,000
 Wine system calls/s, each with an `arch_prctl` on the Atom; see "Task 4: Winamp's own CPU use"). The classic-skin
 test was offered; the user stopped there (Winamp unchanged). **Task 4 closed** (2026-12-20, the user: range is
-skipped too). **Now: task 6c** (devices that need a PIN or a typed passkey; design in "Task 6c"), then 7b. Range another
+skipped too). **Now: task 6c** (devices that need a PIN or a typed passkey; design in "Task 6c"): Wine L0011 and the mock done
+and checked on the bench with `tests/bluetooth-auth.c`; next the wizard's passkey choices (step 3). Then 7b. Range another
 day, 7b and 6c later. Then (done above) the user logs on; the JBL GO through the wizard should play at once (6b); Properties
 (7), the tray icon (8). Then task 9 (showcase, with EeePC pictures).
 
@@ -176,7 +177,7 @@ Decided (by the plan, unless the user says otherwise):
 | 5 | Our applet: Bluetooth Devices with its Devices and Options tabs | done 2026-12-20 | bench, EeePC (speaker picture, Options label) | 771e750f, 923e75c2 (L0008), f33ebd7d | see Task 5's As built |
 | 6 | The Add Bluetooth Device Wizard: search, passkey or none, pairing, finish | done 2026-12-20 | bench (mock), EeePC | fd0d0509, 75598841 (L0009), 5882cb58 (mock), 5847c978 | Wine L0009; checked on the EeePC 2026-12-20 (pairing; audio needs 6b) |
 | 6b | Connect the device after pairing, so that a speaker plays at once | done 2026-12-20 | bench (mock), EeePC (speaker plays after the wizard) | 9a809982 (L0010), 2ba4985e (mock), 424808cd (applet) | Option (a): Wine L0010 and the wizard's install step; see Task 6, "As built (6b)". On the EeePC 2026-12-20: the JBL GO's sink came by itself and played |
-| 6c | Devices that need a PIN or a typed passkey (older devices, keyboards) | in progress (2026-12-20) | | | Wine's agent rejects `RequestPinCode`, `RequestPasskey`, `DisplayPasskey`: a Wine patch, then the wizard's two PIN choices |
+| 6c | Devices that need a PIN or a typed passkey (older devices, keyboards) | in progress (2026-12-20): Wine L0011 and the mock done on the bench; the wizard next | bench (probe) | (L0011 commit) | Wine's agent rejects `RequestPinCode`, `RequestPasskey`, `DisplayPasskey`: a Wine patch, then the wizard's two PIN choices |
 | 7 | A device's Properties (General, Services) and Remove | done 2026-12-20 (General) | bench (mock), EeePC | 94dc5e53 | General tab; Remove was done in task 5; Services is 7b. See "Task 7" |
 | 7b | Properties: the Services tab, and renaming a device | open, later | | | Wine: `BluetoothEnumerateInstalledServices` and `BluetoothUpdateDeviceRecord` are stubs, and `winebth.sys` does not read a classic device's `UUIDs`. See "Task 7" |
 | 8 | The Bluetooth icon in the notification area (xptray) | done 2026-12-20 | bench (mock), EeePC | d1660a46 | XP's icon and menu 2140; see "Task 8" |
@@ -514,6 +515,29 @@ Steps:
    passkey") on, "Choose a passkey for me" makes up an eight-digit one, as XP; page 143 shows or asks as above.
 4. Bench: each kind of device through the wizard; then the EeePC (Wine deploy, asks the user) with whatever device the
    user has that pairs this way.
+
+#### As built (steps 1 and 2, 2026-12-20, bench)
+
+- **Wine L0011** (`winebth-pin-passkey-pairing`, after L0010; upstream: good). The agent queues `RequestPinCode`
+  (`LEGACY`), `RequestPasskey` (`PASSKEY`) and `RequestConfirmation` as requests that wait for the answer, and sends it
+  back as BlueZ's string, uint32 or empty reply; `DisplayPasskey` and `DisplayPinCode` become a
+  `PASSKEY_NOTIFICATION` request (BlueZ gets its empty reply at once; DisplayPasskey's repeats per typed key are not
+  passed on again). The response IOCTL carries the PIN; `BluetoothSendAuthenticationResponseEx` checks the PIN length
+  (1-16) and the passkey (≤ 999999). Fixed on the way: a cancelled request freed its device name twice, and a
+  rejection was sent as `org.bluez.Rejected` (BlueZ's name is `org.bluez.Error.Rejected`). Not done: Wine's own
+  fallback question (a MessageBox when no program registered for the device) still knows only comparison and
+  notification; our wizard registers, so it does not need it.
+- **The mock**: `--pairing pin` with `--pin TEXT` (a wrong PIN fails with `AuthenticationFailed`), `passkey` (prints
+  the digits, `list` shows `passkey:NNNNNN`), `display` (DisplayPasskey, then "types" a digit every 0.6 s after 5 s,
+  then Cancel), `keyboard` (DisplayPinCode, the same; RequestPinCode if the agent answers UnknownMethod).
+- **Probe** `tests/bluetooth-auth.c`, 32-bit, on the bench (w4w-bt): a PIN phone with the right PIN (1234 and 0000:
+  paired; an empty PIN refused with 87 first), with a wrong one (9999: `BluetoothAuthenticateDeviceEx` 1359, the mock
+  logs `Authentication Failed`), a passkey device (the mock's digits through stdin: paired; 1000000 refused with 87), a
+  2.1 keyboard (notification 038031, the mock types it: paired), a 2.0 keyboard (DisplayPinCode 496271: paired), and a
+  phone's comparison (paired, as before): every line PASS. Found meanwhile: Wine's `BluetoothFindFirstDevice` needs a
+  radio handle (NULL is a semi-stub that fails), and the mock shows one device per second, so with eight devices in
+  range a 5 s search missed the last (noted in the bench skill).
+- Next: step 3, the wizard.
 
 ### Task 7: a device's Properties
 

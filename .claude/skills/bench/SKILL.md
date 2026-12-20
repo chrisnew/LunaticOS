@@ -177,6 +177,12 @@ inquiry of SECONDS. Run probes with `WINEPREFIX=$P $W …` in `bench.sh sh`: wit
 Since `start` may begin the wineserver from another process, a `DEBUG` trace of `winedevice.exe` can land in
 `xp-shell.log` instead of `proxy.log`: grep both.
 
+`tests/bluetooth-auth.c` (`bluetooth-auth-test.exe ADDRESS legacy|passkey|notification|comparison [ANSWER|-]
+[paired|failed]`) pairs one mock device and answers its PIN, passkey or comparison (its head has the mock's devices for
+each). For `passkey`, `-` reads the digits the mock shows from standard input, once `bluez-mock.py list` has them. The
+mock shows devices one per second in a search, and the probe searches for 5 s: keep few devices in range (`device
+remove` the rest), or it reports "not found".
+
 - As bluetoothd does, the mock forgets a device it found but that is not paired 30 s after a search ends (its log:
   `temporary NAME removed`).
 - Wine's agent registers with the mock once, when the session starts: after the mock is restarted (`kill` its

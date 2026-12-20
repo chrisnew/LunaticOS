@@ -9,17 +9,21 @@
   tools/bench/bench.sh bt NAME list
 
 Options of device add: --kind phone|speaker|headset|mouse|keyboard|computer (its class and icon; default phone),
---label TEXT (its name; default DEVICE), --address AA:BB:.., --pairing confirm|justworks|pin|refuse (default:
-confirm for a phone or computer, justworks for the rest), --hidden (in range, but not discoverable), --paired
-(paired already, as after an earlier session).
+--label TEXT (its name; default DEVICE), --address AA:BB:.., --pairing confirm|justworks|pin|passkey|display|
+keyboard|refuse (default: confirm for a phone or computer, justworks for the rest), --pin TEXT (for --pairing pin:
+the PIN printed in the device's documentation; without it the device takes any PIN, as a phone whose user types the
+same one), --hidden (in range, but not discoverable), --paired (paired already, as after an earlier session).
 
 bench.sh runs "bluez-mock.py serve" as root on the container's system bus, where it owns org.bluez: Wine's
 winebth.sys and bluetoothctl talk to it as to bluetoothd 5.82. It covers what winebth.sys uses (dlls/winebth.sys/
 dbus.c): the object manager at /, Adapter1 (discovery, RemoveDevice, Discoverable and Connectable), Device1 (Pair,
 CancelPairing, Connect, Disconnect), AgentManager1, and the calls bluetoothd makes into the registered agent:
 pairing a "confirm" device asks the agent RequestConfirmation with a six-digit number, a "pin" device asks
-RequestPinCode (a legacy device of Bluetooth 2.0), a "justworks" device pairs without asking (a speaker), and a
-"refuse" device rejects the pairing. As bluetoothd does, discovery shows the discoverable devices in range one by
+RequestPinCode (a legacy device of Bluetooth 2.0), a "passkey" device shows six digits (printed here and in list)
+and asks RequestPasskey for them, a "display" device (a keyboard with Secure Simple Pairing) asks DisplayPasskey and
+then "types" the digits one by one (DisplayPasskey with entered = 1..6, then Cancel when paired), a "keyboard" device
+(Bluetooth 2.0) asks DisplayPinCode and types it the same way (or RequestPinCode when the agent does not know
+DisplayPinCode), a "justworks" device pairs without asking (a speaker), and a "refuse" device rejects the pairing. As bluetoothd does, discovery shows the discoverable devices in range one by
 one, and a device that was found but not paired is removed 30 s after discovery stops. Not covered: GATT, Low
 Energy, services, audio.
 """
@@ -262,7 +266,7 @@ class Mock:
         self.add(path, {DEVICE: {
             'Address': device['address'], 'AddressType': 'public', 'Name': device['label'], 'Alias': device['label'],
             'Class': klass, 'Icon': icon, 'Paired': device['paired'], 'Bonded': device['paired'],
-            'Trusted': device['paired'], 'LegacyPairing': device['pairing'] == 'pin',
+            'Trusted': device['paired'], 'LegacyPairing': device['pairing'] in ('pin', 'keyboard'),
             'RSSI': -40 - random.randrange(30) if device['in_range'] else 0,
             'UUIDs': uuids if device['paired'] else [], 'Adapter': self.radio}})
         return path
@@ -372,31 +376,86 @@ class Mock:
                              and False)
             return
         sender, agent_path = agent
-        if mode == 'confirm':
-            passkey = random.randrange(1000000)
-            device['passkey'] = passkey
-            agent_method, body, reply_type = 'RequestConfirmation', GLib.Variant('(ou)', (path, passkey)), None
-        else:
-            agent_method, body, reply_type = 'RequestPinCode', GLib.Variant('(o)', (path,)), GLib.VariantType('(s)')
-        print(f'asking agent {sender} {agent_path}: {agent_method}', flush=True)
+        device['agent'] = (sender, agent_path)
 
-        def answered(bus, result):
+        def ask(agent_method, body, reply_type, answered):
+            print(f'asking agent {sender} {agent_path}: {agent_method}', flush=True)
+            self.bus.call(sender, agent_path, AGENT, agent_method, body, reply_type, Gio.DBusCallFlags.NONE,
+                          60000, None, lambda bus, result: answer(agent_method, bus, result, answered))
+
+        def answer(agent_method, bus, result, answered):
             try:
                 reply = bus.call_finish(result)
             except GLib.Error as error:
                 print(f'agent answered {agent_method}: {error.message}', flush=True)
-                if device.get('pairing_call') is done:
-                    kind = ('AuthenticationCanceled' if 'Canceled' in error.message or 'Cancel' in error.message
-                            else 'AuthenticationRejected' if 'Rejected' in error.message else 'AuthenticationFailed')
-                    done((f'org.bluez.Error.{kind}', error.message))
+                if device.get('pairing_call') is not done:
+                    return
+                if 'UnknownMethod' in error.message and agent_method == 'DisplayPinCode':
+                    # As bluetoothd: an agent without DisplayPinCode is asked RequestPinCode.
+                    ask('RequestPinCode', GLib.Variant('(o)', (path,)), GLib.VariantType('(s)'), check_pin)
+                    return
+                kind = ('AuthenticationCanceled' if 'Cancel' in error.message
+                        else 'AuthenticationRejected' if 'Rejected' in error.message else 'AuthenticationFailed')
+                done((f'org.bluez.Error.{kind}', error.message))
                 return
-            print(f'agent answered {agent_method}: {reply.unpack() if reply else ""}', flush=True)
+            value = reply.unpack()[0] if reply and len(reply.unpack()) else None
+            print(f'agent answered {agent_method}: {"" if value is None else value}', flush=True)
             if device.get('pairing_call') is done:
-                GLib.timeout_add(800, lambda: done() and False)
+                answered(value)
 
-        device['agent'] = (sender, agent_path)
-        self.bus.call(sender, agent_path, AGENT, agent_method, body, reply_type, Gio.DBusCallFlags.NONE,
-                      60000, None, answered)
+        def paired_after(value):
+            GLib.timeout_add(800, lambda: done() and False)
+
+        def check_pin(pin):
+            if device.get('pin') and pin != device['pin']:
+                GLib.timeout_add(800, lambda: done(('org.bluez.Error.AuthenticationFailed',
+                                                    'Authentication Failed')) and False)
+            else:
+                paired_after(pin)
+
+        def check_passkey(passkey):
+            if passkey != device['passkey']:
+                GLib.timeout_add(800, lambda: done(('org.bluez.Error.AuthenticationFailed',
+                                                    'Authentication Failed')) and False)
+            else:
+                paired_after(passkey)
+
+        def type_digits(shown):
+            # The user types the digits on the device, one every 0.6 s after 5 s; bluetoothd tells the agent how many
+            # (DisplayPasskey only), and calls Cancel once the pairing is over.
+            def key(entered):
+                if device.get('pairing_call') is not done:
+                    return False
+                if entered <= 6:
+                    if mode == 'display':
+                        self.bus.call(sender, agent_path, AGENT, 'DisplayPasskey',
+                                      GLib.Variant('(ouq)', (path, device['passkey'], entered)), None,
+                                      Gio.DBusCallFlags.NONE, 5000, None, lambda *a: None)
+                    print(f'{name}: typed {entered} of 6', flush=True)
+                    GLib.timeout_add(600, lambda: key(entered + 1) and False)
+                    return False
+                done()
+                self.bus.call(sender, agent_path, AGENT, 'Cancel', None, None, Gio.DBusCallFlags.NONE, 5000, None,
+                              lambda *a: None)
+                return False
+            GLib.timeout_add(5000, lambda: key(1) and False)
+
+        if mode == 'confirm':
+            passkey = random.randrange(1000000)
+            device['passkey'] = passkey
+            ask('RequestConfirmation', GLib.Variant('(ou)', (path, passkey)), None, paired_after)
+        elif mode == 'pin':
+            ask('RequestPinCode', GLib.Variant('(o)', (path,)), GLib.VariantType('(s)'), check_pin)
+        elif mode == 'passkey':
+            device['passkey'] = random.randrange(1000000)
+            print(f'{name} shows the passkey {device["passkey"]:06d}', flush=True)
+            ask('RequestPasskey', GLib.Variant('(o)', (path,)), GLib.VariantType('(u)'), check_passkey)
+        elif mode == 'display':
+            device['passkey'] = random.randrange(1000000)
+            ask('DisplayPasskey', GLib.Variant('(ouq)', (path, device['passkey'], 0)), None, type_digits)
+        else:  # keyboard
+            device['passkey'] = random.randrange(1000000)
+            ask('DisplayPinCode', GLib.Variant('(os)', (path, f'{device["passkey"]:06d}')), None, type_digits)
 
     def cancel_pairing(self, path):
         device = self.devices[self.name_of(path)]
@@ -446,6 +505,8 @@ class Mock:
                 flags += ['listed'] if state else []
                 flags += ['connected'] if state.get('Connected') else []
                 flags += [f'profile:{u[4:8]}' for u in sorted(device.get('profiles', ()))]
+                flags += [f'passkey:{device["passkey"]:06d}'] if device.get('passkey') is not None else []
+                flags += [f'pin:{device["pin"]}'] if device.get('pin') else []
                 lines.append(f'{name}: {device["kind"]} {device["address"]} {device["pairing"]} {" ".join(flags)}')
             return '\n'.join(lines)
         if what == 'radio' and verb == 'add':
@@ -477,6 +538,7 @@ class Mock:
             address = args.get('address') or ':'.join(f'{random.randrange(256):02X}' for _ in range(6))
             self.devices[name] = {'address': address, 'kind': kind, 'label': args.get('label') or name,
                                   'pairing': args.get('pairing') or KINDS[kind][3], 'hidden': args.get('hidden'),
+                                  'pin': args.get('pin'),
                                   'in_range': True, 'paired': bool(args.get('paired'))}
             if self.radio and args.get('paired'):
                 self.show(name)
@@ -526,7 +588,9 @@ def main():
     device.add_argument('--kind', choices=sorted(KINDS))
     device.add_argument('--label')
     device.add_argument('--address')
-    device.add_argument('--pairing', choices=('confirm', 'justworks', 'pin', 'refuse'))
+    device.add_argument('--pairing', choices=('confirm', 'justworks', 'pin', 'passkey', 'display', 'keyboard',
+                                              'refuse'))
+    device.add_argument('--pin')
     device.add_argument('--hidden', action='store_true')
     device.add_argument('--paired', action='store_true')
     args = parser.parse_args()

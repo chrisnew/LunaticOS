@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 280 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 281 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -77,6 +77,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | L0008 | bluetoothapis: `BluetoothRemoveDevice` passes the address in the byte order `winebth.sys`'s private IOCTL compares with (as `BluetoothAuthenticateDeviceEx` does); it passed the `BTH_ADDR` as it is, found no device and returned `ERROR_NOT_FOUND`, so a paired device could not be removed. Bench, tools/bench/bluez-mock.py | no | good |
 | L0009 | sechost: in a 32-bit (WoW64) process a device handle's custom event (`DEV_BROADCAST_HANDLE`, made by the 64-bit `ntoskrnl` and passed on by `plugplay` as bytes) is converted from the 64-bit layout before it is handed out; it was read with the 32-bit layout, so its GUID was wrong and bluetoothapis dropped every pairing request (a phone's numeric comparison never reached the program). Bench, tools/bench/bluez-mock.py | no | good |
 | L0010 | bluetoothapis: `BluetoothSetServiceState` (a stub that ended the program) connects or disconnects one service of a paired device through a new private IOCTL of `winebth.sys`, which calls BlueZ's `ConnectProfile`/`DisconnectProfile`; BlueZ's `Pair` connects no profile, so a paired speaker had no audio. Bench, tests/bluetooth-service.c | no | maybe |
+| L0011 | winebth: devices that need a PIN or a typed passkey pair. The BlueZ agent handled only `RequestConfirmation` and rejected `RequestPinCode`, `RequestPasskey`, `DisplayPasskey` and `DisplayPinCode`; now they reach the program as the methods `LEGACY`, `PASSKEY` and `PASSKEY_NOTIFICATION`, and `BluetoothSendAuthenticationResponseEx` sends a PIN or a passkey back (its IOCTL carries the PIN). Also fixes a cancelled request's double free and BlueZ's error name for a rejection. Bench, tests/bluetooth-auth.c with tools/bench/bluez-mock.py | no | good |
 
 ### APIs XP's parts call (0012–0018)
 
@@ -551,7 +552,8 @@ The sorting so far:
     the documented BTH_ADDR layout; the probe can become a test), L0007 (device relations handled in order, a
     use-after-free fixed; a test with two invalidations would show it), L0008 (BluetoothRemoveDevice uses its IOCTL's
     byte order, as the other callers do), L0009 (a 64-bit handle event put into a WoW64 process's layout where it enters
-    the process; a test needs a driver that sends a custom event).
+    the process; a test needs a driver that sends a custom event), L0011 (the documented PIN, passkey and passkey
+    notification methods on winebth's own agent design, and a double free fixed; a test needs BlueZ or a mock of it).
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086
