@@ -141,7 +141,7 @@ Decided (by the plan, unless the user says otherwise):
 | 6c | Devices that need a PIN or a typed passkey (older devices, keyboards) | open, later | | | Wine's agent rejects `RequestPinCode`, `RequestPasskey`, `DisplayPasskey`: a Wine patch, then the wizard's two PIN choices |
 | 7 | A device's Properties (General, Services) and Remove | done 2026-12-20 (General) | bench (mock) | 94dc5e53 | General tab; Remove was done in task 5; Services is 7b. See "Task 7" |
 | 7b | Properties: the Services tab, and renaming a device | open, later | | | Wine: `BluetoothEnumerateInstalledServices` and `BluetoothUpdateDeviceRecord` are stubs, and `winebth.sys` does not read a classic device's `UUIDs`. See "Task 7" |
-| 8 | The Bluetooth icon in the notification area (xptray) | done 2026-12-20 | bench (mock); EeePC pending | (this commit) | XP's icon and menu 2140; see "Task 8" |
+| 8 | The Bluetooth icon in the notification area (xptray) | done 2026-12-20 | bench (mock); EeePC pending | d1660a46 | XP's icon and menu 2140; see "Task 8" |
 | 8a | Install through setup (`w4w extras`), Control Panel entry, the EeePC | done 2026-12-20 on the bench; EeePC pending | bench (fresh prefix) | 29953c16 | `w4w extract` (tray: `irprops.cpl`), `w4w extras` 67 (`bthprops.cpl`, override). Category View: not listed (a general gap, see "Task 8a") |
 | 9 | Screenshots, showcase, docs | open | | | |
 
