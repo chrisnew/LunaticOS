@@ -269,3 +269,4 @@ L0004-win32u-nonclient-font-metrics-cache.patch
 L0005-winex11-own-size-hints.patch
 U0015-win32u-scroll-corner-size-grip.patch
 U0016-win32u-refit-frames.patch
+U0017-user32-themed-caption-button-widths.patch

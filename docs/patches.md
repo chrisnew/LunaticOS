@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 271 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 272 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -426,6 +426,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | L0005 | winex11: the PropertyNotify of Wine's own `WM_NORMAL_HINTS` write (its serial that of the pending write or older) takes the hints from `pending_state` instead of reading the property back with `XGetWMNormalHints`: requests on one connection are processed in order, and only the client writes its `WM_NORMAL_HINTS` (ICCCM). The hints carry the position, so every step of a move wrote them and read them back, a round trip to the X server (3.4% of the proxy's CPU in a self-move on the EeePC). The state tracked stays the same (`+x11drv`: 60 writes, 60 notifications at the expected serial, no mismatch, before and after). It belongs with 0001–0011, after L0004 | no | good |
 | U0015 | win32u, user32, uxtheme: in the shell session the corner between a window's two scroll bars is filled whole and, at the bottom corner of a sizable window that is not maximized, carries a size grip (classic: `DrawFrameControl`, Luna: the style's `SBP_SIZEBOX`) whose hit test is `HTBOTTOMRIGHT`, so Notepad, folder windows and regedit size from it as on XP; a child's grip at its parent's corner sizes the top-level window. `DrawFrameControl`'s `DFCS_SCROLLSIZEGRIP` draws the bands measured on XP, 2000 and 7 from 4 to 48 pixels. Wine filled the corner a pixel short, without a grip, with `HTSIZE`. Upstream's 0225 (added 2026-12-18 as 0224); tests/size-grip.c | yes | no |
 | U0016 | win32u: in the shell session a successful `SPI_SETNONCLIENTMETRICS` sends every top-level window `WM_WINE_NCMETRICS`; its thread reloads the non-client metrics and the menu font and refits the frame, keeping the client size, as XP does in every process: a new visual style, colour scheme or font size in Display Properties changed open windows' captions only after the program was started again. Upstream's 0374 (their win32u-win7-refit-frames, made general on 2026-12-19; their issue #43), without its Windows 7 small icon sizes; tests/ncm-frames.c | yes | no |
+| U0017 | user32, uxtheme: with Luna, `SM_CXSIZE` and `iCaptionWidth` are the style's caption bar height and `SM_CXSMSIZE` its small caption button width at the DPI (25 and 17 at 96 DPI), as measured on XP whatever was stored; uxtheme notes them in the theme manager's key for user32. XP's tool windows get Luna's small caption, frame and 13x13 close button with square corners, and their hit test (`HTCLOSE` around that button, `HTCAPTION` for the rest of the caption); Wine drew the classic caption with Luna's big close button. Upstream's 0227 (added 2026-12-18 as 0226, with its later tool-window and Windows 7 changes); tests/caption-button-widths.c, tests/tool-window-caption.c | yes | no |
 
 ## Order
 

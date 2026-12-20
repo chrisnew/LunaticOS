@@ -145,3 +145,7 @@ compile "$out/region-create-test.exe" "$root/tests/region-create.c" -lgdi32
 compile "$out/caret-owner-test.exe" "$root/tests/caret-owner.c" -luser32
 compile "$out/size-grip-test.exe" "$root/tests/size-grip.c" -luser32 -lgdi32
 compile "$out/ncm-frames-test.exe" -municode "$root/tests/ncm-frames.c" -luser32
+compile "$out/caption-button-widths-test.exe" "$root/tests/caption-button-widths.c" -luxtheme -lgdi32 -luser32 -ladvapi32 \
+    -Wl,--major-subsystem-version,6,--minor-subsystem-version,1
+compile "$out/tool-window-caption-test.exe" "$root/tests/tool-window-caption.c" -luxtheme -lgdi32 -luser32 \
+    -Wl,--major-subsystem-version,4,--minor-subsystem-version,0
