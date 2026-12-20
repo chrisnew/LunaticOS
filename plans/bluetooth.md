@@ -41,7 +41,9 @@ speaker (`mmsys.cpl` 4379) in the tile and in Properties, and the Options check 
 "Alert me when a new Bluetooth device wants to connect" shows whole; **checked on the EeePC** (f33ebd7d, bridge built
 20:07 with the user logged off and their yes; the logon's stage put the new applet in): the JBL GO tile and its
 Properties show the speaker, the Options label is whole; showcase pictures of Devices and Properties replaced. Open, small:
-the wizard's search picture still shows the logo (taken before); retake it at the next pairing. **Next**: task 4's leftovers with the user (a longer piece, range, a Windows player over Bluetooth); 7b and 6c
+the wizard's search picture still shows the logo (taken before); retake it at the next pairing. **Task 4 (2026-12-20, 21:19)**: Winamp played a whole song cleanly to the JBL GO; the Bluetooth path
+costs ~9 % CPU, Winamp itself 52-73 % (its own matter, see Findings). **Next**: range (another day, with the user), what
+an already playing Wine program does when the speaker connects; 7b and 6c
 later. Then (done above) the user logs on; the JBL GO through the wizard should play at once (6b); Properties
 (7), the tray icon (8). Then task 9 (showcase, with EeePC pictures).
 
@@ -112,7 +114,8 @@ folder, played to the JBL GO (its stream on the Bluetooth sink, `RUNNING`). `eee
 Wine's audio client threads 3.3 + 2.6 %, the DirectSound mixer 2.2 %, the rest 6 %. Minimised: Winamp still 52.1 %
 (1719 wakeups/s), PulseAudio 8.7 %. So the Bluetooth path (PulseAudio with SBC) costs about 9 %, as with `paplay`;
 the cost is Winamp's own main thread on Wine, drawing or not (not a Bluetooth matter: to look into separately, e.g.
-the same song on the built-in card, and what the main thread waits on).
+the same song on the built-in card, and what the main thread waits on). **The user: it played cleanly** (the whole
+song, the speaker about 50 cm from the EeePC). The range test is left for another day (the user's choice).
 
 **Linux side.** `bluez` 5.82 installed; `bluetooth.service` enabled by the user on 2026-12-20. The session's sound is
 **PulseAudio**, and `pulseaudio-module-bluetooth` is **not installed**, so headphones would pair but play nothing.
@@ -164,7 +167,7 @@ Decided (by the plan, unless the user says otherwise):
 | 2 | Does `winebth.sys` see the radio and nearby devices? | done 2026-12-20 | bench (mock) | 9bf0606a, 9dc9b832 | yes, after Wine L0006 and L0007; EeePC after the next Wine deploy. See Task 2 |
 | 3 | XP's `bthprops.cpl` and `fsquirt.exe` under Wine: what works, what is missing | done 2026-12-20 | bench | (this plan) | XP's parts need XP's private bthport interface; D3 asked |
 | 3a | Bluetooth on the bench | done 2026-12-20 | bench | 9b353a17 | `tools/bench/bluez-mock.py`, `bench.sh bt`; `bluez` in the image's Dockerfile |
-| 4 | How good the chip is: range, pairing, audio to the user's headphones or speaker | in progress | EeePC | | JBL GO paired (by the user, `bluetoothctl`) and plays, 5.4 % CPU (Findings); Winamp plays to it (2026-12-20, Bluetooth path ~9 %, Winamp itself 52-73 %); left: the user's ear on the longer piece, range, running Wine streams |
+| 4 | How good the chip is: range, pairing, audio to the user's headphones or speaker | in progress | EeePC | | JBL GO paired (by the user, `bluetoothctl`) and plays, 5.4 % CPU (Findings); Winamp played a whole song to it cleanly (2026-12-20, Bluetooth path ~9 %, Winamp itself 52-73 %); left: range (another day, the user's choice), running Wine streams |
 | 5 | Our applet: Bluetooth Devices with its Devices and Options tabs | done 2026-12-20 | bench, EeePC (speaker picture, Options label) | 771e750f, 923e75c2 (L0008), f33ebd7d | see Task 5's As built |
 | 6 | The Add Bluetooth Device Wizard: search, passkey or none, pairing, finish | done 2026-12-20 | bench (mock), EeePC | fd0d0509, 75598841 (L0009), 5882cb58 (mock), 5847c978 | Wine L0009; checked on the EeePC 2026-12-20 (pairing; audio needs 6b) |
 | 6b | Connect the device after pairing, so that a speaker plays at once | done 2026-12-20 | bench (mock), EeePC (speaker plays after the wizard) | 9a809982 (L0010), 2ba4985e (mock), 424808cd (applet) | Option (a): Wine L0010 and the wizard's install step; see Task 6, "As built (6b)". On the EeePC 2026-12-20: the JBL GO's sink came by itself and played |
