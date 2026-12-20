@@ -1,0 +1,49 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] ntoskrnl: invalidated device relations are handled in order, a removed Bluetooth radio no longer crashes winedevice
+
+Purpose: a Bluetooth radio that goes away (a USB adapter pulled out, a
+controller bound to its driver again, a resume) no longer crashes the
+winedevice.exe that runs winebth.sys, which left the session without
+Bluetooth until the next logon and never saw the radio come back.
+Windows behavior: the PnP manager queues IoInvalidateDeviceRelations
+requests and works through them asynchronously; a removed parent's
+children are removed with it.
+Wine before: invalidated devices were kept on a stack, so the last one
+invalidated was handled first. winebth's remove_bluetooth_radio
+invalidates the radio (to remove its remote devices) and then the bus;
+the bus was handled first, its new relations left the radio out, so the
+radio was removed and IoDeleteDevice'd, and then the radio's own entry
+sent IRP_MN_QUERY_DEVICE_RELATIONS to the freed device object: "Unhandled
+page fault on read access to 0000000000000070" in ntoskrnl's enumeration
+thread.
+Change: the enumeration thread takes the oldest entry first.
+Evidence: on the bench with tools/bench/bluez-mock.py: "bt NAME radio
+remove" crashed winedevice.exe (three of three), and Wine had no
+Bluetooth afterwards. After the change: removed and added again three
+times, then twice more, no crash; tests/bluetooth-radio.c finds the radio
+added again and its paired device each time.
+Scope: every driver that invalidates relations; no opt-in. The order only
+changes when several are queued at once.
+Upstream: good: a small fix of a use-after-free, needed by Wine's own winebth.sys; a test with two invalidations in ntoskrnl's driver tests would show the order.
+---
+ dlls/ntoskrnl.exe/pnp.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/ntoskrnl.exe/pnp.c b/dlls/ntoskrnl.exe/pnp.c
+index 56e378c..2cd14a0 100644
+--- a/dlls/ntoskrnl.exe/pnp.c
++++ b/dlls/ntoskrnl.exe/pnp.c
+@@ -1446,7 +1446,12 @@ static DWORD CALLBACK device_enum_thread_proc(void *arg)
+         while (!invalidated_devices_count)
+             SleepConditionVariableCS( &invalidated_devices_cv, &invalidated_devices_cs, INFINITE );
+ 
+-        device = invalidated_devices[--invalidated_devices_count];
++        /* In the order they were invalidated: a driver that invalidates a child and then
++         * its parent (to remove the child's children first, then the child) must not have
++         * the parent's removal delete the child before the child's own entry is handled. */
++        device = invalidated_devices[0];
++        memmove( invalidated_devices, invalidated_devices + 1,
++                 --invalidated_devices_count * sizeof(*invalidated_devices) );
+ 
+         /* Don't hold the CS while enumerating the device. Tests show that
+          * calling IoInvalidateDeviceRelations() from another thread shouldn't
