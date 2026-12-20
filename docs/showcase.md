@@ -14,7 +14,7 @@ Microsoft.
 Control Panel's Bluetooth Devices and XP's Bluetooth icon in the notification area, in XP SP2's own pages, texts and
 pictures, on Wine's Bluetooth stack and BlueZ. The icon is there while there is a radio; its menu adds a device, shows the
 devices or opens the settings. The Add Bluetooth Device Wizard searches, pairs and connects: a Bluetooth speaker plays
-as soon as it finishes. A device's Properties show its type, address and connection
+as soon as it finishes. A device's Properties show its type, address, connection and services, and rename it
 ([plan](../plans/bluetooth.md)).
 
 <img src="images/showcase/bluetooth-tray-menu.png" alt="The notification area's Bluetooth icon with XP's menu: Add a Bluetooth Device, Show Bluetooth Devices in bold, Send a File, Receive a File and Join a Personal Area Network greyed, Open Bluetooth Settings, Remove Bluetooth Icon" width="190" />
@@ -42,6 +42,14 @@ ENTER; a device that shows a passkey gets it typed in the wizard.
 
 *Bench, 2026-12-20 (repo 21fdf5ad, Wine L0011), with tools/bench/bluez-mock.py's headset (printed PIN), keyboard and passkey
 device.*
+
+A device's Properties also have XP's Services page: the services Linux uses with it, each with a check box (unchecking
+one disconnects it), and the General page renames the device (the name goes to BlueZ, so Linux shows it too; an empty
+name gives the device its own back).
+
+<img src="images/showcase/bluetooth-services.png" alt="JBL GO Properties, Services tab: This Bluetooth device offers the following services, with Audio Sink, Handsfree Telephony, Remote Control and Remote Control Target, all checked" width="366" />
+
+*Bench, 2026-12-20 (Wine L0012, the applet's Services page), with tools/bench/bluez-mock.py's speaker.*
 
 ## Print Screen copies the screen to the clipboard
 

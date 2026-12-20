@@ -13,7 +13,8 @@
  *
  * Pages: Devices (the paired devices, grouped as XP groups them; Add, which runs
  * XP's Add Bluetooth Device Wizard; Remove) and Options (discovery,
- * connections), a device's Properties (General). `control bthprops.cpl,,add`
+ * connections), a device's Properties (General, with its name to change, and
+ * Services). `control bthprops.cpl,,add`
  * runs the wizard on its own, `,,1` opens the Options page (xptray's menu).
  * Public Win32 APIs only. */
 #ifndef UNICODE
@@ -1429,10 +1430,14 @@ static BOOL add_device_wizard(HWND owner)
     return wizard.added;
 }
 
-/* A device's Properties: XP's General page (138). The name stays read-only:
- * renaming needs BluetoothUpdateDeviceRecord, a stub in Wine. The Services
- * page (139) waits for the device's services from Wine (plan task 7b). */
+/* A device's Properties: XP's General page (138), where the name can be
+ * changed (BluetoothUpdateDeviceRecord, Wine L0012: BlueZ's Alias), and its
+ * Services page (139): the services Wine says are installed, each with a check
+ * box; unchecking one disconnects it (BluetoothSetServiceState). */
 #define DLG_GENERAL 138
+#define DLG_SERVICES 139
+#define IDC_SERVICES_LIST 1036
+#define IDC_SERVICES_ANIMATION 1056
 #define IDC_GENERAL_ICON 1041
 #define IDC_GENERAL_NAME 1042
 #define IDC_GENERAL_TYPE 1038
@@ -1509,21 +1514,82 @@ static void last_connected(const BLUETOOTH_DEVICE_INFO *info, WCHAR *text, int c
         wsprintfW(text, L"%s %s", date, clock);
 }
 
+typedef DWORD (WINAPI *update_record_function)(const BLUETOOTH_DEVICE_INFO *);
+typedef DWORD (WINAPI *installed_services_function)(HANDLE, const BLUETOOTH_DEVICE_INFO *, DWORD *, GUID *);
+typedef DWORD (WINAPI *service_state_function)(HANDLE, const BLUETOOTH_DEVICE_INFO *, const GUID *, DWORD);
+
+static FARPROC bluetooth_function(const char *name)
+{
+    return GetProcAddress(GetModuleHandleW(L"bluetoothapis.dll"), name);
+}
+
+/* An error from Wine's Bluetooth API, in the system's words, on the sheet. */
+static void show_error(HWND page, DWORD error)
+{
+    WCHAR caption[BLUETOOTH_MAX_NAME_SIZE + 64], text[512];
+
+    GetWindowTextW(GetParent(page), caption, ARRAYSIZE(caption));
+    if (!FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, error, 0, text,
+                        ARRAYSIZE(text), NULL))
+        wsprintfW(text, L"Error %lu", error);
+    MessageBoxW(page, text, caption, MB_OK | MB_ICONERROR);
+}
+
+/* The new name: BlueZ takes it, then Wine hears of it. An empty name gives the
+ * device its own name back, which only Wine can say: wait up to 2 s for it. */
+static BOOL rename_device(HWND page, struct entry *entry)
+{
+    update_record_function update = (update_record_function)(void *)bluetooth_function("BluetoothUpdateDeviceRecord");
+    BLUETOOTH_DEVICE_INFO info = entry->info;
+    WCHAR name[BLUETOOTH_MAX_NAME_SIZE];
+    DWORD error;
+    int i;
+
+    GetDlgItemTextW(page, IDC_GENERAL_NAME, name, ARRAYSIZE(name));
+    if (!update || !lstrcmpW(name, entry->text)) return TRUE;
+    lstrcpynW(info.szName, name, ARRAYSIZE(info.szName));
+    if ((error = update(&info)))
+    {
+        show_error(page, error);
+        return FALSE;
+    }
+    for (i = 0; i < 20; i++)
+    {
+        BLUETOOTH_DEVICE_INFO now = entry->info;
+
+        if (BluetoothGetDeviceInfo(radio, &now) == ERROR_SUCCESS && lstrcmpW(now.szName, entry->text) &&
+            (!name[0] || !lstrcmpW(now.szName, name)))
+        {
+            lstrcpynW(info.szName, now.szName, ARRAYSIZE(info.szName));
+            break;
+        }
+        Sleep(100);
+    }
+    if (!info.szName[0]) return TRUE;
+    lstrcpynW(entry->text, info.szName, ARRAYSIZE(entry->text));
+    lstrcpynW(entry->info.szName, info.szName, ARRAYSIZE(entry->info.szName));
+    SetDlgItemTextW(page, IDC_GENERAL_NAME, entry->text);
+    return TRUE;
+}
+
 static INT_PTR CALLBACK general_page(HWND page, UINT message, WPARAM wparam, LPARAM lparam)
 {
-    const struct entry *entry;
+    struct entry *entry = (struct entry *)GetWindowLongPtrW(page, DWLP_USER);
     WCHAR text[128];
     const BYTE *rgb;
 
-    (void)wparam;
     switch (message)
     {
     case WM_INITDIALOG:
-        entry = (const struct entry *)((PROPSHEETPAGEW *)lparam)->lParam;
+        entry = (struct entry *)((PROPSHEETPAGEW *)lparam)->lParam;
+        SetWindowLongPtrW(page, DWLP_USER, (LONG_PTR)entry);
         /* The entry's icon belongs to the list: the page gets its own. */
         SendDlgItemMessageW(page, IDC_GENERAL_ICON, STM_SETICON, (WPARAM)CopyIcon(entry->icon), 0);
         SetDlgItemTextW(page, IDC_GENERAL_NAME, entry->text);
-        SendDlgItemMessageW(page, IDC_GENERAL_NAME, EM_SETREADONLY, TRUE, 0);
+        SendDlgItemMessageW(page, IDC_GENERAL_NAME, EM_LIMITTEXT, BLUETOOTH_MAX_NAME_SIZE - 1, 0);
+        /* Without Wine's BluetoothUpdateDeviceRecord the name cannot change. */
+        if (!bluetooth_function("BluetoothUpdateDeviceRecord"))
+            SendDlgItemMessageW(page, IDC_GENERAL_NAME, EM_SETREADONLY, TRUE, 0);
         xp_string(device_type(entry->info.ulClassofDevice), L"Unclassified Device", text, ARRAYSIZE(text));
         SetDlgItemTextW(page, IDC_GENERAL_TYPE, text);
         rgb = entry->info.Address.rgBytes;
@@ -1535,8 +1601,176 @@ static INT_PTR CALLBACK general_page(HWND page, UINT message, WPARAM wparam, LPA
         else xp_string(STR_NOT_CONNECTED, L"Not connected", text, ARRAYSIZE(text));
         SetDlgItemTextW(page, IDC_GENERAL_CONNECTION, text);
         return TRUE;
+    case WM_COMMAND:
+        if (LOWORD(wparam) == IDC_GENERAL_NAME && HIWORD(wparam) == EN_CHANGE)
+            PropSheet_Changed(GetParent(page), page);
+        break;
+    case WM_NOTIFY:
+        if (((NMHDR *)lparam)->code == PSN_APPLY && entry)
+        {
+            SetWindowLongPtrW(page, DWLP_MSGRESULT, rename_device(page, entry) ? PSNRET_NOERROR : PSNRET_INVALID);
+            return TRUE;
+        }
+        break;
     case WM_DESTROY:
         DestroyIcon((HICON)SendDlgItemMessageW(page, IDC_GENERAL_ICON, STM_GETICON, 0, 0));
+        break;
+    }
+    return FALSE;
+}
+
+/* The names of the services Wine reports as installed (bluetoothapis' list),
+ * by their 16-bit UUIDs: XP named each from the device's own SDP record, which
+ * BlueZ does not pass on. The wording is Windows'. */
+static void service_name(const GUID *service, WCHAR *text, int chars)
+{
+    static const struct { USHORT uuid; const WCHAR *name; } names[] = {
+        { 0x1108, L"Headset" },
+        { 0x110a, L"Audio Source" },
+        { 0x110b, L"Audio Sink" },
+        { 0x110c, L"Remote Control Target" },
+        { 0x110e, L"Remote Control" },
+        { 0x110f, L"Remote Control" },
+        { 0x1115, L"Personal Area Network User (PANU)" },
+        { 0x1116, L"Network Access Point (NAP)" },
+        { 0x1117, L"Group Ad-hoc Network (GN)" },
+        { 0x111e, L"Handsfree Telephony" },
+        { 0x1124, L"Drivers for keyboard, mice, etc. (HID)" },
+    };
+    int i;
+
+    for (i = 0; i < (int)ARRAYSIZE(names); i++)
+        if (service->Data1 == names[i].uuid)
+        {
+            lstrcpynW(text, names[i].name, chars);
+            return;
+        }
+    wsprintfW(text, L"{%08lX-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X}", service->Data1, service->Data2,
+              service->Data3, service->Data4[0], service->Data4[1], service->Data4[2], service->Data4[3],
+              service->Data4[4], service->Data4[5], service->Data4[6], service->Data4[7]);
+}
+
+struct services
+{
+    const struct entry *entry;
+    GUID guids[32];
+    BOOL enabled[32]; /* as last applied */
+    DWORD count;
+    BOOL filling;
+};
+
+static void fill_services(HWND page, struct services *services)
+{
+    installed_services_function enumerate =
+        (installed_services_function)(void *)bluetooth_function("BluetoothEnumerateInstalledServices");
+    HWND list = GetDlgItem(page, IDC_SERVICES_LIST);
+    LVCOLUMNW column = { 0 };
+    RECT rect;
+    DWORD i;
+
+    /* XP's template has an icon view; the services are one column of check boxes. */
+    SetWindowLongW(list, GWL_STYLE, (GetWindowLongW(list, GWL_STYLE) & ~LVS_TYPEMASK) | LVS_REPORT |
+                   LVS_NOCOLUMNHEADER | LVS_SINGLESEL);
+    SendMessageW(list, LVM_SETEXTENDEDLISTVIEWSTYLE, LVS_EX_CHECKBOXES | LVS_EX_FULLROWSELECT,
+                 LVS_EX_CHECKBOXES | LVS_EX_FULLROWSELECT);
+    GetClientRect(list, &rect);
+    column.mask = LVCF_WIDTH;
+    column.cx = rect.right - GetSystemMetrics(SM_CXVSCROLL);
+    SendMessageW(list, LVM_INSERTCOLUMNW, 0, (LPARAM)&column);
+
+    services->count = ARRAYSIZE(services->guids);
+    if (!enumerate || enumerate(radio, &services->entry->info, &services->count, services->guids) != ERROR_SUCCESS)
+        services->count = 0;
+    services->filling = TRUE;
+    for (i = 0; i < services->count; i++)
+    {
+        LVITEMW item = { 0 };
+        WCHAR name[64];
+
+        service_name(&services->guids[i], name, ARRAYSIZE(name));
+        item.mask = LVIF_TEXT | LVIF_PARAM;
+        item.iItem = i;
+        item.pszText = name;
+        item.lParam = i;
+        /* XP's list sorts its items: each keeps its service's index. */
+        ListView_SetCheckState(list, (int)SendMessageW(list, LVM_INSERTITEMW, 0, (LPARAM)&item), TRUE);
+        services->enabled[i] = TRUE;
+    }
+    services->filling = FALSE;
+}
+
+/* Each changed check box: the service connected or disconnected now, which
+ * takes BlueZ a few seconds for a device in range. */
+static BOOL apply_services(HWND page, struct services *services)
+{
+    service_state_function set_state =
+        (service_state_function)(void *)bluetooth_function("BluetoothSetServiceState");
+    HWND list = GetDlgItem(page, IDC_SERVICES_LIST);
+    HCURSOR cursor = SetCursor(LoadCursorW(NULL, IDC_WAIT));
+    BOOL ok = TRUE;
+    DWORD position, i, error;
+
+    for (position = 0; position < services->count && set_state; position++)
+    {
+        LVITEMW item = { 0 };
+        BOOL checked = ListView_GetCheckState(list, position) != 0;
+
+        item.mask = LVIF_PARAM;
+        item.iItem = (int)position;
+
+        if (!SendMessageW(list, LVM_GETITEMW, 0, (LPARAM)&item) || (i = (DWORD)item.lParam) >= services->count ||
+            checked == services->enabled[i])
+            continue;
+        error = set_state(NULL, &services->entry->info, &services->guids[i],
+                          checked ? BLUETOOTH_SERVICE_ENABLE : BLUETOOTH_SERVICE_DISABLE);
+        if (error)
+        {
+            SetCursor(cursor);
+            show_error(page, error);
+            ok = FALSE;
+            break;
+        }
+        services->enabled[i] = checked;
+    }
+    SetCursor(cursor);
+    return ok;
+}
+
+static INT_PTR CALLBACK services_page(HWND page, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    struct services *services = (struct services *)GetWindowLongPtrW(page, DWLP_USER);
+    NMHDR *header;
+
+    (void)wparam;
+    switch (message)
+    {
+    case WM_INITDIALOG:
+        services = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(*services));
+        SetWindowLongPtrW(page, DWLP_USER, (LONG_PTR)services);
+        /* XP played it while it read the device's records; Wine answers at once. */
+        ShowWindow(GetDlgItem(page, IDC_SERVICES_ANIMATION), SW_HIDE);
+        /* XP's help topics behind the link are not here. */
+        ShowWindow(GetDlgItem(page, IDC_LINK), SW_HIDE);
+        if (!services) return TRUE;
+        services->entry = (const struct entry *)((PROPSHEETPAGEW *)lparam)->lParam;
+        fill_services(page, services);
+        return TRUE;
+    case WM_NOTIFY:
+        header = (NMHDR *)lparam;
+        if (!services) break;
+        if (header->idFrom == IDC_SERVICES_LIST && header->code == LVN_ITEMCHANGED && !services->filling &&
+            (((NMLISTVIEW *)lparam)->uChanged & LVIF_STATE) &&
+            ((((NMLISTVIEW *)lparam)->uNewState ^ ((NMLISTVIEW *)lparam)->uOldState) & LVIS_STATEIMAGEMASK))
+            PropSheet_Changed(GetParent(page), page);
+        else if (header->code == PSN_APPLY)
+        {
+            SetWindowLongPtrW(page, DWLP_MSGRESULT, apply_services(page, services) ? PSNRET_NOERROR : PSNRET_INVALID);
+            return TRUE;
+        }
+        break;
+    case WM_DESTROY:
+        HeapFree(GetProcessHeap(), 0, services);
+        SetWindowLongPtrW(page, DWLP_USER, 0);
         break;
     }
     return FALSE;
@@ -1545,23 +1779,26 @@ static INT_PTR CALLBACK general_page(HWND page, UINT message, WPARAM wparam, LPA
 static void device_properties(HWND page, struct devices *devices)
 {
     struct entry *entry = selected(devices);
-    HPROPSHEETPAGE pages[1];
+    HPROPSHEETPAGE pages[2];
     PROPSHEETHEADERW header;
     WCHAR format[64], caption[BLUETOOTH_MAX_NAME_SIZE + 64];
 
     if (!entry) return;
     pages[0] = make_page(DLG_GENERAL, general_page, 0, 0, (LPARAM)entry, NULL);
+    pages[1] = make_page(DLG_SERVICES, services_page, 0, 0, (LPARAM)entry, NULL);
     xp_string(STR_PROPERTIES, L"%s Properties", format, ARRAYSIZE(format));
     wsprintfW(caption, format, entry->text);
     ZeroMemory(&header, sizeof(header));
     header.dwSize = sizeof(header);
-    header.dwFlags = PSH_NOCONTEXTHELP | PSH_NOAPPLYNOW;
+    header.dwFlags = PSH_NOCONTEXTHELP;
     header.hwndParent = GetParent(page);
     header.hInstance = self;
     header.pszCaption = caption;
     header.nPages = ARRAYSIZE(pages);
     header.phpage = pages;
     PropertySheetW(&header);
+    /* A new name shows in the list at once (the General page changed the entry). */
+    InvalidateRect(devices->list, NULL, TRUE);
 }
 
 static INT_PTR CALLBACK devices_page(HWND page, UINT message, WPARAM wparam, LPARAM lparam)
