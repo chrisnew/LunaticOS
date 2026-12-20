@@ -184,7 +184,7 @@ Decided (by the plan, unless the user says otherwise):
 | 6b | Connect the device after pairing, so that a speaker plays at once | done 2026-12-20 | bench (mock), EeePC (speaker plays after the wizard) | 9a809982 (L0010), 2ba4985e (mock), 424808cd (applet) | Option (a): Wine L0010 and the wizard's install step; see Task 6, "As built (6b)". On the EeePC 2026-12-20: the JBL GO's sink came by itself and played |
 | 6c | Devices that need a PIN or a typed passkey (older devices, keyboards) | done 2026-12-20 | bench (probe, wizard), EeePC (deployed; the user's keyboard pairs, without a passkey asked) | 6b981831 (L0011), 21fdf5ad (wizard) | Wine's agent rejects `RequestPinCode`, `RequestPasskey`, `DisplayPasskey`: a Wine patch, then the wizard's two PIN choices |
 | 7 | A device's Properties (General, Services) and Remove | done 2026-12-20 (General) | bench (mock), EeePC | 94dc5e53 | General tab; Remove was done in task 5; Services is 7b. See "Task 7" |
-| 7b | Properties: the Services tab, and renaming a device | under way 2026-12-20: steps 1 (Wine L0012) and 2 (applet) done on the bench; step 3, the EeePC, asks the user | bench (probe, applet) | 000cd779 (L0012), (applet) | Wine: `BluetoothEnumerateInstalledServices` and `BluetoothUpdateDeviceRecord` are stubs, and `winebth.sys` does not read a classic device's `UUIDs`. Design and steps in "Task 7b" |
+| 7b | Properties: the Services tab, and renaming a device | under way 2026-12-20: steps 1 (Wine L0012) and 2 (applet) done on the bench; step 3: deployed on the EeePC 23:43, checks in the session next | bench (probe, applet) | 000cd779 (L0012), bce6db7e (applet) | Wine: `BluetoothEnumerateInstalledServices` and `BluetoothUpdateDeviceRecord` are stubs, and `winebth.sys` does not read a classic device's `UUIDs`. Design and steps in "Task 7b" |
 | 8 | The Bluetooth icon in the notification area (xptray) | done 2026-12-20 | bench (mock), EeePC | d1660a46 | XP's icon and menu 2140; see "Task 8" |
 | 8a | Install through setup (`w4w extras`), Control Panel entry, the EeePC | done 2026-12-20 | bench (fresh prefix), EeePC (setup run, adbb65fb) | 29953c16 | `w4w extract` (tray: `irprops.cpl`), `w4w extras` 67 (`bthprops.cpl`, override). Category View: not listed (a general gap, see "Task 8a") |
 | 9 | Screenshots, showcase, docs | done 2026-12-20 | EeePC pictures | ba2d6613 | [showcase](../docs/showcase.md#bluetooth-devices-and-the-add-bluetooth-device-wizard): tray menu, wizard search and finish, Devices, Properties; docs/architecture.md "Bluetooth" |
@@ -673,6 +673,18 @@ Steps:
   "Wohnzimmer" → the mock's `Set Alias=Wohnzimmer`, the Devices list shows it; the name cleared → `Alias=` and "JBL GO"
   again in the page and the list. The phone: empty Services page.
 - Pictured: ![The Services page](../docs/images/showcase/bluetooth-services.png) (bench; an EeePC one after step 3).
+
+#### Step 3, the EeePC (the user's yes 2026-12-20, 23:20, logged off)
+
+**Deployed 23:20-23:43** (LOG.md): checkout bce6db7e, bridge built, Wine with L0012, prefix steps (591 s, no errors);
+the new applet is in `syswow64`. **Now: the user logs on** with the JBL GO on; then the checks below.
+
+With the user logged off: checkout to `fork/master` (bce6db7e or later), `wine/container-build.sh --deploy
+192.168.1.9` (L0012), `bridge-wm/build.sh` there (the applet); LOG.md entry ("Setup: yes", the applet and Wine come
+through setup and the logon's stage). Then the user logs on, the JBL GO switched on: Properties → Services (expected:
+Audio Sink, Handsfree Telephony, Remote Control, Remote Control Target; to see which UUIDs the real speaker offers),
+Audio Sink off/on with Apply (the sound should leave the speaker and come back), a rename and back (`bluetoothctl
+info` shows the Alias), and the EeePC picture for the showcase.
 
 **What "unchecked" means here:** Windows uninstalls a disabled service for good. BlueZ has no per-profile switch, so
 unchecking disconnects the profile now (as L0010 does) and BlueZ may connect it again when the device next connects;

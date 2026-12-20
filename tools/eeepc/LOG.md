@@ -100,6 +100,21 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-20: Wine with L0012 deployed (repo bce6db7e): a device's services and its name
+
+- **What:** with the user logged off (their yes, 23:20): `git fetch fork && git checkout -B master fork/master`
+  (bce6db7e), `bridge-wm/build.sh` (the applet with the Services page and renaming), from the dev machine
+  `wine/container-build.sh --deploy 192.168.1.9` (debug build with Wine L0012; the previous install, up to L0011, is
+  `wine-install-old`), then `tools/eeepc/prefix-steps.sh` (23:33, 591 s, no errors).
+- **Why:** [plans/bluetooth.md](../../plans/bluetooth.md) task 7b: a device's Properties get XP's Services page and
+  rename the device (`BluetoothEnumerateInstalledServices`, `BluetoothUpdateDeviceRecord`).
+- **Result:** `syswow64/bthprops.cpl` equal to `.local/bridge`'s (md5 `8da93e35…`); the deployed `winebth.so` reads
+  `Alias`. In the session: see the plan (task 7b, step 3).
+- **Undo:** Wine: `mv .local/wine-install .local/wine-install-new && mv .local/wine-install-old .local/wine-install`,
+  logged off; the applet: check out 000cd779 or earlier, `bridge-wm/build.sh`, prefix steps.
+- **Setup:** yes: setup builds Wine from `wine/patches` (L0012 in the series, 000cd779) and the bridge, and `w4w extras`
+  installs the applet (bce6db7e); nothing here was done by hand.
+
 ### 2026-12-20: Wine with L0011 deployed (repo fa6f86cb): pairing with a PIN or a passkey
 
 - **What:** with the user logged off (their yes, 22:20): `git fetch fork && git checkout -B master fork/master`
