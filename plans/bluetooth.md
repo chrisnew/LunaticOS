@@ -119,7 +119,7 @@ Decided (by the plan, unless the user says otherwise):
 | 3 | XP's `bthprops.cpl` and `fsquirt.exe` under Wine: what works, what is missing | done 2026-12-20 | bench | (this plan) | XP's parts need XP's private bthport interface; D3 asked |
 | 3a | Bluetooth on the bench | done 2026-12-20 | bench | 9b353a17 | `tools/bench/bluez-mock.py`, `bench.sh bt`; `bluez` in the image's Dockerfile |
 | 4 | How good the chip is: range, pairing, audio to the user's headphones or speaker | in progress | EeePC | | JBL GO paired (by the user, `bluetoothctl`) and plays, 5.4 % CPU (Findings); left: a longer piece, range, running Wine streams |
-| 5 | Our applet: Bluetooth Devices with its Devices and Options tabs | done 2026-12-20 | bench | (applet commit), L0008 | see Task 5's As built |
+| 5 | Our applet: Bluetooth Devices with its Devices and Options tabs | done 2026-12-20 | bench | 771e750f, 923e75c2 (L0008) | see Task 5's As built |
 | 6 | The Add Bluetooth Device Wizard: search, passkey or none, pairing, finish | open | | | see Task 6; the speaker first (D2) |
 | 7 | A device's Properties (General, Services) and Remove | open | | | |
 | 8 | The Bluetooth icon in the notification area (xptray) | open | | | XP shows it while a radio is there |
