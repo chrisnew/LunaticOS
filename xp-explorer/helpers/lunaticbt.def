@@ -1,0 +1,26 @@
+LIBRARY bthprops.cpl
+EXPORTS
+    CPlApplet@16
+    ; The Bluetooth API that Wine's bthprops.cpl gives XP programs, forwarded to
+    ; Wine's bluetoothapis.dll as Wine's own forwards it (dlls/bthprops.cpl/bthprops.cpl.spec).
+    BluetoothAuthenticateDeviceEx=bluetoothapis.BluetoothAuthenticateDeviceEx
+    BluetoothEnableDiscovery=bluetoothapis.BluetoothEnableDiscovery
+    BluetoothEnableIncomingConnections=bluetoothapis.BluetoothEnableIncomingConnections
+    BluetoothFindDeviceClose=bluetoothapis.BluetoothFindDeviceClose
+    BluetoothFindFirstDevice=bluetoothapis.BluetoothFindFirstDevice
+    BluetoothFindFirstRadio=bluetoothapis.BluetoothFindFirstRadio
+    BluetoothFindNextDevice=bluetoothapis.BluetoothFindNextDevice
+    BluetoothFindNextRadio=bluetoothapis.BluetoothFindNextRadio
+    BluetoothFindRadioClose=bluetoothapis.BluetoothFindRadioClose
+    BluetoothGetDeviceInfo=bluetoothapis.BluetoothGetDeviceInfo
+    BluetoothGetRadioInfo=bluetoothapis.BluetoothGetRadioInfo
+    BluetoothIsConnectable=bluetoothapis.BluetoothIsConnectable
+    BluetoothIsDiscoverable=bluetoothapis.BluetoothIsDiscoverable
+    BluetoothRegisterForAuthenticationEx=bluetoothapis.BluetoothRegisterForAuthenticationEx
+    BluetoothRemoveDevice=bluetoothapis.BluetoothRemoveDevice
+    BluetoothSdpEnumAttributes=bluetoothapis.BluetoothSdpEnumAttributes
+    BluetoothSdpGetAttributeValue=bluetoothapis.BluetoothSdpGetAttributeValue
+    BluetoothSdpGetContainerElementData=bluetoothapis.BluetoothSdpGetContainerElementData
+    BluetoothSdpGetElementData=bluetoothapis.BluetoothSdpGetElementData
+    BluetoothSendAuthenticationResponseEx=bluetoothapis.BluetoothSendAuthenticationResponseEx
+    BluetoothUnregisterAuthentication=bluetoothapis.BluetoothUnregisterAuthentication

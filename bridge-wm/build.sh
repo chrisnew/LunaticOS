@@ -242,6 +242,13 @@ compile "$root/.local/bridge/lunaticaccounts.dll" -std=gnu11 -shared "$helpers/l
 # above (w4w extras puts it in the system directory).
 compile "$root/.local/bridge/nusrmgr.cpl" -std=gnu11 -shared "$helpers/lunaticusers.c" "$helpers/lunaticusers.def" \
     -Wl,--kill-at -static-libgcc -luser32
+# Control Panel's Bluetooth Devices in XP's look, on Wine's Bluetooth API: our bthprops.cpl
+# (plans/bluetooth.md), which also forwards the API of Wine's own.
+i686-w64-mingw32-windres -I "$helpers" "$helpers/lunaticbt.rc" -O coff -o "$root/.local/bridge/lunaticbt.res"
+compile "$root/.local/bridge/bthprops.cpl" -std=gnu11 -shared "$helpers/lunaticbt.c" "$helpers/lunaticbt.def" \
+    "$root/.local/bridge/lunaticbt.res" -Wl,--kill-at -static-libgcc -lbluetoothapis -lcomctl32 -lgdi32 -luser32 \
+    -ladvapi32
+rm -f "$root/.local/bridge/lunaticbt.res"
 # XP's systray.exe, which Sounds and Audio Devices runs to show the volume icon
 # (xptray.exe's); in the system directory too.
 compile "$root/.local/bridge/systray.exe" -std=gnu11 "$helpers/systray.c" -mwindows -luser32 -ladvapi32

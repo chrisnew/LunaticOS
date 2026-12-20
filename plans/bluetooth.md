@@ -1,11 +1,11 @@
 # Plan: Bluetooth, with XP's own Bluetooth Devices and File Transfer Wizard
 
-Status (2026-12-20, evening): task 0 done; D1, D2, **D3 answered** (our own applet in XP's look). Audio works (task 4).
+Status (2026-12-20, late): task 0 done; D1, D2, D3 answered (our own applet in XP's look). Audio works (task 4).
 Task 1 deployed on the EeePC (8 good boots, a failed one not yet seen; **no more reboots without an explicit yes**, the
-check waits for the user's own boots). Tasks 2, 3 and 3a done on the bench (Wine L0006 9bf0606a, L0007 9dc9b832; not
-on the EeePC yet: a Wine deploy needs the user logged off, ask). **Next: task 5**, the applet's frame and its Devices
-and Options pages, on the bench with the mock. XP's dialogs and strings for it are all in `xpsp2res.dll`, which the
-prefix already has (see "Our applet: what XP's files give").
+check waits for the user's own boots). Tasks 2, 3, 3a done on the bench (Wine L0006, L0007). **Task 5 done on the
+bench**: our `bthprops.cpl` (Devices and Options, XP's templates and strings) works with the mock; it found Wine L0008
+(Remove failed). Not installed by setup yet (task 8a), so no showcase picture yet. None of the Wine patches is on the
+EeePC (a Wine deploy needs the user logged off: ask). **Next: task 6**, the Add Bluetooth Device Wizard.
 
 Goal: the EeePC's built-in Bluetooth works after every boot and resume, and the XP shell handles it the way XP SP2/SP3 did:
 **Bluetooth Devices** in the Control Panel, the **Add Bluetooth Device Wizard** for pairing, the Bluetooth icon in the
@@ -119,7 +119,7 @@ Decided (by the plan, unless the user says otherwise):
 | 3 | XP's `bthprops.cpl` and `fsquirt.exe` under Wine: what works, what is missing | done 2026-12-20 | bench | (this plan) | XP's parts need XP's private bthport interface; D3 asked |
 | 3a | Bluetooth on the bench | done 2026-12-20 | bench | 9b353a17 | `tools/bench/bluez-mock.py`, `bench.sh bt`; `bluez` in the image's Dockerfile |
 | 4 | How good the chip is: range, pairing, audio to the user's headphones or speaker | in progress | EeePC | | JBL GO paired (by the user, `bluetoothctl`) and plays, 5.4 % CPU (Findings); left: a longer piece, range, running Wine streams |
-| 5 | Our applet: Bluetooth Devices with its Devices and Options tabs | open | | | see Task 5 |
+| 5 | Our applet: Bluetooth Devices with its Devices and Options tabs | done 2026-12-20 | bench | (applet commit), L0008 | see Task 5's As built |
 | 6 | The Add Bluetooth Device Wizard: search, passkey or none, pairing, finish | open | | | see Task 6; the speaker first (D2) |
 | 7 | A device's Properties (General, Services) and Remove | open | | | |
 | 8 | The Bluetooth icon in the notification area (xptray) | open | | | XP shows it while a radio is there |
@@ -300,8 +300,11 @@ Strings: 1015/1016 the applet's name and description ("Bluetooth Devices", "Conf
 devices."), 2045 "Add Bluetooth Device Wizard", 2048 "Do you need a passkey to add your device?", 2050 "Windows is
 exchanging passkeys.", 2066 "Select the Bluetooth device that you want to add.", 2075 none found, 2080–2088 passkey
 errors, 2113/2114 "Passkey enabled"/"No passkey", 3051 the Remove question, 6112/6113 "Add a Bluetooth device".
-Icons: many in `xpsp2res.dll` and `irprops.cpl`'s 115; which ID is which device kind is task 5's first step (render
-them with a probe, as for the tray icons).
+Icons (sheets made with `tools/bench/pe_resources.py --icons DIR FILE` and `montage`, its head has the command):
+`xpsp2res.dll` 200, 300, 1009 the Bluetooth logo (1009 the small blue one, for the notification area); `irprops.cpl`
+151 Bluetooth radio, 159 phone, 160 and 161 computer, 162 mouse and keyboard, 166 PDA, 167 printer, 168 scanner, 158
+camera, 153 serial device, 129 laptop. **No headset or speaker icon** in either: take it from another XP file
+(`mmsys.cpl`'s speaker, to check). `irprops.cpl` is not in the prefix yet: `w4w extract` must bring it (task 8a).
 
 How the applet is made (as `nusrmgr.cpl`, `xp-explorer/helpers/lunaticusers.c`): C, public Win32 APIs, built by
 `bridge-wm/build.sh` with MinGW, its pages made with `CreatePropertySheetPageW` on `xpsp2res.dll`'s templates
@@ -314,8 +317,7 @@ its own name (`lunaticbt.cpl`) and Wine's stays. Recommended: the first, if forw
 
 ### Task 5: the applet, Devices and Options
 
-1. A probe that renders `xpsp2res.dll`'s and `irprops.cpl`'s icons with their IDs into a picture; pick the radio,
-   phone, computer, headset/speaker, mouse, keyboard and generic device icons; write them into the table above.
+1. Done 2026-12-20: the icons, see "Our applet: what XP's files give" (left: the speaker icon's file and ID).
 2. `xp-explorer/helpers/lunaticbt.c` (+ `.def`): `CPlApplet` (CPL_INQUIRE with strings 1015/1016 and the icon), the
    property sheet "Bluetooth Devices" with Devices (107) and Options (135), Hardware (134) only if it can show the radio.
    Devices: the paired devices (`BluetoothFindFirstDevice` with `fReturnAuthenticated|fReturnRemembered`, no inquiry),
@@ -327,6 +329,32 @@ its own name (`lunaticbt.cpl`) and Wine's stays. Recommended: the first, if forw
 4. Check on the bench with the mock (radio up, a paired speaker; radio removed while open): Read the screenshots; the
    mock's log shows the `Set Discoverable`. Build into `bridge-wm/build.sh`, install into the bench prefix by hand
    first.
+
+#### As built (2026-12-20)
+
+- `xp-explorer/helpers/lunaticbt.c` (+ `.def`, `.rc` with the Common Controls 6 manifest at ID 123, `.manifest`),
+  built by `bridge-wm/build.sh` as `.local/bridge/bthprops.cpl`; the `.def` forwards the 22 functions Wine's
+  `bluetoothapis` implements, as Wine's own 32-bit `bthprops.cpl` does. **Name settled: `bthprops.cpl`.** It needs
+  `DllOverrides` `bthprops.cpl` = `native,builtin` (Wine has a builtin of that name; the key carries the extension).
+- Devices: Wine's listview has no tile view and no groups (`LV_VIEW_TILE` is a FIXME), so the template's list view is
+  replaced by an owner-drawn list box in its place: XP's group headings (strings 1027–1033) and tiles (picture, name,
+  "Passkey enabled"/"No passkey"/"Connected"). Remove asks XP's question 3051 and calls `BluetoothRemoveDevice`. Add
+  and Properties stay disabled until tasks 6 and 7.
+- Options: discovery and connections from and to the radio (`BluetoothIsDiscoverable`, `BluetoothEnableDiscovery`, …);
+  discovery only while connections are allowed, as on XP; the alert and notification-area check boxes in
+  `HKCU\Software\win4wine\Bluetooth` (`Alert`, `TrayIcon`); "Turn off the radio" disabled (no Win32 call); the help
+  link hidden. Restore Defaults: discovery off, the rest on.
+- No radio: XP's message 2111, then the sheet with an empty list.
+- Checked on the bench (mock, Wine with L0006–L0008): the JBL GO under "Audio devices" with the Bluetooth logo (no audio
+  picture yet); discovery on + Apply → the mock's `Set Discoverable=True` and the probe says `discoverable=1`; Remove →
+  XP's question → the mock's `RemoveDevice`, the list empty. **Found:** Wine L0008 (`BluetoothRemoveDevice` passed the
+  address in the wrong byte order; every removal failed).
+- Left: the speaker picture (still to find in an XP file); "Alert me when a new Bluetooth device wants to connect" is cut
+  at "wants to" (the line is wider in our font than XP's template allows: widen the control at run time, as other
+  pages of ours do, or leave it); `irprops.cpl` is put into the prefix by hand on the bench until task 8a.
+- How it was installed on the bench (until 8a): `cp bthprops.cpl irprops.cpl $P/drive_c/windows/syswow64/`, the
+  override above, then `.local/bridge/win4wine-wine 'C:\windows\syswow64\control.exe' bthprops.cpl` (the 64-bit
+  `control.exe` loads Wine's 64-bit builtin, which has no applet).
 
 ### Task 6: the Add Bluetooth Device Wizard
 

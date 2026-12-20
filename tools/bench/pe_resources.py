@@ -4,10 +4,14 @@
   tools/bench/pe_resources.py FILE...                  every resource: type, ID, size
   tools/bench/pe_resources.py --strings [WORD] FILE... string table entries (with WORD in them)
   tools/bench/pe_resources.py --dialogs FILE...        dialog templates: title and control texts
+  tools/bench/pe_resources.py --icons DIR FILE...      each icon group as DIR/ID.ico; a sheet of them with their IDs:
+      montage -label '%t' DIR/*.ico[0] -tile 12x -geometry 48x48+6+6 -background white sheet.png
+      ([0] takes each file's first image; ImageMagick's montage)
 
 Only the resource section is read (public PE format); no code is looked at.
 """
 import argparse
+import os
 import struct
 
 TYPES = {1: 'cursor', 2: 'bitmap', 3: 'icon', 4: 'menu', 5: 'dialog', 6: 'string', 9: 'accelerators',
@@ -109,10 +113,27 @@ def dialog(blob):
     return (title, box), controls
 
 
+def icon_file(group, icons):
+    """A .ico file from an RT_GROUP_ICON and the RT_ICON images it names."""
+    reserved, kind, count = struct.unpack_from('<HHH', group, 0)
+    entries, images = [], []
+    for i in range(count):
+        width, height, colours, _, planes, bits, size, ident = struct.unpack_from('<BBBBHHIH', group, 6 + 14 * i)
+        if ident in icons:
+            entries.append((width, height, colours, planes, bits, icons[ident]))
+    offset = 6 + 16 * len(entries)
+    out = struct.pack('<HHH', 0, 1, len(entries))
+    for width, height, colours, planes, bits, image in entries:
+        out += struct.pack('<BBBBHHII', width, height, colours, 0, planes, bits, len(image), offset)
+        offset += len(image)
+    return out + b''.join(e[5] for e in entries)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--strings', nargs='?', const='', metavar='WORD')
     parser.add_argument('--dialogs', action='store_true')
+    parser.add_argument('--icons', metavar='DIR')
     parser.add_argument('files', nargs='+')
     args = parser.parse_args()
     files = args.files
@@ -121,6 +142,15 @@ def main():
             data = f.read()
         if len(files) > 1:
             print(f'== {path}')
+        if args.icons:
+            os.makedirs(args.icons, exist_ok=True)
+            found = list(resources(data))
+            icons = {name: blob for kind, name, language, blob in found if kind == 3}
+            for kind, name, language, blob in found:
+                if kind == 14:
+                    with open(os.path.join(args.icons, f'{name}.ico'), 'wb') as f:
+                        f.write(icon_file(blob, icons))
+            continue
         for kind, name, language, blob in resources(data):
             if args.strings is not None:
                 if kind == 6:
