@@ -1,13 +1,12 @@
 # Plan: Bluetooth, with XP's own Bluetooth Devices and File Transfer Wizard
 
-Status (2026-12-20, evening): task 0 done on the EeePC; D1, D2 answered; audio works (task 4). **Task 1 deployed on
-the EeePC** (5e26c0d, LOG.md): 8 reboots, all started the chip fine, none failed, so the rebind on a real failure is
-unchecked. The reboots were my mistake (the user had not expected them). **No more reboots without an explicit yes**;
-the check waits for the user's own boots (`sudo journalctl -b | grep win4wine-bt-retry`, `journalctl -k -b | grep
-0x1009`). **Task 3a done** (9b353a17: BlueZ mock, `bench.sh bt`). **Task 2 done on the bench**: Wine sees the radio,
-a radio that comes later, the paired device and an inquiry's finds, after two Wine patches: L0006 (9bf0606a, radio
-address byte order) and L0007 (9dc9b832, winedevice crashed when a radio went away). Neither is on the EeePC yet (a
-Wine deploy needs the user logged off: ask). **Next: task 3**, XP's `bthprops.cpl` and `fsquirt.exe` on the bench.
+Status (2026-12-20, evening): task 0 done; D1, D2 answered; audio works (task 4). Task 1 deployed on the EeePC (8
+good boots, a failed one not yet seen; **no more reboots without an explicit yes**, the check waits for the user's own
+boots). Task 3a done (9b353a17), task 2 done on the bench (Wine L0006 9bf0606a, L0007 9dc9b832; not on the EeePC yet,
+a Wine deploy needs the user logged off). **Task 3 done on the bench: XP's `bthprops.cpl` cannot run on `winebth.sys`**
+(see Task 3, Findings): it and XP's `bthserv.dll` speak XP's private, undocumented interface to its kernel driver.
+**Asked the user (D3, 2026-12-20)**: our own Bluetooth applet in XP's look on Wine's working API, or emulating XP's
+private interface, or no XP UI. Tasks 5–8 are written after the answer.
 
 Goal: the EeePC's built-in Bluetooth works after every boot and resume, and the XP shell handles it the way XP SP2/SP3 did:
 **Bluetooth Devices** in the Control Panel, the **Add Bluetooth Device Wizard** for pairing, the Bluetooth icon in the
@@ -118,7 +117,7 @@ Decided (by the plan, unless the user says otherwise):
 | 0 | Look at the chip: why no controller, what it can do | done 2026-12-20 | EeePC | (this plan) | [Findings](#findings-2026-12-20); LOG.md entry of 2026-12-20 |
 | 1 | Start-up fix: rebind a controller that has no address, at boot and after resume | deployed 2026-12-20; check on a failed boot open | bench image (tests), EeePC (8 good boots) | 1f086ef9 | see As built; no failed boot seen yet |
 | 2 | Does `winebth.sys` see the radio and nearby devices? | done 2026-12-20 | bench (mock) | 9bf0606a, 9dc9b832 | yes, after Wine L0006 and L0007; EeePC after the next Wine deploy. See Task 2 |
-| 3 | XP's `bthprops.cpl` and `fsquirt.exe` under Wine: what works, what is missing | open | | | 3a first |
+| 3 | XP's `bthprops.cpl` and `fsquirt.exe` under Wine: what works, what is missing | done 2026-12-20 | bench | (this plan) | XP's parts need XP's private bthport interface; D3 asked |
 | 3a | Bluetooth on the bench | done 2026-12-20 | bench | 9b353a17 | `tools/bench/bluez-mock.py`, `bench.sh bt`; `bluez` in the image's Dockerfile |
 | 4 | How good the chip is: range, pairing, audio to the user's headphones or speaker | in progress | EeePC | | JBL GO paired (by the user, `bluetoothctl`) and plays, 5.4 % CPU (Findings); left: a longer piece, range, running Wine streams |
 | 5–8 | Extract, Wine patches, tray icon, audio: written after task 3 | open | | | |
@@ -232,6 +231,44 @@ Extract `BTHPROPS.CP_` and `FSQUIRT.EX_` by hand into a test prefix on the bench
 `control bthprops.cpl` and `fsquirt.exe` with the traces from "How to work", and write down here: what each window shows,
 which calls fail, which `DeviceIoControl` codes go to the radio that `winebth.sys` does not handle, and whether it wants
 `bthserv` (a service) running. Then tasks 5 to 8 are written from that, and the user is asked if our own applet is needed.
+
+#### Findings (2026-12-20, bench)
+
+XP's files from the EeePC's SP3 CD (`7z e -so … I386/BTHPROPS.CP_` over ssh, into `localres/bluetooth/`, expanded with
+`cabextract`), copied into the bench prefix's `syswow64`, with `bthprops.cpl` overridden as native (the override key
+needs the extension: `bthprops.cpl`, not `bthprops`). Run with the 32-bit `C:\windows\syswow64\control.exe`.
+
+1. **`CPL_INIT` checks the service `BTHSERV`**: `OpenServiceW("BTHSERV")` (relay trace of the calls from
+   `bthprops.cpl`); without it the applet does not open ("Init of applet has failed"). With a service that only
+   exists, it calls `QueryServiceStatus` and still fails: the service must run.
+2. **XP's `bthserv.dll` runs** as a 32-bit svchost service (`Type` 0x20, `ImagePath` `C:\windows\system32\svchost.exe
+   -k bthsvcs`, Wine's own switch `WOW64`=1 in the service key, read by services.exe only when it starts;
+   `Parameters\ServiceDll` `%SystemRoot%\system32\bthserv.dll`; the group in `Software\Microsoft\Windows
+   NT\CurrentVersion\Svchost`). It then sends the radio **IOCTL `0x220fa4`** (`FILE_DEVICE_UNKNOWN`, function
+   0x3e9), which `winebth.sys` does not know.
+3. **XP's `bthprops.cpl` as the Bluetooth API** (the probe through it): `BluetoothFindFirstRadio` finds the radio, but
+   `BluetoothGetRadioInfo` sends **IOCTL `0x220fd8`** (function 0x3f6) and gets nothing (`00:00:00:00:00:00`, no name).
+   `BluetoothFindFirstDevice` goes over RPC to `bthserv`, and Wine's `rpcrt4` lacks `RpcMgmtInqServerPrincNameW`:
+   the program aborts.
+4. So XP's applet, its wizard and `fsquirt.exe` (which uses the same API) rest on XP's **private** interface between
+   `bthprops`/`bthserv` and its `bthport.sys`, in the `FILE_DEVICE_UNKNOWN` range, not on the documented
+   `IOCTL_BTH_*` (type 0x41) that `winebth.sys` implements. Its structures are documented nowhere; finding them without
+   disassembly means guessing from what the binaries send and how they react to answers, for each IOCTL (two seen
+   before the first failure, likely more for pairing and services).
+5. Wine's own `bluetoothapis`/`bthprops` work on the bench (task 2): radio, devices, inquiry; pairing goes through
+   `BluetoothAuthenticateDeviceEx` and Wine's agent (numeric comparison only). Wine's `bthprops.cpl` has no applet.
+
+### D3: which Bluetooth UI (asked 2026-12-20)
+
+- (a) **Our own applet in XP's look** (recommended), as `nusrmgr.cpl` for User Accounts: Bluetooth Devices with its
+  Devices, Options and Hardware tabs and the Add Bluetooth Device Wizard, on Wine's API that works now. Its dialogs,
+  strings and icons can be taken at run time from XP's `bthprops.cpl` (loaded as a data file, not modified), so it looks
+  like XP's. More work in our own code, but each step can be tested on the bench with the mock.
+- (b) **XP's own binaries on an emulation of XP's private interface** in `winebth.sys` (Wine patches), plus
+  `RpcMgmtInqServerPrincNameW` in `rpcrt4`. The truest XP, but every IOCTL's layout would be guessed from traces; it may
+  stall at an IOCTL whose answer cannot be found that way. Upstream verdicts would be "no".
+- (c) **No XP UI**: pairing stays with Linux (`bluetoothctl` or a GTK tool in the session); the speaker still plays
+  through PulseAudio.
 
 ## Later
 
