@@ -14,6 +14,7 @@ U0011-comctl32-treeview-width-after-custom-draw.patch
 U0012-kernelbase-compare-string-stop-on-null.patch
 U0013-server-hook-counts-removed-hooks.patch
 U0019-setupapi-addreg-view-flags.patch
+L0006-bluetoothapis-radio-address-order.patch
 0012-services-xp-scm-readiness.patch
 0013-setupapi-no-dock-station.patch
 0014-wuaueng-shutdown-update-check.patch

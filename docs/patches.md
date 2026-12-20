@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 275 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 276 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -72,6 +72,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | U0012 | kernelbase: `CompareStringEx` with `NORM_STOP_ON_NULL` (0x10000000) ends each string at its first null within its length, as measured on XP SP3 and Windows 7; Wine accepted and ignored the flag and compared past the null. XP's shlwapi passes it for `StrIsIntlEqual`, which XP's Start menu uses on its UserAssist value names. Upstream's 0223 (added 2026-12-17); it belongs with 0001–0011 | no | good |
 | U0013 | server: a hook removed while its chain runs (left listed with proc 0 until the chain is released) is counted off the thread's and the desktop's hook counts once; when its thread ended it was counted off again, the count went below zero and wineserver aborted on the assert at the end of the session, losing registry changes not yet saved (a font size chosen just before logging off). Upstream's 0226 (added 2026-12-18 as 0225); it belongs with 0001–0011 | no | good |
 | U0019 | setupapi: an INF's AddReg and DelReg entries with `FLG_ADDREG_64BITKEY` or `FLG_ADDREG_32BITKEY` work in that registry view, and DelReg deletes its value whatever its other flags (measured on Windows 2000; XP's font.inf deletes the other font size's LogPixels this way). Wine ignored the view flags and skipped DelReg entries without `FLG_ADDREG_DELREG_BIT`. Upstream's 0209 (added 2026-12-08 as 0208 for their Windows 2000 prefix; the DelReg part on 2026-12-18); it belongs with 0001–0011; tests/setupapi-delreg.c | no | good |
+| L0006 | bluetoothapis: `BluetoothGetRadioInfo` gives the radio's address as the `BTH_ADDR` that `winebth.sys` already sends, as for devices; it swapped the bytes once more, and the EeePC's `74:F0:6D:B7:C5:11` read `11:C5:B7:6D:F0:74`. tests/bluetooth-radio.c with tools/bench/bluez-mock.py ([plans/bluetooth.md](../plans/bluetooth.md)) | no | good |
 
 ### APIs XP's parts call (0012–0018)
 
@@ -542,7 +543,8 @@ The sorting so far:
     WM_SETCURSOR as on Windows; the probe can become a test), L0005 (the size hints of Wine's own write taken without a
     round trip; the same state tracked, resting on ICCCM's rule that only the client writes them), U0011 (a tree view's text
     width measured again after callback text asked in CDDS_ITEMPREPAINT; needs a test), U0012 (CompareString's NORM_STOP_ON_NULL, measured on XP and
-    Windows 7; the probe's cases become a test), U0013 (a removed hook counted off once; needs a test).
+    Windows 7; the probe's cases become a test), U0013 (a removed hook counted off once; needs a test), L0006 (BluetoothGetRadioInfo's address in
+    the documented BTH_ADDR layout; the probe can become a test).
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086

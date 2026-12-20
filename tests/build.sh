@@ -41,6 +41,7 @@ compile "$out/foreground-focus-test.exe" -mwindows "$root/tests/foreground-focus
 compile "$out/alt-tab-test.exe" -municode "$root/tests/alt-tab.c" -luser32
 compile "$out/show-cursor-test.exe" "$root/tests/show-cursor.c" -luser32 -lgdi32
 compile "$out/midi-synth-test.exe" "$root/tests/midi-synth.c" -lwinmm
+compile "$out/bluetooth-radio-test.exe" "$root/tests/bluetooth-radio.c" -lbthprops
 compile "$out/alpha-blend-test.exe" "$root/tests/alpha-blend.c" -lgdi32
 compile "$out/part-black-test.exe" "$root/tests/part-black.c" -luxtheme -lgdi32 -luser32
 compile "$out/notify-icon-test.exe" "$root/tests/notify-icon.c" -luxtheme -lshell32 -lgdi32 -luser32

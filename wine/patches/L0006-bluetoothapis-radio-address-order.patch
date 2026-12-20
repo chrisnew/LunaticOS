@@ -1,0 +1,36 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] bluetoothapis: BluetoothGetRadioInfo gives the radio's address in the right byte order
+
+Purpose: a program that shows the local radio's address (XP's Bluetooth
+Devices, Hardware tab) shows the real one.
+Windows behavior: BLUETOOTH_ADDRESS.ullLong is the BTH_ADDR, the address
+as a number (bthdef.h: GET_NAP/GET_SAP), so rgBytes[5] is its first
+byte as written (74 of 74:F0:6D:B7:C5:11).
+Wine before: winebth.sys already gives IOCTL_BTH_GET_LOCAL_INFO's
+localInfo.address as a BTH_ADDR (it swaps BlueZ's byte order there), and
+BluetoothFindFirstDevice copies a device's BTH_ADDR as it is; but
+BluetoothGetRadioInfo swapped the radio's once more, so the radio read
+11:C5:B7:6D:F0:74 while its devices' addresses were right.
+Change: the BTH_ADDR is copied as it is, as for devices.
+Evidence: tests/bluetooth-radio.c on the bench with tools/bench/bluez-mock.py
+(adapter 74:F0:6D:B7:C5:11): before, "radio 11:C5:B7:6D:F0:74"; after,
+"radio 74:F0:6D:B7:C5:11"; the paired device's address unchanged.
+Scope: every program; no opt-in.
+Upstream: good: a one-line fix towards the documented BTH_ADDR layout, the same conversion the device path already uses; the probe can become a test.
+---
+ dlls/bluetoothapis/main.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/dlls/bluetoothapis/main.c b/dlls/bluetoothapis/main.c
+index a25e9ce..356fcbc 100644
+--- a/dlls/bluetoothapis/main.c
++++ b/dlls/bluetoothapis/main.c
+@@ -394,7 +394,7 @@ DWORD WINAPI BluetoothGetRadioInfo( HANDLE radio, PBLUETOOTH_RADIO_INFO info )
+         return GetLastError();
+ 
+     if (radio_info.localInfo.flags & BDIF_ADDRESS)
+-        info->address.ullLong = RtlUlonglongByteSwap( radio_info.localInfo.address ) >> 16;
++        info->address.ullLong = radio_info.localInfo.address;
+     if (radio_info.localInfo.flags & BDIF_COD)
+         info->ulClassofDevice = radio_info.localInfo.classOfDevice;
+     if (radio_info.localInfo.flags & BDIF_NAME)
