@@ -1,59 +1,22 @@
 # Plan: Bluetooth, with XP's own Bluetooth Devices and File Transfer Wizard
 
-Status (2026-12-20, evening): task 0 done; D1, D2, D3 answered (our own applet in XP's look). Audio works (task 4).
-Task 1 deployed on the EeePC (8 good boots, a failed one not yet seen; **no more reboots without an explicit yes**, the
-check waits for the user's own boots). Tasks 2, 3, 3a and 5 done on the bench. **Task 6 done on the bench**: the Add
-Bluetooth Device Wizard pairs the mock's speaker (just works) and phone (numeric comparison, Yes and No), after Wine
-L0009 (a 32-bit program never got a pairing request). Not installed by setup yet (task 8a), so no showcase picture yet.
-**On the EeePC since 2026-12-20 evening** (the user's yes): Wine with
-L0006-L0009, the checkout at fd0d0509, the bridge built, the prefix steps run, and by hand (LOG.md, until 8a) our
-`bthprops.cpl`, XP's `irprops.cpl` and the override. **Task 6 checked on the EeePC** (2026-12-20, 17:00-17:08): the applet lists
-the JBL GO, Remove removes it, and the wizard found it in pairing mode and paired it ("Don't use a passkey"). Two fixes
-from that test: XP's list font (the user found the headings "a bit off": they were the page's bitmap MS Sans Serif in
-bold; now the icon font, Tahoma 8 pt, as XP's list views) and Remove's refresh (the list showed the device until BlueZ,
-which first disconnects it, had removed it). **6b answered: the speaker does not connect its audio by itself**: after
-the wizard BlueZ says Connected, but PulseAudio has no output for it until its profiles are connected
-(`bluetoothctl connect` did it once by hand; PulseAudio then made it the default output by itself). So 6b is needed for
-the demo: option (a). **6b done on the bench** (Wine L0010: `BluetoothSetServiceState` connects a profile through
-BlueZ; the wizard's install step calls it for an audio device's or a peripheral's services). Not yet on the EeePC: that
-needs a Wine deploy (the user logged off) and the new applet, and asks the user first. **Task 7 done on the bench**
-(a device's Properties, the General tab); its Services tab needs Wine work and is task 7b, later. **Task 8a done on
-the bench** (setup installs the applet, XP's `irprops.cpl` and the override; checked on a prefix made afresh). **Task 8
-done on the bench** (XP's Bluetooth icon in the notification area, with XP's menu). **EeePC step under way** (the user's
-yes, 2026-12-20 evening, logged off): checkout 58abd531, Wine with L0010 deployed, Wine's own `syswow64/irprops.cpl`
-put back, `scripts/setup.sh --media … --wine-install ~/win4wine/.local/wine-install` running (log
-`~/setup-bluetooth.log`). At 18:20 it had kept the deployed Wine (no build), built the bridge, extracted the tray
-group again from the ISO (`irprops.cpl` now in `.local/assets/tray`, 380416 bytes: `w4w extract`'s first run from real
-media for it) and was in the prefix additions (since 18:11); it ended without errors (extras 67; the applet, XP's
-`irprops.cpl` in `C:\xp\tray` and the override in place; LOG.md entry). **In the session (18:57-18:58):** the
-Bluetooth icon is there; its menu is XP's (no taskbar menu over it); Show Bluetooth Devices opens the sheet with a
-taskbar button, the JBL GO "Connected" (it had reconnected by itself, with a `bluez_sink` already); its Properties:
-"Headset (Audio Device)" (the class it reports), address, last connected now, Connected; Remove removed it from BlueZ
-(its sink went too). Pictures in `.local/showcase-pending/bluetooth/eeepc-*`. **19:30-19:32, the user's speaker in
-pairing mode:** Add a Bluetooth Device from the icon's menu ran the wizard on its own (taskbar button); the search found
-"JBL GO, New device"; "Don't use a passkey"; both marks checked, the completing page. BlueZ: Paired, Bonded, Connected,
-Trusted no. **`bluez_sink.0C_A6_94_FB_01_F3.a2dp_sink` appeared by itself and is the default output** (this afternoon,
-before L0010: none). `paplay` of XP's `tada.wav` on the default output: played, and **the user heard it from the JBL GO**.
-**So 6b, 7, 8a and 8 are checked on the EeePC.** **Task 9 done**: five EeePC pictures in
-[docs/showcase.md](../docs/showcase.md#bluetooth-devices-and-the-add-bluetooth-device-wizard), the applet and the icon in
-docs/architecture.md. **Task 5's two leftovers done on the bench** (2026-12-20, night): audio devices show XP's
-speaker (`mmsys.cpl` 4379) in the tile and in Properties, and the Options check boxes are widened to their text, so
-"Alert me when a new Bluetooth device wants to connect" shows whole; **checked on the EeePC** (f33ebd7d, bridge built
-20:07 with the user logged off and their yes; the logon's stage put the new applet in): the JBL GO tile and its
-Properties show the speaker, the Options label is whole; showcase pictures of Devices and Properties replaced. Open, small:
-the wizard's search picture still shows the logo (taken before); retake it at the next pairing. **Task 4 (2026-12-20, 21:19)**: Winamp played a whole song cleanly to the JBL GO; the Bluetooth path
-costs ~9 % CPU, Winamp itself 52-73 % (its own matter, see Findings). **Now (2026-12-20, 21:30)**: what an already
-playing Wine program does when the speaker connects: **checked on the EeePC, its stream moves to the speaker and back
-by itself** (PulseAudio 17, no setup change needed; see "Task 4: a playing stream when the speaker connects"). **Winamp's
-own CPU use: the same on the built-in card (52 %), so not Bluetooth; its main thread draws** (Modern skin, ~64,000
-Wine system calls/s, each with an `arch_prctl` on the Atom; see "Task 4: Winamp's own CPU use"). The classic-skin
-test was offered; the user stopped there (Winamp unchanged). **Task 4 closed** (2026-12-20, the user: range is
-skipped too). **Task 6c** (devices that need a PIN or a typed passkey; design in "Task 6c"): Wine L0011 and the mock done
-and checked on the bench with `tests/bluetooth-auth.c`; **the wizard's passkey choices done on the bench** (step 3,
-pictures in the showcase). **On the EeePC since 22:44** (Wine with L0011, the applet; LOG.md): the user's iClever
-keyboard paired through the wizard, but without a passkey asked (bluetoothd's `autopair`, see "Task 6c"). **6c done.**
-**7b (Properties' Services tab, renaming) done 2026-12-21** (bench and EeePC; question 7b-1 answered: (a), leave
-it). Range another day. Open from earlier tasks: task 1's check on a failed boot, the wizard's search picture.
+Status (2026-12-21): **Bluetooth Devices, the Add Bluetooth Device Wizard and the notification icon work on the
+EeePC**, installed by setup (Wine L0006-L0012, our `bthprops.cpl`): pairing a speaker (plays at once) or a keyboard,
+PIN and passkey pairing (bench), a device's Properties with its Services page and renaming, Remove, Options. Tasks 0
+and 2-9 done, with EeePC pictures in [docs/showcase.md](../docs/showcase.md#bluetooth-devices-and-the-add-bluetooth-device-wizard).
+
+Open:
+- **Task 1**: the start-up fix is deployed (8 good boots), but no failed boot seen yet to show it working. The check
+  waits for the user's own boots: **no reboots without an explicit yes**.
+- **Task 10**: pair a real phone on the EeePC (numeric comparison is checked only with the mock's phone); retake the
+  wizard's search picture then (the showcase one still shows the Bluetooth logo, not the device's picture).
+- **Task 11**: the Bluetooth File Transfer Wizard (Send a File, Receive a File); needs decision D4 first.
+- Left by the user's choice: the range test (task 4, another day); Audio Sink unchecked and checked again leaves the
+  speaker silent until it reconnects (7b-1).
+- Small, noted where they belong: "Turn off the radio" and the Hardware tab (task 5), Category View (task 8a), the
+  tray's double menu seen on the bench, to watch for on the EeePC (task 8), "Later".
+
+How the work went, day by day, is in [Work log](#work-log-2026-12-20-to-12-21) at the end.
 
 Goal: the EeePC's built-in Bluetooth works after every boot and resume, and the XP shell handles it the way XP SP2/SP3 did:
 **Bluetooth Devices** in the Control Panel, the **Add Bluetooth Device Wizard** for pairing, the Bluetooth icon in the
@@ -185,6 +148,8 @@ Decided (by the plan, unless the user says otherwise):
 | 8 | The Bluetooth icon in the notification area (xptray) | done 2026-12-20 | bench (mock), EeePC | d1660a46 | XP's icon and menu 2140; see "Task 8" |
 | 8a | Install through setup (`w4w extras`), Control Panel entry, the EeePC | done 2026-12-20 | bench (fresh prefix), EeePC (setup run, adbb65fb) | 29953c16 | `w4w extract` (tray: `irprops.cpl`), `w4w extras` 67 (`bthprops.cpl`, override). Category View: not listed (a general gap, see "Task 8a") |
 | 9 | Screenshots, showcase, docs | done 2026-12-20 | EeePC pictures | ba2d6613 | [showcase](../docs/showcase.md#bluetooth-devices-and-the-add-bluetooth-device-wizard): tray menu, wizard search and finish, Devices, Properties; docs/architecture.md "Bluetooth" |
+| 10 | Pair a real phone on the EeePC through the wizard; retake the wizard's search picture | open | | | See "Task 10". Needs the user's phone and their time at the EeePC |
+| 11 | The Bluetooth File Transfer Wizard: Send a File, Receive a File | open: D4 first | | | XP's `fsquirt.exe` cannot run (task 3); see "Task 11" |
 
 ### Task 1: the start-up fix (after D1)
 
@@ -776,6 +741,41 @@ the page shows it checked again when opened anew. Said in the patch's verdict an
 EeePC, 2026-12-20 (repo e6504a43). The bench pictures and the afternoon's EeePC ones stay in
 `.local/showcase-pending/bluetooth/` (not in Git).
 
+### Task 10: a real phone on the EeePC
+
+The goal's demo is a visitor pairing their phone. Numeric comparison (both sides show six digits, the user confirms
+on both) is checked only with the mock's phone (task 6); on the EeePC only the speaker (just works) and the keyboard
+(bluetoothd's `autopair`) have paired.
+
+1. Ask the user for a time with their phone at the EeePC (and that the session may be driven meanwhile).
+2. The phone's Bluetooth settings open (so it is discoverable). On the EeePC: Add a Bluetooth Device from the
+   notification icon; the search should list the phone under "New device" with XP's phone picture; take the search
+   picture then (replaces `bluetooth-wizard-search.png`).
+3. "Choose a passkey for me" or "Don't use a passkey" (a phone does numeric comparison either way): the wizard shows the
+   six digits and our question; the phone shows the same; Yes on both. Expected: the completing page, the phone under
+   "Phones and modems", Properties right (type "Cellular Phone" or "Smart Phone"). Its Services page is probably empty
+   (OBEX, PBAP and the like are not in L0012's list).
+4. If the phone instead asks for a PIN, or the pairing fails: `journalctl -u bluetooth` and the session's logs; Wine
+   L0011's paths are what it should take. Remove the phone afterwards if the user wants.
+
+### Task 11: the Bluetooth File Transfer Wizard
+
+XP's `fsquirt.exe` cannot run here: it uses XP's private interface to its kernel driver, like XP's applet (task 3).
+Wine has no `AF_BTH` sockets either, so a Win32 program cannot speak OBEX itself. What Linux has: BlueZ's `obexd`
+(package `bluez-obexd`, `org.bluez.obex` on the session bus): `Client1.CreateSession(address, {Target: "opp"})`, then
+`ObjectPush1.SendFile(path)` sends a file; an agent registered with `AgentManager1` accepts incoming files. XP's
+strings for the wizard are in `xpsp2res.dll` (2303 "Bluetooth File Transfer Wizard", 2327-2348 the errors); its dialog
+templates are to be looked for there (`tools/bench/pe_resources.py --dialogs`).
+
+**D4 (to ask before any work): is the File Transfer Wizard wanted for the event?** D2 (2026-12-20) said the demo needs
+only headphones or a speaker; the goal still names the wizard. Options:
+- (a) Our own wizard in XP's look (as the applet: XP's templates and strings, our code), sending through `obexd`
+  by a small Linux helper of the session (the Win32 side has no Bluetooth socket); Receive a File as an `obexd` agent
+  that saves into My Documents' "Bluetooth Exchange Folder", as XP did. Send a File and Receive a File in the tray menu
+  stop being greyed. Several days; needs `bluez-obexd` in setup and a phone to test with (the mock would need OBEX).
+- (b) Send only (a picture to a phone), Receive later.
+- (c) Not for the event: strike it from the goal, keep the two menu items greyed.
+
 ### Task 4: a playing stream when the speaker connects
 
 Before the check (EeePC, 2026-12-20 21:30, read only): PulseAudio 17.0; modules loaded include
@@ -845,6 +845,71 @@ windowshade bar with the scrolling title, `out_ds.dll`, the same song):**
 as it is, the finding stays here. If it is taken up again: the classic-skin test first; a Wine-side gain would have
 to cut the number of Unix calls (as Wine 0157 batched OpenGL), since the `arch_prctl` per call cannot be avoided
 without FSGSBASE.
+
+## Work log (2026-12-20 to 12-21)
+
+The status paragraph as it grew during the work, kept for its details (the task sections hold the same facts in
+order):
+
+Status (2026-12-20, evening): task 0 done; D1, D2, D3 answered (our own applet in XP's look). Audio works (task 4).
+Task 1 deployed on the EeePC (8 good boots, a failed one not yet seen; **no more reboots without an explicit yes**, the
+check waits for the user's own boots). Tasks 2, 3, 3a and 5 done on the bench. **Task 6 done on the bench**: the Add
+Bluetooth Device Wizard pairs the mock's speaker (just works) and phone (numeric comparison, Yes and No), after Wine
+L0009 (a 32-bit program never got a pairing request). Not installed by setup yet (task 8a), so no showcase picture yet.
+**On the EeePC since 2026-12-20 evening** (the user's yes): Wine with
+L0006-L0009, the checkout at fd0d0509, the bridge built, the prefix steps run, and by hand (LOG.md, until 8a) our
+`bthprops.cpl`, XP's `irprops.cpl` and the override. **Task 6 checked on the EeePC** (2026-12-20, 17:00-17:08): the applet lists
+the JBL GO, Remove removes it, and the wizard found it in pairing mode and paired it ("Don't use a passkey"). Two fixes
+from that test: XP's list font (the user found the headings "a bit off": they were the page's bitmap MS Sans Serif in
+bold; now the icon font, Tahoma 8 pt, as XP's list views) and Remove's refresh (the list showed the device until BlueZ,
+which first disconnects it, had removed it). **6b answered: the speaker does not connect its audio by itself**: after
+the wizard BlueZ says Connected, but PulseAudio has no output for it until its profiles are connected
+(`bluetoothctl connect` did it once by hand; PulseAudio then made it the default output by itself). So 6b is needed for
+the demo: option (a). **6b done on the bench** (Wine L0010: `BluetoothSetServiceState` connects a profile through
+BlueZ; the wizard's install step calls it for an audio device's or a peripheral's services). Not yet on the EeePC: that
+needs a Wine deploy (the user logged off) and the new applet, and asks the user first. **Task 7 done on the bench**
+(a device's Properties, the General tab); its Services tab needs Wine work and is task 7b, later. **Task 8a done on
+the bench** (setup installs the applet, XP's `irprops.cpl` and the override; checked on a prefix made afresh). **Task 8
+done on the bench** (XP's Bluetooth icon in the notification area, with XP's menu). **EeePC step under way** (the user's
+yes, 2026-12-20 evening, logged off): checkout 58abd531, Wine with L0010 deployed, Wine's own `syswow64/irprops.cpl`
+put back, `scripts/setup.sh --media … --wine-install ~/win4wine/.local/wine-install` running (log
+`~/setup-bluetooth.log`). At 18:20 it had kept the deployed Wine (no build), built the bridge, extracted the tray
+group again from the ISO (`irprops.cpl` now in `.local/assets/tray`, 380416 bytes: `w4w extract`'s first run from real
+media for it) and was in the prefix additions (since 18:11); it ended without errors (extras 67; the applet, XP's
+`irprops.cpl` in `C:\xp\tray` and the override in place; LOG.md entry). **In the session (18:57-18:58):** the
+Bluetooth icon is there; its menu is XP's (no taskbar menu over it); Show Bluetooth Devices opens the sheet with a
+taskbar button, the JBL GO "Connected" (it had reconnected by itself, with a `bluez_sink` already); its Properties:
+"Headset (Audio Device)" (the class it reports), address, last connected now, Connected; Remove removed it from BlueZ
+(its sink went too). Pictures in `.local/showcase-pending/bluetooth/eeepc-*`. **19:30-19:32, the user's speaker in
+pairing mode:** Add a Bluetooth Device from the icon's menu ran the wizard on its own (taskbar button); the search found
+"JBL GO, New device"; "Don't use a passkey"; both marks checked, the completing page. BlueZ: Paired, Bonded, Connected,
+Trusted no. **`bluez_sink.0C_A6_94_FB_01_F3.a2dp_sink` appeared by itself and is the default output** (this afternoon,
+before L0010: none). `paplay` of XP's `tada.wav` on the default output: played, and **the user heard it from the JBL GO**.
+**So 6b, 7, 8a and 8 are checked on the EeePC.** **Task 9 done**: five EeePC pictures in
+[docs/showcase.md](../docs/showcase.md#bluetooth-devices-and-the-add-bluetooth-device-wizard), the applet and the icon in
+docs/architecture.md. **Task 5's two leftovers done on the bench** (2026-12-20, night): audio devices show XP's
+speaker (`mmsys.cpl` 4379) in the tile and in Properties, and the Options check boxes are widened to their text, so
+"Alert me when a new Bluetooth device wants to connect" shows whole; **checked on the EeePC** (f33ebd7d, bridge built
+20:07 with the user logged off and their yes; the logon's stage put the new applet in): the JBL GO tile and its
+Properties show the speaker, the Options label is whole; showcase pictures of Devices and Properties replaced. Open, small:
+the wizard's search picture still shows the logo (taken before); retake it at the next pairing. **Task 4 (2026-12-20, 21:19)**: Winamp played a whole song cleanly to the JBL GO; the Bluetooth path
+costs ~9 % CPU, Winamp itself 52-73 % (its own matter, see Findings). **Now (2026-12-20, 21:30)**: what an already
+playing Wine program does when the speaker connects: **checked on the EeePC, its stream moves to the speaker and back
+by itself** (PulseAudio 17, no setup change needed; see "Task 4: a playing stream when the speaker connects"). **Winamp's
+own CPU use: the same on the built-in card (52 %), so not Bluetooth; its main thread draws** (Modern skin, ~64,000
+Wine system calls/s, each with an `arch_prctl` on the Atom; see "Task 4: Winamp's own CPU use"). The classic-skin
+test was offered; the user stopped there (Winamp unchanged). **Task 4 closed** (2026-12-20, the user: range is
+skipped too). **Task 6c** (devices that need a PIN or a typed passkey; design in "Task 6c"): Wine L0011 and the mock done
+and checked on the bench with `tests/bluetooth-auth.c`; **the wizard's passkey choices done on the bench** (step 3,
+pictures in the showcase). **On the EeePC since 22:44** (Wine with L0011, the applet; LOG.md): the user's iClever
+keyboard paired through the wizard, but without a passkey asked (bluetoothd's `autopair`, see "Task 6c"). **6c done.**
+**7b (Properties' Services tab, renaming) done 2026-12-21** (bench and EeePC; question 7b-1 answered: (a), leave
+it). Range another day. Open from earlier tasks: task 1's check on a failed boot, the wizard's search picture.
+**Asked the user (2026-12-21):** the goal names things no task covers: the Bluetooth File Transfer Wizard
+(`fsquirt.exe`; Send/Receive a File are greyed in the tray menu) and a phone paired on the EeePC (numeric comparison is
+checked only with the mock's phone). Options: add both as open tasks (and shorten this status paragraph, parts of
+which are stale), or leave the goal as it is. Smaller leftovers already noted: "Turn off the radio" and the Hardware
+tab, Category View, the tray's double menu on the bench (to watch for on the EeePC), "Later".
 
 ## Later
 
