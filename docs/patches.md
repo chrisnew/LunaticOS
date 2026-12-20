@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 267 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 268 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, U0011, U0012, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, U0011, U0012, U0013, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -70,6 +70,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | 0011 | ntdll: FileAttributes 0 in FILE_BASIC_INFORMATION leaves the attributes unchanged (as documented; SetFileTime and others call it so). Wine wrote 0, and just setting a time cleared the hidden, system and read-only attributes. The Windows 7 shell sets a known folder's time after its attributes, so the Links marker was lost and desktop.ini was no longer read | no | good |
 | U0011 | comctl32: a tree view item's text width is measured again after `CDDS_ITEMPREPAINT` when the handler asked for its callback text there (which resets the width); MMC 1.2 did, and its tree names were drawn into a 4-pixel rectangle. Upstream's 0391 (Windows 2000's MMC); it belongs with 0001–0011 | no | good |
 | U0012 | kernelbase: `CompareStringEx` with `NORM_STOP_ON_NULL` (0x10000000) ends each string at its first null within its length, as measured on XP SP3 and Windows 7; Wine accepted and ignored the flag and compared past the null. XP's shlwapi passes it for `StrIsIntlEqual`, which XP's Start menu uses on its UserAssist value names. Upstream's 0223 (added 2026-12-17); it belongs with 0001–0011 | no | good |
+| U0013 | server: a hook removed while its chain runs (left listed with proc 0 until the chain is released) is counted off the thread's and the desktop's hook counts once; when its thread ended it was counted off again, the count went below zero and wineserver aborted on the assert at the end of the session, losing registry changes not yet saved (a font size chosen just before logging off). Upstream's 0226 (added 2026-12-18 as 0225); it belongs with 0001–0011 | no | good |
 
 ### APIs XP's parts call (0012–0018)
 
@@ -534,7 +535,7 @@ The sorting so far:
     WM_SETCURSOR as on Windows; the probe can become a test), L0005 (the size hints of Wine's own write taken without a
     round trip; the same state tracked, resting on ICCCM's rule that only the client writes them), U0011 (a tree view's text
     width measured again after callback text asked in CDDS_ITEMPREPAINT; needs a test), U0012 (CompareString's NORM_STOP_ON_NULL, measured on XP and
-    Windows 7; the probe's cases become a test).
+    Windows 7; the probe's cases become a test), U0013 (a removed hook counted off once; needs a test).
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086
