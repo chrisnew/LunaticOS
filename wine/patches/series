@@ -18,6 +18,7 @@ L0006-bluetoothapis-radio-address-order.patch
 L0007-ntoskrnl-relations-in-order.patch
 L0008-bluetoothapis-remove-device-address.patch
 L0009-sechost-wow64-handle-events.patch
+L0010-bluetoothapis-set-service-state.patch
 0012-services-xp-scm-readiness.patch
 0013-setupapi-no-dock-station.patch
 0014-wuaueng-shutdown-update-check.patch

@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 279 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 280 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -76,6 +76,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | L0007 | ntoskrnl: invalidated device relations are handled in the order they came (a stack before). `winebth.sys` invalidates a removed radio and then its bus; the bus came first, deleted the radio, and the radio's own entry crashed `winedevice.exe` on the freed device: no Bluetooth in Wine after a radio went away (on the EeePC: each rebind of its chip and each resume) until the next logon. Bench, tools/bench/bluez-mock.py | no | good |
 | L0008 | bluetoothapis: `BluetoothRemoveDevice` passes the address in the byte order `winebth.sys`'s private IOCTL compares with (as `BluetoothAuthenticateDeviceEx` does); it passed the `BTH_ADDR` as it is, found no device and returned `ERROR_NOT_FOUND`, so a paired device could not be removed. Bench, tools/bench/bluez-mock.py | no | good |
 | L0009 | sechost: in a 32-bit (WoW64) process a device handle's custom event (`DEV_BROADCAST_HANDLE`, made by the 64-bit `ntoskrnl` and passed on by `plugplay` as bytes) is converted from the 64-bit layout before it is handed out; it was read with the 32-bit layout, so its GUID was wrong and bluetoothapis dropped every pairing request (a phone's numeric comparison never reached the program). Bench, tools/bench/bluez-mock.py | no | good |
+| L0010 | bluetoothapis: `BluetoothSetServiceState` (a stub that ended the program) connects or disconnects one service of a paired device through a new private IOCTL of `winebth.sys`, which calls BlueZ's `ConnectProfile`/`DisconnectProfile`; BlueZ's `Pair` connects no profile, so a paired speaker had no audio. Bench, tests/bluetooth-service.c | no | maybe |
 
 ### APIs XP's parts call (0012–0018)
 
@@ -592,7 +593,9 @@ The sorting so far:
     side, plans/acl-overhaul.md task 6, is still open), 0196 and 0197 (built on 0193's polling), 0235 (sizing from the
     pointer and the pointer limit, measured on XP, change the size-move loop every program uses; it needs tests), 0240 (one
     set of system colours for every process is right, but upstream would want it for every session and through the server
-    or a change notification, not a message to every window).
+    or a change notification, not a message to every window), L0010 (BluetoothSetServiceState connects the profile at once
+    through BlueZ, where Windows installs the service and keeps it enabled; upstream may want the state kept, and a test
+    needs a paired device).
 - **Not for upstream:** what exists for XP's shell or for LunaticOS's own mechanisms: 0012, 0013, 0014 (XP's explorer and its
   waits), 0015 and 0016 (XP's Display Properties), 0019 (the opt-in itself), 0024, 0025, 0026 and 0159 (the session, the WM and
   the proxy), 0107 (prefixes that hold Windows 7's shell registrations), 0144 (allows every program: a workaround), 0145 (XP's
