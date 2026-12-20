@@ -16,6 +16,7 @@ U0013-server-hook-counts-removed-hooks.patch
 U0019-setupapi-addreg-view-flags.patch
 L0006-bluetoothapis-radio-address-order.patch
 L0007-ntoskrnl-relations-in-order.patch
+L0008-bluetoothapis-remove-device-address.patch
 0012-services-xp-scm-readiness.patch
 0013-setupapi-no-dock-station.patch
 0014-wuaueng-shutdown-update-check.patch

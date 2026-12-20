@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 277 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 278 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -74,6 +74,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | U0019 | setupapi: an INF's AddReg and DelReg entries with `FLG_ADDREG_64BITKEY` or `FLG_ADDREG_32BITKEY` work in that registry view, and DelReg deletes its value whatever its other flags (measured on Windows 2000; XP's font.inf deletes the other font size's LogPixels this way). Wine ignored the view flags and skipped DelReg entries without `FLG_ADDREG_DELREG_BIT`. Upstream's 0209 (added 2026-12-08 as 0208 for their Windows 2000 prefix; the DelReg part on 2026-12-18); it belongs with 0001–0011; tests/setupapi-delreg.c | no | good |
 | L0006 | bluetoothapis: `BluetoothGetRadioInfo` gives the radio's address as the `BTH_ADDR` that `winebth.sys` already sends, as for devices; it swapped the bytes once more, and the EeePC's `74:F0:6D:B7:C5:11` read `11:C5:B7:6D:F0:74`. tests/bluetooth-radio.c with tools/bench/bluez-mock.py ([plans/bluetooth.md](../plans/bluetooth.md)) | no | good |
 | L0007 | ntoskrnl: invalidated device relations are handled in the order they came (a stack before). `winebth.sys` invalidates a removed radio and then its bus; the bus came first, deleted the radio, and the radio's own entry crashed `winedevice.exe` on the freed device: no Bluetooth in Wine after a radio went away (on the EeePC: each rebind of its chip and each resume) until the next logon. Bench, tools/bench/bluez-mock.py | no | good |
+| L0008 | bluetoothapis: `BluetoothRemoveDevice` passes the address in the byte order `winebth.sys`'s private IOCTL compares with (as `BluetoothAuthenticateDeviceEx` does); it passed the `BTH_ADDR` as it is, found no device and returned `ERROR_NOT_FOUND`, so a paired device could not be removed. Bench, tools/bench/bluez-mock.py | no | good |
 
 ### APIs XP's parts call (0012–0018)
 
@@ -546,7 +547,8 @@ The sorting so far:
     width measured again after callback text asked in CDDS_ITEMPREPAINT; needs a test), U0012 (CompareString's NORM_STOP_ON_NULL, measured on XP and
     Windows 7; the probe's cases become a test), U0013 (a removed hook counted off once; needs a test), L0006 (BluetoothGetRadioInfo's address in
     the documented BTH_ADDR layout; the probe can become a test), L0007 (device relations handled in order, a
-    use-after-free fixed; a test with two invalidations would show it).
+    use-after-free fixed; a test with two invalidations would show it), L0008 (BluetoothRemoveDevice uses its IOCTL's
+    byte order, as the other callers do).
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086

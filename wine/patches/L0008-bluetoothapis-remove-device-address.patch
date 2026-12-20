@@ -1,0 +1,51 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] bluetoothapis: BluetoothRemoveDevice finds the device it is given
+
+Purpose: removing a paired Bluetooth device (Bluetooth Devices' Remove)
+unpairs it.
+Windows behavior: BluetoothRemoveDevice takes the device's
+BLUETOOTH_ADDRESS, whose ullLong is the BTH_ADDR (bthdef.h).
+Wine before: winebth.sys's IOCTL_WINEBTH_RADIO_REMOVE_DEVICE compares
+the address with its devices' in BlueZ's byte order, as its other
+private IOCTLs take it (BluetoothAuthenticateDeviceEx swaps the
+BTH_ADDR before IOCTL_WINEBTH_RADIO_START_AUTH); BluetoothRemoveDevice
+passed the BTH_ADDR unswapped, so no device matched and every call
+returned ERROR_NOT_FOUND.
+Change: BluetoothRemoveDevice swaps the address as
+BluetoothAuthenticateDeviceEx does.
+Evidence: LunaticOS's Bluetooth Devices applet on the bench with
+tools/bench/bluez-mock.py: Remove on a paired speaker said "Error removing
+device" and the mock got no RemoveDevice; after the change the mock gets
+RemoveDevice for the speaker's object and the device leaves the list.
+Scope: every program; no opt-in.
+Upstream: good: a two-line fix that makes the call use its IOCTL's convention, as the other callers do; a test needs a radio.
+---
+ dlls/bluetoothapis/main.c | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/bluetoothapis/main.c b/dlls/bluetoothapis/main.c
+index 356fcbc..318bc80 100644
+--- a/dlls/bluetoothapis/main.c
++++ b/dlls/bluetoothapis/main.c
+@@ -1169,6 +1169,7 @@ DWORD WINAPI BluetoothRemoveDevice( BLUETOOTH_ADDRESS *addr )
+     HBLUETOOTH_RADIO_FIND radio_find;
+     const static BYTE addr_zero[6];
+     BOOL success = FALSE;
++    BTH_ADDR device_addr;
+     HANDLE radio;
+     DWORD ret;
+ 
+@@ -1185,9 +1186,12 @@ DWORD WINAPI BluetoothRemoveDevice( BLUETOOTH_ADDRESS *addr )
+         return ret == ERROR_NO_MORE_ITEMS ? ERROR_NOT_FOUND : ret;
+     }
+ 
++    /* winebth.sys takes the address in BlueZ's byte order, as for IOCTL_WINEBTH_RADIO_START_AUTH. */
++    device_addr = RtlUlonglongByteSwap( addr->ullLong ) >> 16;
+     do {
+         DWORD bytes;
+-        success |= DeviceIoControl( radio, IOCTL_WINEBTH_RADIO_REMOVE_DEVICE, addr, sizeof( *addr ), NULL, 0, &bytes, NULL );
++        success |= DeviceIoControl( radio, IOCTL_WINEBTH_RADIO_REMOVE_DEVICE, &device_addr, sizeof( device_addr ),
++                                    NULL, 0, &bytes, NULL );
+         CloseHandle( radio );
+     } while (BluetoothFindNextRadio( radio_find, &radio ));
+ 
