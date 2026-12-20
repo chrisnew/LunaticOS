@@ -47,6 +47,7 @@
 #define XK_Down 0xff54
 #define XK_F1 0xffbe
 #define XK_F4 0xffc1
+#define XK_Print 0xff61
 #define XK_F24 0xffd5
 #define XK_Super_L 0xffeb
 #define XK_Super_R 0xffec
@@ -208,6 +209,8 @@ static xcb_keycode_t min_keycode, max_keycode;
 static int keysyms_per_keycode;
 static xcb_keysym_t *keymap;
 static xcb_keycode_t tab_code, escape_code, f4_code, l_code, delete_code;
+static xcb_keycode_t print_codes[4]; /* Print on any key (keycode 107, or 218 on some keyboards) */
+static int print_count;
 static xcb_keycode_t alt_codes[32], super_codes[2];
 static int alt_count, super_count;
 static struct { xcb_keycode_t code; const char *script; } volume_codes[ARRAY_SIZE(volume_keys)];
@@ -613,6 +616,13 @@ static int is_alt(xcb_keycode_t code)
 {
     for (int i = 0; i < alt_count; i++)
         if (alt_codes[i] == code) return 1;
+    return 0;
+}
+
+static int is_print(xcb_keycode_t code)
+{
+    for (int i = 0; i < print_count; i++)
+        if (print_codes[i] == code) return 1;
     return 0;
 }
 
@@ -2677,6 +2687,40 @@ static void volume_key(const char *script)
     }
 }
 
+/* Print Screen copies the screen to the clipboard, and Alt+Print Screen the
+ * active window (a Linux window with its frame), as Windows does: the program
+ * "screenshot" beside this one (session/screenshot.c) takes the picture and
+ * owns the clipboard. */
+static void print_screen(int window)
+{
+    static char program[PATH_MAX];
+    char id[32] = "";
+    if (!program[0])
+    {
+        ssize_t n = readlink("/proc/self/exe", program, sizeof(program) - 32);
+        char *slash = n > 0 ? memrchr(program, '/', n) : NULL;
+        if (!slash) return;
+        strcpy(slash + 1, "screenshot");
+    }
+    if (window && active)
+    {
+        xcb_window_t target = active;
+        for (int i = 0; i < frame_count; i++)
+            if (frames[i].native == active) target = frames[i].frame;
+        snprintf(id, sizeof(id), "0x%x", target);
+    }
+    pid_t pid = fork();
+    if (pid < 0) return;
+    if (!pid)
+    {
+        signal(SIGCHLD, SIG_DFL);
+        setsid();
+        if (id[0]) execl(program, program, "--window", id, (char *)NULL);
+        else execl(program, program, (char *)NULL);
+        _exit(127);
+    }
+}
+
 /* The geometry channel (plans/gui-costs.md, task 15), in the directory
  * geometry: text.shm holds a header and geometry.tsv's lines, written under
  * a sequence lock (odd while the text changes); the FIFO changes.fifo gets a
@@ -3937,6 +3981,11 @@ static void handle_event(xcb_generic_event_t *ev)
         xcb_key_press_event_t *e = (void *)ev;
         const char *script = type == XCB_KEY_PRESS ? volume_script(e->detail) : NULL;
         if (script) volume_key(script);
+        else if (type == XCB_KEY_PRESS && is_print(e->detail) && !shell_combo_active)
+        {
+            print_screen(e->state & XCB_MOD_MASK_1);
+            xcb_allow_events(conn, XCB_ALLOW_REPLAY_KEYBOARD, e->time);
+        }
         else if (shell_combo_active)
         {
             /* The WM holds the keyboard until the Windows key is released;
@@ -4246,6 +4295,8 @@ static void setup_wm(void)
     tab_code = keysym_to_keycode(XK_Tab);
     escape_code = keysym_to_keycode(XK_Escape);
     f4_code = keysym_to_keycode(XK_F4);
+    for (int code = min_keycode; code <= max_keycode && print_count < (int)ARRAY_SIZE(print_codes); code++)
+        if (keycode_to_keysym(code, 0) == XK_Print) print_codes[print_count++] = code;
     l_code = keysym_to_keycode(XK_l);
     delete_code = keysym_to_keycode(XK_Delete);
     {
@@ -4288,6 +4339,8 @@ static void setup_wm(void)
     /* Ctrl+Shift+Esc: Task Manager, as Ctrl+Alt+Del */
     for (size_t i = 0; i < ARRAY_SIZE(locks); i++)
         grab_key(escape_code, XCB_MOD_MASK_CONTROL | XCB_MOD_MASK_SHIFT | locks[i], XCB_GRAB_MODE_ASYNC);
+    /* Print Screen: the screen to the clipboard (screenshot below); the key goes on to Wine. */
+    for (int i = 0; i < print_count; i++) grab_key(print_codes[i], XCB_MOD_MASK_ANY, XCB_GRAB_MODE_SYNC);
     for (size_t i = 0; i < ARRAY_SIZE(volume_keys); i++)
     {
         xcb_keycode_t code = keysym_to_keycode(volume_keys[i].keysym);

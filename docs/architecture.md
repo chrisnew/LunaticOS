@@ -76,7 +76,8 @@ fitted into its frame (`_NET_FRAME_EXTENTS`) is not placed again. A WM that ends
   When the active window is closed or minimized, the keyboard goes to the topmost window still shown, the one used last (as XP
   activates the next window in its Z-order), or else to XP's desktop.
 - Keeps each Linux window's frame (the proxy's window) just below that window and moves them together ("XP frames for Linux windows" below).
-- Takes Alt+Tab, the Windows key, Ctrl+Esc, Ctrl+Alt+Del and Ctrl+Shift+Esc and passes them to the XP shell ("Keyboard" below).
+- Takes Alt+Tab, the Windows key, Ctrl+Esc, Ctrl+Alt+Del and Ctrl+Shift+Esc and passes them to the XP shell, and Print Screen for the
+  clipboard ("Keyboard" below).
 - Asks for the lock screen on Win+L, keeps its window (`_WIN4WINE_LOCK`) above everything but a screen saver, and gives the keyboard
   back to the window that had it when the screen is unlocked ("Screen savers and the lock screen" below).
 - Publishes an XSETTINGS with `Gtk/DecorationLayout` set to `:`, which hides the close button and the like in GTK header bars (only when
@@ -240,6 +241,11 @@ system" message answers instead, as the supervisor would start Wine anew without
 - **Ctrl+Alt+Del** and **Ctrl+Shift+Esc** are always the WM's, whichever window has the keyboard: on Windows it is the system's, and nothing in Wine
   acts on it. As XP with the classic logon, the proxy opens Task Manager (Wine's `taskmgr.exe`), or brings the running one
   forward.
+- **Print Screen and Alt+Print Screen** copy the screen, or the active window (a Linux window with its XP frame), to the clipboard
+  as on Windows. The WM grabs Print on every keycode that has it, starts `.local/bridge/screenshot` (`session/screenshot.c`,
+  `--window XID` with Alt) and replays the key, so Wine still gets `VK_SNAPSHOT`. The helper takes the picture with X and owns
+  the `CLIPBOARD` selection until another program takes it, offering `image/png` and `image/bmp` (large ones with INCR); Wine's
+  clipboard gives Win32 programs `CF_DIB` and `CF_BITMAP` from them, so XP's Paint pastes it.
 - **The Windows key and Ctrl+Esc**: when a Wine window has focus they go straight to Wine (patch 0029 opens the Start menu, and Wine
   handles hotkeys such as Win+R). When a Linux window has focus, the WM takes the keys until the Windows key is released, writes them
   into `shellkeys.tsv`, and the proxy feeds them to Wine with `SendInput`.

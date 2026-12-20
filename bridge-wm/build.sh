@@ -132,6 +132,8 @@ helper xp-greeter greeter/xp-greeter.c "pangocairo gdk-pixbuf-2.0 gobject-2.0 x1
     "$root/greeter/welcome.c" "$root/greeter/res.c" "$root/greeter/xwin.c" "$root/greeter/ldm.c" -ldl -lm
 # The X cursor theme from the user's XP cursors (scripts/setup.sh, greeter/install.sh).
 helper cursor-theme greeter/cursors.c "glib-2.0 cairo" -I"$root/greeter" "$root/greeter/res.c" -lm
+# Print Screen and Alt+Print Screen: the picture on the clipboard (the WM runs it).
+helper screenshot session/screenshot.c "x11 gdk-pixbuf-2.0"
 # The permission prompt, which the session's polkit agent runs for each request.
 helper xp-permission greeter/permission.c "pangocairo gdk-pixbuf-2.0 x11 xcursor" -I"$root/greeter" -I"$root/session" \
     "$root/greeter/permission-xp.c" "$root/greeter/luna.c" "$root/greeter/welcome.c" "$root/greeter/res.c" \

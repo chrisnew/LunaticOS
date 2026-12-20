@@ -9,6 +9,17 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Print Screen copies the screen to the clipboard
+
+Print Screen copies the whole screen, and Alt+Print Screen the active window, to the clipboard as on XP, for XP's Paint or any
+other program to paste; a Linux window is copied with its XP frame ([plan](../plans/upstream-sync-2026-12-20.md), from upstream).
+
+<img src="images/showcase/print-screen-paint.png" alt="XP's Paint, maximized, with a picture of the desktop and an open Notepad pasted into it after Print Screen" width="800" />
+
+<img src="images/showcase/print-screen-window.png" alt="XP's Paint with only Notepad's window pasted over the earlier picture, after Alt+Print Screen with Notepad active" width="800" />
+
+*Bench, 2026-12-20.*
+
 ## My Pictures, My Music and the desktop are the Linux folders
 
 XP's desktop, My Pictures, My Music, My Videos and Downloads are the Linux folders `~/Desktop`, `~/Pictures` and so on: a
