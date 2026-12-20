@@ -118,6 +118,11 @@ root_helper win4wine-network session/network-root.c
 helper account-setup session/account-setup.c glib-2.0
 # Samba set up for XP's folder sharing (scripts/setup.sh runs it as root).
 helper samba-setup session/samba-setup.c glib-2.0
+# A Bluetooth controller that does not start is bound to its driver again: the
+# program that does it (root, through a systemd unit; only the C library) and
+# its set-up (scripts/setup.sh runs it as root). plans/bluetooth.md
+root_helper win4wine-bt-retry session/bt-retry.c
+helper bluetooth-setup session/bluetooth-setup.c glib-2.0
 # Its shortcuts in My Network Places, written after each change.
 helper network-shortcuts session/network-shortcuts.c gio-2.0 -I"$root/session" "$root/session/w4w.c" -lm
 # XP's lock screen, its Welcome screen (greeter/welcome.c).

@@ -173,6 +173,16 @@ fi
 # minimal system (a server or cloud image) has none
 command -v pipewire-pulse >/dev/null || command -v pulseaudio >/dev/null ||
     packages+=(pipewire pipewire-pulse wireplumber)
+# Bluetooth: BlueZ, which Wine's winebth.sys talks to, and the sound server's
+# part for headphones and speakers (A2DP; without it they pair but play
+# nothing: "a2dp-sink profile connect failed … Protocol not available").
+# plans/bluetooth.md
+packages+=(bluez)
+if command -v pulseaudio >/dev/null && ! command -v pipewire-pulse >/dev/null; then
+    packages+=(pulseaudio-module-bluetooth)
+else
+    packages+=(libspa-0.2-bluetooth)
+fi
 missing=()
 for package in "${packages[@]}"; do
     dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -q 'install ok installed' || missing+=("$package")
@@ -306,6 +316,13 @@ fi
 # (session/account-setup.c) installs them, now that they are built.
 if ! sudo "$local/bridge/account-setup" --user "$(id -un)" --check; then
     sudo "$local/bridge/account-setup" --user "$(id -un)"
+fi
+# Bluetooth controllers that miss their first command after a power-up (the
+# EeePC 1015PEM's Broadcom module, at about one boot in two) are bound to
+# btusb again (session/bluetooth-setup.c, session/bt-retry.c; "--undo" takes it
+# back). Where controllers start, it does nothing. plans/bluetooth.md
+if ! sudo "$local/bridge/bluetooth-setup" --check; then
+    sudo "$local/bridge/bluetooth-setup"
 fi
 # polkit 126 and later (Arch Linux) have no setuid helper; the permission prompt
 # (greeter/permission.c) asks the helper through polkit's socket instead. The

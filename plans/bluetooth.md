@@ -1,0 +1,199 @@
+# Plan: Bluetooth, with XP's own Bluetooth Devices and File Transfer Wizard
+
+Status (2026-12-20): task 0 done on the EeePC. D1 and D2 answered. **Audio works**: the user's JBL GO speaker plays
+through the EeePC's chip (task 4, Findings). **Task 1's code is written and committed** (see its As built): tests pass in
+the bench image, and a forced rebind on the EeePC brought the controller back. Left for task 1: deploy it to the EeePC
+through setup and check it on a boot that fails (reboots there, asked of the user 2026-12-20). Next after that: tasks 2,
+3a and 3 (Wine's view of the radio, Bluetooth on the bench, XP's applet).
+
+Goal: the EeePC's built-in Bluetooth works after every boot and resume, and the XP shell handles it the way XP SP2/SP3 did:
+**Bluetooth Devices** in the Control Panel, the **Add Bluetooth Device Wizard** for pairing, the Bluetooth icon in the
+notification area, and the **Bluetooth File Transfer Wizard** (`fsquirt.exe`) for sending a picture to a phone. For the demo, a
+visitor pairs their phone or headphones with a ten-year-old netbook through XP's wizard.
+
+## How to work (read first)
+
+- The EeePC is the user's live machine: ask before changing anything there (CLAUDE.md). Everything done there goes into
+  [tools/eeepc/LOG.md](../tools/eeepc/LOG.md). Reloading `btusb` was already allowed by the user on 2026-12-20.
+- `tools/eeepc/LOG.md` and `IDEAS.md` may hold the user's uncommitted lines: commit only ours, with `tools/stage-edit.py`.
+- Wine changes go through the skill `wine-patch`, bench work through `bench`, pictures through `screenshots`.
+- Microsoft binaries are never disassembled. What XP's `bthprops.cpl` needs is found with Wine traces (`+relay`, `+bluetoothapis`,
+  `+winebth`, `+setupapi`, `+ntoskrnl` for the `DeviceIoControl` codes it sends).
+
+## Findings (2026-12-20)
+
+**The hardware.** A Broadcom module on the internal USB (USB ID `13d3:3315`, "IMC Networks", product "Bluetooth module",
+class e0 so `btusb` takes it the generic way, without Broadcom's firmware patch path). Address `74:F0:6D:B7:C5:11`.
+Bluetooth **3.0 + EDR** (HCI version 5, revision 530, manufacturer 15 = Broadcom). **No Low Energy**: BLE-only gadgets
+(fitness bands, most "smart" things) cannot be reached; headphones and speakers (A2DP), mice and keyboards (HID), phones
+(OBEX file transfer, PAN) can. Neither rfkill switch is set (`hci0 bluetooth soft=0 hard=0`).
+
+**The start-up failure.** Its first command after the driver binds, HCI Read BD_ADDR (`0x1009`), sometimes gets no answer
+within the kernel's 2 s: `Bluetooth: hci0: command 0x1009 tx timeout` / `Opcode 0x1009 failed: -110`. Then `hci0` exists
+but is never set up, has no address, and BlueZ sees no controller (`bluetoothctl`: "No default controller available").
+From `journalctl -k` of the last ten boots (all kernel 7.3.4):
+
+| Boot | At boot | Later |
+|---|---|---|
+| −9, −8, −7, −2 | fine | — |
+| −3 | late answer ("unexpected event for opcode 0x1009") | — |
+| −6, −5, −4, 0 | timeout at about 30 s | −6 again at 1533 s, −4 at 114010 s |
+| −1 | fine | timeout at 1447 s, **right after a resume** |
+
+A USB reset of the module (boot 0, 61849 s) did not help. **Unloading and loading `btusb` did, every time** (five tries,
+with `enable_autosuspend=0` and `=1`: autosuspend has nothing to do with it). The first reload got the chip's late answer
+to the old command ("unexpected event for opcode 0x1009"): the chip is slow to answer, not dead.
+
+Not the cause: the Asus platform drivers. `eeepc-wmi` refuses this machine ("legacy ATKD device is also present"),
+`eeepc-laptop` finds no device, so no Asus rfkill switch exists at all, and the radio is on anyway.
+
+**How good the chip is.** After a reload: a 10.24 s inquiry ran without errors; the development machine (a Framework 13, made
+discoverable for a minute) was found at **−52 dBm** at close range and its name read. Nothing else nearby was discoverable.
+Range, pairing, audio and file transfer are not tried yet (task 4).
+
+**A speaker (2026-12-20, the user paired it with `bluetoothctl`):** JBL GO, `0C:A6:94:FB:01:F3`, class 0x240404
+(audio-headset), A2DP sink, AVRCP, Headset and Handsfree. Paired, bonded, connected, RSSI −60 dBm. A2DP does not come up:
+bluetoothd logs `a2dp-sink profile connect failed for 0C:A6:94:FB:01:F3: Protocol not available` (three times), because no
+audio server has registered an A2DP endpoint with BlueZ. `pactl list sinks` shows only the built-in card.
+
+**Task 1, what was tried for it.** The failure could not be brought about on demand: six times taking the module off the
+USB bus and back (`authorized` 0/1) and six times switching its port off and on (`usb5-port1/disable`) all started it
+fine. It needs a real power-up: a boot or a resume. A resume registers the controller anew (the timeout is again the setup
+command `0x1009`), so one udev rule on the controller's `add` covers both; no sleep hook is needed.
+
+After `pulseaudio-module-bluetooth` (2026-12-20): `bluez_sink.0C_A6_94_FB_01_F3.a2dp_sink`, s16le 2 ch 44.1 kHz, became
+the default sink; XP's startup sound played twice through it, heard by the user. **PulseAudio took 5.4 % of one core**
+for SBC meanwhile: audio over Bluetooth is cheap enough on the Atom. Not checked yet: what Wine programs that are already
+playing do (Debian's `default.pa` has no `module-switch-on-connect`, so their streams may stay on the built-in card),
+range, and dropouts over a longer piece.
+
+**Linux side.** `bluez` 5.82 installed; `bluetooth.service` enabled by the user on 2026-12-20. The session's sound is
+**PulseAudio**, and `pulseaudio-module-bluetooth` is **not installed**, so headphones would pair but play nothing.
+
+**Wine side.** Wine 11.0 has a real Bluetooth layer: `winebth.sys` talks to BlueZ over D-Bus (radios, discovery, pairing with
+an authentication agent, removing devices; IOCTLs `IOCTL_BTH_GET_LOCAL_INFO`, `IOCTL_BTH_GET_DEVICE_INFO`,
+`IOCTL_BTH_DISCONNECT_DEVICE` and Wine's own `IOCTL_WINEBTH_RADIO_*`), `bluetoothapis.dll` implements the radio and device
+functions on it, and Wine's own `bthprops.cpl` forwards to them (many others are stubs: services, SDP browsing,
+`BluetoothDisplayDeviceProperties`, `BluetoothAuthenticationAgent`). Our build has it (`winebth.so`, built against
+`libdbus-1.so.3`), and on the EeePC `winebth.sys` is installed and loaded in `winedevice.exe`. Its registry showed only the
+bus (`Enum\ROOT\WINE\WINEBTH`), no radio yet. Not conclusive: the session started while the chip was broken.
+
+**XP's side**, on the SP3 CD (`I386/`): `BTHPROPS.CP_` (Bluetooth Devices, the Add Bluetooth Device Wizard, and on XP the
+Bluetooth API itself), `FSQUIRT.EX_` (Bluetooth File Transfer Wizard), `BTHSERV.DL_` (Bluetooth Support Service),
+`WSHBTH.DL_` (Winsock helper for `AF_BTH`), `IRPROPS.CP_`, the INFs `BTH.IN_`, `BTHPAN.IN_`, `BTHSPP.IN_`, `HIDBTH.IN_`,
+`BTHPRINT.IN_`, `TDIBTH.IN_`, and the kernel drivers (`BTHPORT`, `BTHUSB`, `BTHENUM`, `RFCOMM`, `HIDBTH`, `BTHPAN`, `BTHMODEM`,
+`BTHPRINT` `.SY_`), which are of no use under Wine: `winebth.sys` takes their place.
+
+## Decisions
+
+Asked and answered on 2026-12-20:
+
+- **D1: where the start-up fix goes. Answer: (a), in setup for every install.** The failure is this chip's, but the fix can be generic: when a Bluetooth controller
+  registers and has no address a few seconds later (or after a resume), unbind and bind it again, once.
+  - (a) **In setup, for every install** (recommended): a udev rule on `hci` devices plus a resume hook in
+    `/usr/lib/systemd/system-sleep/`, both running one small checked script, with `--check` and `--undo` as CLAUDE.md asks.
+    It does nothing on a machine whose controller starts properly. Other old netbooks with Broadcom modules get it too.
+  - (b) **EeePC only**, as this machine's hardware: the same script, installed by hand and logged in LOG.md, not in setup.
+  - Not a watchdog: it acts once per failed start, on the kernel's own event, and never polls.
+- **D2: which devices the demo should show. Answer: headphones or a speaker** (A2DP), and only that: mouse, keyboard and
+  sending files to a phone are not asked for. So after task 3 the order is pairing in XP's wizard, then audio. Still to
+  ask when task 4 starts: which headphones or speaker the user has at hand. Was:, which sets the order of tasks 5 to 8: headphones or a speaker (needs
+  `pulseaudio-module-bluetooth`, and A2DP on an Atom), a mouse or keyboard (HID), sending a picture to a phone
+  (`fsquirt.exe`, OBEX), or only pairing in XP's wizard. And which devices the user has at hand to test with.
+
+Decided (by the plan, unless the user says otherwise):
+
+- **XP's own binaries first**, as with MMC and the IE engine: `bthprops.cpl` and `fsquirt.exe` from the CD on Wine's
+  `winebth.sys`, gaps closed with Wine patches. Our own applet in XP's style only if task 3 shows that XP's `bthprops.cpl`
+  needs something `winebth.sys` cannot give (then asked as a new decision).
+- XP's kernel drivers and `bthserv.dll` are not used: under Wine, `winebth.sys` and BlueZ do their work.
+
+## Tasks
+
+| # | Task | Status | Where checked | Commit | Notes |
+|---|---|---|---|---|---|
+| 0 | Look at the chip: why no controller, what it can do | done 2026-12-20 | EeePC | (this plan) | [Findings](#findings-2026-12-20); LOG.md entry of 2026-12-20 |
+| 1 | Start-up fix: rebind a controller that has no address, at boot and after resume | code done; EeePC check open | bench image (tests), EeePC (`--force`) | (task 1 commit) | see As built; deploy and reboots asked |
+| 2 | Does `winebth.sys` see the radio and nearby devices? | open | | | after task 1, on the EeePC (or the bench, see 3a) |
+| 3 | XP's `bthprops.cpl` and `fsquirt.exe` under Wine: what works, what is missing | open | | | 3a first |
+| 3a | Bluetooth on the bench | open | | | |
+| 4 | How good the chip is: range, pairing, audio to the user's headphones or speaker | in progress | EeePC | | JBL GO paired (by the user, `bluetoothctl`) and plays, 5.4 % CPU (Findings); left: a longer piece, range, running Wine streams |
+| 5–8 | Extract, Wine patches, tray icon, audio: written after task 3 | open | | | |
+| 9 | Screenshots, showcase, docs | open | | | |
+
+### Task 1: the start-up fix (after D1)
+
+1. Write `session/bt-retry-setup.c` (or a shell step in `scripts/setup.sh`, whichever matches D1 and the existing
+   `session/*-setup.c` steps) that installs:
+   - `/usr/local/libexec/win4wine-bt-retry` (name to settle): given an `hciN`, waits up to 5 s for the controller to be
+     set up. **Not through sysfs**: `/sys/class/bluetooth/hciN/` has no address file, working or not (only `device`,
+     `power`, `reset`, `rfkillN`, `subsystem`, `uevent`; checked on 2026-12-20 in both states). Ask the kernel instead: `btmgmt
+     info` lists only controllers that finished setup, or the script opens a raw HCI socket and checks `HCI_UP`/`HCIGETDEVINFO`
+     (`bdaddr` not all zero). If it is not set up by then, it finds the USB interface under
+     `/sys/class/bluetooth/hciN/device` and writes it to `/sys/bus/usb/drivers/btusb/unbind`, then `bind`. Once per call.
+     Logs one line to the journal either way.
+   - a udev rule `ACTION=="add", SUBSYSTEM=="bluetooth", KERNEL=="hci[0-9]*", TAG+="systemd",
+     ENV{SYSTEMD_WANTS}+="win4wine-bt-retry@%k.service"` (udev's own `RUN` is killed after a few seconds; a templated oneshot
+     unit is not).
+   - (no sleep hook: a resume adds the controller again, see Findings.)
+2. **First check that rebinding is enough**: the hand fix was a module reload, not a rebind. On the EeePC, after a boot
+   that failed (`journalctl -k -b | grep 0x1009`), try only the unbind/bind through sysfs and see whether `bluetoothctl list`
+   shows the controller. If it does not, the script reloads the module instead (`modprobe -r btusb && modprobe btusb`),
+   which ends every other `btusb` device too (there is none on the EeePC).
+3. Check that can fail: on the EeePC, reboot until a boot shows the timeout (about one boot in two), and see the script's
+   journal line and the controller in `bluetoothctl list`. Then a suspend and resume. On a boot that went fine, the script
+   must log that nothing was needed. Stop and ask if ten boots show no timeout.
+4. Setup, `--check` and `--undo` as CLAUDE.md asks; LOG.md entry with "Setup:" naming the step; commit
+   `setup: Bluetooth controllers that fail to start are bound again`.
+
+#### As built (2026-12-20, not yet checked on a failed boot)
+
+- `session/bt-retry.c` → `.local/bridge/win4wine-bt-retry` (root, C library only, hardened like `win4wine-account`), and
+  `session/bluetooth-setup.c` → `.local/bridge/bluetooth-setup`, which installs `/usr/local/libexec/win4wine-bt-retry`,
+  `/etc/systemd/system/win4wine-bt-retry@.service` and `/etc/udev/rules.d/70-win4wine-bt-retry.rules`, then reloads
+  udev and systemd. `scripts/setup.sh` runs it after `account-setup` (`--check` first; `--undo` takes it back). Also in
+  setup's packages: `bluez`, and `pulseaudio-module-bluetooth` or `libspa-0.2-bluetooth`.
+- The state comes from `HCIGETDEVINFO` on a raw HCI socket (no BlueZ headers: the struct is written out): an address =
+  started; no address and none of `HCI_UP`, `HCI_INIT`, `HCI_RUNNING` for 2 s = failed; `ENODEV` = gone; 30 s of neither =
+  left alone. At most two binds per USB interface and boot, counted in `/run/win4wine-bt-retry/INTERFACE`, removed when
+  the controller starts. `--force hciN` binds at once.
+- **No sleep hook**, unlike the first plan: a resume adds the controller again (see Findings).
+- **Unbind/bind, not a module reload.** Not yet known whether it is enough on a real failure (step 2 below): the forced
+  rebind on a working controller (2026-12-20) brought it back as **`hci1`**, with the speaker reconnected by hand; the
+  run for `hci1` said "started" and removed the count. A module reload gives `hci0` again; the number does not matter to
+  BlueZ or Wine.
+- Tests: `tests/bluetooth_setup.py` (7 tests, in the bench image: `docker run --rm -v "$PWD":/src:ro w4w-bench:trixie`,
+  build both with `gcc` as `bridge-wm/build.sh` does into `/tmp/b`, then `WIN4WINE_BLUETOOTH_SETUP=/tmp/b/bluetooth-setup
+  WIN4WINE_BT_RETRY=/tmp/b/win4wine-bt-retry python3 tests/bluetooth_setup.py`). On this development machine the program
+  said "hci0 started" for its own working controller and "hci7 is gone".
+
+### Task 2: the radio in Wine
+
+A small probe (the bench skill has how probes are built and run): `BluetoothFindFirstRadio`, `BluetoothGetRadioInfo`,
+`BluetoothFindFirstDevice` with `fIssueInquiry = TRUE`, printed. Expected on the EeePC after task 1: one radio with the address
+`74:F0:6D:B7:C5:11` and the name `cr-eeepc`, and the devices around. If the radio is missing, check `winebth`'s trace: it
+may only look for adapters when the session starts, and the chip came up later (that would be a Wine patch: watch BlueZ's
+`InterfacesAdded`).
+
+### Task 3a: Bluetooth on the bench
+
+The bench has no radio. Options, to try in a throwaway container first:
+
+- **`btvirt`** (BlueZ's emulator, from `bluez-test-tools` if Debian ships it there; to check): two virtual controllers on one
+  emulated link through `/dev/vhci`, real `bluetoothd`. Needs the host's `hci_vhci` module and the device passed in. Faithful:
+  real discovery and pairing between the two.
+- **A mock of BlueZ's D-Bus API** in the style of `tools/bench/udisks-mock.py`: `org.bluez.Adapter1`, `Device1`,
+  `AgentManager1`. No kernel needs, but only as true as the mock.
+
+### Task 3: XP's applet and wizard under Wine
+
+Extract `BTHPROPS.CP_` and `FSQUIRT.EX_` by hand into a test prefix on the bench (not yet into `w4w extract`), run
+`control bthprops.cpl` and `fsquirt.exe` with the traces from "How to work", and write down here: what each window shows,
+which calls fail, which `DeviceIoControl` codes go to the radio that `winebth.sys` does not handle, and whether it wants
+`bthserv` (a service) running. Then tasks 5 to 8 are written from that, and the user is asked if our own applet is needed.
+
+## Later
+
+- `irprops.cpl` (infrared): the EeePC has no IrDA.
+- Bluetooth PAN (internet through a phone) and dial-up networking over Bluetooth: NetworkManager can do it, XP's UI for it
+  is another matter.

@@ -1033,6 +1033,22 @@ Printing Preferences and test page work, and so do the queue window and its paus
   queue in CUPS (one that is already gone counts), then the registry part. The import deletes only the registry part, for
   queues that CUPS no longer has, so it never sends a request of its own.
 
+## Bluetooth
+
+[plans/bluetooth.md](../plans/bluetooth.md). BlueZ (`bluez`) is the stack; Wine's own `winebth.sys` talks to it over
+D-Bus. Headphones and speakers play through the sound server's Bluetooth part (`pulseaudio-module-bluetooth` or
+`libspa-0.2-bluetooth`, whichever `scripts/setup.sh` finds the server for).
+
+- **Controllers that do not start** (`session/bt-retry.c`, installed as `/usr/local/libexec/win4wine-bt-retry` by
+  `.local/bridge/bluetooth-setup`, `session/bluetooth-setup.c`, which `scripts/setup.sh` runs as root): some modules miss
+  their first command after a power-up (the EeePC 1015PEM's Broadcom one at about one boot in two: `hci0: command 0x1009
+  tx timeout`), and the kernel then leaves the controller without an address, so BlueZ shows none. A udev rule starts
+  `win4wine-bt-retry@hciN.service` for every controller the kernel adds (at boot, after a resume, when plugged in); it
+  asks the kernel (`HCIGETDEVINFO`) until the controller has an address, has failed for 2 s, or 30 s have passed, and on
+  a failure unbinds and binds its USB interface to `btusb`. At most twice per interface and boot (counted in
+  `/run/win4wine-bt-retry/`), since each bind adds the controller again, under the next free number (`hci1`).
+  `win4wine-bt-retry --force hciN` does the same by hand.
+
 ## The Recycle Bin
 
 XP's own shell32 does all of it: a deleted file moves to `RECYCLER\<user SID>` on its drive under a new name (`D`, the drive's

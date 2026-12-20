@@ -93,10 +93,49 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - `10-nodpms.conf` (the screen never blanks). Probably for the event, so the screen stays on while it is shown.
 - zswap on the kernel command line, and `noatime,nodiratime` in `/etc/fstab`.
 - `bluetooth.service` and `ModemManager.service` are disabled, although Debian enables them when they are installed.
+  (`bluetooth.service` was enabled again on 2026-12-20 by the user; see that day's entry.)
 - Packages from before win4wine: Window Maker with its dockapps, sway, pasystray, network-manager-gnome, hexchat, Firefox ESR.
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-12-20: `pulseaudio-module-bluetooth` installed: a Bluetooth speaker plays
+
+- **What:** `sudo apt-get install -y pulseaudio-module-bluetooth` (17.0+dfsg1-2+b1). In the running session, so no relogin:
+  `pactl load-module module-bluetooth-policy` and `pactl load-module module-bluetooth-discover` (Debian's
+  `/etc/pulse/default.pa` loads both at the next start of PulseAudio, `.ifexists`). Then `bluetoothctl disconnect` and
+  `connect 0C:A6:94:FB:01:F3`, the JBL GO speaker the user had paired with `bluetoothctl` just before.
+- **Why:** [plans/bluetooth.md](../../plans/bluetooth.md), task 4. The speaker paired and connected, but bluetoothd logged
+  `a2dp-sink profile connect failed for 0C:A6:94:FB:01:F3: Protocol not available`: no audio server offered BlueZ an A2DP
+  endpoint.
+- **Result:** PulseAudio has `bluez_card.0C_A6_94_FB_01_F3` and `bluez_sink.0C_A6_94_FB_01_F3.a2dp_sink` (s16le, 2 ch,
+  44.1 kHz), which became the default sink. `paplay` of XP's `Windows XP Startup.wav`, twice (9.9 s): the user heard it
+  ("works"). PulseAudio took 5.4 % of one core meanwhile (utime+stime from `/proc/PID/stat` before and after). RSSI −60 dBm.
+- **Undo:** `sudo apt-get remove pulseaudio-module-bluetooth`; in the running session `pactl unload-module
+  module-bluetooth-discover` and `module-bluetooth-policy`.
+- **Setup:** `scripts/setup.sh`'s packages: `bluez`, and `pulseaudio-module-bluetooth` (or `libspa-0.2-bluetooth` where
+  PipeWire is the sound server), in the commit "setup: Bluetooth controllers that do not start are bound again".
+
+### 2026-12-20: Bluetooth looked at: `btusb` reloaded by hand, the controller works until the next boot
+
+- **What:** read first (`lsusb`, `dmesg`, `journalctl -k` of the last ten boots, `btmgmt info`). `sudo modprobe eeepc-laptop`
+  (refused: "No such device", nothing loaded). Then `sudo modprobe -r btusb && sudo modprobe btusb`, five times, with
+  `enable_autosuspend=0` and `=1`; the last load has the defaults. A 10 s inquiry from the EeePC (`hcitool scan`, with
+  `btmon` recording) while the development machine was discoverable for a minute.
+- **Why:** [plans/bluetooth.md](../../plans/bluetooth.md). The module (Broadcom, USB `13d3:3315`, internal) is bound to
+  `btusb`, but its first command after boot times out (`hci0: command 0x1009 tx timeout`), so `hci0` has no address and
+  `bluetoothctl` says "No default controller available".
+- **Result:** after each reload, with autosuspend on or off: controller `74:F0:6D:B7:C5:11`, Broadcom, Bluetooth 3.0 + EDR
+  (HCI version 5, revision 530), no Low Energy. The inquiry found the development machine at −52 dBm at close range and
+  read its name. Nothing else nearby was discoverable. The boot failure is intermittent (5 of the last 10 boots) and also
+  happens after a resume (boot −1 at 1447 s).
+- **Undo:** nothing lasting: the next boot loads `btusb` as before (and may fail again).
+- **Setup:** not yet on the machine: the fix for the start-up failure is task 1 of
+  [plans/bluetooth.md](../../plans/bluetooth.md), `bluetooth-setup` in `scripts/setup.sh` (commit "setup: Bluetooth
+  controllers that do not start are bound again"); open until it is deployed and seen working on a boot that fails.
+  Later the same day `session/bt-retry.c` was built in `/tmp` there and run once as `sudo /tmp/win4wine-bt-retry --force
+  hci0`: the controller came back as `hci1`, the speaker was reconnected by hand; both files were removed again.
+  `bluetooth.service` was enabled and started at 13:45:51 the same day, before this session, by the user.
 
 ### 2026-12-18: The user folders are the Linux ones (repo 2907990): setup run again, links made at the next logon
 
