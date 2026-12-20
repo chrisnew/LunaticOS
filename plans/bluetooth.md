@@ -52,7 +52,11 @@ skipped too). **Now: task 6c** (devices that need a PIN or a typed passkey; desi
 and checked on the bench with `tests/bluetooth-auth.c`; **the wizard's passkey choices done on the bench** (step 3,
 pictures in the showcase). **On the EeePC since 22:44** (Wine with L0011, the applet; LOG.md): the user's iClever
 keyboard paired through the wizard, but without a passkey asked (bluetoothd's `autopair`, see "Task 6c"). **6c done.**
-Next: 7b (Properties' Services tab, renaming). Range another
+Next: 7b (Properties' Services tab, renaming), **in a fresh session** (the user, 2026-12-20 night). Where 7b starts:
+"Task 7", "Not done (7b)": Wine first (`winebth.sys` reads a classic device's `UUIDs`, `BluetoothEnumerateInstalledServices`
+returns them, `BluetoothUpdateDeviceRecord` sets BlueZ's `Alias`), as a new L patch after L0011 (skill `wine-patch`),
+with a probe and the mock (`tools/bench/bluez-mock.py` already gives paired devices `UUIDs`); then XP's Services page
+(dialog 139) in the applet. Range another
 day, 7b and 6c later. Then (done above) the user logs on; the JBL GO through the wizard should play at once (6b); Properties
 (7), the tray icon (8). Then task 9 (showcase, with EeePC pictures).
 
