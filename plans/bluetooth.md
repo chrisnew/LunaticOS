@@ -178,7 +178,7 @@ Decided (by the plan, unless the user says otherwise):
 | 5 | Our applet: Bluetooth Devices with its Devices and Options tabs | done 2026-12-20 | bench, EeePC (speaker picture, Options label) | 771e750f, 923e75c2 (L0008), f33ebd7d | see Task 5's As built |
 | 6 | The Add Bluetooth Device Wizard: search, passkey or none, pairing, finish | done 2026-12-20 | bench (mock), EeePC | fd0d0509, 75598841 (L0009), 5882cb58 (mock), 5847c978 | Wine L0009; checked on the EeePC 2026-12-20 (pairing; audio needs 6b) |
 | 6b | Connect the device after pairing, so that a speaker plays at once | done 2026-12-20 | bench (mock), EeePC (speaker plays after the wizard) | 9a809982 (L0010), 2ba4985e (mock), 424808cd (applet) | Option (a): Wine L0010 and the wizard's install step; see Task 6, "As built (6b)". On the EeePC 2026-12-20: the JBL GO's sink came by itself and played |
-| 6c | Devices that need a PIN or a typed passkey (older devices, keyboards) | done on the bench 2026-12-20 (Wine L0011, the mock, the wizard); the EeePC open (a Wine deploy and a device that needs a PIN) | bench (probe, wizard) | 6b981831 (L0011), (wizard commit) | Wine's agent rejects `RequestPinCode`, `RequestPasskey`, `DisplayPasskey`: a Wine patch, then the wizard's two PIN choices |
+| 6c | Devices that need a PIN or a typed passkey (older devices, keyboards) | done on the bench 2026-12-20 (Wine L0011, the mock, the wizard); the EeePC open (a Wine deploy and a device that needs a PIN) | bench (probe, wizard) | 6b981831 (L0011), 21fdf5ad (wizard) | Wine's agent rejects `RequestPinCode`, `RequestPasskey`, `DisplayPasskey`: a Wine patch, then the wizard's two PIN choices |
 | 7 | A device's Properties (General, Services) and Remove | done 2026-12-20 (General) | bench (mock), EeePC | 94dc5e53 | General tab; Remove was done in task 5; Services is 7b. See "Task 7" |
 | 7b | Properties: the Services tab, and renaming a device | open, later | | | Wine: `BluetoothEnumerateInstalledServices` and `BluetoothUpdateDeviceRecord` are stubs, and `winebth.sys` does not read a classic device's `UUIDs`. See "Task 7" |
 | 8 | The Bluetooth icon in the notification area (xptray) | done 2026-12-20 | bench (mock), EeePC | d1660a46 | XP's icon and menu 2140; see "Task 8" |
@@ -571,6 +571,9 @@ Steps:
   "Already connected" in a new search (task 6's design).
 - Next: step 4 on the EeePC. That needs a Wine deploy with L0011 and the applet through setup (the user logged off,
   their yes), and a device of the user's that asks for a PIN or a passkey (an older phone or headset, a keyboard).
+- **Asked the user (2026-12-20, 22:20):** (a) is there a device at hand that pairs with a PIN or a passkey (a
+  Bluetooth keyboard, an older phone or headset)? (b) may Wine with L0011 be deployed to the EeePC and setup run (needs
+  them logged off)? Meanwhile 7b starts on the bench.
 
 ### Task 7: a device's Properties
 

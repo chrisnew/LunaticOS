@@ -40,7 +40,7 @@ ENTER; a device that shows a passkey gets it typed in the wizard.
 
 <img src="images/showcase/bluetooth-wizard-typed-passkey.png" alt="Windows is exchanging passkeys: Type the passkey that Sony Ericsson MBW shows, then click Next, with 319212 typed in the Passkey box and Next enabled" width="502" />
 
-*Bench, 2026-12-20 (repo, Wine L0011), with tools/bench/bluez-mock.py's headset (printed PIN), keyboard and passkey
+*Bench, 2026-12-20 (repo 21fdf5ad, Wine L0011), with tools/bench/bluez-mock.py's headset (printed PIN), keyboard and passkey
 device.*
 
 ## Print Screen copies the screen to the clipboard
