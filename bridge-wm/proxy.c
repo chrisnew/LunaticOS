@@ -552,7 +552,7 @@ static void shell_key_events(BOOL start)
     WCHAR path[MAX_PATH + 32];
     char kind[16] = "";
     unsigned number = 0, vk, count = 0;
-    INPUT inputs[KEYS + 2 + 2 * 16 + 2];
+    INPUT inputs[KEYS + 2 + 4 * 16 + 2];
     FILE *file;
     swprintf(path, MAX_PATH + 32, L"%ls\\shellkeys.tsv", directory);
     if (!(file = _wfopen(path, L"rb"))) return;
@@ -583,12 +583,15 @@ static void shell_key_events(BOOL start)
     }
     else if (!strcmp(kind, "windows"))
     {
-        count = release_held_keys(inputs, ARRAYSIZE(inputs) - 2 - 2 * 16);
+        count = release_held_keys(inputs, ARRAYSIZE(inputs) - 2 - 4 * 16);
         key_input(&inputs[count++], VK_LWIN, FALSE);
-        while (count < ARRAYSIZE(inputs) - 3 && fscanf(file, "%x", &vk) == 1 && vk && vk < 0xff)
+        while (count < ARRAYSIZE(inputs) - 5 && fscanf(file, "%x", &vk) == 1 && (vk & 0xff) && (vk & 0xff) != 0xff && vk < 0x200)
         {
-            key_input(&inputs[count++], (WORD)vk, FALSE);
-            key_input(&inputs[count++], (WORD)vk, TRUE);
+            BOOL shift = !!(vk & 0x100); /* the WM's SHELL_KEY_SHIFT */
+            if (shift) key_input(&inputs[count++], VK_SHIFT, FALSE);
+            key_input(&inputs[count++], (WORD)(vk & 0xff), FALSE);
+            key_input(&inputs[count++], (WORD)(vk & 0xff), TRUE);
+            if (shift) key_input(&inputs[count++], VK_SHIFT, TRUE);
         }
         key_input(&inputs[count++], VK_LWIN, TRUE);
     }

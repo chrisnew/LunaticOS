@@ -68,7 +68,9 @@ fitted into its frame (`_NET_FRAME_EXTENTS`) is not placed again. A WM that ends
   one), so its taskbar button stays, and frame moves, the proxy's `geometry` commands and the window's own requests do not move it
   meanwhile; maximizing or restoring it then changes only the rectangle it returns to. Wine sizes its own full screen windows. As on
   XP, the active full screen window (Linux or Wine), with the windows it owns, covers the taskbar; topmost windows stay above it.
-- Builds the work area (`_NET_WORKAREA`) from the taskbar's position.
+- Builds the work area (`_NET_WORKAREA`) from the taskbar's position, and each monitor's own in `_GTK_WORKAREAS_D0`, so that the
+  taskbar takes room on its own monitor only. A maximized Linux window covers the work area of the monitor it is on. Linux windows
+  on a monitor that is gone move to the nearest one that is there.
 - Activates windows on click. Clicking the desktop or the taskbar gives it the keyboard.
   A window that appears gets the keyboard, unless it maps with `_NET_WM_USER_TIME` 0: Wine sets that for a window it
   shows without activation (mshtml's tooltips, which Wine manages), and the WM then only raises it.
@@ -491,13 +493,18 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
   (`settings display-restore`, before the Welcome screen), as XP starts in the mode it saved. Before that the session probes the
   outputs: after the X server's reset at logon an output has no EDID property until a probe, and Wine, which does not probe,
   counted the monitor as one without EDID (Default_Monitor). Outputs that are gone or lack
-  the mode keep theirs. A mode change drops the work area set before, as on Windows, so that XP's desktop fills the screen
+  the mode keep theirs, and a monitor without a record goes to the right of the others when it would lie partly over them.
+  An output's rotation is recorded too; one made from Linux at log off (`settings display-logoff`). A mode change drops the work area set before, as on Windows, so that XP's desktop fills the screen
   again after it shrank and grew. The DPI under Advanced goes where XP keeps it, HKLM's hardware profile's `LogPixels`, and
   applies from the next logon ("Restart now?" restarts Linux; logging off and on is enough). Its list comes from
   `C:\windows\inf\font.inf`'s `[Font Sizes]`, so `w4w extras` writes LunaticOS's own font.inf and layout.inf (no font
   files: Wine picks its system fonts by the DPI), whose section deletes the user's value (HKCU) so that HKLM's is used.
   `w4w display --dpi` writes both. Not passed on: resolutions in the Wayland session (Wine only emulates the mode;
   `session.json`'s `outputs` decide), and the Adapter and Monitor tabs under Advanced (refresh rates).
+- Monitors plugged in or out during an X11 session: X only reports them, so the supervisor watches RandR's output changes and runs
+  `settings display-hotplug` a second after the last one. A new monitor is lit as it was before it was unplugged, else as
+  recorded in `displays.json`, else to the right of the others. One that is gone is turned off, the others move to the top left
+  and one of them becomes the primary one. The last one is never turned off.
 - System Properties (XP's sysdm.cpl, with netid.dll for the Computer Name tab): a new computer name goes from Wine (0225)
   to the helper and systemd-hostnamed (its static host name, which a DHCP host name does not override). Linux takes letters,
   digits and hyphens only; for other names XP says the name is not valid. `/etc/hosts` keeps the old name, and

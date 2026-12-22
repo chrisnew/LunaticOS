@@ -1323,7 +1323,7 @@ Control_L+Alt_L+Delete lock request None shell keys '1 ctrl-alt-del\n'
 Control_L+Shift_L+Escape lock request None shell keys '2 ctrl-alt-del\n'
 Super_L+l lock request lock
  shell keys '2 ctrl-alt-del\n'
-Super_L+Shift_L+l lock request None shell keys '3 windows 4c\n'
+Super_L+Shift_L+l lock request None shell keys '3 windows 14c\n'
 Control_L+Alt_L+Delete lock request None shell keys '4 ctrl-alt-del\n'
 Control_L+Shift_L+Escape lock request None shell keys '5 ctrl-alt-del\n'
 == more commands
