@@ -18,7 +18,7 @@
 #include "hung.h"
 
 #define MAX_CLIENTS 2048
-struct client { unsigned long xid; HWND hwnd; int seen; int hidden; int active; int moving; int x, y, width, height;
+struct client { unsigned long xid; HWND hwnd; int seen; int hidden; int active; int moving; int decorated; int x, y, width, height;
     DWORD asked_activate; /* GetTickCount when "activate" was last sent for it (0: never) */
     DWORD frame_activated; /* GetTickCount when Win32 last activated the frame (0: never) */
     DWORD deactivated; /* GetTickCount when the client last lost the X focus (0: never) */
@@ -265,6 +265,11 @@ static LRESULT CALLBACK proxy_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         CREATESTRUCTW *cs = (CREATESTRUCTW *)lp;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)cs->lpCreateParams);
     }
+    if (msg == WM_NCCALCSIZE && xid)
+    {
+        struct client *c = find_client(xid);
+        if (c && !c->decorated) return 0; /* the client area is the whole frame */
+    }
     if (msg == WM_GETMINMAXINFO && xid)
     {
         unsigned i;
@@ -278,9 +283,11 @@ static LRESULT CALLBACK proxy_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 /* The borders come from the style, not GetWindowInfo: a
                  * minimized frame restored to maximized asks while it still
                  * has its minimized rectangles, whose empty client area gave
-                 * borders of 0 and 31 (the caption ended up off screen). */
-                if (!AdjustWindowRectEx(&borders, GetWindowLongW(hwnd, GWL_STYLE) & ~(WS_MINIMIZE | WS_MAXIMIZE),
-                                        FALSE, GetWindowLongW(hwnd, GWL_EXSTYLE)) ||
+                 * borders of 0 and 31 (the caption ended up off screen). A
+                 * frame without decorations has none. */
+                if ((clients[i].decorated &&
+                     !AdjustWindowRectEx(&borders, GetWindowLongW(hwnd, GWL_STYLE) & ~(WS_MINIMIZE | WS_MAXIMIZE),
+                                         FALSE, GetWindowLongW(hwnd, GWL_EXSTYLE))) ||
                     !GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY), &monitor)) return result;
                 limits->ptMaxPosition.x = area.left - monitor.rcMonitor.left + borders.left;
                 limits->ptMaxPosition.y = area.top - monitor.rcMonitor.top - borders.bottom;
@@ -1143,6 +1150,20 @@ static void pass_foreground(HWND minimized_now)
     else if (next.found) SetForegroundWindow(next.found);
 }
 
+/* A frame around a Linux window that asks for no decoration (such as GTK's
+ * header bar, which draws its own) keeps XP's frame style, but has no
+ * non-client area (WM_NCCALCSIZE): nothing of XP's title bar or borders
+ * shows, and it stays a task as before, which the taskbar can minimize and
+ * Win+D, window snapping and Alt+Tab treat as any other window. */
+static void set_frame_decorations(struct client *c, int decorated)
+{
+    if (c->decorated == decorated) return;
+    c->decorated = decorated;
+    SetWindowPos(c->hwnd, NULL, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    RedrawWindow(c->hwnd, NULL, NULL, RDW_INVALIDATE | RDW_FRAME);
+}
+
 static void snapshot(void)
 {
     WCHAR path[MAX_PATH + 32];
@@ -1166,10 +1187,19 @@ static void snapshot(void)
         while (fgets(line, sizeof(line), file))
         {
             unsigned long xid, owner;
-            int hidden, active, offset = 0;
+            int hidden, active, decorated = 1, offset = 0, tabs = 0;
             WCHAR title[1024];
             struct client *c = NULL, *owner_frame;
-            if (sscanf(line, "%lx\t%d\t%d\t%n", &xid, &hidden, &active, &offset) != 3 || !offset) continue;
+            /* windows.tsv has gained the decoration flag before the title;
+             * a compositor that predates it writes the old four fields. */
+            for (const char *p = line; *p && *p != '\r' && *p != '\n'; ++p) tabs += *p == '\t';
+            if (tabs >= 4)
+            {
+                if (sscanf(line, "%lx\t%d\t%d\t%d\t%n", &xid, &hidden, &active, &decorated, &offset) != 4 ||
+                    !offset) continue;
+                decorated = decorated != 0;
+            }
+            else if (sscanf(line, "%lx\t%d\t%d\t%n", &xid, &hidden, &active, &offset) != 3 || !offset) continue;
             owner = owner_of(xid);
             if (!pass != !owner) continue;
             owner_frame = owner ? find_client(owner) : NULL;
@@ -1188,6 +1218,7 @@ static void snapshot(void)
                 if ((unsigned)(c - clients) >= client_top) client_top = c - clients + 1;
                 c->asked_activate = 0;
                 c->frame_activated = 0;
+                c->decorated = decorated;
                 /* As an XP dialog: owned by its owner's frame, so without a
                  * taskbar button, and with only a close button. */
                 if (owner_frame)
@@ -1201,6 +1232,7 @@ static void snapshot(void)
                 place_new_frame(c);
                 ShowWindow(c->hwnd, SW_SHOWNOACTIVATE);
             }
+            else if (c->decorated != decorated) set_frame_decorations(c, decorated);
             c->seen = 1;
             client_icon(c);
             WCHAR old[1024];

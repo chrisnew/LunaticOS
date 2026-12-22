@@ -9,6 +9,16 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Linux programs with their own title bar
+
+A Linux program that draws its own title bar, such as GNOME's Calculator, keeps it and gets no XP frame around it, as
+Winamp did on XP; one without keeps XP's frame. Both have a taskbar button, and the program's own buttons minimize and
+maximize it ([plan](../plans/upstream-sync-2026-12-22.md), from upstream).
+
+<img src="images/showcase/linux-own-title-bar.png" alt="Two Linux programs on the XP desktop: Mousepad in an XP frame, and in front of it GNOME's Calculator with only its own title bar and buttons; both have a taskbar button" width="800" />
+
+*Bench, 2026-12-23.*
+
 ## Bluetooth Devices and the Add Bluetooth Device Wizard
 
 Control Panel's Bluetooth Devices and XP's Bluetooth icon in the notification area, in XP SP2's own pages, texts and

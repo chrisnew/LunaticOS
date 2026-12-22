@@ -80,8 +80,9 @@ fitted into its frame (`_NET_FRAME_EXTENTS`) is not placed again. A WM that ends
   clipboard ("Keyboard" below).
 - Asks for the lock screen on Win+L, keeps its window (`_WIN4WINE_LOCK`) above everything but a screen saver, and gives the keyboard
   back to the window that had it when the screen is unlocked ("Screen savers and the lock screen" below).
-- Publishes an XSETTINGS with `Gtk/DecorationLayout` set to `:`, which hides the close button and the like in GTK header bars (only when
-  no other settings daemon is running).
+- Reads `_MOTIF_WM_HINTS`: a Linux window that asks for no decorations, because it draws its own title bar (GTK's header bars) or wants
+  none, gets no XP frame, as XP leaves programs with their own frame alone (Winamp). It keeps its stand-in window, whose non-client area
+  is empty (`WM_NCCALCSIZE` in the proxy), so the taskbar, Alt+Tab, Show Desktop and window snapping treat it as any other window.
 - Automatically redirects Wine's windows (except proxy frames) with Composite, so the X server keeps their contents (`composite` in
   `session.json`, default `true`). When moving or closing a window uncovers a Wine window, the X server shows its contents as they were,
   so it never shows black until that window's process repaints (Wine makes the background of its X windows black). Linux windows repaint
@@ -121,7 +122,7 @@ same directory and then renamed, so readers never see a half-written file. Each 
 
 | File | Writer → reader | Contents |
 |---|---|---|
-| `windows.tsv` | WM → proxy | The list of Linux windows. One line per window: `XID(hex) TAB minimized(0/1) TAB active(0/1) TAB title` (a dialog hidden with its minimized owner is not minimized: 0) |
+| `windows.tsv` | WM → proxy | The list of Linux windows. One line per window: `XID(hex) TAB minimized(0/1) TAB active(0/1) TAB decorated(0/1) TAB title` (decorated: 0 when it asks for no XP frame; a dialog hidden with its minimized owner is not minimized: 0) |
 | `owners.tsv` | WM → proxy | The owner of each owned (transient) Linux window in `windows.tsv`: `XID TAB OWNER-XID`. Written before `windows.tsv` |
 | `geometry/text.shm`, `geometry/changes.fifo` | WM → proxy | The geometry of the Linux windows, one line each: `XID x y width height maximized(0/1) workarea-x workarea-y workarea-width workarea-height` (the position of the Linux window's contents). `text.shm` (256 KB) holds `W4WGEO1`, a NUL, a 32-bit sequence and a 32-bit length, then the lines; the WM writes them under a sequence lock (the sequence is odd while it writes) and then a byte into the FIFO `changes.fifo`. The proxy maps the file, and a thread of its own reads the FIFO: the FIFO is synchronous, so Wine reads it with `read()` and `poll()` in the proxy, without wineserver. Until 2026-12-16 the WM renamed `geometry.tsv` in every step of a move, and each rename reached the proxy as a completion of its directory watch: a SIGUSR1 from wineserver and seven requests (plans/gui-costs.md, task 15). The directory (0700) is made as `geometry.new` and renamed, so the proxy, told of `geometry`, finds both files; it is a directory of its own because a kernel may report each write to a FIFO as a change of the directory it is in (Linux 7.0 does not; older ones were not tried). Both stay when the WM ends, for the next one |
 | `geometry.tsv` | labwc → proxy | The same lines as a file, written by labwc (Wayland) and `tools/eeepc/miniwm.c`; the proxy reads it when there is no `geometry/`. The X11 WM removes one left over |
