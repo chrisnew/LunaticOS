@@ -15,7 +15,7 @@ The list under the line in the Start menu's left column is XP's own now: it coun
 changes at once, as on XP. Before, a helper of ours pinned programs there half a minute after each logon
 ([plan](../plans/upstream-sync-2026-12-22.md), from upstream).
 
-<img src="images/showcase/start-menu-most-used.png" alt="The Start menu with Internet and E-mail, a line, and below it Solitaire and Minesweeper, which were just played" width="800" />
+<img src="images/showcase/start-menu-most-used.png" alt="The Start menu with Internet and E-mail, a line, and below it Solitaire and Minesweeper, which were just played" width="385" />
 
 *Bench, 2026-12-23.*
 
