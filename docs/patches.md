@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 291 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 293 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, U0011, U0012, U0013, U0019, U0027, U0028, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -446,6 +446,8 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0027 | win32u: an existing registry link is opened itself, not its target, when the display devices are written again: with the primary monitor unplugged every program went on reading the gone monitor's place and size. Upstream's 0232 | no | good |
 | U0028 | winex11: an unplugged monitor whose CRTC is still on is not taken for the primary one (no display source was primary then: "Failed to read display config"). Upstream's 0233 | no | good |
 | U0029 | ntdll: when the shell makes its environment anew from the registry (an installer changed PATH and announced it), `RtlSetCurrentEnvironment` keeps the session's variables that the new one lacks: `WINE*`, `WIN4WINE_*`, those the supervisor lists in `WIN4WINE_SESSION_VARIABLES` and the folders XP does not know. Before, the tray's icons turned black and the Run dialog started nothing until the next logon. Upstream's 0254 | yes | no |
+| U0030 | comdlg32: an empty title given to `IFileDialog::SetTitle` means the default one ("Open", "Save As", "Select Folder"), as documented; Windows Forms programs passed one and had a blank title bar. A save dialog without a title is "Save As", not "Save". Upstream's 0228 | no | good |
+| U0031 | ntdll: an `RtlQueryRegistryValues` table ends at the first entry with no routine and neither the SUBKEY nor the DIRECT flag, whatever its name (measured on XP); Wine read on into what followed. Upstream's 0231 | no | good |
 
 ## Order
 
@@ -563,7 +565,9 @@ The sorting so far:
     use-after-free fixed; a test with two invalidations would show it), L0008 (BluetoothRemoveDevice uses its IOCTL's
     byte order, as the other callers do), L0009 (a 64-bit handle event put into a WoW64 process's layout where it enters
     the process; a test needs a driver that sends a custom event), L0011 (the documented PIN, passkey and passkey
-    notification methods on winebth's own agent design, and a double free fixed; a test needs BlueZ or a mock of it), U0027 (an existing registry
+    notification methods on winebth's own agent design, and a double free fixed; a test needs BlueZ or a mock of it), U0030 (an empty file dialog
+    title is the default one, as documented; needs a test), U0031 (the end of an RtlQueryRegistryValues table, measured on XP,
+    with a conformance test), U0027 (an existing registry
     link opened itself with REG_OPTION_OPEN_LINK, as kernelbase does; needs a test), U0028 (an unplugged output is not the
     primary monitor).
 - **Maybe:**

@@ -289,3 +289,5 @@ U0026-win32u-external-host-modes-saved.patch
 U0027-win32u-registry-link-reopen.patch
 U0028-winex11-unplugged-primary.patch
 U0029-ntdll-external-session-environment.patch
+U0030-comdlg32-item-dialog-default-title.patch
+U0031-ntdll-query-registry-table-end.patch
