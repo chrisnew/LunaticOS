@@ -1,4 +1,7 @@
-/* Exercise external-clock painting through public window messages. */
+/* Exercise external-clock painting through public window messages.
+ * With WIN4WINE_EXTERNAL_SHELL in the environment it checks the themed clock,
+ * without it that the clock paints itself: run it both ways (Wine looks at
+ * the variable once per process). */
 #ifndef UNICODE
 #define UNICODE
 #endif
@@ -74,14 +77,17 @@ int wmain(void)
     a = CreateCompatibleBitmap(screen,100,50); e = CreateCompatibleBitmap(screen,100,50);
     old_a = SelectObject(actual,a); old_e = SelectObject(expected,e); ReleaseDC(NULL,screen);
 
-    SetEnvironmentVariableW(L"WIN4WINE_EXTERNAL_SHELL",NULL);
+    if (!GetEnvironmentVariableW(L"WIN4WINE_EXTERNAL_SHELL",NULL,0))
+    {
     clock = CreateWindowW(L"TrayClockWClass",L"12:34",WS_CHILD,20,0,70,30,parent,NULL,cls.hInstance,NULL);
     SetWindowTheme(clock,L"TrayNotify",NULL);
     SendMessageW(clock,WM_PRINTCLIENT,(WPARAM)actual,PRF_CLIENT);
     if (GetPixel(actual,10,10)!=marker || native_paints!=1) failed=1;
     DestroyWindow(clock);
+    puts(failed ? "FAIL the clock is themed without the opt-in" : "PASS the clock paints itself without the opt-in");
+    return failed;
+    }
 
-    SetEnvironmentVariableW(L"WIN4WINE_EXTERNAL_SHELL",L"1");
     clock = CreateWindowW(L"TrayClockWClass",L"12:34",WS_CHILD,20,0,70,30,parent,NULL,cls.hInstance,NULL);
     SetWindowTheme(clock,L"TrayNotify",NULL);
     SendMessageW(clock,WM_TIMER,1,0); SendMessageW(clock,WM_LBUTTONUP,0,0);
@@ -100,7 +106,7 @@ int wmain(void)
         if(GetPixel(actual,x,y)!=GetPixel(expected,x,y)) { failed=1; ++different; }
     GetViewportOrgEx(actual,&origin);
     if(origin.x!=13 || origin.y!=9 || GetTextColor(actual)!=text_color ||
-       GetBkMode(actual)!=OPAQUE || native_paints!=paints || timers!=1 || clicks!=1 || paint_updates!=1 || changes<3 ||
+       GetBkMode(actual)!=OPAQUE || native_paints!=paints || timers!=1 || clicks!=1 || paint_updates!=1 || changes<2 ||
        GetPixel(actual,-1,0)!=marker || GetPixel(actual,70,0)!=marker) failed=1;
 
     SetWindowTheme(clock,NULL,NULL);
@@ -109,12 +115,12 @@ int wmain(void)
     SetWindowTheme(clock,L"TrayNotify",NULL);
     SendMessageW(clock,WM_PRINTCLIENT,(WPARAM)actual,PRF_CLIENT);
     if(GetPixel(actual,0,0)==marker || native_paints!=paints+1) failed=1;
-    DestroyWindow(clock); if(destroyed!=2) failed=1;
+    DestroyWindow(clock); if(destroyed!=1) failed=1;
     clock = CreateWindowW(L"TrayClockWClass",L"12:34",WS_CHILD,20,0,70,30,parent,NULL,cls.hInstance,NULL);
     SetWindowTheme(clock,L"TrayNotify",NULL);
     destroy_on_paint=TRUE;
     SendMessageW(clock,WM_PAINT,0,0);
-    if (IsWindow(clock) || destroyed!=3) failed=1;
+    if (IsWindow(clock) || destroyed!=2) failed=1;
     if (failed) printf("different=%d origin=%ld,%ld paints=%d timers=%d clicks=%d changes=%d destroyed=%d\n",
                        different,origin.x,origin.y,native_paints,timers,clicks,changes,destroyed);
     DestroyWindow(parent);

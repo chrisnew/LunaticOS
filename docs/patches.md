@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 282 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 283 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -96,7 +96,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 
 | No. | Contents | Opt-in | Upstream |
 |---|---|---|---|
-| 0019 | include: add the opt-in check and the check of the session's shell type (XP, Windows 7, ReactOS) | — | no |
+| 0019 | include: add the opt-in check and the check of the session's shell type (XP, Windows 7, ReactOS). The answer is kept for the process's life; it was asked from the environment at every call | — | no |
 | 0020 | explorer: leave the shell windows and endpoints to the external shell | yes | no |
 | 0021 | kernelbase: resolve the name explorer.exe to the renamed XP shell | yes | no |
 | 0022 | ntdll: load comctl32 from next to the executable | yes | no |
@@ -437,6 +437,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0017 | user32, uxtheme: with Luna, `SM_CXSIZE` and `iCaptionWidth` are the style's caption bar height and `SM_CXSMSIZE` its small caption button width at the DPI (25 and 17 at 96 DPI), as measured on XP whatever was stored; uxtheme notes them in the theme manager's key for user32. XP's tool windows get Luna's small caption, frame and 13x13 close button with square corners, and their hit test (`HTCLOSE` around that button, `HTCAPTION` for the rest of the caption); Wine drew the classic caption with Luna's big close button. Upstream's 0227 (added 2026-12-18 as 0226, with its later tool-window and Windows 7 changes); tests/caption-button-widths.c, tests/tool-window-caption.c | yes | no |
 | U0018 | uxtheme, win32u: with Luna a window's frame hit-tests as measured on XP: the caption sizes where the style's caption sizing template covers it (its rounded corners), the bottom corners are 18 and 17 pixels, the sides below the caption have no corners, a fixed frame beside the caption is the caption; `GetTitleBarInfo`'s title bar starts at the frame when the caption has no icon. Wine kept the classic regions (corners 29 pixels down the sides). Upstream's 0343 (added 2026-12-18 as 0340), with the helpers it needs from their Windows 7 patches 0341 and 0342; tests/frame-hit-test.c | yes | no |
 | U0020 | setupapi: in the shell session `SetupScanFileQueue` with `SPQ_SCAN_INFORM_USER` asks, with XP's own setupapi.dll message, whether to keep files that are all there, and the default queue callback asks for a missing file's disk when its owner is visible and skips the file when the owner is hidden. Wine answered `SPFILENOTIFY_NEEDMEDIA` with the same folder, and the queue asked again after every failed copy: a missing file looped forever (Display Properties hung on a font size change). Upstream's 0398 (added 2026-12-18 as 0393) | yes | maybe |
+| U0021 | uxtheme: a window's themed frame is painted once for each resize (twice before), its region is made again only when the size, the caption's part or the theme changed (three times before), and the bitmaps for stretching are kept (some 75 were made for each step). The pixels are the same. Upstream's 0411 | yes | no |
 
 ## Order
 

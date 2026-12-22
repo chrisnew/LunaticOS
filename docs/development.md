@@ -150,6 +150,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/alt-tab.c` | Windows for the proxy's Alt+Tab rules (modal dialog, hidden owner, tool window) in a running session; its header says which are listed |
 | `tests/wine_restore.py` | A Wine window minimized and restored from Win32 is shown again (pass `WINE` and `WINEPREFIX`) |
 | `tests/bridge_integration.py` | The WM, the proxy and the XP shell together |
+| `tests/clock-theme.c` | The taskbar clock's painting; run it with and without `WIN4WINE_EXTERNAL_SHELL` (Wine looks at the variable once per process) |
 | `tests/native_frames.py` | XP frames on Linux windows (Luna and Classic) |
 | `tests/xterm_redraw.py`, `tests/wm_latency.py` | Redrawing and latency |
 | `tests/wayland_compositor.py` | The Wayland session's labwc without Wine (nested, scale 1.5): X space, work area, IPC, frame mapping, stacking order, maximizing, always on top. Pass `DISPLAY` (Xvfb) and `LABWC` |

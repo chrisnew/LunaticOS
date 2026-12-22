@@ -11,14 +11,18 @@ as the individual checks did. The session sets it to 1 for the XP shell,
 its helpers and the bridge proxy. win4wine_shell() also names the session's
 shell, from WIN4WINE_SHELL (win7 or reactos, in any case; unset for XP's),
 and is WIN4WINE_SHELL_NONE without the opt-in, so that one parser serves
-every later patch that tells the shells apart. The header is listed in
+every later patch that tells the shells apart. Each source file looks in the
+environment once and keeps the answer: drawing the frame of one window asked
+thousands of times, about a third of a resize's time (measured by upstream
+win4wine). The header is listed in
 include/Makefile.in so that makedep finds it in a fresh build tree.
 Scope: no behaviour by itself. Ordinary Wine applications do not set the
 variable and keep Wine's behaviour in every later patch that uses it.
+Upstream: no: the opt-in itself, our own mechanism
 ---
  include/Makefile.in     |   1 +
- include/wine/win4wine.h | 131 ++++++++++++++++++++++++++++++++++++++++++++++++
- 2 files changed, 132 insertions(+)
+ include/wine/win4wine.h | 150 ++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 151 insertions(+)
 
 diff --git a/include/Makefile.in b/include/Makefile.in
 index e0987ce..71af5b6 100644
@@ -34,10 +38,10 @@ index e0987ce..71af5b6 100644
  	wine/wine_common_ver.rc \
 diff --git a/include/wine/win4wine.h b/include/wine/win4wine.h
 new file mode 100644
-index 0000000..4e4c42e
+index 0000000..b45e616
 --- /dev/null
 +++ b/include/wine/win4wine.h
-@@ -0,0 +1,131 @@
+@@ -0,0 +1,150 @@
 +/*
 + * Opt-in check for the external XP shell (win4wine)
 + *
@@ -45,6 +49,8 @@ index 0000000..4e4c42e
 + * have WIN4WINE_EXTERNAL_SHELL in their environment (with any value), so
 + * that ordinary Wine applications keep Wine's behaviour. Unix libraries
 + * read the Unix environment, PE modules (ntdll through Rtl) the process
++ * environment. Each source file looks once and keeps the answer: painting a
++ * window's frame asks thousands of times, and a lookup walks the whole
 + * environment.
 + *
 + * WIN4WINE_SHELL names the session's shell when it is not XP's: win7 or
@@ -76,7 +82,10 @@ index 0000000..4e4c42e
 +
 +static inline BOOL win4wine_external_shell(void)
 +{
-+    return getenv( "WIN4WINE_EXTERNAL_SHELL" ) != NULL;
++    static int external = -1;
++
++    if (external < 0) external = getenv( "WIN4WINE_EXTERNAL_SHELL" ) != NULL;
++    return external;
 +}
 +
 +static inline BOOL win4wine_shell_name_is( const char *name, size_t len, const char *expected )
@@ -113,8 +122,14 @@ index 0000000..4e4c42e
 +
 +static inline BOOL win4wine_external_shell(void)
 +{
-+    UNICODE_STRING name = RTL_CONSTANT_STRING( L"WIN4WINE_EXTERNAL_SHELL" ), value = { 0 };
-+    return RtlQueryEnvironmentVariable_U( NULL, &name, &value ) != STATUS_VARIABLE_NOT_FOUND;
++    static int external = -1;
++
++    if (external < 0)
++    {
++        UNICODE_STRING name = RTL_CONSTANT_STRING( L"WIN4WINE_EXTERNAL_SHELL" ), value = { 0 };
++        external = RtlQueryEnvironmentVariable_U( NULL, &name, &value ) != STATUS_VARIABLE_NOT_FOUND;
++    }
++    return external;
 +}
 +
 +static inline enum win4wine_shell win4wine_shell(void)
@@ -143,7 +158,15 @@ index 0000000..4e4c42e
 +
 +static inline BOOL win4wine_external_shell(void)
 +{
-+    return GetEnvironmentVariableW( L"WIN4WINE_EXTERNAL_SHELL", NULL, 0 ) != 0;
++    static int external = -1;
++
++    if (external < 0)
++    {
++        DWORD error = GetLastError();
++        external = GetEnvironmentVariableW( L"WIN4WINE_EXTERNAL_SHELL", NULL, 0 ) != 0;
++        SetLastError( error );
++    }
++    return external;
 +}
 +
 +static inline enum win4wine_shell win4wine_shell(void)

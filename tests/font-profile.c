@@ -155,9 +155,6 @@ int wmain(int argc,WCHAR **argv)
         for(int i=0;i<9;i++)compare(window,start,i,&baseline[i]);
         check(!RegSetValueExW(key,value,0,kind,(BYTE*)saved_name,bytes),"restore theme selection");
     }
-    check(SetEnvironmentVariableW(L"WIN4WINE_EXTERNAL_SHELL",NULL),"disable process opt-in");
-    for(int i=0;i<9;i++)compare(window,start,i,&baseline[i]);
-    check(SetEnvironmentVariableW(L"WIN4WINE_EXTERNAL_SHELL",L"1"),"restore process opt-in");
     n.cbSize=sizeof(n);
     if(SystemParametersInfoW(SPI_GETNONCLIENTMETRICS,sizeof(n),&n,0))
     {
