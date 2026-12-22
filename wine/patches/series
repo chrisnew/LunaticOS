@@ -288,3 +288,4 @@ U0025-win32u-external-unplugged-monitor-windows.patch
 U0026-win32u-external-host-modes-saved.patch
 U0027-win32u-registry-link-reopen.patch
 U0028-winex11-unplugged-primary.patch
+U0029-ntdll-external-session-environment.patch

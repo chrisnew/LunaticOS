@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 290 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 291 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -445,6 +445,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0026 | win32u: a mode set outside Wine becomes the saved display setting, so that a game's end returns to it and not to the mode of the session's start; a program's own change (the driver's reports up to 3 s after it) does not. Upstream's 0410 | yes | no |
 | U0027 | win32u: an existing registry link is opened itself, not its target, when the display devices are written again: with the primary monitor unplugged every program went on reading the gone monitor's place and size. Upstream's 0232 | no | good |
 | U0028 | winex11: an unplugged monitor whose CRTC is still on is not taken for the primary one (no display source was primary then: "Failed to read display config"). Upstream's 0233 | no | good |
+| U0029 | ntdll: when the shell makes its environment anew from the registry (an installer changed PATH and announced it), `RtlSetCurrentEnvironment` keeps the session's variables that the new one lacks: `WINE*`, `WIN4WINE_*`, those the supervisor lists in `WIN4WINE_SESSION_VARIABLES` and the folders XP does not know. Before, the tray's icons turned black and the Run dialog started nothing until the next logon. Upstream's 0254 | yes | no |
 
 ## Order
 

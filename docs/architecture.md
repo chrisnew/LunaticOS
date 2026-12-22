@@ -339,6 +339,9 @@ It owns `org.freedesktop.Notifications` on the session bus and has the proxy sho
   rest waits, so that the desktop is usable sooner: the Linux apps' Start menu after 5 s, network drives after 10 s, Samba after
   12 s, My Network Places after 15 s, and the Start menu's most used programs (`startmenu.exe recent`, in the shell's Wine)
   after 30 s. A shell that stops before then takes the plan with it, and the next one plans it again.
+- When an installer changes PATH, the shell makes its environment anew from the registry. Wine's ntdll (U0029) then keeps the
+  session's variables, whose names the supervisor lists in `WIN4WINE_SESSION_VARIABLES`; without them the tray's icons turned
+  black and the Run dialog started nothing until the next logon.
 - The session counts as started once the taskbar appears. If the XP shell or the proxy crashes, Wine is stopped and started again.
   After 3 failures in 120 seconds it starts Wine's standard explorer and xterm in a separate prefix that uses no XP DLLs (for recovery).
   `WIN4WINE_EXTERNAL_SHELL` and `WIN4WINE_SHELL` are removed then, giving a plain Wine on which the patches' changes do not take effect.
