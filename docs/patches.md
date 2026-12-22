@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 284 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 290 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, U0011, U0012, U0013, U0019, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, U0011, U0012, U0013, U0019, U0027, U0028, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -439,6 +439,12 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0020 | setupapi: in the shell session `SetupScanFileQueue` with `SPQ_SCAN_INFORM_USER` asks, with XP's own setupapi.dll message, whether to keep files that are all there, and the default queue callback asks for a missing file's disk when its owner is visible and skips the file when the owner is hidden. Wine answered `SPFILENOTIFY_NEEDMEDIA` with the same folder, and the queue asked again after every failed copy: a missing file looped forever (Display Properties hung on a font size change). Upstream's 0398 (added 2026-12-18 as 0393) | yes | maybe |
 | U0021 | uxtheme: a window's themed frame is painted once for each resize (twice before), its region is made again only when the size, the caption's part or the theme changed (three times before), and the bitmaps for stretching are kept (some 75 were made for each step). The pixels are the same. Upstream's 0411 | yes | no |
 | U0022 | win32u, uxtheme, winex11, server: resizing and repainting a folder window takes fewer requests and transfers: a moved child asks for its shape and its toplevel's region only when they may have changed, `SetCursor` of the same cursor and the process's window station are answered without the server, theme parts are drawn only where the clip shows them and their nine pieces put together first, and a round corner's Expose events are joined. The pixels are the same (`tests/theme-part-clip.c`, `tests/cached-queries.c`). Upstream's 0412 without its caret and corner parts, which 0247 and 0249 do here | yes (the window station: no) | no |
+| U0023 | user32, winex11: the shell's desktop on more than one monitor: `PaintDesktop` paints each monitor's own wallpaper (a tiled one goes on across them; the second monitor stayed white), and windows are placed again when the virtual screen's corner moves in the root (the taskbar appeared on the wrong monitor). Upstream's 0406 without its Windows 7 parts | yes | no |
+| U0024 | win32u: a display change made outside Wine (xrandr, a monitor plugged in) sends `WM_DISPLAYCHANGE` to every window, as on Windows, so that the taskbar and the desktop follow it; Wine told only the desktop window. Upstream's 0243 | yes | maybe |
+| U0025 | win32u: when a monitor is gone, the windows on it move to the nearest one that is there, at the same place on it (a maximized one to its work area; a minimized one when it is restored). The WM moves the Linux windows. Upstream's 0408 | yes | maybe |
+| U0026 | win32u: a mode set outside Wine becomes the saved display setting, so that a game's end returns to it and not to the mode of the session's start; a program's own change (the driver's reports up to 3 s after it) does not. Upstream's 0410 | yes | no |
+| U0027 | win32u: an existing registry link is opened itself, not its target, when the display devices are written again: with the primary monitor unplugged every program went on reading the gone monitor's place and size. Upstream's 0232 | no | good |
+| U0028 | winex11: an unplugged monitor whose CRTC is still on is not taken for the primary one (no display source was primary then: "Failed to read display config"). Upstream's 0233 | no | good |
 
 ## Order
 
@@ -556,7 +562,9 @@ The sorting so far:
     use-after-free fixed; a test with two invalidations would show it), L0008 (BluetoothRemoveDevice uses its IOCTL's
     byte order, as the other callers do), L0009 (a 64-bit handle event put into a WoW64 process's layout where it enters
     the process; a test needs a driver that sends a custom event), L0011 (the documented PIN, passkey and passkey
-    notification methods on winebth's own agent design, and a double free fixed; a test needs BlueZ or a mock of it).
+    notification methods on winebth's own agent design, and a double free fixed; a test needs BlueZ or a mock of it), U0027 (an existing registry
+    link opened itself with REG_OPTION_OPEN_LINK, as kernelbase does; needs a test), U0028 (an unplugged output is not the
+    primary monitor).
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086
@@ -601,7 +609,9 @@ The sorting so far:
     or a change notification, not a message to every window), L0010 (BluetoothSetServiceState connects the profile at once
     through BlueZ, where Windows installs the service and keeps it enabled; upstream may want the state kept, and a test
     needs a paired device), L0012 (the installed services are a fixed list of what BlueZ and an audio server connect,
-    where Windows goes by its drivers; the Alias-over-Name rule is a choice; the UTF-8 fix for names would go on its own).
+    where Windows goes by its drivers; the Alias-over-Name rule is a choice; the UTF-8 fix for names would go on its own), U0024 (WM_DISPLAYCHANGE for every
+    window after an outside change, right for every program, but a program's own change would come twice), U0025 (windows
+    move off a monitor that is gone, as on Windows; it would go without the shell check and our frames' class name).
 - **Not for upstream:** what exists for XP's shell or for LunaticOS's own mechanisms: 0012, 0013, 0014 (XP's explorer and its
   waits), 0015 and 0016 (XP's Display Properties), 0019 (the opt-in itself), 0024, 0025, 0026 and 0159 (the session, the WM and
   the proxy), 0107 (prefixes that hold Windows 7's shell registrations), 0144 (allows every program: a workaround), 0145 (XP's

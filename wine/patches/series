@@ -282,3 +282,9 @@ U0018-uxtheme-themed-frame-hit-test.patch
 U0020-setupapi-win2k-disk-prompts.patch
 U0021-uxtheme-external-frame-painted-once.patch
 U0022-win32u-uxtheme-external-folder-resize.patch
+U0023-user32-winex11-external-multi-monitor-desktop.patch
+U0024-win32u-external-display-change-broadcast.patch
+U0025-win32u-external-unplugged-monitor-windows.patch
+U0026-win32u-external-host-modes-saved.patch
+U0027-win32u-registry-link-reopen.patch
+U0028-winex11-unplugged-primary.patch
