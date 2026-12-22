@@ -15,11 +15,13 @@ import (
 	"win4wine/w4w/internal/argparse"
 	"win4wine/w4w/internal/exit"
 	"win4wine/w4w/internal/extras"
+	"win4wine/w4w/internal/fontreg"
 	"win4wine/w4w/internal/pyint"
 	"win4wine/w4w/internal/pyjson"
 	"win4wine/w4w/internal/pypath"
 	"win4wine/w4w/internal/pyshutil"
 	"win4wine/w4w/internal/pystr"
+	"win4wine/w4w/internal/regfile"
 	"win4wine/w4w/internal/registry"
 	"win4wine/w4w/internal/samefile"
 	"win4wine/w4w/internal/winerun"
@@ -139,6 +141,9 @@ func Prepare(prefix, wine string) {
 		// again; on a slow or busy machine it takes minutes.
 		must(runT(600*time.Second, "wineboot", "-u"))
 	}
+	if disablesMscoree(prefix) {
+		must(run("reg", "delete", `HKCU\Software\Wine\DllOverrides`, "/v", "mscoree", "/f"))
+	}
 	must(registry.Install(run, exists, Language(prefix)))
 	current = ""
 	if pyshutil.IsFile(timestamp) {
@@ -147,6 +152,14 @@ func Prepare(prefix, wine string) {
 	temp := version + ".tmp"
 	must(xputil.WriteText(temp, fmt.Sprintf("%d %s\n", registry.Version, current)))
 	must(os.Rename(temp, version))
+}
+
+// disablesMscoree tells whether the prefix still disables mscoree for every
+// program, as registry profiles before 30 did: .NET 5 and later need Wine's.
+// Another value ("native") is the user's own.
+func disablesMscoree(prefix string) bool {
+	overrides := regfile.Values(filepath.Join(prefix, "user.reg"), `Software\\Wine\\DllOverrides`)
+	return overrides["mscoree"] == `""`
 }
 
 func getenv(name, def string) string {
@@ -239,6 +252,34 @@ func ThemeWallpaper(assets string) string {
 		return name
 	}
 	return "Bliss.bmp"
+}
+
+// fontsMarker has the Fonts folder's time when StageFonts last looked, as
+// reading the registry and the fonts at each logon would delay it.
+const fontsMarker = ".xp-fonts"
+
+// StageFonts lists XP's fonts in the registry (package fontreg), again when
+// the Fonts folder has changed.
+func StageFonts(prefix, wine string) {
+	info, err := os.Stat(filepath.Join(prefix, "drive_c/windows/Fonts"))
+	if err != nil {
+		return
+	}
+	state, marker := fmt.Sprintf("%d\n", info.ModTime().UnixNano()), filepath.Join(prefix, fontsMarker)
+	if seen, err := os.ReadFile(marker); err == nil && string(seen) == state {
+		return
+	}
+	if missing := fontreg.Missing(prefix); len(missing) > 0 {
+		env := winerun.Unset(winerun.Env(nil, "WINEPREFIX="+prefix, "WINEDLLOVERRIDES=mscoree,mshtml=",
+			"WINEDEBUG="+getenv("WINEDEBUG", "-all")), "WINEARCH")
+		server := filepath.Join(filepath.Dir(wine), "wineserver")
+		defer func() {
+			xputil.Run(env, false, 15*time.Second, server, "-k")
+			xputil.Run(env, false, 15*time.Second, server, "-w")
+		}()
+		xputil.Regedit(wine, env, "fonts.reg", nil, fontreg.Text(missing))
+	}
+	must(xputil.WriteText(marker, state))
 }
 
 // StageMedia copies XP's default wallpaper and user picture from the local
@@ -556,6 +597,9 @@ func Main(args []string) int {
 		extras.Stage(prefix)
 	}
 	StageMedia(prefix, wine)
+	if wine != "" {
+		StageFonts(prefix, wine)
+	}
 	StageQuickLaunch(prefix)
 	if wine != "" {
 		// XP's user folders are the Linux ones; then their XP names and icons.

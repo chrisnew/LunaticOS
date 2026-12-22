@@ -27,7 +27,7 @@ chronological record [history/investigations.md](history/investigations.md) (sec
 | kernel32, ntdll, user32, gdi32 etc. | Wine | The base that runs on Linux |
 | mshtml | XP's (Internet Explorer 6) in iexplore.exe, wmplayer.exe, rundll32.exe and XP's explorer; disabled everywhere else | No Gecko. The registry disables it, not the environment, which would beat the per-program setting. In rundll32.exe and XP's explorer, urlmon, wininet and mlang stay Wine's: IE's are not on their search path, and IE's urlmon lacks what Wine's own DLLs call ([plans/mshtml.md](../plans/mshtml.md)) |
 | msxml3 | XP's in XP's explorer, Wine's everywhere else | The Search Companion's pages are XSL in the old WD-xsl dialect, which Wine's msxml3 (libxslt) cannot run ([plans/search-companion.md](../plans/search-companion.md)) |
-| mscoree | Disabled | .NET is out of scope |
+| mscoree | Wine's; disabled only while a prefix is created or updated | .NET 5 and later bring their own runtime, but Wine loads its IL-only assemblies through mscoree. Registering it offers Wine Mono, so `w4w` and `win4wine-wine` leave it out then. .NET 10 wants Windows 7 or later: set the program's Windows version to Windows 10 in winecfg. It is the last version for the EeePC, as .NET 11 needs SSE4.2 and POPCNT, which the Atom N550 lacks. Programs for the .NET Framework (1.x to 4.x) need Wine Mono, which is not installed |
 
 XP's DLLs are used **only in the xp-explorer.exe process** (AppDefaults). If the whole session used XP's DLLs, even Wine's
 own management processes and the recovery path would depend on them ("Override の隔離", isolating the overrides).

@@ -19,6 +19,16 @@ changes at once, as on XP. Before, a helper of ours pinned programs there half a
 
 *Bench, 2026-12-23.*
 
+## Modern .NET programs
+
+Programs for .NET 5 and later start, with Windows Forms or WPF, in XP frames and XP's controls and fonts. They bring their own
+runtime; the program's Windows version is set to Windows 10 in winecfg first ([plan](../plans/upstream-sync-2026-12-22.md),
+from upstream).
+
+<img src="images/showcase/dotnet-10.png" alt="Two windows of a small test program on .NET 10: Windows Forms with a button that counted to 1 and a ticked check box, and WPF with a button" width="800" />
+
+*Bench, 2026-12-23. Not tried on the EeePC yet.*
+
 ## Linux programs with their own title bar
 
 A Linux program that draws its own title bar, such as GNOME's Calculator, keeps it and gets no XP frame around it, as
