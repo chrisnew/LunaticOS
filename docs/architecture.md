@@ -337,8 +337,8 @@ It owns `org.freedesktop.Notifications` on the session bus and has the proxy sho
   these values change (`.xp-shell-folders` in the prefix).
 - Once the taskbar is up, the screen saver and lock screen, the permission prompt's agent and the USB sticks start at once. The
   rest waits, so that the desktop is usable sooner: the Linux apps' Start menu after 5 s, network drives after 10 s, Samba after
-  12 s, My Network Places after 15 s, and the Start menu's most used programs (`startmenu.exe recent`, in the shell's Wine)
-  after 30 s. A shell that stops before then takes the plan with it, and the next one plans it again.
+  12 s and My Network Places after 15 s. The Start menu's most used programs are XP's own list: `w4w extras` registers the
+  shortcut handlers under `HKCR\.lnk\ShellEx` that it reads a shortcut's target through. A shell that stops before then takes the plan with it, and the next one plans it again.
 - When an installer changes PATH, the shell makes its environment anew from the registry. Wine's ntdll (U0029) then keeps the
   session's variables, whose names the supervisor lists in `WIN4WINE_SESSION_VARIABLES`; without them the tray's icons turned
   black and the Run dialog started nothing until the next logon.

@@ -79,7 +79,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "67"
+const Version = "68"
 
 // Marker is the file that records the applied version.
 const Marker = ".xp-extras"
@@ -404,10 +404,7 @@ func registry(language string) *xpprefix.Reg {
 	// XP's setup writes this (Start menu: track recently opened documents). It did
 	// NOT fix My Recent Documents (plans/p2-bugs.md task 4): kept as XP has it.
 	r.Add(advanced, "Start_TrackDocs", "1", "REG_DWORD")
-	// XP's own list of most used programs stays empty under Wine; the pins of
-	// startmenu.exe recent stand in for it, without empty rows. StartMenuInit:
-	// XP's first logon would clear the usage data and the pins.
-	r.Add(advanced, "Start_MinMFU", "0", "REG_DWORD")
+	// StartMenuInit: XP's first logon would clear the usage data and the pins.
 	r.Add(advanced, "StartMenuInit", "2", "REG_DWORD")
 	// The notification area's icons start with the shell, as XP's systray.exe did.
 	r.Add(cu+"Run", "XPTray", `C:\xp\bin\xptray.exe`)

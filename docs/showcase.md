@@ -9,6 +9,16 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## The Start menu's most used programs
+
+The list under the line in the Start menu's left column is XP's own now: it counts the programs started from the menu and
+changes at once, as on XP. Before, a helper of ours pinned programs there half a minute after each logon
+([plan](../plans/upstream-sync-2026-12-22.md), from upstream).
+
+<img src="images/showcase/start-menu-most-used.png" alt="The Start menu with Internet and E-mail, a line, and below it Solitaire and Minesweeper, which were just played" width="800" />
+
+*Bench, 2026-12-23.*
+
 ## Linux programs with their own title bar
 
 A Linux program that draws its own title bar, such as GNOME's Calculator, keeps it and gets no XP frame around it, as
