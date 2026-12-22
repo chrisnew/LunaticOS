@@ -151,6 +151,8 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/wine_restore.py` | A Wine window minimized and restored from Win32 is shown again (pass `WINE` and `WINEPREFIX`) |
 | `tests/bridge_integration.py` | The WM, the proxy and the XP shell together |
 | `tests/clock-theme.c` | The taskbar clock's painting; run it with and without `WIN4WINE_EXTERNAL_SHELL` (Wine looks at the variable once per process) |
+| `tests/theme-part-clip.c` | Draws 2190 theme parts in many sizes and clips and prints a hash of the pixels for each class, to compare two Wine builds |
+| `tests/cached-queries.c` | `SetCursor`, the caret and the process's window station answer the same where Wine no longer asks the server |
 | `tests/native_frames.py` | XP frames on Linux windows (Luna and Classic) |
 | `tests/xterm_redraw.py`, `tests/wm_latency.py` | Redrawing and latency |
 | `tests/wayland_compositor.py` | The Wayland session's labwc without Wine (nested, scale 1.5): X space, work area, IPC, frame mapping, stacking order, maximizing, always on top. Pass `DISPLAY` (Xvfb) and `LABWC` |
