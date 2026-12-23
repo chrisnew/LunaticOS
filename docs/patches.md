@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 296 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 297 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -315,6 +315,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0142 | user32: XP's message box layout (decided in pixels and rounded to dialog units; matches 30 cases on real hardware), and DrawFocusRect's checkerboard (XOR with the DC's text and background colours) | yes (XP session) | no |
 | 0143 | ntdll: the ReactOS shell (ros-explorer.exe) uses `C:\ros\comctl32.dll` next to it (ReactOS's Common Controls 6; the same mechanism as 0126). Other programs keep Wine's assembly (it used to be replaced, and 32-bit apps could not create buttons and the like) | yes (`WIN4WINE_SHELL=reactos`) | no |
 | 0144 | apphelp, advapi32: ApphelpCheckExe (allows every program), SaferGetLevelInformation (every level fully trusted), SaferRecordEventLogEntry. XP's shell32 calls them before starting programs or Control Panel items (AshesTom) | no | no |
+| L0016 | apphelp: `GetPermLayers` and `SetPermLayers` (and `SdbGetPermLayerKeys`, `SdbSetPermLayerKeys`) keep a program's compatibility layers in the registry's `AppCompatFlags\Layers`, by its full path. XP's Compatibility tab saves its settings with them; as stubs they ended the shell. Undocumented; measured on XP's apphelp.dll (`tests/perm-layers.c`; [plan](../plans/compatibility-tab.md)) | no | maybe |
 | 0145 | uxtheme: export the named functions under the same ordinals as XP (GetCurrentThemeName at 42, DrawThemeBackground at 6 and so on; the "Themes" page of XP's Display Properties looks them up by ordinal) (AshesTom) | no | no |
 | 0146 | uxtheme: IsThemeActiveByPolicy (ordinal 73: whether the group policy SetVisualStyle exists). "Windows and buttons" can be chosen in XP's Display Properties (AshesTom) | no | maybe |
 | 0147 | uxtheme, win32u: title bar icons use the small icon first (as in XP, the program's own 16x16 image, not a shrunk large icon). Small icons made from a large icon come from the resource's 16x16 (LR_COPYFROMRESOURCE; all of Wine) (AshesTom) | partly | maybe |
@@ -578,7 +579,8 @@ The sorting so far:
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086
     (undocumented functions only XP's themeui calls; it has an XP-session check to take out), L0015
-    (VerQueryValueIndexW, undocumented, measured on XP's version.dll; it belongs in version.dll, not kernelbase), 0091 (measured on ReactOS, not
+    (VerQueryValueIndexW, undocumented, measured on XP's version.dll; it belongs in version.dll, not kernelbase), L0016
+    (apphelp's undocumented layer functions, measured on XP's), 0091 (measured on ReactOS, not
     Windows), 0096 (ReactOS's logic), 0146 (XP's ordinal 73, which later Windows may number otherwise), 0173 (`SysCredential`'s
     messages, seen through a stand-in), 0194 (undocumented winspool exports, traced from XP's printui), 0211 (BusTypeFileBackedVirtual is
     documented; what is a disc image is our loop-device test), 0213 (a wizard with PSH_PROPTITLE keeps its page's title, and
