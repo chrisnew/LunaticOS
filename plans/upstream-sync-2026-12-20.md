@@ -1,8 +1,7 @@
 # Taking upstream win4wine's work of 2026-12-18 to 12-20 into LunaticOS
 
-Status (2026-12-23): **ported, checked on the bench and on the EeePC since 2026-12-23** (with the next sync's Wine and setup,
-[upstream-sync-2026-12-22.md](upstream-sync-2026-12-22.md)); the merge mark covers both. **Open: task 10's checks on the EeePC**, which
-need the session driven while the user leaves it alone.
+Status (2026-12-23): **finished: ported, installed on the EeePC with the next sync's Wine and setup
+([upstream-sync-2026-12-22.md](upstream-sync-2026-12-22.md)), task 10's checks passed there; the merge mark covers both.**
 
 ## Why
 
@@ -34,7 +33,21 @@ Standalone `git apply --check` on our full series: their 0209, 0225, 0226, 0246,
 | 7 | `c8bea1a5` (0374 → U0020, XP parts) | open windows refit at once when Display Properties changes the visual style, colour scheme or font size; tests/ncm-frames.c | committed 2026-12-20 (`44b5e04`) as U0016, verdict maybe; Windows 7 small icon hunk left out; WM_WINE_NCMETRICS after our WM_WINE_SYSCOLORS |
 | 8 | `8a236fc9` (X11 parts) | Print Screen copies the screen, Alt+Print Screen the active window, to the clipboard: session/screenshot.c, the WM grabs Print and replays it; showcase picture (Paint with the pasted screen) | done 2026-12-20, bench: Print pasted the whole screen into XP's Paint, Alt+Print only Notepad's window; `tests/wm_steps.sh` passes; showcase "Print Screen copies the screen to the clipboard" (bench pictures, to be replaced from the EeePC). Differs from theirs: the Wayland parts (labwc rc.xml, wlr-screencopy) left out, the helper built without `SCREENCOPY` |
 | 9 | — | Wine build, bench test of tasks 1–8 | U0013–U0018 built and checked 2026-12-20 on the bench (w4w-xdg): probes size-grip 56 PASS, caption-button-widths 2, tool-window-caption 3, frame-hit-test 9, ncm-frames PASS (frames in this and another process follow, client size kept); Display Properties: Windows Classic style and back with Notepad open, Notepad refits at once and returns to the same size; Notepad shows the size grip. Note: ncm-frames restores the metrics it read through user32, which now gives programs Luna's 25 for iCaptionWidth, so it leaves the stored width at 25 until the next logon; run frame-hit-test before it (a stored 25 widens a captionless popup's corners). Task 4 then built and checked too (row 4); all probes again on the final build: size-grip 56, caption-button-widths 2, tool-window-caption 3, frame-hit-test 9, theme-sys96 ok, window-metrics-dpi ok, ncm-frames PASS; Notepad's menus as before |
-| 10 | — | EeePC (ask first): push, `git checkout -B master fork/master`, `bridge-wm/build.sh` (the WM and the new `screenshot` helper), Wine `container-build.sh --deploy` (~30 min here), log off and on. Check: Print Screen and Alt+Print Screen into Paint (replace the bench showcase pictures with EeePC ones), a Quick Launch tooltip closing over an xterm (U0014), Notepad's size grip, Display Properties' style switch with Notepad open (U0016), a tool window's Luna caption, sizing from the caption corners (U0018); measure CPU while the pointer moves over a sizable window's caption (U0018 draws the sizing template per WM_NCHITTEST). No setup.sh or prefix step: nothing new is extracted. Then the merge mark and docs/upstream-sync.md row | installed 2026-12-23, merge mark done; the checks are open |
+| 10 | — | EeePC (ask first): push, `git checkout -B master fork/master`, `bridge-wm/build.sh` (the WM and the new `screenshot` helper), Wine `container-build.sh --deploy` (~30 min here), log off and on. Check: Print Screen and Alt+Print Screen into Paint (replace the bench showcase pictures with EeePC ones), a Quick Launch tooltip closing over an xterm (U0014), Notepad's size grip, Display Properties' style switch with Notepad open (U0016), a tool window's Luna caption, sizing from the caption corners (U0018); measure CPU while the pointer moves over a sizable window's caption (U0018 draws the sizing template per WM_NCHITTEST). No setup.sh or prefix step: nothing new is extracted. Then the merge mark and docs/upstream-sync.md row | done on the EeePC 2026-12-23, see "Results on the EeePC" |
+
+## Results on the EeePC (task 10, 2026-12-23, repo `787b6b41`, Wine with L0014)
+
+- **Print Screen, Alt+Print Screen:** into XP's Paint, the whole screen and only Notepad's window. Showcase pictures replaced.
+- **Tooltip (U0014):** Quick Launch's "Show Desktop" closes when the pointer goes straight onto an xterm.
+- **Size grip (U0015):** size-grip 56 PASS. **Tool windows (U0017):** tool-window-caption 3 PASS.
+- **Style switch (U0016):** Windows Classic and back in Display Properties, Notepad refits at once both ways. It replaces the
+  user's own colours, as on XP; they were put back from a copy (LOG.md).
+- **Caption corners (U0018):** Notepad sized from its top left and top right corner by the exact distance; frame-hit-test 9 PASS
+  (46 s there). It failed for a captionless popup while the stored `CaptionWidth` was 23, not XP's 18 (a leftover of
+  2026-12-18, now 18).
+- **U0018's cost:** the pointer to and fro over a caption at 60 moves a second for 12 s: Notepad 21.1% of one CPU (all 34.7%), over
+  its text 7.0% (17.3%), over the Calculator's caption, which cannot be sized and skips the template, 11.0% (29.6%). So about 10%
+  of one CPU, only while the pointer moves there. Left as it is; caching the template's edge would save it.
 
 ## Not taken
 

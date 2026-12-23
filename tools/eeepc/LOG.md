@@ -101,6 +101,21 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-23: Display Properties opens without an error again (a leftover of 2026-12-18), check pass of the sync of 2026-12-20
+
+- **What:** in `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\LastTheme`: `ThemeFile` from `Z:\tmp\w4w-before.theme` to empty,
+  `DisplayName of Modified` to `Windows XP (Modified)`, as in the backup of 2026-12-08. Then, driven from here with the user's OK, the
+  style switched to Windows Classic and back in Display Properties, and the user's colours (ActiveBorder, InactiveBorder,
+  Scrollbar 207 175 183, AppWorkSpace 159 96 112, InfoWindow, ButtonAlternateFace, HotTrackingColor), XP's saved scheme and
+  `MenuHeight` 18 put back from a copy made before.
+- **Why:** the check pass of 2026-12-18 left the theme pointing to a file in `/tmp`, so Display Properties said "is not a valid
+  theme" each time it opened. The switch checked Wine U0016
+  ([plans/upstream-sync-2026-12-20.md](../../plans/upstream-sync-2026-12-20.md), "Results on the EeePC").
+- **Result:** Display Properties opens without the error on "Windows XP (Modified)". Applying the style also put `BorderWidth` (0),
+  `CaptionWidth` (18) and `UserPreferencesMask` (`BE3E07…`) back to what they were before 2026-12-18.
+- **Undo:** not wanted.
+- **Setup:** no: a leftover of a test on this machine only.
+
 ### 2026-12-23: WPF programs draw in software (repo fee1a93a)
 
 - **What:** `git checkout -B master fork/master` (fee1a93a), `w4w/build.sh`, then the step that setup runs for `--wpf-rendering software`:

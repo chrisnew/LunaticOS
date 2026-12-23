@@ -99,7 +99,7 @@ other program to paste; a Linux window is copied with its XP frame ([plan](../pl
 
 <img src="images/showcase/print-screen-window.png" alt="XP's Paint with only Notepad's window pasted over the earlier picture, after Alt+Print Screen with Notepad active" width="800" />
 
-*Bench, 2026-12-20.*
+*EeePC, 2026-12-23.*
 
 ## My Pictures, My Music and the desktop are the Linux folders
 
