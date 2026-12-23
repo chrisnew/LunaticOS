@@ -41,11 +41,13 @@ fi
 [[ -n ${WINE_SOURCE:-} ]] || echo "$patches" > "$src/.git/win4wine-patches"
 mkdir -p "$build" "$install"
 cd "$build"
-# DirectX helper version copies are outside the XP desktop milestones.
+# DirectX helper version copies are outside the XP desktop milestones, except the two
+# that Wine's own DLLs import and do not load without: d3dcompiler_47 (d2d1, so
+# Direct2D, and d3dx11_43) and d3dcompiler_39 (d3d10).
 extra=()
 for version in {24..43}; do extra+=("--disable-d3dx9_$version"); done
 for version in {33..43}; do extra+=("--disable-d3dx10_$version"); done
-for version in {33..42} 46 47; do extra+=("--disable-d3dcompiler_$version"); done
+for version in {33..38} {40..42} 46; do extra+=("--disable-d3dcompiler_$version"); done
 # New WoW64: 64-bit Unix libraries only, with i386 and x86_64 PE modules, so
 # the host needs no i386 libraries and runs 32-bit and 64-bit applications.
 echo '>>> Configuring'
