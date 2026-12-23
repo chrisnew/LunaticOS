@@ -1,9 +1,8 @@
 # Plan: a Compatibility tab for programs, and CPU features to hide or emulate
 
-Status (2026-12-23): **tasks 1 and 2 done on the bench**, not yet on the EeePC. XP's own tab shows and keeps its settings, and the
-Windows version chosen there takes effect. The user agreed to the idea and to this order the same day, and wants tasks 1 and 2
-deployed together ("do it in one go"). Next: that deploy ([steps](#checks-on-the-eeepc-once-deployed)), which needs the user
-logged off; then task 3. The facts below were read from the code, XP's files and the EeePC's CPU. No question is open before task 5; the questions
+Status (2026-12-23): **tasks 1 and 2 are on the EeePC** (repo 5a20d2cc; probes PASS there), the tab in the session is still to be
+tried by the user. Task 2b is done on the bench and goes there with the Wine of task 3. Next: task 3, our own tab, first with only
+the Windows version (7, 10, 11). The user agreed to the idea and to this order the same day. The facts below were read from the code, XP's files and the EeePC's CPU. No question is open before task 5; the questions
 for the user are in [Decisions](#decisions).
 
 Beside the plan: the Version tab of Properties, which ended the shell, is fixed by Wine L0015 (b31b33a4) and works on the
@@ -33,8 +32,8 @@ colors.
 
 | # | Task | Status |
 |---|---|---|
-| 1 | XP's Compatibility tab shows and keeps its settings (`slayerxp.dll`, `GetPermLayers`, `SetPermLayers`) | done on the bench 2026-12-23 (Wine L0016, extras 70); on the EeePC with the next Wine there |
-| 2 | The Windows version in `Layers` takes effect, and child processes inherit it | done on the bench 2026-12-23 (Wine L0017, L0018); on the EeePC together with task 1 |
+| 1 | XP's Compatibility tab shows and keeps its settings (`slayerxp.dll`, `GetPermLayers`, `SetPermLayers`) | done on the bench 2026-12-23 (Wine L0016, extras 70); on the EeePC 2026-12-23 |
+| 2 | The Windows version in `Layers` takes effect, and child processes inherit it | done on the bench 2026-12-23 (Wine L0017, L0018); on the EeePC 2026-12-23 |
 | 2b | The tab also works for XP's own 32-bit programs in `system32` (Solitaire) | done on the bench 2026-12-23 (in Wine L0017); on the EeePC with the Wine of task 3 (the user agreed to the fix) |
 | 3 | Our tab, "LunaticOS": newer Windows versions, one CPU, virtual desktop, software drawing | open |
 | 4 | 640x480, 256 colors, no visual themes take effect | open |
@@ -219,16 +218,7 @@ For the user, when the task comes up:
 **The new Wine goes there before extras 70**: with a Wine older than L0016 the tab ends the shell when it is opened. `scripts/setup.sh`
 does it in this order; by hand, `container-build.sh --deploy` first. The extraction also needs `slayerxp.dll`: setup with `--media`.
 
-**Deploying tasks 1 and 2** (fafd4daf is pushed, and `.local/wine-install` here is built from it, 2026-12-23). The
-user logged off the same evening. Steps 1 and 2 are done; 3 is running since about 18:25 (`~/setup-l0018.log` there, its last
-line is `exit N`):
-
-1. There: save the prefix's `*.reg`, `.xp-extras` and `system.ini` to `.local/backup-2026-12-23-l0018/`.
-2. There: `git fetch fork && git checkout -B master fork/master`. Here: `wine/container-build.sh --deploy 192.168.1.9`.
-3. There, with `nohup` and a log: `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso`
-   (about 20 minutes; it adds `slayerxp.dll`).
-4. `.xp-extras` says 70; `compat-version-test.exe` and `perm-layers-test.exe` say PASS there; `LOG.md`. Then the user logs on and
-   tries the tab.
+Tasks 1 and 2 were deployed on 2026-12-23 ([LOG.md](../tools/eeepc/LOG.md)): new Wine first, then setup with `--media`, 20 minutes.
 
 To check: Properties of a program and of a shortcut; both tabs fit on 1024x600; Windows 10 for the .NET 10 test program without a
 registry change; a game with one CPU and with 640x480; the panel's mode is back after the game crashed.
