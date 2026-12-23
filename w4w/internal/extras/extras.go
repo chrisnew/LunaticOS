@@ -80,7 +80,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "70"
+const Version = "71"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -99,7 +99,7 @@ var (
 	// What goes from .local/bridge to C:\xp\bin.
 	helpers = []string{"xptray.exe", "autoplay.exe", "startmenu.exe", "iexplore.exe", "linux-links.exe", "linux-launch.exe",
 		"linuxcols.dll", "iso-mount", "iso-disc.ico", "lunaticnp.dll", "smb-connect", "lunaticshare.dll",
-		"smb-share", "lunaticaccounts.dll", "account", "lunaticsynth.dll"}
+		"smb-share", "lunaticaccounts.dll", "account", "lunaticsynth.dll", "lunaticcompat.dll"}
 	// The Python helpers that C programs took over, taken out of C:\xp\bin.
 	oldHelpers = []string{"iso_mount.py", "smb_connect.py", "smb_share.py", "posix_acl.py", "wine_dacl.py",
 		"account.py"}
@@ -154,6 +154,9 @@ const (
 	// (assets/shell). It keeps its settings through apphelp.dll (Wine patch L0016).
 	compatibility     = "slayerxp.dll"
 	compatibilityPage = "{513D916F-2A8E-4F51-AEAB-0CBC76FB1AF8}"
+	// Our own tab beside it (xp-explorer/helpers/lunaticcompat.c), for settings that
+	// XP's does not have.
+	lunaticPage = "{5A0C6B1E-7D42-4C39-9E11-3B8F6D20C457}"
 	// shgina.dll's Shell.LocalMachine, which ntshrui asks whether guests may come
 	// in: lunaticshare.dll's.
 	localMachine = "{60664caf-af0d-0005-a300-5c7d25ff22a0}"
@@ -360,7 +363,7 @@ func registry(language string) *xpprefix.Reg {
 		r.Add(cu+`Policies\Explorer`, name, "1", "REG_DWORD")
 	}
 	// Links into XP's Help (hcp://...), such as the Compatibility tab's "Learn
-	// more", open our Help and Support (helpctr.exe, on its start page).
+	// more", open our Help and Support (helpctr.exe).
 	r.Add(`HKCR\HCP`, def, "URL:Help Center Pluggable Protocol")
 	r.Add(`HKCR\HCP`, "URL Protocol", "")
 	r.Add(`HKCR\HCP\shell\open\command`, def, `"C:\windows\system32\helpctr.exe" -url "%1"`)
@@ -478,6 +481,17 @@ func registry(language string) *xpprefix.Reg {
 	// type's own list comes first.
 	for _, key := range []string{"*", "Directory"} {
 		r.Add(`HKCR\`+key, "Details", linuxDetails)
+	}
+	// The LunaticOS tab in the Properties of programs and of shortcuts to them. The
+	// shell shows the tabs in the order of their handlers' names, so this one comes
+	// after XP's Compatibility tab ("ShimLayer Property Page").
+	r.Add(`HKCR\CLSID\`+lunaticPage, def, "LunaticOS Compatibility Page")
+	r.Add(`HKCR\CLSID\`+lunaticPage+`\InprocServer32`, def, `C:\xp\bin\lunaticcompat.dll`)
+	r.Add(`HKCR\CLSID\`+lunaticPage+`\InprocServer32`, "ThreadingModel", "Apartment")
+	r.Add(`HKLM\Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved`,
+		lunaticPage, "LunaticOS Compatibility Page")
+	for _, item := range []string{"exefile", "lnkfile"} {
+		r.Add(`HKCR\`+item+`\shellex\PropertySheetHandlers\ShimLayer Property Page, LunaticOS`, def, lunaticPage)
 	}
 	// "Open in Linux Terminal" (linuxcols.dll's second class), which starts
 	// linux-launch.exe (session/linux-launch.c).

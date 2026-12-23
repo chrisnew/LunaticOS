@@ -215,6 +215,12 @@ compile "$root/.local/bridge/iexplore.exe" -std=gnu11 "$helpers/iexplore.c" -mwi
 # XP Explorer's Linux columns and "Open in Linux Terminal", in-process shell extensions.
 compile "$root/.local/bridge/linuxcols.dll" -std=gnu11 -shared "$helpers/linuxcols.c" "$helpers/linuxcols.def" \
     -Wl,--kill-at -static-libgcc -lole32 -loleaut32 -ladvapi32 -lshell32 -luser32 -luuid
+# The LunaticOS tab in the Properties of programs, beside XP's Compatibility tab.
+i686-w64-mingw32-windres -I "$helpers" "$helpers/lunaticcompat.rc" -O coff -o "$root/.local/bridge/lunaticcompat.res"
+compile "$root/.local/bridge/lunaticcompat.dll" -std=gnu11 -shared "$helpers/lunaticcompat.c" \
+    "$helpers/lunaticcompat.def" "$root/.local/bridge/lunaticcompat.res" -Wl,--kill-at -static-libgcc \
+    -lcomctl32 -lole32 -lshell32 -lshlwapi -luser32 -ladvapi32 -luuid
+rm -f "$root/.local/bridge/lunaticcompat.res"
 # XP's network drives: a network provider that mounts SMB shares with gvfs, and
 # its helper beside it (smb-connect, above).
 compile "$root/.local/bridge/lunaticnp.dll" -std=gnu11 -shared "$helpers/lunaticnp.c" "$helpers/lunaticnp.def" \
@@ -253,4 +259,4 @@ rm -f "$root/.local/bridge/lunaticbt.res"
 # (xptray.exe's); in the system directory too.
 compile "$root/.local/bridge/systray.exe" -std=gnu11 "$helpers/systray.c" -mwindows -luser32 -ladvapi32
 # Help and Support (Start menu, F1): opens our help pages (xp-explorer/help) in XP's mshta.exe.
-compile "$root/.local/bridge/helpctr.exe" -std=gnu11 "$helpers/helpctr.c" -mwindows -luser32 -lshell32
+compile "$root/.local/bridge/helpctr.exe" -std=gnu11 "$helpers/helpctr.c" -mwindows -luser32 -lshell32 -lshlwapi

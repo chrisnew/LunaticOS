@@ -70,5 +70,10 @@ document.onkeydown = function () { return key(window.event); };
   <iframe id="content" name="content" src="home.htm" onload="loaded()" application="yes" frameborder="0" width="100%" height="100%"></iframe>
 </td></tr>
 </table>
+<script type="text/javascript">
+// A page to open at, which helpctr.exe names behind this file's own.
+var topic = / ([a-z]+\.htm)$/.exec(helpctr.commandLine);
+if (topic) document.getElementById('content').src = topic[1];
+</script>
 </body>
 </html>

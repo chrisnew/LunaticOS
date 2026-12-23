@@ -1116,12 +1116,17 @@ Synth". Wine has no software synth for `midiOut`: its MIDI devices are the ALSA 
   every start and offers to repair them when they are missing.
 - `tests/midi-synth.c` checks it (PASS or FAIL, also on a real XP).
 
-## The Compatibility tab (`slayerxp.dll`)
+## The Compatibility and LunaticOS tabs (`slayerxp.dll`, `xp-explorer/helpers/lunaticcompat.c`)
 
 The Compatibility tab in the Properties of a program and of a shortcut to one is XP's own `slayerxp.dll`
 ([plan](../plans/compatibility-tab.md)); `w4w extras` registers it (`compatibilityRegistry`). It saves through Wine's
 `apphelp.dll` (patch L0016) into `HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers`: a value named by the
-program's full path, such as `WIN98 256COLOR`. "Learn more" is an `hcp://` link, which opens Help and Support.
+program's full path, such as `WIN98 256COLOR`. "Learn more" is an `hcp://` link, which opens Help and Support at its page about this (`compat.htm`).
+
+The **LunaticOS** tab beside it is ours, for what XP's tab does not offer: Windows Vista, 7, 8, 10 and 11.
+`C:\xp\bin\lunaticcompat.dll` is a 32-bit property sheet handler for `exefile` and `lnkfile`, registered by `w4w extras` under a name
+that sorts after XP's, so that its tab stands to the right. A shortcut's settings are its target's; a shortcut to anything but an
+`.exe` has no such tab. It keeps words of its key that it does not know.
 
 When a program starts, ntdll (`version_init`, patches L0017 and L0018) takes its Windows version from the first of these that names one:
 
@@ -1144,7 +1149,8 @@ Measured on the bench, 2026-12-23:
 - **An entry belongs to the path, not to the file.** The same program started through another drive letter (`Z:\home\…` instead of
   `H:\…`) does not find it. Upper and lower case, and the short (8.3) name, make no difference.
 - **Batch and PIF files have no tab**, unlike on XP. Wine runs them with `cmd.exe`, and an entry for the batch file is not looked at.
-- **Windows 7, 10 and 11 have no page to choose them on yet**, only the registry key above (task 3).
+- **Only the version changes that a program is told.** What a newer Windows has and XP lacks is not added, and .NET 11 needs processor
+  instructions that the EeePC lacks (tasks 5 to 7).
 - "Windows NT 4.0 (Service Pack 5)" shows up as Service Pack 6a, Wine's own NT 4.0.
 - A program with an entry of its own takes nothing from the program that started it, not even settings its entry does not mention.
   Whether Windows does the same was not measured.

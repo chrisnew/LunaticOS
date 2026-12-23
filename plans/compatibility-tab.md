@@ -1,9 +1,10 @@
 # Plan: a Compatibility tab for programs, and CPU features to hide or emulate
 
-Status (2026-12-23): **tasks 1 and 2 are on the EeePC** (repo 5a20d2cc; probes PASS there), the tab in the session is still to be
-tried by the user. Task 2b is done on the bench and goes there with the Wine of task 3. Next: task 3, our own tab, first with only
-the Windows version (7, 10, 11). The user agreed to the idea and to this order the same day. The facts below were read from the code, XP's files and the EeePC's CPU. No question is open before task 5; the questions
-for the user are in [Decisions](#decisions).
+Status (2026-12-23): **tasks 1 and 2 are on the EeePC** (repo 5a20d2cc) and work there (the user, the same day: set, kept, the program
+runs, the shortcut shows the same). **2b and 3a are done on the bench**: the tab works for XP's own programs too, and our own tab
+offers Windows Vista to 11. Next: deploy both (a new Wine and setup, about 20 minutes, the user logged off; asked 2026-12-23), then
+3b. The user agreed to the idea and to this order. The facts below were read from the code, XP's files and the EeePC's CPU. No
+other question is open before task 5; the questions for the user are in [Decisions](#decisions).
 
 Beside the plan: the Version tab of Properties, which ended the shell, is fixed by Wine L0015 (b31b33a4) and works on the
 EeePC (the user, 2026-12-23).
@@ -35,7 +36,8 @@ colors.
 | 1 | XP's Compatibility tab shows and keeps its settings (`slayerxp.dll`, `GetPermLayers`, `SetPermLayers`) | done on the bench 2026-12-23 (Wine L0016, extras 70); on the EeePC 2026-12-23 |
 | 2 | The Windows version in `Layers` takes effect, and child processes inherit it | done on the bench 2026-12-23 (Wine L0017, L0018); on the EeePC 2026-12-23 |
 | 2b | The tab also works for XP's own 32-bit programs in `system32` (Solitaire) | done on the bench 2026-12-23 (in Wine L0017); on the EeePC with the Wine of task 3 (the user agreed to the fix) |
-| 3 | Our tab, "LunaticOS": newer Windows versions, one CPU, virtual desktop, software drawing | open |
+| 3a | Our tab, "LunaticOS", with the newer Windows versions | done on the bench 2026-12-23 (extras 71); on the EeePC with 2b |
+| 3b | On that tab: one CPU, virtual desktop, software drawing, one after the other | open |
 | 4 | 640x480, 256 colors, no visual themes take effect | open |
 | 5 | Probe on the EeePC: do the missing instructions all trap? What does a trap cost? | open, needs the user's yes |
 | 6 | Hide processor features | open |
@@ -143,6 +145,22 @@ program as `C:\windows\syswow64\sol.exe` and found nothing. Since 2026-12-23 a p
 this one, 32-bit and 64-bit. L0017's header also no longer says that a short name does not find its entry.
 
 ## Task 3: our tab
+
+The user agreed to start with only the Windows version (2026-12-23); the rest is 3b.
+
+**3a, as built** (2026-12-23, bench): `xp-explorer/helpers/lunaticcompat.c` (`C:\xp\bin\lunaticcompat.dll`), extras 71, and a help page,
+`compat.htm`, that "Learn more" on XP's tab opens.
+
+- It offers Windows Vista, 7, 8, 10 and 11, Windows 10 first. No Wine change was needed: L0018 reads the key.
+- Tried: set, Apply, change, clear; the settings of a shortcut are its target's; words it does not know (`ONECPU CPU=v2`) are kept;
+  with a version on both tabs the program gets ours (10, with Windows 95 on XP's tab); Solitaire's shortcut in the Start menu; no
+  tab for a shortcut to a text file or for several files at once. The Go tests pass, and so did setup's own prefix steps.
+- The "?" button of the dialog has no text for our controls.
+
+<img src="../docs/images/showcase/lunaticos-tab.png" alt="The LunaticOS tab in the Properties of a shortcut to Solitaire: Run this program as if on Windows 7 is ticked" width="366" />
+
+
+**3b:**
 
 - One CPU: the process's affinity mask at its start (`ProcessAffinityMask`), before its own code runs. The N550 shows as four
   processors (two cores, two threads each). Whether `GetSystemInfo` should then also say 1 is decided by a game that needs it.

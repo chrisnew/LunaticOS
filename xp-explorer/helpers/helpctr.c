@@ -5,8 +5,9 @@
  * syswow64, where w4w extras puts this file). XP's own Help and Support
  * Center is not installed; this opens ours, C:\xp\help\helpctr.hta, in XP's
  * mshta.exe beside IE6's engine (plans/p2-bugs.md, task 5). A window that is
- * open already comes forward instead of a second one. Its arguments
- * (-FromStartHelp, -url hcp://...) are ignored: it always opens the start page.
+ * open already comes forward instead of a second one, on the page it shows.
+ * It opens the start page, except for the topic that the Compatibility tab's
+ * "Learn more" names (-url hcp://...compatibility_tab_and_wizard.htm...).
  * Usage: helpctr.exe [any XP arguments] */
 #ifndef UNICODE
 #define UNICODE
@@ -14,6 +15,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <shlobj.h>
+#include <shlwapi.h>
 #include <wchar.h>
 
 #define TITLE L"Help and Support Center"
@@ -25,7 +27,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, WCHAR *command_line,
     STARTUPINFOW startup = {.cb = sizeof(startup)};
     PROCESS_INFORMATION process;
     HWND window = FindWindowW(L"HTML Application Host Window Class", TITLE);
-    (void)instance; (void)previous; (void)command_line; (void)show;
+    (void)instance; (void)previous; (void)show;
 
     if (window)
     {
@@ -42,7 +44,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, WCHAR *command_line,
                     MB_OK | MB_ICONINFORMATION);
         return 1;
     }
-    swprintf(line, sizeof(line) / sizeof(*line), L"\"%ls\" \"%ls\"", program, PAGES);
+    swprintf(line, sizeof(line) / sizeof(*line), L"\"%ls\" \"%ls\"%ls", program, PAGES,
+             StrStrIW(command_line, L"compatibility_tab") ? L" compat.htm" : L"");
     if (!CreateProcessW(program, line, NULL, NULL, FALSE, 0, NULL, NULL, &startup, &process))
         return 1;
     CloseHandle(process.hThread);
