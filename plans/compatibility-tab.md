@@ -4,8 +4,11 @@ Status (2026-12-23): **tasks 1, 2, 2b, 3a, 3c, 5, 7 and "Use only one processor"
 Wine up to L0021): one tab of ours, called **Compatibility**. **.NET 11 runs on the EeePC**: a console program in 1.5 s, a window 3.8 s after the
 start (6.2 s the first time), checked in the user's session ([LOG.md](../tools/eeepc/LOG.md)). Open, none of it begun: 3b's software
 drawing, task 4 (640x480, 256 colors, no themes) and task 6 (hiding features). **The virtual
-desktop of 3b is done on the bench** (2026-12-23, repo 6b7b04df, Wine L0022, L0023, extras 76), not on the EeePC yet. **Open question to the user:** deploy it
-there? It needs a new Wine install, setup and a log-off. After that: task 4, of which 640x480 is now mostly covered by the window.
+desktop of 3b is done on the bench** (2026-12-23, repo 6b7b04df, Wine L0022, L0023, extras 76), and **deployed to
+the EeePC** (2026-12-23 23:39, repo 6caad8c3; the test programs pass there, [LOG.md](../tools/eeepc/LOG.md)), but not yet seen in a session there.
+**Waiting for the user** to log on and to say whether the session may be driven for a few minutes: the tab, 3D Pinball in the window with
+its speed, and pictures in place of the bench ones; or whether they try it themselves.
+After that: task 4, of which 640x480 is now mostly covered by the window.
 
 The user agreed (2026-12-23) that Wine changes `CPUID` in a program's memory, only for programs where the emulation is turned on.
 Paint.NET 5.1, the user's test, has a plan of its own, [paint-net.md](paint-net.md), which the user works on in another session; it uses
