@@ -8,8 +8,11 @@ desktop of 3b is on the EeePC** (2026-12-23 23:39, repo 6caad8c3, Wine up to L00
 3D Pinball and Half-Life Alpha: it works. Fixed since, **on the bench only** (2026-12-24, L0022 changed, wm.c, proxy.c, extras 77): the
 icons of the user's shortcuts over the game, the title (now "game.exe - Virtual Desktop", the user's wish), a window behind the taskbar, and the
 Windows key, which did not lead out of a game that holds the mouse. That a game is not told when it loses the focus stays so (the user, 2026-12-24).
-**Open question to the user:** deploy these now (new Wine install, setup, about 25 minutes logged off) or together with the next part? Then
-take `game-in-window.png` again there, with Half-Life Alpha, and try the Windows key in it.
+**Waiting** (the user, 2026-12-24): a
+fix from another session goes along; then all of it is deployed at once (new Wine install, setup, about 25 minutes logged off; ask first).
+All of this plan's work is in master up to 609ea51e; the Wine source and install here match its series. The next free numbers are Wine L0024 and
+extras 78. After the deployment, on the EeePC: `game-in-window.png` again with Half-Life Alpha, the title, no icons over the game, and the
+Windows key in it. The backup of the prefix from before extras 76 is `.local/backup-2026-12-23-own-window` there (3.0 GB); the user may delete it.
 After that: task 4, of which 640x480 is now mostly covered by the window.
 
 The user agreed (2026-12-23) that Wine changes `CPUID` in a program's memory, only for programs where the emulation is turned on.
