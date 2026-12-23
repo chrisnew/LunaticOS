@@ -4,6 +4,10 @@ Status (2026-12-23): **planned, not started.** The user agreed to the idea and t
 read from the code, XP's files and the EeePC's CPU that day; nothing is built. Next: task 1. No question is open before
 task 5; the questions for the user are in [Decisions](#decisions).
 
+Beside the plan (2026-12-23): the Version tab of Properties, which ended the shell, is fixed by Wine L0015 (b31b33a4), checked on
+the bench and deployed to the EeePC the same day (its probe passes there; `tools/eeepc/LOG.md`). Open: the user logs on and
+opens the Version tab of `sol.exe`; then its entry in BUGS.md becomes "fixed, checked on the EeePC".
+
 Goal: right-click a program, Properties, **Compatibility**: XP's own tab, and it works. Beside it a tab of ours, **LunaticOS**,
 with the settings that so far need winecfg or the registry: a newer Windows version, one CPU, a virtual desktop, software
 drawing, and the processor's features. For the event, as the last and optional step: .NET 11, which refuses this CPU, runs on
