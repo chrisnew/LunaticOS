@@ -184,12 +184,12 @@ program that needs more has turned up.
 `lunaticcompat` and `LunaticOS`.
 
 **The text, as the user wanted it** (2026-12-23, bench, extras 75; the user looked at the picture and likes it. On the EeePC since
-2026-12-23, 22:09, by setup with the user's yes, repo bcaf74e7, Wine unchanged; the files there are checked, the tab has not been looked
-at in a session yet): the box is "Emulate missing processor instructions" and no longer promises a newer processor; a line under it names SSE4.1,
+2026-12-23, 22:09, by setup with the user's yes, repo bcaf74e7, Wine unchanged; and checked in the user's session: the box can
+be ticked for a 64-bit program without a setting, saves and clears, "Learn more" and `processor.htm` open, no text is cut off): the box is "Emulate missing processor instructions" and no longer promises a newer processor; a line under it names SSE4.1,
 SSE4.2 and POPCNT and says that heavy use is slow. The notes now stand inside their groups. Help and Support has a page of its own,
 `processor.htm`: what is emulated, how, and what it costs, linked from the start page and from `compat.htm`. Tried on the bench: the
-page's look, saving and removing the words, "Learn more", the links. The bench's processor has the instructions, so the box was
-tried there only with the setting already on.
+page's look, saving and removing the words, "Learn more", the links. The bench's processor has the instructions, so there
+the box could only be tried with the setting already on.
 
 **3b, still to do:**
 
