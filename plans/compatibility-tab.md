@@ -216,5 +216,15 @@ For the user, when the task comes up:
 **The new Wine goes there before extras 70**: with a Wine older than L0016 the tab ends the shell when it is opened. `scripts/setup.sh`
 does it in this order; by hand, `container-build.sh --deploy` first. The extraction also needs `slayerxp.dll`: setup with `--media`.
 
-Properties of a program and of a shortcut; both tabs fit on 1024x600; Windows 10 for the .NET 10 test program without a
+**Deploying tasks 1 and 2** (fafd4daf is pushed, and `.local/wine-install` here is built from it, 2026-12-23; nothing copied yet). The
+user approved the deploy; it waits only for them to log off, as a session was open at 18:15. Then:
+
+1. There: save the prefix's `*.reg`, `.xp-extras` and `system.ini` to `.local/backup-2026-12-23-l0018/`.
+2. There: `git fetch fork && git checkout -B master fork/master`. Here: `wine/container-build.sh --deploy 192.168.1.9`.
+3. There, with `nohup` and a log: `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso`
+   (about 20 minutes; it adds `slayerxp.dll`).
+4. `.xp-extras` says 70; `compat-version-test.exe` and `perm-layers-test.exe` say PASS there; `LOG.md`. Then the user logs on and
+   tries the tab.
+
+To check: Properties of a program and of a shortcut; both tabs fit on 1024x600; Windows 10 for the .NET 10 test program without a
 registry change; a game with one CPU and with 640x480; the panel's mode is back after the game crashed.
