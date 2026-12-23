@@ -1121,8 +1121,18 @@ Synth". Wine has no software synth for `midiOut`: its MIDI devices are the ALSA 
 The Compatibility tab in the Properties of a program and of a shortcut to one is XP's own `slayerxp.dll`
 ([plan](../plans/compatibility-tab.md)); `w4w extras` registers it (`compatibilityRegistry`). It saves through Wine's
 `apphelp.dll` (patch L0016) into `HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers`: a value named by the
-program's full path, such as `WIN98 256COLOR`. Wine does not act on these layers yet. The tab drops words that it does not know
-when it saves, so settings of our own need a place of their own. "Learn more" is an `hcp://` link, which opens Help and Support.
+program's full path, such as `WIN98 256COLOR`. "Learn more" is an `hcp://` link, which opens Help and Support.
+
+When a program starts, ntdll (`version_init`, patches L0017 and L0018) takes its Windows version from the first of these that names one:
+
+1. `HKCU\Software\win4wine\Compatibility`, our own layers in the same form (`WIN7RTM`, `WIN10RTM`, `WIN11RTM` …). They have
+   their own key because XP's tab drops the words that it does not know when it saves;
+2. `AppCompatFlags\Layers` of the user, then of the machine;
+3. the variable `__COMPAT_LAYER`, only for a program with no entry in 1 and 2. A program with an entry gets it set to its layers, so
+   the programs it starts inherit them (an installer's second process);
+4. Wine's own: `HKCU\Software\Wine\AppDefaults` by file name, then the prefix's version (XP).
+
+The other choices in the tab (256 colors, 640x480, no themes) do nothing yet.
 
 ## Help and Support (`xp-explorer/helpers/helpctr.c`, `xp-explorer/help/`)
 

@@ -1,0 +1,41 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] ntdll: compatibility layers of our own
+
+Purpose: a program can be given a Windows version that XP's Compatibility tab
+does not offer, such as Windows 10 for a .NET 10 program, by its full path.
+XP behavior: XP's tab drops the words it does not know when it saves, so ours
+cannot be in Windows' own key.
+Wine before: only HKCU\Software\Wine\AppDefaults, by the file name: all
+programs called setup.exe share it.
+Change: HKCU\Software\win4wine\Compatibility holds layers in the same form as
+AppCompatFlags\Layers. They are read first, so a version there wins, and child
+processes inherit them in __COMPAT_LAYER as well.
+Evidence: tests/compat-version.c passes, 32-bit and 64-bit; a .NET 10 Windows
+Forms program says "Windows 7 is the minimum supported version" without and
+opens its window with WIN10RTM there.
+Scope: all programs; without the key nothing changes.
+Upstream: no: a registry key of LunaticOS
+---
+ dlls/ntdll/version.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/dlls/ntdll/version.c b/dlls/ntdll/version.c
+index b3e6b38..fc05a08 100644
+--- a/dlls/ntdll/version.c
++++ b/dlls/ntdll/version.c
+@@ -528,6 +528,7 @@ static BOOL apply_layers( HANDLE user )
+     static const WCHAR layersW[] = L"Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers";
+     static const WCHAR machineW[] = L"\\Registry\\Machine\\Software\\Microsoft\\Windows NT\\CurrentVersion\\"
+                                     L"AppCompatFlags\\Layers";
++    static const WCHAR win4wineW[] = L"Software\\win4wine\\Compatibility";  /* win4wine's own settings */
+     static const WCHAR variable[] = L"__COMPAT_LAYER";
+     UNICODE_STRING name = NtCurrentTeb()->Peb->ProcessParameters->ImagePathName;
+     UNICODE_STRING variableW, value;
+@@ -535,6 +536,7 @@ static BOOL apply_layers( HANDLE user )
+     SIZE_T len, i;
+ 
+     layers[0] = 0;
++    add_layers( user, win4wineW, &name, layers, ARRAY_SIZE(layers) );
+     add_layers( user, layersW, &name, layers, ARRAY_SIZE(layers) );
+     add_layers( 0, machineW, &name, layers, ARRAY_SIZE(layers) );
+     if (layers[0])

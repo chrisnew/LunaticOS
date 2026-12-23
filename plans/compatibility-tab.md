@@ -1,8 +1,9 @@
 # Plan: a Compatibility tab for programs, and CPU features to hide or emulate
 
-Status (2026-12-23): **task 1 done on the bench**, not yet on the EeePC. XP's own tab shows, saves and reads back its settings;
-they have no effect until task 2. Next: task 2 (the Windows version). The user agreed to the idea and to this order the same
-day. The facts below were read from the code, XP's files and the EeePC's CPU. No question is open before task 5; the questions
+Status (2026-12-23): **tasks 1 and 2 done on the bench**, not yet on the EeePC. XP's own tab shows and keeps its settings, and the
+Windows version chosen there takes effect. The user agreed to the idea and to this order the same day, and wants tasks 1 and 2
+deployed together ("do it in one go"). Next: that deploy ([steps](#checks-on-the-eeepc-once-deployed)), which needs the user
+logged off; then task 3. The facts below were read from the code, XP's files and the EeePC's CPU. No question is open before task 5; the questions
 for the user are in [Decisions](#decisions).
 
 Beside the plan: the Version tab of Properties, which ended the shell, is fixed by Wine L0015 (b31b33a4) and works on the
@@ -33,7 +34,7 @@ colors.
 | # | Task | Status |
 |---|---|---|
 | 1 | XP's Compatibility tab shows and keeps its settings (`slayerxp.dll`, `GetPermLayers`, `SetPermLayers`) | done on the bench 2026-12-23 (Wine L0016, extras 70); on the EeePC with the next Wine there |
-| 2 | The Windows version in `Layers` takes effect, and child processes inherit it | open |
+| 2 | The Windows version in `Layers` takes effect, and child processes inherit it | done on the bench 2026-12-23 (Wine L0017, L0018); on the EeePC together with task 1 |
 | 3 | Our tab, "LunaticOS": newer Windows versions, one CPU, virtual desktop, software drawing | open |
 | 4 | 640x480, 256 colors, no visual themes take effect | open |
 | 5 | Probe on the EeePC: do the missing instructions all trap? What does a trap cost? | open, needs the user's yes |
@@ -72,7 +73,7 @@ Tasks 1 to 3 are the feature. Tasks 5 to 7 do not hold them up.
 - **XP's settings are in `Layers`, ours in a key of our own.** XP's tab drops the words it does not know when it saves (tried in
   task 1: `WIN98 WIN4WINE_ONECPU 256COLOR DISABLETHEMES WIN4WINE_CPU=v2` became `WIN98 256COLOR 640X480 DISABLETHEMES`). So ours go
   to `HKCU\Software\win4wine\Compatibility`, in the same form: a value named by the program's full path, with words in it.
-  Proposed: `WIN7`, `WIN10`, `WIN11`, `ONECPU`, `DESKTOP=640x480`, `SOFTDRAW`, `CPU=...`. Wine reads both when a program starts.
+  Words: `WIN7RTM`, `WIN10RTM`, `WIN11RTM` (task 2); proposed: `ONECPU`, `DESKTOP=640x480`, `SOFTDRAW`, `CPU=...`. Wine reads both when a program starts.
 - **Order**: a layer for the full path wins over `AppDefaults`, which wins over the prefix's version.
 - **Two tabs**: XP's page is a fixed dialog in a DLL that we do not change, so our options need a page of their own. Ours is a small
   shell extension in `xp-explorer/helpers/` (C, MinGW), 32-bit, loaded in XP's Explorer.
@@ -123,6 +124,21 @@ Fallback, if `slayerxp.dll` does not work on Wine after a day's look: our page t
   that a program started by hand from such a program does not surprise anybody.
 - Test: a probe that prints `GetVersionExW` and `RtlGetVersion` and starts itself once more; the .NET 10 test program with
   `WIN10` in our key and without the `AppDefaults` value.
+
+**As built** (2026-12-23, bench):
+
+- Two patches: L0017 reads Windows' `Layers` (user, then machine) and `__COMPAT_LAYER`; L0018 puts our key before them. The words are
+  Windows' own names, so ours are `WIN7RTM`, `WIN10RTM` and `WIN11RTM` (the last two made up in the same way).
+- A program with an entry of its own does not add what it inherits: its entry replaces it, for all words, not only the version.
+- `tests/compat-version.c` passes, 32-bit and 64-bit. In the session: a program set to Windows 98 in XP's tab gets 4.10 from
+  `GetVersionEx`; Solitaire runs as on Windows 2000.
+- The .NET 10 test program says "Windows 7 is the minimum supported version" without an entry and opens its window with `WIN10RTM` in
+  our key, with no `AppDefaults` value.
+- "NT 4.0 (Service Pack 5)" shows as Service Pack 6a, which is what Wine's NT 4.0 is.
+- Entries go by the path the program is started with: one started through another drive letter (`Z:\home\…` for `H:\…`) or
+  by its short name does not find its entry. A 32-bit program in `C:\windows\system32` was not tried.
+- Batch and PIF files still have no tab: Wine starts `cmd.exe` for them, which has its own path, so an entry for the batch file would
+  not be found.
 
 ## Task 3: our tab
 
