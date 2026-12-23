@@ -64,8 +64,12 @@
 #define ICON_PIXMAP_HINT 4
 #define ICON_MASK_HINT 32
 
-/* _MOTIF_WM_HINTS: flags and the decorations it can ask for */
+/* _MOTIF_WM_HINTS: flags, the functions and the decorations it can ask for */
+#define MWM_HINTS_FUNCTIONS (1L << 0)
 #define MWM_HINTS_DECORATIONS (1L << 1)
+#define MWM_FUNC_ALL (1L << 0)
+#define MWM_FUNC_RESIZE (1L << 1)
+#define MWM_FUNC_MAXIMIZE (1L << 4)
 #define MWM_DECOR_ALL (1L << 0)
 #define MWM_DECOR_BORDER (1L << 1)
 #define MWM_DECOR_TITLE (1L << 3)
@@ -154,6 +158,7 @@ struct client
     xcb_window_t ghost;
     int ghost_active; /* the ghost took the place of the active window */
     int decorated; /* the application wants a title bar and border (_MOTIF_WM_HINTS) */
+    int fixed;     /* its size does not change: neither resized nor maximized (_MOTIF_WM_HINTS) */
 };
 
 /* Atoms the WM uses, interned at once at startup. */
@@ -788,6 +793,21 @@ static int wants_decorations(xcb_window_t w)
     return decorated;
 }
 
+/* Whether the application's window keeps its size, as Qt's fixed dialogs do and
+ * the desktop that Wine makes for one program. With MWM_FUNC_ALL the others are
+ * those it does not want. */
+static int fixed_size(xcb_window_t w)
+{
+    const uint32_t sizes = MWM_FUNC_RESIZE | MWM_FUNC_MAXIMIZE;
+    uint32_t *values;
+    int count, fixed = 0;
+    xcb_get_property_reply_t *r = prop32(w, A._MOTIF_WM_HINTS, &values, &count);
+    if (r && count >= 2 && values[0] & MWM_HINTS_FUNCTIONS)
+        fixed = values[1] & MWM_FUNC_ALL ? (values[1] & sizes) == sizes : !(values[1] & sizes);
+    free(r);
+    return fixed;
+}
+
 /* Cache the client properties that every bridge pass reads.
  *
  * Right after a native window moves, the X server is busy repainting
@@ -855,7 +875,11 @@ static void refresh(struct client *c, xcb_atom_t atom)
                    *(uint32_t *)xcb_get_property_value(r) : XCB_NONE;
         free(r);
     }
-    if (!atom || atom == A._MOTIF_WM_HINTS) c->decorated = wants_decorations(c->id);
+    if (!atom || atom == A._MOTIF_WM_HINTS)
+    {
+        c->decorated = wants_decorations(c->id);
+        c->fixed = fixed_size(c->id);
+    }
 }
 
 /* Configure values in X's order: x, y, width, height, border width, sibling, stack mode */
@@ -3502,7 +3526,7 @@ static void snapshot(void)
         /* A dialog hidden with its owner is not minimized: its frame
          * stays as it is in Win32 (only the WM unmaps it). */
         text_printf(&lines, "%x\t%d\t%d\t%d\t%s\n", c->id, minimized(c), c->id == active && c->id == focused_id,
-                    c->decorated, c->title);
+                    c->decorated ? 1 | c->fixed << 1 : 0, c->title);
     }
     /* Before windows.tsv, which the proxy reads it with. */
     if (!same_text(owners.data, previous_owners))

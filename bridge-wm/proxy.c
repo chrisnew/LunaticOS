@@ -18,7 +18,7 @@
 #include "hung.h"
 
 #define MAX_CLIENTS 2048
-struct client { unsigned long xid; HWND hwnd; int seen; int hidden; int active; int moving; int decorated; int x, y, width, height;
+struct client { unsigned long xid; HWND hwnd; int seen; int hidden; int active; int moving; int decorated; int fixed; int x, y, width, height;
     DWORD asked_activate; /* GetTickCount when "activate" was last sent for it (0: never) */
     DWORD frame_activated; /* GetTickCount when Win32 last activated the frame (0: never) */
     BOOL activated_iconic; /* Win32 activated the frame while it was minimized */
@@ -1201,6 +1201,22 @@ static void set_frame_decorations(struct client *c, int decorated)
     RedrawWindow(c->hwnd, NULL, NULL, RDW_INVALIDATE | RDW_FRAME);
 }
 
+/* A window that keeps its size has XP's frame for that: a thin border that does
+ * not resize it and a grey maximize button. */
+static void set_frame_fixed(struct client *c, int fixed)
+{
+    const LONG sizes = WS_THICKFRAME | WS_MAXIMIZEBOX;
+    LONG style = GetWindowLongW(c->hwnd, GWL_STYLE);
+    if (c->fixed == fixed) return;
+    c->fixed = fixed;
+    if (fixed) style &= ~sizes;
+    else style |= GetWindow(c->hwnd, GW_OWNER) ? WS_THICKFRAME : sizes;
+    SetWindowLongW(c->hwnd, GWL_STYLE, style);
+    SetWindowPos(c->hwnd, NULL, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    RedrawWindow(c->hwnd, NULL, NULL, RDW_INVALIDATE | RDW_FRAME);
+}
+
 static void snapshot(void)
 {
     WCHAR path[MAX_PATH + 32];
@@ -1224,7 +1240,7 @@ static void snapshot(void)
         while (fgets(line, sizeof(line), file))
         {
             unsigned long xid, owner;
-            int hidden, active, decorated = 1, offset = 0, tabs = 0;
+            int hidden, active, decorated = 1, fixed = 0, offset = 0, tabs = 0;
             WCHAR title[1024];
             struct client *c = NULL, *owner_frame;
             /* windows.tsv has gained the decoration flag before the title;
@@ -1234,6 +1250,7 @@ static void snapshot(void)
             {
                 if (sscanf(line, "%lx\t%d\t%d\t%d\t%n", &xid, &hidden, &active, &decorated, &offset) != 4 ||
                     !offset) continue;
+                fixed = (decorated & 2) != 0;
                 decorated = decorated != 0;
             }
             else if (sscanf(line, "%lx\t%d\t%d\t%n", &xid, &hidden, &active, &offset) != 3 || !offset) continue;
@@ -1267,11 +1284,17 @@ static void snapshot(void)
                     c->hwnd = CreateWindowExW(WS_EX_APPWINDOW, L"Win4WineProxy", title, WS_OVERLAPPEDWINDOW,
                         -32000, -32000, 1, 1, NULL, NULL, GetModuleHandleW(NULL), (void *)(uintptr_t)xid);
                 if (!c->hwnd) { c->xid = 0; lower_client_top(); continue; }
+                c->fixed = 0;
+                set_frame_fixed(c, fixed);
                 client_icon(c);
                 place_new_frame(c);
                 ShowWindow(c->hwnd, SW_SHOWNOACTIVATE);
             }
-            else if (c->decorated != decorated) set_frame_decorations(c, decorated);
+            else
+            {
+                if (c->decorated != decorated) set_frame_decorations(c, decorated);
+                if (c->fixed != fixed) set_frame_fixed(c, fixed);
+            }
             c->seen = 1;
             client_icon(c);
             WCHAR old[1024];
