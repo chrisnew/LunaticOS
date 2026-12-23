@@ -12,8 +12,8 @@ Microsoft.
 ## The Compatibility tab
 
 XP's own Compatibility tab is back in the Properties of a program and of a shortcut to one. A program set to Windows 95, 98,
-NT 4.0 or 2000 sees that version, and so do the programs it starts. The display settings are kept but do nothing yet
-([plan](../plans/compatibility-tab.md)).
+NT 4.0 or 2000 sees that version, and so do the programs it starts. The display settings are kept but do nothing yet,
+and there are [other limits](architecture.md#limits) ([plan](../plans/compatibility-tab.md)).
 
 <img src="images/showcase/compatibility-tab.png" alt="The Compatibility tab in Solitaire's Properties: compatibility mode for Windows 98 / Windows Me, 256 colors and Disable visual themes are ticked" width="366" />
 

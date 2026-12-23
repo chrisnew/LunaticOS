@@ -35,6 +35,7 @@ colors.
 |---|---|---|
 | 1 | XP's Compatibility tab shows and keeps its settings (`slayerxp.dll`, `GetPermLayers`, `SetPermLayers`) | done on the bench 2026-12-23 (Wine L0016, extras 70); on the EeePC with the next Wine there |
 | 2 | The Windows version in `Layers` takes effect, and child processes inherit it | done on the bench 2026-12-23 (Wine L0017, L0018); on the EeePC together with task 1 |
+| 2b | The tab also works for XP's own 32-bit programs in `system32` (Solitaire) | open, small; needs a new Wine on the EeePC |
 | 3 | Our tab, "LunaticOS": newer Windows versions, one CPU, virtual desktop, software drawing | open |
 | 4 | 640x480, 256 colors, no visual themes take effect | open |
 | 5 | Probe on the EeePC: do the missing instructions all trap? What does a trap cost? | open, needs the user's yes |
@@ -106,7 +107,7 @@ Done when the settings survive closing Properties.
 - `slayerxp.dll` is in the extraction's `shell` group, so setup adds it to an existing extraction (it asks for the XP media).
   It needs no DLL override: Wine has no DLL of that name. `compatibilityRegistry` in extras, version 70.
 - Only programs and shortcuts get the tab. XP also shows it for batch and PIF files, where the settings would do nothing here;
-  to be looked at again when child processes inherit them (task 2).
+  task 2 did not change that ([limits](../docs/architecture.md#limits)).
 - Wine L0016, measured on XP's `apphelp.dll`: `tests/perm-layers.c` passes with XP's and with ours, 32-bit and 64-bit.
 - "Learn more" said "Windows cannot access the specified device, path, or file": nothing handled `hcp://` links. Extras now
   registers our `helpctr.exe` for them; it opens its start page. A help page about the tab is worth adding with task 3.
@@ -135,10 +136,13 @@ Fallback, if `slayerxp.dll` does not work on Wine after a day's look: our page t
 - The .NET 10 test program says "Windows 7 is the minimum supported version" without an entry and opens its window with `WIN10RTM` in
   our key, with no `AppDefaults` value.
 - "NT 4.0 (Service Pack 5)" shows as Service Pack 6a, which is what Wine's NT 4.0 is.
-- Entries go by the path the program is started with: one started through another drive letter (`Z:\home\…` for `H:\…`) or
-  by its short name does not find its entry. A 32-bit program in `C:\windows\system32` was not tried.
-- Batch and PIF files still have no tab: Wine starts `cmd.exe` for them, which has its own path, so an entry for the batch file would
-  not be found.
+- The limits, each tried on the bench, are in [architecture.md](../docs/architecture.md#limits).
+
+**2b, found while trying the limits:** the tab saves `C:\windows\system32\sol.exe` for XP's Solitaire, but Wine starts the 32-bit
+program as `C:\windows\syswow64\sol.exe` and finds nothing. Proposed: in L0017 and L0018, a 32-bit process whose path is in
+`syswow64` also looks for the `system32` path. In the same change, correct L0017's header: it says that a program started by its
+short name does not find its entry, but it does (`C:\LIMI~53Z\A_LO~ZWV.EXE`, tried 2026-12-23). The header waits for that change,
+because any edit in `wine/patches/` makes setup build Wine again.
 
 ## Task 3: our tab
 

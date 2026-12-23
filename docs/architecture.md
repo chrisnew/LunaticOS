@@ -1132,7 +1132,22 @@ When a program starts, ntdll (`version_init`, patches L0017 and L0018) takes its
    the programs it starts inherit them (an installer's second process);
 4. Wine's own: `HKCU\Software\Wine\AppDefaults` by file name, then the prefix's version (XP).
 
-The other choices in the tab (256 colors, 640x480, no themes) do nothing yet.
+### Limits
+
+Measured on the bench, 2026-12-23:
+
+- **Display settings do nothing yet.** "Run in 256 colors", "Run in 640 x 480 screen resolution" and "Disable visual themes" are
+  kept, but no program runs differently (task 4 of the plan).
+- **XP's own programs in `C:\windows\system32` ignore the tab**, Solitaire from the Start menu among them. They are 32-bit, so Wine
+  runs them from `C:\windows\syswow64` and looks for that path, while the tab in XP's 32-bit Explorer saves the `system32` path. An
+  entry made by hand for the `syswow64` path works (task 2b).
+- **An entry belongs to the path, not to the file.** The same program started through another drive letter (`Z:\home\…` instead of
+  `H:\…`) does not find it. Upper and lower case, and the short (8.3) name, make no difference.
+- **Batch and PIF files have no tab**, unlike on XP. Wine runs them with `cmd.exe`, and an entry for the batch file is not looked at.
+- **Windows 7, 10 and 11 have no page to choose them on yet**, only the registry key above (task 3).
+- "Windows NT 4.0 (Service Pack 5)" shows up as Service Pack 6a, Wine's own NT 4.0.
+- A program with an entry of its own takes nothing from the program that started it, not even settings its entry does not mention.
+  Whether Windows does the same was not measured.
 
 ## Help and Support (`xp-explorer/helpers/helpctr.c`, `xp-explorer/help/`)
 
