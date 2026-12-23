@@ -62,6 +62,9 @@ wine/patch-edit.py sync                      # checks that the series gives the 
 
 - A probe in `tests/` (a small Win32 program that prints PASS, 32-bit and 64-bit) is the evidence a patch cites. Write it
   so it also runs on a real XP. Build and run it in the bench (`bench` skill, "Win32 probes").
+- What a processor like the EeePC's does differently (no SSE4.1, SSE4.2, `POPCNT`) does not show here: `tools/bench/old-cpu/old-cpu.sh`
+  runs Wine and your programs on an emulated PC without them (its head has the usage; no XP session, times mean little).
+  `tests/net11/build.sh` makes two .NET 11 programs for it.
 - The bench sees a new `.local/wine-install` at once: `bench.sh stop`, `wine/container-build.sh`, `bench.sh start`.
 - On the EeePC: `wine/container-build.sh --deploy HOST` with the user logged off (`eeepc` skill), then the prefix additions,
   and a `LOG.md` entry.

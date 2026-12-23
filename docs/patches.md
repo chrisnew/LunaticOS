@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 301 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 302 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, L0021, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -319,6 +319,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | L0017 | ntdll: a program gets the Windows version named in its compatibility layers (`AppCompatFlags\Layers`, by its full path; XP's Compatibility tab writes them), else in `__COMPAT_LAYER`, which its child processes inherit. A 32-bit program in `syswow64` also has the entry of its `system32` path. It wins over `AppDefaults` and the prefix's version (`tests/compat-version.c`; [plan](../plans/compatibility-tab.md)) | no | maybe |
 | L0018 | ntdll: layers of our own in `HKCU\Software\win4wine\Compatibility`, in the same form, read before L0017's: Windows 7 to 11 for one program (`WIN7RTM`, `WIN10RTM`, `WIN11RTM`), which XP's tab does not offer and would drop | no | no |
 | L0019 | ntdll: the word `ONECPU` among a program's layers runs it, all its threads and what it starts on one processor (`tests/compat-version.c`) | no | no |
+| L0021 | ntdll: the word `CPU=v2` among a program's layers gives a 64-bit program SSE4.1, SSE4.2 and `POPCNT` on a processor without them, such as the Atom N550: the instructions are emulated when they trap, and `CPUID` in its code in memory is replaced so that it says so. .NET 11 needs them (`tests/cpu-v2.c`, `tests/emulate-v2.c`) | no | no |
 | L0020 | d2d1: an effect of the program's own is asked for its `ID2D1EffectImpl` instead of its `IUnknown` being used as one. In .NET these are two pointers, and Paint.NET 5's installer ended with an access violation (`tests/d2d-effect-object.c`) | no | good |
 | 0145 | uxtheme: export the named functions under the same ordinals as XP (GetCurrentThemeName at 42, DrawThemeBackground at 6 and so on; the "Themes" page of XP's Display Properties looks them up by ordinal) (AshesTom) | no | no |
 | 0146 | uxtheme: IsThemeActiveByPolicy (ordinal 73: whether the group policy SetVisualStyle exists). "Windows and buttons" can be chosen in XP's Display Properties (AshesTom) | no | maybe |
@@ -635,4 +636,4 @@ The sorting so far:
   ordinals), 0157 (a batching hack for the Atom), 0177 (greys the sharing tab's firewall answer), 0164 and 0169 and 0170
   (LunaticOS's UDisks path), 0171, 0175 (the network provider is ours), 0179 and 0181 (they call LunaticOS's accounts provider,
   found through a registry value), 0180 (two undocumented functions with a XOR that is not XP's method; upstream would want the
-  real algorithm or nothing), 0198, 0220 (hands the clock and zone to our settings helper), 0223 (the system volume behind WIN4WINE_SETTINGS and an XP-session mixer; the ONEBYID fix could be split off), 0224 (records modes through our settings helper; the work-area rule has the opt-in), 0226 (a new DLL and service that stand for Linux's NTP client through our settings helper), 0227 (reacts to our settings helper's exit status), L0018 and L0019 (a registry key and a layer name of LunaticOS), and everything else with the opt-in, the dormant Windows 7 patches (0117, 0121–0127, 0129–0137) among them.
+  real algorithm or nothing), 0198, 0220 (hands the clock and zone to our settings helper), 0223 (the system volume behind WIN4WINE_SETTINGS and an XP-session mixer; the ONEBYID fix could be split off), 0224 (records modes through our settings helper; the work-area rule has the opt-in), 0226 (a new DLL and service that stand for Linux's NTP client through our settings helper), 0227 (reacts to our settings helper's exit status), L0018, L0019 and L0021 (a registry key and layer names of LunaticOS; L0021 also changes a program's code in memory), and everything else with the opt-in, the dormant Windows 7 patches (0117, 0121–0127, 0129–0137) among them.

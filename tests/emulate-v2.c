@@ -1,10 +1,11 @@
-/* Compares the emulator of SSE4.1, SSE4.2 and POPCNT (wine/emulate/emulate_v2.c) with the CPU this runs on.
+/* Compares the emulator of SSE4.1, SSE4.2 and POPCNT (Wine patch L0021) with the CPU this runs on.
  *
  * Makes random instructions of every kind, with random operands, addressing modes, registers, flags and
  * rounding modes, runs each on the CPU and in the emulator from the same state, and compares every register,
  * the flags, MXCSR and the memory. A Linux program for a CPU that has the instructions:
  *
- *   gcc -O2 -Wall -Wextra -o emulate-v2 tests/emulate-v2.c wine/emulate/emulate_v2.c
+ *   U=.local/wine-upstream/dlls/ntdll/unix
+ *   gcc -O2 -Wall -Wextra -I$U -o emulate-v2 tests/emulate-v2.c $U/emulate_v2.c
  *   ./emulate-v2 [CASES PER INSTRUCTION] [SEED]
  *
  * 64-bit code only; of 32-bit code it checks the decoding of a few instructions against known results. */
@@ -13,7 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
-#include "../wine/emulate/emulate_v2.h"
+#include "emulate_v2.h"
 
 struct cpu_state
 {

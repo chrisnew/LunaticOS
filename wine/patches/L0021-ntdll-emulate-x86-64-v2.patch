@@ -1,0 +1,1466 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] ntdll: SSE4.1, SSE4.2 and POPCNT for a program that needs them
+
+Purpose: .NET 11 on the EeePC. It refuses processors older than x86-64-v2
+("The current CPU is missing one or more of the following instruction
+sets"), and the Atom N550 lacks these three.
+XP behavior: none. Windows NT emulated a missing floating point unit in the
+same way: the processor traps, the system does the instruction's work.
+Wine before: an instruction that the processor lacks is an illegal
+instruction exception, and CPUID says what the processor has.
+Change: with the word CPU=v2 among a program's layers (L0017, L0018), on a
+processor that lacks one of the three:
+- unix/emulate_v2.c does the instructions in the signal handler. A bad address
+  or an operand that is not aligned gives the exception a processor would
+  give; guard pages and write watches work.
+- CPUID cannot be intercepted on such a processor. cpuid.c replaces it with
+  UD2, which has the same length and traps, in the program's modules in
+  memory when they are loaded (never on disk; the user agreed to that). It
+  changes only bytes that are an instruction: it reads their function from
+  its start, which the exception table gives. A UD2 of the program's own
+  stays an illegal instruction.
+- IsProcessorFeaturePresent says SSE4.1 and SSE4.2.
+Evidence: tests/emulate-v2.c compares the emulator with a real processor (no
+difference in 50 million random cases). tests/cpu-v2.c passes on a processor
+that has the instructions and on qemu's Core 2 Duo, which traps on them. A
+.NET 11.0.1 program refuses to start there without the word and runs with
+it, in a console and with a window; its start needs 1560 emulated
+instructions. The bytes of CPUID were found 44 times in its modules as an
+instruction and twice as something else. The function that reads
+instructions agrees with objdump on 1.3 million different ones.
+Scope: 64-bit programs with the word, and what they start. Not seen: CPUID in
+code made at run time, in a function without an entry in the exception table,
+or in managed files. Unmasked floating point exceptions are not raised.
+Upstream: no: a layer name of LunaticOS, and it changes the program's code in memory
+---
+ dlls/ntdll/Makefile.in          |   2 +
+ dlls/ntdll/cpuid.c              | 286 ++++++++++++++++
+ dlls/ntdll/loader.c             |   2 +
+ dlls/ntdll/ntdll_misc.h         |   5 +
+ dlls/ntdll/signal_x86_64.c      |   1 +
+ dlls/ntdll/unix/emulate_v2.c    | 701 ++++++++++++++++++++++++++++++++++++++++
+ dlls/ntdll/unix/emulate_v2.h    |  60 ++++
+ dlls/ntdll/unix/process.c       |   8 +
+ dlls/ntdll/unix/signal_x86_64.c | 200 +++++++++++-
+ dlls/ntdll/unix/unix_private.h  |   3 +
+ dlls/ntdll/version.c            |   1 +
+ include/winternl.h              |   1 +
+ 12 files changed, 1269 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/ntdll/Makefile.in b/dlls/ntdll/Makefile.in
+index 3c0dfa7..468421a 100644
+--- a/dlls/ntdll/Makefile.in
++++ b/dlls/ntdll/Makefile.in
+@@ -14,6 +14,7 @@ x86_64_EXTRADLLFLAGS = -Wl,--image-base,0x170000000
+ SOURCES = \
+ 	actctx.c \
+ 	atom.c \
++	cpuid.c \
+ 	crypt.c \
+ 	debugbuffer.c \
+ 	env.c \
+@@ -48,6 +49,7 @@ SOURCES = \
+ 	time.c \
+ 	unix/cdrom.c \
+ 	unix/debug.c \
++	unix/emulate_v2.c \
+ 	unix/env.c \
+ 	unix/file.c \
+ 	unix/loader.c \
+diff --git a/dlls/ntdll/cpuid.c b/dlls/ntdll/cpuid.c
+new file mode 100644
+index 0000000..979a3c0
+--- /dev/null
++++ b/dlls/ntdll/cpuid.c
+@@ -0,0 +1,286 @@
++/*
++ * Programs that ask for a newer x86-64 processor: CPUID says that it has SSE4.1, SSE4.2
++ * and POPCNT, which unix/emulate_v2.c emulates
++ *
++ * Copyright 2026 LunaticOS
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++#include <stdarg.h>
++
++#include "ntstatus.h"
++#define WIN32_NO_STATUS
++#include "windef.h"
++#include "winnt.h"
++#include "winternl.h"
++#include "ntdll_misc.h"
++#include "wine/debug.h"
++
++WINE_DEFAULT_DEBUG_CHANNEL(cpuemu);
++
++BOOL emulate_cpu = FALSE;
++
++#if defined(__x86_64__) && !defined(__arm64ec__)
++
++#include <intrin.h>
++
++/* CPUID cannot be intercepted, but UD2 has the same length and always traps. So in the
++ * program's code in memory each CPUID becomes a UD2, which the Unix side answers. */
++static const BYTE cpuid_insn[] = { 0x0f, 0xa2 }, ud2_insn[] = { 0x0f, 0x0b };
++
++/* The length of modrm, sib and displacement; 0 if they are not within the code. */
++static unsigned int modrm_length( const BYTE *p, const BYTE *end )
++{
++    BYTE mod, rm;
++    unsigned int len = 1;
++
++    if (p >= end) return 0;
++    mod = p[0] >> 6;
++    rm = p[0] & 7;
++    if (mod == 3) return 1;
++    if (rm == 4)
++    {
++        if (p + 1 >= end) return 0;
++        rm = p[1] & 7;
++        len++;
++    }
++    if (mod == 1) return len + 1;
++    if (mod == 2 || rm == 5) return len + 4;
++    return len;
++}
++
++/* The length of a 64-bit instruction, 0 if it is not a valid one. */
++static unsigned int instruction_length( const BYTE *code, const BYTE *end )
++{
++    const BYTE *p = code;
++    BOOL opsize = FALSE, addrsize = FALSE, wide = FALSE, modrm = FALSE;
++    unsigned int imm = 0, immz, len, map = 0;
++    BYTE op;
++
++    for (;; p++)
++    {
++        if (p >= end) return 0;
++        if (*p == 0x66) opsize = TRUE;
++        else if (*p == 0x67) addrsize = TRUE;
++        else if (*p != 0xf0 && *p != 0xf2 && *p != 0xf3 && *p != 0x2e && *p != 0x36 &&
++                 *p != 0x3e && *p != 0x26 && *p != 0x64 && *p != 0x65) break;
++    }
++    if ((*p & 0xf0) == 0x40)
++    {
++        wide = (*p++ & 8) != 0;
++        if (p >= end) return 0;
++    }
++    immz = opsize && !wide ? 2 : 4;
++    op = *p++;
++
++    if (op == 0xc4 || op == 0xc5 || op == 0x62)  /* VEX and EVEX */
++    {
++        unsigned int payload = op == 0xc5 ? 1 : op == 0xc4 ? 2 : 3;
++
++        if (p + payload >= end) return 0;
++        map = op == 0xc5 ? 1 : op == 0xc4 ? p[0] & 0x1f : p[0] & 7;
++        p += payload;
++        op = *p++;
++        modrm = !(map == 1 && op == 0x77);
++        if (map == 3 || (map == 1 && ((op >= 0x70 && op <= 0x73) || op == 0xc2 || (op >= 0xc4 && op <= 0xc6)))) imm = 1;
++        if (!map || map == 4 || map > 6) return 0;
++    }
++    else if (op == 0x8f && p < end && (*p & 0x1f) >= 8)  /* AMD's XOP */
++    {
++        if (p + 2 >= end) return 0;
++        map = p[0] & 0x1f;
++        p += 3;
++        modrm = TRUE;
++        imm = map == 8 ? 1 : map == 10 ? 4 : 0;
++    }
++    else if (op == 0x0f)
++    {
++        if (p >= end) return 0;
++        op = *p++;
++        modrm = TRUE;
++        if (op == 0x38 || op == 0x3a)
++        {
++            if (op == 0x3a) imm = 1;
++            if (p++ >= end) return 0;
++        }
++        else if (op >= 0x80 && op <= 0x8f) { modrm = FALSE; imm = 4; }
++        else if ((op >= 0x05 && op <= 0x09) || op == 0x0b || op == 0x0e || (op >= 0x30 && op <= 0x37) || op == 0x77 ||
++                 (op >= 0xa0 && op <= 0xa2) || (op >= 0xa8 && op <= 0xaa) || (op >= 0xc8 && op <= 0xcf)) modrm = FALSE;
++        else if ((op >= 0x70 && op <= 0x73) || op == 0xa4 || op == 0xac || op == 0xba || op == 0xc2 ||
++                 (op >= 0xc4 && op <= 0xc6) || op == 0x0f) imm = 1;
++        else if (op == 0x04 || op == 0x0a || op == 0x0c || (op >= 0x24 && op <= 0x27) || (op >= 0x39 && op <= 0x3f))
++            return 0;
++    }
++    else if (op < 0x40)
++    {
++        switch (op & 7)
++        {
++        case 4: imm = 1; break;
++        case 5: imm = immz; break;
++        case 6: case 7: return 0;
++        default: modrm = TRUE; break;
++        }
++    }
++    else switch (op)
++    {
++    case 0x60: case 0x61: case 0x82: case 0x9a: case 0xce: case 0xd4: case 0xd5: case 0xd6: case 0xea:
++        return 0;
++    case 0x63: case 0x84: case 0x85: case 0x86: case 0x87: case 0x88: case 0x89: case 0x8a: case 0x8b: case 0x8c:
++    case 0x8d: case 0x8e: case 0x8f: case 0xd0: case 0xd1: case 0xd2: case 0xd3: case 0xd8: case 0xd9: case 0xda:
++    case 0xdb: case 0xdc: case 0xdd: case 0xde: case 0xdf: case 0xfe: case 0xff:
++        modrm = TRUE;
++        break;
++    case 0x69: case 0x81: case 0xc7:
++        modrm = TRUE;
++        imm = immz;
++        break;
++    case 0x6b: case 0x80: case 0x83: case 0xc0: case 0xc1: case 0xc6:
++        modrm = TRUE;
++        imm = 1;
++        break;
++    case 0xf6: case 0xf7:  /* only TEST has an immediate */
++        if (p >= end) return 0;
++        modrm = TRUE;
++        if (!(*p & 0x30)) imm = op == 0xf6 ? 1 : immz;
++        break;
++    case 0x68: case 0xa9: imm = immz; break;
++    case 0xe8: case 0xe9: imm = 4; break;
++    case 0xa0: case 0xa1: case 0xa2: case 0xa3: imm = addrsize ? 4 : 8; break;
++    case 0xc2: case 0xca: imm = 2; break;
++    case 0xc8: imm = 3; break;
++    case 0x6a: case 0xa8: case 0xcd: case 0xeb: imm = 1; break;
++    default:
++        if ((op >= 0x70 && op <= 0x7f) || (op >= 0xb0 && op <= 0xb7) || (op >= 0xe0 && op <= 0xe7)) imm = 1;
++        else if (op >= 0xb8 && op <= 0xbf) imm = wide ? 8 : immz;
++        break;
++    }
++    if (modrm)
++    {
++        if (!(len = modrm_length( p, end ))) return 0;
++        p += len;
++    }
++    p += imm;
++    return p <= end ? p - code : 0;
++}
++
++/* Whether an instruction starts at an address: its function is read from the start. */
++static BOOL is_instruction( BYTE *base, const RUNTIME_FUNCTION *funcs, unsigned int count, ULONG rva )
++{
++    unsigned int min = 0, max = count, len;
++    const BYTE *p, *end;
++
++    while (min < max)
++    {
++        unsigned int pos = (min + max) / 2;
++
++        if (rva < funcs[pos].BeginAddress) max = pos;
++        else if (rva >= funcs[pos].EndAddress) min = pos + 1;
++        else
++        {
++            end = base + funcs[pos].EndAddress;
++            for (p = base + funcs[pos].BeginAddress; p < base + rva; p += len)
++                if (!(len = instruction_length( p, end ))) return FALSE;
++            return p == base + rva;
++        }
++    }
++    return FALSE;
++}
++
++static void replace_insn( BYTE *addr )
++{
++    void *page = addr;
++    SIZE_T size = sizeof(ud2_insn);
++    ULONG prot;
++
++    /* the Unix side first has to know that this UD2 is not the program's */
++    if (NtSetInformationProcess( GetCurrentProcess(), ProcessWineEmulateCpu, &addr, sizeof(addr) )) return;
++    if (NtProtectVirtualMemory( GetCurrentProcess(), &page, &size, PAGE_EXECUTE_READWRITE, &prot )) return;
++    memcpy( addr, ud2_insn, sizeof(ud2_insn) );
++    NtProtectVirtualMemory( GetCurrentProcess(), &page, &size, prot, &prot );
++}
++
++/***********************************************************************
++ *           replace_cpuid
++ *
++ * The two bytes also occur within other instructions and in data. CPUID changes rbx, which
++ * a function must keep, so every compiled function with it is in the exception table: that
++ * says where to start reading.
++ */
++void replace_cpuid( void *module )
++{
++    const IMAGE_NT_HEADERS *nt = RtlImageNtHeader( module );
++    const IMAGE_SECTION_HEADER *sec = IMAGE_FIRST_SECTION( nt );
++    const RUNTIME_FUNCTION *funcs;
++    unsigned int i, found = 0, others = 0;
++    BYTE *base = module, *p, *end;
++    ULONG size;
++
++    if (nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC) return;
++    /* managed code has no way to say CPUID, and its files are large */
++    if (RtlImageDirectoryEntryToData( module, TRUE, IMAGE_DIRECTORY_ENTRY_COM_DESCRIPTOR, &size )) return;
++    if (!(funcs = RtlImageDirectoryEntryToData( module, TRUE, IMAGE_DIRECTORY_ENTRY_EXCEPTION, &size ))) return;
++
++    for (i = 0; i < nt->FileHeader.NumberOfSections; i++, sec++)
++    {
++        if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
++        if (sec->VirtualAddress >= nt->OptionalHeader.SizeOfImage) continue;
++        p = base + sec->VirtualAddress;
++        end = p + min( min( sec->Misc.VirtualSize, sec->SizeOfRawData ), nt->OptionalHeader.SizeOfImage - sec->VirtualAddress );
++        while (p + 1 < end && (p = memchr( p, cpuid_insn[0], end - p - 1 )))
++        {
++            if (p[1] == cpuid_insn[1])
++            {
++                if (is_instruction( base, funcs, size / sizeof(*funcs), p - base ))
++                {
++                    TRACE( "CPUID at %p\n", p );
++                    replace_insn( p );
++                    found++;
++                }
++                else others++;
++            }
++            p++;
++        }
++    }
++    if (found || others) TRACE( "module %p: %u CPUID replaced, the bytes %u times elsewhere\n", module, found, others );
++}
++
++/***********************************************************************
++ *           enable_cpu_emulation
++ */
++void enable_cpu_emulation(void)
++{
++    static const unsigned int features = (1 << 19) | (1 << 20) | (1 << 23);  /* SSE4.1, SSE4.2, POPCNT */
++    int regs[4];
++
++    __cpuid( regs, 1 );
++    if ((regs[2] & features) == features) return;  /* nothing to emulate */
++    if (NtSetInformationProcess( GetCurrentProcess(), ProcessWineEmulateCpu, NULL, 0 )) return;
++    TRACE( "emulating SSE4.1, SSE4.2 and POPCNT\n" );
++    emulate_cpu = TRUE;
++}
++
++#else
++
++void replace_cpuid( void *module )
++{
++}
++
++void enable_cpu_emulation(void)
++{
++    TRACE( "only for 64-bit programs\n" );
++}
++
++#endif
+diff --git a/dlls/ntdll/loader.c b/dlls/ntdll/loader.c
+index 76276c7..4206ccd 100644
+--- a/dlls/ntdll/loader.c
++++ b/dlls/ntdll/loader.c
+@@ -2274,6 +2274,8 @@ static NTSTATUS build_module( LPCWSTR load_path, const UNICODE_STRING *nt_name,
+ 
+     if (!(wm = alloc_module( *module, nt_name, is_builtin ))) return STATUS_NO_MEMORY;
+ 
++    if (emulate_cpu && !is_builtin) replace_cpuid( *module );
++
+     if (id) wm->id = *id;
+     if (image_info->LoaderFlags) wm->ldr.Flags |= LDR_COR_IMAGE;
+     if (image_info->ComPlusILOnly) wm->ldr.Flags |= LDR_COR_ILONLY;
+diff --git a/dlls/ntdll/ntdll_misc.h b/dlls/ntdll/ntdll_misc.h
+index 1ac221b..3663e8b 100644
+--- a/dlls/ntdll/ntdll_misc.h
++++ b/dlls/ntdll/ntdll_misc.h
+@@ -82,6 +82,11 @@ extern void set_native_thread_name( DWORD tid, const char *name );
+ /* init routines */
+ extern void loader_init( CONTEXT *context, void **entry );
+ extern void version_init(void);
++
++/* newer processors */
++extern BOOL emulate_cpu;
++extern void enable_cpu_emulation(void);
++extern void replace_cpuid( void *module );
+ extern void debug_init(void);
+ extern void actctx_init(void);
+ extern void locale_init(void);
+diff --git a/dlls/ntdll/signal_x86_64.c b/dlls/ntdll/signal_x86_64.c
+index 3d4bd23..1f5204e 100644
+--- a/dlls/ntdll/signal_x86_64.c
++++ b/dlls/ntdll/signal_x86_64.c
+@@ -863,6 +863,7 @@ NTSTATUS WINAPI RtlGetNativeSystemInformation( SYSTEM_INFORMATION_CLASS class,
+  */
+ BOOLEAN WINAPI RtlIsProcessorFeaturePresent( UINT feature )
+ {
++    if (emulate_cpu && (feature == PF_SSE4_1_INSTRUCTIONS_AVAILABLE || feature == PF_SSE4_2_INSTRUCTIONS_AVAILABLE)) return TRUE;
+     return feature < PROCESSOR_FEATURE_MAX && user_shared_data->ProcessorFeatures[feature];
+ }
+ 
+diff --git a/dlls/ntdll/unix/emulate_v2.c b/dlls/ntdll/unix/emulate_v2.c
+new file mode 100644
+index 0000000..c6888d7
+--- /dev/null
++++ b/dlls/ntdll/unix/emulate_v2.c
+@@ -0,0 +1,701 @@
++/*
++ * Emulation of the x86-64-v2 instructions that older processors lack: SSE4.1, SSE4.2, POPCNT
++ *
++ * Needs nothing but SSE2 and nothing of Wine, so that win4wine's tests/emulate-v2.c can
++ * compare it with a real processor. Unmasked floating point exceptions are not raised, only
++ * noted in MXCSR.
++ *
++ * Copyright 2026 LunaticOS
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++#if 0
++#pragma makedep unix
++#endif
++
++#ifdef __x86_64__
++
++#include <string.h>
++#include <emmintrin.h>
++#include "emulate_v2.h"
++
++#define CF 0x001
++#define PF 0x004
++#define AF 0x010
++#define ZF 0x040
++#define SF 0x080
++#define OF 0x800
++#define ARITH_FLAGS (CF | PF | AF | ZF | SF | OF)
++
++#define MXCSR_IE  0x0001
++#define MXCSR_PE  0x0020
++#define MXCSR_DAZ 0x0040
++#define MXCSR_MASKS 0x1f80
++
++struct operand
++{
++    int      is_reg;
++    int      reg;            /* modrm.reg with REX.R */
++    int      rm;             /* modrm.rm with REX.B, if is_reg */
++    int      rex;            /* the REX prefix or 0 */
++    int      size16;         /* 66 prefix */
++    uint64_t addr;
++    uint8_t  imm;
++};
++
++struct decoder
++{
++    struct emu_state *state;
++    uint64_t pos;
++    int      failed;
++};
++
++static uint8_t fetch( struct decoder *dec )
++{
++    uint8_t byte = 0;
++    uint64_t fault;
++
++    if (!dec->failed && !dec->state->read( &byte, dec->pos++, 1, &fault )) dec->failed = 1;
++    return byte;
++}
++
++static int32_t fetch32( struct decoder *dec )
++{
++    uint32_t value = 0;
++    int i;
++
++    for (i = 0; i < 4; i++) value |= (uint32_t)fetch( dec ) << (8 * i);
++    return value;
++}
++
++/* The operands; rip-relative addresses count from the end of the instruction, with its immediate. */
++static void decode_modrm( struct decoder *dec, struct operand *op, int has_imm, int addr_size, uint64_t segment )
++{
++    const uint64_t *gpr = dec->state->gpr;
++    uint8_t modrm = fetch( dec ), mod = modrm >> 6, rm = modrm & 7;
++    uint64_t addr = 0;
++    int rip_relative = 0;
++
++    op->reg = ((modrm >> 3) & 7) | ((op->rex & 4) << 1);
++    op->is_reg = mod == 3;
++    if (op->is_reg) op->rm = rm | ((op->rex & 1) << 3);
++    else
++    {
++        if (rm == 4)
++        {
++            uint8_t sib = fetch( dec ), base = sib & 7;
++            int index = ((sib >> 3) & 7) | ((op->rex & 2) << 2);
++
++            if (index != 4) addr = gpr[index] << (sib >> 6);
++            if (base == 5 && !mod) addr += (int64_t)fetch32( dec );
++            else addr += gpr[base | ((op->rex & 1) << 3)];
++        }
++        else if (rm == 5 && !mod)
++        {
++            addr = (int64_t)fetch32( dec );
++            rip_relative = !dec->state->code32;
++        }
++        else addr = gpr[rm | ((op->rex & 1) << 3)];
++        if (mod == 1) addr += (int64_t)(int8_t)fetch( dec );
++        else if (mod == 2) addr += (int64_t)fetch32( dec );
++    }
++    if (has_imm) op->imm = fetch( dec );
++    if (rip_relative) addr += dec->pos;
++    if (addr_size == 4) addr = (uint32_t)addr;
++    addr += segment;
++    if (dec->state->code32) addr = (uint32_t)addr;
++    op->addr = addr;
++}
++
++static int read_mem( struct emu_state *state, const struct operand *op, void *to, unsigned int size )
++{
++    if (state->read( to, op->addr, size, &state->fault )) return 1;
++    state->fault_write = 0;
++    return 0;
++}
++
++static int write_mem( struct emu_state *state, const struct operand *op, const void *from, unsigned int size )
++{
++    if (state->write( op->addr, from, size, &state->fault )) return 1;
++    state->fault_write = 1;
++    return 0;
++}
++
++/* A 32-bit write clears the upper half; 32-bit code has no upper half to care about. */
++static void set_gpr( struct emu_state *state, int reg, uint64_t value, int size )
++{
++    if (size == 2) state->gpr[reg] = (state->gpr[reg] & ~(uint64_t)0xffff) | (uint16_t)value;
++    else state->gpr[reg] = size == 8 ? value : (uint32_t)value;
++}
++
++static void set_flags( struct emu_state *state, uint32_t flags )
++{
++    state->eflags = (state->eflags & ~ARITH_FLAGS) | flags;
++}
++
++static uint64_t popcount( uint64_t v )
++{
++    v -= (v >> 1) & 0x5555555555555555ull;
++    v = (v & 0x3333333333333333ull) + ((v >> 2) & 0x3333333333333333ull);
++    v = (v + (v >> 4)) & 0x0f0f0f0f0f0f0f0full;
++    return (v * 0x0101010101010101ull) >> 56;
++}
++
++/* ---- instructions on general registers ---- */
++
++static int operand_size( const struct operand *op )
++{
++    return op->rex & 8 ? 8 : op->size16 ? 2 : 4;
++}
++
++static enum emu_result do_popcnt( struct emu_state *state, const struct operand *op )
++{
++    int size = operand_size( op );
++    uint64_t value = 0;
++
++    if (op->is_reg) memcpy( &value, &state->gpr[op->rm], size );
++    else if (!read_mem( state, op, &value, size )) return EMU_FAULT;
++    set_gpr( state, op->reg, popcount( value ), size );
++    set_flags( state, value ? 0 : ZF );
++    return EMU_DONE;
++}
++
++static enum emu_result do_crc32( struct emu_state *state, const struct operand *op, int byte )
++{
++    int i, size = byte ? 1 : operand_size( op );
++    uint64_t value = 0;
++    uint32_t crc = state->gpr[op->reg];
++
++    if (!op->is_reg)
++    {
++        if (!read_mem( state, op, &value, size )) return EMU_FAULT;
++    }
++    else if (byte && !op->rex && op->rm >= 4) value = (uint8_t)(state->gpr[op->rm - 4] >> 8); /* ah, ch, dh, bh */
++    else memcpy( &value, &state->gpr[op->rm], size );
++
++    if (size < 8) value ^= crc;
++    else value ^= (uint64_t)crc;
++    /* Bit by bit over the value; a value shorter than the CRC leaves the CRC's upper bits to shift down. */
++    if (size == 8)
++    {
++        for (i = 0; i < 64; i++) value = (value >> 1) ^ (value & 1 ? 0x82f63b78u : 0);
++        crc = value;
++    }
++    else
++    {
++        crc = value;
++        for (i = 0; i < size * 8; i++) crc = (crc >> 1) ^ (crc & 1 ? 0x82f63b78u : 0);
++    }
++    set_gpr( state, op->reg, crc, op->rex & 8 ? 8 : 4 );
++    return EMU_DONE;
++}
++
++/* ---- floating point ---- */
++
++enum { ROUND_NEAREST, ROUND_DOWN, ROUND_UP, ROUND_ZERO };
++
++/* ROUNDSD's work on the bits of a number with mant_bits of mantissa and the exponent's bias. */
++static uint64_t round_bits( uint64_t v, int mant_bits, int bias, uint8_t imm, uint32_t *mxcsr )
++{
++    const int exp_max = 2 * bias + 1;
++    const uint64_t sign_bit = (uint64_t)(exp_max + 1) << mant_bits, mant_mask = ((uint64_t)1 << mant_bits) - 1;
++    uint64_t sign = v & sign_bit, magnitude = v & (sign_bit - 1), fraction, unit, result;
++    int exp = magnitude >> mant_bits, mode = imm & 4 ? (*mxcsr >> 13) & 3 : imm & 3, away;
++
++    if (exp == exp_max)
++    {
++        const uint64_t quiet = (uint64_t)1 << (mant_bits - 1);
++
++        if (!(magnitude & mant_mask) || (v & quiet)) return v;
++        *mxcsr |= MXCSR_IE;
++        return v | quiet;
++    }
++    if (!exp && (*mxcsr & MXCSR_DAZ)) return sign;
++    if (!magnitude || exp >= bias + mant_bits) return v;
++
++    if (exp < bias) /* less than 1: the result is 0 or 1 */
++    {
++        const uint64_t half = (uint64_t)(bias - 1) << mant_bits;
++
++        away = mode == ROUND_NEAREST ? magnitude > half : mode == ROUND_DOWN ? !!sign : mode == ROUND_UP ? !sign : 0;
++        result = away ? (uint64_t)bias << mant_bits : 0;
++        fraction = 1;
++    }
++    else
++    {
++        unit = (uint64_t)1 << (mant_bits - (exp - bias));
++        fraction = magnitude & (unit - 1);
++        result = magnitude - fraction;
++        if (mode == ROUND_NEAREST)
++        {
++            /* the lowest bit left tells odd from even; for 1.x that is the exponent's implied bit */
++            int odd = exp == bias ? 1 : !!(result & unit);
++            away = fraction > unit / 2 || (fraction == unit / 2 && odd);
++        }
++        else away = fraction && (mode == ROUND_DOWN ? !!sign : mode == ROUND_UP ? !sign : 0);
++        if (away) result += unit; /* a carry goes into the exponent, as it should */
++    }
++    if (fraction && !(imm & 8)) *mxcsr |= MXCSR_PE;
++    return sign | result;
++}
++
++static uint32_t round_float( uint32_t v, uint8_t imm, uint32_t *mxcsr )
++{
++    return round_bits( v, 23, 127, imm, mxcsr );
++}
++
++static uint64_t round_double( uint64_t v, uint8_t imm, uint32_t *mxcsr )
++{
++    return round_bits( v, 52, 1023, imm, mxcsr );
++}
++
++/* As inline assembly: the compiler would swap the operands, which decides between two NaNs, and move the
++ * arithmetic past the changes of MXCSR. */
++#define SSE_OP(op, a, b) __asm__ __volatile__( op " %1,%0" : "+x" (a) : "x" (b) )
++
++/* The dot products use the CPU's own SSE arithmetic, with the program's rounding and every exception masked. */
++static void dot_product( struct emu_state *state, union emu_xmm *dst, const union emu_xmm *src, uint8_t imm, int is_double )
++{
++    const uint32_t saved = _mm_getcsr();
++    union emu_xmm mask, value;
++    int i;
++
++    _mm_setcsr( state->mxcsr | MXCSR_MASKS );
++    if (is_double)
++    {
++        __m128d product, factor;
++
++        for (i = 0; i < 2; i++) mask.q[i] = imm & (0x10 << i) ? ~(uint64_t)0 : 0;
++        /* an element that is not selected must not raise anything, so it is cleared before */
++        factor  = _mm_and_pd( _mm_loadu_pd( (const double *)src->b ), _mm_loadu_pd( (const double *)mask.b ));
++        product = _mm_and_pd( _mm_loadu_pd( (const double *)dst->b ), _mm_loadu_pd( (const double *)mask.b ));
++        SSE_OP( "mulpd", product, factor );
++        factor = _mm_unpackhi_pd( product, product );
++        SSE_OP( "addsd", product, factor );
++        _mm_storeu_pd( (double *)value.b, product );
++        for (i = 0; i < 2; i++) dst->q[i] = imm & (1 << i) ? value.q[0] : 0;
++    }
++    else
++    {
++        __m128 product, factor;
++
++        for (i = 0; i < 4; i++) mask.d[i] = imm & (0x10 << i) ? ~0u : 0;
++        factor  = _mm_and_ps( _mm_loadu_ps( (const float *)src->b ), _mm_loadu_ps( (const float *)mask.b ));
++        product = _mm_and_ps( _mm_loadu_ps( (const float *)dst->b ), _mm_loadu_ps( (const float *)mask.b ));
++        SSE_OP( "mulps", product, factor );
++        factor  = _mm_shuffle_ps( product, product, _MM_SHUFFLE( 3, 3, 1, 1 ));
++        product = _mm_shuffle_ps( product, product, _MM_SHUFFLE( 2, 2, 0, 0 ));
++        SSE_OP( "addps", product, factor );                         /* 0+1, 0+1, 2+3, 2+3 */
++        factor  = _mm_movehl_ps( product, product );
++        SSE_OP( "addss", product, factor );
++        _mm_storeu_ps( (float *)value.b, product );
++        for (i = 0; i < 4; i++) dst->d[i] = imm & (1 << i) ? value.d[0] : 0;
++    }
++    state->mxcsr |= _mm_getcsr() & 0x3f;
++    _mm_setcsr( saved );
++}
++
++/* ---- PCMPESTRI and its family ---- */
++
++static int string_length( uint64_t reg, int is64, int count )
++{
++    int64_t len = is64 ? (int64_t)reg : (int32_t)reg;
++
++    if (len < 0) len = -(uint64_t)len;
++    return len < 0 || len > count ? count : len; /* the smallest number stays negative */
++}
++
++static int element( const union emu_xmm *v, int i, uint8_t imm )
++{
++    switch (imm & 3)
++    {
++    case 0:  return v->b[i];
++    case 1:  return v->w[i];
++    case 2:  return (int8_t)v->b[i];
++    default: return (int16_t)v->w[i];
++    }
++}
++
++/* Returns the mask IntRes2 and sets the flags. "a" is the first operand (the set, ranges or needle). */
++static unsigned int compare_strings( struct emu_state *state, const union emu_xmm *a, const union emu_xmm *b,
++                                     int len_a, int len_b, uint8_t imm )
++{
++    const int count = imm & 1 ? 8 : 16;
++    const unsigned int all = (1u << count) - 1;
++    unsigned int res = 0;
++    uint32_t flags = 0;
++    int i, j;
++
++    switch ((imm >> 2) & 3)
++    {
++    case 0: /* equal any */
++        for (j = 0; j < len_b; j++)
++            for (i = 0; i < len_a; i++)
++                if (element( a, i, imm ) == element( b, j, imm )) res |= 1u << j;
++        break;
++    case 1: /* ranges */
++        for (j = 0; j < len_b; j++)
++            for (i = 0; i + 1 < len_a; i += 2)
++                if (element( a, i, imm ) <= element( b, j, imm ) && element( b, j, imm ) <= element( a, i + 1, imm ))
++                    res |= 1u << j;
++        break;
++    case 2: /* equal each: two ended strings are equal behind their ends */
++        for (j = 0; j < count; j++)
++            if (j < len_a && j < len_b ? element( a, j, imm ) == element( b, j, imm ) : j >= len_a && j >= len_b)
++                res |= 1u << j;
++        break;
++    case 3: /* equal ordered: a found in b at j; what is over b's edge counts as found */
++        for (j = 0; j < count; j++)
++        {
++            for (i = 0; i < len_a && i + j < count; i++)
++                if (i + j >= len_b || element( a, i, imm ) != element( b, i + j, imm )) break;
++            if (i >= len_a || i + j >= count) res |= 1u << j;
++        }
++        break;
++    }
++    if (imm & 0x10)
++    {
++        if (imm & 0x20) res ^= (1u << len_b) - 1; /* only what is in the string */
++        else res ^= all;
++    }
++    res &= all;
++
++    if (res) flags |= CF;
++    if (len_b < count) flags |= ZF;
++    if (len_a < count) flags |= SF;
++    if (res & 1) flags |= OF;
++    set_flags( state, flags );
++    return res;
++}
++
++static void compare_string_instruction( struct emu_state *state, const struct operand *op, uint8_t opcode,
++                                        const union emu_xmm *src )
++{
++    const union emu_xmm *dst = &state->xmm[op->reg];
++    const int count = op->imm & 1 ? 8 : 16;
++    unsigned int res;
++    int i, len_a, len_b;
++
++    if (opcode & 2) /* PCMPISTRx: the strings end with a zero */
++    {
++        for (len_a = 0; len_a < count; len_a++) if (!element( dst, len_a, op->imm )) break;
++        for (len_b = 0; len_b < count; len_b++) if (!element( src, len_b, op->imm )) break;
++    }
++    else
++    {
++        len_a = string_length( state->gpr[0], op->rex & 8, count );
++        len_b = string_length( state->gpr[2], op->rex & 8, count );
++    }
++    res = compare_strings( state, dst, src, len_a, len_b, op->imm );
++
++    if (opcode & 1) /* PCMPxSTRI: an index in ecx */
++    {
++        int index = count;
++
++        for (i = 0; i < count; i++)
++        {
++            if (!(res & (1u << i))) continue;
++            index = i;
++            if (!(op->imm & 0x40)) break;
++        }
++        state->gpr[1] = index;
++    }
++    else /* PCMPxSTRM: a mask in xmm0 */
++    {
++        union emu_xmm mask = {{ 0 }};
++
++        if (!(op->imm & 0x40)) mask.d[0] = res;
++        else if (op->imm & 1) for (i = 0; i < 8; i++) mask.w[i] = res & (1u << i) ? 0xffff : 0;
++        else for (i = 0; i < 16; i++) mask.b[i] = res & (1u << i) ? 0xff : 0;
++        state->xmm[0] = mask;
++    }
++}
++
++/* ---- 66 0F 38 xx and 66 0F 3A xx ---- */
++
++#define EACH(n) for (i = 0; i < (n); i++)
++#define MIN(a, b) ((a) < (b) ? (a) : (b))
++#define MAX(a, b) ((a) > (b) ? (a) : (b))
++
++/* The size of a 0F 38 instruction's memory operand; 0 if it is not one of ours. */
++static unsigned int size_0f38( uint8_t opcode )
++{
++    switch (opcode)
++    {
++    case 0x20: case 0x23: case 0x25: case 0x30: case 0x33: case 0x35: return 8;
++    case 0x21: case 0x24: case 0x31: case 0x34: return 4;
++    case 0x22: case 0x32: return 2;
++    case 0x10: case 0x14: case 0x15: case 0x17: case 0x28: case 0x29: case 0x2a: case 0x2b: case 0x37:
++    case 0x38: case 0x39: case 0x3a: case 0x3b: case 0x3c: case 0x3d: case 0x3e: case 0x3f: case 0x40: case 0x41:
++        return 16;
++    }
++    return 0;
++}
++
++static void execute_0f38( struct emu_state *state, uint8_t opcode, int reg, const union emu_xmm *src )
++{
++    const union emu_xmm s = *src, d = state->xmm[reg], mask = state->xmm[0];
++    union emu_xmm r = d;
++    int i;
++
++    switch (opcode)
++    {
++    case 0x10: EACH(16) if (mask.b[i] & 0x80) r.b[i] = s.b[i]; break;
++    case 0x14: EACH(4) if (mask.d[i] >> 31) r.d[i] = s.d[i]; break;
++    case 0x15: EACH(2) if (mask.q[i] >> 63) r.q[i] = s.q[i]; break;
++    case 0x17:
++        set_flags( state, (!((s.q[0] & d.q[0]) | (s.q[1] & d.q[1])) ? ZF : 0) |
++                          (!((s.q[0] & ~d.q[0]) | (s.q[1] & ~d.q[1])) ? CF : 0) );
++        return;
++    case 0x20: EACH(8) r.w[i] = (int8_t)s.b[i]; break;
++    case 0x21: EACH(4) r.d[i] = (int8_t)s.b[i]; break;
++    case 0x22: EACH(2) r.q[i] = (int8_t)s.b[i]; break;
++    case 0x23: EACH(4) r.d[i] = (int16_t)s.w[i]; break;
++    case 0x24: EACH(2) r.q[i] = (int16_t)s.w[i]; break;
++    case 0x25: EACH(2) r.q[i] = (int32_t)s.d[i]; break;
++    case 0x28: EACH(2) r.q[i] = (int64_t)(int32_t)s.d[2 * i] * (int32_t)d.d[2 * i]; break;
++    case 0x29: EACH(2) r.q[i] = s.q[i] == d.q[i] ? ~(uint64_t)0 : 0; break;
++    case 0x2a: r = s; break;
++    case 0x2b:
++        EACH(4) r.w[i] = MIN( MAX( (int32_t)d.d[i], 0 ), 0xffff );
++        EACH(4) r.w[i + 4] = MIN( MAX( (int32_t)s.d[i], 0 ), 0xffff );
++        break;
++    case 0x30: EACH(8) r.w[i] = s.b[i]; break;
++    case 0x31: EACH(4) r.d[i] = s.b[i]; break;
++    case 0x32: EACH(2) r.q[i] = s.b[i]; break;
++    case 0x33: EACH(4) r.d[i] = s.w[i]; break;
++    case 0x34: EACH(2) r.q[i] = s.w[i]; break;
++    case 0x35: EACH(2) r.q[i] = s.d[i]; break;
++    case 0x37: EACH(2) r.q[i] = (int64_t)d.q[i] > (int64_t)s.q[i] ? ~(uint64_t)0 : 0; break;
++    case 0x38: EACH(16) r.b[i] = MIN( (int8_t)d.b[i], (int8_t)s.b[i] ); break;
++    case 0x39: EACH(4) r.d[i] = MIN( (int32_t)d.d[i], (int32_t)s.d[i] ); break;
++    case 0x3a: EACH(8) r.w[i] = MIN( d.w[i], s.w[i] ); break;
++    case 0x3b: EACH(4) r.d[i] = MIN( d.d[i], s.d[i] ); break;
++    case 0x3c: EACH(16) r.b[i] = MAX( (int8_t)d.b[i], (int8_t)s.b[i] ); break;
++    case 0x3d: EACH(4) r.d[i] = MAX( (int32_t)d.d[i], (int32_t)s.d[i] ); break;
++    case 0x3e: EACH(8) r.w[i] = MAX( d.w[i], s.w[i] ); break;
++    case 0x3f: EACH(4) r.d[i] = MAX( d.d[i], s.d[i] ); break;
++    case 0x40: EACH(4) r.d[i] = d.d[i] * s.d[i]; break;
++    case 0x41:
++    {
++        int best = 0;
++
++        EACH(8) if (s.w[i] < s.w[best]) best = i;
++        r.q[0] = s.w[best] | (uint32_t)best << 16;
++        r.q[1] = 0;
++        break;
++    }
++    }
++    state->xmm[reg] = r;
++}
++
++static enum emu_result do_0f38( struct emu_state *state, const struct operand *op, uint8_t opcode )
++{
++    const unsigned int size = size_0f38( opcode );
++    union emu_xmm mem = {{ 0 }};
++
++    if (opcode == 0x2a && op->is_reg) return EMU_UNKNOWN;
++    if (op->is_reg) mem = state->xmm[op->rm];
++    else
++    {
++        if (size == 16 && (op->addr & 15)) return EMU_ALIGNMENT;
++        if (!read_mem( state, op, &mem, size )) return EMU_FAULT;
++    }
++    execute_0f38( state, opcode, op->reg, &mem );
++    return EMU_DONE;
++}
++
++/* PEXTRB, PEXTRW, PEXTRD, PEXTRQ, EXTRACTPS */
++static enum emu_result do_extract( struct emu_state *state, const struct operand *op, uint8_t opcode )
++{
++    const union emu_xmm *src = &state->xmm[op->reg];
++    uint64_t value;
++    int size;
++
++    switch (opcode)
++    {
++    case 0x14: value = src->b[op->imm & 15]; size = 1; break;
++    case 0x15: value = src->w[op->imm & 7]; size = 2; break;
++    default:
++        if (opcode == 0x16 && (op->rex & 8)) { value = src->q[op->imm & 1]; size = 8; }
++        else { value = src->d[op->imm & 3]; size = 4; }
++        break;
++    }
++    if (op->is_reg) state->gpr[op->rm] = value;
++    else if (!write_mem( state, op, &value, size )) return EMU_FAULT;
++    return EMU_DONE;
++}
++
++/* PINSRB, PINSRD, PINSRQ */
++static enum emu_result do_insert( struct emu_state *state, const struct operand *op, uint8_t opcode )
++{
++    const int size = opcode == 0x20 ? 1 : op->rex & 8 ? 8 : 4;
++    uint64_t value = 0;
++
++    if (op->is_reg) value = state->gpr[op->rm];
++    else if (!read_mem( state, op, &value, size )) return EMU_FAULT;
++    if (size == 1) state->xmm[op->reg].b[op->imm & 15] = value;
++    else if (size == 4) state->xmm[op->reg].d[op->imm & 3] = value;
++    else state->xmm[op->reg].q[op->imm & 1] = value;
++    return EMU_DONE;
++}
++
++/* The size of a 0F 3A instruction's memory operand; 0 if it is not one of ours. */
++static unsigned int size_0f3a( uint8_t opcode )
++{
++    switch (opcode)
++    {
++    case 0x08: case 0x09: case 0x0c: case 0x0d: case 0x0e: case 0x40: case 0x41: case 0x42:
++    case 0x60: case 0x61: case 0x62: case 0x63:
++        return 16;
++    case 0x0b: return 8;
++    case 0x0a: case 0x21: return 4;
++    case 0x14: case 0x15: case 0x16: case 0x17: case 0x20: case 0x22: return 1; /* they see to it themselves */
++    }
++    return 0;
++}
++
++static enum emu_result do_0f3a( struct emu_state *state, const struct operand *op, uint8_t opcode )
++{
++    union emu_xmm s = {{ 0 }}, d, r;
++    const uint8_t imm = op->imm;
++    int i, j;
++
++    if (opcode >= 0x14 && opcode <= 0x17) return do_extract( state, op, opcode );
++    if (opcode == 0x20 || opcode == 0x22) return do_insert( state, op, opcode );
++
++    if (op->is_reg) s = state->xmm[op->rm];
++    else
++    {
++        const unsigned int size = size_0f3a( opcode );
++
++        if (size == 16 && opcode < 0x60 && (op->addr & 15)) return EMU_ALIGNMENT;
++        if (!read_mem( state, op, &s, size )) return EMU_FAULT;
++    }
++    if (opcode >= 0x60)
++    {
++        compare_string_instruction( state, op, opcode, &s );
++        return EMU_DONE;
++    }
++
++    r = d = state->xmm[op->reg];
++    switch (opcode)
++    {
++    case 0x08: EACH(4) r.d[i] = round_float( s.d[i], imm, &state->mxcsr ); break;
++    case 0x09: EACH(2) r.q[i] = round_double( s.q[i], imm, &state->mxcsr ); break;
++    case 0x0a: r.d[0] = round_float( s.d[0], imm, &state->mxcsr ); break;
++    case 0x0b: r.q[0] = round_double( s.q[0], imm, &state->mxcsr ); break;
++    case 0x0c: EACH(4) if (imm & (1 << i)) r.d[i] = s.d[i]; break;
++    case 0x0d: EACH(2) if (imm & (1 << i)) r.q[i] = s.q[i]; break;
++    case 0x0e: EACH(8) if (imm & (1 << i)) r.w[i] = s.w[i]; break;
++    case 0x21: /* INSERTPS; from memory it has only the one element */
++        r.d[(imm >> 4) & 3] = s.d[op->is_reg ? imm >> 6 : 0];
++        EACH(4) if (imm & (1 << i)) r.d[i] = 0;
++        break;
++    case 0x40: dot_product( state, &r, &s, imm, 0 ); break;
++    case 0x41: dot_product( state, &r, &s, imm, 1 ); break;
++    case 0x42: /* MPSADBW */
++        EACH(8)
++        {
++            const uint8_t *a = d.b + (imm & 4) + i, *b = s.b + 4 * (imm & 3);
++            unsigned int sum = 0;
++
++            for (j = 0; j < 4; j++) sum += a[j] > b[j] ? a[j] - b[j] : b[j] - a[j];
++            r.w[i] = sum;
++        }
++        break;
++    }
++    state->xmm[op->reg] = r;
++    return EMU_DONE;
++}
++
++/* Emulates the instruction at state->rip, if it is one of ours. */
++enum emu_result emulate_v2( struct emu_state *state )
++{
++    struct decoder dec = { state, state->rip, 0 };
++    struct operand op = { 0 };
++    int f2 = 0, f3 = 0, addr_size = state->code32 ? 4 : 8, map;
++    enum emu_result ret;
++    uint64_t segment = 0;
++    uint8_t byte;
++
++    for (;;)
++    {
++        byte = fetch( &dec );
++        if (dec.failed || dec.pos - state->rip > 15) return EMU_UNKNOWN;
++        if (!state->code32 && (byte & 0xf0) == 0x40)
++        {
++            op.rex = byte;
++            byte = fetch( &dec );
++            break; /* a REX prefix counts only right before the opcode */
++        }
++        if (byte == 0x66) op.size16 = 1;
++        else if (byte == 0xf2) { f2 = 1; f3 = 0; }
++        else if (byte == 0xf3) { f3 = 1; f2 = 0; }
++        else if (byte == 0x67)
++        {
++            if (state->code32) return EMU_UNKNOWN; /* 16-bit addresses */
++            addr_size = 4;
++        }
++        else if (byte == 0x64) segment = state->fs_base;
++        else if (byte == 0x65) segment = state->gs_base;
++        else if (byte == 0x2e || byte == 0x36 || byte == 0x3e || byte == 0x26)
++        {
++            if (state->code32) segment = 0; /* flat; 64-bit code ignores them */
++        }
++        else break;
++    }
++    if (byte != 0x0f) return EMU_UNKNOWN;
++    map = fetch( &dec );
++
++    if (map == 0xb8 && f3)
++    {
++        decode_modrm( &dec, &op, 0, addr_size, segment );
++        if (dec.failed) return EMU_UNKNOWN;
++        ret = do_popcnt( state, &op );
++    }
++    else if (map == 0x38)
++    {
++        byte = fetch( &dec );
++        if (f2 && (byte == 0xf0 || byte == 0xf1))
++        {
++            decode_modrm( &dec, &op, 0, addr_size, segment );
++            if (dec.failed) return EMU_UNKNOWN;
++            ret = do_crc32( state, &op, byte == 0xf0 );
++        }
++        else
++        {
++            if (!op.size16 || f2 || f3 || !size_0f38( byte )) return EMU_UNKNOWN;
++            decode_modrm( &dec, &op, 0, addr_size, segment );
++            if (dec.failed) return EMU_UNKNOWN;
++            ret = do_0f38( state, &op, byte );
++        }
++    }
++    else if (map == 0x3a)
++    {
++        byte = fetch( &dec );
++        if (!op.size16 || f2 || f3 || !size_0f3a( byte )) return EMU_UNKNOWN;
++        decode_modrm( &dec, &op, 1, addr_size, segment );
++        if (dec.failed) return EMU_UNKNOWN;
++        ret = do_0f3a( state, &op, byte );
++    }
++    else return EMU_UNKNOWN;
++
++    if (ret == EMU_DONE) state->rip = state->code32 ? (uint32_t)dec.pos : dec.pos;
++    return ret;
++}
++
++#endif  /* __x86_64__ */
+diff --git a/dlls/ntdll/unix/emulate_v2.h b/dlls/ntdll/unix/emulate_v2.h
+new file mode 100644
+index 0000000..04cab6c
+--- /dev/null
++++ b/dlls/ntdll/unix/emulate_v2.h
+@@ -0,0 +1,60 @@
++/*
++ * Emulation of the x86-64-v2 instructions that older processors lack: SSE4.1, SSE4.2, POPCNT
++ *
++ * Copyright 2026 LunaticOS
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++#ifndef EMULATE_V2_H
++#define EMULATE_V2_H
++
++#include <stdint.h>
++
++union emu_xmm
++{
++    uint8_t  b[16];
++    uint16_t w[8];
++    uint32_t d[4];
++    uint64_t q[2];
++};
++
++struct emu_state
++{
++    uint64_t gpr[16];        /* rax, rcx, rdx, rbx, rsp, rbp, rsi, rdi, r8 to r15 */
++    uint64_t rip;
++    uint32_t eflags;
++    uint32_t mxcsr;
++    union emu_xmm *xmm;      /* 16 of them, 8 in 32-bit code; changed in place */
++    uint64_t fs_base, gs_base;
++    int      code32;         /* 32-bit code */
++    uint64_t fault;          /* the address of an EMU_FAULT */
++    int      fault_write;
++    /* Copy to and from the program's memory; 0 if it cannot be accessed, with *fault set to where. */
++    int    (*read)( void *to, uint64_t from, unsigned int size, uint64_t *fault );
++    int    (*write)( uint64_t to, const void *from, unsigned int size, uint64_t *fault );
++};
++
++enum emu_result
++{
++    EMU_UNKNOWN,             /* not one of these instructions: nothing changed */
++    EMU_DONE,                /* done, rip is behind it */
++    EMU_FAULT,               /* its memory operand cannot be accessed: nothing changed */
++    EMU_ALIGNMENT            /* its memory operand is not aligned: nothing changed (#GP on a CPU) */
++};
++
++enum emu_result emulate_v2( struct emu_state *state );
++
++#endif
+diff --git a/dlls/ntdll/unix/process.c b/dlls/ntdll/unix/process.c
+index 4c2e7eb..384b383 100644
+--- a/dlls/ntdll/unix/process.c
++++ b/dlls/ntdll/unix/process.c
+@@ -1860,6 +1860,14 @@ NTSTATUS WINAPI NtSetInformationProcess( HANDLE handle, PROCESSINFOCLASS class,
+         SERVER_END_REQ;
+         break;
+ 
++    case ProcessWineEmulateCpu:
++#ifdef __x86_64__
++        if (handle != GetCurrentProcess()) return STATUS_INVALID_PARAMETER;
++        return set_cpu_emulation( info, size / sizeof(void *) );
++#else
++        return STATUS_NOT_SUPPORTED;
++#endif
++
+     case ProcessPowerThrottlingState:
+         FIXME( "ProcessPowerThrottlingState - stub\n" );
+         return STATUS_SUCCESS;
+diff --git a/dlls/ntdll/unix/signal_x86_64.c b/dlls/ntdll/unix/signal_x86_64.c
+index 62be480..cc95d02 100644
+--- a/dlls/ntdll/unix/signal_x86_64.c
++++ b/dlls/ntdll/unix/signal_x86_64.c
+@@ -85,8 +85,10 @@ extern void _thread_set_tsd_base(uint64_t);
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(unwind);
+ WINE_DECLARE_DEBUG_CHANNEL(seh);
++WINE_DECLARE_DEBUG_CHANNEL(cpuemu);
+ 
+ #include "dwarf.h"
++#include "emulate_v2.h"
+ 
+ static USHORT cs32_sel;  /* selector for %cs in 32-bit mode */
+ static USHORT cs64_sel;  /* selector for %cs in 64-bit mode */
+@@ -2386,6 +2388,185 @@ static inline BOOL check_invalid_gsbase( ucontext_t *ucontext )
+ }
+ 
+ 
++/* The instructions that this processor lacks and emulate_v2.c knows, for programs that asked
++ * for them, and the CPUIDs that cpuid.c replaced. */
++
++struct cpuid_block
++{
++    struct cpuid_block *next;
++    unsigned int        count;
++    ULONG64             addrs[62];
++};
++
++static BOOL cpu_emulation;
++static struct cpuid_block *cpuid_blocks;
++
++/* Copies to or from the program's memory in a signal handler. A fault in it ends the copy (see
++ * segv_handler); returns how many bytes are missing. */
++extern size_t emulation_copy( void *to, const void *from, size_t size );
++extern const char emulation_copy_insn[], emulation_copy_end[];
++__ASM_GLOBAL_FUNC( emulation_copy,
++                   "movq %rdx,%rcx\n"
++                   __ASM_GLOBL("emulation_copy_insn") "\n\t"
++                   "rep; movsb\n"
++                   __ASM_GLOBL("emulation_copy_end") "\n\t"
++                   "movq %rcx,%rax\n\t"
++                   "ret" )
++
++static int emulation_read( void *to, uint64_t from, unsigned int size, uint64_t *fault )
++{
++    size_t missing = emulation_copy( to, (const void *)from, size );
++
++    *fault = from + size - missing;
++    return !missing;
++}
++
++static int emulation_write( uint64_t to, const void *from, unsigned int size, uint64_t *fault )
++{
++    size_t missing = emulation_copy( (void *)to, from, size );
++
++    *fault = to + size - missing;
++    return !missing;
++}
++
++/***********************************************************************
++ *           set_cpu_emulation
++ *
++ * Called with the loader lock held, or before there is a second thread.
++ */
++NTSTATUS set_cpu_emulation( void **addrs, ULONG count )
++{
++    struct cpuid_block *block = cpuid_blocks;
++    ULONG i;
++
++    for (i = 0; i < count; i++)
++    {
++        if (!block || block->count == ARRAY_SIZE(block->addrs))
++        {
++            if (!(block = calloc( 1, sizeof(*block) ))) return STATUS_NO_MEMORY;
++            block->next = cpuid_blocks;
++            __atomic_store_n( &cpuid_blocks, block, __ATOMIC_RELEASE );
++        }
++        block->addrs[block->count] = (ULONG64)addrs[i];
++        __atomic_store_n( &block->count, block->count + 1, __ATOMIC_RELEASE );
++    }
++    cpu_emulation = TRUE;
++    return STATUS_SUCCESS;
++}
++
++static BOOL emulate_cpuid( ucontext_t *sigcontext )
++{
++    const struct cpuid_block *block;
++    unsigned int i, eax, ebx, ecx, edx, leaf = RAX_sig(sigcontext);
++
++    for (block = __atomic_load_n( &cpuid_blocks, __ATOMIC_ACQUIRE ); block; block = block->next)
++        for (i = 0; i < __atomic_load_n( &block->count, __ATOMIC_ACQUIRE ); i++)
++            if (block->addrs[i] == RIP_sig(sigcontext)) goto found;
++    return FALSE;
++
++found:
++    __asm__( "cpuid" : "=a" (eax), "=b" (ebx), "=c" (ecx), "=d" (edx) : "a" (leaf), "c" ((unsigned int)RCX_sig(sigcontext)) );
++    if (leaf == 1) ecx |= (1 << 19) | (1 << 20) | (1 << 23);  /* SSE4.1, SSE4.2, POPCNT */
++    TRACE_(cpuemu)( "%p: CPUID %x: %08x %08x %08x %08x\n", (void *)RIP_sig(sigcontext), leaf, eax, ebx, ecx, edx );
++    RAX_sig(sigcontext) = eax;
++    RBX_sig(sigcontext) = ebx;
++    RCX_sig(sigcontext) = ecx;
++    RDX_sig(sigcontext) = edx;
++    RIP_sig(sigcontext) += 2;
++    return TRUE;
++}
++
++/***********************************************************************
++ *           emulate_instruction
++ *
++ * Returns TRUE if the program goes on, FALSE for the exception in rec.
++ */
++static BOOL emulate_instruction( ucontext_t *sigcontext, EXCEPTION_RECORD *rec )
++{
++    XMM_SAVE_AREA32 *fpu = FPU_sig(sigcontext);
++    struct emu_state state;
++
++    rec->ExceptionCode = EXCEPTION_ILLEGAL_INSTRUCTION;
++    if (CS_sig(sigcontext) != cs64_sel || is_inside_syscall( RSP_sig(sigcontext) ) || !fpu) return FALSE;
++    if (emulate_cpuid( sigcontext )) return TRUE;
++
++    state.gpr[0]  = RAX_sig(sigcontext);
++    state.gpr[1]  = RCX_sig(sigcontext);
++    state.gpr[2]  = RDX_sig(sigcontext);
++    state.gpr[3]  = RBX_sig(sigcontext);
++    state.gpr[4]  = RSP_sig(sigcontext);
++    state.gpr[5]  = RBP_sig(sigcontext);
++    state.gpr[6]  = RSI_sig(sigcontext);
++    state.gpr[7]  = RDI_sig(sigcontext);
++    state.gpr[8]  = R8_sig(sigcontext);
++    state.gpr[9]  = R9_sig(sigcontext);
++    state.gpr[10] = R10_sig(sigcontext);
++    state.gpr[11] = R11_sig(sigcontext);
++    state.gpr[12] = R12_sig(sigcontext);
++    state.gpr[13] = R13_sig(sigcontext);
++    state.gpr[14] = R14_sig(sigcontext);
++    state.gpr[15] = R15_sig(sigcontext);
++    state.rip     = RIP_sig(sigcontext);
++    state.eflags  = EFL_sig(sigcontext);
++    state.mxcsr   = fpu->MxCsr;
++    state.xmm     = (union emu_xmm *)fpu->XmmRegisters;
++    state.fs_base = 0;
++    state.gs_base = (ULONG64)NtCurrentTeb();
++    state.code32  = 0;
++    state.read    = emulation_read;
++    state.write   = emulation_write;
++
++    switch (emulate_v2( &state ))
++    {
++    case EMU_DONE:
++        TRACE_(cpuemu)( "%p: %08x\n", (void *)RIP_sig(sigcontext),
++                        RtlUlongByteSwap( *(unsigned int *)RIP_sig(sigcontext) ));
++        break;
++    case EMU_FAULT:
++        rec->ExceptionCode = EXCEPTION_ACCESS_VIOLATION;
++        rec->NumberParameters = 2;
++        rec->ExceptionInformation[0] = state.fault_write ? EXCEPTION_WRITE_FAULT : EXCEPTION_READ_FAULT;
++        rec->ExceptionInformation[1] = state.fault;
++        if (state.fault >= 0x7fffffff0000)  /* not an address, as in a general protection fault */
++        {
++            rec->ExceptionInformation[0] = EXCEPTION_READ_FAULT;
++            rec->ExceptionInformation[1] = 0xffffffffffffffff;
++            return FALSE;
++        }
++        /* the page may only wait for its first use; then the instruction runs again */
++        return !virtual_handle_fault( rec, (void *)RSP_sig(sigcontext) );
++    case EMU_ALIGNMENT:
++        rec->ExceptionCode = EXCEPTION_ACCESS_VIOLATION;
++        rec->NumberParameters = 2;
++        rec->ExceptionInformation[0] = EXCEPTION_READ_FAULT;
++        rec->ExceptionInformation[1] = 0xffffffffffffffff;
++        return FALSE;
++    case EMU_UNKNOWN:
++        return FALSE;
++    }
++    RAX_sig(sigcontext) = state.gpr[0];
++    RCX_sig(sigcontext) = state.gpr[1];
++    RDX_sig(sigcontext) = state.gpr[2];
++    RBX_sig(sigcontext) = state.gpr[3];
++    RSP_sig(sigcontext) = state.gpr[4];
++    RBP_sig(sigcontext) = state.gpr[5];
++    RSI_sig(sigcontext) = state.gpr[6];
++    RDI_sig(sigcontext) = state.gpr[7];
++    R8_sig(sigcontext)  = state.gpr[8];
++    R9_sig(sigcontext)  = state.gpr[9];
++    R10_sig(sigcontext) = state.gpr[10];
++    R11_sig(sigcontext) = state.gpr[11];
++    R12_sig(sigcontext) = state.gpr[12];
++    R13_sig(sigcontext) = state.gpr[13];
++    R14_sig(sigcontext) = state.gpr[14];
++    R15_sig(sigcontext) = state.gpr[15];
++    RIP_sig(sigcontext) = state.rip;
++    EFL_sig(sigcontext) = state.eflags;
++    fpu->MxCsr = state.mxcsr;
++    return TRUE;
++}
++
++
+ /**********************************************************************
+  *		segv_handler
+  *
+@@ -2398,6 +2579,23 @@ static void segv_handler( int signal, siginfo_t *siginfo, void *sigcontext )
+     struct xcontext context;
+ 
+     rec.ExceptionAddress = (void *)RIP_sig(ucontext);
++
++    if (cpu_emulation)
++    {
++        if (RIP_sig(ucontext) == (ULONG_PTR)emulation_copy_insn)
++        {
++            RIP_sig(ucontext) = (ULONG_PTR)emulation_copy_end;  /* emulate_instruction sees to it */
++            return;
++        }
++        if (TRAP_sig(ucontext) == TRAP_x86_PRIVINFLT)
++        {
++            if (emulate_instruction( ucontext, &rec ))
++            {
++                leave_handler( ucontext );
++                return;
++            }
++        }
++    }
+     save_context( &context, ucontext );
+ 
+     switch(TRAP_sig(ucontext))
+@@ -2409,7 +2607,7 @@ static void segv_handler( int signal, siginfo_t *siginfo, void *sigcontext )
+         rec.ExceptionCode = EXCEPTION_ARRAY_BOUNDS_EXCEEDED;
+         break;
+     case TRAP_x86_PRIVINFLT:   /* Invalid opcode exception */
+-        rec.ExceptionCode = EXCEPTION_ILLEGAL_INSTRUCTION;
++        if (!rec.ExceptionCode) rec.ExceptionCode = EXCEPTION_ILLEGAL_INSTRUCTION;
+         break;
+     case TRAP_x86_STKFLT:  /* Stack fault */
+         rec.ExceptionCode = EXCEPTION_STACK_OVERFLOW;
+diff --git a/dlls/ntdll/unix/unix_private.h b/dlls/ntdll/unix/unix_private.h
+index 3932b17..9e67fee 100644
+--- a/dlls/ntdll/unix/unix_private.h
++++ b/dlls/ntdll/unix/unix_private.h
+@@ -295,6 +295,9 @@ extern NTSTATUS virtual_alloc_thread_stack( INITIAL_TEB *stack, ULONG_PTR limit_
+ extern void virtual_map_user_shared_data(void);
+ extern void virtual_init_user_shared_data(void);
+ extern NTSTATUS virtual_handle_fault( EXCEPTION_RECORD *rec, void *stack );
++#ifdef __x86_64__
++extern NTSTATUS set_cpu_emulation( void **addrs, ULONG count );
++#endif
+ extern unsigned int virtual_locked_server_call( void *req_ptr );
+ extern ssize_t virtual_locked_read( int fd, void *addr, size_t size );
+ extern ssize_t virtual_locked_pread( int fd, void *addr, size_t size, off_t offset );
+diff --git a/dlls/ntdll/version.c b/dlls/ntdll/version.c
+index 2ad122b..e96ed0f 100644
+--- a/dlls/ntdll/version.c
++++ b/dlls/ntdll/version.c
+@@ -588,6 +588,7 @@ static BOOL apply_layers( HANDLE user )
+         while (*p && wcschr( L" \t!#~$", *p )) p++;  /* separators, and marks of later Windows */
+         len = wcscspn( p, L" \t" );
+         if (len == 6 && !wcsnicmp( L"ONECPU", p, len )) use_one_processor();
++        if (len == 6 && !wcsnicmp( L"CPU=v2", p, len )) enable_cpu_emulation();
+         for (i = 0; !found && i < ARRAY_SIZE(version_layers); i++)
+         {
+             if (wcslen( version_layers[i].name ) != len || wcsnicmp( version_layers[i].name, p, len )) continue;
+diff --git a/include/winternl.h b/include/winternl.h
+index 80c295f..61dcf01 100644
+--- a/include/winternl.h
++++ b/include/winternl.h
+@@ -2015,6 +2015,7 @@ typedef enum _PROCESSINFOCLASS {
+ #ifdef __WINESRC__
+     ProcessWineMakeProcessSystem = 1000,
+     ProcessWineGrantAdminToken = 1002,
++    ProcessWineEmulateCpu = 1003,  /* win4wine: addresses of replaced CPUIDs, or nothing to turn it on */
+ #endif
+ } PROCESSINFOCLASS;
+ 
