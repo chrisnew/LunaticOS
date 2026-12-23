@@ -111,8 +111,9 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - **Why:** old games that want the whole screen: "Run in a window of this size" on the Compatibility tab
   ([plans/compatibility-tab.md](../../plans/compatibility-tab.md), task 3b).
 - **Result:** exit 0; `.xp-extras` `76 60ef4423…+media4 mono-10.4.1`, `w4w extras --check` 0; `lunaticcompat.dll` in the prefix is the one
-  just built. `compat-desktop` and `compat-version`, 32-bit and 64-bit, PASS with this prefix while logged off. Not yet
-  looked at in a session here.
+  just built. `compat-desktop` and `compat-version`, 32-bit and 64-bit, PASS with this prefix while logged off.
+  In the user's session (23:44-23:55, their yes): 3D Pinball and Half-Life Alpha run in the window; the numbers and what was wrong
+  are in the plan. Both settings were cleared again and Half-Life's `valve/config.cfg` put back.
 - **Undo:** logged off: `mv .local/wine-install .local/wine-install-new && mv .local/wine-install-old .local/wine-install`,
   `git checkout -B master bcaf74e7`, `scripts/setup.sh --media ISO` again; or the prefix from the backup in place of the last step.
 - **Setup:** yes: all of it is setup's own run; nothing was done by hand.

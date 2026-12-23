@@ -26,7 +26,7 @@ programs that a program starts get the same settings ([plan](../plans/compatibil
 
 <img src="images/showcase/game-in-window.png" alt="3D Pinball in full screen mode inside an XP window of 640x480 with a grey maximize button, on the XP desktop" width="1024" />
 
-*Both on the bench, 2026-12-23; the others below on the EeePC.*
+*The game on the bench, the tab and the others below on the EeePC, 2026-12-23.*
 
 With Windows 10 chosen and the last box ticked a .NET 11 program opens its window on the Atom N550, 6 s after a double-click the first time and 4 s after that:
 

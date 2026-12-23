@@ -4,10 +4,11 @@ Status (2026-12-23): **tasks 1, 2, 2b, 3a, 3c, 5, 7 and "Use only one processor"
 Wine up to L0021): one tab of ours, called **Compatibility**. **.NET 11 runs on the EeePC**: a console program in 1.5 s, a window 3.8 s after the
 start (6.2 s the first time), checked in the user's session ([LOG.md](../tools/eeepc/LOG.md)). Open, none of it begun: 3b's software
 drawing, task 4 (640x480, 256 colors, no themes) and task 6 (hiding features). **The virtual
-desktop of 3b is done on the bench** (2026-12-23, repo 6b7b04df, Wine L0022, L0023, extras 76), and **deployed to
-the EeePC** (2026-12-23 23:39, repo 6caad8c3; the test programs pass there, [LOG.md](../tools/eeepc/LOG.md)), but not yet seen in a session there.
-**Waiting for the user** to log on and to say whether the session may be driven for a few minutes: the tab, 3D Pinball in the window with
-its speed, and pictures in place of the bench ones; or whether they try it themselves.
+desktop of 3b is on the EeePC** (2026-12-23 23:39, repo 6caad8c3, Wine up to L0023, extras 76) and was tried there in the user's session with
+3D Pinball and Half-Life Alpha: it works. Three things found there are fixed **on the bench only** (2026-12-24, L0022 changed, wm.c): the icons of
+the user's shortcuts over the game, the title (now "game.exe - Virtual Desktop", the user's wish), and a window behind the taskbar.
+**Open question to the user:** deploy these now (new Wine install, setup, about 25 minutes logged off) or together with the next part? Then
+take `game-in-window.png` again there, with Half-Life Alpha. And: should a game there be told when it loses the focus (see "On the EeePC" below)?
 After that: task 4, of which 640x480 is now mostly covered by the window.
 
 The user agreed (2026-12-23) that Wine changes `CPUID` in a program's memory, only for programs where the emulation is turned on.
@@ -46,7 +47,7 @@ colors.
 | 2b | The tab also works for XP's own 32-bit programs in `system32` (Solitaire) | done on the bench 2026-12-23 (in Wine L0017); on the EeePC 2026-12-23 |
 | 3a | Our tab, "LunaticOS", with the newer Windows versions | done on the bench 2026-12-23 (extras 71); on the EeePC 2026-12-23 |
 | 3c | One tab: ours offers Windows 95 to 11, XP's Compatibility tab is taken out | done on the bench 2026-12-23 (extras 72); on the EeePC 2026-12-23 (extras 73) |
-| 3b | On that tab: one CPU, virtual desktop, software drawing, one after the other | one CPU done on the bench 2026-12-23 (Wine L0019), on the EeePC the same day; virtual desktop done on the bench 2026-12-23 (Wine L0022, L0023, extras 76); software drawing open |
+| 3b | On that tab: one CPU, virtual desktop, software drawing, one after the other | one CPU done on the bench 2026-12-23 (Wine L0019), on the EeePC the same day; virtual desktop done on the bench and on the EeePC 2026-12-23 (Wine L0022, L0023, extras 76), its fixes of 2026-12-24 on the bench; software drawing open |
 | 4 | 640x480, 256 colors, no visual themes take effect | open |
 | 5 | Probe on the EeePC: do the missing instructions all trap? What does a trap cost? | done on the EeePC 2026-12-23: all 123 forms trap; 7.5 us a trap |
 | 6 | Hide processor features | open; `CPUID` can be answered since task 7 (64-bit) |
@@ -212,7 +213,23 @@ the box could only be tried with the setting already on.
   and in full screen (F4), closed with the X; a test game (`compat-desktop-test.exe full`) at 640x480 and 800x600: mouse position after
   dragging, minimize and restore. The real screen stayed at 1024x600.
 - `tests/compat-version.c` still passes with L0022's change in ntdll, 32-bit and 64-bit.
-- Not tried: a Direct3D or DirectDraw game with its own 3D drawing, a hung game, and all of it on the EeePC (speed there too).
+- Not tried: a Direct3D or DirectDraw game, and a hung game.
+
+**On the EeePC** (2026-12-23, in the user's session, set and cleared through the tab of the desktop's shortcuts):
+
+- 3D Pinball playing its demo, `tools/eeepc/sample.py`, percent of one CPU: 57 as it normally starts (20 s), 47 in the window, 44 there in full
+  screen (15 s each). Its window came 1.6 s after the double-click (2.1 s without the setting, the first start). Pinball draws sound all the
+  time: pulseaudio has 18 of them.
+- Half-Life Alpha (`enginegl.exe`, OpenGL): sets 640x400 by itself and the window follows; keys work, the mouse is held in the window and
+  turns the view (the user); 152% of a CPU in `techdemo`. No frame rate: the engine writes it only to its console. The X makes the game ask
+  "Are you sure you want to quit?" in its window. The real screen stayed at 1024x600.
+- Fixed since: Wine's explorer drew an icon for each shortcut on the user's desktop, on top of the game, and a double click started
+  it. The bench has no such shortcuts; with some put there it shows the same with Solitaire, and no longer with the changed L0022.
+- Fixed since: each start steps the window down as XP does, and from the third on its end was behind the taskbar. The WM keeps a
+  window of a fixed size inside the work area: six starts on the bench end at 570 at most, where the taskbar begins; `tests/wm_steps.sh` passes.
+- Open: a game there is not told that it lost the focus (Wine: `focus_out` in winex11 returns at once on a virtual desktop). It goes on in
+  the background with its sound and CPU, and Half-Life's view turned by itself. The good side: old games that break on Alt+Tab do not
+  notice it. Nothing done yet.
 - The bench needs `sudo sysctl fs.inotify.max_user_instances=512` on this computer when many Claude and VS Code windows are open.
 
 **3b, still to do:**

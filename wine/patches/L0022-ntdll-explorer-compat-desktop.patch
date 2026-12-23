@@ -13,10 +13,12 @@ does: it inherits that desktop.
 Change: the word DESKTOP=640x480 among a program's own layers (L0017, L0018)
 makes ntdll name the desktop in the process parameters, "Compat 640x480
 game.exe", before win32u connects to one. Wine's explorer.exe, which win32u
-starts for a desktop without a window, takes the size from such a name, and the
-program's name as the window's title. The window has the icon of its first
-program and a plain background, not the wallpaper once more. Closing it asks its
-programs to close; a desktop window otherwise logs the user off. A program that inherits the word in
+starts for a desktop without a window, takes the size from such a name, and its
+title: "game.exe - Virtual Desktop". The window has the icon of its first
+program and a plain background, not the wallpaper once more, and none of the
+icons that Wine draws on a virtual desktop for the shortcuts on the user's
+desktop (they came out on top of the game's picture, and a double click started
+them). Closing it asks its programs to close; a desktop window otherwise logs the user off. A program that inherits the word in
 __COMPAT_LAYER stays on the desktop of the one that started it. The server ends
 a desktop one second after its last program, also when that crashed.
 Evidence: tests/compat-desktop.c, 32-bit and 64-bit.
@@ -24,9 +26,9 @@ Scope: programs with the word. Programs of the same file name share a desktop, s
 that a second start of one finds the first.
 Upstream: no: a layer name of LunaticOS
 ---
- dlls/ntdll/version.c        | 25 +++++++++++--
- programs/explorer/desktop.c | 87 +++++++++++++++++++++++++++++++++++++++++++--
- 2 files changed, 107 insertions(+), 5 deletions(-)
+ dlls/ntdll/version.c        | 25 +++++++++++-
+ programs/explorer/desktop.c | 93 +++++++++++++++++++++++++++++++++++++++++++--
+ 2 files changed, 112 insertions(+), 6 deletions(-)
 
 diff --git a/dlls/ntdll/version.c b/dlls/ntdll/version.c
 index e96ed0f..34cb7b9 100644
@@ -85,7 +87,7 @@ index e96ed0f..34cb7b9 100644
          {
              if (wcslen( version_layers[i].name ) != len || wcsnicmp( version_layers[i].name, p, len )) continue;
 diff --git a/programs/explorer/desktop.c b/programs/explorer/desktop.c
-index e92187e..cdab22d 100644
+index e92187e..77fdfc4 100644
 --- a/programs/explorer/desktop.c
 +++ b/programs/explorer/desktop.c
 @@ -790,6 +790,49 @@ static DWORD WINAPI display_settings_restorer_thread( void *param )
@@ -213,7 +215,7 @@ index e92187e..cdab22d 100644
      *width = 800;
      *height = 600;
  
-@@ -1136,6 +1206,14 @@ static void set_desktop_window_title( HWND hwnd, const WCHAR *name )
+@@ -1136,6 +1206,17 @@ static void set_desktop_window_title( HWND hwnd, const WCHAR *name )
      WCHAR desktop_titleW[64];
      WCHAR *window_titleW = NULL;
      int window_title_len;
@@ -222,13 +224,16 @@ index e92187e..cdab22d 100644
 +
 +    if ((program = get_compat_desktop( name, &width, &height )))
 +    {
-+        SetWindowTextW( hwnd, program );
++        WCHAR title[MAX_PATH + 32];
++
++        swprintf( title, ARRAY_SIZE(title), L"%s - Virtual Desktop", program );
++        SetWindowTextW( hwnd, title );
 +        return;
 +    }
  
      LoadStringW( NULL, IDS_DESKTOP_TITLE, desktop_titleW, ARRAY_SIZE(desktop_titleW) );
  
-@@ -1243,6 +1321,8 @@ void manage_desktop( WCHAR *arg )
+@@ -1243,6 +1324,8 @@ void manage_desktop( WCHAR *arg )
          if (!get_default_desktop_size( name, &width, &height )) width = height = 0;
      }
  
@@ -237,7 +242,7 @@ index e92187e..cdab22d 100644
      enable_shell = name ? get_default_enable_shell( name ) : FALSE;
      enable_launchers = get_default_enable_launchers();
      show_systray = get_default_show_systray( name );
-@@ -1290,6 +1370,7 @@ void manage_desktop( WCHAR *arg )
+@@ -1290,13 +1373,15 @@ void manage_desktop( WCHAR *arg )
          thread = CreateThread( NULL, 0, clipboard_thread, NULL, 0, &id );
          if (thread) CloseHandle( thread );
          SystemParametersInfoW( SPI_SETDESKWALLPAPER, 0, NULL, FALSE );
@@ -245,3 +250,12 @@ index e92187e..cdab22d 100644
          ClipCursor( NULL );
          initialize_display_settings( width, height );
          initialize_appbar();
+ 
+         if (!win4wine_external_shell())
+             initialize_systray( using_root, enable_shell, show_systray, no_tray_items );
+-        if (!using_root && enable_launchers) initialize_launchers( hwnd );
++        /* no icons for the user's shortcuts on a program's own desktop: they are drawn over the program */
++        if (!using_root && !compat_desktop && enable_launchers) initialize_launchers( hwnd );
+ 
+         if (!win4wine_external_shell()
+             && (shell32 = LoadLibraryW( L"shell32.dll" )) &&

@@ -169,7 +169,8 @@ same directory and then renamed, so readers never see a half-written file. Each 
   A window whose frame has not come after a second (a proxy that restarts or is stuck) shows without it and gets it later. A window
   that asks for full screen shows at once. Mapped at once, a window showed bare for the round trip (about 300 ms on the EeePC), and
   then jumped to its cascade position.
-- When a window first gets a frame and has no requested position, it is placed at the next cascade position, as in XP. A window with a
+- When a window first gets a frame and has no requested position, it is placed at the next cascade position, as in XP. One with a
+  fixed size stays inside the work area there, as the user cannot make it smaller. A window with a
   requested position is corrected so its title bar does not leave the work area.
 - To maximize, the proxy really maximizes the stand-in with `ShowWindow(SW_MAXIMIZE)`, and the WM sizes the Linux window to "the work
   area minus the frame's margins" (as in XP, the outer border goes off screen).
@@ -1148,7 +1149,8 @@ that want the whole screen.
   which win32u starts for a desktop without a window, takes the size and the title from the name. Wine's own setting per program
   (`Explorer\Desktop`) has no effect here, as XP's Explorer hands its own desktop on to what it starts.
 - What the program starts is on the same desktop. Programs of the same file name share one, so that a second start finds the first.
-- The window cannot be resized or maximized. Closing it asks the programs on it to close. Its icon is that of its first program.
+- The window cannot be resized or maximized. Closing it asks the programs on it to close. Its icon is that of its first program, its title
+  "game.exe - Virtual Desktop". Wine's icons for the shortcuts on the user's desktop are left out: they were drawn over the game.
 - The tab offers only sizes whose window fits beside the taskbar: on 1024x600 that is 640x480. A larger one from the registry is cut
   off at the bottom.
 - A mode that the program sets, from 320x200 up, changes its window only. The displays of such a desktop are kept apart from the real ones: in the
