@@ -4,7 +4,7 @@ Status (2026-12-23): **tasks 1, 2, 2b, 3a, 3c, 5, 7 and "Use only one processor"
 Wine up to L0021): one tab of ours, called **Compatibility**. **.NET 11 runs on the EeePC**: a console program in 1.5 s, a window 3.8 s after the
 start (6.2 s the first time), checked in the user's session ([LOG.md](../tools/eeepc/LOG.md)). Open, none of it begun: 3b's software
 drawing, task 4 (640x480, 256 colors, no themes) and task 6 (hiding features). **The virtual
-desktop of 3b is done on the bench** (2026-12-23, Wine L0022, L0023, extras 76), not on the EeePC yet. **Open question to the user:** deploy it
+desktop of 3b is done on the bench** (2026-12-23, repo 6b7b04df, Wine L0022, L0023, extras 76), not on the EeePC yet. **Open question to the user:** deploy it
 there? It needs a new Wine install, setup and a log-off. After that: task 4, of which 640x480 is now mostly covered by the window.
 
 The user agreed (2026-12-23) that Wine changes `CPUID` in a program's memory, only for programs where the emulation is turned on.
@@ -208,6 +208,7 @@ the box could only be tried with the setting already on.
 - Tried in the session: the tab (set, change, clear, a size from the registry, unknown words kept); Solitaire; 3D Pinball in its window
   and in full screen (F4), closed with the X; a test game (`compat-desktop-test.exe full`) at 640x480 and 800x600: mouse position after
   dragging, minimize and restore. The real screen stayed at 1024x600.
+- `tests/compat-version.c` still passes with L0022's change in ntdll, 32-bit and 64-bit.
 - Not tried: a Direct3D or DirectDraw game with its own 3D drawing, a hung game, and all of it on the EeePC (speed there too).
 - The bench needs `sudo sysctl fs.inotify.max_user_instances=512` on this computer when many Claude and VS Code windows are open.
 
