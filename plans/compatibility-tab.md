@@ -1,8 +1,11 @@
 # Plan: a Compatibility tab for programs, and CPU features to hide or emulate
 
-Status (2026-12-23): **tasks 1, 2, 2b and 3a are on the EeePC** (repo 8d07fbb7, extras 71; probes PASS there). The user tried XP's tab
-the same day: set, kept, the program runs, the shortcut shows the same. To be tried by the user: the LunaticOS tab, and XP's tab on
-Solitaire from the Start menu. Then an EeePC picture of the tab, if they agree, and task 3b. The user agreed to the idea and to this order. The facts below were read from the code, XP's files and the EeePC's CPU. No
+Status (2026-12-23): **tasks 1, 2, 2b and 3a are on the EeePC** (repo 8d07fbb7, extras 71) and work there: a version set for the Start
+menu's Solitaire reaches the program (`WIN98`), both tabs show on SimCity 2000, "Learn more" opens the help page (tried in the user's
+session with their yes; the settings were taken out again). **The user then decided: one tab.** XP's Compatibility tab goes, and
+ours, LunaticOS, offers everything (task 3c, extras 72). **3c is done on the bench.** Its deploy needs no new Wine, only setup with the
+user logged off (about 20 minutes). Open question (2026-12-23): deploy 3c now, or together with the first part of 3b, "use one
+processor", which needs a new Wine and so a log-off anyway? Recommended: together. The user agreed to the idea and to this order. The facts below were read from the code, XP's files and the EeePC's CPU. No
 other question is open before task 5; the questions for the user are in [Decisions](#decisions).
 
 Beside the plan: the Version tab of Properties, which ended the shell, is fixed by Wine L0015 (b31b33a4) and works on the
@@ -36,6 +39,7 @@ colors.
 | 2 | The Windows version in `Layers` takes effect, and child processes inherit it | done on the bench 2026-12-23 (Wine L0017, L0018); on the EeePC 2026-12-23 |
 | 2b | The tab also works for XP's own 32-bit programs in `system32` (Solitaire) | done on the bench 2026-12-23 (in Wine L0017); on the EeePC 2026-12-23 |
 | 3a | Our tab, "LunaticOS", with the newer Windows versions | done on the bench 2026-12-23 (extras 71); on the EeePC 2026-12-23 |
+| 3c | One tab: ours offers Windows 95 to 11, XP's Compatibility tab is taken out | done on the bench 2026-12-23 (extras 72); not yet on the EeePC |
 | 3b | On that tab: one CPU, virtual desktop, software drawing, one after the other | open |
 | 4 | 640x480, 256 colors, no visual themes take effect | open |
 | 5 | Probe on the EeePC: do the missing instructions all trap? What does a trap cost? | open, needs the user's yes |
@@ -76,7 +80,7 @@ Tasks 1 to 3 are the feature. Tasks 5 to 7 do not hold them up.
   to `HKCU\Software\win4wine\Compatibility`, in the same form: a value named by the program's full path, with words in it.
   Words: `WIN7RTM`, `WIN10RTM`, `WIN11RTM` (task 2); proposed: `ONECPU`, `DESKTOP=640x480`, `SOFTDRAW`, `CPU=...`. Wine reads both when a program starts.
 - **Order**: a layer for the full path wins over `AppDefaults`, which wins over the prefix's version.
-- **Two tabs**: XP's page is a fixed dialog in a DLL that we do not change, so our options need a page of their own. Ours is a small
+- **Two tabs** (until 2026-12-23; one since, see task 3c): XP's page is a fixed dialog in a DLL that we do not change, so our options need a page of their own. Ours is a small
   shell extension in `xp-explorer/helpers/` (C, MinGW), 32-bit, loaded in XP's Explorer.
 
   | Compatibility (XP's own) | LunaticOS (ours) |
@@ -113,8 +117,6 @@ Done when the settings survive closing Properties.
   registers our `helpctr.exe` for them; it opens its start page. A help page about the tab is worth adding with task 3.
 - Tried on Solitaire in `H:\games`: set, OK, open again, change, clear; through a shortcut the value goes to the program's path.
 
-<img src="../docs/images/showcase/compatibility-tab.png" alt="The Compatibility tab in Solitaire's Properties: compatibility mode for Windows 98 / Windows Me, 256 colors and Disable visual themes are ticked" width="366" />
-
 Fallback, if `slayerxp.dll` does not work on Wine after a day's look: our page takes over its options too.
 
 ## Task 2: the Windows version
@@ -147,6 +149,8 @@ this one, 32-bit and 64-bit. L0017's header also no longer says that a short nam
 
 The user agreed to start with only the Windows version (2026-12-23); the rest is 3b.
 
+<img src="../docs/images/showcase/lunaticos-tab.png" alt="The LunaticOS tab in the Properties of a shortcut to Solitaire: Run this program as if on Windows 98 / Windows Me is ticked" width="366" />
+
 **3a, as built** (2026-12-23, bench): `xp-explorer/helpers/lunaticcompat.c` (`C:\xp\bin\lunaticcompat.dll`), extras 71, and a help page,
 `compat.htm`, that "Learn more" on XP's tab opens.
 
@@ -156,8 +160,18 @@ The user agreed to start with only the Windows version (2026-12-23); the rest is
   tab for a shortcut to a text file or for several files at once. The Go tests pass, and so did setup's own prefix steps.
 - The "?" button of the dialog has no text for our controls.
 
-<img src="../docs/images/showcase/lunaticos-tab.png" alt="The LunaticOS tab in the Properties of a shortcut to Solitaire: Run this program as if on Windows 7 is ticked" width="366" />
 
+**3c, one tab** (the user, 2026-12-23: hide XP's tab and drive everything in ours):
+
+- The tab offers Windows 95 to 11 and keeps the version in our key only. A version that is still in Windows' `Layers` of the user is
+  shown, and moves to our key when the page saves, so that what the page shows is what counts. ntdll goes on reading `Layers`
+  (L0017) for programs that write it themselves.
+- Setup no longer takes `slayerxp.dll` from the XP media and does not register it; extras 72 takes it out of prefixes that have it.
+  Wine L0016 stays: programs may call those functions.
+- Tried on the bench: a prefix with extras 71 and `WIN98 256COLOR` in `Layers`: only our tab is left, it shows Windows 98; after a
+  change the version is in our key and `Layers` keeps `256COLOR`; clearing removes our value; a shortcut; "Learn more".
+- The value `{513D916F-…}` in the approved extensions is from XP's own list and was there before; it does nothing without the class.
+- 256 colors, 640x480 and no visual themes come onto the tab when they take effect (task 4), not before.
 
 **3b:**
 

@@ -111,8 +111,9 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - **Why:** tasks 2b and 3a of [plans/compatibility-tab.md](../../plans/compatibility-tab.md): the Compatibility tab did nothing for
   XP's own programs in `system32`, and Windows Vista to 11 could be chosen only in the registry.
 - **Result:** exit 0; `.xp-extras` `71 2c691cd7…+media4 mono-10.4.1`, `w4w extras --check` 0. `perm-layers-test.exe` and
-  `compat-version-test.exe` (now also with a program in `system32`), 32-bit and 64-bit, PASS with this prefix while logged off. The
-  tab in the session: to be tried by the user.
+  `compat-version-test.exe` (now also with a program in `system32`), 32-bit and 64-bit, PASS with this prefix while logged off. In
+  the user's session, driven with their yes: both tabs show on SimCity 2000; the Start menu's Solitaire, set to Windows 98, runs with
+  `__COMPAT_LAYER=WIN98` in its memory; "Learn more" opens the help page. The setting was taken out again.
 - **Undo:** logged off: `mv .local/wine-install .local/wine-install-new && mv .local/wine-install-old .local/wine-install`,
   `git checkout -B master 5a20d2cc`, `scripts/setup.sh --media ISO` again. The tab's keys stay: take them out with the prefix's
   registry from the backup above.

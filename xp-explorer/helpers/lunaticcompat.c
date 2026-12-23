@@ -1,15 +1,16 @@
-/* The LunaticOS tab in the Properties of a program and of a shortcut to one,
- * beside XP's Compatibility tab: settings of ours for one program
- * (plans/compatibility-tab.md, task 3). So far the Windows versions after XP,
- * which XP's tab does not offer.
+/* The LunaticOS tab in the Properties of a program and of a shortcut to one, in
+ * place of XP's Compatibility tab: settings for one program
+ * (plans/compatibility-tab.md, task 3). So far the version of Windows that the
+ * program finds, from Windows 95 to 11.
  *
  * A property sheet handler (IShellExtInit and IShellPropSheetExt) that XP's own
  * shell32 loads from HKCR\exefile and lnkfile (w4w extras registers it). It
  * keeps the settings in HKCU\Software\win4wine\Compatibility, as words in a
  * value named by the program's full path, the form of Windows'
- * AppCompatFlags\Layers. Wine's ntdll reads them when the program starts (Wine
- * patch L0018). XP's tab drops the words that it does not know when it saves, so
- * they cannot be in its key. Words that this page does not know are kept. */
+ * AppCompatFlags\Layers. Wine's ntdll reads both when the program starts (Wine
+ * patches L0017 and L0018). A version in Layers, from XP's tab or a program that
+ * wrote it, is shown too, and is taken out there when this page saves, so that
+ * what the page shows is what counts. Words that it does not know are kept. */
 #ifndef UNICODE
 #define UNICODE
 #endif
@@ -20,6 +21,7 @@
 #include <initguid.h>
 #include <shlobj.h>
 #include <shlwapi.h>
+#include <commctrl.h>
 #include <prsht.h>
 #include <stdlib.h>
 #include <wchar.h>
@@ -27,6 +29,7 @@
 #include "lunaticcompat.h"
 
 #define SETTINGS L"Software\\win4wine\\Compatibility"
+#define LAYERS L"Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers"
 #define WORDS 256 /* ntdll reads this many characters of a value */
 
 /* w4w/internal/extras registers it. */
@@ -34,6 +37,10 @@ DEFINE_GUID(CLSID_LunaticCompat, 0x5a0c6b1e, 0x7d42, 0x4c39, 0x9e, 0x11, 0x3b, 0
 
 static const struct { const WCHAR *word, *name; } versions[] =
 {
+    {L"WIN95", L"Windows 95"},
+    {L"WIN98", L"Windows 98 / Windows Me"},
+    {L"NT4SP5", L"Windows NT 4.0"},
+    {L"WIN2000", L"Windows 2000"},
     {L"VISTARTM", L"Windows Vista"},
     {L"WIN7RTM", L"Windows 7"},
     {L"WIN8RTM", L"Windows 8"},
@@ -41,7 +48,7 @@ static const struct { const WCHAR *word, *name; } versions[] =
     {L"WIN11RTM", L"Windows 11"},
 };
 #define VERSIONS (int)(sizeof(versions) / sizeof(*versions))
-#define FIRST_CHOICE 3 /* Windows 10, what programs that refuse XP mostly want */
+#define FIRST_CHOICE 7 /* Windows 10, what programs that refuse XP mostly want */
 
 static HINSTANCE module;
 static LONG references;
@@ -73,15 +80,22 @@ static int find_version(const WCHAR *word)
     return -1;
 }
 
-/* The program's version (-1: none), and its other words in rest, if not NULL. */
-static int read_settings(const WCHAR *program, WCHAR *rest)
+/* The version that a key has for the program (-1: none), and its other words in
+ * rest, if not NULL. */
+static int read_words(const WCHAR *key_name, const WCHAR *program, WCHAR *rest)
 {
-    WCHAR text[WORDS], *word;
-    DWORD size = sizeof(text);
+    WCHAR text[WORDS + 1], *word;
+    DWORD size = WORDS * sizeof(WCHAR), type;
     int version = -1, found;
+    LSTATUS status;
+    HKEY key;
 
     if (rest) rest[0] = 0;
-    if (RegGetValueW(HKEY_CURRENT_USER, SETTINGS, program, RRF_RT_REG_SZ, NULL, text, &size)) return -1;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, key_name, 0, KEY_QUERY_VALUE | KEY_WOW64_64KEY, &key)) return -1;
+    status = RegQueryValueExW(key, program, NULL, &type, (BYTE *)text, &size);
+    RegCloseKey(key);
+    if (status || type != REG_SZ) return -1;
+    text[size / sizeof(WCHAR)] = 0;
     for (word = wcstok(text, L" \t"); word; word = wcstok(NULL, L" \t"))
     {
         if ((found = find_version(word)) >= 0)
@@ -97,17 +111,18 @@ static int read_settings(const WCHAR *program, WCHAR *rest)
     return version;
 }
 
-static BOOL write_settings(const WCHAR *program, int version)
+/* Give the program this version in a key (-1: none), beside its other words. */
+static BOOL write_words(const WCHAR *key_name, const WCHAR *program, int version)
 {
-    WCHAR rest[WORDS], text[WORDS + 16];
+    WCHAR rest[WORDS + 1], text[WORDS + 16];
     LSTATUS status;
     HKEY key;
 
-    read_settings(program, rest);
+    read_words(key_name, program, rest);
     wcscpy(text, version >= 0 ? versions[version].word : L"");
     if (text[0] && rest[0]) wcscat(text, L" ");
     wcscat(text, rest);
-    if ((status = RegCreateKeyExW(HKEY_CURRENT_USER, SETTINGS, 0, NULL, 0, KEY_SET_VALUE, NULL, &key, NULL)))
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, key_name, 0, NULL, 0, KEY_SET_VALUE | KEY_WOW64_64KEY, NULL, &key, NULL))
         return FALSE;
     if (text[0])
         status = RegSetValueExW(key, program, 0, REG_SZ, (const BYTE *)text, (wcslen(text) + 1) * sizeof(WCHAR));
@@ -115,6 +130,19 @@ static BOOL write_settings(const WCHAR *program, int version)
         status = ERROR_SUCCESS;
     RegCloseKey(key);
     return !status;
+}
+
+/* As ntdll does: ours first, then Windows'. */
+static int read_version(const WCHAR *program)
+{
+    int version = read_words(SETTINGS, program, NULL);
+    return version >= 0 ? version : read_words(LAYERS, program, NULL);
+}
+
+static BOOL write_version(const WCHAR *program, int version)
+{
+    if (!write_words(SETTINGS, program, version)) return FALSE;
+    return read_words(LAYERS, program, NULL) < 0 || write_words(LAYERS, program, -1);
 }
 
 static INT_PTR CALLBACK page_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
@@ -130,7 +158,7 @@ static INT_PTR CALLBACK page_proc(HWND window, UINT message, WPARAM wparam, LPAR
         SetWindowLongPtrW(window, DWLP_USER, (LONG_PTR)page);
         for (i = 0; i < VERSIONS; i++)
             SendDlgItemMessageW(window, IDC_VERSION, CB_ADDSTRING, 0, (LPARAM)versions[i].name);
-        i = read_settings(page->program, NULL);
+        i = read_version(page->program);
         CheckDlgButton(window, IDC_USE, i >= 0 ? BST_CHECKED : BST_UNCHECKED);
         SendDlgItemMessageW(window, IDC_VERSION, CB_SETCURSEL, i >= 0 ? i : FIRST_CHOICE, 0);
         EnableWindow(GetDlgItem(window, IDC_VERSION), i >= 0);
@@ -147,10 +175,17 @@ static INT_PTR CALLBACK page_proc(HWND window, UINT message, WPARAM wparam, LPAR
         return FALSE;
 
     case WM_NOTIFY:
+        if (((NMHDR *)lparam)->idFrom == IDC_LEARN &&
+            (((NMHDR *)lparam)->code == NM_CLICK || ((NMHDR *)lparam)->code == NM_RETURN))
+        {
+            /* Help and Support, on its page about this (helpctr.c). */
+            ShellExecuteW(window, NULL, L"C:\\windows\\system32\\helpctr.exe", L"compatibility_tab", NULL, SW_SHOWNORMAL);
+            return TRUE;
+        }
         if (((NMHDR *)lparam)->code != PSN_APPLY) return FALSE;
         use = IsDlgButtonChecked(window, IDC_USE);
         i = use ? (int)SendDlgItemMessageW(window, IDC_VERSION, CB_GETCURSEL, 0, 0) : -1;
-        if (write_settings(page->program, i))
+        if (write_version(page->program, i))
             SetWindowLongPtrW(window, DWLP_MSGRESULT, PSNRET_NOERROR);
         else
         {
@@ -259,7 +294,7 @@ static HRESULT WINAPI init_Initialize(IShellExtInit *iface, LPCITEMIDLIST folder
         wcscpy(path, target);
     }
     if (lstrcmpiW(PathFindExtensionW(path), L".exe") || PathIsDirectoryW(path)) return S_OK;
-    /* The path as ntdll and XP's tab have it. */
+    /* The path as ntdll has it. */
     length = GetLongPathNameW(path, target, MAX_PATH);
     wcscpy(page->program, length && length < MAX_PATH ? target : path);
     return S_OK;
@@ -291,10 +326,12 @@ static ULONG WINAPI sheet_Release(IShellPropSheetExt *iface)
 static HRESULT WINAPI sheet_AddPages(IShellPropSheetExt *iface, LPFNADDPROPSHEETPAGE add, LPARAM lparam)
 {
     struct page *page = from_sheet(iface);
+    INITCOMMONCONTROLSEX controls = {sizeof(controls), ICC_LINK_CLASS};
     PROPSHEETPAGEW sheet = {.dwSize = sizeof(sheet)};
     HPROPSHEETPAGE handle;
 
     if (!page->program[0]) return S_OK;
+    InitCommonControlsEx(&controls);
     sheet.dwFlags = PSP_USECALLBACK;
     sheet.hInstance = module;
     sheet.pszTemplate = MAKEINTRESOURCEW(DLG_PAGE);

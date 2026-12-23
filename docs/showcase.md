@@ -9,21 +9,14 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
-## The Compatibility tab, and one of our own
+## The LunaticOS tab: another Windows for one program
 
-XP's own Compatibility tab is back in the Properties of a program and of a shortcut to one. A program set to Windows 95, 98,
-NT 4.0 or 2000 sees that version, and so do the programs it starts. The display settings are kept but do nothing yet,
-and there are [other limits](architecture.md#limits) ([plan](../plans/compatibility-tab.md)).
+The Properties of a program, and of a shortcut to one, have a LunaticOS tab. It sets which version of Windows the program finds,
+from Windows 95 to 11, for old programs that want an old one and new ones that refuse Windows XP: a .NET 10 program starts that way.
+The programs that it starts find the same version. XP's own Compatibility tab, which ended at Windows 2000, made way for it
+([plan](../plans/compatibility-tab.md), [limits](architecture.md#limits)).
 
-<img src="images/showcase/compatibility-tab.png" alt="The Compatibility tab in Solitaire's Properties: compatibility mode for Windows 98 / Windows Me, 256 colors and Disable visual themes are ticked" width="366" />
-
-*Bench, 2026-12-23.*
-
-XP's tab ends at Windows 2000. The LunaticOS tab beside it goes on from there: a program that refuses Windows XP can be told that it
-runs on Windows Vista, 7, 8, 10 or 11. A .NET 10 program starts that way. Help and Support has a page about both tabs, which
-"Learn more" opens.
-
-<img src="images/showcase/lunaticos-tab.png" alt="The LunaticOS tab in the Properties of a shortcut to Solitaire, beside XP's Compatibility tab: Run this program as if on Windows 7 is ticked" width="366" />
+<img src="images/showcase/lunaticos-tab.png" alt="The LunaticOS tab in the Properties of a shortcut to Solitaire: Run this program as if on Windows 98 / Windows Me is ticked" width="366" />
 
 *Bench, 2026-12-23.*
 

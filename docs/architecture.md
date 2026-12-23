@@ -1116,23 +1116,26 @@ Synth". Wine has no software synth for `midiOut`: its MIDI devices are the ALSA 
   every start and offers to repair them when they are missing.
 - `tests/midi-synth.c` checks it (PASS or FAIL, also on a real XP).
 
-## The Compatibility and LunaticOS tabs (`slayerxp.dll`, `xp-explorer/helpers/lunaticcompat.c`)
+## The LunaticOS tab (`xp-explorer/helpers/lunaticcompat.c`)
 
-The Compatibility tab in the Properties of a program and of a shortcut to one is XP's own `slayerxp.dll`
-([plan](../plans/compatibility-tab.md)); `w4w extras` registers it (`compatibilityRegistry`). It saves through Wine's
-`apphelp.dll` (patch L0016) into `HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers`: a value named by the
-program's full path, such as `WIN98 256COLOR`. "Learn more" is an `hcp://` link, which opens Help and Support at its page about this (`compat.htm`).
+The LunaticOS tab in the Properties of a program and of a shortcut to one holds the settings for that program
+([plan](../plans/compatibility-tab.md)): so far the version of Windows that it finds, from Windows 95 to 11. It takes the place of XP's
+own Compatibility tab (`slayerxp.dll`), whose list is fixed in Microsoft's DLL, ends at Windows 2000, and which drops the settings that
+it does not know when it saves.
 
-The **LunaticOS** tab beside it is ours, for what XP's tab does not offer: Windows Vista, 7, 8, 10 and 11.
-`C:\xp\bin\lunaticcompat.dll` is a 32-bit property sheet handler for `exefile` and `lnkfile`, registered by `w4w extras` under a name
-that sorts after XP's, so that its tab stands to the right. A shortcut's settings are its target's; a shortcut to anything but an
-`.exe` has no such tab. It keeps words of its key that it does not know.
+- `C:\xp\bin\lunaticcompat.dll` is a 32-bit property sheet handler for `exefile` and `lnkfile`, registered by `w4w extras`. A
+  shortcut's settings are its target's; a shortcut to anything but an `.exe` has no such tab, and neither have several files at once.
+- It keeps them in `HKCU\Software\win4wine\Compatibility`: a value named by the program's full path, with words in it, the form
+  of Windows' own `AppCompatFlags\Layers`. Words that it does not know are kept. A version that the user's `Layers` has is shown too,
+  and is taken out there when the page saves.
+- "Learn more" opens Help and Support at its page about this (`compat.htm`).
+- Programs that call Windows' own functions for this still find them (`GetPermLayers` and `SetPermLayers` in Wine's `apphelp.dll`,
+  patch L0016); they write to `Layers`.
 
 When a program starts, ntdll (`version_init`, patches L0017 and L0018) takes its Windows version from the first of these that names one:
 
-1. `HKCU\Software\win4wine\Compatibility`, our own layers in the same form (`WIN7RTM`, `WIN10RTM`, `WIN11RTM` …). They have
-   their own key because XP's tab drops the words that it does not know when it saves;
-2. `AppCompatFlags\Layers` of the user, then of the machine;
+1. `HKCU\Software\win4wine\Compatibility`, the tab's (`WIN98`, `WIN7RTM`, `WIN10RTM` …);
+2. `HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers`, then the same key of the machine (`HKLM`);
 3. the variable `__COMPAT_LAYER`, only for a program with no entry in 1 and 2. A program with an entry gets it set to its layers, so
    the programs it starts inherit them (an installer's second process);
 4. Wine's own: `HKCU\Software\Wine\AppDefaults` by file name, then the prefix's version (XP).
@@ -1144,14 +1147,16 @@ but Wine runs them from `C:\windows\syswow64`. A program there therefore also ha
 
 Measured on the bench, 2026-12-23:
 
-- **Display settings do nothing yet.** "Run in 256 colors", "Run in 640 x 480 screen resolution" and "Disable visual themes" are
-  kept, but no program runs differently (task 4 of the plan).
+- **XP's display settings are missing**: 256 colors, 640x480 and no visual themes. They come onto the tab when they have an effect
+  (task 4 of the plan).
+- A version for a program in the machine's `Layers` (`HKLM`) is not shown on the tab. A version chosen there wins over it, but it
+  cannot be switched off there.
 - **An entry belongs to the path, not to the file.** The same program started through another drive letter (`Z:\home\…` instead of
   `H:\…`) does not find it. Upper and lower case, and the short (8.3) name, make no difference.
 - **Batch and PIF files have no tab**, unlike on XP. Wine runs them with `cmd.exe`, and an entry for the batch file is not looked at.
 - **Only the version changes that a program is told.** What a newer Windows has and XP lacks is not added, and .NET 11 needs processor
   instructions that the EeePC lacks (tasks 5 to 7).
-- "Windows NT 4.0 (Service Pack 5)" shows up as Service Pack 6a, Wine's own NT 4.0.
+- Windows NT 4.0 is the one with Service Pack 6a; XP's tab had Service Pack 5.
 - A program with an entry of its own takes nothing from the program that started it, not even settings its entry does not mention.
   Whether Windows does the same was not measured.
 

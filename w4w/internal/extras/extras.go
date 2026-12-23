@@ -56,8 +56,8 @@ path as columns and in the task pane's Details section of folder windows, and
 image a CD drive (linux-launch.exe, iso-mount); network drives over SMB, with
 XP's Map Network Drive and Disconnect dialogs and a network provider of ours
 (lunaticnp.dll, smb-connect); XP's Sharing tab, which shares folders through
-Samba (ntshrui.dll, lunaticshare.dll, smb-share); XP's Compatibility tab
-(slayerxp.dll, plans/compatibility-tab.md); Control Panel's User
+Samba (ntshrui.dll, lunaticshare.dll, smb-share); our LunaticOS tab in
+a program's Properties (lunaticcompat.dll, plans/compatibility-tab.md); Control Panel's User
 Accounts, which opens XP's accounts dialog (our nusrmgr.cpl); Control Panel's
 Bluetooth Devices in XP's look (our bthprops.cpl, plans/bluetooth.md); and XP's Regional
 and Language Options, whose input languages the session's keyboard layout follows
@@ -80,7 +80,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "71"
+const Version = "72"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -150,13 +150,12 @@ const (
 	sharing         = "ntshrui.dll"
 	sharingPage     = "{f81e9010-6ea4-11ce-a7ff-00aa003ca9f6}"
 	sharingCopyHook = "{40dd6e20-7c17-11ce-a804-00aa003ca9f6}"
-	// XP's Compatibility tab in the Properties of a program and of a shortcut to one
-	// (assets/shell). It keeps its settings through apphelp.dll (Wine patch L0016).
+	// Our tab in the Properties of a program and of a shortcut to one
+	// (xp-explorer/helpers/lunaticcompat.c), and XP's Compatibility tab, whose place it
+	// took: versions 70 and 71 installed that.
+	lunaticPage       = "{5A0C6B1E-7D42-4C39-9E11-3B8F6D20C457}"
 	compatibility     = "slayerxp.dll"
 	compatibilityPage = "{513D916F-2A8E-4F51-AEAB-0CBC76FB1AF8}"
-	// Our own tab beside it (xp-explorer/helpers/lunaticcompat.c), for settings that
-	// XP's does not have.
-	lunaticPage = "{5A0C6B1E-7D42-4C39-9E11-3B8F6D20C457}"
 	// shgina.dll's Shell.LocalMachine, which ntshrui asks whether guests may come
 	// in: lunaticshare.dll's.
 	localMachine = "{60664caf-af0d-0005-a300-5c7d25ff22a0}"
@@ -362,8 +361,8 @@ func registry(language string) *xpprefix.Reg {
 	for _, name := range []string{"NoPublishingWizard", "NoOnlinePrintsWizard"} {
 		r.Add(cu+`Policies\Explorer`, name, "1", "REG_DWORD")
 	}
-	// Links into XP's Help (hcp://...), such as the Compatibility tab's "Learn
-	// more", open our Help and Support (helpctr.exe).
+	// Links into XP's Help (hcp://...), which XP's dialogs have, open our Help and
+	// Support (helpctr.exe).
 	r.Add(`HKCR\HCP`, def, "URL:Help Center Pluggable Protocol")
 	r.Add(`HKCR\HCP`, "URL Protocol", "")
 	r.Add(`HKCR\HCP\shell\open\command`, def, `"C:\windows\system32\helpctr.exe" -url "%1"`)
@@ -482,16 +481,14 @@ func registry(language string) *xpprefix.Reg {
 	for _, key := range []string{"*", "Directory"} {
 		r.Add(`HKCR\`+key, "Details", linuxDetails)
 	}
-	// The LunaticOS tab in the Properties of programs and of shortcuts to them. The
-	// shell shows the tabs in the order of their handlers' names, so this one comes
-	// after XP's Compatibility tab ("ShimLayer Property Page").
+	// The LunaticOS tab in the Properties of programs and of shortcuts to them.
 	r.Add(`HKCR\CLSID\`+lunaticPage, def, "LunaticOS Compatibility Page")
 	r.Add(`HKCR\CLSID\`+lunaticPage+`\InprocServer32`, def, `C:\xp\bin\lunaticcompat.dll`)
 	r.Add(`HKCR\CLSID\`+lunaticPage+`\InprocServer32`, "ThreadingModel", "Apartment")
 	r.Add(`HKLM\Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved`,
 		lunaticPage, "LunaticOS Compatibility Page")
 	for _, item := range []string{"exefile", "lnkfile"} {
-		r.Add(`HKCR\`+item+`\shellex\PropertySheetHandlers\ShimLayer Property Page, LunaticOS`, def, lunaticPage)
+		r.Add(`HKCR\`+item+`\shellex\PropertySheetHandlers\LunaticOS`, def, lunaticPage)
 	}
 	// "Open in Linux Terminal" (linuxcols.dll's second class), which starts
 	// linux-launch.exe (session/linux-launch.c).
@@ -638,23 +635,6 @@ func sharingRegistry() *xpprefix.Reg {
 		hex.EncodeToString(readOnlyShare), "REG_BINARY")
 	// Wine's netapi32 passes the shares to ours (patch 0176).
 	r.Add(`HKLM\Software\win4wine`, "ShareProvider", `C:\xp\bin\lunaticshare.dll`)
-	return r
-}
-
-// compatibilityRegistry is what XP's setup registers for slayerxp.dll
-// (HIVECLS.INF, HIVESFT.INF), for programs and shortcuts. XP also shows the tab
-// for batch and PIF files, where Wine would not follow its settings.
-func compatibilityRegistry() *xpprefix.Reg {
-	r := xpprefix.NewReg()
-	key := `HKCR\CLSID\` + compatibilityPage
-	r.Add(key, def, "Compatibility Page")
-	r.Add(key+`\InprocServer32`, def, compatibility)
-	r.Add(key+`\InprocServer32`, "ThreadingModel", "Apartment")
-	r.Add(`HKLM\Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved`,
-		compatibilityPage, "Compatibility Page")
-	for _, item := range []string{"exefile", "lnkfile"} {
-		r.Add(`HKCR\`+item+`\shellex\PropertySheetHandlers\ShimLayer Property Page`, def, compatibilityPage)
-	}
 	return r
 }
 
@@ -1191,6 +1171,13 @@ func removals() string {
 	for _, key := range oldVerbs {
 		b.WriteString(`[-HKEY_CLASSES_ROOT\` + key + "\\shell\\linuxterminal]\r\n\r\n")
 	}
+	// XP's Compatibility tab, and the name our tab had beside it.
+	for _, item := range []string{"exefile", "lnkfile"} {
+		for _, name := range []string{"ShimLayer Property Page", "ShimLayer Property Page, LunaticOS"} {
+			b.WriteString(`[-HKEY_CLASSES_ROOT\` + item + `\shellex\PropertySheetHandlers\` + name + "]\r\n\r\n")
+		}
+	}
+	b.WriteString(`[-HKEY_CLASSES_ROOT\CLSID\` + compatibilityPage + "]\r\n\r\n")
 	return "Windows Registry Editor Version 5.00\r\n\r\n" + b.String()
 }
 
@@ -1391,9 +1378,13 @@ func copyFiles(assets, prefix string) {
 			must(pyshutil.CopyFile(path, filepath.Join(native, filepath.Base(path))))
 		}
 	}
+	system := filepath.Join(prefix, "drive_c/windows/syswow64")
+	// An extraction of versions 70 and 71 still has XP's Compatibility tab.
+	for _, dir := range []string{native, system} {
+		must(pyshutil.Unlink(filepath.Join(dir, compatibility)))
+	}
 	// XP's screen savers where the Screen Saver tab looks for them: the 32-bit
 	// system directory (syswow64), with logon.scr ("Windows XP") from the cpl group.
-	system := filepath.Join(prefix, "drive_c/windows/syswow64")
 	for _, path := range concat([]string{filepath.Join(assets, "cpl/logon.scr")}, pyshutil.Glob(filepath.Join(assets, "screensavers"), "*.scr")) {
 		if pyshutil.IsFile(path) && pyshutil.IsDir(system) {
 			must(pyshutil.CopyFile(path, filepath.Join(system, filepath.Base(path))))
@@ -1572,7 +1563,7 @@ func Stage(prefix string) {
 		}
 	}
 	for _, name := range concat(intl, com, network, printDLLs, systemProperties, settings, searchNative,
-		[]string{sharing, compatibility, sp2Strings, photoWizard}) {
+		[]string{sharing, sp2Strings, photoWizard}) {
 		source, target := filepath.Join(prefix, "drive_c/xp/native", name), filepath.Join(system, name)
 		if pyshutil.IsFile(source) && !samefile.Same(source, target) {
 			temporary := filepath.Join(system, "."+name+".xp")
@@ -1680,9 +1671,6 @@ func apply(prefix, wine string) error {
 	regedit(wine, prefix, findRegistry(assets))
 	if pyshutil.IsFile(filepath.Join(assets, "network", sharing)) {
 		regedit(wine, prefix, sharingRegistry().Text())
-	}
-	if pyshutil.IsFile(filepath.Join(assets, "shell", compatibility)) {
-		regedit(wine, prefix, compatibilityRegistry().Text())
 	}
 	if hasPrint(assets) {
 		regedit(wine, prefix, printRegistry().Text())
