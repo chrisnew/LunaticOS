@@ -110,7 +110,8 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (12:49-13:09, log `~/setup-sync22c.log`).
 - **Why:** the user saw window frames flash white while resizing (Wine L0014 and the changed 0083, 2042b17e;
   [plans/upstream-sync-2026-12-22.md](../../plans/upstream-sync-2026-12-22.md), "The frame flash").
-- **Result:** exit 0; `.xp-extras` `69 b139d2d5…+media4 mono-10.4.1`, `w4w extras --check` 0. In the session: see the plan.
+- **Result:** exit 0; `.xp-extras` `69 b139d2d5…+media4 mono-10.4.1`, `w4w extras --check` 0. Resizing Notepad and My
+  Computer for 12 s each (`tests/resize-flash.py`): 0 of 951 and 0 of 872 samples not Luna (before, Notepad: 270 of 1022).
 - **Undo:** logged off: `mv .local/wine-install .local/wine-install-new && mv .local/wine-install-old .local/wine-install`,
   `git checkout -B master 31475882`, `scripts/setup.sh --media ISO` again.
 - **Setup:** yes: setup builds Wine from `wine/patches` and did the rest here; nothing was done by hand.
