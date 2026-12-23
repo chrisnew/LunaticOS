@@ -2,8 +2,8 @@
 
 Status (2026-12-23): **tasks 1–10, 13 (the WPF caption) and 14 (Wine Mono) done on the bench; task 11: installed on the EeePC with
 the user's go of 2026-12-23, its checks are done but for the log off, a second logon's time and the VGA
-monitor; they found a frame that flashes in a resize, fixed on the bench (Wine L0014, 0083)** and waiting for the user's go for a
-second Wine deploy. Backup of the prefix's settings there:
+monitor; they found a frame that flashes in a resize, fixed on the bench (Wine L0014, 0083)** and
+deployed with a second setup (13:09); the user's logon is next. Backup of the prefix's settings there:
 `.local/backup-2026-12-23-sync22`; checkout at `31475882` (before: `84572bc`); Wine deployed with `container-build.sh --deploy`,
 then `scripts/setup.sh` (log `~/setup-sync22.log`). After that: the user logs on for the checks, then the merge mark (task 12).
 
@@ -23,11 +23,16 @@ Task 11 so far (2026-12-23, logged off since before 11:26):
     there (12.3 s) and run on Xvfb (3.0 s): PASS, runtime 4.0.30319.
 - LOG.md has the entry. The checks: see "Results" below; my test files and settings are removed from the EeePC.
 
-**Open questions for the user:**
-- **Q-a: deploy the Wine with L0014 and 0083?** It needs about 15 minutes logged off, then a logon (which also gives the second
-  logon's time, check 6). Without it, the frame keeps flashing in a resize.
-- **Q-b: WPF's black boxes on the GMA 3150:** let setup write `DisableHWAcceleration=1` for every install (WPF then draws in software,
-  right everywhere, slower on machines with a good GPU), or leave it (only WPF programs on such old GPUs are affected).
+**The user's answers (2026-12-23):**
+- **Deploy the Wine with L0014 and 0083 and run setup again: yes** (the user logs off for it; no reboot). The user
+  logged off at 12:47: clean, no crash, no program left (check 6's log off: good). The prefix's settings are saved in
+  `.local/backup-2026-12-23-l0014`. Wine `b139d2d5…` is swapped in (the one up to L0013 is `wine-install-old`), checkout at `cb10f9f1`,
+  `scripts/setup.sh` 12:49–13:09, exit 0, `.xp-extras` `69 b139d2d5…+media4 mono-10.4.1`, `--check` 0; LOG.md has the entry.
+  **Waiting for the user to log on,** then: time to the taskbar, `~/w4w-checks/resize-flash.py`
+  on Notepad and My Computer.
+- **WPF's black boxes on the GMA 3150** (setup writes `DisableHWAcceleration=1` for every install, or not): **open, the user wants to
+  see it first**, on the EeePC after the deploy: the .NET 10 test program with and without the value, side by side. The program is
+  there in `~/w4w-checks/nettest` (from the container w4w-sync22, `/tmp/nettest`); it needs `HKCU\Software\Wine\AppDefaults\nettest.exe` `Version`=`win10`. Take both off afterwards.
 
 Asked by the user on 2026-12-22 ("check upstream if there's something interesting we can adopt"). How: skill `upstream-sync`.
 Previous: [upstream-sync-2026-12-20.md](upstream-sync-2026-12-20.md) (read up to `0a63cc2`). Its merge mark is not made yet, so
@@ -51,7 +56,7 @@ nothing was compiled or run. The timings are upstream's, on their machines.
 | 8 | `8d5e1a64` `a048ac9d` | Linux programs with their own title bar get no XP frame | `3e9b17fb` | done on the bench 2026-12-23 |
 | 9 | `a803e633` `2497ddd2` | Default title of file dialogs; end of a registry query table | `aff22355` (U0030, U0031) | done; their own cases not tried here |
 | 10 | `1c81600f` `33aeb089` | Modern .NET programs start | `1190d391` (registry profile 30) | done on the bench 2026-12-23 |
-| 11 | | The EeePC: push, checkout, setup (Wine, bridge, `w4w extras`/`pins`/`stage`), log off and on; the checks below | | installed 2026-12-23 (`31475882`); checks done but for log off, second logon and VGA; **a second Wine deploy waits for the user** |
+| 11 | | The EeePC: push, checkout, setup (Wine, bridge, `w4w extras`/`pins`/`stage`), log off and on; the checks below | | installed 2026-12-23 (`31475882`); checks done but for log off, second logon and VGA; second Wine deployed 13:09; checks with the user logged on next |
 | 12 | | The `-s ours` merge and the row in docs/upstream-sync.md, together with the sync of 2026-12-20 | | after 11 |
 | 13 | | A WPF window's caption loses its title and buttons | Wine L0013 | done on the bench 2026-12-23, below |
 | 14 | | Wine Mono, for programs for the .NET Framework (the user, 2026-12-23: installed by default) | `scripts/wine-mono.sh`, setup, extras | done on the bench 2026-12-23, below |
