@@ -74,3 +74,29 @@ func TestMono(t *testing.T) {
 		t.Error("Wine Mono not found")
 	}
 }
+
+// A prefix that still disables mscoree in its registry gets it too, and a
+// registration that fails is told.
+func TestInstallMono(t *testing.T) {
+	dir := t.TempDir()
+	wine := filepath.Join(dir, "wine")
+	for _, c := range []struct {
+		code string
+		want bool
+	}{{"0", true}, {"3", false}} {
+		script := "#!/bin/sh\necho \"$WINEDLLOVERRIDES\" >> " + dir + "/env\nexit " + c.code + "\n"
+		if err := os.WriteFile(wine, []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if got := installMono(dir, wine); got != c.want {
+			t.Errorf("exit %s: %v", c.code, got)
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "env"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := strings.Repeat("mscoree=b;mshtml=\n", 4); string(data) != want {
+		t.Errorf("environment %q, not %q", data, want)
+	}
+}

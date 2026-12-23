@@ -79,11 +79,14 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "68"
+const Version = "69"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
 const monoVersion = "10.4.1"
+
+// monoState is what the marker says once Wine Mono is registered.
+const monoState = " mono-" + monoVersion
 
 // monoDir is where scripts/wine-mono.sh puts it, one of the places Wine looks in.
 var monoDir = "/usr/share/wine/mono"
@@ -1558,7 +1561,7 @@ func wanted(wine string) string {
 	xpExplorer()
 	state := Version + " " + xpprefix.WineBuild(wine)
 	if hasMono() {
-		state += " mono-" + monoVersion
+		state += monoState
 	}
 	return state
 }
@@ -1570,15 +1573,21 @@ func hasMono() bool {
 // installMono registers mscoree, which every other step here leaves disabled
 // (WINEDLLOVERRIDES): with Wine Mono there it installs Mono's support package, the
 // .NET Framework's folders and registry keys that programs and installers look
-// for. Without Wine Mono it would open Wine's offer to download it.
-func installMono(prefix, wine string) {
-	e := env(prefix, "WINEDLLOVERRIDES=mshtml=")
+// for. Without Wine Mono it would open Wine's offer to download it. A prefix
+// from before registry profile 30 still disables mscoree in its registry, which
+// only w4w stage, after this, takes out: the environment's "b" overrides it.
+// It tells whether both registered.
+func installMono(prefix, wine string) bool {
+	e := env(prefix, "WINEDLLOVERRIDES=mscoree=b;mshtml=")
+	done := true
 	// The 64-bit one installs the package; each registers its own classes.
 	for _, regsvr32 := range []string{`C:\windows\system32\regsvr32.exe`, `C:\windows\syswow64\regsvr32.exe`} {
 		if code := xputil.Run(e, false, 10*time.Minute, wine, regsvr32, "/s", "mscoree.dll"); code != 0 {
 			fmt.Printf("* mscoree did not register (regsvr32 returned %d)\n", code)
+			done = false
 		}
 	}
+	return done
 }
 
 func configString(o *pyjson.Object, key string) string {
@@ -1700,9 +1709,13 @@ func apply(prefix, wine string) error {
 	} else {
 		fmt.Println("* Left out: XP's accessories and games, which were not extracted")
 	}
+	state := wanted(wine)
 	if hasMono() {
 		fmt.Println("* Wine Mono, for programs for the .NET Framework")
-		installMono(prefix, wine)
+		if !installMono(prefix, wine) {
+			// Not in the marker, so that the next setup tries again.
+			state = strings.TrimSuffix(state, monoState)
+		}
 		stop(wine, prefix)
 	} else {
 		fmt.Println("* Left out: Wine Mono, which is not installed (scripts/wine-mono.sh)")
@@ -1712,7 +1725,7 @@ func apply(prefix, wine string) error {
 	addFileTypes(assets, prefix, wine)
 	stop(wine, prefix)
 	Stage(prefix)
-	must(xputil.WriteText(filepath.Join(prefix, Marker), wanted(wine)+"\n"))
+	must(xputil.WriteText(filepath.Join(prefix, Marker), state+"\n"))
 	return nil
 }
 

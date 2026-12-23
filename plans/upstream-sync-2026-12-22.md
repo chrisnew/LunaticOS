@@ -1,7 +1,25 @@
 # Taking upstream win4wine's work of 2026-12-20 to 12-23 into LunaticOS
 
-Status (2026-12-23): **tasks 1–10, 13 (the WPF caption) and 14 (Wine Mono) done on the bench; the EeePC waits for the user's
-go** (task 11: a new Wine, setup, log off and on; it was not on the network on 2026-12-23). After that: the merge mark (task 12).
+Status (2026-12-23): **tasks 1–10, 13 (the WPF caption) and 14 (Wine Mono) done on the bench; task 11 (the EeePC) under way with
+the user's go of 2026-12-23** (Wine, setup; not a reboot). Backup of the prefix's settings there:
+`.local/backup-2026-12-23-sync22`; checkout at `b1e71880` (before: `84572bc`); Wine deployed with `container-build.sh --deploy`,
+then `scripts/setup.sh` (log `~/setup-sync22.log`). After that: the user logs on for the checks, then the merge mark (task 12).
+
+Task 11 so far (2026-12-23, logged off since before 11:26):
+- Wine deployed (digest `37d5bbbd…`, the committed series; the previous install is `wine-install-old`); checkout at `b1e71880`.
+- `scripts/setup.sh`, first run 11:29–11:49, exit 0: packages (only `curl` was new), `w4w`, Wine kept as deployed, Wine Mono 10.4.1
+  in `/usr/share/wine/mono` (234 MB), the bridge (~7 min), the prefix (~10 min). Its `ea_inode` warning is known
+  (plans/acl-overhaul.md). **Mono was not registered in the prefix**, though `.xp-extras` said so: no
+  `C:\windows\Microsoft.NET`; prefix.log: "mscoree did not register (regsvr32 returned 3)".
+  - Cause: prefixes from before registry profile 30 have `"mscoree"=""` in `HKCU\Software\Wine\DllOverrides`; `w4w stage` takes it
+    out, but setup runs `w4w extras` first. The bench's prefix had been staged before, so it did not show there.
+  - Fix (extras 69): the registration runs with `mscoree=b` in the environment; when it fails, the marker leaves Mono out, and
+    setup warns, so the next run tries again. Tests: `TestInstallMono`. Bench: w4w-sync22 put back into the old state (code 3
+    reproduced), then the additions with the fix: see "Task 14".
+  - Next: commit, push, then checkout and `scripts/setup.sh` on the EeePC a second time, still logged off.
+- For the checks, `~/w4w-checks` there holds the .NET 10 program (`nettest/`), `capt.py` (WPF captions) and `resize.py` (drags a
+  window's corner); delete it afterwards. There is no CPU sample of a resize with the old Wine, so check 1 has no "before".
+- Next: the LOG.md entry, then ask the user to log on and leave the machine alone for the checks.
 
 Asked by the user on 2026-12-22 ("check upstream if there's something interesting we can adopt"). How: skill `upstream-sync`.
 Previous: [upstream-sync-2026-12-20.md](upstream-sync-2026-12-20.md) (read up to `0a63cc2`). Its merge mark is not made yet, so
@@ -25,7 +43,7 @@ nothing was compiled or run. The timings are upstream's, on their machines.
 | 8 | `8d5e1a64` `a048ac9d` | Linux programs with their own title bar get no XP frame | `3e9b17fb` | done on the bench 2026-12-23 |
 | 9 | `a803e633` `2497ddd2` | Default title of file dialogs; end of a registry query table | `aff22355` (U0030, U0031) | done; their own cases not tried here |
 | 10 | `1c81600f` `33aeb089` | Modern .NET programs start | `1190d391` (registry profile 30) | done on the bench 2026-12-23 |
-| 11 | | The EeePC: push, checkout, setup (Wine, bridge, `w4w extras`/`pins`/`stage`), log off and on; the checks below | | **waits for the user's go** |
+| 11 | | The EeePC: push, checkout, setup (Wine, bridge, `w4w extras`/`pins`/`stage`), log off and on; the checks below | | under way 2026-12-23, see the status |
 | 12 | | The `-s ours` merge and the row in docs/upstream-sync.md, together with the sync of 2026-12-20 | | after 11 |
 | 13 | | A WPF window's caption loses its title and buttons | Wine L0013 | done on the bench 2026-12-23, below |
 | 14 | | Wine Mono, for programs for the .NET Framework (the user, 2026-12-23: installed by default) | `scripts/wine-mono.sh`, setup, extras | done on the bench 2026-12-23, below |
@@ -96,7 +114,9 @@ WPF: 0 of 60 half painted; `gl-child` passes.
   registry keys that installers look for. The extras' marker names Mono, so an existing prefix gets it with the next setup.
 - Checked on a new prefix (`bench.sh up`, which mounts one copy for all containers) and on an existing one: programs built with
   the 2.0 and 4.0 compilers run and show XP's look ([showcase](../docs/showcase.md)). The .NET 10 programs still run with it.
-- setup.sh itself was not run as a whole: the bench has its own way in. The EeePC is the first full run (task 11).
+- setup.sh itself was not run as a whole: the bench has its own way in. The EeePC was the first full run (task 11), and showed
+  that a prefix which still disables `mscoree` did not get it. Fixed with extras 69 and checked on w4w-sync22 in that state:
+  before, `regsvr32` returned 3; with it, both register, `Microsoft.NET\Framework` has v1.1 to v4.0, `--check` says up to date.
 
 ## Questions
 

@@ -450,6 +450,8 @@ if ! "$w4w" extras "$prefix" --check "$wine"; then
         >> "$local/prefix.log" 2>&1 ||
         { tail -20 "$local/prefix.log" >&2; printf 'The XP Explorer additions failed; see .local/prefix.log\n' >&2; exit 1; }
     printf 'Added\n'
+    "$w4w" extras "$prefix" --check "$wine" ||
+        printf 'Warning: not all of them went in (see .local/prefix.log); run setup again to retry\n' >&2
 else
     printf 'XP Explorer additions: up to date\n'
 fi
