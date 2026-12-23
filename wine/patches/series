@@ -170,6 +170,8 @@ L0017-ntdll-compat-layer-version.patch
 L0018-ntdll-win4wine-compat-key.patch
 L0019-ntdll-one-processor.patch
 L0021-ntdll-emulate-x86-64-v2.patch
+L0022-ntdll-explorer-compat-desktop.patch
+L0023-win32u-server-own-desktop-displays.patch
 L0020-d2d1-effect-impl-interface.patch
 0145-uxtheme-export-ordinals.patch
 0146-uxtheme-is-theme-active-by-policy.patch

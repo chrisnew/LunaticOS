@@ -138,6 +138,7 @@ compile "$out/windows-folder-comctl32-test.exe" -municode \
 compile "$out/perm-layers-test.exe" -municode "$root/tests/perm-layers.c" -ladvapi32
 compile "$out/version-index-test.exe" -municode "$root/tests/version-index.c" "$out/version-index-res.o"
 compile "$out/compat-version-test.exe" -municode "$root/tests/compat-version.c" -ladvapi32
+compile "$out/compat-desktop-test.exe" -municode "$root/tests/compat-desktop.c" -ladvapi32 -lgdi32 -luser32
 case ${MINGW_CC:-} in  # 64-bit only
     x86_64*) compile "$out/cpu-v2-test.exe" -Wno-array-bounds "$root/tests/cpu-v2.c" ;;
 esac

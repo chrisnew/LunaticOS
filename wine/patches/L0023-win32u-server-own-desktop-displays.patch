@@ -1,0 +1,370 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] win32u, server: a program's own desktop has its displays to itself
+
+Purpose: a program on a 640x480 desktop of its own (L0022) must not change the
+screen that the shell and the other programs see.
+XP behavior: none (XP has no virtual desktops).
+Wine before: all desktops shared one record of the displays, in the registry,
+and one list of monitors in the server, for the window station. A virtual
+desktop beside the real one overwrote both: after it, programs on the real
+desktop saw a screen of 640x480, or of the mode the game had set.
+Change: win32u of a process on a desktop named by L0022 keeps the displays below
+a volatile key of that desktop (HKLM\System\Wine Desktops). The server keeps the
+monitors of a virtual desktop with the desktop; the others go on using those of
+the window station. Such a desktop starts with the size in its name, and also
+offers the small modes that old games set (320x200 to 640x400).
+Evidence: tests/compat-desktop.c, 32-bit and 64-bit: with L0022 alone, four of its
+checks fail.
+Scope: the registry part only on those desktops. The server's part on every
+virtual desktop; one for the whole session has all its programs on it, so nothing
+changes there.
+Upstream: maybe: Wine's virtual desktops share the displays as well, but the
+registry part goes by the name of a LunaticOS setting
+---
+ dlls/win32u/font.c      |  9 ++++++
+ dlls/win32u/sysparams.c | 81 ++++++++++++++++++++++++++++++++++++++++++-------
+ server/user.h           |  2 ++
+ server/window.c         | 24 +++++++++++----
+ server/winstation.c     | 37 ++++++++++++++++++++++
+ 5 files changed, 136 insertions(+), 17 deletions(-)
+
+diff --git a/dlls/win32u/font.c b/dlls/win32u/font.c
+index a2e2ac7..dd9abc8 100644
+--- a/dlls/win32u/font.c
++++ b/dlls/win32u/font.c
+@@ -553,6 +553,9 @@ HKEY reg_create_key( HKEY root, const WCHAR *name, ULONG name_len,
+     attr.SecurityQualityOfService = NULL;
+ 
+     status = NtCreateKey( &ret, MAXIMUM_ALLOWED, &attr, 0, NULL, options, disposition );
++    /* below a volatile key, where the displays of a program's own desktop are */
++    if (status == STATUS_CHILD_MUST_BE_VOLATILE)
++        return reg_create_key( root, name, name_len, options | REG_OPTION_VOLATILE, disposition );
+     if (status == STATUS_OBJECT_NAME_NOT_FOUND)
+     {
+         static const WCHAR registry_rootW[] = { '\\','R','e','g','i','s','t','r','y','\\' };
+@@ -572,6 +575,12 @@ HKEY reg_create_key( HKEY root, const WCHAR *name, ULONG name_len,
+             nameW.Buffer = (WCHAR *)name + pos;
+             nameW.Length = (i - pos) * sizeof(WCHAR);
+             status = NtCreateKey( &ret, MAXIMUM_ALLOWED, &attr, 0, NULL, subkey_options, disposition );
++            if (status == STATUS_CHILD_MUST_BE_VOLATILE)
++            {
++                options |= REG_OPTION_VOLATILE;
++                status = NtCreateKey( &ret, MAXIMUM_ALLOWED, &attr, 0, NULL,
++                                      subkey_options | REG_OPTION_VOLATILE, disposition );
++            }
+ 
+             if (attr.RootDirectory != root) NtClose( attr.RootDirectory );
+             if (!NT_SUCCESS(status)) return 0;
+diff --git a/dlls/win32u/sysparams.c b/dlls/win32u/sysparams.c
+index bd2d116..7c646c8 100644
+--- a/dlls/win32u/sysparams.c
++++ b/dlls/win32u/sysparams.c
+@@ -46,11 +46,17 @@ static LONG dpi_context; /* process DPI awareness context */
+ 
+ static HKEY video_key, enum_key, control_key, config_key, volatile_base_key;
+ 
+-static const char devicemap_video_keyA[] = "\\Registry\\Machine\\HARDWARE\\DEVICEMAP\\VIDEO";
+-static const char enum_keyA[] = "\\Registry\\Machine\\System\\CurrentControlSet\\Enum";
+-static const char control_keyA[] = "\\Registry\\Machine\\System\\CurrentControlSet\\Control";
+-static const char config_keyA[] = "\\Registry\\Machine\\System\\CurrentControlSet\\Hardware Profiles\\Current";
+-static const char directx_keyA[] = "\\Registry\\Machine\\Software\\Microsoft\\DirectX";
++/* where the displays are kept; a program's own desktop has them elsewhere, see init_display_root */
++static char devicemap_video_keyA[128] = "\\Registry\\Machine\\HARDWARE\\DEVICEMAP\\VIDEO";
++static char enum_keyA[128] = "\\Registry\\Machine\\System\\CurrentControlSet\\Enum";
++static char control_keyA[128] = "\\Registry\\Machine\\System\\CurrentControlSet\\Control";
++static char config_keyA[128] = "\\Registry\\Machine\\System\\CurrentControlSet\\Hardware Profiles\\Current";
++static char directx_keyA[128] = "\\Registry\\Machine\\Software\\Microsoft\\DirectX";
++/* the control key as programs see it */
++static const char device_keyA[] = "\\Registry\\Machine\\System\\CurrentControlSet\\Control";
++/* the size of a program's own desktop, from its name; see init_display_root */
++static DWORD own_desktop_width, own_desktop_height;
++static size_t display_root_len = sizeof("\\Registry\\Machine") - 1;
+ 
+ static const char devpropkey_gpu_vulkan_uuidA[] = "Properties\\{233A9EF3-AFC4-4ABD-B564-C32F21F1535C}\\0002";
+ static const char devpropkey_gpu_luidA[] = "Properties\\{60B193CB-5276-4D0F-96FC-F173ABAD3EC6}\\0002";
+@@ -672,7 +678,7 @@ static BOOL read_source_from_registry( unsigned int index, struct source *source
+     if (!size || value->Type != REG_SZ) return FALSE;
+ 
+     /* DeviceKey */
+-    size = sizeof("\\Registry\\Machine");
++    size = display_root_len + 1;
+     if (value->DataLength / sizeof(WCHAR) <= size) return FALSE;
+     for (i = 0; i < value->DataLength / sizeof(WCHAR) - size; i++) source->path[i] = value_str[size + i];
+     if (!(hkey = reg_open_ascii_key( config_key, source->path ))) return FALSE;
+@@ -1866,7 +1872,7 @@ static void add_source( const char *name, UINT state_flags, UINT dpi, void *para
+ 
+     /* Wine specific config key where source settings will be held, symlinked with the logically indexed config key */
+     snprintf( source->path, sizeof(source->path), "%s\\%s\\Video\\%s\\Sources\\%s", config_keyA,
+-              control_keyA + strlen( "\\Registry\\Machine" ), gpu->guid, name );
++              control_keyA + display_root_len, gpu->guid, name );
+ 
+     if (!write_source_to_registry( source ))
+     {
+@@ -2064,12 +2070,14 @@ static SIZE *get_screen_sizes( const DEVMODEW *maximum, const DEVMODEW *modes, U
+         /* 5:3 */
+         {1280,  768},
+     };
++    /* what old games set, for a program's own desktop */
++    static const SIZE small_sizes[] = { {320, 200}, {320, 240}, {400, 300}, {512, 384}, {640, 400} };
+     UINT max_width = devmode_get( maximum, DM_PELSWIDTH ), max_height = devmode_get( maximum, DM_PELSHEIGHT );
+     SIZE *sizes, max_size = {.cx = max( max_width, max_height ), .cy = min( max_width, max_height )};
+     const DEVMODEW *mode;
+     UINT i, count;
+ 
+-    count = 1 + ARRAY_SIZE(default_sizes) + modes_count;
++    count = 1 + ARRAY_SIZE(default_sizes) + ARRAY_SIZE(small_sizes) + modes_count;
+     if (!(sizes = malloc( count * sizeof(*sizes) ))) return NULL;
+ 
+     count = add_screen_size( sizes, 0, max_size );
+@@ -2078,6 +2086,8 @@ static SIZE *get_screen_sizes( const DEVMODEW *maximum, const DEVMODEW *modes, U
+         if (default_sizes[i].cx > max_size.cx || default_sizes[i].cy > max_size.cy) continue;
+         count += add_screen_size( sizes, count, default_sizes[i] );
+     }
++    for (i = 0; own_desktop_width && i < ARRAY_SIZE(small_sizes); i++)
++        count += add_screen_size( sizes, count, small_sizes[i] );
+ 
+     for (mode = modes; mode && modes_count; mode = NEXT_DEVMODEW(mode), modes_count--)
+     {
+@@ -2681,6 +2691,13 @@ static BOOL get_default_desktop_size( DWORD *width, DWORD *height )
+     DWORD size;
+     HKEY hkey;
+ 
++    if (own_desktop_width)
++    {
++        *width = own_desktop_width;
++        *height = own_desktop_height;
++        return TRUE;
++    }
++
+     /* @@ Wine registry key: HKCU\Software\Wine\Explorer\Desktops */
+     if (!(hkey = reg_open_hkcu_key( "Software\\Wine\\Explorer\\Desktops" ))) return FALSE;
+ 
+@@ -2720,7 +2737,7 @@ static BOOL add_virtual_source( struct device_manager_ctx *ctx )
+ 
+     /* Wine specific config key where source settings will be held, symlinked with the logically indexed config key */
+     snprintf( source->path, sizeof(source->path), "%s\\%s\\Video\\%s\\Sources\\%s", config_keyA,
+-              control_keyA + strlen( "\\Registry\\Machine" ), gpu->guid, "Virtual" );
++              control_keyA + display_root_len, gpu->guid, "Virtual" );
+ 
+     if (!write_source_to_registry( source ))
+     {
+@@ -2808,6 +2825,47 @@ void reset_monitor_update_serial(void)
+     pthread_mutex_unlock( &display_lock );
+ }
+ 
++/* A program's own desktop, "Compat 640x480 program.exe" (named by ntdll for a compatibility setting),
++ * has one display of that size. Keep it apart from the real ones, which the programs on the other
++ * desktops go on using. The keys are volatile. display_lock must be held. */
++static void init_display_root(void)
++{
++    static const WCHAR prefixW[] = {'C','o','m','p','a','t',' '};
++    static BOOL init_done;
++    char *keys[] = { devicemap_video_keyA, enum_keyA, control_keyA, config_keyA, directx_keyA };
++    char root[64], path[ARRAY_SIZE(devicemap_video_keyA)];
++    WCHAR name[MAX_PATH], *p;
++    DWORD width, height;
++    unsigned int i, hash = 2166136261u;
++    HKEY hkey;
++
++    if (init_done) return;
++    init_done = TRUE;
++    if (!NtUserGetObjectInformation( NtUserGetThreadDesktop( GetCurrentThreadId() ), UOI_NAME, name, sizeof(name), NULL )) return;
++    if (wcsncmp( name, prefixW, ARRAY_SIZE(prefixW) )) return;
++
++    for (p = name; *p; p++) hash = (hash ^ (*p >= 'A' && *p <= 'Z' ? *p + 'a' - 'A' : *p)) * 16777619;
++    /* not in Software, which differs for 32-bit programs */
++    snprintf( root, sizeof(root), "\\Registry\\Machine\\System\\Wine Desktops\\%08x", hash );
++    if (!(hkey = reg_create_ascii_key( NULL, root, REG_OPTION_VOLATILE, NULL ))) return;
++    NtClose( hkey );
++
++    for (i = 0; i < ARRAY_SIZE(keys); i++)
++    {
++        snprintf( path, sizeof(path), "%s%s", root, keys[i] + display_root_len );
++        strcpy( keys[i], path );
++    }
++    display_root_len = strlen( root );
++    if ((p = wcschr( name + ARRAY_SIZE(prefixW), ' ' ))) *p = 0;
++    if (parse_size( name + ARRAY_SIZE(prefixW), &width, &height ) && width && height)
++    {
++        own_desktop_width = width;
++        own_desktop_height = height;
++    }
++    if (config_key) NtClose( config_key );
++    config_key = reg_create_ascii_key( NULL, config_keyA, REG_OPTION_VOLATILE, NULL );
++}
++
+ static BOOL lock_display_devices( BOOL force )
+ {
+     static const WCHAR wine_service_station_name[] =
+@@ -2821,6 +2879,7 @@ static BOOL lock_display_devices( BOOL force )
+     init_display_driver(); /* make sure to load the driver before anything else */
+ 
+     pthread_mutex_lock( &display_lock );
++    init_display_root();
+ 
+     serial = get_monitor_update_serial();
+     if (!force && monitor_update_serial >= serial) return TRUE;
+@@ -3885,8 +3944,8 @@ NTSTATUS WINAPI NtUserEnumDisplayDevices( UNICODE_STRING *device, DWORD index,
+         }
+         if (info->cb >= offsetof(DISPLAY_DEVICEW, DeviceKey) + sizeof(info->DeviceKey))
+         {
+-            if (monitor) snprintf( buffer, sizeof(buffer), "%s\\Class\\%s\\%04X", control_keyA, guid_devclass_monitorA, monitor->output_id );
+-            else snprintf( buffer, sizeof(buffer), "%s\\Video\\%s\\%04x", control_keyA, source->gpu->guid, source->id );
++            if (monitor) snprintf( buffer, sizeof(buffer), "%s\\Class\\%s\\%04X", device_keyA, guid_devclass_monitorA, monitor->output_id );
++            else snprintf( buffer, sizeof(buffer), "%s\\Video\\%s\\%04x", device_keyA, source->gpu->guid, source->id );
+             asciiz_to_unicode( info->DeviceKey, buffer );
+         }
+     }
+diff --git a/server/user.h b/server/user.h
+index 9f6c3dc..08f5a47 100644
+--- a/server/user.h
++++ b/server/user.h
+@@ -86,6 +86,8 @@ struct desktop
+     unsigned int         clip_flags;       /* last cursor clip flags */
+     user_handle_t        cursor_win;       /* window that contains the cursor */
+     desktop_shm_t       *shared;           /* desktop session shared memory */
++    unsigned int         monitor_count;    /* number of monitors of a virtual desktop */
++    struct monitor_info *monitors;         /* a virtual desktop's own monitors, instead of the window station's */
+ };
+ 
+ /* user handles functions */
+diff --git a/server/window.c b/server/window.c
+index d58f643..b707987 100644
+--- a/server/window.c
++++ b/server/window.c
+@@ -245,12 +245,24 @@ static inline void update_pixel_format_flags( struct window *win )
+         win->paint_flags |= PAINT_PIXEL_FORMAT_CHILD;
+ }
+ 
+-static struct rectangle monitors_get_union_rect( struct winstation *winstation, int is_raw )
++/* the monitors of a desktop: its own if it is a virtual one, or those of the window station */
++static struct monitor_info *get_desktop_monitors( struct desktop *desktop, struct monitor_info **end )
++{
++    if (desktop->monitors)
++    {
++        *end = desktop->monitors + desktop->monitor_count;
++        return desktop->monitors;
++    }
++    *end = desktop->winstation->monitors + desktop->winstation->monitor_count;
++    return desktop->winstation->monitors;
++}
++
++static struct rectangle monitors_get_union_rect( struct desktop *desktop, int is_raw )
+ {
+     struct monitor_info *monitor, *end;
+     struct rectangle rect = {0};
+ 
+-    for (monitor = winstation->monitors, end = monitor + winstation->monitor_count; monitor < end; monitor++)
++    for (monitor = get_desktop_monitors( desktop, &end ); monitor < end; monitor++)
+     {
+         struct rectangle monitor_rect = is_raw ? monitor->raw : monitor->virt;
+         if (monitor->flags & (MONITOR_FLAG_CLONE | MONITOR_FLAG_INACTIVE)) continue;
+@@ -261,12 +273,12 @@ static struct rectangle monitors_get_union_rect( struct winstation *winstation,
+ }
+ 
+ /* returns the largest intersecting or nearest monitor, keep in sync with win32u/sysparams.c */
+-static struct monitor_info *get_monitor_from_rect( struct winstation *winstation, const struct rectangle *rect, int is_raw )
++static struct monitor_info *get_monitor_from_rect( struct desktop *desktop, const struct rectangle *rect, int is_raw )
+ {
+     struct monitor_info *monitor, *nearest = NULL, *found = NULL, *end;
+     unsigned int max_area = 0, min_distance = -1;
+ 
+-    for (monitor = winstation->monitors, end = monitor + winstation->monitor_count; monitor < end; monitor++)
++    for (monitor = get_desktop_monitors( desktop, &end ); monitor < end; monitor++)
+     {
+         struct rectangle intersect, target = is_raw ? monitor->raw : monitor->virt;
+ 
+@@ -314,7 +326,7 @@ static void map_point_raw_to_virt( struct desktop *desktop, int *x, int *y )
+     struct rectangle rect = {*x, *y, *x + 1, *y + 1};
+     struct monitor_info *monitor;
+ 
+-    if (!(monitor = get_monitor_from_rect( desktop->winstation, &rect, 1 ))) return;
++    if (!(monitor = get_monitor_from_rect( desktop, &rect, 1 ))) return;
+     width_to = monitor->virt.right - monitor->virt.left;
+     height_to = monitor->virt.bottom - monitor->virt.top;
+     width_from = monitor->raw.right - monitor->raw.left;
+@@ -600,7 +612,7 @@ struct process *get_top_window_owner( struct desktop *desktop )
+ /* get the top window size of a given desktop */
+ void get_virtual_screen_rect( struct desktop *desktop, struct rectangle *rect, int is_raw )
+ {
+-    *rect = monitors_get_union_rect( desktop->winstation, is_raw );
++    *rect = monitors_get_union_rect( desktop, is_raw );
+ }
+ 
+ /* post a message to the desktop window */
+diff --git a/server/winstation.c b/server/winstation.c
+index a36253e..c9df909 100644
+--- a/server/winstation.c
++++ b/server/winstation.c
+@@ -303,6 +303,8 @@ static struct desktop *create_desktop( const struct unicode_str *name, unsigned
+             desktop->clip_flags = 0;
+             desktop->cursor_win = 0;
+             desktop->alt_pressed = 0;
++            desktop->monitors = NULL;
++            desktop->monitor_count = 0;
+             memset( &desktop->key_repeat, 0, sizeof(desktop->key_repeat) );
+             list_add_tail( &winstation->desktops, &desktop->entry );
+             list_init( &desktop->hotkeys );
+@@ -403,6 +405,7 @@ static void desktop_destroy( struct object *obj )
+     if (desktop->global_hooks) release_object( desktop->global_hooks );
+     if (desktop->close_timeout) remove_timeout_user( desktop->close_timeout );
+     if (desktop->key_repeat.timeout) remove_timeout_user( desktop->key_repeat.timeout );
++    free( desktop->monitors );
+     release_object( desktop->winstation );
+     if (desktop->shared) free_shared_object( desktop->shared );
+ }
+@@ -644,6 +647,25 @@ DECL_HANDLER(close_winstation)
+ }
+ 
+ 
++/* set the monitors of a virtual desktop; the other desktops keep theirs */
++static unsigned __int64 set_desktop_monitors( struct desktop *desktop, const void *monitors, unsigned int size, int increment )
++{
++    unsigned int count = size / sizeof(*desktop->monitors);
++
++    if (increment || !desktop->monitors || desktop->monitor_count != count || memcmp( desktop->monitors, monitors, size ))
++    {
++        SHARED_WRITE_BEGIN( desktop->shared, desktop_shm_t )
++        {
++            shared->monitor_serial++;
++        }
++        SHARED_WRITE_END;
++    }
++    free( desktop->monitors );
++    desktop->monitors = size ? memdup( monitors, size ) : NULL;
++    desktop->monitor_count = desktop->monitors ? count : 0;
++    return desktop->shared->monitor_serial;
++}
++
+ /* set the process current window station monitors */
+ DECL_HANDLER(set_winstation_monitors)
+ {
+@@ -655,6 +677,20 @@ DECL_HANDLER(set_winstation_monitors)
+                                                            0, &winstation_ops )))
+         return;
+ 
++    if ((desktop = get_thread_desktop( current, 0 )))
++    {
++        int virtual = desktop->shared->flags & DF_WINE_VIRTUAL_DESKTOP;
++
++        if (virtual) reply->serial = set_desktop_monitors( desktop, get_req_data(), size, req->increment );
++        release_object( desktop );
++        if (virtual)
++        {
++            release_object( winstation );
++            return;
++        }
++    }
++    clear_error();
++
+     if (req->increment || winstation->monitor_count != size / sizeof(*winstation->monitors) ||
+         !winstation->monitors || memcmp( winstation->monitors, get_req_data(), size ))
+         winstation->monitor_serial++;
+@@ -665,6 +701,7 @@ DECL_HANDLER(set_winstation_monitors)
+ 
+     LIST_FOR_EACH_ENTRY(desktop, &winstation->desktops, struct desktop, entry)
+     {
++        if (desktop->monitors) continue;
+         SHARED_WRITE_BEGIN( desktop->shared, desktop_shm_t )
+         {
+             shared->monitor_serial = winstation->monitor_serial;
