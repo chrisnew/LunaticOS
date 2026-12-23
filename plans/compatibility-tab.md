@@ -7,9 +7,9 @@ the same evening (repo ba9b52f6, extras 73, Wine up to L0020; probes PASS while 
 "Use only one processor". To be looked at by the user there. Paint.NET 5.1, the user's test, has a plan of its own,
 [paint-net.md](paint-net.md). **The CPU probe (task 5) ran there: every
 instruction traps, 7.5 us a trap.** **Task 7's step 1, the emulator, is
-done** (plain C, compared with a real CPU). Next: step 2, the hook in Wine. **Open question to the user, before `CPUID` is touched (step 3
-and task 6): may Wine change that instruction in a program's memory** where the user turned it on? The file on disk stays as it is.
-The user works on paint-net.md in another session, which uses `.local/wine-upstream`: Wine work for this
+done** (plain C, compared with a real CPU). Next: step 2, the hook in Wine. **The user agreed (2026-12-23)
+that Wine changes `CPUID` in a program's memory**, only for programs where the emulation is turned on. Wine work for this happens in the
+worktree `.local/cpu` (branch `cpu-emulation`), with its own source and build. The user works on paint-net.md in another session, which uses `.local/wine-upstream`: Wine work for this
 plan needs a source of its own (`WINE_SOURCE`, `WINE_BUILD`). The user agreed to the idea and to this order. The facts below were read from the code, XP's files and the EeePC's CPU. No
 other question is open before task 5; the questions for the user are in [Decisions](#decisions).
 
@@ -274,7 +274,7 @@ For the user, when the task comes up:
 | Before task | Question | Recommendation |
 |---|---|---|
 | 5 | May the probe run on the EeePC? | yes: one program in `/tmp`, nothing installed |
-| 6 | Does changing `CPUID` in memory fit the rule "Windows binaries are never modified"? The file on disk stays as it is | yes, for programs where the user turned it on |
+| 6 (**yes**, 2026-12-23) | Does changing `CPUID` in memory fit the rule "Windows binaries are never modified"? The file on disk stays as it is | yes, for programs where the user turned it on |
 
 ## Paint.NET 5.1.12, the user's test
 
