@@ -137,6 +137,8 @@ var files = concat(
 	group("shell", "shimgvw.dll"),
 	// XP's Photo Printing Wizard, Picture Tasks' "Print pictures" (`w4w extras`, plans/mshtml.md).
 	group("shell", "photowiz.dll"),
+	// XP's Compatibility tab in a program's Properties (`w4w extras`, plans/compatibility-tab.md).
+	group("shell", "slayerxp.dll"),
 	// XP's Windows Classic theme for Display Properties (CLASSIC.THE_ on the CD).
 	group("themes", "classic.the"),
 	fromKeys(keys("tahoma.ttf", "tahomabd.ttf", "msgothic.ttc", "marlett.ttf",
@@ -308,7 +310,7 @@ func missingGroups(output string) []string {
 		"tray": {"tray/hotplug.dll", "tray/winsrv.dll", "tray/win32k.sys", "tray/netcfgx.dll", "tray/nettcpip.inf",
 			"tray/irprops.cpl"},
 		"ie": {"ie/iexplore.exe", "ie/mshta.exe"}, "wmp": {"wmp/wmplayer.exe"}, "inf": {"inf/hivecls.inf"},
-		"shell": {"shell/shimgvw.dll", "shell/photowiz.dll"},
+		"shell": {"shell/shimgvw.dll", "shell/photowiz.dll", "shell/slayerxp.dll"},
 		"media": {"media"}, "duser": {"system32/duser.dll"}, "intl": {"intl/input.dll"},
 		"themes": {"themes/Windows Classic.theme"}, "screensavers": {"screensavers/ssstars.scr"},
 		"com": {"com/actxprxy.dll"}, "network": {"network/ntshrui.dll"}, "credui": {"credui/credui.dll"},

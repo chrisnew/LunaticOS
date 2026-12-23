@@ -56,7 +56,8 @@ path as columns and in the task pane's Details section of folder windows, and
 image a CD drive (linux-launch.exe, iso-mount); network drives over SMB, with
 XP's Map Network Drive and Disconnect dialogs and a network provider of ours
 (lunaticnp.dll, smb-connect); XP's Sharing tab, which shares folders through
-Samba (ntshrui.dll, lunaticshare.dll, smb-share); Control Panel's User
+Samba (ntshrui.dll, lunaticshare.dll, smb-share); XP's Compatibility tab
+(slayerxp.dll, plans/compatibility-tab.md); Control Panel's User
 Accounts, which opens XP's accounts dialog (our nusrmgr.cpl); Control Panel's
 Bluetooth Devices in XP's look (our bthprops.cpl, plans/bluetooth.md); and XP's Regional
 and Language Options, whose input languages the session's keyboard layout follows
@@ -79,7 +80,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "69"
+const Version = "70"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -149,6 +150,10 @@ const (
 	sharing         = "ntshrui.dll"
 	sharingPage     = "{f81e9010-6ea4-11ce-a7ff-00aa003ca9f6}"
 	sharingCopyHook = "{40dd6e20-7c17-11ce-a804-00aa003ca9f6}"
+	// XP's Compatibility tab in the Properties of a program and of a shortcut to one
+	// (assets/shell). It keeps its settings through apphelp.dll (Wine patch L0016).
+	compatibility     = "slayerxp.dll"
+	compatibilityPage = "{513D916F-2A8E-4F51-AEAB-0CBC76FB1AF8}"
 	// shgina.dll's Shell.LocalMachine, which ntshrui asks whether guests may come
 	// in: lunaticshare.dll's.
 	localMachine = "{60664caf-af0d-0005-a300-5c7d25ff22a0}"
@@ -354,6 +359,11 @@ func registry(language string) *xpprefix.Reg {
 	for _, name := range []string{"NoPublishingWizard", "NoOnlinePrintsWizard"} {
 		r.Add(cu+`Policies\Explorer`, name, "1", "REG_DWORD")
 	}
+	// Links into XP's Help (hcp://...), such as the Compatibility tab's "Learn
+	// more", open our Help and Support (helpctr.exe, on its start page).
+	r.Add(`HKCR\HCP`, def, "URL:Help Center Pluggable Protocol")
+	r.Add(`HKCR\HCP`, "URL Protocol", "")
+	r.Add(`HKCR\HCP\shell\open\command`, def, `"C:\windows\system32\helpctr.exe" -url "%1"`)
 	advanced := cu + `Explorer\Advanced`
 	// XP's Internet Explorer 6 (and the Linux browser stand-in, also named
 	// iexplore.exe); IE6's engine is native in it only.
@@ -614,6 +624,23 @@ func sharingRegistry() *xpprefix.Reg {
 		hex.EncodeToString(readOnlyShare), "REG_BINARY")
 	// Wine's netapi32 passes the shares to ours (patch 0176).
 	r.Add(`HKLM\Software\win4wine`, "ShareProvider", `C:\xp\bin\lunaticshare.dll`)
+	return r
+}
+
+// compatibilityRegistry is what XP's setup registers for slayerxp.dll
+// (HIVECLS.INF, HIVESFT.INF), for programs and shortcuts. XP also shows the tab
+// for batch and PIF files, where Wine would not follow its settings.
+func compatibilityRegistry() *xpprefix.Reg {
+	r := xpprefix.NewReg()
+	key := `HKCR\CLSID\` + compatibilityPage
+	r.Add(key, def, "Compatibility Page")
+	r.Add(key+`\InprocServer32`, def, compatibility)
+	r.Add(key+`\InprocServer32`, "ThreadingModel", "Apartment")
+	r.Add(`HKLM\Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved`,
+		compatibilityPage, "Compatibility Page")
+	for _, item := range []string{"exefile", "lnkfile"} {
+		r.Add(`HKCR\`+item+`\shellex\PropertySheetHandlers\ShimLayer Property Page`, def, compatibilityPage)
+	}
 	return r
 }
 
@@ -1531,7 +1558,7 @@ func Stage(prefix string) {
 		}
 	}
 	for _, name := range concat(intl, com, network, printDLLs, systemProperties, settings, searchNative,
-		[]string{sharing, sp2Strings, photoWizard}) {
+		[]string{sharing, compatibility, sp2Strings, photoWizard}) {
 		source, target := filepath.Join(prefix, "drive_c/xp/native", name), filepath.Join(system, name)
 		if pyshutil.IsFile(source) && !samefile.Same(source, target) {
 			temporary := filepath.Join(system, "."+name+".xp")
@@ -1639,6 +1666,9 @@ func apply(prefix, wine string) error {
 	regedit(wine, prefix, findRegistry(assets))
 	if pyshutil.IsFile(filepath.Join(assets, "network", sharing)) {
 		regedit(wine, prefix, sharingRegistry().Text())
+	}
+	if pyshutil.IsFile(filepath.Join(assets, "shell", compatibility)) {
+		regedit(wine, prefix, compatibilityRegistry().Text())
 	}
 	if hasPrint(assets) {
 		regedit(wine, prefix, printRegistry().Text())

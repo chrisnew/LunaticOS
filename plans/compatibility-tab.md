@@ -1,12 +1,12 @@
 # Plan: a Compatibility tab for programs, and CPU features to hide or emulate
 
-Status (2026-12-23): **planned, not started.** The user agreed to the idea and to this order (2026-12-23). The facts below were
-read from the code, XP's files and the EeePC's CPU that day; nothing is built. Next: task 1. No question is open before
-task 5; the questions for the user are in [Decisions](#decisions).
+Status (2026-12-23): **task 1 done on the bench**, not yet on the EeePC. XP's own tab shows, saves and reads back its settings;
+they have no effect until task 2. Next: task 2 (the Windows version). The user agreed to the idea and to this order the same
+day. The facts below were read from the code, XP's files and the EeePC's CPU. No question is open before task 5; the questions
+for the user are in [Decisions](#decisions).
 
-Beside the plan (2026-12-23): the Version tab of Properties, which ended the shell, is fixed by Wine L0015 (b31b33a4), checked on
-the bench and deployed to the EeePC the same day (its probe passes there; `tools/eeepc/LOG.md`). Open: the user logs on and
-opens the Version tab of `sol.exe`; then its entry in BUGS.md becomes "fixed, checked on the EeePC".
+Beside the plan: the Version tab of Properties, which ended the shell, is fixed by Wine L0015 (b31b33a4) and works on the
+EeePC (the user, 2026-12-23).
 
 Goal: right-click a program, Properties, **Compatibility**: XP's own tab, and it works. Beside it a tab of ours, **LunaticOS**,
 with the settings that so far need winecfg or the registry: a newer Windows version, one CPU, a virtual desktop, software
@@ -32,7 +32,7 @@ colors.
 
 | # | Task | Status |
 |---|---|---|
-| 1 | XP's Compatibility tab shows and keeps its settings (`slayerxp.dll`, `GetPermLayers`, `SetPermLayers`) | open |
+| 1 | XP's Compatibility tab shows and keeps its settings (`slayerxp.dll`, `GetPermLayers`, `SetPermLayers`) | done on the bench 2026-12-23 (Wine L0016, extras 70); on the EeePC with the next Wine there |
 | 2 | The Windows version in `Layers` takes effect, and child processes inherit it | open |
 | 3 | Our tab, "LunaticOS": newer Windows versions, one CPU, virtual desktop, software drawing | open |
 | 4 | 640x480, 256 colors, no visual themes take effect | open |
@@ -46,9 +46,8 @@ Tasks 1 to 3 are the feature. Tasks 5 to 7 do not hold them up.
 
 - **XP's tab** is `SLAYERXP.DL_` in `I386` ("Compatibility Tab Shell Extension DLL", 25 KB). `w4w extract` does not take it yet.
   - It is a property sheet handler, class `{513D916F-2A8E-4F51-AEAB-0CBC76FB1AF8}`, handler name `ShimLayer Property Page`.
-    `HIVESFT.INF` line 954 lists it as approved. Its own `DllRegisterServer` seems to write the rest (its strings name
-    `lnkfile\shellex\PropertySheetHandlers`); `HIVECLS.INF` has nothing. Which file types it registers for is read off after
-    running it on the bench.
+    XP's setup registers it from `HIVECLS.INF` (lines 198, 678-680, 1116, 1432, 1836, 2046: `exefile`, `lnkfile`, `batfile`,
+    `cmdfile`, `piffile`) and `HIVESFT.INF` (954, approved). Its own `DllRegisterServer` registers only `lnkfile`.
   - Its choices are in its own string table, **not** in XP's compatibility database: Windows 95, Windows 98 / Windows Me, Windows
     NT 4.0 (Service Pack 5), Windows 2000; "Run in 256 colors", "Run in 640 x 480 screen resolution", "Disable visual themes".
     The layer names in it: `WIN95` `WIN98` `NT4SP5` `WIN2000` `256COLOR` `640X480` `DISABLETHEMES` `DISABLECICERO`.
@@ -70,10 +69,10 @@ Tasks 1 to 3 are the feature. Tasks 5 to 7 do not hold them up.
 
 ## Design
 
-- **`Layers` is the only store.** XP's tab writes it, ours adds words of its own, and Wine reads them when a program starts. No
-  second store in `AppDefaults`. Proposed words: `WIN4WINE_WIN7`, `WIN4WINE_WIN10`, `WIN4WINE_WIN11`, `WIN4WINE_ONECPU`,
-  `WIN4WINE_DESKTOP`, `WIN4WINE_SOFTDRAW`, `WIN4WINE_CPU=...`. Whether XP's tab keeps words it does not know when it saves
-  is the first thing to check in task 3; if not, ours go in a value or key of their own.
+- **XP's settings are in `Layers`, ours in a key of our own.** XP's tab drops the words it does not know when it saves (tried in
+  task 1: `WIN98 WIN4WINE_ONECPU 256COLOR DISABLETHEMES WIN4WINE_CPU=v2` became `WIN98 256COLOR 640X480 DISABLETHEMES`). So ours go
+  to `HKCU\Software\win4wine\Compatibility`, in the same form: a value named by the program's full path, with words in it.
+  Proposed: `WIN7`, `WIN10`, `WIN11`, `ONECPU`, `DESKTOP=640x480`, `SOFTDRAW`, `CPU=...`. Wine reads both when a program starts.
 - **Order**: a layer for the full path wins over `AppDefaults`, which wins over the prefix's version.
 - **Two tabs**: XP's page is a fixed dialog in a DLL that we do not change, so our options need a page of their own. Ours is a small
   shell extension in `xp-explorer/helpers/` (C, MinGW), 32-bit, loaded in XP's Explorer.
@@ -99,18 +98,31 @@ Tasks 1 to 3 are the feature. Tasks 5 to 7 do not hold them up.
    deletes the value. A probe in `tests/`, written so that it also runs with XP's own `apphelp.dll`.
 4. Bench: the tab on an `.exe` and on a shortcut; set each option, OK, open again; the value in the registry; clear it.
 
-Done when the settings survive closing Properties. Picture for the showcase only with task 2, when they do something.
+Done when the settings survive closing Properties.
+
+**As built** (2026-12-23, bench):
+
+- `slayerxp.dll` is in the extraction's `shell` group, so setup adds it to an existing extraction (it asks for the XP media).
+  It needs no DLL override: Wine has no DLL of that name. `compatibilityRegistry` in extras, version 70.
+- Only programs and shortcuts get the tab. XP also shows it for batch and PIF files, where the settings would do nothing here;
+  to be looked at again when child processes inherit them (task 2).
+- Wine L0016, measured on XP's `apphelp.dll`: `tests/perm-layers.c` passes with XP's and with ours, 32-bit and 64-bit.
+- "Learn more" said "Windows cannot access the specified device, path, or file": nothing handled `hcp://` links. Extras now
+  registers our `helpctr.exe` for them; it opens its start page. A help page about the tab is worth adding with task 3.
+- Tried on Solitaire in `H:\games`: set, OK, open again, change, clear; through a shortcut the value goes to the program's path.
+
+<img src="../docs/images/showcase/compatibility-tab.png" alt="The Compatibility tab in Solitaire's Properties: compatibility mode for Windows 98 / Windows Me, 256 colors and Disable visual themes are ticked" width="366" />
 
 Fallback, if `slayerxp.dll` does not work on Wine after a day's look: our page takes over its options too.
 
 ## Task 2: the Windows version
 
-- `version_init` in ntdll reads `Layers` for the full path first: `WIN95`, `WIN98`, `NT4SP5`, `WIN2000`, and our `WIN4WINE_WIN7`,
-  `WIN4WINE_WIN10`, `WIN4WINE_WIN11`.
+- `version_init` in ntdll reads `Layers` for the full path first: `WIN95`, `WIN98`, `NT4SP5`, `WIN2000`; and our key: `WIN7`,
+  `WIN10`, `WIN11`.
 - Children inherit it, or an installer's second process sees XP again: `__COMPAT_LAYER` in the environment, as on Windows. Check
   that a program started by hand from such a program does not surprise anybody.
 - Test: a probe that prints `GetVersionExW` and `RtlGetVersion` and starts itself once more; the .NET 10 test program with
-  `WIN4WINE_WIN10` and without the `AppDefaults` value.
+  `WIN10` in our key and without the `AppDefaults` value.
 
 ## Task 3: our tab
 
@@ -184,6 +196,9 @@ For the user, when the task comes up:
 | 6 | Does changing `CPUID` in memory fit the rule "Windows binaries are never modified"? The file on disk stays as it is | yes, for programs where the user turned it on |
 
 ## Checks on the EeePC, once deployed
+
+**The new Wine goes there before extras 70**: with a Wine older than L0016 the tab ends the shell when it is opened. `scripts/setup.sh`
+does it in this order; by hand, `container-build.sh --deploy` first. The extraction also needs `slayerxp.dll`: setup with `--media`.
 
 Properties of a program and of a shortcut; both tabs fit on 1024x600; Windows 10 for the .NET 10 test program without a
 registry change; a game with one CPU and with 640x480; the panel's mode is back after the game crashed.

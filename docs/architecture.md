@@ -1116,6 +1116,14 @@ Synth". Wine has no software synth for `midiOut`: its MIDI devices are the ALSA 
   every start and offers to repair them when they are missing.
 - `tests/midi-synth.c` checks it (PASS or FAIL, also on a real XP).
 
+## The Compatibility tab (`slayerxp.dll`)
+
+The Compatibility tab in the Properties of a program and of a shortcut to one is XP's own `slayerxp.dll`
+([plan](../plans/compatibility-tab.md)); `w4w extras` registers it (`compatibilityRegistry`). It saves through Wine's
+`apphelp.dll` (patch L0016) into `HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers`: a value named by the
+program's full path, such as `WIN98 256COLOR`. Wine does not act on these layers yet. The tab drops words that it does not know
+when it saves, so settings of our own need a place of their own. "Learn more" is an `hcp://` link, which opens Help and Support.
+
 ## Help and Support (`xp-explorer/helpers/helpctr.c`, `xp-explorer/help/`)
 
 XP's Start menu (Help and Support), F1 on the desktop or in a folder window and a folder's Help » Help and Support Center

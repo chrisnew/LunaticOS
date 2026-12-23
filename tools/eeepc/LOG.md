@@ -110,7 +110,8 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - **Why:** Properties of `sol.exe`, Version tab: "unimplemented function VERSION.dll.VerQueryValueIndexW", and XP's Explorer
   ended (b31b33a4).
 - **Result:** `.xp-extras` `69 089a2693…+media4 mono-10.4.1`, `w4w extras --check` 0; `tests/version-index.c` run in `xvfb-run`
-  on the session's prefix: PASS. The tab itself in the session: not yet looked at.
+  on the session's prefix: PASS. The tab itself works in the
+  session (the user, the same day).
 - **Undo:** logged off: `mv .local/wine-install .local/wine-install-new && mv .local/wine-install-old .local/wine-install`,
   `git checkout -B master fee1a93a`, `tools/eeepc/prefix-steps.sh` again.
 - **Setup:** yes: setup builds Wine from `wine/patches`; the prefix steps are its own.

@@ -9,6 +9,15 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## The Compatibility tab
+
+XP's own Compatibility tab is back in the Properties of a program and of a shortcut to one. It keeps what is chosen; the
+choices do not change how the program runs yet ([plan](../plans/compatibility-tab.md)).
+
+<img src="images/showcase/compatibility-tab.png" alt="The Compatibility tab in Solitaire's Properties: compatibility mode for Windows 98 / Windows Me, 256 colors and Disable visual themes are ticked" width="366" />
+
+*Bench, 2026-12-23.*
+
 ## .NET Framework programs
 
 Programs for the .NET Framework, 1.x to 4.x, as many small programs of XP's time are, run on Wine Mono, which setup now
