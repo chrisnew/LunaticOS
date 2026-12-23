@@ -1,11 +1,9 @@
 # Taking upstream win4wine's work of 2026-12-20 to 12-23 into LunaticOS
 
-Status (2026-12-23): **tasks 1–10, 13 (the WPF caption) and 14 (Wine Mono) done on the bench; task 11: installed on the EeePC with
-the user's go of 2026-12-23, its checks are done but for a warm logon's time and the VGA monitor;
-the frame that flashed in a resize is fixed there too (Wine L0014, 0083; second setup 13:09). WPF in software: an option of setup, on
-on the EeePC ("The user's answers" below).** Backup of the prefix's settings there:
-`.local/backup-2026-12-23-sync22`; checkout at `31475882` (before: `84572bc`); Wine deployed with `container-build.sh --deploy`,
-then `scripts/setup.sh` (log `~/setup-sync22.log`). After that: the user logs on for the checks, then the merge mark (task 12).
+Status (2026-12-23): **finished: everything is on the EeePC and the merge mark is made (task 12), but for two checks: a second monitor
+on the VGA port (the user has none at hand; steps in "Checks on the EeePC", 4) and a warm logon's time (from the logs of the next
+logon: `welcome.log` to `idle-watch.log`; 14.6 s at the first start of this Wine, 10.5 s before).** WPF in software is an option
+of setup, on on the EeePC. Backups of the prefix's settings there: `.local/backup-2026-12-23-sync22` and `-l0014`.
 
 Task 11 so far (2026-12-23, logged off since before 11:26):
 - Wine deployed (digest `37d5bbbd…`, the committed series; the previous install is `wine-install-old`); checkout at `b1e71880`.
@@ -34,7 +32,7 @@ Task 11 so far (2026-12-23, logged off since before 11:26):
   --wpf-rendering`): without the option setup writes nothing, and a prefix keeps what it has. Checked on the bench (w4w-sync22): absent,
   then 1, 0 and 1 as asked; still 1 after `w4w stage`. WPF animations then use the CPU; how much was not measured.
   On the EeePC since 13:23 (`fee1a93a`, LOG.md), checked with the test program; my test files and settings there are removed.
-- **Next:** time a warm logon (any next logon with this Wine), the VGA monitor when one is at hand, then task 12.
+- **The VGA monitor:** the user has none at hand (2026-12-23), so task 12 was done without that check; it stays open.
 
 Asked by the user on 2026-12-22 ("check upstream if there's something interesting we can adopt"). How: skill `upstream-sync`.
 Previous: [upstream-sync-2026-12-20.md](upstream-sync-2026-12-20.md) (read up to `0a63cc2`). Its merge mark is not made yet, so
@@ -59,7 +57,7 @@ nothing was compiled or run. The timings are upstream's, on their machines.
 | 9 | `a803e633` `2497ddd2` | Default title of file dialogs; end of a registry query table | `aff22355` (U0030, U0031) | done; their own cases not tried here |
 | 10 | `1c81600f` `33aeb089` | Modern .NET programs start | `1190d391` (registry profile 30) | done on the bench 2026-12-23 |
 | 11 | | The EeePC: push, checkout, setup (Wine, bridge, `w4w extras`/`pins`/`stage`), log off and on; the checks below | | installed 2026-12-23 (`31475882`); second Wine (L0014) 13:09, no flash in a resize; WPF in software opted in; open: warm logon's time, VGA |
-| 12 | | The `-s ours` merge and the row in docs/upstream-sync.md, together with the sync of 2026-12-20 | | after 11 |
+| 12 | | The `-s ours` merge and the row in docs/upstream-sync.md, together with the sync of 2026-12-20 | | done 2026-12-23, up to `8936c41c` |
 | 13 | | A WPF window's caption loses its title and buttons | Wine L0013 | done on the bench 2026-12-23, below |
 | 14 | | Wine Mono, for programs for the .NET Framework (the user, 2026-12-23: installed by default) | `scripts/wine-mono.sh`, setup, extras | done on the bench 2026-12-23, below |
 
