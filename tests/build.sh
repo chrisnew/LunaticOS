@@ -72,7 +72,7 @@ compile "$out/dm-reposition-test.exe" -municode "$root/tests/dm-reposition.c" -l
 compile "$out/screen-saver-test.exe" "$root/tests/screen-saver.c" -luser32 -ladvapi32
 compile "$out/stat-lx-probe-test.exe" -municode "$root/tests/stat-lx-probe.c"
 compile "$out/shell-item-images-test.exe" -municode "$root/tests/shell-item-images.c" -lshell32 -lole32 -luuid -lgdi32
-compile "$out/nc-activate-flash-test.exe" "$root/tests/nc-activate-flash.c" -luser32
+compile "$out/nc-activate-flash-test.exe" "$root/tests/nc-activate-flash.c" -lopengl32 -lgdi32 -luser32
 compile "$out/wallpaper-style-test.exe" -municode "$root/tests/wallpaper-style.c" -luser32 -lgdi32 -ladvapi32
 compile "$out/wizard-title-test.exe" -municode "$root/tests/wizard-title.c" -lcomctl32 -luser32
 compile "$out/richedit-face-test.exe" -municode "$root/tests/richedit-face.c" -lgdi32 -luser32
@@ -85,6 +85,7 @@ compile "$out/cleartype-test.exe" -municode "$root/tests/cleartype.c" -luser32 -
 compile "$out/icon-alpha-test.exe" "$root/tests/icon-alpha.c" -luser32 -lgdi32
 compile "$out/gl-perf-test.exe" "$root/tests/gl-perf.c" -lopengl32 -lgdi32 -luser32
 compile "$out/gl-child-test.exe" "$root/tests/gl-child.c" -lopengl32 -lgdi32 -luser32
+compile "$out/direct-drawing-test.exe" "$root/tests/direct-drawing.c" -lopengl32 -lgdi32 -luser32
 compile "$out/hung-window-test.exe" -municode "$root/tests/hung-window.c" -luser32 -lgdi32
 # NtCurrentTeb() reads %gs:0x30, which GCC takes for a read near address zero.
 compile "$out/gs-base-test.exe" -Wno-unused-parameter -Wno-array-bounds "$root/tests/gs-base.c"

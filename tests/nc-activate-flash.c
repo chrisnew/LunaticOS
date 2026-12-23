@@ -7,10 +7,12 @@
  * the process.
  *
  * Run it in the session and watch it with tests/nc-activate-flash.py:
- *   nc-activate-flash-test.exe [ROUNDS] */
+ *   nc-activate-flash-test.exe [ROUNDS] [gl]
+ * "gl": the window has OpenGL, so Wine draws straight to it, without a window surface. */
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static void busy(DWORD ms)
 {
@@ -32,6 +34,22 @@ static DWORD WINAPI idle_thread(void *unused)
     return 0;
 }
 
+static void use_opengl(HWND hwnd)
+{
+    PIXELFORMATDESCRIPTOR pfd = {.nSize = sizeof(pfd), .nVersion = 1,
+                                 .dwFlags = PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER,
+                                 .iPixelType = PFD_TYPE_RGBA, .cColorBits = 24};
+    HDC dc = GetDC(hwnd);
+    HGLRC context = NULL;
+
+    if (!SetPixelFormat(dc, ChoosePixelFormat(dc, &pfd), &pfd) || !(context = wglCreateContext(dc)) ||
+        !wglMakeCurrent(dc, context))
+        puts("no OpenGL context");
+    SwapBuffers(dc);
+    wglMakeCurrent(NULL, NULL);
+    ReleaseDC(hwnd, dc);
+}
+
 int main(int argc, char **argv)
 {
     int rounds = argc > 1 ? atoi(argv[1]) : 100, i;
@@ -46,6 +64,7 @@ int main(int argc, char **argv)
     RegisterClassA(&wc);
     hwnd = CreateWindowA("NcFlash", "Flash Test", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 200, 100, 500, 350,
                          NULL, NULL, NULL, NULL);
+    if (argc > 2 && !strcmp(argv[2], "gl")) use_opengl(hwnd);
     Sleep(500);
     while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) DispatchMessageA(&msg);
     for (i = 0; i < rounds; i++)
