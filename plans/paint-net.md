@@ -1,7 +1,10 @@
 # Plan: Paint.NET 5.1, and the modern Windows classes it needs
 
-Status (2026-12-23): **parked** at the user's wish, who would like to see whether it can be made to work. Nothing is built for it beyond
-the two fixes below. Next, when it is picked up: task 1, on the bench.
+Status (2026-12-23): **parked until LunaticOS is on Wine 12** (the user's decision, 2026-12-23: Wine 12 first, once it is released;
+12.0-rc3 is the newest now). Nothing is built for it beyond the two fixes below. Task 1 is scoped (section "Task 1: what it takes"):
+small, one patch in one DLL. Next, after the move to Wine 12: check whether its `dlls/coremessaging` has the queue by then (12.0-rc3 does
+not, its `main.c`, `classes.idl` and test are the same as 11.0's), and whether it has any of `Windows.UI.Composition` (12.0-rc3: no); then task 1, on
+the bench. The move is [wine-12.md](wine-12.md). No question is open.
 
 Goal: Paint.NET 5.1.12 installs and opens on LunaticOS, set to Windows 10 on the Compatibility tab. First on the bench, then on the
 EeePC. It is a try, not a promise: stop where the stop conditions say, and write down how far it got.
@@ -23,8 +26,39 @@ the same error again.
 
 What Wine 11.0 has: `include/windows.system.idl` declares `IDispatcherQueue`, `IDispatcherQueue2`, `IDispatcherQueueStatics` and
 `IDispatcherQueueTimer`. `dlls/coremessaging` implements only the controller, as a stub: its `get_DispatcherQueue` returns
-`E_NOTIMPL`, and it registers no `Windows.System.DispatcherQueue`. There is no DLL and no IDL for `Windows.Graphics.Display`, which
-the name `DisplayInformationImpl` suggests comes next (a guess, not seen in a trace).
+`E_NOTIMPL`, and it registers no `Windows.System.DispatcherQueue`. Wine's master (12.0-rc3, 2026-12-23) has the same `main.c`, so there is
+nothing to backport; a search of WineHQ's merge requests found no open one for the queue.
+
+What Paint.NET 5.1.12 refers to, read from the type and member names in its assemblies' metadata (2026-12-23, nothing run or decompiled):
+
+| Windows class | Members used | In Wine |
+|---|---|---|
+| `Windows.System.DispatcherQueue` | `GetForCurrentThread`, `TryEnqueue`, `HasThreadAccess`; no timer, no shutdown events | no: task 1 |
+| `DispatcherQueueController` | made with `CreateDispatcherQueueController` (`FromAbi`), `ShutdownQueueAsync` | half: task 1 |
+| `Windows.Graphics.Display.DisplayInformation` | `GetForMonitor`, `GetAdvancedColorInfo`, `AdvancedColorInfoChanged` | no. Probably not needed: Paint.NET has a class `DisplayInformationWin10` beside `DisplayInformationWin11v22H2`, and `GetForMonitor` needs Windows 11 build 22621. Wine reports 19045 for Windows 10 and 22000 for Windows 11. The Windows 10 class goes by its method names through `QueryDisplayConfig`, which Wine has, without the SDR white level (its reader is called `TryGet...`) |
+| `Windows.UI.Composition` | `CompositorController`, `Compositor`, `SpriteVisual`, `DesktopWindowTarget`, a surface brush | no, and `CreateSwapChainForComposition` returns `E_NOTIMPL`: **the real risk**. Its controls have three kinds of swap chain, `LegacyBlt`, `Flip` and `CompositionFlip`; only the last should need it. Which one the canvas takes, and whether it falls back, only task 2 or 4 can tell |
+
+## Task 1: what it takes
+
+All in `dlls/coremessaging` (`main.c`, `classes.idl`, `Makefile.in` with `user32` added), one L patch:
+
+1. A queue object with `IDispatcherQueue` and `IDispatcherQueue2`, agile, reference counted: a locked list for each priority (high,
+   normal, low), and the ID of its thread.
+2. `CreateDispatcherQueueController` for the current thread: makes the queue, a message-only window on that thread, and remembers the
+   queue for the thread (TLS). `get_DispatcherQueue` returns it. What a second controller on the same thread gets on Windows is not
+   known: Wine's test makes four in a row and expects `S_OK`.
+3. `TryEnqueue` from any thread: adds the callback and posts a message to that window; the thread's own message loop (WinForms' here)
+   then runs it. FALSE after the shutdown. No lock is held while a callback runs, since it may enqueue again.
+4. `Windows.System.DispatcherQueue` registered in `classes.idl`, `GetForCurrentThread`: `S_OK` and NULL on a thread without a queue.
+5. `ShutdownQueueAsync`: runs what is queued, then the `ShutdownCompleted` handlers, then completes. Today it completes on a pool thread
+   without either.
+6. A dedicated thread (`CreateOnDedicatedThread`, `DQTYPE_THREAD_DEDICATED`): Paint.NET does not refer to the first. It is the same queue
+   with a thread and a loop of its own, and Wine's own test in `dlls/coremessaging/tests` covers it (now `todo_wine`), so it is worth
+   doing for that check. `CreateTimer` can stay a stub.
+
+Checks: a probe `tests/dispatcher-queue.c` (NULL without a controller; order by priority; enqueued from another thread, run on the
+queue's; a callback that enqueues; FALSE after the shutdown), Wine's own test, then the installer. WineHQ verdict: likely `good`.
+A registered class reaches an existing prefix only when Wine updates it, so check the registry key in the bench's prefix first.
 
 ## Tasks
 
