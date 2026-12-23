@@ -137,6 +137,7 @@ compile "$out/windows-folder-comctl32-test.exe" -municode \
 "${MINGW_WINDRES:-i686-w64-mingw32-windres}" "$root/tests/version-index.rc" "$out/version-index-res.o"
 compile "$out/perm-layers-test.exe" -municode "$root/tests/perm-layers.c" -ladvapi32
 compile "$out/version-index-test.exe" -municode "$root/tests/version-index.c" "$out/version-index-res.o"
+compile "$out/compat-version-test.exe" -municode "$root/tests/compat-version.c" -ladvapi32
 
 compile "$out/print-jobs-test.exe" "$root/tests/print-jobs.c" -lwinspool
 compile "$out/print-changes-test.exe" "$root/tests/print-changes.c" -lwinspool

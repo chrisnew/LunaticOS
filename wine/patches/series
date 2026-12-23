@@ -166,6 +166,7 @@ U0010-win32u-external-same-thread-deactivation.patch
 0143-ntdll-external-reactos-comctl32.patch
 0144-apphelp-advapi32-run-checks.patch
 L0016-apphelp-perm-layers.patch
+L0017-ntdll-compat-layer-version.patch
 0145-uxtheme-export-ordinals.patch
 0146-uxtheme-is-theme-active-by-policy.patch
 0147-uxtheme-external-caption-small-icons.patch

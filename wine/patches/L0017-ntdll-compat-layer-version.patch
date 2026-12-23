@@ -1,0 +1,159 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] ntdll: the Windows version from a program's compatibility layers
+
+Purpose: choosing "Windows 98 / Windows Me" for a program in XP's
+Compatibility tab makes it run as on Windows 98, and what it starts too.
+XP behavior: the layers of a program are in AppCompatFlags\Layers, of the user
+and of the machine, by its full path (L0016). The variable __COMPAT_LAYER
+gives them to a program without an entry and is passed on to child processes.
+Wine before: the layers were read for the DPI only (win32u). The version came
+from HKCU\Software\Wine: AppDefaults, by the program's file name, or the prefix.
+Change: version_init first looks for a version among the layers: the user's
+for the program's path, then the machine's, else those in __COMPAT_LAYER. The
+first one named wins, and wins over AppDefaults and the prefix. Layers from
+the registry are put into the process's __COMPAT_LAYER, so its children get
+them unless they have their own. WIN95, WIN98, NT4SP5 (Wine's NT 4.0 says
+Service Pack 6a), WIN2000, WINXPSP1-3, VISTARTM-SP2, WIN7RTM and WIN8RTM are
+Windows' names; WIN10RTM and WIN11RTM are made up after them, as Windows has
+none.
+Evidence: tests/compat-version.c passes, 32-bit and 64-bit; in the XP session a
+program set to Windows 98 in the tab gets 4.10 from GetVersionEx.
+Not measured on Windows: that a program's own layers replace the inherited
+ones rather than add to them.
+Scope: all programs; without layers nothing changes. A program started by its
+short name or through another drive letter does not find its entry.
+Upstream: maybe: documented variable and registry key, no opt-in, but what wins when both are set was not measured, and WIN10RTM and WIN11RTM are ours
+---
+ dlls/ntdll/version.c | 105 +++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 105 insertions(+)
+
+diff --git a/dlls/ntdll/version.c b/dlls/ntdll/version.c
+index 5a11a6f..b3e6b38 100644
+--- a/dlls/ntdll/version.c
++++ b/dlls/ntdll/version.c
+@@ -467,6 +467,105 @@ static BOOL parse_win_version( HANDLE hkey )
+ }
+ 
+ 
++/* The Windows versions among the compatibility layers. Windows has no layer for
++ * 10 and 11; their names here follow the others. */
++static const struct { WCHAR name[12]; WINDOWS_VERSION ver; } version_layers[] =
++{
++    { L"WIN95",      WIN95 },
++    { L"WIN98",      WIN98 },
++    { L"NT4SP5",     NT40 },
++    { L"WIN2000",    NT2K },
++    { L"WIN2000SP2", NT2K },
++    { L"WIN2000SP3", NT2K },
++    { L"WINXPSP1",   WINXP },
++    { L"WINXPSP2",   WINXP },
++    { L"WINXPSP3",   WINXP },
++    { L"VISTARTM",   WINVISTA },
++    { L"VISTASP1",   WINVISTA },
++    { L"VISTASP2",   WINVISTA },
++    { L"WIN7RTM",    WIN7 },
++    { L"WIN8RTM",    WIN8 },
++    { L"WIN10RTM",   WIN10 },
++    { L"WIN11RTM",   WIN11 },
++};
++
++/* Append the value NAME of a key under ROOT to the layers in BUFFER (SIZE characters). */
++static void add_layers( HANDLE root, const WCHAR *path, UNICODE_STRING *name, WCHAR *buffer, SIZE_T size )
++{
++    char tmp[FIELD_OFFSET( KEY_VALUE_PARTIAL_INFORMATION, Data[256 * sizeof(WCHAR)] )];
++    KEY_VALUE_PARTIAL_INFORMATION *info = (KEY_VALUE_PARTIAL_INFORMATION *)tmp;
++    OBJECT_ATTRIBUTES attr;
++    UNICODE_STRING pathW;
++    SIZE_T len = wcslen( buffer ), count;
++    HANDLE key;
++    DWORD ret;
++
++    RtlInitUnicodeString( &pathW, path );
++    InitializeObjectAttributes( &attr, &pathW, OBJ_CASE_INSENSITIVE, root, NULL );
++    if (NtOpenKey( &key, KEY_QUERY_VALUE | KEY_WOW64_64KEY, &attr )) return;
++    if (!NtQueryValueKey( key, name, KeyValuePartialInformation, tmp, sizeof(tmp), &ret ) && info->Type == REG_SZ)
++    {
++        count = wcsnlen( (WCHAR *)info->Data, info->DataLength / sizeof(WCHAR) );
++        if (count && len + count + 2 <= size)
++        {
++            if (len) buffer[len++] = ' ';
++            memcpy( buffer + len, info->Data, count * sizeof(WCHAR) );
++            buffer[len + count] = 0;
++        }
++    }
++    NtClose( key );
++}
++
++/**********************************************************************
++ *         apply_layers
++ *
++ * Take the Windows version from the program's compatibility layers: those kept
++ * for its path, else those it inherits in __COMPAT_LAYER, which hands them on to
++ * the processes it starts.
++ */
++static BOOL apply_layers( HANDLE user )
++{
++    static const WCHAR layersW[] = L"Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers";
++    static const WCHAR machineW[] = L"\\Registry\\Machine\\Software\\Microsoft\\Windows NT\\CurrentVersion\\"
++                                    L"AppCompatFlags\\Layers";
++    static const WCHAR variable[] = L"__COMPAT_LAYER";
++    UNICODE_STRING name = NtCurrentTeb()->Peb->ProcessParameters->ImagePathName;
++    UNICODE_STRING variableW, value;
++    WCHAR layers[768], *p;
++    SIZE_T len, i;
++
++    layers[0] = 0;
++    add_layers( user, layersW, &name, layers, ARRAY_SIZE(layers) );
++    add_layers( 0, machineW, &name, layers, ARRAY_SIZE(layers) );
++    if (layers[0])
++    {
++        RtlInitUnicodeString( &variableW, variable );
++        RtlInitUnicodeString( &value, layers );
++        RtlSetEnvironmentVariable( NULL, &variableW, &value );
++    }
++    else
++    {
++        if (RtlQueryEnvironmentVariable( NULL, variable, wcslen( variable ), layers, ARRAY_SIZE(layers) - 1, &len ))
++            return FALSE;
++        layers[len] = 0;
++    }
++    TRACE( "%s: layers %s\n", debugstr_us(&name), debugstr_w(layers) );
++
++    for (p = layers; *p; p += len)
++    {
++        while (*p && wcschr( L" \t!#~$", *p )) p++;  /* separators, and marks of later Windows */
++        len = wcscspn( p, L" \t" );
++        for (i = 0; i < ARRAY_SIZE(version_layers); i++)
++        {
++            if (wcslen( version_layers[i].name ) != len || wcsnicmp( version_layers[i].name, p, len )) continue;
++            current_version = &VersionData[version_layers[i].ver];
++            return TRUE;
++        }
++    }
++    return FALSE;
++}
++
++
+ /**********************************************************************
+  *         version_init
+  */
+@@ -484,6 +583,7 @@ void version_init(void)
+     current_version = &VersionData[WIN10];
+ 
+     RtlOpenCurrentUser( KEY_ALL_ACCESS, &root );
++    got_win_ver = apply_layers( root );
+     InitializeObjectAttributes( &attr, &nameW, OBJ_CASE_INSENSITIVE, root, NULL );
+     RtlInitUnicodeString( &nameW, L"Software\\Wine" );
+ 
+@@ -491,6 +591,11 @@ void version_init(void)
+     if (NtOpenKey( &config_key, KEY_ALL_ACCESS, &attr )) config_key = 0;
+     NtClose( root );
+     if (!config_key) goto done;
++    if (got_win_ver)
++    {
++        NtClose( config_key );
++        goto done;
++    }
+ 
+     /* open AppDefaults\\appname key */
+ 
