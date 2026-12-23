@@ -1120,7 +1120,7 @@ Synth". Wine has no software synth for `midiOut`: its MIDI devices are the ALSA 
 
 The Compatibility tab in the Properties of a program and of a shortcut to one is ours and holds the settings for that program
 ([plan](../plans/compatibility-tab.md)): the version of Windows that it finds, from Windows 95 to 11, whether it runs on only one
-processor, and whether a newer processor is emulated for it. It takes the place of XP's own tab of that name (`slayerxp.dll`), whose list is fixed in Microsoft's DLL, ends at Windows 2000, and which drops the settings that
+processor, and whether instructions that the processor lacks are emulated for it. It takes the place of XP's own tab of that name (`slayerxp.dll`), whose list is fixed in Microsoft's DLL, ends at Windows 2000, and which drops the settings that
 it does not know when it saves.
 
 - `C:\xp\bin\lunaticcompat.dll` is a 32-bit property sheet handler for `exefile` and `lnkfile`, registered by `w4w extras`. A
@@ -1128,7 +1128,8 @@ it does not know when it saves.
 - It keeps them in `HKCU\Software\win4wine\Compatibility`: a value named by the program's full path, with words in it, the form
   of Windows' own `AppCompatFlags\Layers`. Words that it does not know are kept. A setting that the user's `Layers` has is shown too,
   and is taken out there when the page saves.
-- "Learn more" opens Help and Support at its page about this (`compat.htm`).
+- "Learn more" opens Help and Support at its page about this (`compat.htm`), which links to one on the emulated instructions
+  (`processor.htm`).
 - Programs that call Windows' own functions for this still find them (`GetPermLayers` and `SetPermLayers` in Wine's `apphelp.dll`,
   patch L0016); they write to `Layers`.
 

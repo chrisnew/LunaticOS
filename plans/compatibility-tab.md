@@ -158,7 +158,7 @@ this one, 32-bit and 64-bit. L0017's header also no longer says that a short nam
 
 The user agreed to start with only the Windows version (2026-12-23); the rest is 3b.
 
-<img src="../docs/images/showcase/compatibility-tab.png" alt="The Compatibility tab in the Properties of a program: Run this program as if on Windows 10 and Emulate a newer processor (for .NET 11) are ticked" width="366" />
+<img src="../docs/images/showcase/compatibility-tab.png" alt="The Compatibility tab in the Properties of a program: Run this program as if on Windows 10 and Emulate missing processor instructions are ticked" width="366" />
 
 **3a, as built** (2026-12-23, bench): `xp-explorer/helpers/lunaticcompat.c` (`C:\xp\bin\lunaticcompat.dll`), extras 71, and a help page,
 `compat.htm`, that "Learn more" on XP's tab opens.
@@ -189,6 +189,13 @@ program that needs more has turned up.
 
 **The tab's name** is Compatibility since then (the user: more seamless). The files, the class and the registry handler keep
 `lunaticcompat` and `LunaticOS`.
+
+**The text, as the user wanted it** (2026-12-23, bench, extras 75; not on the EeePC yet, it goes there with a later deploy that the user
+agrees to): the box is "Emulate missing processor instructions" and no longer promises a newer processor; a line under it names SSE4.1,
+SSE4.2 and POPCNT and says that heavy use is slow. The notes now stand inside their groups. Help and Support has a page of its own,
+`processor.htm`: what is emulated, how, and what it costs, linked from the start page and from `compat.htm`. Tried on the bench: the
+page's look, saving and removing the words, "Learn more", the links. The bench's processor has the instructions, so the box was
+tried there only with the setting already on.
 
 **3b, still to do:**
 
