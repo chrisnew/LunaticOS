@@ -21,11 +21,15 @@ programs that a program starts get the same settings ([plan](../plans/compatibil
 
 <img src="images/showcase/compatibility-tab.png" alt="The Compatibility tab in the Properties of a program: Run this program as if on Windows 10 and Emulate missing processor instructions are ticked" width="366" />
 
+With both boxes ticked a .NET 11 program opens its window on the Atom N550, 6 s after a double-click the first time and 4 s after that:
+
+<img src="images/showcase/dotnet11-window.png" alt="A window of a .NET 11.0.1 program with an XP frame: Hello from .NET 11.0.1, 6.2 s after the start" width="419" />
+
 Help and Support explains which instructions those are and how it works, on a page that "Learn more" leads to:
 
 <img src="images/showcase/help-emulated-instructions.png" alt="The Help and Support Center with the page Emulated processor instructions: SSE4.1, SSE4.2 and POPCNT, what each does, and how it works" width="818" />
 
-*Bench, 2026-12-23.*
+*EeePC, 2026-12-23 (repo bcaf74e7).*
 
 ## .NET Framework programs
 

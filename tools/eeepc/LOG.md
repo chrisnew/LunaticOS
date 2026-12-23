@@ -120,13 +120,15 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   `.local/backup-2026-12-23-cpu/`; `git fetch fork && git checkout -B master fork/master` (459816c4, before: ba9b52f6); from the dev
   machine `wine/container-build.sh --deploy 192.168.1.9` (debug build, patch digest `b836650d…`; the previous install, up to L0020, is
   `wine-install-old`); `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso`
-  (21:32-21:52, log `~/setup-cpu.log`). Test programs in `~/.cache/w4w-cpu-test` (211 MB), to be removed after the check in a session.
+  (21:32-21:52, log `~/setup-cpu.log`). Test programs in `~/.cache/w4w-cpu-test` (211 MB), removed again at 22:14.
 - **Why:** task 7 of [plans/compatibility-tab.md](../../plans/compatibility-tab.md): .NET 11 refuses the N550, which lacks SSE4.1, SSE4.2
   and `POPCNT`.
 - **Result:** exit 0; `.xp-extras` 74, `w4w extras --check` 0. While logged off, with this prefix: `cpu-v2-test.exe` PASS with and without
   the emulation (an emulated `POPCNT` in a loop: 9.1 us); `compat-version`, `perm-layers` and `d2d-effect-object`, 32-bit and
   64-bit, PASS. `hello` of `tests/net11` (.NET 11.0.1): without the setting "The current CPU is missing one or more of the following
   instruction sets", with it 2.2 s at the first start and 1.5 s at the two after it, from start to end.
+  In the user's session, driven with their yes (22:13, extras 75): the box can be ticked for a 64-bit program; `form` (Windows Forms) opens
+  6.2 s after the start the first time, 3.8 s the second. The setting was taken out again through the tab.
 - **Undo:** logged off: `mv .local/wine-install .local/wine-install-new && mv .local/wine-install-old .local/wine-install`,
   `git checkout -B master ba9b52f6`, `scripts/setup.sh --media ISO` again.
 - **Setup:** yes: all of it is setup's own run; nothing was done by hand.
