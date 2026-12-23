@@ -10,7 +10,8 @@ icons of the user's shortcuts over the game, the title (now "game.exe - Virtual 
 Windows key, which did not lead out of a game that holds the mouse. That a game is not told when it loses the focus stays so (the user, 2026-12-24).
 **Waiting** (the user, 2026-12-24): a
 fix from another session goes along; then all of it is deployed at once (new Wine install, setup, about 25 minutes logged off; ask first).
-All of this plan's work is in master up to 609ea51e; the Wine source and install here match its series. The next free numbers are Wine L0024 and
+Also waiting: no tab on Linux programs
+(the user's finding, 2026-12-24; done on the bench). All of this plan's work is in master; the Wine source and install here match its series. The next free numbers are Wine L0024 and
 extras 78. After the deployment, on the EeePC: `game-in-window.png` again with Half-Life Alpha, the title, no icons over the game, and the
 Windows key in it. The backup of the prefix from before extras 76 is `.local/backup-2026-12-23-own-window` there (3.0 GB); the user may delete it.
 After that: task 4, of which 640x480 is now mostly covered by the window.
@@ -237,6 +238,13 @@ the box could only be tried with the setting already on.
 - The way out of a game that holds the mouse (the user's question, tried on the bench with `compat-desktop-test.exe hold`, which locks it):
   Alt+Tab and Ctrl+Alt+Del worked. The Windows key and Ctrl+Esc did nothing: the server refuses the proxy's `SendInput` while the
   game's desktop has the input. The proxy now calls `SwitchDesktop` first, and all four work. Help and Support says so (`compat.htm`).
+
+**No tab on our own programs** (the user, 2026-12-24; bench): a shortcut to a Linux program starts `C:\xp\linux-apps\apps\NAME.exe`, a copy of
+`linux-launch.exe`, and had the tab. A version or emulated instructions do nothing for the Linux program; one processor was passed on to it
+(xterm on CPU 0 of 24 instead of all), and a window would be an empty desktop. The page is now left out for every program in `C:\xp`,
+which is all ours, the shell too. Seen with a Linux program's shortcut (tab before, none now) and Solitaire (keeps it). A setting made there
+before would still count and has to go in the registry; on the EeePC there is none. To try another `lunaticcompat.dll` on the bench, put it
+into `.local/bridge`: the session's start copies it from there over the prefix's.
 
 **3b, still to do:**
 

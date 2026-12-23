@@ -1126,6 +1126,8 @@ it does not know when it saves.
 
 - `C:\xp\bin\lunaticcompat.dll` is a 32-bit property sheet handler for `exefile` and `lnkfile`, registered by `w4w extras`. A
   shortcut's settings are its target's; a shortcut to anything but an `.exe` has no such tab, and neither have several files at once.
+- Programs in `C:\xp` have none either: they are ours, and most are the copies of `linux-launch.exe` that start Linux programs. The settings do
+  nothing for a Linux program, except one processor, which it would inherit, and a window, which would be an empty desktop.
 - It keeps them in `HKCU\Software\win4wine\Compatibility`: a value named by the program's full path, with words in it, the form
   of Windows' own `AppCompatFlags\Layers`. Words that it does not know are kept. A setting that the user's `Layers` has is shown too,
   and is taken out there when the page saves.

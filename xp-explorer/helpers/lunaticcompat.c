@@ -35,6 +35,10 @@
 #define ONE_CPU L"ONECPU"
 #define NEW_CPU L"CPU=v2"
 #define DESKTOP L"DESKTOP=" /* and the size, 640x480 */
+/* LunaticOS's own programs, which have no page. Most are linux-launch.exe, one for each
+ * Linux program: a version or emulated instructions do nothing for that one, but it would
+ * inherit the one processor, and an own screen would be an empty desktop. */
+#define OWN_FOLDER L"C:\\xp\\"
 #define WORDS 256 /* ntdll reads this many characters of a value */
 
 /* w4w/internal/extras registers it. */
@@ -391,6 +395,7 @@ static HRESULT WINAPI init_Initialize(IShellExtInit *iface, LPCITEMIDLIST folder
     /* The path as ntdll has it. */
     length = GetLongPathNameW(path, target, MAX_PATH);
     wcscpy(page->program, length && length < MAX_PATH ? target : path);
+    if (!StrCmpNIW(page->program, OWN_FOLDER, lstrlenW(OWN_FOLDER))) page->program[0] = 0;
     return S_OK;
 }
 
