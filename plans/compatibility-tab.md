@@ -5,14 +5,18 @@ Wine up to L0021): one tab of ours, called **Compatibility**. **.NET 11 runs on 
 start (6.2 s the first time), checked in the user's session ([LOG.md](../tools/eeepc/LOG.md)). Open, none of it begun: 3b's software
 drawing, task 4 (640x480, 256 colors, no themes) and task 6 (hiding features). **The virtual
 desktop of 3b is on the EeePC** (2026-12-23 23:39, repo 6caad8c3, Wine up to L0023, extras 76) and was tried there in the user's session with
-3D Pinball and Half-Life Alpha: it works. Fixed since, **on the bench only** (2026-12-24, L0022 changed, wm.c, proxy.c, extras 77): the
+3D Pinball and Half-Life Alpha: it works. Fixed since and deployed (2026-12-24, L0022 changed, wm.c, proxy.c, extras 77): the
 icons of the user's shortcuts over the game, the title (now "game.exe - Virtual Desktop", the user's wish), a window behind the taskbar, and the
 Windows key, which did not lead out of a game that holds the mouse. That a game is not told when it loses the focus stays so (the user, 2026-12-24).
-**Waiting** (the user, 2026-12-24): a
-fix from another session goes along; then all of it is deployed at once (new Wine install, setup, about 25 minutes logged off; ask first).
-Also waiting: no tab on Linux programs
-(the user's finding, 2026-12-24; done on the bench). All of this plan's work is in master; the Wine source and install here match its series. The next free numbers are Wine L0024 and
-extras 78. After the deployment, on the EeePC: `game-in-window.png` again with Half-Life Alpha, the title, no icons over the game, and the
+**All of it is
+on the EeePC** since 2026-12-24 00:55 (repo 98ffdeb3, extras 77, Wine digest `2fa9dc42…`, [LOG.md](../tools/eeepc/LOG.md)), with "no tab on Linux
+programs" (bb9bda0e) and the WM's fix for the Start menu's balloon (98ffdeb3). Both were seen together on the bench before; on the EeePC the
+test programs pass while logged off. **Open: nobody has looked at it in a session there yet.** The user logs on, then: XTerm's shortcut has no
+Compatibility tab, a Windows program's has it; the balloon (BUGS.md has the recipe: `StartMenu_Balloon_Time` is set there, so it has to be
+deleted first, and a new program's shortcut is needed); and the list below. **Open question to the user:** do they check it themselves, or may
+the session be driven?
+All of this plan's work is in master; the Wine source and install here match its series. The next free numbers are Wine L0024 and
+extras 78. To check on the EeePC: `game-in-window.png` again with Half-Life Alpha, the title, no icons over the game, and the
 Windows key in it. The backup of the prefix from before extras 76 is `.local/backup-2026-12-23-own-window` there (3.0 GB); the user may delete it.
 After that: task 4, of which 640x480 is now mostly covered by the window.
 
@@ -52,7 +56,7 @@ colors.
 | 2b | The tab also works for XP's own 32-bit programs in `system32` (Solitaire) | done on the bench 2026-12-23 (in Wine L0017); on the EeePC 2026-12-23 |
 | 3a | Our tab, "LunaticOS", with the newer Windows versions | done on the bench 2026-12-23 (extras 71); on the EeePC 2026-12-23 |
 | 3c | One tab: ours offers Windows 95 to 11, XP's Compatibility tab is taken out | done on the bench 2026-12-23 (extras 72); on the EeePC 2026-12-23 (extras 73) |
-| 3b | On that tab: one CPU, virtual desktop, software drawing, one after the other | one CPU done on the bench 2026-12-23 (Wine L0019), on the EeePC the same day; virtual desktop done on the bench and on the EeePC 2026-12-23 (Wine L0022, L0023, extras 76), its fixes of 2026-12-24 on the bench; software drawing open |
+| 3b | On that tab: one CPU, virtual desktop, software drawing, one after the other | one CPU done on the bench 2026-12-23 (Wine L0019), on the EeePC the same day; virtual desktop done on the bench and on the EeePC 2026-12-23 (Wine L0022, L0023, extras 76), its fixes on the bench and deployed 2026-12-24; software drawing open |
 | 4 | 640x480, 256 colors, no visual themes take effect | open |
 | 5 | Probe on the EeePC: do the missing instructions all trap? What does a trap cost? | done on the EeePC 2026-12-23: all 123 forms trap; 7.5 us a trap |
 | 6 | Hide processor features | open; `CPUID` can be answered since task 7 (64-bit) |
