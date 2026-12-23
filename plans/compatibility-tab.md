@@ -1,9 +1,8 @@
 # Plan: a Compatibility tab for programs, and CPU features to hide or emulate
 
-Status (2026-12-23): **tasks 1 and 2 are on the EeePC** (repo 5a20d2cc) and work there (the user, the same day: set, kept, the program
-runs, the shortcut shows the same). **2b and 3a are done on the bench**: the tab works for XP's own programs too, and our own tab
-offers Windows Vista to 11. Next: deploy both (a new Wine and setup, about 20 minutes, the user logged off; asked 2026-12-23), then
-3b. The user agreed to the idea and to this order. The facts below were read from the code, XP's files and the EeePC's CPU. No
+Status (2026-12-23): **tasks 1, 2, 2b and 3a are on the EeePC** (repo 8d07fbb7, extras 71; probes PASS there). The user tried XP's tab
+the same day: set, kept, the program runs, the shortcut shows the same. To be tried by the user: the LunaticOS tab, and XP's tab on
+Solitaire from the Start menu. Then an EeePC picture of the tab, if they agree, and task 3b. The user agreed to the idea and to this order. The facts below were read from the code, XP's files and the EeePC's CPU. No
 other question is open before task 5; the questions for the user are in [Decisions](#decisions).
 
 Beside the plan: the Version tab of Properties, which ended the shell, is fixed by Wine L0015 (b31b33a4) and works on the
@@ -35,8 +34,8 @@ colors.
 |---|---|---|
 | 1 | XP's Compatibility tab shows and keeps its settings (`slayerxp.dll`, `GetPermLayers`, `SetPermLayers`) | done on the bench 2026-12-23 (Wine L0016, extras 70); on the EeePC 2026-12-23 |
 | 2 | The Windows version in `Layers` takes effect, and child processes inherit it | done on the bench 2026-12-23 (Wine L0017, L0018); on the EeePC 2026-12-23 |
-| 2b | The tab also works for XP's own 32-bit programs in `system32` (Solitaire) | done on the bench 2026-12-23 (in Wine L0017); on the EeePC with the Wine of task 3 (the user agreed to the fix) |
-| 3a | Our tab, "LunaticOS", with the newer Windows versions | done on the bench 2026-12-23 (extras 71); on the EeePC with 2b |
+| 2b | The tab also works for XP's own 32-bit programs in `system32` (Solitaire) | done on the bench 2026-12-23 (in Wine L0017); on the EeePC 2026-12-23 |
+| 3a | Our tab, "LunaticOS", with the newer Windows versions | done on the bench 2026-12-23 (extras 71); on the EeePC 2026-12-23 |
 | 3b | On that tab: one CPU, virtual desktop, software drawing, one after the other | open |
 | 4 | 640x480, 256 colors, no visual themes take effect | open |
 | 5 | Probe on the EeePC: do the missing instructions all trap? What does a trap cost? | open, needs the user's yes |
