@@ -3,8 +3,15 @@
 Status (2026-12-23): **tasks 1, 2, 2b, 3a, 3c, 5 and "Use only one processor" (3b) are on the EeePC** (repo ba9b52f6, extras 73, Wine up
 to L0020): one tab of ours, called **Compatibility**. To be looked at by the user there. **Task 7 is done here** (Wine L0021, extras 74):
 with the box "Emulate a newer processor", .NET 11 starts on an emulated PC that lacks the same instructions as the EeePC. **Not on the
-EeePC yet.** Next: ask the user for a deployment (they log off; the new Wine, then setup, about 20 minutes), then
-[.NET 11 there](#checks-on-the-eeepc-once-deployed). After that: the rest of 3b, task 4, and hiding features (6).
+EeePC yet.** Pushed as 14f5dc5e (Wine) and 459816c4 (tab).
+
+**The user said yes (2026-12-23, 21:30) and logged off.** Being deployed: backup `.local/backup-2026-12-23-cpu/`, repo 459816c4, the new Wine is in
+place, `scripts/setup.sh --media` runs since 21:32 (log `~/setup-cpu.log`). Then: the probes while logged off, a LOG.md entry, the user logs on, and
+`hello` and `form` (in `~/.cache/w4w-cpu-test` there, to be removed afterwards) are timed.
+
+Checked before asking (bench, new Wine): `compat-version`, `perm-layers` and `d2d-effect-object` PASS, 32-bit and 64-bit; `cpu-v2` PASS. The main
+checkout is still at 558360c2 (the Paint.NET session uses it, and was told); it can fast-forward.
+After that: the rest of 3b, task 4, and hiding features (6).
 
 The user agreed (2026-12-23) that Wine changes `CPUID` in a program's memory, only for programs where the emulation is turned on.
 Paint.NET 5.1, the user's test, has a plan of its own, [paint-net.md](paint-net.md), which the user works on in another session; it uses
