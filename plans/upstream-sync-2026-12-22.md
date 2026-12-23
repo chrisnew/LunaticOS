@@ -33,6 +33,8 @@ Task 11 so far (2026-12-23, logged off since before 11:26):
   opt-in in setup, and the EeePC opts in.** Built as `scripts/setup.sh --wpf-rendering software|hardware` (`w4w display
   --wpf-rendering`): without the option setup writes nothing, and a prefix keeps what it has. Checked on the bench (w4w-sync22): absent,
   then 1, 0 and 1 as asked; still 1 after `w4w stage`. WPF animations then use the CPU; how much was not measured.
+  On the EeePC since 13:23 (`fee1a93a`, LOG.md), checked with the test program; my test files and settings there are removed.
+- **Next:** time a warm logon (any next logon with this Wine), the VGA monitor when one is at hand, then task 12.
 
 Asked by the user on 2026-12-22 ("check upstream if there's something interesting we can adopt"). How: skill `upstream-sync`.
 Previous: [upstream-sync-2026-12-20.md](upstream-sync-2026-12-20.md) (read up to `0a63cc2`). Its merge mark is not made yet, so

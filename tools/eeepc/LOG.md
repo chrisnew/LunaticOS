@@ -101,6 +101,19 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-23: WPF programs draw in software (repo fee1a93a)
+
+- **What:** `git checkout -B master fork/master` (fee1a93a), `w4w/build.sh`, then the step that setup runs for `--wpf-rendering software`:
+  `WINEPREFIX=~/win4wine/.local/prefix WINE=~/win4wine/.local/wine-install/bin/wine .local/bin/w4w display --wpf-rendering software`. It
+  writes `DisableHWAcceleration`=1 to `HKCU\Software\Microsoft\Avalon.Graphics`.
+- **Why:** .NET programs with WPF show black boxes behind text and around buttons on the GMA 3150 when they draw with Direct3D.
+  The user opted this machine in; for other installs it is an option.
+- **Result:** the .NET 10 test program started afterwards draws its text and button right (screenshot). The CPU cost was not
+  measured. The test program and its settings are removed.
+- **Undo:** the same command with `hardware`.
+- **Setup:** `scripts/setup.sh --wpf-rendering software`. A later setup run without the option keeps it; **a new prefix on this
+  machine needs the option again**.
+
 ### 2026-12-23: Wine with L0014 deployed, setup run (repo cb10f9f1): frames no longer flash in a resize
 
 - **What:** with the user logged off (their yes): the prefix's `*.reg`, markers and `system.ini` saved in
