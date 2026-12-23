@@ -1,7 +1,8 @@
 /* The Compatibility tab in the Properties of a program and of a shortcut to one, in
  * place of XP's: settings for one program (plans/compatibility-tab.md, task 3). They
- * are the version of Windows that the program finds, from Windows 95 to 11, and one
- * processor (Wine patch L0019).
+ * are the version of Windows that the program finds, from Windows 95 to 11, a window
+ * that is its screen (Wine patch L0022), one processor (L0019) and emulated
+ * instructions (L0021).
  *
  * A property sheet handler (IShellExtInit and IShellPropSheetExt) that XP's own
  * shell32 loads from HKCR\exefile and lnkfile (w4w extras registers it). It
@@ -33,6 +34,7 @@
 #define LAYERS L"Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers"
 #define ONE_CPU L"ONECPU"
 #define NEW_CPU L"CPU=v2"
+#define DESKTOP L"DESKTOP=" /* and the size, 640x480 */
 #define WORDS 256 /* ntdll reads this many characters of a value */
 
 /* w4w/internal/extras registers it. */
@@ -52,6 +54,11 @@ static const struct { const WCHAR *word, *name; } versions[] =
 };
 #define VERSIONS (int)(sizeof(versions) / sizeof(*versions))
 #define FIRST_CHOICE 7 /* Windows 10, what programs that refuse XP mostly want */
+
+/* The sizes offered for a program's own screen, where the window fits beside the taskbar
+ * (800x600 does not on a screen of 1024x600); another one in the settings is offered too. */
+static const WCHAR *const sizes[] = {L"640x480", L"800x600"};
+#define SIZES (int)(sizeof(sizes) / sizeof(*sizes))
 
 static HINSTANCE module;
 static LONG references;
@@ -95,12 +102,13 @@ struct settings
     int version; /* -1: none */
     BOOL one_cpu;
     BOOL new_cpu;
+    WCHAR size[16]; /* of its own screen; empty: none */
 };
 
 /* What a key has for the program, and its other words in rest, if not NULL. */
 static struct settings read_words(const WCHAR *key_name, const WCHAR *program, WCHAR *rest)
 {
-    struct settings settings = {-1, FALSE, FALSE};
+    struct settings settings = {-1, FALSE, FALSE, L""};
     WCHAR text[WORDS + 1], *word;
     DWORD size = WORDS * sizeof(WCHAR), type;
     int found;
@@ -121,6 +129,11 @@ static struct settings read_words(const WCHAR *key_name, const WCHAR *program, W
         }
         else if (!lstrcmpiW(word, ONE_CPU)) settings.one_cpu = TRUE;
         else if (!lstrcmpiW(word, NEW_CPU)) settings.new_cpu = TRUE;
+        else if (!StrCmpNIW(word, DESKTOP, wcslen(DESKTOP)))
+        {
+            /* the last one counts, as in ntdll */
+            lstrcpynW(settings.size, word + wcslen(DESKTOP), sizeof(settings.size) / sizeof(WCHAR));
+        }
         else if (rest)
         {
             add_word(rest, word);
@@ -138,6 +151,11 @@ static BOOL write_words(const WCHAR *key_name, const WCHAR *program, struct sett
 
     read_words(key_name, program, rest);
     if (settings.version >= 0) add_word(text, versions[settings.version].word);
+    if (settings.size[0])
+    {
+        add_word(text, DESKTOP);
+        wcscat(text, settings.size);
+    }
     if (settings.one_cpu) add_word(text, ONE_CPU);
     if (settings.new_cpu) add_word(text, NEW_CPU);
     add_word(text, rest);
@@ -159,16 +177,17 @@ static struct settings read_settings(const WCHAR *program)
     if (ours.version < 0) ours.version = layers.version;
     ours.one_cpu |= layers.one_cpu;
     ours.new_cpu |= layers.new_cpu;
+    if (!ours.size[0]) wcscpy(ours.size, layers.size);
     return ours;
 }
 
 static BOOL write_settings(const WCHAR *program, struct settings settings)
 {
-    static const struct settings none = {-1, FALSE, FALSE};
+    static const struct settings none = {-1, FALSE, FALSE, L""};
     struct settings layers = read_words(LAYERS, program, NULL);
 
     if (!write_words(SETTINGS, program, settings)) return FALSE;
-    return (layers.version < 0 && !layers.one_cpu && !layers.new_cpu) || write_words(LAYERS, program, none);
+    return (layers.version < 0 && !layers.one_cpu && !layers.new_cpu && !layers.size[0]) || write_words(LAYERS, program, none);
 }
 
 /* Wine emulates SSE4.1, SSE4.2 and POPCNT for 64-bit programs, where the processor lacks them. */
@@ -180,6 +199,32 @@ static BOOL can_emulate(const WCHAR *program)
 
     __cpuid(1, eax, ebx, ecx, edx);
     return (ecx & features) != features && GetBinaryTypeW(program, &type) && type == SCS_64BIT_BINARY;
+}
+
+/* Fill the list of sizes, with the program's own one if it is another, and choose. */
+static void show_size(HWND window, const WCHAR *size)
+{
+    LRESULT found = CB_ERR;
+    RECT area = {0};
+    int i;
+
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);
+    for (i = 0; i < SIZES; i++)
+    {
+        RECT frame = {0, 0, _wtoi(sizes[i]), _wtoi(wcschr(sizes[i], 'x') + 1)};
+        AdjustWindowRect(&frame, WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, FALSE);
+        if (i && (frame.right - frame.left > area.right - area.left || frame.bottom - frame.top > area.bottom - area.top))
+            continue;
+        SendDlgItemMessageW(window, IDC_SCREEN_SIZE, CB_ADDSTRING, 0, (LPARAM)sizes[i]);
+    }
+    if (size[0])
+    {
+        found = SendDlgItemMessageW(window, IDC_SCREEN_SIZE, CB_FINDSTRINGEXACT, -1, (LPARAM)size);
+        if (found == CB_ERR) found = SendDlgItemMessageW(window, IDC_SCREEN_SIZE, CB_ADDSTRING, 0, (LPARAM)size);
+    }
+    CheckDlgButton(window, IDC_DESKTOP, size[0] ? BST_CHECKED : BST_UNCHECKED);
+    SendDlgItemMessageW(window, IDC_SCREEN_SIZE, CB_SETCURSEL, found == CB_ERR ? 0 : found, 0);
+    EnableWindow(GetDlgItem(window, IDC_SCREEN_SIZE), size[0] != 0);
 }
 
 static INT_PTR CALLBACK page_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
@@ -200,16 +245,18 @@ static INT_PTR CALLBACK page_proc(HWND window, UINT message, WPARAM wparam, LPAR
         CheckDlgButton(window, IDC_USE, i >= 0 ? BST_CHECKED : BST_UNCHECKED);
         SendDlgItemMessageW(window, IDC_VERSION, CB_SETCURSEL, i >= 0 ? i : FIRST_CHOICE, 0);
         EnableWindow(GetDlgItem(window, IDC_VERSION), i >= 0);
+        show_size(window, settings.size);
         CheckDlgButton(window, IDC_ONE_CPU, settings.one_cpu ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(window, IDC_NEW_CPU, settings.new_cpu ? BST_CHECKED : BST_UNCHECKED);
         EnableWindow(GetDlgItem(window, IDC_NEW_CPU), settings.new_cpu || can_emulate(page->program));
         return TRUE;
 
     case WM_COMMAND:
-        if (((LOWORD(wparam) == IDC_USE || LOWORD(wparam) == IDC_ONE_CPU || LOWORD(wparam) == IDC_NEW_CPU) &&
-             HIWORD(wparam) == BN_CLICKED) ||
-            (LOWORD(wparam) == IDC_VERSION && HIWORD(wparam) == CBN_SELCHANGE))
+        if (((LOWORD(wparam) == IDC_USE || LOWORD(wparam) == IDC_DESKTOP || LOWORD(wparam) == IDC_ONE_CPU ||
+              LOWORD(wparam) == IDC_NEW_CPU) && HIWORD(wparam) == BN_CLICKED) ||
+            ((LOWORD(wparam) == IDC_VERSION || LOWORD(wparam) == IDC_SCREEN_SIZE) && HIWORD(wparam) == CBN_SELCHANGE))
         {
+            EnableWindow(GetDlgItem(window, IDC_SCREEN_SIZE), IsDlgButtonChecked(window, IDC_DESKTOP));
             EnableWindow(GetDlgItem(window, IDC_VERSION), IsDlgButtonChecked(window, IDC_USE));
             SendMessageW(GetParent(window), PSM_CHANGED, (WPARAM)window, 0);
             return TRUE;
@@ -227,6 +274,9 @@ static INT_PTR CALLBACK page_proc(HWND window, UINT message, WPARAM wparam, LPAR
         if (((NMHDR *)lparam)->code != PSN_APPLY) return FALSE;
         settings.version = IsDlgButtonChecked(window, IDC_USE) ?
                            (int)SendDlgItemMessageW(window, IDC_VERSION, CB_GETCURSEL, 0, 0) : -1;
+        settings.size[0] = 0;
+        if (IsDlgButtonChecked(window, IDC_DESKTOP))
+            GetDlgItemTextW(window, IDC_SCREEN_SIZE, settings.size, sizeof(settings.size) / sizeof(WCHAR));
         settings.one_cpu = IsDlgButtonChecked(window, IDC_ONE_CPU);
         settings.new_cpu = IsDlgButtonChecked(window, IDC_NEW_CPU);
         if (write_settings(page->program, settings))

@@ -9,19 +9,26 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
-## The Compatibility tab: another Windows, and missing processor instructions, for one program
+## The Compatibility tab: another Windows, a window as the screen, and missing processor instructions, for one program
 
 The Properties of a program, and of a shortcut to one, have a Compatibility tab, as on XP, but it is ours and goes further. It sets which
 version of Windows the program finds, from Windows 95 to 11, for old programs that want an old one and new ones that refuse Windows XP:
-a .NET 10 program starts that way. And it can keep the program on one processor, for games from before there were several.
+a .NET 10 program starts that way. It can keep the program on one processor, for games from before there were several. And it can
+give a game that wants the whole screen a window of 640x480 instead, while the real screen stays as it is.
 
 The last box is for .NET 11, which refuses the EeePC's processor of 2010: LunaticOS then does the work of the instructions that the
 processor lacks, as Windows NT once did for computers without a floating point unit. The
 programs that a program starts get the same settings ([plan](../plans/compatibility-tab.md), [limits](architecture.md#limits)).
 
-<img src="images/showcase/compatibility-tab.png" alt="The Compatibility tab in the Properties of a program: Run this program as if on Windows 10 and Emulate missing processor instructions are ticked" width="366" />
+<img src="images/showcase/compatibility-tab.png" alt="The Compatibility tab in the Properties of a program: Run in a window of this size is ticked, with 640x480" width="366" />
 
-With both boxes ticked a .NET 11 program opens its window on the Atom N550, 6 s after a double-click the first time and 4 s after that:
+3D Pinball in its full screen mode, in such a window:
+
+<img src="images/showcase/game-in-window.png" alt="3D Pinball in full screen mode inside an XP window of 640x480 with a grey maximize button, on the XP desktop" width="1024" />
+
+*Both on the bench, 2026-12-23; the others below on the EeePC.*
+
+With Windows 10 chosen and the last box ticked a .NET 11 program opens its window on the Atom N550, 6 s after a double-click the first time and 4 s after that:
 
 <img src="images/showcase/dotnet11-window.png" alt="A window of a .NET 11.0.1 program with an XP frame: Hello from .NET 11.0.1, 6.2 s after the start" width="419" />
 

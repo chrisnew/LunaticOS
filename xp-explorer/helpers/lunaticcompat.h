@@ -5,3 +5,5 @@
 #define IDC_LEARN 103
 #define IDC_ONE_CPU 104
 #define IDC_NEW_CPU 105
+#define IDC_DESKTOP 106
+#define IDC_SCREEN_SIZE 107

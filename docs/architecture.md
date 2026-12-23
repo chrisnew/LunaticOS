@@ -124,7 +124,7 @@ same directory and then renamed, so readers never see a half-written file. Each 
 
 | File | Writer → reader | Contents |
 |---|---|---|
-| `windows.tsv` | WM → proxy | The list of Linux windows. One line per window: `XID(hex) TAB minimized(0/1) TAB active(0/1) TAB decorated(0/1) TAB title` (decorated: 0 when it asks for no XP frame; a dialog hidden with its minimized owner is not minimized: 0) |
+| `windows.tsv` | WM → proxy | The list of Linux windows. One line per window: `XID(hex) TAB minimized(0/1) TAB active(0/1) TAB decorated(0/1/3) TAB title` (decorated: 0 when it asks for no XP frame, 3 for a frame that keeps its size, with a grey maximize button, when `_MOTIF_WM_HINTS` allows neither resizing nor maximizing; a dialog hidden with its minimized owner is not minimized: 0) |
 | `owners.tsv` | WM → proxy | The owner of each owned (transient) Linux window in `windows.tsv`: `XID TAB OWNER-XID`. Written before `windows.tsv` |
 | `geometry/text.shm`, `geometry/changes.fifo` | WM → proxy | The geometry of the Linux windows, one line each: `XID x y width height maximized(0/1) workarea-x workarea-y workarea-width workarea-height` (the position of the Linux window's contents). `text.shm` (256 KB) holds `W4WGEO1`, a NUL, a 32-bit sequence and a 32-bit length, then the lines; the WM writes them under a sequence lock (the sequence is odd while it writes) and then a byte into the FIFO `changes.fifo`. The proxy maps the file, and a thread of its own reads the FIFO: the FIFO is synchronous, so Wine reads it with `read()` and `poll()` in the proxy, without wineserver. Until 2026-12-16 the WM renamed `geometry.tsv` in every step of a move, and each rename reached the proxy as a completion of its directory watch: a SIGUSR1 from wineserver and seven requests (plans/gui-costs.md, task 15). The directory (0700) is made as `geometry.new` and renamed, so the proxy, told of `geometry`, finds both files; it is a directory of its own because a kernel may report each write to a FIFO as a change of the directory it is in (Linux 7.0 does not; older ones were not tried). Both stay when the WM ends, for the next one |
 | `geometry.tsv` | labwc → proxy | The same lines as a file, written by labwc (Wayland) and `tools/eeepc/miniwm.c`; the proxy reads it when there is no `geometry/`. The X11 WM removes one left over |
@@ -1119,8 +1119,8 @@ Synth". Wine has no software synth for `midiOut`: its MIDI devices are the ALSA 
 ## The Compatibility tab (`xp-explorer/helpers/lunaticcompat.c`)
 
 The Compatibility tab in the Properties of a program and of a shortcut to one is ours and holds the settings for that program
-([plan](../plans/compatibility-tab.md)): the version of Windows that it finds, from Windows 95 to 11, whether it runs on only one
-processor, and whether instructions that the processor lacks are emulated for it. It takes the place of XP's own tab of that name (`slayerxp.dll`), whose list is fixed in Microsoft's DLL, ends at Windows 2000, and which drops the settings that
+([plan](../plans/compatibility-tab.md)): the version of Windows that it finds, from Windows 95 to 11, whether it gets a
+window as its screen, whether it runs on only one processor, and whether instructions that the processor lacks are emulated for it. It takes the place of XP's own tab of that name (`slayerxp.dll`), whose list is fixed in Microsoft's DLL, ends at Windows 2000, and which drops the settings that
 it does not know when it saves.
 
 - `C:\xp\bin\lunaticcompat.dll` is a 32-bit property sheet handler for `exefile` and `lnkfile`, registered by `w4w extras`. A
@@ -1140,6 +1140,20 @@ When a program starts, ntdll (`version_init`, patches L0017 and L0018) takes its
 3. the variable `__COMPAT_LAYER`, only for a program with no entry in 1 and 2. A program with an entry gets it set to its layers, so
    the programs it starts inherit them (an installer's second process);
 4. Wine's own: `HKCU\Software\Wine\AppDefaults` by file name, then the prefix's version (XP).
+
+The word `DESKTOP=640x480` (patches L0022 and L0023; any size) gives the program a desktop of its own, a window of that size, for games
+that want the whole screen.
+
+- ntdll names the desktop in the process parameters before win32u connects to one: `Compat 640x480 game.exe`. Wine's `explorer.exe`,
+  which win32u starts for a desktop without a window, takes the size and the title from the name. Wine's own setting per program
+  (`Explorer\Desktop`) has no effect here, as XP's Explorer hands its own desktop on to what it starts.
+- What the program starts is on the same desktop. Programs of the same file name share one, so that a second start finds the first.
+- The window cannot be resized or maximized. Closing it asks the programs on it to close. Its icon is that of its first program.
+- The tab offers only sizes whose window fits beside the taskbar: on 1024x600 that is 640x480. A larger one from the registry is cut
+  off at the bottom.
+- A mode that the program sets, from 320x200 up, changes its window only. The displays of such a desktop are kept apart from the real ones: in the
+  registry below `HKLM\System\Wine Desktops` (volatile), in the wineserver with the desktop.
+- The wineserver ends the desktop one second after its last program, however that ended.
 
 The word `ONECPU` (patch L0019) limits the program to the first processor it may use, before its own code runs. The wineserver applies
 that to all its threads and to the programs that it starts, as Set Affinity in the Task Manager does.
