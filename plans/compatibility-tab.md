@@ -5,10 +5,11 @@ Wine up to L0021): one tab of ours, called **Compatibility**. **.NET 11 runs on 
 start (6.2 s the first time), checked in the user's session ([LOG.md](../tools/eeepc/LOG.md)). Open, none of it begun: 3b's software
 drawing, task 4 (640x480, 256 colors, no themes) and task 6 (hiding features). **The virtual
 desktop of 3b is on the EeePC** (2026-12-23 23:39, repo 6caad8c3, Wine up to L0023, extras 76) and was tried there in the user's session with
-3D Pinball and Half-Life Alpha: it works. Three things found there are fixed **on the bench only** (2026-12-24, L0022 changed, wm.c): the icons of
-the user's shortcuts over the game, the title (now "game.exe - Virtual Desktop", the user's wish), and a window behind the taskbar.
+3D Pinball and Half-Life Alpha: it works. Fixed since, **on the bench only** (2026-12-24, L0022 changed, wm.c, proxy.c, extras 77): the
+icons of the user's shortcuts over the game, the title (now "game.exe - Virtual Desktop", the user's wish), a window behind the taskbar, and the
+Windows key, which did not lead out of a game that holds the mouse. That a game is not told when it loses the focus stays so (the user, 2026-12-24).
 **Open question to the user:** deploy these now (new Wine install, setup, about 25 minutes logged off) or together with the next part? Then
-take `game-in-window.png` again there, with Half-Life Alpha. And: should a game there be told when it loses the focus (see "On the EeePC" below)?
+take `game-in-window.png` again there, with Half-Life Alpha, and try the Windows key in it.
 After that: task 4, of which 640x480 is now mostly covered by the window.
 
 The user agreed (2026-12-23) that Wine changes `CPUID` in a program's memory, only for programs where the emulation is turned on.
@@ -227,10 +228,12 @@ the box could only be tried with the setting already on.
   it. The bench has no such shortcuts; with some put there it shows the same with Solitaire, and no longer with the changed L0022.
 - Fixed since: each start steps the window down as XP does, and from the third on its end was behind the taskbar. The WM keeps a
   window of a fixed size inside the work area: six starts on the bench end at 570 at most, where the taskbar begins; `tests/wm_steps.sh` passes.
-- Open: a game there is not told that it lost the focus (Wine: `focus_out` in winex11 returns at once on a virtual desktop). It goes on in
-  the background with its sound and CPU, and Half-Life's view turned by itself. The good side: old games that break on Alt+Tab do not
-  notice it. Nothing done yet.
-- The bench needs `sudo sysctl fs.inotify.max_user_instances=512` on this computer when many Claude and VS Code windows are open.
+- Stays so (the user, 2026-12-24: "That's okay"): a game there is not told that it lost the focus (Wine: `focus_out` in winex11 returns at once on a
+  virtual desktop). It goes on in the background with its sound and CPU, and Half-Life's view turned by itself. The good side: old
+  games that break on Alt+Tab do not notice it.
+- The way out of a game that holds the mouse (the user's question, tried on the bench with `compat-desktop-test.exe hold`, which locks it):
+  Alt+Tab and Ctrl+Alt+Del worked. The Windows key and Ctrl+Esc did nothing: the server refuses the proxy's `SendInput` while the
+  game's desktop has the input. The proxy now calls `SwitchDesktop` first, and all four work. Help and Support says so (`compat.htm`).
 
 **3b, still to do:**
 

@@ -1151,6 +1151,9 @@ that want the whole screen.
 - What the program starts is on the same desktop. Programs of the same file name share one, so that a second start finds the first.
 - The window cannot be resized or maximized. Closing it asks the programs on it to close. Its icon is that of its first program, its title
   "game.exe - Virtual Desktop". Wine's icons for the shortcuts on the user's desktop are left out: they were drawn over the game.
+- A game may hold the mouse. Alt+Tab (the WM's), the Windows key, Ctrl+Esc and Ctrl+Alt+Del lead out: for the WM the window is a Linux window, so
+  it takes the keys and the proxy enters them with `SendInput`. Wine takes those only for the desktop that has the input, which is the game's
+  while it holds the mouse, so the proxy calls `SwitchDesktop` for its own first. Wine does not tell the game that it lost the focus.
 - The tab offers only sizes whose window fits beside the taskbar: on 1024x600 that is 640x480. A larger one from the registry is cut
   off at the bottom.
 - A mode that the program sets, from 320x200 up, changes its window only. The displays of such a desktop are kept apart from the real ones: in the

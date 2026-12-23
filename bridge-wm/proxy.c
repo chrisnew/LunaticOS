@@ -596,7 +596,14 @@ static void shell_key_events(BOOL start)
         key_input(&inputs[count++], VK_LWIN, TRUE);
     }
     fclose(file);
-    if (count) SendInput(count, inputs, sizeof(INPUT));
+    if (count)
+    {
+        /* A program on a desktop of its own (Wine patch L0022) that holds the
+         * mouse has its desktop as the one for input; Wine refuses SendInput
+         * for the others, and the Windows key would not lead out of a game. */
+        SwitchDesktop(GetThreadDesktop(GetCurrentThreadId()));
+        SendInput(count, inputs, sizeof(INPUT));
+    }
 }
 
 /* Top-level windows by their last activation, newest first: Alt+Tab's

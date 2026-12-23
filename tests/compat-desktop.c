@@ -5,6 +5,7 @@
  *   compat-desktop-test.exe show    a window with the size of the screen that this process sees
  *   compat-desktop-test.exe full [WIDTH HEIGHT]
  *                                   as an old game: sets that mode and covers the screen until Escape or a click
+ *   compat-desktop-test.exe hold    the same, and holds the mouse as Half-Life does
  *
  * It copies itself to C:\compat desktop probe, keeps settings for the copies there
  * and runs them; all of it is removed again. */
@@ -91,7 +92,7 @@ static LRESULT CALLBACK game_proc(HWND window, UINT message, WPARAM wparam, LPAR
     return DefWindowProcW(window, message, wparam, lparam);
 }
 
-static int full(int width, int height)
+static int full(int width, int height, BOOL hold)
 {
     DEVMODEW mode = { .dmSize = sizeof(mode), .dmFields = DM_PELSWIDTH | DM_PELSHEIGHT, .dmPelsWidth = width, .dmPelsHeight = height };
     WNDCLASSW class = { .lpfnWndProc = game_proc, .lpszClassName = L"game", .hbrBackground = GetStockObject(GRAY_BRUSH) };
@@ -101,7 +102,17 @@ static int full(int width, int height)
     RegisterClassW(&class);
     if ((status = ChangeDisplaySettingsW(&mode, CDS_FULLSCREEN))) printf("mode: %ld\n", status);
     CreateWindowExW(WS_EX_TOPMOST, L"game", L"Game", WS_POPUP | WS_VISIBLE, 0, 0, width, height, NULL, NULL, NULL, NULL);
-    while (GetMessageW(&message, NULL, 0, 0)) DispatchMessageW(&message);
+    if (hold) SetTimer(NULL, 0, 20, NULL);
+    while (GetMessageW(&message, NULL, 0, 0))
+    {
+        if (message.message == WM_TIMER && !message.hwnd)
+        {
+            RECT area = { 0, 0, width - 1, height - 1 };  /* all of the screen would be no lock */
+            ClipCursor(&area);
+            SetCursorPos(width / 2, height / 2);
+        }
+        DispatchMessageW(&message);
+    }
     return 0;
 }
 
@@ -177,7 +188,8 @@ int wmain(int argc, WCHAR **argv)
         MessageBoxW(NULL, text, L"Desktop probe", MB_OK);
         return 0;
     }
-    if (!wcscmp(what, L"full")) return argc > 3 ? full(_wtoi(argv[2]), _wtoi(argv[3])) : full(640, 480);
+    if (!wcscmp(what, L"full")) return argc > 3 ? full(_wtoi(argv[2]), _wtoi(argv[3]), FALSE) : full(640, 480, FALSE);
+    if (!wcscmp(what, L"hold")) return full(640, 480, TRUE);
     if (!wcscmp(what, L"early")) return screen();
     if (!wcscmp(what, L"size")) return screen_with_window();
     if (!wcscmp(what, L"mode")) return change_mode(800, 600);
