@@ -15,14 +15,17 @@ test programs pass while logged off. The user logged on at 01:03: the session ca
 first attempt with the new WM and Wine, no crash in the logs. **Checked there
 in the user's session** (2026-12-24 01:08-01:14, driven with their yes): XTerm's shortcut has no Compatibility tab, Solitaire's has it; the balloon
 shows whole; Half-Life Alpha's window is called "enginegl.exe - Virtual Desktop", has no icons over the game, and the Windows key opens
-the Start menu while the game holds the mouse. Not looked at there: a third window's place above the taskbar. No open question.
+the Start menu while the game holds the mouse. Not looked at there: a third window's place above the taskbar. **Open question to the user:** how to do task 4 (proposal there).
 All of this plan's work is in master; the Wine source and install here match its series. The next free numbers are Wine L0024 and
 extras 78. `game-in-window.png` is from the EeePC now. The backup of the prefix from before extras 76 is `.local/backup-2026-12-23-own-window` there (3.0 GB); the user may delete it.
-Next: task 4, of which 640x480 is now mostly covered by the window.
+Next: task 4a, no visual themes (steps in task 4).
 
 The user agreed (2026-12-23) that Wine changes `CPUID` in a program's memory, only for programs where the emulation is turned on.
 Paint.NET 5.1, the user's test, has a plan of its own, [paint-net.md](paint-net.md), which the user works on in another session; it uses
-`.local/wine-upstream`. Wine work for this plan happens in the worktree `.local/cpu` with its own source and build.
+`.local/wine-upstream`. Until task 7 the Wine work for this plan was done in the worktree `.local/cpu` with its own source and build. All of that is in
+master, and the worktree is behind it (78c79808). The changed L0022 was built in the main checkout, whose source, build and install match
+master's series (2026-12-24, digest `2fa9dc42…`). Before editing `.local/wine-upstream`, make sure that no other session is working in it
+(`git -C .local/wine-upstream status`, `wine/patch-edit.py diff`, and ask the user).
 
 Beside the plan: the Version tab of Properties, which ended the shell, is fixed by Wine L0015 (b31b33a4) and works on the
 EeePC (the user, 2026-12-23).
@@ -263,6 +266,34 @@ into `.local/bridge`: the session's start copies it from there over the prefix's
 - 256 colors: find out what Wine does today for a program that asks for 8 bits. If it takes more than a small patch, the box stays
   without effect and this plan says so.
 - No themes: `SetThemeAppProperties` for the process, or no theme data for it.
+
+**Looked at in the source** (2026-12-24, nothing built or tried yet), and proposed to the user:
+
+- No themes, first: `SetThemeAppProperties` only stores its flags in Wine, nothing reads them. So Wine's uxtheme treats the theme as off for a
+  program with `DISABLETHEMES` among its layers, which it finds in `__COMPAT_LAYER` (ntdll puts them there): in `UXTHEME_LoadTheme` and in
+  `UXTHEME_ThemeConfigChanged`, or the next theme change turns it on again. To check: title bar, menus and scroll bars, not only buttons.
+- 256 colors, second and only together with the window (L0022): such a desktop has modes of 8 and 16 bits already and its displays to itself
+  (L0023), so it could start in 8 bits (`DESKTOP=640x480x8`) without touching the shell. But `SIZEPALETTE` and `RC_PALETTE` come from the X
+  visual (24 bits): a program that only checks for 256 colors would be content, one that animates GDI's palette would not. A probe first.
+- 640x480 without the window: leave it out. It would change the panel's real mode, with a crash to clean up after; the window covers it.
+
+**Steps** (once the user agreed to the proposal; nothing of it is begun):
+
+1. **4a, no themes.** The word `DISABLETHEMES`, read from our key and from XP's `Layers`. A Wine patch in `dlls/uxtheme/system.c` (skill `wine-patch`;
+   the next ID is L0024), with its verdict for WineHQ and its rows in docs/patches.md. A test program in `tests/`, 32-bit and 64-bit, added to
+   `tests/build.sh` and docs/development.md: `IsThemeActive`, `OpenThemeData`, with and without the word, in a child process, and still off
+   after the theme was changed while it runs. Then see a program with buttons, a menu and scroll bars on the bench, title bar too: XP's
+   help text for this box names the title bar's buttons.
+2. **4a on the tab**: `xp-explorer/helpers/lunaticcompat.c` (`struct settings`, `read_words`, the writing of the words, the dialog procedure), `.h`
+   and `.rc` (the page is 224x226 dialog units and nearly full: show the user a picture of the layout), a line in `xp-explorer/help/compat.htm`,
+   extras `Version` 78, docs/architecture.md ("Limits" says that these settings are missing), a new `compatibility-tab.png`.
+3. **4b, 256 colors, probe only**: a test program that starts on a desktop of its own, asks for 8 bits and prints `BITSPIXEL`, `SIZEPALETTE`,
+   `RASTERCAPS`, then draws through a palette and animates it; the same through DirectDraw. Write down here what works, and ask the user before
+   building the option.
+4. 640x480 needs no work if the user agrees that the window covers it: say so in the task table.
+5. Both go to the EeePC in one deployment (new Wine, setup, about 25 minutes logged off), only after the user's yes.
+
+**Open question to the user:** this order, and is 640x480 done with the window?
 
 ## Task 5: the probe on the EeePC
 
