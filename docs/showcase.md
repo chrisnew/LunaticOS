@@ -14,9 +14,9 @@ Microsoft.
 Programs for the .NET Framework, 1.x to 4.x, as many small programs of XP's time are, run on Wine Mono, which setup now
 installs ([plan](../plans/upstream-sync-2026-12-22.md)).
 
-<img src="images/showcase/dotnet-framework.png" alt="The window of a small Windows Forms program that says it runs on .NET Framework 4.0 and Windows NT 5.1, with a button that counted to 1, a ticked check box and XP's green progress bar" width="344" />
+<img src="images/showcase/dotnet-framework.png" alt="The window of a small Windows Forms program that says it runs on .NET Framework 4.0 and Windows NT 5.1, with a button, a ticked check box and XP's green progress bar" width="338" />
 
-*Bench, 2026-12-23. Not tried on the EeePC yet.*
+*EeePC, 2026-12-23. The window comes 5 s after the start.*
 
 ## The Start menu's most used programs
 
