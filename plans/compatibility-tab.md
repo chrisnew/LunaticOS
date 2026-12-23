@@ -35,7 +35,7 @@ colors.
 |---|---|---|
 | 1 | XP's Compatibility tab shows and keeps its settings (`slayerxp.dll`, `GetPermLayers`, `SetPermLayers`) | done on the bench 2026-12-23 (Wine L0016, extras 70); on the EeePC with the next Wine there |
 | 2 | The Windows version in `Layers` takes effect, and child processes inherit it | done on the bench 2026-12-23 (Wine L0017, L0018); on the EeePC together with task 1 |
-| 2b | The tab also works for XP's own 32-bit programs in `system32` (Solitaire) | open, small; needs a new Wine on the EeePC |
+| 2b | The tab also works for XP's own 32-bit programs in `system32` (Solitaire) | done on the bench 2026-12-23 (in Wine L0017); on the EeePC with the Wine of task 3 (the user agreed to the fix) |
 | 3 | Our tab, "LunaticOS": newer Windows versions, one CPU, virtual desktop, software drawing | open |
 | 4 | 640x480, 256 colors, no visual themes take effect | open |
 | 5 | Probe on the EeePC: do the missing instructions all trap? What does a trap cost? | open, needs the user's yes |
@@ -139,10 +139,9 @@ Fallback, if `slayerxp.dll` does not work on Wine after a day's look: our page t
 - The limits, each tried on the bench, are in [architecture.md](../docs/architecture.md#limits).
 
 **2b, found while trying the limits:** the tab saves `C:\windows\system32\sol.exe` for XP's Solitaire, but Wine starts the 32-bit
-program as `C:\windows\syswow64\sol.exe` and finds nothing. Proposed: in L0017 and L0018, a 32-bit process whose path is in
-`syswow64` also looks for the `system32` path. In the same change, correct L0017's header: it says that a program started by its
-short name does not find its entry, but it does (`C:\LIMI~53Z\A_LO~ZWV.EXE`, tried 2026-12-23). The header waits for that change,
-because any edit in `wine/patches/` makes setup build Wine again.
+program as `C:\windows\syswow64\sol.exe` and found nothing. Since 2026-12-23 a program in `syswow64` also has the entry of its
+`system32` path (in L0017; its own entry comes first). `tests/compat-version.c` checks it: 2 FAIL with the ntdll before, PASS with
+this one, 32-bit and 64-bit. L0017's header also no longer says that a short name does not find its entry.
 
 ## Task 3: our tab
 
@@ -220,8 +219,9 @@ For the user, when the task comes up:
 **The new Wine goes there before extras 70**: with a Wine older than L0016 the tab ends the shell when it is opened. `scripts/setup.sh`
 does it in this order; by hand, `container-build.sh --deploy` first. The extraction also needs `slayerxp.dll`: setup with `--media`.
 
-**Deploying tasks 1 and 2** (fafd4daf is pushed, and `.local/wine-install` here is built from it, 2026-12-23; nothing copied yet). The
-user approved the deploy; it waits only for them to log off, as a session was open at 18:15. Then:
+**Deploying tasks 1 and 2** (fafd4daf is pushed, and `.local/wine-install` here is built from it, 2026-12-23). The
+user logged off the same evening. Steps 1 and 2 are done; 3 is running since about 18:25 (`~/setup-l0018.log` there, its last
+line is `exit N`):
 
 1. There: save the prefix's `*.reg`, `.xp-extras` and `system.ini` to `.local/backup-2026-12-23-l0018/`.
 2. There: `git fetch fork && git checkout -B master fork/master`. Here: `wine/container-build.sh --deploy 192.168.1.9`.

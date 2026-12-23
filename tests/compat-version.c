@@ -5,7 +5,8 @@
  *   compat-version-test.exe show    print the version and layers this process sees
  *
  * It copies itself to C:\compat version probe, keeps layers for the copies there
- * and runs them; all of it is removed again. */
+ * and runs them, and for one in the Windows folder's system32; all of it is
+ * removed again. */
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
@@ -16,6 +17,8 @@
 #define FOLDER L"C:\\compat version probe"
 #define FIRST FOLDER L"\\First.exe"
 #define SECOND FOLDER L"\\Second.exe"
+#define SYSTEM L"C:\\windows\\system32\\compat-version-probe.exe"
+#define SYSWOW L"C:\\windows\\syswow64\\compat-version-probe.exe"
 
 static int failures;
 
@@ -126,6 +129,25 @@ int wmain(int argc, WCHAR **argv)
 
     SetEnvironmentVariableW(L"__COMPAT_LAYER", L"WIN2000");
     check("the variable", run(FIRST, L"version"), 0x20500);
+
+    SetEnvironmentVariableW(L"__COMPAT_LAYER", NULL);
+
+    /* A 32-bit program's system32 is syswow64: both names are the same program. */
+    if (CopyFileW(self, SYSTEM, FALSE))
+    {
+        layer(HKEY_CURRENT_USER, LAYERS, SYSTEM, L"WIN98");
+        check("system32", run(SYSTEM, L"version"), 0x1040a);
+        if (sizeof(void *) == 4 && GetFileAttributesW(SYSWOW) != INVALID_FILE_ATTRIBUTES)
+        {
+            check("system32's by the syswow64 name", run(SYSWOW, L"version"), 0x1040a);
+            layer(HKEY_CURRENT_USER, LAYERS, SYSWOW, L"WIN2000");
+            check("syswow64 first", run(SYSTEM, L"version"), 0x20500);
+            layer(HKEY_CURRENT_USER, LAYERS, SYSWOW, NULL);
+        }
+        layer(HKEY_CURRENT_USER, LAYERS, SYSTEM, NULL);
+        DeleteFileW(SYSTEM);
+    }
+    else printf("skipped: cannot write to system32\n");
 
     DeleteFileW(FIRST);
     DeleteFileW(SECOND);

@@ -16,22 +16,25 @@ them unless they have their own. WIN95, WIN98, NT4SP5 (Wine's NT 4.0 says
 Service Pack 6a), WIN2000, WINXPSP1-3, VISTARTM-SP2, WIN7RTM and WIN8RTM are
 Windows' names; WIN10RTM and WIN11RTM are made up after them, as Windows has
 none.
+A program in syswow64 without an entry also has that of its system32 path: XP's
+tab, in the 32-bit Explorer, saves C:\windows\system32\sol.exe, and Wine starts
+that program as C:\windows\syswow64\sol.exe.
 Evidence: tests/compat-version.c passes, 32-bit and 64-bit; in the XP session a
 program set to Windows 98 in the tab gets 4.10 from GetVersionEx.
 Not measured on Windows: that a program's own layers replace the inherited
 ones rather than add to them.
-Scope: all programs; without layers nothing changes. A program started by its
-short name or through another drive letter does not find its entry.
+Scope: all programs; without layers nothing changes. A program started
+through another drive letter does not find its entry; its short name does.
 Upstream: maybe: documented variable and registry key, no opt-in, but what wins when both are set was not measured, and WIN10RTM and WIN11RTM are ours
 ---
- dlls/ntdll/version.c | 105 +++++++++++++++++++++++++++++++++++++++++++++++++++
- 1 file changed, 105 insertions(+)
+ dlls/ntdll/version.c | 122 +++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 122 insertions(+)
 
 diff --git a/dlls/ntdll/version.c b/dlls/ntdll/version.c
-index 5a11a6f..b3e6b38 100644
+index 5a11a6f..e3234f3 100644
 --- a/dlls/ntdll/version.c
 +++ b/dlls/ntdll/version.c
-@@ -467,6 +467,105 @@ static BOOL parse_win_version( HANDLE hkey )
+@@ -467,6 +467,122 @@ static BOOL parse_win_version( HANDLE hkey )
  }
  
  
@@ -57,21 +60,38 @@ index 5a11a6f..b3e6b38 100644
 +    { L"WIN11RTM",   WIN11 },
 +};
 +
-+/* Append the value NAME of a key under ROOT to the layers in BUFFER (SIZE characters). */
++/* Append the value NAME of a key under ROOT to the layers in BUFFER (SIZE characters).
++ * A program in syswow64 also has those of its path in system32, the name under which
++ * 32-bit programs, such as the one that set them, know it. */
 +static void add_layers( HANDLE root, const WCHAR *path, UNICODE_STRING *name, WCHAR *buffer, SIZE_T size )
 +{
 +    char tmp[FIELD_OFFSET( KEY_VALUE_PARTIAL_INFORMATION, Data[256 * sizeof(WCHAR)] )];
 +    KEY_VALUE_PARTIAL_INFORMATION *info = (KEY_VALUE_PARTIAL_INFORMATION *)tmp;
 +    OBJECT_ATTRIBUTES attr;
 +    UNICODE_STRING pathW;
-+    SIZE_T len = wcslen( buffer ), count;
++    SIZE_T len = wcslen( buffer ), count, root_len = wcslen( user_shared_data->NtSystemRoot );
++    WCHAR system32[MAX_PATH];
 +    HANDLE key;
++    NTSTATUS status;
 +    DWORD ret;
 +
 +    RtlInitUnicodeString( &pathW, path );
 +    InitializeObjectAttributes( &attr, &pathW, OBJ_CASE_INSENSITIVE, root, NULL );
 +    if (NtOpenKey( &key, KEY_QUERY_VALUE | KEY_WOW64_64KEY, &attr )) return;
-+    if (!NtQueryValueKey( key, name, KeyValuePartialInformation, tmp, sizeof(tmp), &ret ) && info->Type == REG_SZ)
++    status = NtQueryValueKey( key, name, KeyValuePartialInformation, tmp, sizeof(tmp), &ret );
++    if (status == STATUS_OBJECT_NAME_NOT_FOUND && name->Length < sizeof(system32))
++    {
++        memcpy( system32, name->Buffer, name->Length );
++        system32[name->Length / sizeof(WCHAR)] = 0;
++        if (!wcsnicmp( system32, user_shared_data->NtSystemRoot, root_len ) &&
++            !wcsnicmp( system32 + root_len, L"\\syswow64\\", 10 ))
++        {
++            memcpy( system32 + root_len, L"\\system32\\", 10 * sizeof(WCHAR) );
++            RtlInitUnicodeString( &pathW, system32 );
++            status = NtQueryValueKey( key, &pathW, KeyValuePartialInformation, tmp, sizeof(tmp), &ret );
++        }
++    }
++    if (!status && info->Type == REG_SZ)
 +    {
 +        count = wcsnlen( (WCHAR *)info->Data, info->DataLength / sizeof(WCHAR) );
 +        if (count && len + count + 2 <= size)
@@ -137,7 +157,7 @@ index 5a11a6f..b3e6b38 100644
  /**********************************************************************
   *         version_init
   */
-@@ -484,6 +583,7 @@ void version_init(void)
+@@ -484,6 +600,7 @@ void version_init(void)
      current_version = &VersionData[WIN10];
  
      RtlOpenCurrentUser( KEY_ALL_ACCESS, &root );
@@ -145,7 +165,7 @@ index 5a11a6f..b3e6b38 100644
      InitializeObjectAttributes( &attr, &nameW, OBJ_CASE_INSENSITIVE, root, NULL );
      RtlInitUnicodeString( &nameW, L"Software\\Wine" );
  
-@@ -491,6 +591,11 @@ void version_init(void)
+@@ -491,6 +608,11 @@ void version_init(void)
      if (NtOpenKey( &config_key, KEY_ALL_ACCESS, &attr )) config_key = 0;
      NtClose( root );
      if (!config_key) goto done;

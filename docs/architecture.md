@@ -1132,15 +1132,15 @@ When a program starts, ntdll (`version_init`, patches L0017 and L0018) takes its
    the programs it starts inherit them (an installer's second process);
 4. Wine's own: `HKCU\Software\Wine\AppDefaults` by file name, then the prefix's version (XP).
 
+XP's own programs, such as Solitaire, are 32-bit: XP's Explorer shows them in `C:\windows\system32`, and so the tab saves that path,
+but Wine runs them from `C:\windows\syswow64`. A program there therefore also has the entry of its `system32` path.
+
 ### Limits
 
 Measured on the bench, 2026-12-23:
 
 - **Display settings do nothing yet.** "Run in 256 colors", "Run in 640 x 480 screen resolution" and "Disable visual themes" are
   kept, but no program runs differently (task 4 of the plan).
-- **XP's own programs in `C:\windows\system32` ignore the tab**, Solitaire from the Start menu among them. They are 32-bit, so Wine
-  runs them from `C:\windows\syswow64` and looks for that path, while the tab in XP's 32-bit Explorer saves the `system32` path. An
-  entry made by hand for the `syswow64` path works (task 2b).
 - **An entry belongs to the path, not to the file.** The same program started through another drive letter (`Z:\home\…` instead of
   `H:\…`) does not find it. Upper and lower case, and the short (8.3) name, make no difference.
 - **Batch and PIF files have no tab**, unlike on XP. Wine runs them with `cmd.exe`, and an entry for the batch file is not looked at.
