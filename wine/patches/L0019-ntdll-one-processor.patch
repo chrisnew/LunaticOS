@@ -1,0 +1,73 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] ntdll: a program can run on one processor
+
+Purpose: "Use only one processor" on our Compatibility tab, for programs from
+before several processors were common, whose threads get in each other's way
+or which count time with the processor's counter.
+XP behavior: the Task Manager's Set Affinity does the same for a running
+program, until it ends. XP's Compatibility tab does not offer it.
+Wine before: a program could only do it itself (SetProcessAffinityMask).
+Change: the word ONECPU among a program's layers (L0017, L0018) limits the
+process to the first processor that it may use, before its own code runs. Wine's
+server applies that to each of its threads and hands it to the processes that
+it starts.
+Evidence: tests/compat-version.c: four busy threads stay on one processor, in
+the program and in one that it starts, 32-bit and 64-bit; with the ntdll before,
+these checks fail.
+Scope: programs with the word. GetSystemInfo still says how many processors the
+computer has, as with Set Affinity.
+Upstream: no: a layer name of LunaticOS
+---
+ dlls/ntdll/version.c | 20 +++++++++++++++++---
+ 1 file changed, 17 insertions(+), 3 deletions(-)
+
+diff --git a/dlls/ntdll/version.c b/dlls/ntdll/version.c
+index 28d0062..2ad122b 100644
+--- a/dlls/ntdll/version.c
++++ b/dlls/ntdll/version.c
+@@ -533,6 +533,18 @@ static void add_layers( HANDLE root, const WCHAR *path, UNICODE_STRING *name, WC
+     NtClose( key );
+ }
+ 
++/* Run the process on one processor, and what it starts; for programs that are too
++ * old for several. */
++static void use_one_processor(void)
++{
++    PROCESS_BASIC_INFORMATION info;
++    ULONG_PTR mask;
++
++    if (NtQueryInformationProcess( GetCurrentProcess(), ProcessBasicInformation, &info, sizeof(info), NULL )) return;
++    mask = info.AffinityMask & ~(info.AffinityMask - 1);  /* its first one */
++    NtSetInformationProcess( GetCurrentProcess(), ProcessAffinityMask, &mask, sizeof(mask) );
++}
++
+ /**********************************************************************
+  *         apply_layers
+  *
+@@ -550,6 +562,7 @@ static BOOL apply_layers( HANDLE user )
+     UNICODE_STRING name = NtCurrentTeb()->Peb->ProcessParameters->ImagePathName;
+     UNICODE_STRING variableW, value;
+     WCHAR layers[768], *p;
++    BOOL found = FALSE;
+     SIZE_T len, i;
+ 
+     layers[0] = 0;
+@@ -574,14 +587,15 @@ static BOOL apply_layers( HANDLE user )
+     {
+         while (*p && wcschr( L" \t!#~$", *p )) p++;  /* separators, and marks of later Windows */
+         len = wcscspn( p, L" \t" );
+-        for (i = 0; i < ARRAY_SIZE(version_layers); i++)
++        if (len == 6 && !wcsnicmp( L"ONECPU", p, len )) use_one_processor();
++        for (i = 0; !found && i < ARRAY_SIZE(version_layers); i++)
+         {
+             if (wcslen( version_layers[i].name ) != len || wcsnicmp( version_layers[i].name, p, len )) continue;
+             current_version = &VersionData[version_layers[i].ver];
+-            return TRUE;
++            found = TRUE;
+         }
+     }
+-    return FALSE;
++    return found;
+ }
+ 
+ 

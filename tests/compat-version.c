@@ -1,5 +1,5 @@
 /* The Windows version from a program's compatibility layers (Wine patches L0017
- * and L0018): those kept for its path, and those a child process inherits.
+ * and L0018), and the one processor of ONECPU (L0019): those kept for its path, and those a child process inherits.
  *
  *   compat-version-test.exe         the checks; exit code 0 and PASS when all pass
  *   compat-version-test.exe show    print the version and layers this process sees
@@ -31,6 +31,34 @@ static DWORD version(void)
 
     get(&info);
     return info.dwPlatformId << 16 | info.dwMajorVersion << 8 | info.dwMinorVersion;
+}
+
+static DWORD WINAPI look(void *seen)
+{
+    DWORD end = GetTickCount() + 300;
+    while (GetTickCount() < end) InterlockedOr((LONG *)seen, 1u << (GetCurrentProcessorNumber() & 31));
+    return 0;
+}
+
+static DWORD count(ULONG_PTR bits)
+{
+    DWORD number = 0;
+    for (; bits; bits &= bits - 1) number++;
+    return number;
+}
+
+/* How many processors the process may use, and on how many four busy threads ran. */
+static DWORD processors(void)
+{
+    DWORD_PTR process, system;
+    HANDLE threads[4];
+    LONG seen = 0;
+    int i;
+
+    for (i = 0; i < 4; i++) threads[i] = CreateThread(NULL, 0, look, &seen, 0, NULL);
+    WaitForMultipleObjects(4, threads, TRUE, INFINITE);
+    GetProcessAffinityMask(GetCurrentProcess(), &process, &system);
+    return count(process) << 8 | count((DWORD)seen);
 }
 
 static DWORD run(const WCHAR *program, const WCHAR *arguments)
@@ -73,7 +101,7 @@ int wmain(int argc, WCHAR **argv)
         { L"WINXPSP3", 0x20501 }, { L"WIN7RTM", 0x20601 }, { L"WIN10RTM", 0x20a00 },
         { L"256COLOR win2000 DISABLETHEMES", 0x20500 }, { L"~ WIN7RTM", 0x20601 },
     };
-    DWORD own = version(), i;
+    DWORD own = version(), own_processors, i;
     WCHAR self[MAX_PATH], buffer[300] = L"";
 
     if (argc > 1 && !wcscmp(argv[1], L"show"))
@@ -87,8 +115,11 @@ int wmain(int argc, WCHAR **argv)
     }
     if (argc > 1 && !wcscmp(argv[1], L"version")) return own;
     if (argc > 1 && !wcscmp(argv[1], L"child")) return run(SECOND, L"version");
+    if (argc > 1 && !wcscmp(argv[1], L"processors")) return processors();
+    if (argc > 1 && !wcscmp(argv[1], L"child-processors")) return run(SECOND, L"processors");
 
     GetModuleFileNameW(NULL, self, MAX_PATH);
+    own_processors = processors();
     CreateDirectoryW(FOLDER, NULL);
     SetEnvironmentVariableW(L"__COMPAT_LAYER", NULL);
     if (!CopyFileW(self, FIRST, FALSE) || !CopyFileW(self, SECOND, FALSE))
@@ -124,6 +155,21 @@ int wmain(int argc, WCHAR **argv)
     layer(HKEY_CURRENT_USER, LAYERS, FIRST, L"WIN98");
     check("ours before Windows'", run(FIRST, L"version"), 0x20a00);
     check("ours in a child", run(FIRST, L"child"), 0x20a00);
+
+    /* one processor, with a version before or after it, for all its threads and its children */
+    if (own_processors >> 8 > 1)
+    {
+        check("processors", run(FIRST, L"processors") >> 8, own_processors >> 8);
+        layer(HKEY_CURRENT_USER, OURS, FIRST, L"ONECPU");
+        check("one processor", run(FIRST, L"processors"), 0x101);
+        check("one processor, Windows' version", run(FIRST, L"version"), 0x1040a);
+        check("one processor in a child", run(FIRST, L"child-processors"), 0x101);
+        layer(HKEY_CURRENT_USER, OURS, FIRST, L"WIN10RTM ONECPU");
+        check("version and one processor", run(FIRST, L"processors"), 0x101);
+        layer(HKEY_CURRENT_USER, OURS, FIRST, L"ONECPU WIN10RTM");
+        check("one processor and version", run(FIRST, L"version"), 0x20a00);
+    }
+    else printf("skipped: this machine has one processor\n");
     layer(HKEY_CURRENT_USER, OURS, FIRST, NULL);
     layer(HKEY_CURRENT_USER, LAYERS, FIRST, NULL);
 
