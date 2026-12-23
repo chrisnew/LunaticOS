@@ -21,7 +21,9 @@ extras 79. `game-in-window.png` is from the EeePC now. The backup of the prefix 
 
 **Task 4** (the user agreed to the proposal, 2026-12-24: no themes first, then only a probe for 256 colors; 640x480 is done with the window):
 **4a, no visual themes, works on the bench** (2026-12-24): Wine L0024 is in master, the box on the tab, the help page and extras 78 are tried
-and wait for the user's look at the picture before they are committed. Next: the 256-color probe (4b, step 3 of task 4). **Nothing of task 4 is
+and wait, uncommitted in the working tree, for the user's look at the picture (sent 2026-12-24). **The 256-color probe is done** (4b, results in task 4).
+**Open questions to the user:** 1. May the tab be committed as in the picture? 2. 256 colors: leave it out (recommended), or build the small version
+(both described under "4b, the probe")? **Nothing of task 4 is
 on the EeePC**; it goes there in one deployment with 256 colors, if they are built, and only after the user's yes.
 
 The user agreed (2026-12-23) that Wine changes `CPUID` in a program's memory, only for programs where the emulation is turned on.
@@ -65,7 +67,7 @@ colors.
 | 3c | One tab: ours offers Windows 95 to 11, XP's Compatibility tab is taken out | done on the bench 2026-12-23 (extras 72); on the EeePC 2026-12-23 (extras 73) |
 | 3b | On that tab: one CPU, virtual desktop, software drawing, one after the other | one CPU done on the bench 2026-12-23 (Wine L0019), on the EeePC the same day; virtual desktop done on the bench and on the EeePC 2026-12-23 (Wine L0022, L0023, extras 76), its fixes on the bench and deployed 2026-12-24; software drawing open |
 | 4a | No visual themes | Wine done on the bench 2026-12-24 (L0024); the tab's box tried there, not committed yet |
-| 4b | 256 colors | open: a probe first, then the user decides |
+| 4b | 256 colors | probe done on the bench 2026-12-24; the user decides whether to build it |
 | 4c | 640x480 | done with "Run in a window of this size" (3b), as the user agreed 2026-12-24; the real screen's mode is not changed |
 | 5 | Probe on the EeePC: do the missing instructions all trap? What does a trap cost? | done on the EeePC 2026-12-23: all 123 forms trap; 7.5 us a trap |
 | 6 | Hide processor features | open; `CPUID` can be answered since task 7 (64-bit) |
@@ -311,6 +313,27 @@ The user agreed to this order, and that 640x480 is done with the window (2026-12
 - Seen in the session: XP's Notepad (scroll bars, maximized too) and Calculator (buttons), and a window with a menu: all classic, beside a normal
   Calculator in Luna; after a change to Olive Green while they ran they stay classic, in the new colours.
 - For trying something in the session's prefix from `bench.sh sh`: `$W reg add` needs `WINEPREFIX=$P`, or it writes to `~/.wine`.
+
+**4b, the probe** (2026-12-24, bench; `tests/colors-256.c`, the same answers 32-bit and 64-bit; on a 640x480 desktop of its own):
+
+| What a program does | Result |
+|---|---|
+| Looks for a mode with 256 colors, sets it (`ChangeDisplaySettings`, DirectDraw) | works; `BITSPIXEL` is then 8, and 32 again afterwards |
+| DirectDraw in 8 bits with a palette, and changes the palette (`SetEntries`) | works, also without drawing again. One fault: a picture drawn once, before the program handles its window's messages, stays white; the next one shows |
+| GDI: draws by palette index (brush, 8 bit picture) | right colours |
+| GDI: `AnimatePalette`, without drawing again | **does nothing on the screen**; after drawing again the new colours show |
+| Asks whether the screen has a palette | **no**, in 8 bits too: `RC_PALETTE` missing, `SIZEPALETTE` 0, `RealizePalette` 0, no `GetSystemPaletteEntries` |
+| Expects 256 colors when it starts | **no**: 32 bits until it sets the mode itself |
+
+So a DirectDraw game that sets 256 colors itself needs no option. The box would help only a program that wants the *screen* to be in 256
+colors already, mostly early GDI programs. None that does is known here so far.
+
+- **Leave it out** (recommended): the limit stays in architecture.md, and the option can be built when a program needs it.
+- **The small version**: the window starts in 8 bits (`DESKTOP=640x480x8`), and GDI says that it has a palette of 256 entries. Such programs would
+  start and draw in the right colours, but colour cycling (moving water, say) stands still. Not tried: what else in Wine changes its way once
+  `RC_PALETTE` is set (`GetNearestColor` does).
+- **The whole of it**, colour cycling too, needs an 8 bit screen of Wine's own that is drawn again with each change of the palette: far more than a
+  small patch. Not proposed.
 
 ## Task 5: the probe on the EeePC
 
