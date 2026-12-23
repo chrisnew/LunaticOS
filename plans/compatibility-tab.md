@@ -2,8 +2,8 @@
 
 Status (2026-12-23): **tasks 1, 2, 2b, 3a, 3c, 5, 7 and "Use only one processor" (3b) are on the EeePC** (repo 459816c4, extras 74, Wine up
 to L0021): one tab of ours, called **Compatibility**. **.NET 11 runs on the EeePC**: the console program in 1.5 s (2.2 s the first time),
-tried while logged off ([LOG.md](../tools/eeepc/LOG.md)). Next, agreed with the user: the session that wrote the tab's new text installs extras 75
-there while the user is still logged off; then the user logs on, `form` of `tests/net11` is timed in the session, the tab is looked at
+tried while logged off ([LOG.md](../tools/eeepc/LOG.md)). The tab's new text and its help page (extras 75) are installed
+there too since 22:09. Next: the user logs on, `form` of `tests/net11` is timed in the session, the tab is looked at
 (can the box be ticked for a 64-bit program?) and pictured, and `~/.cache/w4w-cpu-test` is removed there.
 After that: the rest of 3b, task 4, and hiding features (6).
 
@@ -184,8 +184,9 @@ program that needs more has turned up.
 **The tab's name** is Compatibility since then (the user: more seamless). The files, the class and the registry handler keep
 `lunaticcompat` and `LunaticOS`.
 
-**The text, as the user wanted it** (2026-12-23, bench, extras 75; not on the EeePC yet, it goes there with a later deploy that the user
-agrees to): the box is "Emulate missing processor instructions" and no longer promises a newer processor; a line under it names SSE4.1,
+**The text, as the user wanted it** (2026-12-23, bench, extras 75; the user looked at the picture and likes it. On the EeePC since
+2026-12-23, 22:09, by setup with the user's yes, repo bcaf74e7, Wine unchanged; the files there are checked, the tab has not been looked
+at in a session yet): the box is "Emulate missing processor instructions" and no longer promises a newer processor; a line under it names SSE4.1,
 SSE4.2 and POPCNT and says that heavy use is slow. The notes now stand inside their groups. Help and Support has a page of its own,
 `processor.htm`: what is emulated, how, and what it costs, linked from the start page and from `compat.htm`. Tried on the bench: the
 page's look, saving and removing the words, "Learn more", the links. The bench's processor has the instructions, so the box was
