@@ -5,8 +5,8 @@ menu's Solitaire reaches the program (`WIN98`), both tabs show on SimCity 2000, 
 session with their yes; the settings were taken out again). **3c and the first part of 3b are done on the bench** (extras 73, Wine
 L0019): one tab of ours instead of two, which the user wants to be called **Compatibility** like XP's, with "Use only one processor" on
 it. The user agreed to deploy both together; that needs a new Wine and setup, about 20 minutes, logged off. The user's
-own test, **Paint.NET 5.1.12's installer** as on Windows 10, does not work yet and is not a reason to wait: see
-[Paint.NET](#paintnet-5112-the-users-test). **Next: the deploy**, which waits for the user to log off. The user agreed to the idea and to this order. The facts below were read from the code, XP's files and the EeePC's CPU. No
+own test, **Paint.NET 5.1.12's installer** as on Windows 10, does not work yet; the rest of it is parked in
+[paint-net.md](paint-net.md). **Next: the deploy**, which waits for the user to log off. The user agreed to the idea and to this order. The facts below were read from the code, XP's files and the EeePC's CPU. No
 other question is open before task 5; the questions for the user are in [Decisions](#decisions).
 
 Beside the plan: the Version tab of Properties, which ended the shell, is fixed by Wine L0015 (b31b33a4) and works on the
@@ -259,9 +259,8 @@ Its installer (`paint.net.5.1.12.install.x64.exe`, with .NET 9 inside), set to W
    built again, and `d3dcompiler_39` for `d3d10`. No DLL of the install lacks an import now.
 2. Then an access violation in `d2d1`: a .NET program's own effect was called through the wrong pointer. Fixed: Wine L0020.
 3. Then "Class not registered" (0x80040154), in a .NET error box that comes back after Continue: `PaintDotNet.Display` asks for
-   `Windows.System.DispatcherQueue`, and Wine has only its controller, as a stub (`dlls/coremessaging`). **Open, not planned:** the
-   display code would go on to other modern Windows classes, which Wine lacks too (`Windows.Graphics.Display` has no DLL), and the
-   program itself is untested. Also open: whether its code runs without SSE4.1, which the N550 lacks.
+   `Windows.System.DispatcherQueue`, and Wine has only its controller, as a stub. **Parked** at the user's wish in a plan of its
+   own, [paint-net.md](paint-net.md).
 
 An older version made for Windows 7 or XP (Paint.NET 3.5 on .NET 2.0 to 3.5, 4.0 on .NET 4.5) is more likely to work; not tried.
 
