@@ -1804,6 +1804,7 @@ static void focus(xcb_window_t w)
         xcb_map_window(conn, w);
         before = stacking(&before_count);
         configure_stack(w, XCB_STACK_MODE_ABOVE);
+        raise_owned(w, NULL, 0);
         keep_unmanaged_above(before, before_count, &w, 1);
         free(before);
         keep_lock();
@@ -2132,10 +2133,14 @@ static void restack(void)
     }
     for (int i = 0; i < topmost_count; i++)
         if (!in_list(raised, raised_count, topmost[i])) raised[raised_count++] = topmost[i];
+    /* The Start panel, with the windows it owns above it: XP's "New programs
+     * installed" balloon at All Programs is one (topmost, managed by Wine),
+     * and only its shadow showed while the panel covered it. */
     for (int i = 0; i < client_count; i++)
         if (clients[i]->kind == KIND_POPUP && !clients[i]->hidden)
         {
             configure_stack(clients[i]->id, XCB_STACK_MODE_ABOVE);
+            raise_owned(clients[i]->id, NULL, 0);
             if (!in_list(raised, raised_count, clients[i]->id)) raised[raised_count++] = clients[i]->id;
         }
     keep_unmanaged_above(before, before_count, raised, raised_count);

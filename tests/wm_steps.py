@@ -575,6 +575,18 @@ try:
     dump('a window asks for no decorations')
     plain.change_property(atom('_MOTIF_WM_HINTS'), atom('_MOTIF_WM_HINTS'), 32, [2, 0, 1, 0, 0])
     dump('and asks for them again')
+
+    # The Start panel's "New programs installed" balloon: a topmost window
+    # that the panel owns, shown without activation, stays above the panel,
+    # and its shadow (override-redirect) above it.
+    balloon = make('balloon', 220, 260, 120, 30, 'tooltips_class32', hwnd=0x41, mapped=False, owner=popup)
+    balloon.change_property(atom('_NET_WM_STATE'), Xatom.ATOM, 32, [atom('_NET_WM_STATE_ABOVE')])
+    balloon.change_property(atom('_NET_WM_USER_TIME'), Xatom.CARDINAL, 32, [0])
+    make('balloon-shadow', 220, 260, 125, 35, override=True)
+    balloon.map()
+    dump('a balloon over the Start panel')
+    message(popup, '_NET_ACTIVE_WINDOW', [1])
+    dump('the Start panel activated under its balloon')
 finally:
     wm.terminate()
     wm.wait()

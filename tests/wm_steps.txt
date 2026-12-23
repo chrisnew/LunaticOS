@@ -2331,3 +2331,97 @@ shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
 commands left []
 received []
+== a balloon over the Start panel
+root active ['no-decorations'] workarea [0, 0, 1024, 560]
+root clients ['desktop', 'dock', 'owned-c', 'popup', 'wine-window', 'native-p', 'native-q', 'native-n', 'native-o', 'native-m', 'native-s', 'focus-older', 'focus-newer', 'no-decorations', 'balloon']
+root stacking ['desktop', 'owned-c', 'wine-window', 'native-q', 'native-p', 'native-n', 'native-o', 'native-m', 'native-s', 'focus-newer', 'focus-older', 'no-decorations', 'dock', 'popup', 'balloon']
+stack ['desktop', 'frame-a', 'owned-c', 'native-b', 'frame-h', 'dialog-h', 'wine-window', 'native-q', 'frame-g', 'native-p', 'frame-n', 'native-n', 'native-o', 'native-m', 'native-s', 'focus-newer', 'focus-older', 'no-decorations', 'dock', 'popup', 'balloon', 'start-button', 'menu', 'balloon-shadow']
+focus no-decorations
+balloon viewable (220, 260, 120, 30, 0) WM_STATE [1, 0] state ['_NET_WM_STATE_ABOVE'] extents []
+balloon-shadow viewable (220, 260, 125, 35, 0) WM_STATE [] state [] extents []
+desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
+dialog-h unmapped (250, 150, 200, 120, 0) WM_STATE [] state [] extents [4, 4, 30, 4]
+dialog-i gone
+dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
+focus-newer viewable (260, 60, 200, 120, 0) WM_STATE [1, 0] state [] extents []
+focus-older viewable (40, 60, 200, 120, 0) WM_STATE [1, 0] state [] extents []
+frame-a unmapped (30, 40, 600, 400, 0) WM_STATE [1, 0] state [] extents []
+frame-g unmapped (0, 0, 408, 334, 0) WM_STATE [1, 0] state [] extents []
+frame-h unmapped (0, 0, 208, 154, 0) WM_STATE [1, 0] state [] extents []
+frame-n viewable (66, 87, 308, 234, 0) WM_STATE [1, 0] state [] extents []
+hung gone
+hung-dialog gone
+hung-menu gone
+lock gone
+menu viewable (10, 300, 100, 200, 0) WM_STATE [] state [] extents []
+menu-over-lock gone
+native-a gone
+native-b unmapped (100, 100, 300, 200, 0) WM_STATE [] state [] extents []
+native-f gone
+native-m viewable (60, 60, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-n viewable (70, 117, 300, 200, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
+native-o viewable (40, 40, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-p viewable (500, 60, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-q viewable (520, 80, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-s viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state ['_NET_WM_STATE_FULLSCREEN'] extents []
+no-decorations viewable (40, 200, 240, 140, 0) WM_STATE [1, 0] state [] extents []
+owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
+owner-g gone
+popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
+saver gone
+start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
+windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t1\t1\t\n'
+owners.tsv 'owned-c\tnative-a\n'
+geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\nnative-s 0 0 200 100 0 0 0 1024 560\nfocus-older 40 60 200 120 0 0 0 1024 560\nfocus-newer 260 60 200 120 0 0 0 1024 560\nno-decorations 40 200 240 140 0 0 0 1024 560\n'
+shellkeys.tsv '5 ctrl-alt-del\n'
+hung.tsv 'wine-window\t70\t0\t0\n'
+commands left []
+received []
+== the Start panel activated under its balloon
+root active ['no-decorations'] workarea [0, 0, 1024, 560]
+root clients ['desktop', 'dock', 'owned-c', 'popup', 'wine-window', 'native-p', 'native-q', 'native-n', 'native-o', 'native-m', 'native-s', 'focus-older', 'focus-newer', 'no-decorations', 'balloon']
+root stacking ['desktop', 'owned-c', 'wine-window', 'native-q', 'native-p', 'native-n', 'native-o', 'native-m', 'native-s', 'focus-newer', 'focus-older', 'no-decorations', 'dock', 'popup', 'balloon']
+stack ['desktop', 'frame-a', 'owned-c', 'native-b', 'frame-h', 'dialog-h', 'wine-window', 'native-q', 'frame-g', 'native-p', 'frame-n', 'native-n', 'native-o', 'native-m', 'native-s', 'focus-newer', 'focus-older', 'no-decorations', 'dock', 'popup', 'balloon', 'start-button', 'menu', 'balloon-shadow']
+focus popup
+balloon viewable (220, 260, 120, 30, 0) WM_STATE [1, 0] state ['_NET_WM_STATE_ABOVE'] extents []
+balloon-shadow viewable (220, 260, 125, 35, 0) WM_STATE [] state [] extents []
+desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
+dialog-h unmapped (250, 150, 200, 120, 0) WM_STATE [] state [] extents [4, 4, 30, 4]
+dialog-i gone
+dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
+focus-newer viewable (260, 60, 200, 120, 0) WM_STATE [1, 0] state [] extents []
+focus-older viewable (40, 60, 200, 120, 0) WM_STATE [1, 0] state [] extents []
+frame-a unmapped (30, 40, 600, 400, 0) WM_STATE [1, 0] state [] extents []
+frame-g unmapped (0, 0, 408, 334, 0) WM_STATE [1, 0] state [] extents []
+frame-h unmapped (0, 0, 208, 154, 0) WM_STATE [1, 0] state [] extents []
+frame-n viewable (66, 87, 308, 234, 0) WM_STATE [1, 0] state [] extents []
+hung gone
+hung-dialog gone
+hung-menu gone
+lock gone
+menu viewable (10, 300, 100, 200, 0) WM_STATE [] state [] extents []
+menu-over-lock gone
+native-a gone
+native-b unmapped (100, 100, 300, 200, 0) WM_STATE [] state [] extents []
+native-f gone
+native-m viewable (60, 60, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-n viewable (70, 117, 300, 200, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
+native-o viewable (40, 40, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-p viewable (500, 60, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-q viewable (520, 80, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-s viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state ['_NET_WM_STATE_FULLSCREEN'] extents []
+no-decorations viewable (40, 200, 240, 140, 0) WM_STATE [1, 0] state [] extents []
+owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
+owner-g gone
+popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
+saver gone
+start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
+windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\n'
+owners.tsv 'owned-c\tnative-a\n'
+geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\nnative-s 0 0 200 100 0 0 0 1024 560\nfocus-older 40 60 200 120 0 0 0 1024 560\nfocus-newer 260 60 200 120 0 0 0 1024 560\nno-decorations 40 200 240 140 0 0 0 1024 560\n'
+shellkeys.tsv '5 ctrl-alt-del\n'
+hung.tsv 'wine-window\t70\t0\t0\n'
+commands left []
+received []
