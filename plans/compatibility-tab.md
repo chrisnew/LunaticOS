@@ -1,16 +1,10 @@
 # Plan: a Compatibility tab for programs, and CPU features to hide or emulate
 
-Status (2026-12-23): **tasks 1, 2, 2b, 3a, 3c, 5 and "Use only one processor" (3b) are on the EeePC** (repo ba9b52f6, extras 73, Wine up
-to L0020): one tab of ours, called **Compatibility**. To be looked at by the user there. **Task 7 is done here** (Wine L0021, extras 74):
-with the box "Emulate a newer processor", .NET 11 starts on an emulated PC that lacks the same instructions as the EeePC. **Not on the
-EeePC yet.** Pushed as 14f5dc5e (Wine) and 459816c4 (tab).
-
-**The user said yes (2026-12-23, 21:30) and logged off.** Being deployed: backup `.local/backup-2026-12-23-cpu/`, repo 459816c4, the new Wine is in
-place, `scripts/setup.sh --media` runs since 21:32 (log `~/setup-cpu.log`). Then: the probes while logged off, a LOG.md entry, the user logs on, and
-`hello` and `form` (in `~/.cache/w4w-cpu-test` there, to be removed afterwards) are timed.
-
-Checked before asking (bench, new Wine): `compat-version`, `perm-layers` and `d2d-effect-object` PASS, 32-bit and 64-bit; `cpu-v2` PASS. The main
-checkout is still at 558360c2 (the Paint.NET session uses it, and was told); it can fast-forward.
+Status (2026-12-23): **tasks 1, 2, 2b, 3a, 3c, 5, 7 and "Use only one processor" (3b) are on the EeePC** (repo 459816c4, extras 74, Wine up
+to L0021): one tab of ours, called **Compatibility**. **.NET 11 runs on the EeePC**: the console program in 1.5 s (2.2 s the first time),
+tried while logged off ([LOG.md](../tools/eeepc/LOG.md)). Next, agreed with the user: the session that wrote the tab's new text installs extras 75
+there while the user is still logged off; then the user logs on, `form` of `tests/net11` is timed in the session, the tab is looked at
+(can the box be ticked for a 64-bit program?) and pictured, and `~/.cache/w4w-cpu-test` is removed there.
 After that: the rest of 3b, task 4, and hiding features (6).
 
 The user agreed (2026-12-23) that Wine changes `CPUID` in a program's memory, only for programs where the emulation is turned on.
@@ -53,7 +47,7 @@ colors.
 | 4 | 640x480, 256 colors, no visual themes take effect | open |
 | 5 | Probe on the EeePC: do the missing instructions all trap? What does a trap cost? | done on the EeePC 2026-12-23: all 123 forms trap; 7.5 us a trap |
 | 6 | Hide processor features | open; `CPUID` can be answered since task 7 (64-bit) |
-| 7 | Emulate SSE4.1, SSE4.2 and POPCNT; .NET 11 starts | done on an emulated PC 2026-12-23 (Wine L0021, extras 74); the EeePC open; stop conditions below |
+| 7 | Emulate SSE4.1, SSE4.2 and POPCNT; .NET 11 starts | done 2026-12-23 (Wine L0021, extras 74); on the EeePC the same day, a window there still to be tried |
 
 Tasks 1 to 3 are the feature. Tasks 5 to 7 do not hold them up.
 
@@ -279,6 +273,8 @@ programs only. How it works is in [architecture.md](../docs/architecture.md#the-
   addresses, guard pages, write watches, code made at run time, threads.
 - **The tab** has the box "Emulate a newer processor (for .NET 11)", grey where it would do nothing. Tried on the bench: shown,
   changed and removed beside the other words. A box that is on can be switched off on any processor.
+- **On the EeePC** (2026-12-23, logged off, repo 459816c4): the probe passes, 9.1 us an emulated `POPCNT` in a loop; `hello` refuses to start
+  without the word and with it takes 2.2 s the first time and 1.5 s after that, so the stop condition (two minutes) is far away.
 - Not done: 32-bit programs.
 
 - **Expected**: a trap through a signal costs microseconds (measured in task 5: about 8 µs, so 125,000 a second fill one of the four threads). .NET 11's
