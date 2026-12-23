@@ -1,7 +1,9 @@
 # Taking upstream win4wine's work of 2026-12-20 to 12-23 into LunaticOS
 
 Status (2026-12-23): **tasks 1–10, 13 (the WPF caption) and 14 (Wine Mono) done on the bench; task 11: installed on the EeePC with
-the user's go of 2026-12-23, its checks wait for the user to log on** (no reboot needed). Backup of the prefix's settings there:
+the user's go of 2026-12-23, its checks are done but for the log off, a second logon's time and the VGA
+monitor; they found a frame that flashes in a resize, fixed on the bench (Wine L0014, 0083)** and waiting for the user's go for a
+second Wine deploy. Backup of the prefix's settings there:
 `.local/backup-2026-12-23-sync22`; checkout at `31475882` (before: `84572bc`); Wine deployed with `container-build.sh --deploy`,
 then `scripts/setup.sh` (log `~/setup-sync22.log`). After that: the user logs on for the checks, then the merge mark (task 12).
 
@@ -19,10 +21,13 @@ Task 11 so far (2026-12-23, logged off since before 11:26):
   - Committed as `31475882`; second `scripts/setup.sh` from it, 11:54–12:08, exit 0. `.xp-extras` is `69 37d5bbbd…+media4
     mono-10.4.1`, `Microsoft.NET\Framework` has v1.1 to v4.0, no `mscoree` override left. `tests/dotnet-framework.cs`, compiled
     there (12.3 s) and run on Xvfb (3.0 s): PASS, runtime 4.0.30319.
-- For the checks, `~/w4w-checks` there holds the .NET 10 program (`nettest/`), `capt.py` (WPF captions) and `resize.py` (drags a
-  window's corner); delete it afterwards. There is no CPU sample of a resize with the old Wine, so check 1 has no "before".
-- LOG.md has the entry. **Open, for the user:** log on and leave mouse and keyboard alone for about 10 minutes while the checks
-  below are driven from the dev machine; they start and end programs and set the Windows version of `nettest.exe` to 10 for the test.
+- LOG.md has the entry. The checks: see "Results" below; my test files and settings are removed from the EeePC.
+
+**Open questions for the user:**
+- **Q-a: deploy the Wine with L0014 and 0083?** It needs about 15 minutes logged off, then a logon (which also gives the second
+  logon's time, check 6). Without it, the frame keeps flashing in a resize.
+- **Q-b: WPF's black boxes on the GMA 3150:** let setup write `DisableHWAcceleration=1` for every install (WPF then draws in software,
+  right everywhere, slower on machines with a good GPU), or leave it (only WPF programs on such old GPUs are affected).
 
 Asked by the user on 2026-12-22 ("check upstream if there's something interesting we can adopt"). How: skill `upstream-sync`.
 Previous: [upstream-sync-2026-12-20.md](upstream-sync-2026-12-20.md) (read up to `0a63cc2`). Its merge mark is not made yet, so
@@ -46,7 +51,7 @@ nothing was compiled or run. The timings are upstream's, on their machines.
 | 8 | `8d5e1a64` `a048ac9d` | Linux programs with their own title bar get no XP frame | `3e9b17fb` | done on the bench 2026-12-23 |
 | 9 | `a803e633` `2497ddd2` | Default title of file dialogs; end of a registry query table | `aff22355` (U0030, U0031) | done; their own cases not tried here |
 | 10 | `1c81600f` `33aeb089` | Modern .NET programs start | `1190d391` (registry profile 30) | done on the bench 2026-12-23 |
-| 11 | | The EeePC: push, checkout, setup (Wine, bridge, `w4w extras`/`pins`/`stage`), log off and on; the checks below | | installed 2026-12-23 (`31475882`); **the checks wait for the user's logon** |
+| 11 | | The EeePC: push, checkout, setup (Wine, bridge, `w4w extras`/`pins`/`stage`), log off and on; the checks below | | installed 2026-12-23 (`31475882`); checks done but for log off, second logon and VGA; **a second Wine deploy waits for the user** |
 | 12 | | The `-s ours` merge and the row in docs/upstream-sync.md, together with the sync of 2026-12-20 | | after 11 |
 | 13 | | A WPF window's caption loses its title and buttons | Wine L0013 | done on the bench 2026-12-23, below |
 | 14 | | Wine Mono, for programs for the .NET Framework (the user, 2026-12-23: installed by default) | `scripts/wine-mono.sh`, setup, extras | done on the bench 2026-12-23, below |
@@ -82,6 +87,42 @@ Pictures: [showcase.md](../docs/showcase.md): Linux programs with their own titl
    the caption stays whole (task 13).
    The same for a .NET Framework program (`tests/dotnet-framework.cs`, compiled there with Wine Mono's `csc.exe`; task 14).
 6. Log on, log off: time as before.
+
+### Results (2026-12-23, 12:11–12:27, repo `31475882`, the user logged on)
+
+1. **Resize**, the corner dragged back and forth for 12 s at 60 moves a second (`sample.py`): My Computer (720x527) 108.6% of one
+   CPU in all (xp-explorer 72.7, wineserver 19.4, Xorg 14.3); Notepad (570x427) 110.6% (notepad 69.4, Xorg 20.4, wineserver
+   15.3). No figures from the Wine before, so no gain can be stated.
+   **The user saw the frame flash white during it**: see "The frame flash".
+2. **Start menu: good.** The stand-in's pins are gone (prefix.log: 5 unpinned). The list holds what the user started from the menu
+   (Notepad, Paint, Calculator, Minesweeper, Magnifier, On-Screen Keyboard). Solitaire started from the menu was second in it when
+   the menu opened next. A start from Run, or from a desktop shortcut to another copy, does not count.
+3. **Own title bar: not tested**, no such program is installed. Firefox (it asks for the WM's frame) keeps its XP frame.
+4. **Second monitor: open** (needs the user and a monitor).
+5. **.NET 10: starts**, 16.7 s to the WPF window the first time, 6.3 s the second (that one with software drawing). **Caption: 0 of
+   30 focus switches half painted.** But WPF draws **black boxes behind text and around buttons** on the GMA 3150; with
+   `HKCU\Software\Microsoft\Avalon.Graphics` `DisableHWAcceleration=1` it is right (value removed again). **.NET Framework: good**,
+   5.0 s to the window.
+6. **Log on:** the taskbar came 16.2 s after the Welcome screen, 10.5 s at the logon before (Wine up to L0012). It was the first
+   start of a new Wine; the next logon is the one to compare. Log off: open.
+
+### The frame flash
+
+While a window is resized, its left, right and bottom borders show the classic frame (beige, white edges) for a moment. Sampled with
+all four edges read in one server grab: EeePC, Notepad: left edge white in 270 of 1022 samples, right 193, bottom 108. Bench, Notepad
+700x450, two runs each of about 2200 samples: Wine up to L0012: right 202 and 156, left 24 and 21; this Wine: right 94 and 99, left 12
+and 16. **So it is older than this sync** and not from U0021.
+
+Two causes, both fixed on the bench (2026-12-23):
+- White: a resize makes a new, white surface at each 128-pixel step, and `update_surface_region` flushed it before the frame was
+  painted. Wine L0014 holds it back as 0152 does for a window that shows.
+- Classic: the X server reads a surface's shared image a moment after `XShmPutImage`, when the next step had painted the classic
+  borders into it; 0203's hold does not reach that. 0083 now leaves the borders out of the classic painting, as the caption already was.
+
+`tests/resize-flash.py` (new), Notepad and My Computer, four runs each way: not Luna in 0 of 5479 samples; with the Wine up to L0012
+left 362 and caption 171 of 6996. 11 window states are the same pixels as with that Wine; nc-activate-flash (its `gl` option at its known
+0.1%), native_frames.py, size-grip and tool-window-caption pass. **It needs a new Wine on the EeePC** (deploy, setup or
+`prefix-steps.sh`, about 15 minutes logged off).
 
 ## Task 13: the WPF caption
 

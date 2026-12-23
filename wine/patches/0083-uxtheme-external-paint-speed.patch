@@ -22,10 +22,13 @@ Change:
 - A WM_WINDOWPOSCHANGED that only resizes updates the caption region
   without painting; the part that the new region uncovers is painted at
   once (RDW_ERASENOW) instead of later.
-- user32's DefWindowProc leaves the band that the Luna caption covers
-  (new Win4WineCaptionBand) out of the update region of the classic
-  WM_NCPAINT, which then skips its caption; the menu bar and the borders
-  below are painted as before.
+- user32's DefWindowProc leaves what the Luna frame covers, the caption's
+  band (new Win4WineCaptionBand) and the borders, out of the update region
+  of the classic WM_NCPAINT, which then skips its caption and its edges; the
+  menu bar and the scroll bars are painted as before. (The borders since
+  2026-12-23: the X server reads the shared image of a surface a moment after
+  XShmPutImage, when the next step of a resize had painted the classic borders
+  into it, so they showed although 0203 holds the surface back.)
 - The shaped windows are found in a list of the process instead of a
   window property.
 Evidence: 13 scenes of the English XP session (Luna) on Xvfb are identical
@@ -37,51 +40,62 @@ Xvfb (with 0039): Mousepad's frame took 71-99 sizes growing and all 100
 shrinking (38-51 and 55 before), Notepad 71-75 and 87-94 (28-29 and
 39-41). In the test VM (QEMU, standard VGA), of 80 steps: Mousepad 68-72
 and 72-77 (40-41 and 42-46), My Computer 29-33 (18-20).
+Borders: Notepad resized on Xvfb for 9 s, its left edge read with its size in
+one server grab: classic in 24 of 1790 and 26 of 1770 samples with the
+caption's band alone left out (and L0014), in none of 1807 and 1771 with the
+borders.
 Scope: only with WIN4WINE_EXTERNAL_SHELL and a visual style; classic frames
 are unchanged.
 Upstream: no: behind the opt-in; speed-ups for XP's frames on the Atom
 ---
- dlls/user32/defwnd.c      |  45 ++++++++++++++++++
+ dlls/user32/defwnd.c      |  52 +++++++++++++++++++++
  dlls/uxtheme/draw.c       |  28 +++++++++--
  dlls/uxtheme/msstyles.c   |  35 ++++++++++++++
  dlls/uxtheme/uxtheme.spec |   1 +
  dlls/uxtheme/window.c     | 115 +++++++++++++++++++++++++++++++++++++++-------
- 5 files changed, 204 insertions(+), 20 deletions(-)
+ 5 files changed, 211 insertions(+), 20 deletions(-)
 
 diff --git a/dlls/user32/defwnd.c b/dlls/user32/defwnd.c
-index 6b7bb39..9095c57 100644
+index 6b7bb39..c7f3714 100644
 --- a/dlls/user32/defwnd.c
 +++ b/dlls/user32/defwnd.c
-@@ -122,6 +122,43 @@ static void external_shell_paint_nonclient( HWND hwnd, HRGN update )
+@@ -122,6 +122,50 @@ static void external_shell_paint_nonclient( HWND hwnd, HRGN update )
      NtUserReleaseDC( hwnd, dc );
  }
  
-+/* The default WM_NCPAINT's update region without the band that the Luna
-+ * caption covers right after (uxtheme's Win4WineCaptionBand): the classic
-+ * caption and its buttons were drawn there only to be painted over, at each
-+ * step of a resize. The menu bar and the borders below stay. */
++/* The default WM_NCPAINT's update region without what the Luna frame covers
++ * right after: the caption's band (uxtheme's Win4WineCaptionBand) and the
++ * borders. The classic ones were drawn there only to be painted over, at each
++ * step of a resize, and could be seen: the X server reads a surface it shares
++ * a moment after its flush, when the next step had painted them already. The
++ * menu bar and the scroll bars between them stay. */
 +static HRGN external_shell_classic_update( HWND hwnd, HRGN update )
 +{
 +    BOOL (WINAPI *caption_band)(HWND, RECT *);
++    BOOL sizable = GetWindowLongW( hwnd, GWL_STYLE ) & WS_THICKFRAME;
 +    HMODULE theme;
 +    RECT band, window;
-+    HRGN rest, caption;
++    HRGN rest, inner;
 +
 +    if (!win4wine_external_shell() || !(theme = GetModuleHandleW( L"uxtheme.dll" )) ||
 +        !(caption_band = (void *)GetProcAddress( theme, "Win4WineCaptionBand" )) ||
 +        !caption_band( hwnd, &band ))
 +        return update;
 +    GetWindowRect( hwnd, &window );
-+    OffsetRect( &band, window.left, window.top );
 +    if (!(rest = CreateRectRgnIndirect( &window ))) return update;
 +    if ((UINT_PTR)update > 1) CombineRgn( rest, update, NULL, RGN_COPY );
-+    if (!(caption = CreateRectRgnIndirect( &band )))
++    /* as uxtheme's draw_non_client */
++    window.top += band.bottom;
++    InflateRect( &window, -GetSystemMetrics( sizable ? SM_CXFRAME : SM_CXDLGFRAME ), 0 );
++    window.bottom -= GetSystemMetrics( sizable ? SM_CYFRAME : SM_CYDLGFRAME );
++    if (window.right < window.left || window.bottom < window.top) SetRectEmpty( &window );
++    if (!(inner = CreateRectRgnIndirect( &window )))
 +    {
 +        DeleteObject( rest );
 +        return update;
 +    }
-+    CombineRgn( rest, rest, caption, RGN_DIFF );
-+    DeleteObject( caption );
++    CombineRgn( rest, rest, inner, RGN_AND );
++    DeleteObject( inner );
 +    return rest;
 +}
 +
@@ -96,7 +110,7 @@ index 6b7bb39..9095c57 100644
  static LRESULT external_shell_nonclient_hit( HWND hwnd, LPARAM point, LRESULT original )
  {
      HMODULE theme;
-@@ -380,6 +417,10 @@ LRESULT WINAPI DefWindowProcA( HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
+@@ -380,6 +424,10 @@ LRESULT WINAPI DefWindowProcA( HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
              result = NtUserMessageCall( hwnd, msg, wParam, lParam, 0, NtUserDefWindowProc, TRUE );
          break;
  
@@ -107,7 +121,7 @@ index 6b7bb39..9095c57 100644
      case WM_SYSCOMMAND:
          result = NC_HandleSysCommand( hwnd, wParam, lParam );
          break;
-@@ -454,6 +495,10 @@ LRESULT WINAPI DefWindowProcW(
+@@ -454,6 +502,10 @@ LRESULT WINAPI DefWindowProcW(
              result = NtUserMessageCall( hwnd, msg, wParam, lParam, 0, NtUserDefWindowProc, FALSE );
          break;
  

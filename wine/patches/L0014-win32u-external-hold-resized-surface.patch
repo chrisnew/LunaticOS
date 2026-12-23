@@ -1,0 +1,54 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] win32u: hold a resized window's new surface until its frame is painted
+
+Purpose: a window that is resized does not flash white.
+XP behavior: the frame stays on screen through a resize.
+Wine before: a window's surface is as large as the window rounded up to 128
+pixels, so a resize makes a new one each time it crosses such a step. A new
+surface starts white and gets only the client pixels that stay valid. 0152
+holds such a surface back until the window has painted, but only for a window
+that shows, and only after update_surface_region, which flushes the surface
+of a window with a region (each one with a Luna caption). So the whole frame
+was white on screen until WM_NCPAINT had painted it.
+Change: apply_window_pos holds the surface before it sets the region, and
+also when a resize replaced the window's surface with a new one. The hold is
+0152's: it ends with the window's last pending paint, after 300 ms at most.
+Evidence: tests/resize-flash.py, Notepad resized on Xvfb, its edges read
+with its size in one server grab. The caption's top rows were white in 12 of
+1962 and 12 of 1832 samples before (the surface logged: 33 flushes of a
+white frame in 18 s), in none of 1790 and 1770 with this. The classic borders
+that remained are 0083's part.
+Scope: external shell opt-in only; top-level, non-layered windows.
+Upstream: no: behind the opt-in, it extends 0152's hold
+---
+ dlls/win32u/window.c | 10 +++++++---
+ 1 file changed, 7 insertions(+), 3 deletions(-)
+
+diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
+index a12d462..04d4579 100644
+--- a/dlls/win32u/window.c
++++ b/dlls/win32u/window.c
+@@ -2446,6 +2446,13 @@ static BOOL apply_window_pos( HWND hwnd, HWND insert_after, UINT swp_flags, stru
+ 
+     if (ret)
+     {
++        /* shown, or resized into a new surface, whose frame is still white:
++         * before the region, which flushes the surface */
++        if (win4wine_external_shell() && !is_child && new_surface &&
++            new_surface != &dummy_surface && !is_layered &&
++            ((swp_flags & SWP_SHOWWINDOW) ||
++             (old_surface && old_surface != &dummy_surface && old_surface != new_surface)))
++            hold_window_surface( new_surface, hwnd );
+         if (surface_clip || !win4wine_external_shell())
+             update_surface_region( surface_win );
+         if (((swp_flags & SWP_AGG_NOPOSCHANGE) != SWP_AGG_NOPOSCHANGE) ||
+@@ -2489,9 +2496,6 @@ static BOOL apply_window_pos( HWND hwnd, HWND insert_after, UINT swp_flags, stru
+             new_surface != &dummy_surface && !is_layered && (swp_flags & SWP_SHOWWINDOW) &&
+             !get_class_long_ptr( hwnd, GCLP_HBRBACKGROUND, FALSE ))
+             copy_screen_to_new_surface( hwnd, &new_rects->window );
+-        if (win4wine_external_shell() && !is_child && new_surface &&
+-            new_surface != &dummy_surface && !is_layered && (swp_flags & SWP_SHOWWINDOW))
+-            hold_window_surface( new_surface, hwnd );
+         if (old_surface)
+         {
+             if (valid_rects)

@@ -292,3 +292,4 @@ U0028-winex11-unplugged-primary.patch
 U0029-ntdll-external-session-environment.patch
 U0030-comdlg32-item-dialog-default-title.patch
 U0031-ntdll-query-registry-table-end.patch
+L0014-win32u-external-hold-resized-surface.patch

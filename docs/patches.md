@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 294 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 295 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -187,7 +187,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | 0080 | uxtheme: draw the notification area's clock with the theme | yes | no |
 | 0081 | uxtheme: draw the taskbar ReBar's grippers and trailing margin | yes | no |
 | 0082 | uxtheme: with a theme applied, start the menu bar height at 19 (96 DPI), as in XP (Luna is 1 taller than Classic; with English XP's Tahoma it stayed at 18) | yes | no |
-| 0083 | uxtheme, user32: draw Luna frames and theme parts with fewer transfers. Keep 8 and 24 bpp theme images at 32 bpp, draw colour-keyed parts scaled by 0073 into the window DC with a single AlphaBlend, do not draw the frame twice when only the size changed, do not draw a classic caption under Luna's (frames were drawn about twice as often while resizing; the pixels do not change) | yes | no |
+| 0083 | uxtheme, user32: draw Luna frames and theme parts with fewer transfers. Keep 8 and 24 bpp theme images at 32 bpp, draw colour-keyed parts scaled by 0073 into the window DC with a single AlphaBlend, do not draw the frame twice when only the size changed, do not draw a classic caption and classic borders under Luna's (the borders also flashed during a resize: the X server reads a shared surface a moment after its flush; frames were drawn about twice as often while resizing; the pixels do not change) | yes | no |
 | 0084 | uxtheme: DrawThemeParentBackground draws the parent's background at the child window's position (the rectangle is only used for clipping, as in XP. When a folder window's toolbar redrew only the buttons whose state changed, the background of the disabled "Move" and "Copy" turned black) | no | good |
 | 0085 | uxtheme: ClassicGetSystemMetrics, ClassicSystemParametersInfoA/W, ClassicAdjustWindowRectEx, GetThemeSysSize96, GetThemeSysFont96 (used by ordinal by XP's Display Properties' themeui.dll) (AshesTom) | no | maybe |
 | 0086 | uxtheme: OpenThemeDataFromFile (classes of a theme file that is not active), SetSystemVisualStyle, DrawNCPreview (Display Properties' preview, placed and sized as XP's and drawing only the windows its flags ask for (the Themes page: the active one), frames and captions from the given metrics, scroll bars on the windows, texts in 8 points; `tests/nc-preview.c`; text in the language of the calling themeui.dll, the title in the style's title text colour), GetThemeParseErrorInfo. Styles can be chosen, previewed and applied in XP's Display Properties. In the XP session Wine's own Light style is not listed (AshesTom) | no | maybe |
@@ -449,6 +449,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0029 | ntdll: when the shell makes its environment anew from the registry (an installer changed PATH and announced it), `RtlSetCurrentEnvironment` keeps the session's variables that the new one lacks: `WINE*`, `WIN4WINE_*`, those the supervisor lists in `WIN4WINE_SESSION_VARIABLES` and the folders XP does not know. Before, the tray's icons turned black and the Run dialog started nothing until the next logon. Upstream's 0254 | yes | no |
 | U0030 | comdlg32: an empty title given to `IFileDialog::SetTitle` means the default one ("Open", "Save As", "Select Folder"), as documented; Windows Forms programs passed one and had a blank title bar. A save dialog without a title is "Save As", not "Save". Upstream's 0228 | no | good |
 | U0031 | ntdll: an `RtlQueryRegistryValues` table ends at the first entry with no routine and neither the SUBKEY nor the DIRECT flag, whatever its name (measured on XP); Wine read on into what followed. Upstream's 0231 | no | good |
+| L0014 | win32u: a window being resized does not flash white. Each time it crosses a 128-pixel step it gets a new surface, which starts white, and setting its region (Luna's rounded caption) flushed that before the frame was painted. 0152's hold now starts before the region is set, and covers a new surface after a resize too | yes | no |
 
 ## Order
 
