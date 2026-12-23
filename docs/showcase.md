@@ -9,6 +9,15 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## .NET Framework programs
+
+Programs for the .NET Framework, 1.x to 4.x, as many small programs of XP's time are, run on Wine Mono, which setup now
+installs ([plan](../plans/upstream-sync-2026-12-22.md)).
+
+<img src="images/showcase/dotnet-framework.png" alt="The window of a small Windows Forms program that says it runs on .NET Framework 4.0 and Windows NT 5.1, with a button that counted to 1, a ticked check box and XP's green progress bar" width="344" />
+
+*Bench, 2026-12-23. Not tried on the EeePC yet.*
+
 ## The Start menu's most used programs
 
 The list under the line in the Start menu's left column is XP's own now: it counts the programs started from the menu and

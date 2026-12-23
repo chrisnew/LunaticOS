@@ -41,3 +41,36 @@ func TestFindRegistry(t *testing.T) {
 		t.Errorf("My Documents' entry is in:\n%s", text)
 	}
 }
+
+// scripts/wine-mono.sh installs the version that extras registers, and the
+// marker names it, so that a prefix made before it was there gets it.
+func TestMono(t *testing.T) {
+	script, err := os.ReadFile("../../../scripts/wine-mono.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(script), "\nversion="+monoVersion+"\n") {
+		t.Errorf("scripts/wine-mono.sh installs another version than %s", monoVersion)
+	}
+	// This Wine's own, where its source is.
+	if header, err := os.ReadFile("../../../.local/wine-upstream/dlls/mscoree/mscoree_private.h"); err == nil &&
+		!strings.Contains(string(header), `#define WINE_MONO_VERSION "`+monoVersion+`"`) {
+		t.Errorf("Wine asks for another Wine Mono than %s", monoVersion)
+	}
+	old := monoDir
+	defer func() { monoDir = old }()
+	monoDir = t.TempDir()
+	if hasMono() {
+		t.Error("Wine Mono found in an empty folder")
+	}
+	support := filepath.Join(monoDir, "wine-mono-"+monoVersion, "support")
+	if err := os.MkdirAll(support, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(support, "winemono-support.msi"), nil, 0o666); err != nil {
+		t.Fatal(err)
+	}
+	if !hasMono() {
+		t.Error("Wine Mono not found")
+	}
+}

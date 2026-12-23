@@ -3,7 +3,7 @@
 #
 #   scripts/setup.sh --media PATH [--greeter | --no-greeter] [--theme luna|classic]
 #                    [--dpi N] [--font-smoothing standard|cleartype] [--wayland]
-#                    [--wine-install DIR | --jobs N]
+#                    [--wine-install DIR | --jobs N] [--no-mono]
 #
 #   --media PATH   the user's Windows XP SP3 (x86) ISO or Windows directory
 #   --greeter      also make LightDM show XP's Welcome screen (greeter/), with XP's
@@ -30,6 +30,8 @@
 #                  .local/wine-install of another Debian 13 machine, copied anywhere)
 #                  instead of building it here
 #   --jobs N       parallel jobs for the Wine build (default: the number of CPUs)
+#   --no-mono      do not download Wine Mono (38 MB, 232 MB installed): programs for the
+#                  .NET Framework 1.x to 4.x then do not run
 #   --no-shadowfb  on a virtual machine whose graphics card X draws into directly
 #                  (QEMU's standard VGA, Hyper-V, VirtualBox's VBoxVGA/VBoxSVGA),
 #                  do not make X draw in memory first (see "Virtual machines" below)
@@ -53,6 +55,7 @@ smoothing=
 wayland=no
 prebuilt=
 shadowfb=yes
+mono=yes
 while (($#)); do
     case $1 in
         --media) media=${2:?--media needs a path}; shift 2 ;;
@@ -64,6 +67,7 @@ while (($#)); do
         --font-smoothing) smoothing=${2:?--font-smoothing needs standard or cleartype}; shift 2 ;;
         --wayland) wayland=yes; shift ;;
         --no-shadowfb) shadowfb=no; shift ;;
+        --no-mono) mono=no; shift ;;
         --wine-install) prebuilt=$(realpath -e -- "${2:?--wine-install needs a directory}"); shift 2 ;;
         -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
         *) printf 'Unknown option %s (see --help)\n' "$1" >&2; exit 2 ;;
@@ -116,6 +120,8 @@ packages=(
     # avidemux, mpg123 in good; decodebin and the converters in base)
     gstreamer1.0-plugins-base gstreamer1.0-plugins-good
     gcc-mingw-w64-i686 gcc-mingw-w64-x86-64
+    # Wine Mono's download (scripts/wine-mono.sh)
+    curl xz-utils
     # extraction, prefix creation
     cabextract p7zip-full xvfb xauth
     # the session: X, the WM and tray bridge, recovery terminal, root cursor,
@@ -299,6 +305,16 @@ else
     "$wine" --version
 fi
 
+# Programs for the .NET Framework (scripts/wine-mono.sh; "--undo" takes it back);
+# the prefix registers it below (w4w extras). Not worth stopping the setup for: the
+# next run tries again.
+step 'Wine Mono'
+if [[ $mono == no ]]; then
+    printf 'Left out (--no-mono)\n'
+elif ! "$root/scripts/wine-mono.sh"; then
+    printf 'Warning: Wine Mono could not be installed; .NET Framework programs will not run. Run setup again to retry\n' >&2
+fi
+
 step 'Bridge'
 "$root/bridge-wm/build.sh" || { printf 'Building .local/bridge failed\n' >&2; exit 1; }
 printf 'Built .local/bridge\n'
@@ -413,8 +429,8 @@ fi
 # network, battery and volume icons, the folder task pane, Display
 # Properties, XP's sounds, IE6, Windows Media Player, the Start menu's
 # left column, XP's database components (ADO and Jet 4.0, for programs
-# with an Access database) and Regional and Language Options, whose input
-# languages start as the system's keyboard layout. Again when they change or after
+# with an Access database), Wine Mono's registration and Regional and Language
+# Options, whose input languages start as the system's keyboard layout. Again when they change or after
 # a Wine build.
 if ! "$w4w" extras "$prefix" --check "$wine"; then
     printf 'Adding the XP Explorer additions (log: .local/prefix.log)\n'

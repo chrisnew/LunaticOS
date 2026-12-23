@@ -1,7 +1,7 @@
 # Taking upstream win4wine's work of 2026-12-20 to 12-23 into LunaticOS
 
-Status (2026-12-23): **tasks 1–10 ported and tested on the bench; the EeePC waits for the user's go** (task 11). Open after
-that: the merge mark (task 12) and the WPF caption (task 13).
+Status (2026-12-23): **tasks 1–10, 13 (the WPF caption) and 14 (Wine Mono) done on the bench; the EeePC waits for the user's
+go** (task 11: a new Wine, setup, log off and on; it was not on the network on 2026-12-23). After that: the merge mark (task 12).
 
 Asked by the user on 2026-12-22 ("check upstream if there's something interesting we can adopt"). How: skill `upstream-sync`.
 Previous: [upstream-sync-2026-12-20.md](upstream-sync-2026-12-20.md) (read up to `0a63cc2`). Its merge mark is not made yet, so
@@ -27,7 +27,8 @@ nothing was compiled or run. The timings are upstream's, on their machines.
 | 10 | `1c81600f` `33aeb089` | Modern .NET programs start | `1190d391` (registry profile 30) | done on the bench 2026-12-23 |
 | 11 | | The EeePC: push, checkout, setup (Wine, bridge, `w4w extras`/`pins`/`stage`), log off and on; the checks below | | **waits for the user's go** |
 | 12 | | The `-s ours` merge and the row in docs/upstream-sync.md, together with the sync of 2026-12-20 | | after 11 |
-| 13 | | A WPF window's caption loses its title and buttons | | open, below |
+| 13 | | A WPF window's caption loses its title and buttons | Wine L0013 | done on the bench 2026-12-23, below |
+| 14 | | Wine Mono, for programs for the .NET Framework (the user, 2026-12-23: installed by default) | `scripts/wine-mono.sh`, setup, extras | done on the bench 2026-12-23, below |
 
 Pictures: [showcase.md](../docs/showcase.md): Linux programs with their own title bar, the most used programs, modern .NET programs.
 
@@ -48,8 +49,7 @@ Pictures: [showcase.md](../docs/showcase.md): Linux programs with their own titl
   read the registry at each logon and started one Wine process for each font).
   - .NET 11 [needs](https://learn.microsoft.com/en-us/dotnet/core/compatibility/jit/11/minimum-hardware-requirements) SSE4.2 and
     POPCNT, which the Atom N550 has not, so .NET 10 is the last one for the EeePC.
-  - Programs for the .NET Framework (1.x to 4.x, those of XP's time) still do not run: they need Wine Mono, which we do not
-    install. Not decided whether we want it.
+  - Programs for the .NET Framework (1.x to 4.x, those of XP's time) still do not run: they need Wine Mono: task 14.
 
 ## Checks on the EeePC (task 11)
 
@@ -57,15 +57,46 @@ Pictures: [showcase.md](../docs/showcase.md): Linux programs with their own titl
 2. The Start menu's list: the old pins are gone, a program started from the menu appears.
 3. A Linux program with its own title bar, if one is installed.
 4. A monitor on the VGA port, if one is at hand: lit, taskbar on the primary one, windows back when it is pulled out.
-5. The .NET 10 test program: does it start on the N550, and how long does it take.
+5. The .NET 10 test program: does it start on the N550, and how long does it take. Its WPF window: switch the focus ten times,
+   the caption stays whole (task 13).
+   The same for a .NET Framework program (`tests/dotnet-framework.cs`, compiled there with Wine Mono's `csc.exe`; task 14).
 6. Log on, log off: time as before.
 
 ## Task 13: the WPF caption
 
-When a WPF window that was active, lost the focus and got it back loses the focus again, its XP caption is drawn without title and
-partly without buttons (or with a black glyph). Seen on 2 of 2 runs on the bench. `uxtheme.dll` built without U0021 and U0022 shows it
-too, so it is not from this sync; it could not be seen before as WPF programs did not start. Windows Forms is not affected. Cause not
-looked for yet. WPF draws from a thread of its own, which is where to look first.
+**What was seen:** when a WPF window lost or got the focus, its caption often stayed without title and minimize button and with an
+empty maximize button (30 of 60 switches on the bench).
+
+**Cause:** not WPF's thread, and not uxtheme. A window with OpenGL or Direct3D (WPF uses it) has no window surface in Wine: GDI,
+the frame included, draws straight to the X window, and the requests wait in Xlib's 16 KB buffer. win32u flushes surfaces when a
+program goes idle, but nothing sent this buffer except `ProcessEvents`, which runs only while X events are pending. The caption
+was cut where the buffer had last been full. Wine 11 has it without our opt-in as well; our 0039 (no flush for each memory DC)
+took away the flushes that hid part of it.
+
+**Fix:** Wine L0013: releasing a DC that drew without a surface is noted, and the idle flush then sends the buffer once. 0039 stays.
+It is judged "good" for WineHQ. Any Direct3D or OpenGL window that also draws with GDI gains from it.
+
+**Checked:** `tests/direct-drawing.c`: 20 of 20 rounds missing before, none after (32-bit and 64-bit, with and without the opt-in);
+WPF: 0 of 60 half painted; `gl-child` passes.
+
+- Tried and dropped: holding this flush back between the classic and the themed frame, as 0203 does for surfaces. In windows with
+  OpenGL 0.1% of the samples show the classic frame (`nc-activate-flash.c`, new option `gl`), with the hold as without: the paint
+  itself makes the X requests that send it. Not visible to the eye on the bench; not looked for further.
+- Seen, not looked into: a WPF program without an icon of its own leaves the icon's place in its caption empty, where the taskbar
+  shows the default one.
+- The effect on speed was not measured (it needs the EeePC: check 1).
+
+## Task 14: Wine Mono
+
+- `scripts/wine-mono.sh` (`--check`, `--undo`) downloads Wine Mono 10.4.1, the version Wine 11.0 asks for, from dl.winehq.org (38 MB),
+  checks its hash and puts it in `/usr/share/wine/mono` (232 MB): one copy for the machine, which outlives a new Wine install or
+  prefix. The archive's 2921 files are the same as in the `.msi` whose hash Wine's source pins.
+- `scripts/setup.sh` runs it by default; `--no-mono` leaves it out. When the download fails, setup warns and goes on.
+- `w4w extras` registers `mscoree` when it is there: that installs Mono's support package, `C:\windows\Microsoft.NET` and the
+  registry keys that installers look for. The extras' marker names Mono, so an existing prefix gets it with the next setup.
+- Checked on a new prefix (`bench.sh up`, which mounts one copy for all containers) and on an existing one: programs built with
+  the 2.0 and 4.0 compilers run and show XP's look ([showcase](../docs/showcase.md)). The .NET 10 programs still run with it.
+- setup.sh itself was not run as a whole: the bench has its own way in. The EeePC is the first full run (task 11).
 
 ## Questions
 

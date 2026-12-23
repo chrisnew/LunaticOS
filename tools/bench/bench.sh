@@ -176,8 +176,11 @@ up)
         [[ -b /dev/loop$loop ]] && device+=(-v "/dev/loop$loop:/dev/$node")
         loop=$((loop + 1))
     done
+    # Wine Mono, as setup.sh installs it: one copy for all containers
+    WINE_MONO_DIR=$root/.local/wine-mono "$root/scripts/wine-mono.sh"
     docker run -d --init --name "$name" --hostname "$name" --shm-size=256m "${device[@]}" \
         -v "$wine_install:/opt/wine:ro" -v "$root/.local/assets:/opt/assets:ro" \
+        -v "$root/.local/wine-mono:/usr/share/wine/mono:ro" \
         "$image" sleep infinity >/dev/null
     docker exec "$name" sh -c "mkdir -p $checkout/.local && ln -s /opt/wine $checkout/.local/wine-install &&
         ln -s /opt/assets $checkout/.local/assets && install -d -m 700 -o tester -g tester $runtime"

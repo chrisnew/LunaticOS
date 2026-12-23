@@ -22,7 +22,7 @@ To just use LunaticOS, `scripts/setup.sh` from [INSTALL.md](../INSTALL.md) is en
 | `w4w/` | The tools in Go, `w4w` (built by `w4w/build.sh` as `.local/bin/w4w`): taking only the needed files from the ISO (`w4w extract`), detecting the XP language (`w4w media`), creating the prefix (`w4w create`), updating it (`w4w stage`), the additions (`w4w extras`), appearance and DPI (`w4w display`), registry settings (registry profiles), applying the patches (`w4w patch-state`), the pre-commit check (`w4w check-staged`) and tools used by hand (`w4w dacl-backup`, `w4w show-rights`, `w4w share-rights`). More in [w4w/README.md](../w4w/README.md) |
 | `prefix/` | Helpers that run in the prefix (`theme-settings.c` and others, built by `bridge-wm/build.sh`) |
 | `greeter/` | The XP Welcome screen for LightDM, the log on/log off screens, XP's cursors |
-| `scripts/` | Installing everything (`setup.sh`), the development chroot (`debian.sh`) |
+| `scripts/` | Installing everything (`setup.sh`), Wine Mono (`wine-mono.sh`), the development chroot (`debian.sh`) |
 | `tools/` | The bench session in Docker (`bench/`), driving, measuring and deploying to the EeePC (`eeepc/`), `stage-edit.py` |
 | `tests/` | Integration tests, and probes of public APIs (C) that run both on Wine and on a real XP |
 | `localres/`, `.local/` | ISOs, extracted files, prefixes, builds, logs, screenshots. **Not tracked by Git** |
@@ -204,6 +204,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/xp_language.py [ja=ASSETS] [en=ASSETS]` | Whether `w4w media` detects the language of extracted files; skipped without ASSETS |
 | `tests/extraction_integration.py [ASSETS]` | `w4w extract` from an installed Windows directory; skipped without ASSETS |
 | `tests/direct-drawing.c` | GDI drawing in a window with OpenGL is on the screen when the program goes idle (Wine patch L0013), read by a second process: `direct-drawing-test.exe` prints PASS; 32-bit and 64-bit, with and without the opt-in |
+| `tests/dotnet-framework.cs` | A Windows Forms program for the .NET Framework, for Wine Mono (`scripts/wine-mono.sh`): a window, or with a file name PASS and the runtime's version in that file. Compiled with Wine Mono's own `csc.exe` (its head has the command) |
 | `tests/stat-lx-probe.c` | `NtQueryInformationByName` (Wine patch 0160) in the session's Wine, to compare with `stat`; 32-bit and 64-bit |
 | `tests/ole-clipboard-thread.c` | The OLE clipboard after the thread that used it first has ended (Wine patch 0161): `ole-clipboard-thread-test.exe` prints PASS; 32-bit and 64-bit |
 | `tests/uniscribe-thread.c` | Threads making Uniscribe's font caches at the same time (Wine patch 0165): `uniscribe-thread-test.exe` prints PASS; 32-bit and 64-bit |

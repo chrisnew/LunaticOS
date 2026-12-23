@@ -43,7 +43,8 @@ scripts/setup.sh --media /path/to/WindowsXPSP3.iso --greeter
 | `--wayland` | also install the Wayland session "XP Shell (Wine, Wayland)" (builds labwc and wlroots): a scale per monitor, scales such as 125% or 150%, XP frames for Wayland applications; with `--greeter` it becomes the Welcome screen's default session. **Even more experimental than the X11 session** (tested less, with known limits; [docs/wayland.md](docs/wayland.md)) |
 | `--wine-install DIR` | use a Wine built on another Debian 13 machine (a copy of its `.local/wine-install`) instead of building it here |
 | `--jobs N` | parallel jobs for the Wine build (default: the number of CPUs) |
-| `--no-shadowfb` | on a virtual machine, leave the way X draws as it is (step 8 of "2. What the script does") |
+| `--no-mono` | do not download and install Wine Mono (step 3 of "2. What the script does") |
+| `--no-shadowfb` | on a virtual machine, leave the way X draws as it is (step 9 of "2. What the script does") |
 
 If it fails, just run it again: finished steps are skipped. Everything it builds stays in `.local/` of this checkout.
 
@@ -73,26 +74,30 @@ once. Setup rewrites the session and replaces a Python Welcome screen with the C
    install whose patches are up to date is kept as it is, also a development build with debug symbols; to replace that with
    a release, delete `.local/wine-install` and run the script again.
    While it builds, only the step, the number and share of files compiled, an estimate of the time left and the last few lines of output are shown.
-3. Builds the bridge (the WM, the tray and notification brokers and the proxy windows). The WM (`bridge-wm/wm.c`) and the
+3. Installs **Wine Mono** (`scripts/wine-mono.sh`), the open source stand-in for the .NET Framework 1.x to 4.x that many programs
+   of XP's time need: 38 MB from dl.winehq.org, checked against a fixed hash, and 232 MB in `/usr/share/wine/mono`. `--no-mono`
+   leaves it out, `scripts/wine-mono.sh --undo` removes it. Without a connection to WineHQ setup warns and goes on.
+   Programs for .NET 5 and later bring their own runtime and do not need it.
+4. Builds the bridge (the WM, the tray and notification brokers and the proxy windows). The WM (`bridge-wm/wm.c`) and the
    tray and notification brokers (`bridge-wm/tray.c`, `session/notify.c`) need gcc and the headers of libxcb, GLib and GdkPixbuf, which setup installs; when they do not
    build, setup stops there. The helpers that run for the whole session (USB sticks, My Network Places, network drives,
    Linux applications, the polkit agent, logind, the lock screen) are in C too and are built with it: upstream measured
    about 120 MB less memory than the Python ones together.
-4. Extracts only the needed files from the ISO (`.local/assets`), and finds out the XP's language (Japanese or English).
-5. Generates the locale of that language (`ja_JP.UTF-8` or `en_US.UTF-8`).
-6. Creates the XP prefix (`.local/prefix`), with that XP's fonts and settings (see "English XP" below).
+5. Extracts only the needed files from the ISO (`.local/assets`), and finds out the XP's language (Japanese or English).
+6. Generates the locale of that language (`ja_JP.UTF-8` or `en_US.UTF-8`).
+7. Creates the XP prefix (`.local/prefix`), with that XP's fonts and settings (see "English XP" below).
    **XP's desktop, My Pictures, My Music, My Videos and Downloads are your Linux folders** (`~/Desktop`, `~/Pictures`, …,
    the XDG user folders of `xdg-user-dirs`): from the first logon, and on an existing install from the next one, the
    prefix's folders become links to them. Files already in XP's folders move into the Linux ones; when a name is in both,
    that folder is left as it is and the session's log says so. My Documents stays your home folder, with My Pictures and
    My Music inside it as on XP.
-7. Writes `~/.config/win4wine/session.json` and registers the session "XP Shell (Wine, X11)".
-8. On a virtual machine whose virtual graphics card is slow to read back from (QEMU's standard VGA, Hyper-V, VirtualBox's
+8. Writes `~/.config/win4wine/session.json` and registers the session "XP Shell (Wine, X11)".
+9. On a virtual machine whose virtual graphics card is slow to read back from (QEMU's standard VGA, Hyper-V, VirtualBox's
    VBoxVGA and VBoxSVGA), makes X draw in memory first (`/etc/X11/xorg.conf.d/20-win4wine-shadowfb.conf`, modesetting's
    ShadowFB). Moving windows then costs the X server about half or less. It applies to every X session of the machine.
    `--no-shadowfb` skips it; virtio-gpu and VMware's virtual cards are left as they are.
-9. With `--greeter`, installs XP's Welcome screen.
-10. With `--wayland`, builds labwc and wlroots with their patches (`.local/labwc-install`; log in `.local/labwc-build.log`)
+10. With `--greeter`, installs XP's Welcome screen.
+11. With `--wayland`, builds labwc and wlroots with their patches (`.local/labwc-install`; log in `.local/labwc-build.log`)
    and registers the session "XP Shell (Wine, Wayland)" too.
 
 ## English XP
