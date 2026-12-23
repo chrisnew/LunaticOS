@@ -3,7 +3,7 @@
 Status (2026-12-23): **tasks 1, 2, 2b, 3a, 3c, 5, 7 and "Use only one processor" (3b) are done and on the EeePC** (repo bcaf74e7, extras 75,
 Wine up to L0021): one tab of ours, called **Compatibility**. **.NET 11 runs on the EeePC**: a console program in 1.5 s, a window 3.8 s after the
 start (6.2 s the first time), checked in the user's session ([LOG.md](../tools/eeepc/LOG.md)). Open, none of it begun: 3b's software
-drawing, task 4 (640x480, 256 colors, no themes) and task 6 (hiding features). **The virtual
+drawing, 256 colors (4b) and task 6 (hiding features). **The virtual
 desktop of 3b is on the EeePC** (2026-12-23 23:39, repo 6caad8c3, Wine up to L0023, extras 76) and was tried there in the user's session with
 3D Pinball and Half-Life Alpha: it works. Fixed since and deployed (2026-12-24, L0022 changed, wm.c, proxy.c, extras 77): the
 icons of the user's shortcuts over the game, the title (now "game.exe - Virtual Desktop", the user's wish), a window behind the taskbar, and the
@@ -15,10 +15,14 @@ test programs pass while logged off. The user logged on at 01:03: the session ca
 first attempt with the new WM and Wine, no crash in the logs. **Checked there
 in the user's session** (2026-12-24 01:08-01:14, driven with their yes): XTerm's shortcut has no Compatibility tab, Solitaire's has it; the balloon
 shows whole; Half-Life Alpha's window is called "enginegl.exe - Virtual Desktop", has no icons over the game, and the Windows key opens
-the Start menu while the game holds the mouse. Not looked at there: a third window's place above the taskbar. **Open question to the user:** how to do task 4 (proposal there).
-All of this plan's work is in master; the Wine source and install here match its series. The next free numbers are Wine L0024 and
-extras 78. `game-in-window.png` is from the EeePC now. The backup of the prefix from before extras 76 is `.local/backup-2026-12-23-own-window` there (3.0 GB); the user may delete it.
-Next: task 4a, no visual themes (steps in task 4).
+the Start menu while the game holds the mouse. Not looked at there: a third window's place above the taskbar.
+All of this plan's work is in master; the Wine source and install here match its series. The next free numbers are Wine L0025 and
+extras 79. `game-in-window.png` is from the EeePC now. The backup of the prefix from before extras 76 is `.local/backup-2026-12-23-own-window` there (3.0 GB); the user may delete it.
+
+**Task 4** (the user agreed to the proposal, 2026-12-24: no themes first, then only a probe for 256 colors; 640x480 is done with the window):
+**4a, no visual themes, works on the bench** (2026-12-24): Wine L0024 is in master, the box on the tab, the help page and extras 78 are tried
+and wait for the user's look at the picture before they are committed. Next: the 256-color probe (4b, step 3 of task 4). **Nothing of task 4 is
+on the EeePC**; it goes there in one deployment with 256 colors, if they are built, and only after the user's yes.
 
 The user agreed (2026-12-23) that Wine changes `CPUID` in a program's memory, only for programs where the emulation is turned on.
 Paint.NET 5.1, the user's test, has a plan of its own, [paint-net.md](paint-net.md), which the user works on in another session; it uses
@@ -60,7 +64,9 @@ colors.
 | 3a | Our tab, "LunaticOS", with the newer Windows versions | done on the bench 2026-12-23 (extras 71); on the EeePC 2026-12-23 |
 | 3c | One tab: ours offers Windows 95 to 11, XP's Compatibility tab is taken out | done on the bench 2026-12-23 (extras 72); on the EeePC 2026-12-23 (extras 73) |
 | 3b | On that tab: one CPU, virtual desktop, software drawing, one after the other | one CPU done on the bench 2026-12-23 (Wine L0019), on the EeePC the same day; virtual desktop done on the bench and on the EeePC 2026-12-23 (Wine L0022, L0023, extras 76), its fixes on the bench and deployed 2026-12-24; software drawing open |
-| 4 | 640x480, 256 colors, no visual themes take effect | open |
+| 4a | No visual themes | Wine done on the bench 2026-12-24 (L0024); the tab's box tried there, not committed yet |
+| 4b | 256 colors | open: a probe first, then the user decides |
+| 4c | 640x480 | done with "Run in a window of this size" (3b), as the user agreed 2026-12-24; the real screen's mode is not changed |
 | 5 | Probe on the EeePC: do the missing instructions all trap? What does a trap cost? | done on the EeePC 2026-12-23: all 123 forms trap; 7.5 us a trap |
 | 6 | Hide processor features | open; `CPUID` can be answered since task 7 (64-bit) |
 | 7 | Emulate SSE4.1, SSE4.2 and POPCNT; .NET 11 starts | done 2026-12-23 (Wine L0021, extras 74); on the EeePC the same day, console and window |
@@ -293,7 +299,18 @@ into `.local/bridge`: the session's start copies it from there over the prefix's
 4. 640x480 needs no work if the user agrees that the window covers it: say so in the task table.
 5. Both go to the EeePC in one deployment (new Wine, setup, about 25 minutes logged off), only after the user's yes.
 
-**Open question to the user:** this order, and is 640x480 done with the window?
+The user agreed to this order, and that 640x480 is done with the window (2026-12-24).
+
+**4a, as built** (2026-12-24, bench):
+
+- Wine L0024: uxtheme finds no active style in a process with `DISABLETHEMES` in `__COMPAT_LAYER`, at its start and after each change of the
+  style. That covers the title bar, menus, scroll bars and dialogs, which all ask uxtheme's `IsThemeActive`. user32 needed one line: it
+  took the width of the caption buttons from the style through the registry.
+- The colours and sizes stay the style's (they are the system's), as on XP: a classic title bar in Luna's blue, on Luna's beige.
+- `tests/disable-themes.c`: with the Wine before, 7 of its checks fail; with L0024 it passes, 32-bit and 64-bit. `tests/compat-version.c` still passes.
+- Seen in the session: XP's Notepad (scroll bars, maximized too) and Calculator (buttons), and a window with a menu: all classic, beside a normal
+  Calculator in Luna; after a change to Olive Green while they ran they stay classic, in the new colours.
+- For trying something in the session's prefix from `bench.sh sh`: `$W reg add` needs `WINEPREFIX=$P`, or it writes to `~/.wine`.
 
 ## Task 5: the probe on the EeePC
 

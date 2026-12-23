@@ -1,0 +1,121 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] uxtheme, user32: a program without visual styles
+
+Purpose: "Disable visual themes" for a program that draws wrongly with Luna:
+it gets the classic title bar, menus, scroll bars and controls, and so does what
+it starts.
+XP behavior: the box of XP's Compatibility tab writes the word DISABLETHEMES
+among the program's layers (AppCompatFlags\Layers). For the program it is as if
+SetThemeAppProperties had been called with 0; the system's colours and sizes
+stay the style's.
+Wine before: nothing read the word, and SetThemeAppProperties only stores its
+flags.
+Change: a process with DISABLETHEMES in __COMPAT_LAYER, where ntdll puts a
+program's layers (L0017, L0018), finds no active visual style: IsThemeActive and
+IsAppThemed are FALSE, OpenThemeData gives nothing, GetThemeAppProperties is 0.
+It stays so when the style is changed while the program runs, or by the program
+itself. user32 gives it the stored width of the caption buttons, not the
+style's (U0017), as its buttons are the classic ones.
+Evidence: tests/disable-themes.c passes, 32-bit and 64-bit; without the patch
+seven of its checks fail. In the XP session XP's own programs show classic title
+bars, menus, scroll bars and buttons, also after a change of the colour scheme.
+Not measured on Windows: IsThemeActive there may go on answering for the
+system, and a program may turn the styles on again with SetThemeAppProperties.
+Scope: programs with the word; no opt-in. GetTitleBarInfo's title still starts
+where the style has it.
+Upstream: maybe: XP's own layer name and documented functions, but it rests on L0017, the helper is in our header, and IsThemeActive's answer was not measured on Windows
+---
+ dlls/user32/sysparams.c |  1 +
+ dlls/uxtheme/system.c   |  6 ++++++
+ include/wine/win4wine.h | 28 ++++++++++++++++++++++++++++
+ 3 files changed, 35 insertions(+)
+
+diff --git a/dlls/user32/sysparams.c b/dlls/user32/sysparams.c
+index d536555..27cc6fc 100644
+--- a/dlls/user32/sysparams.c
++++ b/dlls/user32/sysparams.c
+@@ -279,6 +279,7 @@ static BOOL theme_button_width( BOOL is_small, int height, int *width )
+     int i;
+ 
+     if (shell != WIN4WINE_SHELL_XP && shell != WIN4WINE_SHELL_WIN7) return FALSE;
++    if (win4wine_themes_disabled()) return FALSE;  /* its classic buttons have the stored width */
+     /* the style can change in another process */
+     if (!read || now - read_tick > 500)
+     {
+diff --git a/dlls/uxtheme/system.c b/dlls/uxtheme/system.c
+index bd1b278..dc2fb4a 100644
+--- a/dlls/uxtheme/system.c
++++ b/dlls/uxtheme/system.c
+@@ -181,6 +181,8 @@ static void UXTHEME_LoadTheme(void)
+     else
+         TRACE("Failed to open theme registry key\n");
+ 
++    if (win4wine_themes_disabled()) bThemeActive = FALSE;
++
+     if(bThemeActive) {
+         /* Make sure the theme requested is actually valid */
+         hr = MSSTYLES_OpenThemeFile(szCurrentTheme,
+@@ -223,6 +225,7 @@ static BOOL UXTHEME_ThemeConfigChanged(void)
+     WCHAR style_size[ARRAY_SIZE(szCurrentSize)] = L"";
+     BOOL enabled;
+ 
++    if (win4wine_themes_disabled()) return FALSE;
+     if (RegOpenKeyExW(HKEY_CURRENT_USER, szThemeManager, 0, KEY_QUERY_VALUE, &key))
+         return bThemeActive;
+ 
+@@ -722,6 +725,8 @@ HRESULT UXTHEME_SetActiveTheme(PTHEME_FILE tf)
+         if (UXTHEME_GetUnthemedSystemMetrics(&metrics))
+             UXTHEME_SaveSystemMetrics(&metrics, TRUE);
+     }
++    /* The style is the others' now; a program without styles stays so. */
++    if (bThemeActive && win4wine_themes_disabled()) UXTHEME_LoadTheme();
+     return hr;
+ }
+ 
+@@ -735,6 +740,7 @@ void UXTHEME_InitSystem(HINSTANCE hInst)
+     atSubIdList          = GlobalAddAtomW(L"ux_subidlst");
+     atDialogThemeEnabled = GlobalAddAtomW(L"ux_dialogtheme");
+ 
++    if (win4wine_themes_disabled()) dwThemeAppProperties = 0;
+     UXTHEME_LoadTheme();
+     UXTHEME_InitThemeChangeWatch();
+     ThemeHooksInstall();
+diff --git a/include/wine/win4wine.h b/include/wine/win4wine.h
+index b45e616..06194e3 100644
+--- a/include/wine/win4wine.h
++++ b/include/wine/win4wine.h
+@@ -143,6 +143,34 @@ static inline enum win4wine_shell win4wine_shell(void)
+     return kind;
+ }
+ 
++/* Whether the program runs without visual styles: DISABLETHEMES among its
++ * compatibility layers, which ntdll puts into __COMPAT_LAYER. Needs no opt-in. */
++static inline BOOL win4wine_themes_disabled(void)
++{
++    static int disabled = -1;
++
++    if (disabled < 0)
++    {
++        DWORD error = GetLastError(), len;
++        WCHAR layers[768], *p = layers;
++        BOOL found = FALSE;
++
++        len = GetEnvironmentVariableW( L"__COMPAT_LAYER", layers, ARRAY_SIZE(layers) );
++        if (!len || len >= ARRAY_SIZE(layers)) layers[0] = 0;
++        while (*p && !found)
++        {
++            /* separators, and marks of later Windows */
++            while (*p == ' ' || *p == '\t' || *p == '!' || *p == '#' || *p == '~' || *p == '$') p++;
++            for (len = 0; p[len] && p[len] != ' ' && p[len] != '\t'; len++) ;
++            found = win4wine_shell_name_is( p, len, "disablethemes" );
++            p += len;
++        }
++        disabled = found;
++        SetLastError( error );
++    }
++    return disabled;
++}
++
+ #endif
+ 
+ #endif
