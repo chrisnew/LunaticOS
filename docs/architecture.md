@@ -1189,6 +1189,13 @@ Start » Search, F3 and a folder's Search button show XP's Search Companion with
   Wayland apps (GTK and others) follow their own settings (GNOME's `font-rgba-order` and the like).
 - The Welcome screen does not change.
 
+## WPF programs
+
+- .NET programs with WPF draw with Direct3D, as on Windows. On the EeePC's GMA 3150 their text and buttons come out in black
+  boxes. `scripts/setup.sh --wpf-rendering software` (or `w4w display --wpf-rendering software`) makes them draw in software:
+  `DisableHWAcceleration`=1 in `HKCU\Software\Microsoft\Avalon.Graphics`, Microsoft's own switch. It is off unless asked for;
+  the prefix keeps it, and `hardware` turns it off again. Nothing but WPF reads it.
+
 ## The Wayland session (`wayland/`)
 
 - `wayland/session.sh` creates the IPC directory (`WIN4WINE_IPC`), starts the patched labwc and runs the supervisor inside it (labwc's

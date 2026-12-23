@@ -1,6 +1,6 @@
 // Package display is `w4w display`: set
-// classic/Luna, the Start menu, the DPI and the font smoothing of a
-// dedicated prefix; only what is given changes.
+// classic/Luna, the Start menu, the DPI, the font smoothing and WPF's
+// rendering of a dedicated prefix; only what is given changes.
 package display
 
 import (
@@ -15,7 +15,7 @@ import (
 	"win4wine/w4w/internal/winerun"
 )
 
-const description = `Set classic/Luna, the Start menu, the DPI and the font smoothing of a dedicated prefix; only what is given changes.
+const description = `Set classic/Luna, the Start menu, the DPI, the font smoothing and WPF's rendering of a dedicated prefix; only what is given changes.
 
 Restart the session afterwards.`
 
@@ -24,7 +24,7 @@ func isFile(path string) bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
-// Main runs `w4w display [--theme ...] [--menu ...] [--dpi N] [--font-rendering ...] [--font-smoothing ...]`.
+// Main runs `w4w display [--theme ...] [--menu ...] [--dpi N] [--font-rendering ...] [--font-smoothing ...] [--wpf-rendering ...]`.
 func Main(args []string) int {
 	parser := argparse.New("w4w display", description)
 	parser.Option(argparse.Arg{Choices: []string{"classic", "luna"}}, "--theme")
@@ -47,12 +47,16 @@ func Main(args []string) int {
 		Help: "Prefix-wide Wine synthetic bold/italic antialiasing policy"}, "--font-rendering")
 	parser.Option(argparse.Arg{Choices: []string{"standard", "cleartype"},
 		Help: "XP's screen font smoothing (Display Properties, Effects): standard, the default, or ClearType"}, "--font-smoothing")
+	parser.Option(argparse.Arg{Choices: []string{"hardware", "software"},
+		Help: "how .NET programs with WPF draw: with Direct3D, the default, or in software, for graphics chips on which they come out garbled"},
+		"--wpf-rendering")
 	args2, failure := parser.Parse(args)
 	if failure != nil {
 		return failure.Code
 	}
 	theme, menu, dpi := args2.String("theme"), args2.String("menu"), args2.String("dpi")
 	rendering, smoothing := args2.String("font_rendering"), args2.String("font_smoothing")
+	wpf := args2.String("wpf_rendering")
 
 	winePrefix, ok := os.LookupEnv("WINEPREFIX")
 	if !ok {
@@ -126,6 +130,14 @@ func Main(args []string) int {
 		}
 		reg(desktop, "FontSmoothingType", kind, "REG_DWORD")
 		reg(desktop, "FontSmoothingOrientation", "1", "REG_DWORD")
+	}
+	if wpf != "" {
+		// Microsoft's documented switch, read by every WPF, .NET Framework's and .NET's.
+		disable := "0"
+		if wpf == "software" {
+			disable = "1"
+		}
+		reg(`HKCU\Software\Microsoft\Avalon.Graphics`, "DisableHWAcceleration", disable, "REG_DWORD")
 	}
 	if theme != "" {
 		run(winerun.Env(env, "WIN4WINE_EXTERNAL_SHELL=1"), wine, themeHelper, theme)

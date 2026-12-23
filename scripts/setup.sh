@@ -2,7 +2,8 @@
 # Set up the XP shell session on this Debian 13 machine, from a fresh install.
 #
 #   scripts/setup.sh --media PATH [--greeter | --no-greeter] [--theme luna|classic]
-#                    [--dpi N] [--font-smoothing standard|cleartype] [--wayland]
+#                    [--dpi N] [--font-smoothing standard|cleartype]
+#                    [--wpf-rendering hardware|software] [--wayland]
 #                    [--wine-install DIR | --jobs N] [--no-mono]
 #
 #   --media PATH   the user's Windows XP SP3 (x86) ISO or Windows directory
@@ -21,6 +22,11 @@
 #                  (XP's default) or cleartype; for the XP shell and the Linux
 #                  applications in its session. Given explicitly, it is applied to an
 #                  existing prefix too
+#   --wpf-rendering R
+#                  how .NET programs with WPF draw: hardware (WPF's default, with
+#                  Direct3D) or software, for graphics chips on which their text comes
+#                  out in black boxes (Intel GMA 3150). Given explicitly, it is applied
+#                  to an existing prefix too, which keeps it in later runs
 #   --wayland      also build win4wine's labwc (wayland/build.sh) and register the
 #                  Wayland session "XP Shell (Wine, Wayland)":
 #                  per-monitor and fractional scales (session.json "outputs"),
@@ -52,6 +58,7 @@ theme=luna
 theme_given=no
 dpi=
 smoothing=
+wpf=
 wayland=no
 prebuilt=
 shadowfb=yes
@@ -65,6 +72,7 @@ while (($#)); do
         --theme) theme=${2:?--theme needs luna or classic}; theme_given=yes; shift 2 ;;
         --dpi) dpi=${2:?--dpi needs a number}; shift 2 ;;
         --font-smoothing) smoothing=${2:?--font-smoothing needs standard or cleartype}; shift 2 ;;
+        --wpf-rendering) wpf=${2:?--wpf-rendering needs hardware or software}; shift 2 ;;
         --wayland) wayland=yes; shift ;;
         --no-shadowfb) shadowfb=no; shift ;;
         --no-mono) mono=no; shift ;;
@@ -79,6 +87,8 @@ done
     { printf -- '--dpi is a number from 19 to 480\n' >&2; exit 2; }
 [[ -z $smoothing || $smoothing == standard || $smoothing == cleartype ]] ||
     { printf -- '--font-smoothing is standard or cleartype\n' >&2; exit 2; }
+[[ -z $wpf || $wpf == hardware || $wpf == software ]] ||
+    { printf -- '--wpf-rendering is hardware or software\n' >&2; exit 2; }
 [[ -z $media ]] || media=$(realpath -e -- "$media")
 [[ $EUID -ne 0 ]] || { printf 'Run this as the user who will log in, not as root\n' >&2; exit 2; }
 [[ $root != *[[:space:]]* ]] || { printf 'The checkout path must not contain spaces: %s\n' "$root" >&2; exit 2; }
@@ -424,6 +434,13 @@ if [[ -n $smoothing ]]; then
         { tail -20 "$local/prefix.log" >&2; printf 'Setting the font smoothing failed; see .local/prefix.log\n' >&2; exit 1; }
     WINEPREFIX=$prefix "$(dirname "$wine")/wineserver" -w 2>/dev/null || true
     printf 'Font smoothing: %s\n' "$smoothing"
+fi
+if [[ -n $wpf ]]; then
+    WINEPREFIX=$prefix WINE=$wine "$w4w" display --wpf-rendering "$wpf" \
+        >> "$local/prefix.log" 2>&1 ||
+        { tail -20 "$local/prefix.log" >&2; printf 'Setting the WPF rendering failed; see .local/prefix.log\n' >&2; exit 1; }
+    WINEPREFIX=$prefix "$(dirname "$wine")/wineserver" -w 2>/dev/null || true
+    printf 'WPF rendering: %s\n' "$wpf"
 fi
 # XP Explorer's additions (w4w extras): the notification area's
 # network, battery and volume icons, the folder task pane, Display

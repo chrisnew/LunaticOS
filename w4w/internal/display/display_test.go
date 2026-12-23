@@ -88,3 +88,24 @@ func TestFontSmoothingXPOnly(t *testing.T) {
 		}
 	}
 }
+
+// --wpf-rendering writes WPF's own switch, and only when given.
+func TestWPFRendering(t *testing.T) {
+	for _, c := range []struct {
+		option, value string
+	}{{"", ""}, {"software", "1"}, {"hardware", "0"}} {
+		var args []string
+		want := map[string]string{}
+		if c.option != "" {
+			args = []string{"--wpf-rendering", c.option}
+			want["DisableHWAcceleration"] = c.value
+		}
+		status, values, _ := run(t, "xp-shell.json", args...)
+		if status != 0 || !reflect.DeepEqual(values, want) {
+			t.Errorf("%q: status %d, %v", args, status, values)
+		}
+	}
+	if status, values, _ := run(t, "xp-shell.json", "--wpf-rendering", "gpu"); status == 0 || len(values) != 0 {
+		t.Errorf("gpu: status %d, %v", status, values)
+	}
+}

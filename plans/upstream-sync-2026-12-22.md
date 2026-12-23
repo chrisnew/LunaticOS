@@ -2,8 +2,8 @@
 
 Status (2026-12-23): **tasks 1–10, 13 (the WPF caption) and 14 (Wine Mono) done on the bench; task 11: installed on the EeePC with
 the user's go of 2026-12-23, its checks are done but for a warm logon's time and the VGA monitor;
-the frame that flashed in a resize is fixed there too (Wine L0014, 0083; second setup 13:09). Open question to the user: should
-WPF draw in software on every install ("The user's answers" below)?** Backup of the prefix's settings there:
+the frame that flashed in a resize is fixed there too (Wine L0014, 0083; second setup 13:09). WPF in software: an option of setup, on
+on the EeePC ("The user's answers" below).** Backup of the prefix's settings there:
 `.local/backup-2026-12-23-sync22`; checkout at `31475882` (before: `84572bc`); Wine deployed with `container-build.sh --deploy`,
 then `scripts/setup.sh` (log `~/setup-sync22.log`). After that: the user logs on for the checks, then the merge mark (task 12).
 
@@ -29,15 +29,10 @@ Task 11 so far (2026-12-23, logged off since before 11:26):
   `.local/backup-2026-12-23-l0014`. Wine `b139d2d5…` is swapped in (the one up to L0013 is `wine-install-old`), checkout at `cb10f9f1`,
   `scripts/setup.sh` 12:49–13:09, exit 0, `.xp-extras` `69 b139d2d5…+media4 mono-10.4.1`, `--check` 0; LOG.md has the entry.
   Logged on at 13:14: "Results after the second deploy" below. The user has not yet said how a resize looks to them.
-- **WPF's black boxes on the GMA 3150** (setup writes `DisableHWAcceleration=1` for every install, or not): **open, the user wants to
-  see it first**, on the EeePC after the deploy: the .NET 10 test program with and without the value, side by side.
-  **Shown at 13:19:** both windows are open on the EeePC, left with the graphics chip (black boxes; the user: "completely garbled up,
-  also on the EeePC directly"), right in software (as on the bench). **The question is asked; the answer is open.** Yes: the value
-  goes into every prefix (`w4w/internal/extras` or `registry`, extras' Version raised), and the EeePC gets it through setup; WPF
-  animations then cost CPU instead of the chip (not measured). No: BUGS.md's entry stays open and .NET's WPF programs
-  stay garbled on this chip. **Set on the EeePC for the test, to take off after the answer:** `DisableHWAcceleration`=1,
-  the key `AppDefaults\nettest.exe`, `~/w4w-checks`, both windows, `/tmp/w4w-wpf1.log` and `2.log`. The program is
-  there in `~/w4w-checks/nettest` (from the container w4w-sync22, `/tmp/nettest`); it needs `HKCU\Software\Wine\AppDefaults\nettest.exe` `Version`=`win10`. Take both off afterwards.
+- **WPF's black boxes on the GMA 3150**, shown to the user on the EeePC (13:19, both windows side by side): **software drawing is
+  opt-in in setup, and the EeePC opts in.** Built as `scripts/setup.sh --wpf-rendering software|hardware` (`w4w display
+  --wpf-rendering`): without the option setup writes nothing, and a prefix keeps what it has. Checked on the bench (w4w-sync22): absent,
+  then 1, 0 and 1 as asked; still 1 after `w4w stage`. WPF animations then use the CPU; how much was not measured.
 
 Asked by the user on 2026-12-22 ("check upstream if there's something interesting we can adopt"). How: skill `upstream-sync`.
 Previous: [upstream-sync-2026-12-20.md](upstream-sync-2026-12-20.md) (read up to `0a63cc2`). Its merge mark is not made yet, so
@@ -61,7 +56,7 @@ nothing was compiled or run. The timings are upstream's, on their machines.
 | 8 | `8d5e1a64` `a048ac9d` | Linux programs with their own title bar get no XP frame | `3e9b17fb` | done on the bench 2026-12-23 |
 | 9 | `a803e633` `2497ddd2` | Default title of file dialogs; end of a registry query table | `aff22355` (U0030, U0031) | done; their own cases not tried here |
 | 10 | `1c81600f` `33aeb089` | Modern .NET programs start | `1190d391` (registry profile 30) | done on the bench 2026-12-23 |
-| 11 | | The EeePC: push, checkout, setup (Wine, bridge, `w4w extras`/`pins`/`stage`), log off and on; the checks below | | installed 2026-12-23 (`31475882`); second Wine (L0014) 13:09, no flash in a resize; open: WPF decision, warm logon's time, VGA |
+| 11 | | The EeePC: push, checkout, setup (Wine, bridge, `w4w extras`/`pins`/`stage`), log off and on; the checks below | | installed 2026-12-23 (`31475882`); second Wine (L0014) 13:09, no flash in a resize; WPF in software opted in; open: warm logon's time, VGA |
 | 12 | | The `-s ours` merge and the row in docs/upstream-sync.md, together with the sync of 2026-12-20 | | after 11 |
 | 13 | | A WPF window's caption loses its title and buttons | Wine L0013 | done on the bench 2026-12-23, below |
 | 14 | | Wine Mono, for programs for the .NET Framework (the user, 2026-12-23: installed by default) | `scripts/wine-mono.sh`, setup, extras | done on the bench 2026-12-23, below |
