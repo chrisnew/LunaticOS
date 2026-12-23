@@ -89,6 +89,7 @@ another one.
 | `monitor.py` | Log the taskbar's X window state, the screen size and the session status while something happens |
 | `stackwatch.py` | Watch the X stacking order |
 | `xwindows.py` | The viewable top-level X windows, bottom to top, and whether the pointer is grabbed: for clicks that go nowhere (copy it over; also on the bench) |
+| `cpu-probe.c` | Which SSE4.1, SSE4.2 and `POPCNT` instructions the CPU refuses with a trap, form by form, and what a trap costs ([plans/compatibility-tab.md](../../plans/compatibility-tab.md), task 5; its head has the compile lines) |
 | `focuswatch.py [SECONDS]` | Who gets the keyboard: the X focus, `_NET_ACTIVE_WINDOW`, and the activation requests and map, unmap and destroy events on the root, with times (copy it over; also on the bench) |
 | `../close-focus.py [RUNS]` | Notepad and two xterms: Alt+Tabs, Alt+F4 on Notepad, and whether the xterm used last gets the keyboard, RUNS times; prints the activation requests of a run that goes wrong (in the checkout; also on the bench) |
 | `timeline.py IPC COMMAND...` | Timeline of a Linux window getting its XP frame |
