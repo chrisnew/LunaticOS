@@ -5,8 +5,8 @@ menu's Solitaire reaches the program (`WIN98`), both tabs show on SimCity 2000, 
 session with their yes; the settings were taken out again). **3c and the first part of 3b are on the EeePC too** since
 the same evening (repo ba9b52f6, extras 73, Wine up to L0020; probes PASS while logged off): one tab of ours, called **Compatibility**, with
 "Use only one processor". To be looked at by the user there. Paint.NET 5.1, the user's test, has a plan of its own,
-[paint-net.md](paint-net.md). **Open question to the user: may the CPU probe
-(task 5) run on the EeePC?** The user works on paint-net.md in another session, which uses `.local/wine-upstream`: Wine work for this
+[paint-net.md](paint-net.md). **The CPU probe (task 5) ran there: every
+instruction traps, 7.5 us a trap.** Next: task 7's step 1, the emulator as a plain C file, tested on the development machine. The user works on paint-net.md in another session, which uses `.local/wine-upstream`: Wine work for this
 plan needs a source of its own (`WINE_SOURCE`, `WINE_BUILD`). The user agreed to the idea and to this order. The facts below were read from the code, XP's files and the EeePC's CPU. No
 other question is open before task 5; the questions for the user are in [Decisions](#decisions).
 
@@ -44,7 +44,7 @@ colors.
 | 3c | One tab: ours offers Windows 95 to 11, XP's Compatibility tab is taken out | done on the bench 2026-12-23 (extras 72); on the EeePC 2026-12-23 (extras 73) |
 | 3b | On that tab: one CPU, virtual desktop, software drawing, one after the other | one CPU done on the bench 2026-12-23 (Wine L0019), on the EeePC the same day; the others open |
 | 4 | 640x480, 256 colors, no visual themes take effect | open |
-| 5 | Probe on the EeePC: do the missing instructions all trap? What does a trap cost? | probe written and checked 2026-12-23 (`tools/eeepc/cpu-probe.c`); **waits for the user's yes** to run it there |
+| 5 | Probe on the EeePC: do the missing instructions all trap? What does a trap cost? | done on the EeePC 2026-12-23: all 123 forms trap; 7.5 us a trap |
 | 6 | Hide processor features | open |
 | 7 | Emulate SSE4.1, SSE4.2 and POPCNT; .NET 11 starts | open, optional; stop conditions below |
 
@@ -210,6 +210,11 @@ prefix is `MOVBE`, which this CPU has. Then the time of 100,000 trapped instruct
 
 **Stop** task 7 if one runs as something else without a trap and .NET uses it.
 
+**Result on the EeePC** (2026-12-23 20:33, the user logged on, idle; their yes): all 123 forms trap, none runs as something else, so
+nothing stops task 7. A trap costs 7.4 to 7.6 us in a Linux signal handler (three runs) and 12.2 us in a Win32 exception handler in
+Wine (two runs). The emulator goes into Wine's signal handler, so about 8 us: 125,000 emulated instructions a second fill one thread.
+`MOVBE` runs, as expected.
+
 **The probe** (2026-12-23): [tools/eeepc/cpu-probe.c](../tools/eeepc/cpu-probe.c), 123 forms (every SSE4.1 and SSE4.2 instruction and
 `POPCNT`, register and memory, 16, 32 and 64 bits where they exist). Checked on the development machine: `objdump` names every form as
 the probe does; all 123 run on the Ryzen, and all 123 trap on `qemu-x86_64 -cpu core2duo`, which lacks the same three features. A
@@ -235,7 +240,7 @@ handler in Wine, the upper bound.
 3. `CPUID` as in task 6, with the three features added, in `coreclr.dll` and what belongs to it.
 4. .NET 11 "hello world", then Windows Forms. Measure the start and the traps per second.
 
-- **Expected**: a trap through a signal costs microseconds (a guess of 5 µs: 200,000 a second fill one of the four threads). .NET 11's
+- **Expected**: a trap through a signal costs microseconds (measured in task 5: about 8 µs, so 125,000 a second fill one of the four threads). .NET 11's
   precompiled code is for AVX2, so more is compiled at the start than with .NET 10, which took 16.7 s the first time.
 - **Stop** if "hello world" takes more than two minutes, or the start is spent in the JIT and not in traps: then no emulator helps.
 - **If it is the traps**: replace a trapped instruction by a jump to a stub with SSSE3 code. A jump needs 5 bytes: every SSE4.1 and
