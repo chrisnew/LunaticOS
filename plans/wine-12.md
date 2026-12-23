@@ -58,6 +58,14 @@ To watch on the EeePC:
 - 32-bit code is built with SSE2 by default, which the N550 has.
 - The sources now bundle ICU, FFmpeg, SymCrypt and SQLite: longer builds, and a larger install.
 
+## Decisions
+
+- 2026-12-23, the user: every Wine patch is still judged for WineHQ (header, docs/patches.md, the hook), although WineHQ takes no code
+  written by an LLM. That may change, or someone may write the fixes again by hand from our descriptions. So a ported patch keeps its
+  verdict and its evidence up to date (task 3).
+
+No question is open.
+
 ## Tasks
 
 | # | Task | Status |
