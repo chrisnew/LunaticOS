@@ -113,7 +113,10 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   taskbar, the Windows key ([plans/compatibility-tab.md](../../plans/compatibility-tab.md), task 3b).
 - **Result:** exit 0; `.xp-extras` `77 2fa9dc42…+media4 mono-10.4.1`, `w4w extras --check` 0; the WM is built from 98ffdeb3's source and
   `lunaticcompat.dll` and `compat.htm` in the prefix are the new ones. `compat-desktop` and `compat-version`, 32-bit and 64-bit, PASS with
-  this prefix while logged off. Not yet looked at in a session here.
+  this prefix while logged off. In the user's session (01:08-01:14, their yes): no tab on XTerm's shortcut, the tab on Solitaire's; the balloon
+  shows whole; Half-Life Alpha in its window with the new title, no icons over it, and the Windows key leads out of it. For the balloon
+  `StartMenu_Balloon_Time` was deleted and a test program put into the Start menu (removed again). Half-Life's setting
+  `DESKTOP=640x480` was there before (not from this check) and stays.
 - **Undo:** logged off: `mv .local/wine-install .local/wine-install-new && mv .local/wine-install-old .local/wine-install`,
   `git checkout -B master 6caad8c3`, `scripts/setup.sh --media ISO` again.
 - **Setup:** yes: all of it is setup's own run; nothing was done by hand.

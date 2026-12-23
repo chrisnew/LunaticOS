@@ -22,11 +22,11 @@ programs that a program starts get the same settings ([plan](../plans/compatibil
 
 <img src="images/showcase/compatibility-tab.png" alt="The Compatibility tab in the Properties of a program: Run in a window of this size is ticked, with 640x480" width="366" />
 
-3D Pinball in its full screen mode, in such a window:
+Half-Life Alpha of 1997, which wants the whole screen, in such a window:
 
-<img src="images/showcase/game-in-window.png" alt="3D Pinball in full screen mode inside an XP window of 640x480 with a grey maximize button, on the XP desktop" width="1024" />
+<img src="images/showcase/game-in-window.png" alt="Half-Life Alpha running inside an XP window called enginegl.exe - Virtual Desktop, with a grey maximize button, on the XP desktop" width="1024" />
 
-*The game on the bench, the tab and the others below on the EeePC, 2026-12-23.*
+*All on the EeePC, 2026-12-23, the game 2026-12-24.*
 
 With Windows 10 chosen and the last box ticked a .NET 11 program opens its window on the Atom N550, 6 s after a double-click the first time and 4 s after that:
 

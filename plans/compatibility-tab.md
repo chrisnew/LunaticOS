@@ -11,14 +11,14 @@ Windows key, which did not lead out of a game that holds the mouse. That a game 
 **All of it is
 on the EeePC** since 2026-12-24 00:55 (repo 98ffdeb3, extras 77, Wine digest `2fa9dc42…`, [LOG.md](../tools/eeepc/LOG.md)), with "no tab on Linux
 programs" (bb9bda0e) and the WM's fix for the Start menu's balloon (98ffdeb3). Both were seen together on the bench before; on the EeePC the
-test programs pass while logged off. **Open: nobody has looked at it in a session there yet.** The user logs on, then: XTerm's shortcut has no
-Compatibility tab, a Windows program's has it; the balloon (BUGS.md has the recipe: `StartMenu_Balloon_Time` is set there, so it has to be
-deleted first, and a new program's shortcut is needed); and the list below. **Open question to the user:** do they check it themselves, or may
-the session be driven?
+test programs pass while logged off. The user logged on at 01:03: the session came up on the
+first attempt with the new WM and Wine, no crash in the logs. **Checked there
+in the user's session** (2026-12-24 01:08-01:14, driven with their yes): XTerm's shortcut has no Compatibility tab, Solitaire's has it; the balloon
+shows whole; Half-Life Alpha's window is called "enginegl.exe - Virtual Desktop", has no icons over the game, and the Windows key opens
+the Start menu while the game holds the mouse. Not looked at there: a third window's place above the taskbar. No open question.
 All of this plan's work is in master; the Wine source and install here match its series. The next free numbers are Wine L0024 and
-extras 78. To check on the EeePC: `game-in-window.png` again with Half-Life Alpha, the title, no icons over the game, and the
-Windows key in it. The backup of the prefix from before extras 76 is `.local/backup-2026-12-23-own-window` there (3.0 GB); the user may delete it.
-After that: task 4, of which 640x480 is now mostly covered by the window.
+extras 78. `game-in-window.png` is from the EeePC now. The backup of the prefix from before extras 76 is `.local/backup-2026-12-23-own-window` there (3.0 GB); the user may delete it.
+Next: task 4, of which 640x480 is now mostly covered by the window.
 
 The user agreed (2026-12-23) that Wine changes `CPUID` in a program's memory, only for programs where the emulation is turned on.
 Paint.NET 5.1, the user's test, has a plan of its own, [paint-net.md](paint-net.md), which the user works on in another session; it uses
@@ -208,7 +208,7 @@ the box could only be tried with the setting already on.
 **3b, a window as the screen, as built** (2026-12-23, bench): "Run in a window of this size" in the group "Screen", the word
 `DESKTOP=640x480`. How it works is in [architecture.md](../docs/architecture.md#the-compatibility-tab-xp-explorerhelperslunaticcompatc).
 
-<img src="../docs/images/showcase/game-in-window.png" alt="3D Pinball in full screen mode inside an XP window of 640x480" width="820" />
+<img src="../docs/images/showcase/game-in-window.png" alt="Half-Life Alpha running inside an XP window, on the XP desktop" width="820" />
 
 - Wine's own `Explorer\Desktop` has no effect for a program started from Explorer, which hands its desktop on: hence Wine L0022.
 - All desktops shared one record of the displays: after a program on a 640x480 desktop the others, the shell too, saw a screen of 640x480
