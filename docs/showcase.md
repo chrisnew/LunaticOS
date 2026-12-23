@@ -9,14 +9,14 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
-## The LunaticOS tab: another Windows for one program
+## The Compatibility tab: another Windows for one program
 
-The Properties of a program, and of a shortcut to one, have a LunaticOS tab. It sets which version of Windows the program finds,
-from Windows 95 to 11, for old programs that want an old one and new ones that refuse Windows XP: a .NET 10 program starts that way.
-The programs that it starts find the same version. XP's own Compatibility tab, which ended at Windows 2000, made way for it
-([plan](../plans/compatibility-tab.md), [limits](architecture.md#limits)).
+The Properties of a program, and of a shortcut to one, have a Compatibility tab, as on XP, but it is ours and goes further. It sets which
+version of Windows the program finds, from Windows 95 to 11, for old programs that want an old one and new ones that refuse Windows XP:
+a .NET 10 program starts that way. And it can keep the program on one processor, for games from before there were several. The
+programs that it starts get the same ([plan](../plans/compatibility-tab.md), [limits](architecture.md#limits)).
 
-<img src="images/showcase/lunaticos-tab.png" alt="The LunaticOS tab in the Properties of a shortcut to Solitaire: Run this program as if on Windows 98 / Windows Me is ticked" width="366" />
+<img src="images/showcase/compatibility-tab.png" alt="The Compatibility tab in the Properties of a shortcut to Solitaire: Run this program as if on Windows 98 / Windows Me and Use only one processor are ticked" width="366" />
 
 *Bench, 2026-12-23.*
 

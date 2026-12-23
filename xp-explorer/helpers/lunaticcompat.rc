@@ -4,14 +4,16 @@
 /* The size and margins of XP's Compatibility page, in whose place it stands. */
 DLG_PAGE DIALOGEX 0, 0, 224, 226
 STYLE DS_SHELLFONT | DS_3DLOOK | DS_CONTROL | WS_CHILD | WS_DISABLED | WS_CAPTION
-CAPTION "LunaticOS"
+CAPTION "Compatibility"
 FONT 8, "MS Shell Dlg", 0, 0, 1
 BEGIN
-    LTEXT "If this program has problems, or asks for another version of Windows, choose here which version it finds.", -1, 7, 7, 210, 26
+    LTEXT "If this program has problems, or asks for another version of Windows, try these settings.", -1, 7, 7, 210, 26
     GROUPBOX "Windows version", -1, 7, 40, 210, 48
     AUTOCHECKBOX "&Run this program as if on:", IDC_USE, 15, 53, 190, 10, WS_TABSTOP
     COMBOBOX IDC_VERSION, 15, 67, 130, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT "Only the version changes that the program is told. What a newer Windows has and Windows XP lacks is not added.", -1, 7, 97, 210, 26
-    LTEXT "The version also applies to the programs that this program starts.", -1, 7, 126, 210, 18
+    LTEXT "Only the version changes that the program is told. What a newer Windows has and Windows XP lacks is not added.", -1, 7, 93, 210, 18
+    GROUPBOX "Processor", -1, 7, 117, 210, 32
+    AUTOCHECKBOX "&Use only one processor", IDC_ONE_CPU, 15, 131, 190, 10, WS_TABSTOP
+    LTEXT "These settings also apply to the programs that this program starts.", -1, 7, 157, 210, 18
     CONTROL "Learn more about <a>program compatibility</a>.", IDC_LEARN, "SysLink", WS_TABSTOP, 7, 208, 210, 10
 END

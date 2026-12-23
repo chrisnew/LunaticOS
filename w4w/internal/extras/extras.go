@@ -56,7 +56,7 @@ path as columns and in the task pane's Details section of folder windows, and
 image a CD drive (linux-launch.exe, iso-mount); network drives over SMB, with
 XP's Map Network Drive and Disconnect dialogs and a network provider of ours
 (lunaticnp.dll, smb-connect); XP's Sharing tab, which shares folders through
-Samba (ntshrui.dll, lunaticshare.dll, smb-share); our LunaticOS tab in
+Samba (ntshrui.dll, lunaticshare.dll, smb-share); our Compatibility tab in
 a program's Properties (lunaticcompat.dll, plans/compatibility-tab.md); Control Panel's User
 Accounts, which opens XP's accounts dialog (our nusrmgr.cpl); Control Panel's
 Bluetooth Devices in XP's look (our bthprops.cpl, plans/bluetooth.md); and XP's Regional
@@ -80,7 +80,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "72"
+const Version = "73"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -150,8 +150,8 @@ const (
 	sharing         = "ntshrui.dll"
 	sharingPage     = "{f81e9010-6ea4-11ce-a7ff-00aa003ca9f6}"
 	sharingCopyHook = "{40dd6e20-7c17-11ce-a804-00aa003ca9f6}"
-	// Our tab in the Properties of a program and of a shortcut to one
-	// (xp-explorer/helpers/lunaticcompat.c), and XP's Compatibility tab, whose place it
+	// Our Compatibility tab in the Properties of a program and of a shortcut to one
+	// (xp-explorer/helpers/lunaticcompat.c), and XP's, whose place it
 	// took: versions 70 and 71 installed that.
 	lunaticPage       = "{5A0C6B1E-7D42-4C39-9E11-3B8F6D20C457}"
 	compatibility     = "slayerxp.dll"
@@ -481,7 +481,7 @@ func registry(language string) *xpprefix.Reg {
 	for _, key := range []string{"*", "Directory"} {
 		r.Add(`HKCR\`+key, "Details", linuxDetails)
 	}
-	// The LunaticOS tab in the Properties of programs and of shortcuts to them.
+	// Our Compatibility tab in the Properties of programs and of shortcuts to them.
 	r.Add(`HKCR\CLSID\`+lunaticPage, def, "LunaticOS Compatibility Page")
 	r.Add(`HKCR\CLSID\`+lunaticPage+`\InprocServer32`, def, `C:\xp\bin\lunaticcompat.dll`)
 	r.Add(`HKCR\CLSID\`+lunaticPage+`\InprocServer32`, "ThreadingModel", "Apartment")

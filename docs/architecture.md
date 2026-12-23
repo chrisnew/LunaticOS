@@ -1116,17 +1116,17 @@ Synth". Wine has no software synth for `midiOut`: its MIDI devices are the ALSA 
   every start and offers to repair them when they are missing.
 - `tests/midi-synth.c` checks it (PASS or FAIL, also on a real XP).
 
-## The LunaticOS tab (`xp-explorer/helpers/lunaticcompat.c`)
+## The Compatibility tab (`xp-explorer/helpers/lunaticcompat.c`)
 
-The LunaticOS tab in the Properties of a program and of a shortcut to one holds the settings for that program
-([plan](../plans/compatibility-tab.md)): so far the version of Windows that it finds, from Windows 95 to 11. It takes the place of XP's
-own Compatibility tab (`slayerxp.dll`), whose list is fixed in Microsoft's DLL, ends at Windows 2000, and which drops the settings that
+The Compatibility tab in the Properties of a program and of a shortcut to one is ours and holds the settings for that program
+([plan](../plans/compatibility-tab.md)): the version of Windows that it finds, from Windows 95 to 11, and whether it runs on only one
+processor. It takes the place of XP's own tab of that name (`slayerxp.dll`), whose list is fixed in Microsoft's DLL, ends at Windows 2000, and which drops the settings that
 it does not know when it saves.
 
 - `C:\xp\bin\lunaticcompat.dll` is a 32-bit property sheet handler for `exefile` and `lnkfile`, registered by `w4w extras`. A
   shortcut's settings are its target's; a shortcut to anything but an `.exe` has no such tab, and neither have several files at once.
 - It keeps them in `HKCU\Software\win4wine\Compatibility`: a value named by the program's full path, with words in it, the form
-  of Windows' own `AppCompatFlags\Layers`. Words that it does not know are kept. A version that the user's `Layers` has is shown too,
+  of Windows' own `AppCompatFlags\Layers`. Words that it does not know are kept. A setting that the user's `Layers` has is shown too,
   and is taken out there when the page saves.
 - "Learn more" opens Help and Support at its page about this (`compat.htm`).
 - Programs that call Windows' own functions for this still find them (`GetPermLayers` and `SetPermLayers` in Wine's `apphelp.dll`,
@@ -1139,6 +1139,9 @@ When a program starts, ntdll (`version_init`, patches L0017 and L0018) takes its
 3. the variable `__COMPAT_LAYER`, only for a program with no entry in 1 and 2. A program with an entry gets it set to its layers, so
    the programs it starts inherit them (an installer's second process);
 4. Wine's own: `HKCU\Software\Wine\AppDefaults` by file name, then the prefix's version (XP).
+
+The word `ONECPU` (patch L0019) limits the program to the first processor it may use, before its own code runs. The wineserver applies
+that to all its threads and to the programs that it starts, as Set Affinity in the Task Manager does.
 
 XP's own programs, such as Solitaire, are 32-bit: XP's Explorer shows them in `C:\windows\system32`, and so the tab saves that path,
 but Wine runs them from `C:\windows\syswow64`. A program there therefore also has the entry of its `system32` path.
@@ -1156,6 +1159,9 @@ Measured on the bench, 2026-12-23:
 - **Batch and PIF files have no tab**, unlike on XP. Wine runs them with `cmd.exe`, and an entry for the batch file is not looked at.
 - **Only the version changes that a program is told.** What a newer Windows has and XP lacks is not added, and .NET 11 needs processor
   instructions that the EeePC lacks (tasks 5 to 7).
+- With one processor a program still reads the computer's real number of processors from `GetSystemInfo`. A program that starts one
+  thread for each gets them all, on one processor.
+- A program started by one that is limited to one processor is limited too, even if its own entry does not say so.
 - Windows NT 4.0 is the one with Service Pack 6a; XP's tab had Service Pack 5.
 - A program with an entry of its own takes nothing from the program that started it, not even settings its entry does not mention.
   Whether Windows does the same was not measured.

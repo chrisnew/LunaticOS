@@ -1,7 +1,7 @@
-/* The LunaticOS tab in the Properties of a program and of a shortcut to one, in
- * place of XP's Compatibility tab: settings for one program
- * (plans/compatibility-tab.md, task 3). So far the version of Windows that the
- * program finds, from Windows 95 to 11.
+/* The Compatibility tab in the Properties of a program and of a shortcut to one, in
+ * place of XP's: settings for one program (plans/compatibility-tab.md, task 3). They
+ * are the version of Windows that the program finds, from Windows 95 to 11, and one
+ * processor (Wine patch L0019).
  *
  * A property sheet handler (IShellExtInit and IShellPropSheetExt) that XP's own
  * shell32 loads from HKCR\exefile and lnkfile (w4w extras registers it). It
@@ -30,6 +30,7 @@
 
 #define SETTINGS L"Software\\win4wine\\Compatibility"
 #define LAYERS L"Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers"
+#define ONE_CPU L"ONECPU"
 #define WORDS 256 /* ntdll reads this many characters of a value */
 
 /* w4w/internal/extras registers it. */
@@ -80,48 +81,61 @@ static int find_version(const WCHAR *word)
     return -1;
 }
 
-/* The version that a key has for the program (-1: none), and its other words in
- * rest, if not NULL. */
-static int read_words(const WCHAR *key_name, const WCHAR *program, WCHAR *rest)
+static void add_word(WCHAR *text, const WCHAR *word)
 {
+    if (!word[0]) return;
+    if (text[0]) wcscat(text, L" ");
+    wcscat(text, word);
+}
+
+struct settings
+{
+    int version; /* -1: none */
+    BOOL one_cpu;
+};
+
+/* What a key has for the program, and its other words in rest, if not NULL. */
+static struct settings read_words(const WCHAR *key_name, const WCHAR *program, WCHAR *rest)
+{
+    struct settings settings = {-1, FALSE};
     WCHAR text[WORDS + 1], *word;
     DWORD size = WORDS * sizeof(WCHAR), type;
-    int version = -1, found;
+    int found;
     LSTATUS status;
     HKEY key;
 
     if (rest) rest[0] = 0;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, key_name, 0, KEY_QUERY_VALUE | KEY_WOW64_64KEY, &key)) return -1;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, key_name, 0, KEY_QUERY_VALUE | KEY_WOW64_64KEY, &key)) return settings;
     status = RegQueryValueExW(key, program, NULL, &type, (BYTE *)text, &size);
     RegCloseKey(key);
-    if (status || type != REG_SZ) return -1;
+    if (status || type != REG_SZ) return settings;
     text[size / sizeof(WCHAR)] = 0;
     for (word = wcstok(text, L" \t"); word; word = wcstok(NULL, L" \t"))
     {
         if ((found = find_version(word)) >= 0)
         {
-            if (version < 0) version = found;
+            if (settings.version < 0) settings.version = found;
         }
+        else if (!lstrcmpiW(word, ONE_CPU)) settings.one_cpu = TRUE;
         else if (rest)
         {
-            if (rest[0]) wcscat(rest, L" ");
-            wcscat(rest, word);
+            add_word(rest, word);
         }
     }
-    return version;
+    return settings;
 }
 
-/* Give the program this version in a key (-1: none), beside its other words. */
-static BOOL write_words(const WCHAR *key_name, const WCHAR *program, int version)
+/* Give the program these settings in a key, beside its other words. */
+static BOOL write_words(const WCHAR *key_name, const WCHAR *program, struct settings settings)
 {
-    WCHAR rest[WORDS + 1], text[WORDS + 16];
+    WCHAR rest[WORDS + 1], text[WORDS + 32] = L"";
     LSTATUS status;
     HKEY key;
 
     read_words(key_name, program, rest);
-    wcscpy(text, version >= 0 ? versions[version].word : L"");
-    if (text[0] && rest[0]) wcscat(text, L" ");
-    wcscat(text, rest);
+    if (settings.version >= 0) add_word(text, versions[settings.version].word);
+    if (settings.one_cpu) add_word(text, ONE_CPU);
+    add_word(text, rest);
     if (RegCreateKeyExW(HKEY_CURRENT_USER, key_name, 0, NULL, 0, KEY_SET_VALUE | KEY_WOW64_64KEY, NULL, &key, NULL))
         return FALSE;
     if (text[0])
@@ -133,22 +147,28 @@ static BOOL write_words(const WCHAR *key_name, const WCHAR *program, int version
 }
 
 /* As ntdll does: ours first, then Windows'. */
-static int read_version(const WCHAR *program)
+static struct settings read_settings(const WCHAR *program)
 {
-    int version = read_words(SETTINGS, program, NULL);
-    return version >= 0 ? version : read_words(LAYERS, program, NULL);
+    struct settings ours = read_words(SETTINGS, program, NULL), layers = read_words(LAYERS, program, NULL);
+
+    if (ours.version < 0) ours.version = layers.version;
+    ours.one_cpu |= layers.one_cpu;
+    return ours;
 }
 
-static BOOL write_version(const WCHAR *program, int version)
+static BOOL write_settings(const WCHAR *program, struct settings settings)
 {
-    if (!write_words(SETTINGS, program, version)) return FALSE;
-    return read_words(LAYERS, program, NULL) < 0 || write_words(LAYERS, program, -1);
+    static const struct settings none = {-1, FALSE};
+    struct settings layers = read_words(LAYERS, program, NULL);
+
+    if (!write_words(SETTINGS, program, settings)) return FALSE;
+    return (layers.version < 0 && !layers.one_cpu) || write_words(LAYERS, program, none);
 }
 
 static INT_PTR CALLBACK page_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
     struct page *page = (struct page *)GetWindowLongPtrW(window, DWLP_USER);
-    BOOL use;
+    struct settings settings;
     int i;
 
     switch (message)
@@ -158,14 +178,16 @@ static INT_PTR CALLBACK page_proc(HWND window, UINT message, WPARAM wparam, LPAR
         SetWindowLongPtrW(window, DWLP_USER, (LONG_PTR)page);
         for (i = 0; i < VERSIONS; i++)
             SendDlgItemMessageW(window, IDC_VERSION, CB_ADDSTRING, 0, (LPARAM)versions[i].name);
-        i = read_version(page->program);
+        settings = read_settings(page->program);
+        i = settings.version;
         CheckDlgButton(window, IDC_USE, i >= 0 ? BST_CHECKED : BST_UNCHECKED);
         SendDlgItemMessageW(window, IDC_VERSION, CB_SETCURSEL, i >= 0 ? i : FIRST_CHOICE, 0);
         EnableWindow(GetDlgItem(window, IDC_VERSION), i >= 0);
+        CheckDlgButton(window, IDC_ONE_CPU, settings.one_cpu ? BST_CHECKED : BST_UNCHECKED);
         return TRUE;
 
     case WM_COMMAND:
-        if ((LOWORD(wparam) == IDC_USE && HIWORD(wparam) == BN_CLICKED) ||
+        if (((LOWORD(wparam) == IDC_USE || LOWORD(wparam) == IDC_ONE_CPU) && HIWORD(wparam) == BN_CLICKED) ||
             (LOWORD(wparam) == IDC_VERSION && HIWORD(wparam) == CBN_SELCHANGE))
         {
             EnableWindow(GetDlgItem(window, IDC_VERSION), IsDlgButtonChecked(window, IDC_USE));
@@ -183,13 +205,14 @@ static INT_PTR CALLBACK page_proc(HWND window, UINT message, WPARAM wparam, LPAR
             return TRUE;
         }
         if (((NMHDR *)lparam)->code != PSN_APPLY) return FALSE;
-        use = IsDlgButtonChecked(window, IDC_USE);
-        i = use ? (int)SendDlgItemMessageW(window, IDC_VERSION, CB_GETCURSEL, 0, 0) : -1;
-        if (write_version(page->program, i))
+        settings.version = IsDlgButtonChecked(window, IDC_USE) ?
+                           (int)SendDlgItemMessageW(window, IDC_VERSION, CB_GETCURSEL, 0, 0) : -1;
+        settings.one_cpu = IsDlgButtonChecked(window, IDC_ONE_CPU);
+        if (write_settings(page->program, settings))
             SetWindowLongPtrW(window, DWLP_MSGRESULT, PSNRET_NOERROR);
         else
         {
-            MessageBoxW(window, L"The settings could not be saved.", L"LunaticOS", MB_OK | MB_ICONERROR);
+            MessageBoxW(window, L"The settings could not be saved.", L"Compatibility", MB_OK | MB_ICONERROR);
             SetWindowLongPtrW(window, DWLP_MSGRESULT, PSNRET_INVALID_NOCHANGEPAGE);
         }
         return TRUE;

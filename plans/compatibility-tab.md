@@ -2,10 +2,9 @@
 
 Status (2026-12-23): **tasks 1, 2, 2b and 3a are on the EeePC** (repo 8d07fbb7, extras 71) and work there: a version set for the Start
 menu's Solitaire reaches the program (`WIN98`), both tabs show on SimCity 2000, "Learn more" opens the help page (tried in the user's
-session with their yes; the settings were taken out again). **The user then decided: one tab.** XP's Compatibility tab goes, and
-ours, LunaticOS, offers everything (task 3c, extras 72). **3c is done on the bench.** Its deploy needs no new Wine, only setup with the
-user logged off (about 20 minutes). Open question (2026-12-23): deploy 3c now, or together with the first part of 3b, "use one
-processor", which needs a new Wine and so a log-off anyway? Recommended: together. The user agreed to the idea and to this order. The facts below were read from the code, XP's files and the EeePC's CPU. No
+session with their yes; the settings were taken out again). **3c and the first part of 3b are done on the bench** (extras 73, Wine
+L0019): one tab of ours instead of two, which the user wants to be called **Compatibility** like XP's, with "Use only one processor" on
+it. The user agreed to deploy both together; that needs a new Wine and setup, about 20 minutes, logged off. The user agreed to the idea and to this order. The facts below were read from the code, XP's files and the EeePC's CPU. No
 other question is open before task 5; the questions for the user are in [Decisions](#decisions).
 
 Beside the plan: the Version tab of Properties, which ended the shell, is fixed by Wine L0015 (b31b33a4) and works on the
@@ -40,7 +39,7 @@ colors.
 | 2b | The tab also works for XP's own 32-bit programs in `system32` (Solitaire) | done on the bench 2026-12-23 (in Wine L0017); on the EeePC 2026-12-23 |
 | 3a | Our tab, "LunaticOS", with the newer Windows versions | done on the bench 2026-12-23 (extras 71); on the EeePC 2026-12-23 |
 | 3c | One tab: ours offers Windows 95 to 11, XP's Compatibility tab is taken out | done on the bench 2026-12-23 (extras 72); not yet on the EeePC |
-| 3b | On that tab: one CPU, virtual desktop, software drawing, one after the other | open |
+| 3b | On that tab: one CPU, virtual desktop, software drawing, one after the other | one CPU done on the bench 2026-12-23 (Wine L0019); the others open |
 | 4 | 640x480, 256 colors, no visual themes take effect | open |
 | 5 | Probe on the EeePC: do the missing instructions all trap? What does a trap cost? | open, needs the user's yes |
 | 6 | Hide processor features | open |
@@ -149,7 +148,7 @@ this one, 32-bit and 64-bit. L0017's header also no longer says that a short nam
 
 The user agreed to start with only the Windows version (2026-12-23); the rest is 3b.
 
-<img src="../docs/images/showcase/lunaticos-tab.png" alt="The LunaticOS tab in the Properties of a shortcut to Solitaire: Run this program as if on Windows 98 / Windows Me is ticked" width="366" />
+<img src="../docs/images/showcase/compatibility-tab.png" alt="The Compatibility tab in the Properties of a shortcut to Solitaire: Run this program as if on Windows 98 / Windows Me and Use only one processor are ticked" width="366" />
 
 **3a, as built** (2026-12-23, bench): `xp-explorer/helpers/lunaticcompat.c` (`C:\xp\bin\lunaticcompat.dll`), extras 71, and a help page,
 `compat.htm`, that "Learn more" on XP's tab opens.
@@ -173,10 +172,16 @@ The user agreed to start with only the Windows version (2026-12-23); the rest is
 - The value `{513D916F-…}` in the approved extensions is from XP's own list and was there before; it does nothing without the class.
 - 256 colors, 640x480 and no visual themes come onto the tab when they take effect (task 4), not before.
 
-**3b:**
+**3b, one CPU, as built** (2026-12-23, bench): the word `ONECPU` in our key; ntdll limits the process to its first processor before
+its own code runs (Wine L0019). `tests/compat-version.c`: with it four busy threads stay on one of 24 processors, in the program and
+in one it starts, 32-bit and 64-bit; with the ntdll before, three checks fail. `GetSystemInfo` still says the real number: no
+program that needs more has turned up.
 
-- One CPU: the process's affinity mask at its start (`ProcessAffinityMask`), before its own code runs. The N550 shows as four
-  processors (two cores, two threads each). Whether `GetSystemInfo` should then also say 1 is decided by a game that needs it.
+**The tab's name** is Compatibility since then (the user: more seamless). The files, the class and the registry handler keep
+`lunaticcompat` and `LunaticOS`.
+
+**3b, still to do:**
+
 - Virtual desktop: what `Explorer\Desktop` does, by full path. Size: the choice of 640x480 and 800x600.
 - Software drawing: wined3d's renderer for the process, and WPF's `DisableHWAcceleration` (a value for the user, not the program:
   see `--wpf-rendering` in setup; perhaps leave WPF out).

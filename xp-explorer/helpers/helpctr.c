@@ -6,7 +6,7 @@
  * Center is not installed; this opens ours, C:\xp\help\helpctr.hta, in XP's
  * mshta.exe beside IE6's engine (plans/p2-bugs.md, task 5). A window that is
  * open already comes forward instead of a second one, on the page it shows.
- * It opens the start page, except for the topic that the LunaticOS tab's
+ * It opens the start page, except for the topic that the Compatibility tab's
  * "Learn more" names (compatibility_tab, as in the hcp:// address of XP's own page).
  * Usage: helpctr.exe [any XP arguments] */
 #ifndef UNICODE
