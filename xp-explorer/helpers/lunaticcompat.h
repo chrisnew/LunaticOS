@@ -4,3 +4,4 @@
 #define IDC_VERSION 102
 #define IDC_LEARN 103
 #define IDC_ONE_CPU 104
+#define IDC_NEW_CPU 105

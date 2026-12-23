@@ -23,6 +23,7 @@
 #include <shlwapi.h>
 #include <commctrl.h>
 #include <prsht.h>
+#include <cpuid.h>
 #include <stdlib.h>
 #include <wchar.h>
 
@@ -31,6 +32,7 @@
 #define SETTINGS L"Software\\win4wine\\Compatibility"
 #define LAYERS L"Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers"
 #define ONE_CPU L"ONECPU"
+#define NEW_CPU L"CPU=v2"
 #define WORDS 256 /* ntdll reads this many characters of a value */
 
 /* w4w/internal/extras registers it. */
@@ -92,12 +94,13 @@ struct settings
 {
     int version; /* -1: none */
     BOOL one_cpu;
+    BOOL new_cpu;
 };
 
 /* What a key has for the program, and its other words in rest, if not NULL. */
 static struct settings read_words(const WCHAR *key_name, const WCHAR *program, WCHAR *rest)
 {
-    struct settings settings = {-1, FALSE};
+    struct settings settings = {-1, FALSE, FALSE};
     WCHAR text[WORDS + 1], *word;
     DWORD size = WORDS * sizeof(WCHAR), type;
     int found;
@@ -117,6 +120,7 @@ static struct settings read_words(const WCHAR *key_name, const WCHAR *program, W
             if (settings.version < 0) settings.version = found;
         }
         else if (!lstrcmpiW(word, ONE_CPU)) settings.one_cpu = TRUE;
+        else if (!lstrcmpiW(word, NEW_CPU)) settings.new_cpu = TRUE;
         else if (rest)
         {
             add_word(rest, word);
@@ -135,6 +139,7 @@ static BOOL write_words(const WCHAR *key_name, const WCHAR *program, struct sett
     read_words(key_name, program, rest);
     if (settings.version >= 0) add_word(text, versions[settings.version].word);
     if (settings.one_cpu) add_word(text, ONE_CPU);
+    if (settings.new_cpu) add_word(text, NEW_CPU);
     add_word(text, rest);
     if (RegCreateKeyExW(HKEY_CURRENT_USER, key_name, 0, NULL, 0, KEY_SET_VALUE | KEY_WOW64_64KEY, NULL, &key, NULL))
         return FALSE;
@@ -153,16 +158,28 @@ static struct settings read_settings(const WCHAR *program)
 
     if (ours.version < 0) ours.version = layers.version;
     ours.one_cpu |= layers.one_cpu;
+    ours.new_cpu |= layers.new_cpu;
     return ours;
 }
 
 static BOOL write_settings(const WCHAR *program, struct settings settings)
 {
-    static const struct settings none = {-1, FALSE};
+    static const struct settings none = {-1, FALSE, FALSE};
     struct settings layers = read_words(LAYERS, program, NULL);
 
     if (!write_words(SETTINGS, program, settings)) return FALSE;
-    return (layers.version < 0 && !layers.one_cpu) || write_words(LAYERS, program, none);
+    return (layers.version < 0 && !layers.one_cpu && !layers.new_cpu) || write_words(LAYERS, program, none);
+}
+
+/* Wine emulates SSE4.1, SSE4.2 and POPCNT for 64-bit programs, where the processor lacks them. */
+static BOOL can_emulate(const WCHAR *program)
+{
+    static const unsigned int features = bit_SSE4_1 | bit_SSE4_2 | bit_POPCNT;
+    unsigned int eax, ebx, ecx, edx;
+    DWORD type;
+
+    __cpuid(1, eax, ebx, ecx, edx);
+    return (ecx & features) != features && GetBinaryTypeW(program, &type) && type == SCS_64BIT_BINARY;
 }
 
 static INT_PTR CALLBACK page_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
@@ -184,10 +201,13 @@ static INT_PTR CALLBACK page_proc(HWND window, UINT message, WPARAM wparam, LPAR
         SendDlgItemMessageW(window, IDC_VERSION, CB_SETCURSEL, i >= 0 ? i : FIRST_CHOICE, 0);
         EnableWindow(GetDlgItem(window, IDC_VERSION), i >= 0);
         CheckDlgButton(window, IDC_ONE_CPU, settings.one_cpu ? BST_CHECKED : BST_UNCHECKED);
+        CheckDlgButton(window, IDC_NEW_CPU, settings.new_cpu ? BST_CHECKED : BST_UNCHECKED);
+        EnableWindow(GetDlgItem(window, IDC_NEW_CPU), settings.new_cpu || can_emulate(page->program));
         return TRUE;
 
     case WM_COMMAND:
-        if (((LOWORD(wparam) == IDC_USE || LOWORD(wparam) == IDC_ONE_CPU) && HIWORD(wparam) == BN_CLICKED) ||
+        if (((LOWORD(wparam) == IDC_USE || LOWORD(wparam) == IDC_ONE_CPU || LOWORD(wparam) == IDC_NEW_CPU) &&
+             HIWORD(wparam) == BN_CLICKED) ||
             (LOWORD(wparam) == IDC_VERSION && HIWORD(wparam) == CBN_SELCHANGE))
         {
             EnableWindow(GetDlgItem(window, IDC_VERSION), IsDlgButtonChecked(window, IDC_USE));
@@ -208,6 +228,7 @@ static INT_PTR CALLBACK page_proc(HWND window, UINT message, WPARAM wparam, LPAR
         settings.version = IsDlgButtonChecked(window, IDC_USE) ?
                            (int)SendDlgItemMessageW(window, IDC_VERSION, CB_GETCURSEL, 0, 0) : -1;
         settings.one_cpu = IsDlgButtonChecked(window, IDC_ONE_CPU);
+        settings.new_cpu = IsDlgButtonChecked(window, IDC_NEW_CPU);
         if (write_settings(page->program, settings))
             SetWindowLongPtrW(window, DWLP_MSGRESULT, PSNRET_NOERROR);
         else

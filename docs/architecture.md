@@ -1119,8 +1119,8 @@ Synth". Wine has no software synth for `midiOut`: its MIDI devices are the ALSA 
 ## The Compatibility tab (`xp-explorer/helpers/lunaticcompat.c`)
 
 The Compatibility tab in the Properties of a program and of a shortcut to one is ours and holds the settings for that program
-([plan](../plans/compatibility-tab.md)): the version of Windows that it finds, from Windows 95 to 11, and whether it runs on only one
-processor. It takes the place of XP's own tab of that name (`slayerxp.dll`), whose list is fixed in Microsoft's DLL, ends at Windows 2000, and which drops the settings that
+([plan](../plans/compatibility-tab.md)): the version of Windows that it finds, from Windows 95 to 11, whether it runs on only one
+processor, and whether a newer processor is emulated for it. It takes the place of XP's own tab of that name (`slayerxp.dll`), whose list is fixed in Microsoft's DLL, ends at Windows 2000, and which drops the settings that
 it does not know when it saves.
 
 - `C:\xp\bin\lunaticcompat.dll` is a 32-bit property sheet handler for `exefile` and `lnkfile`, registered by `w4w extras`. A
@@ -1143,6 +1143,17 @@ When a program starts, ntdll (`version_init`, patches L0017 and L0018) takes its
 The word `ONECPU` (patch L0019) limits the program to the first processor it may use, before its own code runs. The wineserver applies
 that to all its threads and to the programs that it starts, as Set Affinity in the Task Manager does.
 
+The word `CPU=v2` (patch L0021) gives a 64-bit program the instructions that .NET 11 asks for and the EeePC's Atom N550 lacks: SSE4.1,
+SSE4.2 and `POPCNT`. It does nothing on a processor that has them, and the box on the tab is grey there and for 32-bit programs.
+
+- The processor traps on such an instruction. ntdll's signal handler does its work with older instructions (`unix/emulate_v2.c`) and
+  goes on behind it.
+- A program asks for these features with the instruction `CPUID`, which does not trap. ntdll therefore replaces it with an undefined
+  instruction of the same length in the program's own modules when it loads them, in memory only, and answers in the same handler. It
+  changes the two bytes only where they are an instruction, not inside another one or in data (`cpuid.c`).
+- `WINEDEBUG=+cpuemu` says what was replaced and emulated. `tools/bench/old-cpu/old-cpu.sh` starts Wine on an emulated PC without
+  these features, as a newer development machine never uses any of this.
+
 XP's own programs, such as Solitaire, are 32-bit: XP's Explorer shows them in `C:\windows\system32`, and so the tab saves that path,
 but Wine runs them from `C:\windows\syswow64`. A program there therefore also has the entry of its `system32` path.
 
@@ -1157,14 +1168,18 @@ Measured on the bench, 2026-12-23:
 - **An entry belongs to the path, not to the file.** The same program started through another drive letter (`Z:\home\…` instead of
   `H:\…`) does not find it. Upper and lower case, and the short (8.3) name, make no difference.
 - **Batch and PIF files have no tab**, unlike on XP. Wine runs them with `cmd.exe`, and an entry for the batch file is not looked at.
-- **Only the version changes that a program is told.** What a newer Windows has and XP lacks is not added, and .NET 11 needs processor
-  instructions that the EeePC lacks (tasks 5 to 7).
+- **Only the version changes that a program is told.** What a newer Windows has and XP lacks is not added.
   Paint.NET 5.1.12's installer is the example: as on Windows 10 it gets past its version check, .NET 9 and Direct2D start, and then it
   stops with "Class not registered", because it uses `Windows.System.DispatcherQueue`, one of the modern Windows classes that Wine does
   not have.
 - With one processor a program still reads the computer's real number of processors from `GetSystemInfo`. A program that starts one
   thread for each gets them all, on one processor.
 - A program started by one that is limited to one processor is limited too, even if its own entry does not say so.
+- **An emulated processor is slow where it is used much.** An instruction costs about 8 µs on the EeePC instead of a nanosecond. .NET 11
+  uses about 1,600 of them to start, which is nothing; a program that counts bits in a loop all the time becomes very slow.
+- Emulated are SSE4.1, SSE4.2 and `POPCNT`, for 64-bit programs. A program that needs AVX does not run. `CPUID` in code that a
+  program makes while it runs, or in a function that its exception table does not list, still gives the real processor's answer.
+  Floating point exceptions that a program switched on are not raised by an emulated instruction.
 - Windows NT 4.0 is the one with Service Pack 6a; XP's tab had Service Pack 5.
 - A program with an entry of its own takes nothing from the program that started it, not even settings its entry does not mention.
   Whether Windows does the same was not measured.

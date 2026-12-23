@@ -9,14 +9,17 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
-## The Compatibility tab: another Windows for one program
+## The Compatibility tab: another Windows, and a newer processor, for one program
 
 The Properties of a program, and of a shortcut to one, have a Compatibility tab, as on XP, but it is ours and goes further. It sets which
 version of Windows the program finds, from Windows 95 to 11, for old programs that want an old one and new ones that refuse Windows XP:
-a .NET 10 program starts that way. And it can keep the program on one processor, for games from before there were several. The
-programs that it starts get the same ([plan](../plans/compatibility-tab.md), [limits](architecture.md#limits)).
+a .NET 10 program starts that way. And it can keep the program on one processor, for games from before there were several.
 
-<img src="images/showcase/compatibility-tab.png" alt="The Compatibility tab in the Properties of a shortcut to Solitaire: Run this program as if on Windows 98 / Windows Me and Use only one processor are ticked" width="366" />
+The last box is for .NET 11, which refuses the EeePC's processor of 2010: LunaticOS then does the work of the instructions that the
+processor lacks, as Windows NT once did for computers without a floating point unit. The
+programs that a program starts get the same settings ([plan](../plans/compatibility-tab.md), [limits](architecture.md#limits)).
+
+<img src="images/showcase/compatibility-tab.png" alt="The Compatibility tab in the Properties of a program: Run this program as if on Windows 10 and Emulate a newer processor (for .NET 11) are ticked" width="366" />
 
 *Bench, 2026-12-23.*
 

@@ -1,17 +1,14 @@
 # Plan: a Compatibility tab for programs, and CPU features to hide or emulate
 
-Status (2026-12-23): **tasks 1, 2, 2b and 3a are on the EeePC** (repo 8d07fbb7, extras 71) and work there: a version set for the Start
-menu's Solitaire reaches the program (`WIN98`), both tabs show on SimCity 2000, "Learn more" opens the help page (tried in the user's
-session with their yes; the settings were taken out again). **3c and the first part of 3b are on the EeePC too** since
-the same evening (repo ba9b52f6, extras 73, Wine up to L0020; probes PASS while logged off): one tab of ours, called **Compatibility**, with
-"Use only one processor". To be looked at by the user there. Paint.NET 5.1, the user's test, has a plan of its own,
-[paint-net.md](paint-net.md). **The CPU probe (task 5) ran there: every
-instruction traps, 7.5 us a trap.** **Task 7's step 1, the emulator, is
-done** (plain C, compared with a real CPU). Next: step 2, the hook in Wine. **The user agreed (2026-12-23)
-that Wine changes `CPUID` in a program's memory**, only for programs where the emulation is turned on. Wine work for this happens in the
-worktree `.local/cpu` (branch `cpu-emulation`), with its own source and build. The user works on paint-net.md in another session, which uses `.local/wine-upstream`: Wine work for this
-plan needs a source of its own (`WINE_SOURCE`, `WINE_BUILD`). The user agreed to the idea and to this order. The facts below were read from the code, XP's files and the EeePC's CPU. No
-other question is open before task 5; the questions for the user are in [Decisions](#decisions).
+Status (2026-12-23): **tasks 1, 2, 2b, 3a, 3c, 5 and "Use only one processor" (3b) are on the EeePC** (repo ba9b52f6, extras 73, Wine up
+to L0020): one tab of ours, called **Compatibility**. To be looked at by the user there. **Task 7 is done here** (Wine L0021, extras 74):
+with the box "Emulate a newer processor", .NET 11 starts on an emulated PC that lacks the same instructions as the EeePC. **Not on the
+EeePC yet.** Next: ask the user for a deployment (they log off; the new Wine, then setup, about 20 minutes), then
+[.NET 11 there](#checks-on-the-eeepc-once-deployed). After that: the rest of 3b, task 4, and hiding features (6).
+
+The user agreed (2026-12-23) that Wine changes `CPUID` in a program's memory, only for programs where the emulation is turned on.
+Paint.NET 5.1, the user's test, has a plan of its own, [paint-net.md](paint-net.md), which the user works on in another session; it uses
+`.local/wine-upstream`. Wine work for this plan happens in the worktree `.local/cpu` with its own source and build.
 
 Beside the plan: the Version tab of Properties, which ended the shell, is fixed by Wine L0015 (b31b33a4) and works on the
 EeePC (the user, 2026-12-23).
@@ -48,8 +45,8 @@ colors.
 | 3b | On that tab: one CPU, virtual desktop, software drawing, one after the other | one CPU done on the bench 2026-12-23 (Wine L0019), on the EeePC the same day; the others open |
 | 4 | 640x480, 256 colors, no visual themes take effect | open |
 | 5 | Probe on the EeePC: do the missing instructions all trap? What does a trap cost? | done on the EeePC 2026-12-23: all 123 forms trap; 7.5 us a trap |
-| 6 | Hide processor features | open |
-| 7 | Emulate SSE4.1, SSE4.2 and POPCNT; .NET 11 starts | step 1 (the emulator) done 2026-12-23; steps 2 to 4 open, optional; stop conditions below |
+| 6 | Hide processor features | open; `CPUID` can be answered since task 7 (64-bit) |
+| 7 | Emulate SSE4.1, SSE4.2 and POPCNT; .NET 11 starts | done on an emulated PC 2026-12-23 (Wine L0021, extras 74); the EeePC open; stop conditions below |
 
 Tasks 1 to 3 are the feature. Tasks 5 to 7 do not hold them up.
 
@@ -154,7 +151,7 @@ this one, 32-bit and 64-bit. L0017's header also no longer says that a short nam
 
 The user agreed to start with only the Windows version (2026-12-23); the rest is 3b.
 
-<img src="../docs/images/showcase/compatibility-tab.png" alt="The Compatibility tab in the Properties of a shortcut to Solitaire: Run this program as if on Windows 98 / Windows Me and Use only one processor are ticked" width="366" />
+<img src="../docs/images/showcase/compatibility-tab.png" alt="The Compatibility tab in the Properties of a program: Run this program as if on Windows 10 and Emulate a newer processor (for .NET 11) are ticked" width="366" />
 
 **3a, as built** (2026-12-23, bench): `xp-explorer/helpers/lunaticcompat.c` (`C:\xp\bin\lunaticcompat.dll`), extras 71, and a help page,
 `compat.htm`, that "Learn more" on XP's tab opens.
@@ -243,15 +240,32 @@ handler in Wine, the upper bound.
 3. `CPUID` as in task 6, with the three features added, in `coreclr.dll` and what belongs to it.
 4. .NET 11 "hello world", then Windows Forms. Measure the start and the traps per second.
 
-**Step 1, as built** (2026-12-23): [wine/emulate/emulate_v2.c](../wine/emulate/emulate_v2.c) and its header; SSE2 only, 9 KB. It takes the
+**Step 1, as built** (2026-12-23): `emulate_v2.c` and its header, since step 2 in Wine's `dlls/ntdll/unix` (L0021); SSE2 only, 9 KB. It takes the
 registers and two functions that read and write the program's memory, and answers: done, not mine, bad address, or not aligned.
 [tests/emulate-v2.c](../tests/emulate-v2.c) runs random instructions on the CPU and in the emulator and compares every register, the flags,
 MXCSR and the memory: 55 instructions, 6 runs of 150,000 cases each with different seeds, no difference (Ryzen AI 9 HX 370). 15
-deliberate mistakes in the emulator were all noticed. It becomes a file of the Wine patch in step 2.
+deliberate mistakes in the emulator were all noticed.
 
 - Not compared with a CPU: 32-bit code (only its decoding, against four known results). It is the same code with fewer registers.
 - Unmasked floating point exceptions are not raised, only noted in MXCSR.
 - Which of two NaNs `DPPS` and `DPPD` return follows the AMD processor; an Intel one may differ.
+
+**Steps 2 to 4, as built** (2026-12-23): Wine [L0021](../wine/patches/L0021-ntdll-emulate-x86-64-v2.patch), the word `CPU=v2`, 64-bit
+programs only. How it works is in [architecture.md](../docs/architecture.md#the-compatibility-tab-xp-explorerhelperslunaticcompatc).
+
+- **`CPUID`** is replaced when a module is loaded, only where it is an instruction: ntdll reads the function from its start, which the
+  exception table gives. In .NET 11's modules the two bytes are 44 times an instruction and twice something else, so replacing them
+  blindly would have broken something. The function that reads instructions gives the same lengths as `objdump` on 1.3 million different
+  instructions (Wine, qemu, libavcodec, libcrypto).
+- **.NET 11.0.1 on the emulated PC** ([tools/bench/old-cpu](../tools/bench/old-cpu/old-cpu.sh), qemu's Core 2 Duo): without the word "The
+  current CPU is missing one or more of the following instruction sets"; with `WIN10RTM CPU=v2` the console program of
+  [tests/net11](../tests/net11/hello/hello.cs) runs, and a Windows Forms window shows, after 3 to 9 s and 19 s there. Its start uses 1,560 emulated
+  instructions, most of them `PCMPESTRI` and `PMAXUD`: 13 ms at the EeePC's 8 us. So traps will not decide the start's time.
+- [tests/cpu-v2.c](../tests/cpu-v2.c) passes there and on a processor with the instructions: `CPUID`, results, bad and unaligned
+  addresses, guard pages, write watches, code made at run time, threads.
+- **The tab** has the box "Emulate a newer processor (for .NET 11)", grey where it would do nothing. Tried on the bench: shown,
+  changed and removed beside the other words. A box that is on can be switched off on any processor.
+- Not done: 32-bit programs.
 
 - **Expected**: a trap through a signal costs microseconds (measured in task 5: about 8 µs, so 125,000 a second fill one of the four threads). .NET 11's
   precompiled code is for AVX2, so more is compiled at the start than with .NET 10, which took 16.7 s the first time.
@@ -295,6 +309,10 @@ An older version made for Windows 7 or XP (Paint.NET 3.5 on .NET 2.0 to 3.5, 4.0
 does it in this order; by hand, `container-build.sh --deploy` first. The extraction also needs `slayerxp.dll`: setup with `--media`.
 
 Tasks 1 and 2 were deployed on 2026-12-23 ([LOG.md](../tools/eeepc/LOG.md)): new Wine first, then setup with `--media`, 20 minutes.
+
+For L0021 and extras 74, to check: `cpu-v2-test.exe` with `__COMPAT_LAYER=CPU=v2` and with `without`; the box can be ticked for a 64-bit program
+and is grey for Solitaire; `hello` and `form` of `tests/net11` with Windows 10 and the box, each started twice, with the times;
+a new picture of the tab. Stop if "hello" takes more than two minutes.
 
 To check: Properties of a program and of a shortcut; both tabs fit on 1024x600; Windows 10 for the .NET 10 test program without a
 registry change; a game with one CPU and with 640x480; the panel's mode is back after the game crashed.
