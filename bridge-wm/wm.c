@@ -3724,7 +3724,17 @@ static void sync_frames(void)
                         x = nx > area[0] + left ? nx : area[0] + left;
                         y = ny > area[1] + top ? ny : area[1] + top;
                     }
-                    else cascade(left, top, &x, &y);
+                    else
+                    {
+                        cascade(left, top, &x, &y);
+                        if (native->fixed)
+                        {
+                            /* It cannot be made smaller when its end is behind the taskbar. */
+                            int last_x = area[0] + area[2] - right - width, last_y = area[1] + area[3] - bottom - height;
+                            if (x > last_x) x = last_x > area[0] + left ? last_x : area[0] + left;
+                            if (y > last_y) y = last_y > area[1] + top ? last_y : area[1] + top;
+                        }
+                    }
                     if (native->fullscreen)
                     {
                         /* Mapped in full screen: placed so for when it leaves it. */
