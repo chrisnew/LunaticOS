@@ -2,12 +2,10 @@
 
 Status (2026-12-23): **tasks 1, 2, 2b and 3a are on the EeePC** (repo 8d07fbb7, extras 71) and work there: a version set for the Start
 menu's Solitaire reaches the program (`WIN98`), both tabs show on SimCity 2000, "Learn more" opens the help page (tried in the user's
-session with their yes; the settings were taken out again). **3c and the first part of 3b are done on the bench** (extras 73, Wine
-L0019): one tab of ours instead of two, which the user wants to be called **Compatibility** like XP's, with "Use only one processor" on
-it. The user agreed to deploy both together; that needs a new Wine and setup, about 20 minutes, logged off. The user's
-own test, **Paint.NET 5.1.12's installer** as on Windows 10, does not work yet; the rest of it is parked in
-[paint-net.md](paint-net.md). **The deploy of ba9b52f6 is running** (setup
-started 2026-12-23 20:12, log `~/setup-one-tab.log` on the EeePC): then the probes in `/tmp/w4w-probes` there, the log entry, and the user logs on. **Open question to the user: may the CPU probe
+session with their yes; the settings were taken out again). **3c and the first part of 3b are on the EeePC too** since
+the same evening (repo ba9b52f6, extras 73, Wine up to L0020; probes PASS while logged off): one tab of ours, called **Compatibility**, with
+"Use only one processor". To be looked at by the user there. Paint.NET 5.1, the user's test, has a plan of its own,
+[paint-net.md](paint-net.md). **Open question to the user: may the CPU probe
 (task 5) run on the EeePC?** The user works on paint-net.md in another session, which uses `.local/wine-upstream`: Wine work for this
 plan needs a source of its own (`WINE_SOURCE`, `WINE_BUILD`). The user agreed to the idea and to this order. The facts below were read from the code, XP's files and the EeePC's CPU. No
 other question is open before task 5; the questions for the user are in [Decisions](#decisions).
@@ -43,8 +41,8 @@ colors.
 | 2 | The Windows version in `Layers` takes effect, and child processes inherit it | done on the bench 2026-12-23 (Wine L0017, L0018); on the EeePC 2026-12-23 |
 | 2b | The tab also works for XP's own 32-bit programs in `system32` (Solitaire) | done on the bench 2026-12-23 (in Wine L0017); on the EeePC 2026-12-23 |
 | 3a | Our tab, "LunaticOS", with the newer Windows versions | done on the bench 2026-12-23 (extras 71); on the EeePC 2026-12-23 |
-| 3c | One tab: ours offers Windows 95 to 11, XP's Compatibility tab is taken out | done on the bench 2026-12-23 (extras 72); not yet on the EeePC |
-| 3b | On that tab: one CPU, virtual desktop, software drawing, one after the other | one CPU done on the bench 2026-12-23 (Wine L0019); the others open |
+| 3c | One tab: ours offers Windows 95 to 11, XP's Compatibility tab is taken out | done on the bench 2026-12-23 (extras 72); on the EeePC 2026-12-23 (extras 73) |
+| 3b | On that tab: one CPU, virtual desktop, software drawing, one after the other | one CPU done on the bench 2026-12-23 (Wine L0019), on the EeePC the same day; the others open |
 | 4 | 640x480, 256 colors, no visual themes take effect | open |
 | 5 | Probe on the EeePC: do the missing instructions all trap? What does a trap cost? | probe written and checked 2026-12-23 (`tools/eeepc/cpu-probe.c`); **waits for the user's yes** to run it there |
 | 6 | Hide processor features | open |
