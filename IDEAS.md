@@ -77,3 +77,10 @@ Built, and checked on the EeePC: [plans/acl-overhaul.md](plans/acl-overhaul.md).
 Asking for an administrator's password in XP's look when Linux wants one, in the manner of Vista's UAC.
 
 Done and on the EeePC: [plans/uac.md](plans/uac.md).
+
+## Compatibility tab, and emulated CPU features
+
+XP's own Compatibility tab in a program's Properties, and one of ours beside it: a newer Windows version, one CPU, a virtual
+desktop, and processor features to hide or emulate (.NET 11 on the Atom).
+
+Planned, not built: [plans/compatibility-tab.md](plans/compatibility-tab.md).

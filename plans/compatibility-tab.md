@@ -1,0 +1,185 @@
+# Plan: a Compatibility tab for programs, and CPU features to hide or emulate
+
+Status (2026-12-23): **planned, not started.** The user agreed to the idea and to this order (2026-12-23). The facts below were
+read from the code, XP's files and the EeePC's CPU that day; nothing is built. Next: task 1. No question is open before
+task 5; the questions for the user are in [Decisions](#decisions).
+
+Goal: right-click a program, Properties, **Compatibility**: XP's own tab, and it works. Beside it a tab of ours, **LunaticOS**,
+with the settings that so far need winecfg or the registry: a newer Windows version, one CPU, a virtual desktop, software
+drawing, and the processor's features. For the event, as the last and optional step: .NET 11, which refuses this CPU, runs on
+the Atom because the instructions it lacks are emulated.
+
+Why it is worth having without the last step: a modern .NET program says "Windows 7 is the minimum supported version" until
+`HKCU\Software\Wine\AppDefaults\NAME.exe` `Version`=`win10` is set by hand
+([upstream-sync-2026-12-22.md](upstream-sync-2026-12-22.md), row 10), and games of XP's time expect one CPU, 640x480 or 256
+colors.
+
+## How to work (read first)
+
+- Read CLAUDE.md. Skills: `wine-patch` (tasks 1–4, 6, 7), `bench`, `screenshots` (tasks 1 and 3), `eeepc` (**only after the user
+  agreed**, each time).
+- One commit per task on `master`, pushed to `origin`. Before asking anything and before ending a turn, update this file.
+- Every step reaches a fresh and an existing install through `scripts/setup.sh`: files from the XP media through `w4w extract`,
+  registry values and DLLs through `w4w extras` with its `Version` raised.
+- Microsoft's DLLs are not disassembled: their imports, resources and strings, traces and probes are enough here.
+- The XP files looked at are in `.local/compat-research/` (not in Git): `slayerxp.dll`, `sysmain.sdb`, `APPHELP.DL_`, INFs.
+
+## Tasks
+
+| # | Task | Status |
+|---|---|---|
+| 1 | XP's Compatibility tab shows and keeps its settings (`slayerxp.dll`, `GetPermLayers`, `SetPermLayers`) | open |
+| 2 | The Windows version in `Layers` takes effect, and child processes inherit it | open |
+| 3 | Our tab, "LunaticOS": newer Windows versions, one CPU, virtual desktop, software drawing | open |
+| 4 | 640x480, 256 colors, no visual themes take effect | open |
+| 5 | Probe on the EeePC: do the missing instructions all trap? What does a trap cost? | open, needs the user's yes |
+| 6 | Hide processor features | open |
+| 7 | Emulate SSE4.1, SSE4.2 and POPCNT; .NET 11 starts | open, optional; stop conditions below |
+
+Tasks 1 to 3 are the feature. Tasks 5 to 7 do not hold them up.
+
+## What exists
+
+- **XP's tab** is `SLAYERXP.DL_` in `I386` ("Compatibility Tab Shell Extension DLL", 25 KB). `w4w extract` does not take it yet.
+  - It is a property sheet handler, class `{513D916F-2A8E-4F51-AEAB-0CBC76FB1AF8}`, handler name `ShimLayer Property Page`.
+    `HIVESFT.INF` line 954 lists it as approved. Its own `DllRegisterServer` seems to write the rest (its strings name
+    `lnkfile\shellex\PropertySheetHandlers`); `HIVECLS.INF` has nothing. Which file types it registers for is read off after
+    running it on the bench.
+  - Its choices are in its own string table, **not** in XP's compatibility database: Windows 95, Windows 98 / Windows Me, Windows
+    NT 4.0 (Service Pack 5), Windows 2000; "Run in 256 colors", "Run in 640 x 480 screen resolution", "Disable visual themes".
+    The layer names in it: `WIN95` `WIN98` `NT4SP5` `WIN2000` `256COLOR` `640X480` `DISABLETHEMES` `DISABLECICERO`.
+  - From `apphelp.dll` it names only `AllowPermLayer`, `GetPermLayers` and `SetPermLayers`. It imports `SfcIsFileProtected` (Wine's
+    stub answers FALSE, so no program counts as "part of Windows XP") and opens XP's Help for "Learn more".
+- **Wine's `apphelp`**: `AllowPermLayer` is there (0096). `GetPermLayers` and `SetPermLayers` are `@ stub`: calling one ends the
+  program, here Explorer. `SdbGetPermLayerKeys` and `SdbSetPermLayerKeys` only say they worked. ReactOS has all of them
+  (`dll/appcompat/apphelp/layer.c`), as a reference for arguments and behaviour.
+- **`Layers`** (`HKCU` and `HKLM\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers`: the value's name is the
+  program's full path, its data the layer names with spaces between): Wine reads it only for the DPI
+  (`dlls/win32u/sysparams.c`, `get_app_compat_flags`). It looks the path up in lower case; registry names ignore case.
+- **Wine's own settings per program** (`HKCU\Software\Wine\AppDefaults\NAME.exe`) go by file name, so all `setup.exe` share
+  them: `Version` (`dlls/ntdll/version.c`, `version_init`), `Explorer\Desktop` (virtual desktop, `win32u/winstation.c`),
+  `Direct3D` (`wined3d_main.c`), `X11 Driver\EmulateModeset` (`win32u/sysparams.c`), `DllOverrides`.
+- **`__COMPAT_LAYER`**, the environment variable that hands layers to child processes on Windows: Wine does not know it.
+- **The processor**: Wine's own answers come from `dlls/ntdll/unix/system.c` (`init_cpu_info`, `init_shared_data_cpuinfo`).
+  `KUSER_SHARED_DATA` is one page for all processes, so features cannot differ per program there; `IsProcessorFeaturePresent`
+  reads it.
+
+## Design
+
+- **`Layers` is the only store.** XP's tab writes it, ours adds words of its own, and Wine reads them when a program starts. No
+  second store in `AppDefaults`. Proposed words: `WIN4WINE_WIN7`, `WIN4WINE_WIN10`, `WIN4WINE_WIN11`, `WIN4WINE_ONECPU`,
+  `WIN4WINE_DESKTOP`, `WIN4WINE_SOFTDRAW`, `WIN4WINE_CPU=...`. Whether XP's tab keeps words it does not know when it saves
+  is the first thing to check in task 3; if not, ours go in a value or key of their own.
+- **Order**: a layer for the full path wins over `AppDefaults`, which wins over the prefix's version.
+- **Two tabs**: XP's page is a fixed dialog in a DLL that we do not change, so our options need a page of their own. Ours is a small
+  shell extension in `xp-explorer/helpers/` (C, MinGW), 32-bit, loaded in XP's Explorer.
+
+  | Compatibility (XP's own) | LunaticOS (ours) |
+  |---|---|
+  | Windows 95, 98/Me, NT 4.0, 2000 | Windows 7, 10, 11 |
+  | 256 colors, 640x480 | Run in a virtual desktop |
+  | Disable visual themes | Draw in software (Direct3D, WPF) |
+  | | Use one processor only |
+  | | Processor: Automatic, Pentium (no MMX), Pentium III (SSE), Emulate x86-64-v2 (very slow) |
+
+- **If both tabs name a Windows version**, ours wins and says so on its page.
+- **Never for every program.** A program that sees SSE4.2 chooses its SSE4.2 code; with emulation that is far slower than its
+  SSE2 code. So false CPU features are set per program only.
+
+## Task 1: XP's tab
+
+1. `w4w extract`: `slayerxp.dll` into a group with a matching check for `--missing`.
+2. `w4w extras`: install it as `ntshrui.dll` is (native in `xp-explorer.exe` only, `sharingRegistry` in `extras.go`), with its class,
+   the approved entry and its handler for the file types it registers for. Raise `Version`.
+3. Wine patch: `GetPermLayers` and `SetPermLayers` (and the two `Sdb…PermLayerKeys`) read and write `Layers`. An empty list
+   deletes the value. A probe in `tests/`, written so that it also runs with XP's own `apphelp.dll`.
+4. Bench: the tab on an `.exe` and on a shortcut; set each option, OK, open again; the value in the registry; clear it.
+
+Done when the settings survive closing Properties. Picture for the showcase only with task 2, when they do something.
+
+Fallback, if `slayerxp.dll` does not work on Wine after a day's look: our page takes over its options too.
+
+## Task 2: the Windows version
+
+- `version_init` in ntdll reads `Layers` for the full path first: `WIN95`, `WIN98`, `NT4SP5`, `WIN2000`, and our `WIN4WINE_WIN7`,
+  `WIN4WINE_WIN10`, `WIN4WINE_WIN11`.
+- Children inherit it, or an installer's second process sees XP again: `__COMPAT_LAYER` in the environment, as on Windows. Check
+  that a program started by hand from such a program does not surprise anybody.
+- Test: a probe that prints `GetVersionExW` and `RtlGetVersion` and starts itself once more; the .NET 10 test program with
+  `WIN4WINE_WIN10` and without the `AppDefaults` value.
+
+## Task 3: our tab
+
+- One CPU: the process's affinity mask at its start (`ProcessAffinityMask`), before its own code runs. The N550 shows as four
+  processors (two cores, two threads each). Whether `GetSystemInfo` should then also say 1 is decided by a game that needs it.
+- Virtual desktop: what `Explorer\Desktop` does, by full path. Size: the choice of 640x480 and 800x600.
+- Software drawing: wined3d's renderer for the process, and WPF's `DisableHWAcceleration` (a value for the user, not the program:
+  see `--wpf-rendering` in setup; perhaps leave WPF out).
+- An icon is not needed; the dialog follows XP's metrics (the tab's page is 224x226 dialog units, as XP's).
+
+## Task 4: 640x480, 256 colors, no themes
+
+- 640x480: change the mode when the program starts and back when it ends **or crashes**. Try on the EeePC's panel early: a
+  1024x600 panel scales or centres it. The alternative is the virtual desktop of task 3.
+- 256 colors: find out what Wine does today for a program that asks for 8 bits. If it takes more than a small patch, the box stays
+  without effect and this plan says so.
+- No themes: `SetThemeAppProperties` for the process, or no theme data for it.
+
+## Task 5: the probe on the EeePC
+
+The N550's flags (read over ssh 2026-12-23): `sse sse2 pni ssse3 cx16 movbe lahf_lm`, no `sse4_1`, `sse4_2`, `popcnt`, `xsave`,
+`vmx`, `cpuid_fault`. .NET 11 [needs](https://learn.microsoft.com/en-us/dotnet/core/compatibility/jit/11/minimum-hardware-requirements)
+x86-64-v2, so exactly those first three are missing.
+
+A small Linux program with a SIGILL handler, nothing installed: runs each SSE4.1 and SSE4.2 instruction and `POPCNT` once, in the
+register and the memory form, and says "trapped" or "ran". `CRC32` first: it is `F2 0F 38 F0/F1`, and `0F 38 F0/F1` without the
+prefix is `MOVBE`, which this CPU has. Then the time of 100,000 trapped instructions, natively and in Wine.
+
+**Stop** task 7 if one runs as something else without a trap and .NET uses it.
+
+## Task 6: hide features
+
+- Programs that ask Windows (`IsProcessorFeaturePresent`, `GetSystemInfo`, the registry's `HARDWARE\DESCRIPTION`): Wine's own
+  answers, per process.
+- Programs that run `CPUID` themselves: it does not trap here, as the CPU has neither CPUID faulting nor VT-x. The way round:
+  Wine replaces `CPUID` (`0F A2`) in the program's code in memory by `UD2` (`0F 0B`), which has the same length and always
+  traps, and answers in its handler. The same two bytes also occur inside other instructions and in data, so this is only for
+  programs the user chose, only in their executable sections, and it can break one.
+- For 64-bit programs only "Automatic" and "Emulate" are offered: SSE2 is part of x86-64.
+
+## Task 7: emulate x86-64-v2 (optional)
+
+1. The emulator: a plain C library, no Wine in it. It decodes one instruction and changes a register file. It is tested here
+   against the same instructions run by this machine's Ryzen, with random operands, before Wine sees it.
+2. The hook: `TRAP_x86_PRIVINFLT` in `segv_handler` (`dlls/ntdll/unix/signal_x86_64.c`), only in processes with the setting. The
+   XMM registers are in the signal's context. A 32-bit program in our WoW64 build ends in the same handler.
+3. `CPUID` as in task 6, with the three features added, in `coreclr.dll` and what belongs to it.
+4. .NET 11 "hello world", then Windows Forms. Measure the start and the traps per second.
+
+- **Expected**: a trap through a signal costs microseconds (a guess of 5 µs: 200,000 a second fill one of the four threads). .NET 11's
+  precompiled code is for AVX2, so more is compiled at the start than with .NET 10, which took 16.7 s the first time.
+- **Stop** if "hello world" takes more than two minutes, or the start is spent in the JIT and not in traps: then no emulator helps.
+- **If it is the traps**: replace a trapped instruction by a jump to a stub with SSSE3 code. A jump needs 5 bytes: every SSE4.1 and
+  SSE4.2 instruction has them, `POPCNT` only with a REX prefix or a longer address, the 4-byte form would go on trapping.
+  Difficult parts: the write must be atomic for the other threads, .NET's garbage collector looks at where a thread stands,
+  and .NET turns an access violation into an exception by its address.
+- Not planned: AVX (the CPU has no registers for it), `LZCNT` and `TZCNT` (they run as `BSR` and `BSF` without a trap), Linux
+  programs. A [kernel patch](https://github.com/gt4o4/opemu-linux) does the same for all programs and says it is faster, but it
+  needs our own kernel and does not change `CPUID`.
+
+## Decisions
+
+Taken (the user, 2026-12-23): in Wine and per program, not in the kernel; a tab in Properties; the CPU part is the last,
+optional phase.
+
+For the user, when the task comes up:
+
+| Before task | Question | Recommendation |
+|---|---|---|
+| 5 | May the probe run on the EeePC? | yes: one program in `/tmp`, nothing installed |
+| 6 | Does changing `CPUID` in memory fit the rule "Windows binaries are never modified"? The file on disk stays as it is | yes, for programs where the user turned it on |
+
+## Checks on the EeePC, once deployed
+
+Properties of a program and of a shortcut; both tabs fit on 1024x600; Windows 10 for the .NET 10 test program without a
+registry change; a game with one CPU and with 640x480; the panel's mode is back after the game crashed.
