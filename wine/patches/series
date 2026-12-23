@@ -28,6 +28,7 @@ L0012-winebth-device-services-name.patch
 0016-user32-sys-colors-temp.patch
 0017-winmm-expand-sound-paths.patch
 0018-kernelbase-geo-friendly-name.patch
+L0015-kernelbase-version-query-value-index.patch
 0019-include-external-shell-check.patch
 0020-explorer-external-shell.patch
 0021-kernelbase-xp-shell-module-alias.patch
