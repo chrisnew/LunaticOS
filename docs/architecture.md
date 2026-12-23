@@ -1159,6 +1159,9 @@ Measured on the bench, 2026-12-23:
 - **Batch and PIF files have no tab**, unlike on XP. Wine runs them with `cmd.exe`, and an entry for the batch file is not looked at.
 - **Only the version changes that a program is told.** What a newer Windows has and XP lacks is not added, and .NET 11 needs processor
   instructions that the EeePC lacks (tasks 5 to 7).
+  Paint.NET 5.1.12's installer is the example: as on Windows 10 it gets past its version check, .NET 9 and Direct2D start, and then it
+  stops with "Class not registered", because it uses `Windows.System.DispatcherQueue`, one of the modern Windows classes that Wine does
+  not have.
 - With one processor a program still reads the computer's real number of processors from `GetSystemInfo`. A program that starts one
   thread for each gets them all, on one processor.
 - A program started by one that is limited to one processor is limited too, even if its own entry does not say so.

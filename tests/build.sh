@@ -138,6 +138,7 @@ compile "$out/windows-folder-comctl32-test.exe" -municode \
 compile "$out/perm-layers-test.exe" -municode "$root/tests/perm-layers.c" -ladvapi32
 compile "$out/version-index-test.exe" -municode "$root/tests/version-index.c" "$out/version-index-res.o"
 compile "$out/compat-version-test.exe" -municode "$root/tests/compat-version.c" -ladvapi32
+compile "$out/d2d-effect-object-test.exe" "$root/tests/d2d-effect-object.c" -ld2d1 -ld3d11 -ldxguid -luuid
 
 compile "$out/print-jobs-test.exe" "$root/tests/print-jobs.c" -lwinspool
 compile "$out/print-changes-test.exe" "$root/tests/print-changes.c" -lwinspool

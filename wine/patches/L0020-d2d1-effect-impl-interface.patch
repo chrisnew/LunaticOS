@@ -1,0 +1,61 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] d2d1: ask a program's effect for its ID2D1EffectImpl
+
+Purpose: programs with Direct2D effects of their own written in .NET, such as
+Paint.NET 5, whose installer ended with an access violation.
+XP behavior: none, XP has no Direct2D. As documented for Direct2D, the
+factory that a program registers with an effect returns an IUnknown; the
+effect's methods are those of ID2D1EffectImpl.
+Wine before: the IUnknown was used as an ID2D1EffectImpl as it was. That works
+where both are the same pointer, as in most C++ programs. The COM objects of
+.NET have one pointer per interface, so Initialize was called past the end of
+IUnknown's methods.
+Change: QueryInterface for ID2D1EffectImpl, and the IUnknown released. An
+object without it is refused with QueryInterface's error.
+Evidence: tests/d2d-effect-object.c passes, 32-bit and 64-bit, and fails with
+the d2d1 before; not run on Windows. Paint.NET 5.1.12's installer no longer
+ends there.
+Scope: all programs that register effects. Wine's own effects answer
+QueryInterface with the same pointer.
+Upstream: good: a small fix as documented, for every program; the probe can become a test
+---
+ dlls/d2d1/effect.c | 13 ++++++++++++-
+ 1 file changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/d2d1/effect.c b/dlls/d2d1/effect.c
+index b66fe73..1a87369 100644
+--- a/dlls/d2d1/effect.c
++++ b/dlls/d2d1/effect.c
+@@ -3423,6 +3423,7 @@ HRESULT d2d_effect_create(struct d2d_device_context *context, const CLSID *effec
+     const struct d2d_effect_registration *reg;
+     struct d2d_effect *object;
+     UINT32 input_count;
++    IUnknown *effect_impl;
+     WCHAR clsidW[39];
+     HRESULT hr;
+ 
+@@ -3465,13 +3466,23 @@ HRESULT d2d_effect_create(struct d2d_device_context *context, const CLSID *effec
+         return hr;
+     }
+ 
+-    if (FAILED(hr = reg->factory((IUnknown **)&object->impl)))
++    if (FAILED(hr = reg->factory(&effect_impl)))
+     {
+         WARN("Failed to create implementation object, hr %#lx.\n", hr);
+         ID2D1Effect_Release(&object->ID2D1Effect_iface);
+         return hr;
+     }
+ 
++    hr = IUnknown_QueryInterface(effect_impl, &IID_ID2D1EffectImpl, (void **)&object->impl);
++    IUnknown_Release(effect_impl);
++    if (FAILED(hr))
++    {
++        WARN("The implementation object has no ID2D1EffectImpl, hr %#lx.\n", hr);
++        object->impl = NULL;
++        ID2D1Effect_Release(&object->ID2D1Effect_iface);
++        return hr;
++    }
++
+     if (FAILED(hr = ID2D1EffectImpl_Initialize(object->impl, &effect_context->ID2D1EffectContext_iface,
+             &object->graph->ID2D1TransformGraph_iface)))
+     {
