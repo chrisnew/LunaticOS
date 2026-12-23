@@ -6,7 +6,10 @@ session with their yes; the settings were taken out again). **3c and the first p
 the same evening (repo ba9b52f6, extras 73, Wine up to L0020; probes PASS while logged off): one tab of ours, called **Compatibility**, with
 "Use only one processor". To be looked at by the user there. Paint.NET 5.1, the user's test, has a plan of its own,
 [paint-net.md](paint-net.md). **The CPU probe (task 5) ran there: every
-instruction traps, 7.5 us a trap.** Next: task 7's step 1, the emulator as a plain C file, tested on the development machine. The user works on paint-net.md in another session, which uses `.local/wine-upstream`: Wine work for this
+instruction traps, 7.5 us a trap.** **Task 7's step 1, the emulator, is
+done** (plain C, compared with a real CPU). Next: step 2, the hook in Wine. **Open question to the user, before `CPUID` is touched (step 3
+and task 6): may Wine change that instruction in a program's memory** where the user turned it on? The file on disk stays as it is.
+The user works on paint-net.md in another session, which uses `.local/wine-upstream`: Wine work for this
 plan needs a source of its own (`WINE_SOURCE`, `WINE_BUILD`). The user agreed to the idea and to this order. The facts below were read from the code, XP's files and the EeePC's CPU. No
 other question is open before task 5; the questions for the user are in [Decisions](#decisions).
 
@@ -46,7 +49,7 @@ colors.
 | 4 | 640x480, 256 colors, no visual themes take effect | open |
 | 5 | Probe on the EeePC: do the missing instructions all trap? What does a trap cost? | done on the EeePC 2026-12-23: all 123 forms trap; 7.5 us a trap |
 | 6 | Hide processor features | open |
-| 7 | Emulate SSE4.1, SSE4.2 and POPCNT; .NET 11 starts | open, optional; stop conditions below |
+| 7 | Emulate SSE4.1, SSE4.2 and POPCNT; .NET 11 starts | step 1 (the emulator) done 2026-12-23; steps 2 to 4 open, optional; stop conditions below |
 
 Tasks 1 to 3 are the feature. Tasks 5 to 7 do not hold them up.
 
@@ -239,6 +242,16 @@ handler in Wine, the upper bound.
    XMM registers are in the signal's context. A 32-bit program in our WoW64 build ends in the same handler.
 3. `CPUID` as in task 6, with the three features added, in `coreclr.dll` and what belongs to it.
 4. .NET 11 "hello world", then Windows Forms. Measure the start and the traps per second.
+
+**Step 1, as built** (2026-12-23): [wine/emulate/emulate_v2.c](../wine/emulate/emulate_v2.c) and its header; SSE2 only, 9 KB. It takes the
+registers and two functions that read and write the program's memory, and answers: done, not mine, bad address, or not aligned.
+[tests/emulate-v2.c](../tests/emulate-v2.c) runs random instructions on the CPU and in the emulator and compares every register, the flags,
+MXCSR and the memory: 55 instructions, 6 runs of 150,000 cases each with different seeds, no difference (Ryzen AI 9 HX 370). 15
+deliberate mistakes in the emulator were all noticed. It becomes a file of the Wine patch in step 2.
+
+- Not compared with a CPU: 32-bit code (only its decoding, against four known results). It is the same code with fewer registers.
+- Unmasked floating point exceptions are not raised, only noted in MXCSR.
+- Which of two NaNs `DPPS` and `DPPD` return follows the AMD processor; an Intel one may differ.
 
 - **Expected**: a trap through a signal costs microseconds (measured in task 5: about 8 µs, so 125,000 a second fill one of the four threads). .NET 11's
   precompiled code is for AVX2, so more is compiled at the start than with .NET 10, which took 16.7 s the first time.
