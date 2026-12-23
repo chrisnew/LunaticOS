@@ -1121,7 +1121,7 @@ Synth". Wine has no software synth for `midiOut`: its MIDI devices are the ALSA 
 
 The Compatibility tab in the Properties of a program and of a shortcut to one is ours and holds the settings for that program
 ([plan](../plans/compatibility-tab.md)): the version of Windows that it finds, from Windows 95 to 11, whether it gets a
-window as its screen, whether it runs on only one processor, and whether instructions that the processor lacks are emulated for it. It takes the place of XP's own tab of that name (`slayerxp.dll`), whose list is fixed in Microsoft's DLL, ends at Windows 2000, and which drops the settings that
+window as its screen, whether it has the classic look instead of the visual style, whether it runs on only one processor, and whether instructions that the processor lacks are emulated for it. It takes the place of XP's own tab of that name (`slayerxp.dll`), whose list is fixed in Microsoft's DLL, ends at Windows 2000, and which drops the settings that
 it does not know when it saves.
 
 - `C:\xp\bin\lunaticcompat.dll` is a 32-bit property sheet handler for `exefile` and `lnkfile`, registered by `w4w extras`. A
@@ -1162,6 +1162,10 @@ that want the whole screen.
   registry below `HKLM\System\Wine Desktops` (volatile), in the wineserver with the desktop.
 - The wineserver ends the desktop one second after its last program, however that ended.
 
+The word `DISABLETHEMES` (patch L0024), Windows' own, takes the visual style from the program: Wine's uxtheme answers it that none is
+active, so its title bar, menus, scroll bars and controls are the classic ones. The colours and sizes stay those of the style, as they are the
+system's. uxtheme finds the word in `__COMPAT_LAYER`, and goes on doing so when the style is changed while the program runs.
+
 The word `ONECPU` (patch L0019) limits the program to the first processor it may use, before its own code runs. The wineserver applies
 that to all its threads and to the programs that it starts, as Set Affinity in the Task Manager does.
 
@@ -1183,8 +1187,9 @@ but Wine runs them from `C:\windows\syswow64`. A program there therefore also ha
 
 Measured on the bench, 2026-12-23:
 
-- **XP's display settings are missing**: 256 colors, 640x480 and no visual themes. They come onto the tab when they have an effect
-  (task 4 of the plan).
+- **XP's "Run in 256 colors" is left out.** A game that sets 256 colors itself with DirectDraw works. A program that wants the screen to have
+  them already, or a palette in GDI, does not find them (`tests/colors-256.c`; task 4b of the plan). XP's "Run in 640 x 480 screen resolution" is the window of that size here: the
+  real screen's mode is not changed.
 - A version for a program in the machine's `Layers` (`HKLM`) is not shown on the tab. A version chosen there wins over it, but it
   cannot be switched off there.
 - **An entry belongs to the path, not to the file.** The same program started through another drive letter (`Z:\home\…` instead of

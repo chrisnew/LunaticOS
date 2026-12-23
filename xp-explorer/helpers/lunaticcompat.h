@@ -7,3 +7,4 @@
 #define IDC_NEW_CPU 105
 #define IDC_DESKTOP 106
 #define IDC_SCREEN_SIZE 107
+#define IDC_NO_THEMES 108

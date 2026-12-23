@@ -3,7 +3,7 @@
 Status (2026-12-23): **tasks 1, 2, 2b, 3a, 3c, 5, 7 and "Use only one processor" (3b) are done and on the EeePC** (repo bcaf74e7, extras 75,
 Wine up to L0021): one tab of ours, called **Compatibility**. **.NET 11 runs on the EeePC**: a console program in 1.5 s, a window 3.8 s after the
 start (6.2 s the first time), checked in the user's session ([LOG.md](../tools/eeepc/LOG.md)). Open, none of it begun: 3b's software
-drawing, 256 colors (4b) and task 6 (hiding features). **The virtual
+drawing and task 6 (hiding features). **The virtual
 desktop of 3b is on the EeePC** (2026-12-23 23:39, repo 6caad8c3, Wine up to L0023, extras 76) and was tried there in the user's session with
 3D Pinball and Half-Life Alpha: it works. Fixed since and deployed (2026-12-24, L0022 changed, wm.c, proxy.c, extras 77): the
 icons of the user's shortcuts over the game, the title (now "game.exe - Virtual Desktop", the user's wish), a window behind the taskbar, and the
@@ -20,11 +20,10 @@ All of this plan's work is in master; the Wine source and install here match its
 extras 79. `game-in-window.png` is from the EeePC now. The backup of the prefix from before extras 76 is `.local/backup-2026-12-23-own-window` there (3.0 GB); the user may delete it.
 
 **Task 4** (the user agreed to the proposal, 2026-12-24: no themes first, then only a probe for 256 colors; 640x480 is done with the window):
-**4a, no visual themes, works on the bench** (2026-12-24): Wine L0024 is in master, the box on the tab, the help page and extras 78 are tried
-and wait, uncommitted in the working tree, for the user's look at the picture (sent 2026-12-24). **The 256-color probe is done** (4b, results in task 4).
-**Open questions to the user:** 1. May the tab be committed as in the picture? 2. 256 colors: leave it out (recommended), or build the small version
-(both described under "4b, the probe")? **Nothing of task 4 is
-on the EeePC**; it goes there in one deployment with 256 colors, if they are built, and only after the user's yes.
+**4a, no visual themes, is done on the bench** (2026-12-24): Wine L0024, the box on the tab, the help page and extras 78 are in master; the user
+agreed to the tab's layout from the picture. **256 colors are left out** (the user, 2026-12-24, after the probe, 4b) until a program needs them.
+Task 4 is finished but for the EeePC. Next: deploy L0024 and extras 78 there, about 25 minutes logged off. **Nothing of task 4 is
+on the EeePC**; it goes there only after the user's yes, which is the one open question.
 
 The user agreed (2026-12-23) that Wine changes `CPUID` in a program's memory, only for programs where the emulation is turned on.
 Paint.NET 5.1, the user's test, has a plan of its own, [paint-net.md](paint-net.md), which the user works on in another session; it uses
@@ -66,8 +65,8 @@ colors.
 | 3a | Our tab, "LunaticOS", with the newer Windows versions | done on the bench 2026-12-23 (extras 71); on the EeePC 2026-12-23 |
 | 3c | One tab: ours offers Windows 95 to 11, XP's Compatibility tab is taken out | done on the bench 2026-12-23 (extras 72); on the EeePC 2026-12-23 (extras 73) |
 | 3b | On that tab: one CPU, virtual desktop, software drawing, one after the other | one CPU done on the bench 2026-12-23 (Wine L0019), on the EeePC the same day; virtual desktop done on the bench and on the EeePC 2026-12-23 (Wine L0022, L0023, extras 76), its fixes on the bench and deployed 2026-12-24; software drawing open |
-| 4a | No visual themes | Wine done on the bench 2026-12-24 (L0024); the tab's box tried there, not committed yet |
-| 4b | 256 colors | probe done on the bench 2026-12-24; the user decides whether to build it |
+| 4a | No visual themes | done on the bench 2026-12-24 (Wine L0024, extras 78); not on the EeePC yet |
+| 4b | 256 colors | left out (the user, 2026-12-24), after the probe on the bench the same day |
 | 4c | 640x480 | done with "Run in a window of this size" (3b), as the user agreed 2026-12-24; the real screen's mode is not changed |
 | 5 | Probe on the EeePC: do the missing instructions all trap? What does a trap cost? | done on the EeePC 2026-12-23: all 123 forms trap; 7.5 us a trap |
 | 6 | Hide processor features | open; `CPUID` can be answered since task 7 (64-bit) |
@@ -176,7 +175,7 @@ this one, 32-bit and 64-bit. L0017's header also no longer says that a short nam
 
 The user agreed to start with only the Windows version (2026-12-23); the rest is 3b.
 
-<img src="../docs/images/showcase/compatibility-tab.png" alt="The Compatibility tab in the Properties of a program: Run in a window of this size is ticked, with 640x480" width="366" />
+<img src="../docs/images/showcase/compatibility-tab.png" alt="The Compatibility tab in the Properties of a program: Disable visual themes is ticked" width="366" />
 
 **3a, as built** (2026-12-23, bench): `xp-explorer/helpers/lunaticcompat.c` (`C:\xp\bin\lunaticcompat.dll`), extras 71, and a help page,
 `compat.htm`, that "Learn more" on XP's tab opens.
@@ -312,6 +311,11 @@ The user agreed to this order, and that 640x480 is done with the window (2026-12
 - `tests/disable-themes.c`: with the Wine before, 7 of its checks fail; with L0024 it passes, 32-bit and 64-bit. `tests/compat-version.c` still passes.
 - Seen in the session: XP's Notepad (scroll bars, maximized too) and Calculator (buttons), and a window with a menu: all classic, beside a normal
   Calculator in Luna; after a change to Olive Green while they ran they stay classic, in the new colours.
+- On the tab: a `DISABLETHEMES` in Windows' `Layers` is shown and moves to our key on Apply, `256COLOR` there stays; set, start from Explorer,
+  clear; "Learn more" shows the new text; the Go tests pass. The page still ends inside XP's 226 dialog units.
+
+<img src="../docs/images/showcase/no-visual-themes.png" alt="Two Calculators: the left one without visual themes, the right one in Luna" width="600" />
+
 - For trying something in the session's prefix from `bench.sh sh`: `$W reg add` needs `WINEPREFIX=$P`, or it writes to `~/.wine`.
 
 **4b, the probe** (2026-12-24, bench; `tests/colors-256.c`, the same answers 32-bit and 64-bit; on a 640x480 desktop of its own):
@@ -328,7 +332,9 @@ The user agreed to this order, and that 640x480 is done with the window (2026-12
 So a DirectDraw game that sets 256 colors itself needs no option. The box would help only a program that wants the *screen* to be in 256
 colors already, mostly early GDI programs. None that does is known here so far.
 
-- **Leave it out** (recommended): the limit stays in architecture.md, and the option can be built when a program needs it.
+**The user chose to leave it out** (2026-12-24). The choices were:
+
+- **Leave it out**: the limit stays in architecture.md, and the option can be built when a program needs it.
 - **The small version**: the window starts in 8 bits (`DESKTOP=640x480x8`), and GDI says that it has a palette of 256 entries. Such programs would
   start and draw in the right colours, but colour cycling (moving water, say) stands still. Not tried: what else in Wine changes its way once
   `RC_PALETTE` is set (`GetNearestColor` does).
