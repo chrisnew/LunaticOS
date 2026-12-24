@@ -45,7 +45,7 @@ scripts/setup.sh --media /path/to/WindowsXPSP3.iso --greeter
 | `--wine-install DIR` | use a Wine built on another Debian 13 machine (a copy of its `.local/wine-install`) instead of building it here |
 | `--jobs N` | parallel jobs for the Wine build (default: the number of CPUs) |
 | `--no-mono` | do not download and install Wine Mono (step 3 of "2. What the script does") |
-| `--ipx` | IPX for network games of the 1990s against real Windows 9x machines, over a network cable ([docs/ipx.md](docs/ipx.md)): installs `dkms` and the kernel's headers, and builds a kernel module. Later runs keep it |
+| `--ipx` | IPX for network games of the 1990s against real Windows 9x machines, over a network cable ([docs/ipx.md](docs/ipx.md)): installs `dkms`, `tcpdump` and the kernel's headers, and builds a kernel module. Later runs keep it |
 | `--ipx-frame F` | with `--ipx`, the frame type, the same as on the other machines: `802.2` (default), `802.3`, `EtherII` or `SNAP` |
 | `--ipx-device D` | with `--ipx`, only this network card, or a layer 2 VPN's (`tap0`); `auto` (default) takes the wired card with a cable |
 | `--no-ipx` | take IPX back |

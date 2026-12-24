@@ -218,8 +218,9 @@ else
     packages+=(libspa-0.2-bluetooth)
 fi
 if [[ $ipx == yes ]]; then
-    # The IPX module is built for this kernel and for later ones (DKMS)
-    packages+=(dkms)
+    # The IPX module is built for this kernel and for later ones (DKMS); tcpdump shows
+    # which frame type the other computers use (docs/ipx.md), also where there is no internet
+    packages+=(dkms tcpdump)
     [[ -e /lib/modules/$(uname -r)/build ]] || sudo apt-get update
     # Their headers, in the version of the installed kernel: the meta package of the
     # kernel's own suite (backports), which then follows its upgrades

@@ -36,7 +36,7 @@ Work down the list.
 2. **Does anything arrive?** Run this on the netbook, then open the list of games on the old machine:
 
    ```sh
-   sudo tcpdump -eni enp1s0 ipx      # enp1s0: the card from step 2; if missing: sudo apt install tcpdump
+   sudo tcpdump -eni enp1s0 ipx      # enp1s0: the card from step 2
    ```
 
    Look for these words. (Lines for 802.2 begin with "802.3, length" as well: that does not count.)
