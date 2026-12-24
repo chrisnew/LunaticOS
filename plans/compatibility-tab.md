@@ -2,8 +2,8 @@
 
 Status (2026-12-23): **tasks 1, 2, 2b, 3a, 3c, 5, 7 and "Use only one processor" (3b) are done and on the EeePC** (repo bcaf74e7, extras 75,
 Wine up to L0021): one tab of ours, called **Compatibility**. **.NET 11 runs on the EeePC**: a console program in 1.5 s, a window 3.8 s after the
-start (6.2 s the first time), checked in the user's session ([LOG.md](../tools/eeepc/LOG.md)). Open since 2026-12-24: only whether 3b's
-software drawing is built; task 6 (hiding features) is left out; see below. **The virtual
+start (6.2 s the first time), checked in the user's session ([LOG.md](../tools/eeepc/LOG.md)). Open since 2026-12-24: only the
+EeePC deployment of 3b's software drawing; task 6 (hiding features) is left out; see below. **The virtual
 desktop of 3b is on the EeePC** (2026-12-23 23:39, repo 6caad8c3, Wine up to L0023, extras 76) and was tried there in the user's session with
 3D Pinball and Half-Life Alpha: it works. Fixed since and deployed (2026-12-24, L0022 changed, wm.c, proxy.c, extras 77): the
 icons of the user's shortcuts over the game, the title (now "game.exe - Virtual Desktop", the user's wish), a window behind the taskbar, and the
@@ -16,8 +16,8 @@ first attempt with the new WM and Wine, no crash in the logs. **Checked there
 in the user's session** (2026-12-24 01:08-01:14, driven with their yes): XTerm's shortcut has no Compatibility tab, Solitaire's has it; the balloon
 shows whole; Half-Life Alpha's window is called "enginegl.exe - Virtual Desktop", has no icons over the game, and the Windows key opens
 the Start menu while the game holds the mouse. Not looked at there: a third window's place above the taskbar.
-All of this plan's work is in master; the Wine source and install here match its series. The next free numbers are Wine L0025 and
-extras 79. `game-in-window.png` is from the EeePC now. The backup of the prefix from before extras 76 is `.local/backup-2026-12-23-own-window` there (3.0 GB); the user may delete it.
+All of this plan's work is in master; the Wine source and install here match its series. The next free numbers are Wine L0026 and
+extras 80. `game-in-window.png` is from the EeePC now. The backup of the prefix from before extras 76 is `.local/backup-2026-12-23-own-window` there (3.0 GB); the user may delete it.
 
 **Task 4** (the user agreed to the proposal, 2026-12-24: no themes first, then only a probe for 256 colors; 640x480 is done with the window):
 **4a, no visual themes, is done on the bench** (2026-12-24): Wine L0024, the box on the tab, the help page and extras 78 are in master; the user
@@ -29,10 +29,10 @@ agreed to the tab's layout from the picture. **256 colors are left out** (the us
 tab of Calculator's shortcut; Calculator, started from Start, Run, is classic with it, beside one started before in Luna; cleared again.
 **Task 4 is finished.**
 
-**Software drawing (3b), 2026-12-24:** measured on the EeePC with the user's yes ("Measured on the EeePC" below), **nothing built**. AoE 2 draws right
-with `gdi`, but gets slower: 71 instead of 114 screen updates a second, and each costs about 20% more CPU. The user had said yes to building the box if
-AoE 2 needs clearly less CPU. It uses less only because it draws less, so that yes is not taken as given. **Open question: leave the box out
-(recommended), or build it all the same** for games that draw with many small copies, which gain a lot (12 times less CPU in the probe)?
+**Software drawing (3b): built** (the user, 2026-12-24: keep it), as "Draw without Direct3D (for 2D games)", although AoE 2 gets slower with it
+("Measured on the EeePC" below): Wine L0025, extras 79. **Done and checked on the bench, not on the EeePC yet**; the deployment needs a new Wine
+and the user logged off, about 25 minutes, so their yes. In the same change the text under "Emulate missing processor instructions" is grey with
+its box (the user's wish). The box is grey for AoE 2 because that is a 32-bit program; the emulation is for 64-bit ones only.
 **Hiding processor features (task 6): left out** (the user, 2026-12-24) until a program needs it.
 
 The user agreed (2026-12-23) that Wine changes `CPUID` in a program's memory, only for programs where the emulation is turned on.
@@ -74,7 +74,7 @@ colors.
 | 2b | The tab also works for XP's own 32-bit programs in `system32` (Solitaire) | done on the bench 2026-12-23 (in Wine L0017); on the EeePC 2026-12-23 |
 | 3a | Our tab, "LunaticOS", with the newer Windows versions | done on the bench 2026-12-23 (extras 71); on the EeePC 2026-12-23 |
 | 3c | One tab: ours offers Windows 95 to 11, XP's Compatibility tab is taken out | done on the bench 2026-12-23 (extras 72); on the EeePC 2026-12-23 (extras 73) |
-| 3b | On that tab: one CPU, virtual desktop, software drawing, one after the other | one CPU done on the bench 2026-12-23 (Wine L0019), on the EeePC the same day; virtual desktop done on the bench and on the EeePC 2026-12-23 (Wine L0022, L0023, extras 76), its fixes on the bench and deployed 2026-12-24; software drawing measured on the bench and the EeePC 2026-12-24, no gain for AoE 2, waits for the user |
+| 3b | On that tab: one CPU, virtual desktop, software drawing, one after the other | one CPU done on the bench 2026-12-23 (Wine L0019), on the EeePC the same day; virtual desktop done on the bench and on the EeePC 2026-12-23 (Wine L0022, L0023, extras 76), its fixes on the bench and deployed 2026-12-24; software drawing measured on the bench and the EeePC 2026-12-24, and built the same day on the bench (Wine L0025, extras 79), waits for its deployment |
 | 4a | No visual themes | done on the bench 2026-12-24 (Wine L0024, extras 78); on the EeePC and checked there the same day |
 | 4b | 256 colors | left out (the user, 2026-12-24), after the probe on the bench the same day |
 | 4c | 640x480 | done with "Run in a window of this size" (3b), as the user agreed 2026-12-24; the real screen's mode is not changed |
@@ -185,7 +185,7 @@ this one, 32-bit and 64-bit. L0017's header also no longer says that a short nam
 
 The user agreed to start with only the Windows version (2026-12-23); the rest is 3b.
 
-<img src="../docs/images/showcase/compatibility-tab.png" alt="The Compatibility tab in the Properties of a program: Disable visual themes is ticked" width="366" />
+<img src="../docs/images/showcase/compatibility-tab.png" alt="The Compatibility tab in the Properties of a program: Draw without Direct3D is ticked; the box for missing processor instructions and its text are grey" width="366" />
 
 **3a, as built** (2026-12-23, bench): `xp-explorer/helpers/lunaticcompat.c` (`C:\xp\bin\lunaticcompat.dll`), extras 71, and a help page,
 `compat.htm`, that "Learn more" on XP's tab opens.
@@ -332,9 +332,22 @@ twice, in turn, unless it says once; the two runs differ by 5% at most, the wine
   1024x600 the shell still drew in 256 colors, with coarse icons in another order. Setting 1024x600 in 32 bits through Windows' call
   (`ChangeDisplaySettingsEx`, kept in the registry) put all of it back. Not looked into further.
 
+**3b, software drawing, as built** (2026-12-24, bench; the user wants it kept, although no installed game gains from it):
+
+- The word `SOFTDRAW`; wined3d reads it from `__COMPAT_LAYER` (Wine L0025). A renderer in `WINE_D3D_CONFIG` still comes first. The reading of
+  a word moved into a function of its own in L0024's header part, which both patches use.
+- The box is in the group "Screen". The page is 12 dialog units higher than XP's (238); the dialog did not grow, as the General page is higher.
+- The text under "Emulate missing processor instructions" is grey when its box is (the user's wish).
+- `tests/soft-draw.c`: without the patch five of its checks fail, with it PASS, 32-bit and 64-bit. `tests/compat-version.c` and `tests/disable-themes.c` still
+  pass. `d3d-renderer-test.exe ddraw` with the word uses no graphics driver; `d3d9` gets no device, as expected.
+- In the session: tick, OK, open again, clear; the unknown word `FOO` is kept; the note is black when `CPU=v2` is set and grey otherwise; "Learn
+  more" shows the new text. Not tried: a real game started from Explorer with the box.
+- Run `disable-themes-test.exe` through `.local/bridge/win4wine-wine`: plain `$W` lacks the opt-in and its first check fails. The container
+  `w4w-compat` has an older Wine of its own (`wine-install-compat`); `w4w-tabtext` has the current one.
+
 **3b, still to do:**
 
-- Software drawing: see the section before this; the user decides.
+- The EeePC: a new Wine, setup, extras 79; then the box on AoE 2's shortcut, and a new `compatibility-tab.png`.
 - An icon is not needed; the dialog follows XP's metrics (the tab's page is 224x226 dialog units, as XP's).
 
 ## Task 4: 640x480, 256 colors, no themes

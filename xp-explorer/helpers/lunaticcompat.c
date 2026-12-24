@@ -1,8 +1,8 @@
 /* The Compatibility tab in the Properties of a program and of a shortcut to one, in
  * place of XP's: settings for one program (plans/compatibility-tab.md, task 3). They
  * are the version of Windows that the program finds, from Windows 95 to 11, a window
- * that is its screen (Wine patch L0022), no visual styles (L0024), one processor (L0019)
- * and emulated instructions (L0021).
+ * that is its screen (Wine patch L0022), no visual styles (L0024), drawing without
+ * Direct3D (L0025), one processor (L0019) and emulated instructions (L0021).
  *
  * A property sheet handler (IShellExtInit and IShellPropSheetExt) that XP's own
  * shell32 loads from HKCR\exefile and lnkfile (w4w extras registers it). It
@@ -35,6 +35,7 @@
 #define ONE_CPU L"ONECPU"
 #define NEW_CPU L"CPU=v2"
 #define NO_THEMES L"DISABLETHEMES" /* Windows' own word */
+#define SOFT_DRAW L"SOFTDRAW"
 #define DESKTOP L"DESKTOP=" /* and the size, 640x480 */
 /* LunaticOS's own programs, which have no page. Most are linux-launch.exe, one for each
  * Linux program: a version or emulated instructions do nothing for that one, but it would
@@ -108,13 +109,14 @@ struct settings
     BOOL one_cpu;
     BOOL new_cpu;
     BOOL no_themes;
+    BOOL soft_draw;
     WCHAR size[16]; /* of its own screen; empty: none */
 };
 
 /* What a key has for the program, and its other words in rest, if not NULL. */
 static struct settings read_words(const WCHAR *key_name, const WCHAR *program, WCHAR *rest)
 {
-    struct settings settings = {-1, FALSE, FALSE, FALSE, L""};
+    struct settings settings = {-1, FALSE, FALSE, FALSE, FALSE, L""};
     WCHAR text[WORDS + 1], *word;
     DWORD size = WORDS * sizeof(WCHAR), type;
     int found;
@@ -136,6 +138,7 @@ static struct settings read_words(const WCHAR *key_name, const WCHAR *program, W
         else if (!lstrcmpiW(word, ONE_CPU)) settings.one_cpu = TRUE;
         else if (!lstrcmpiW(word, NEW_CPU)) settings.new_cpu = TRUE;
         else if (!lstrcmpiW(word, NO_THEMES)) settings.no_themes = TRUE;
+        else if (!lstrcmpiW(word, SOFT_DRAW)) settings.soft_draw = TRUE;
         else if (!StrCmpNIW(word, DESKTOP, wcslen(DESKTOP)))
         {
             /* the last one counts, as in ntdll */
@@ -164,6 +167,7 @@ static BOOL write_words(const WCHAR *key_name, const WCHAR *program, struct sett
         wcscat(text, settings.size);
     }
     if (settings.no_themes) add_word(text, NO_THEMES);
+    if (settings.soft_draw) add_word(text, SOFT_DRAW);
     if (settings.one_cpu) add_word(text, ONE_CPU);
     if (settings.new_cpu) add_word(text, NEW_CPU);
     add_word(text, rest);
@@ -186,17 +190,19 @@ static struct settings read_settings(const WCHAR *program)
     ours.one_cpu |= layers.one_cpu;
     ours.new_cpu |= layers.new_cpu;
     ours.no_themes |= layers.no_themes;
+    ours.soft_draw |= layers.soft_draw;
     if (!ours.size[0]) wcscpy(ours.size, layers.size);
     return ours;
 }
 
 static BOOL write_settings(const WCHAR *program, struct settings settings)
 {
-    static const struct settings none = {-1, FALSE, FALSE, FALSE, L""};
+    static const struct settings none = {-1, FALSE, FALSE, FALSE, FALSE, L""};
     struct settings layers = read_words(LAYERS, program, NULL);
 
     if (!write_words(SETTINGS, program, settings)) return FALSE;
-    return (layers.version < 0 && !layers.one_cpu && !layers.new_cpu && !layers.no_themes && !layers.size[0]) ||
+    return (layers.version < 0 && !layers.one_cpu && !layers.new_cpu && !layers.no_themes && !layers.soft_draw &&
+            !layers.size[0]) ||
            write_words(LAYERS, program, none);
 }
 
@@ -257,14 +263,17 @@ static INT_PTR CALLBACK page_proc(HWND window, UINT message, WPARAM wparam, LPAR
         EnableWindow(GetDlgItem(window, IDC_VERSION), i >= 0);
         show_size(window, settings.size);
         CheckDlgButton(window, IDC_NO_THEMES, settings.no_themes ? BST_CHECKED : BST_UNCHECKED);
+        CheckDlgButton(window, IDC_SOFT_DRAW, settings.soft_draw ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(window, IDC_ONE_CPU, settings.one_cpu ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(window, IDC_NEW_CPU, settings.new_cpu ? BST_CHECKED : BST_UNCHECKED);
-        EnableWindow(GetDlgItem(window, IDC_NEW_CPU), settings.new_cpu || can_emulate(page->program));
+        i = settings.new_cpu || can_emulate(page->program);
+        EnableWindow(GetDlgItem(window, IDC_NEW_CPU), i);
+        EnableWindow(GetDlgItem(window, IDC_NEW_CPU_NOTE), i);
         return TRUE;
 
     case WM_COMMAND:
         if (((LOWORD(wparam) == IDC_USE || LOWORD(wparam) == IDC_DESKTOP || LOWORD(wparam) == IDC_NO_THEMES ||
-              LOWORD(wparam) == IDC_ONE_CPU || LOWORD(wparam) == IDC_NEW_CPU) && HIWORD(wparam) == BN_CLICKED) ||
+              LOWORD(wparam) == IDC_SOFT_DRAW || LOWORD(wparam) == IDC_ONE_CPU || LOWORD(wparam) == IDC_NEW_CPU) && HIWORD(wparam) == BN_CLICKED) ||
             ((LOWORD(wparam) == IDC_VERSION || LOWORD(wparam) == IDC_SCREEN_SIZE) && HIWORD(wparam) == CBN_SELCHANGE))
         {
             EnableWindow(GetDlgItem(window, IDC_SCREEN_SIZE), IsDlgButtonChecked(window, IDC_DESKTOP));
@@ -289,6 +298,7 @@ static INT_PTR CALLBACK page_proc(HWND window, UINT message, WPARAM wparam, LPAR
         if (IsDlgButtonChecked(window, IDC_DESKTOP))
             GetDlgItemTextW(window, IDC_SCREEN_SIZE, settings.size, sizeof(settings.size) / sizeof(WCHAR));
         settings.no_themes = IsDlgButtonChecked(window, IDC_NO_THEMES);
+        settings.soft_draw = IsDlgButtonChecked(window, IDC_SOFT_DRAW);
         settings.one_cpu = IsDlgButtonChecked(window, IDC_ONE_CPU);
         settings.new_cpu = IsDlgButtonChecked(window, IDC_NEW_CPU);
         if (write_settings(page->program, settings))

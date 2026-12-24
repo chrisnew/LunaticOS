@@ -8,3 +8,5 @@
 #define IDC_DESKTOP 106
 #define IDC_SCREEN_SIZE 107
 #define IDC_NO_THEMES 108
+#define IDC_NEW_CPU_NOTE 109
+#define IDC_SOFT_DRAW 110

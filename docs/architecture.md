@@ -1166,11 +1166,18 @@ The word `DISABLETHEMES` (patch L0024), Windows' own, takes the visual style fro
 active, so its title bar, menus, scroll bars and controls are the classic ones. The colours and sizes stay those of the style, as they are the
 system's. uxtheme finds the word in `__COMPAT_LAYER`, and goes on doing so when the style is changed while the program runs.
 
+The word `SOFTDRAW` (patch L0025) makes wined3d use the renderer that its own setting `renderer=gdi` stands for: DirectDraw's surfaces are in
+memory, the processor draws and GDI brings the picture to the window. It is for 2D games. A program that uses Direct3D, any version, does
+not start with it; OpenGL is not changed; WPF draws by itself then. It wins over `HKCU\Software\Wine\Direct3D`, and a renderer in
+`WINE_D3D_CONFIG` wins over it. On the EeePC it helps a program that copies many small pictures (12 times less CPU in a probe) and slows
+down one that draws its whole picture itself, such as Age of Empires II (71 instead of 114 screen updates a second).
+
 The word `ONECPU` (patch L0019) limits the program to the first processor it may use, before its own code runs. The wineserver applies
 that to all its threads and to the programs that it starts, as Set Affinity in the Task Manager does.
 
 The word `CPU=v2` (patch L0021) gives a 64-bit program the instructions that .NET 11 asks for and the EeePC's Atom N550 lacks: SSE4.1,
-SSE4.2 and `POPCNT`. It does nothing on a processor that has them, and the box on the tab is grey there and for 32-bit programs.
+SSE4.2 and `POPCNT`. It does nothing on a processor that has them, and the box on the tab is grey there and for 32-bit programs, with
+the text below it.
 
 - The processor traps on such an instruction. ntdll's signal handler does its work with older instructions (`unix/emulate_v2.c`) and
   goes on behind it.

@@ -15,13 +15,13 @@ The Properties of a program, and of a shortcut to one, have a Compatibility tab,
 version of Windows the program finds, from Windows 95 to 11, for old programs that want an old one and new ones that refuse Windows XP:
 a .NET 10 program starts that way. It can keep the program on one processor, for games from before there were several. And it can
 give a game that wants the whole screen a window of 640x480 instead, while the real screen stays as it is. For a program that the
-colorful look of Windows XP does not suit, it takes the visual theme away.
+colorful look of Windows XP does not suit, it takes the visual theme away, and it can draw an old 2D game without Direct3D.
 
 The last box is for .NET 11, which refuses the EeePC's processor of 2010: LunaticOS then does the work of the instructions that the
 processor lacks, as Windows NT once did for computers without a floating point unit. The
 programs that a program starts get the same settings ([plan](../plans/compatibility-tab.md), [limits](architecture.md#limits)).
 
-<img src="images/showcase/compatibility-tab.png" alt="The Compatibility tab in the Properties of a program: Disable visual themes is ticked" width="366" />
+<img src="images/showcase/compatibility-tab.png" alt="The Compatibility tab in the Properties of a program: Draw without Direct3D is ticked; the box for missing processor instructions and its text are grey" width="366" />
 
 The same Calculator without its visual theme and with it:
 
@@ -31,7 +31,7 @@ Half-Life Alpha of 1997, which wants the whole screen, in such a window:
 
 <img src="images/showcase/game-in-window.png" alt="Half-Life Alpha running inside an XP window called enginegl.exe - Virtual Desktop, with a grey maximize button, on the XP desktop" width="1024" />
 
-*All on the EeePC, 2026-12-24 (the tab and the Calculators: repo b474e341).*
+*The tab: bench, 2026-12-24. The Calculators and the game: EeePC, 2026-12-24 (the Calculators: repo b474e341).*
 
 With Windows 10 chosen and the last box ticked a .NET 11 program opens its window on the Atom N550, 6 s after a double-click the first time and 4 s after that:
 
