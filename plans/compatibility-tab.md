@@ -22,7 +22,7 @@ extras 79. `game-in-window.png` is from the EeePC now. The backup of the prefix 
 **Task 4** (the user agreed to the proposal, 2026-12-24: no themes first, then only a probe for 256 colors; 640x480 is done with the window):
 **4a, no visual themes, is done on the bench** (2026-12-24): Wine L0024, the box on the tab, the help page and extras 78 are in master; the user
 agreed to the tab's layout from the picture. **256 colors are left out** (the user, 2026-12-24, after the probe, 4b) until a program needs them.
-**It is deployed there** (the user's yes, logged off, 2026-12-24 02:08-02:33): checkout e7f68ae8 (before: 98ffdeb3), Wine digest
+**It is deployed to the EeePC** (the user's yes, logged off, 2026-12-24 02:08-02:33): checkout e7f68ae8 (before: 98ffdeb3), Wine digest
 `67922871…` (the one before is `wine-install-old`), setup exit 0, extras 78, the check 0; `disable-themes` and `compat-version` PASS there, 32-bit and
 64-bit, while logged off. The theme test left another menu height and border width, so `user.reg` and `system.reg` from just before it were put back.
 **Checked in the user's session** (02:37-02:41, their yes): the session came up with the new Wine, no crash in the logs; the box on the
