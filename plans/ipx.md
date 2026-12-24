@@ -1,15 +1,24 @@
 # Plan: real IPX, to play against real retro machines
 
-Status (2026-12-24): **tasks 1 to 5 are done**, the last one with the whole `setup.sh --ipx` on a new Debian in a virtual machine.
-IPX works from Windows programs on our Wine without a Wine patch, and with Microsoft's
-DirectPlay (extras 80) sessions are created and joined over TCP/IP and IPX. No real game
-and no Windows 98 were part of any test yet.
-The user answered D1 to D4 (all as recommended) and Q1 to Q3. **The event starts in the week after, so everything has to be
-ready by 2026-12-29.** The user's Windows 98 virtual machine was not ready on 2026-12-24.
-**Task 6: the EeePC has all of it since 2026-12-24** (repo 85776025, Wine L0025, extras 80; no reboot): IPX is bound to `enp1s0` and a
-Windows program's broadcast goes out on the cable as 802.2. **Next, with the user at the EeePC (task 6, steps 4 and 5):** log on; AoE 2
-offers "IPX Connection For DirectPlay" and creates a game; pull the cable and plug it in; suspend and resume; a reboot when the
-user agrees to one. Then task 7, when their Windows 98 machine is ready.
+Status (2026-12-24): **parked by the user, to be taken up another time.** Everything is built and installed; what is left are tests
+with the user at the machines. The event starts in the week after, and the user wanted everything ready by 2026-12-29.
+
+- **Tasks 1 to 5 are done:** the kernel module, Windows programs on our Wine (no patch needed), Microsoft's DirectPlay (extras 80), and
+  `setup.sh --ipx`, all checked in virtual machines. D1 to D4 were answered as recommended.
+- **Task 6: the EeePC has all of it** (repo 85776025, Wine L0025, not rebooted since). IPX is bound to `enp1s0`, a Windows program's
+  broadcast goes out as 802.2, and **AoE 2 opens a multiplayer lobby over IPX** and listens on DirectPlay's socket for finding games.
+- **Never tried:** receiving anything from another machine on a real network, a game between two machines, Windows 98.
+
+**To take it up again**, in this order (nothing is waiting for an answer, nothing of it runs in the background):
+
+1. Task 6, step 4, on the EeePC: with an AoE 2 lobby open, pull the cable for 10 s and plug it in. Are the binding
+   (`/proc/net/ipx/interface`) and the game's socket (`/proc/net/ipx/socket`, `BA08`) still there? ssh is cut off meanwhile, so a loop
+   there has to write them to a file. Then suspend and resume. Then a reboot, which needs its own yes.
+2. Task 7, when the user's Windows 98 machine is ready on the Futro. **This is the one that decides whether IPX can be shown.**
+3. Task 8's rest: the README line and a picture.
+
+If there is no time for it before the event: [docs/ipx.md](../docs/ipx.md) is the sheet to work from there, and TCP/IP is the fallback
+(tried with a test program only, not with AoE 2). `setup.sh --no-ipx` takes IPX off again.
 
 Goal: a Windows program on the EeePC uses IPX as it did on XP, with real IPX frames on the Ethernet cable, so that Windows 98
 and DOS machines see the netbook as one more PC. The show: **Age of Empires II on LunaticOS against a real Windows 98 machine,
@@ -99,8 +108,8 @@ Questions, answered on 2026-12-24:
 | 3 | The same from Windows programs on our Wine | **done 2026-12-24** (virtual machines), no patch needed |
 | 4 | Microsoft's DirectPlay in the prefix; sessions over TCP/IP and IPX | **done 2026-12-24** (bench and virtual machines; extras 80). AoE 2 itself: task 6 |
 | 5 | Setup installs the module and binds it (`--ipx`) | **done 2026-12-24** (virtual machines) |
-| 6 | On the EeePC (**ask first**) | installed and sending 2026-12-24; open: steps 4 and 5, with the user there |
-| 7 | AoE 2 against the Windows 98 virtual machine | open (the Futro) |
+| 6 | On the EeePC (**ask first**) | installed 2026-12-24, AoE 2 opens a lobby over IPX; **parked**: step 4 (cable, suspend, reboot) |
+| 7 | AoE 2 against the Windows 98 virtual machine | **parked** (the Futro) |
 | 8 | The sheet for the event, and the docs | [docs/ipx.md](../docs/ipx.md) and architecture.md written 2026-12-24; open: the README line and a picture, after task 7 |
 
 Tasks 3 and 4 do not depend on each other. 6 needs 3, 4 and 5.
@@ -334,6 +343,9 @@ missing, and the sheet needs it where there may be no internet, so `--ipx` insta
 | `/proc/net/ipx/interface`, `ipx-setup --check` | `enp1s0`, 802.2, network 0; 0 |
 | `ipx-test.exe ask 5000` and `tcpdump` | the broadcast is on the card as `IPX 802.2`; no answer, as nobody else has IPX |
 | `directplay-test.exe list`, `host ipx` | "IPX Connection For DirectPlay" is offered; a session is created |
+| AoE 2 in the user's session, by the user (step 5) | the lobby opens; the game holds IPX socket `BA08` (47624, DirectPlay's number for finding games), with XP's `dplayx.dll` and `dpwsockx.dll` loaded, and without `dplaysvr.exe`. The game was not started: only one player |
+
+The virtual machines base, a and b are still in `.local/ipx-vm` (`tools/ipx-vm.sh`); it can be deleted, `base` makes them again.
 
 ### Task 7: against Windows 98
 

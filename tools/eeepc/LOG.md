@@ -114,8 +114,9 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - **Result:** both runs exit 0 (24 min and 8.5 min). The module is built for 7.3.4 and loaded; `/proc/net/ipx/interface` lists `enp1s0`,
   802.2, network 0; `ipx-setup --check` 0; `dmesg` has only "out-of-tree module" and the missing signature. With the prefix, logged
   off, in Xvfb: `tests/ipx.c` sends, and `tcpdump` shows the broadcast on the card as `IPX 802.2`; `tests/directplay.c` lists "IPX Connection
-  For DirectPlay" and hosts a session. No other machine had IPX, so nothing was received. Not tried: a game, the cable pulled,
-  suspend and resume, a reboot, a session of the user's with this Wine.
+  For DirectPlay" and hosts a session. No other machine had IPX, so nothing was received. Later that day the user logged on
+  with it: no crash in the logs, and AoE 2 opens a multiplayer lobby over IPX. Not tried: a game between two machines, the cable
+  pulled, suspend and resume, a reboot.
 - **Undo:** IPX alone: `scripts/setup.sh --media ISO --no-ipx`, or `sudo .local/bridge/ipx-setup --undo`; `sudo apt purge dkms tcpdump`. All:
   logged off, `mv .local/wine-install .local/wine-install-new && mv .local/wine-install-old .local/wine-install`,
   `git checkout -B master e7f68ae8`, `scripts/setup.sh --media ISO` again.
