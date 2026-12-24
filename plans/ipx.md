@@ -2,20 +2,14 @@
 
 Status (2026-12-24): **tasks 1 to 5 are done**, the last one with the whole `setup.sh --ipx` on a new Debian in a virtual machine.
 IPX works from Windows programs on our Wine without a Wine patch, and with Microsoft's
-DirectPlay (extras 80) sessions are created and joined over TCP/IP and IPX. **Nothing was changed on the EeePC.** No real game,
-no Windows 98 and no real network card were part of any test yet.
+DirectPlay (extras 80) sessions are created and joined over TCP/IP and IPX. No real game
+and no Windows 98 were part of any test yet.
 The user answered D1 to D4 (all as recommended) and Q1 to Q3. **The event starts in the week after, so everything has to be
 ready by 2026-12-29.** The user's Windows 98 virtual machine was not ready on 2026-12-24.
-**Next: task 6, on the EeePC. The user said yes (2026-12-24) to updating it to the new version and running `setup.sh --ipx`, without
-a reboot**, once the setup test in the virtual machine has passed and they have logged off. The EeePC is at e7f68ae8, extras 78,
-Wine up to L0024; the update also brings Wine L0025 (deploy the install from here, never build Wine there).
-They also allowed logging them off with `loginctl terminate-session` (the x11 session on seat0; look first that no Windows
-program is open: on 2026-12-24 at 10:00 there was none). Steps, once the test has passed and its work is pushed:
-1. `wine/container-build.sh --deploy 192.168.1.9` (waits in `wine-install.incoming` while the session runs), log off, run it again
-   to swap it in. `.local/wine-install` here has the digest of the patches (45f7a5a7…, a debug build like the one there).
-2. There: `git fetch fork && git checkout -B master fork/master`, then `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso --ipx`,
-   which also brings the prefix additions (78 to 80) and the bridge.
-3. Check `/proc/net/ipx/interface`, `systemctl status win4wine-ipx`, `dkms status`, `dmesg`; log it. The user logs on again.
+**Task 6: the EeePC has all of it since 2026-12-24** (repo 85776025, Wine L0025, extras 80; no reboot): IPX is bound to `enp1s0` and a
+Windows program's broadcast goes out on the cable as 802.2. **Next, with the user at the EeePC (task 6, steps 4 and 5):** log on; AoE 2
+offers "IPX Connection For DirectPlay" and creates a game; pull the cable and plug it in; suspend and resume; a reboot when the
+user agrees to one. Then task 7, when their Windows 98 machine is ready.
 
 Goal: a Windows program on the EeePC uses IPX as it did on XP, with real IPX frames on the Ethernet cable, so that Windows 98
 and DOS machines see the netbook as one more PC. The show: **Age of Empires II on LunaticOS against a real Windows 98 machine,
@@ -105,7 +99,7 @@ Questions, answered on 2026-12-24:
 | 3 | The same from Windows programs on our Wine | **done 2026-12-24** (virtual machines), no patch needed |
 | 4 | Microsoft's DirectPlay in the prefix; sessions over TCP/IP and IPX | **done 2026-12-24** (bench and virtual machines; extras 80). AoE 2 itself: task 6 |
 | 5 | Setup installs the module and binds it (`--ipx`) | **done 2026-12-24** (virtual machines) |
-| 6 | On the EeePC (**ask first**) | open |
+| 6 | On the EeePC (**ask first**) | installed and sending 2026-12-24; open: steps 4 and 5, with the user there |
 | 7 | AoE 2 against the Windows 98 virtual machine | open (the Futro) |
 | 8 | The sheet for the event, and the docs | [docs/ipx.md](../docs/ipx.md) and architecture.md written 2026-12-24; open: the README line and a picture, after task 7 |
 
@@ -329,6 +323,17 @@ Ask the user first, for the installation and for any reboot separately. Log it i
    clean, and `ipx.exe send` puts a packet on the cable (`tcpdump`).
 4. Suspend and resume, unplug the cable and plug it in again: is the binding still there?
 5. AoE 2 offers "IPX Connection For DirectPlay" and can create a game with it.
+
+#### As built (2026-12-24)
+
+Steps 1 to 3 are done: the headers for 7.3.4 were there. The numbers and the undo are in [LOG.md](../tools/eeepc/LOG.md). `tcpdump` was
+missing, and the sheet needs it where there may be no internet, so `--ipx` installs it now. Setup took 24 minutes; again, 8.5.
+
+| Checked, logged off, with the EeePC's own prefix | Result |
+|---|---|
+| `/proc/net/ipx/interface`, `ipx-setup --check` | `enp1s0`, 802.2, network 0; 0 |
+| `ipx-test.exe ask 5000` and `tcpdump` | the broadcast is on the card as `IPX 802.2`; no answer, as nobody else has IPX |
+| `directplay-test.exe list`, `host ipx` | "IPX Connection For DirectPlay" is offered; a session is created |
 
 ### Task 7: against Windows 98
 
