@@ -6,7 +6,9 @@
  *
  * Needs a session with a visual style that is on and has a second colour scheme (XP's
  * Luna). It copies itself to C:\disable themes probe, keeps layers for the copies there and
- * runs them, and changes the colour scheme for a moment; all of it is undone again. */
+ * runs them, and changes the colour scheme for a moment; all of it is undone again, but
+ * applying a scheme writes its sizes anew: the user's own (MenuHeight, BorderWidth) may
+ * differ afterwards. Save user.reg first in a prefix that matters. */
 #include <windows.h>
 #include <uxtheme.h>
 #include <stdio.h>
