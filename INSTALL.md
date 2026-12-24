@@ -45,6 +45,10 @@ scripts/setup.sh --media /path/to/WindowsXPSP3.iso --greeter
 | `--wine-install DIR` | use a Wine built on another Debian 13 machine (a copy of its `.local/wine-install`) instead of building it here |
 | `--jobs N` | parallel jobs for the Wine build (default: the number of CPUs) |
 | `--no-mono` | do not download and install Wine Mono (step 3 of "2. What the script does") |
+| `--ipx` | IPX for network games of the 1990s against real Windows 9x machines, over a network cable ([docs/ipx.md](docs/ipx.md)): installs `dkms` and the kernel's headers, and builds a kernel module. Later runs keep it |
+| `--ipx-frame F` | with `--ipx`, the frame type, the same as on the other machines: `802.2` (default), `802.3`, `EtherII` or `SNAP` |
+| `--ipx-device D` | with `--ipx`, only this network card, or a layer 2 VPN's (`tap0`); `auto` (default) takes the wired card with a cable |
+| `--no-ipx` | take IPX back |
 | `--no-shadowfb` | on a virtual machine, leave the way X draws as it is (step 9 of "2. What the script does") |
 
 If it fails, just run it again: finished steps are skipped. Everything it builds stays in `.local/` of this checkout.
@@ -225,6 +229,7 @@ greeter/install.sh --remove                     # stop using the Welcome screen 
 sudo rm /usr/share/xsessions/xp-shell.desktop /usr/local/bin/xp-shell-session   # unregister the session
 sudo rm /usr/share/wayland-sessions/xp-shell-wayland.desktop /usr/local/bin/xp-shell-wayland-session   # and the Wayland one
 .local/bridge/linux-apps .local/prefix --wine .local/wine-install/bin/wine --remove   # remove the Start menu entries it made
+sudo .local/bridge/ipx-setup --undo   # remove IPX, its kernel module and its service (setup.sh --ipx)
 sudo rm -f /etc/X11/xorg.conf.d/20-win4wine-shadowfb.conf   # remove the virtual machine's X setting (from the next start of X)
 sudo .local/bridge/samba-setup --undo            # Samba's smb.conf as it was, without the polkit rule
 .local/bridge/smb-share --clear                   # the entries on the folders above shares (as the user)

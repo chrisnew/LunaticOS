@@ -5,6 +5,7 @@
 #                    [--dpi N] [--font-smoothing standard|cleartype]
 #                    [--wpf-rendering hardware|software] [--wayland]
 #                    [--wine-install DIR | --jobs N] [--no-mono]
+#                    [--ipx [--ipx-frame F] [--ipx-device D] | --no-ipx]
 #
 #   --media PATH   the user's Windows XP SP3 (x86) ISO or Windows directory
 #   --greeter      also make LightDM show XP's Welcome screen (greeter/), with XP's
@@ -38,6 +39,14 @@
 #   --jobs N       parallel jobs for the Wine build (default: the number of CPUs)
 #   --no-mono      do not download Wine Mono (38 MB, 232 MB installed): programs for the
 #                  .NET Framework 1.x to 4.x then do not run
+#   --ipx          IPX for network games of the 1990s against real Windows 9x and DOS
+#                  computers (plans/ipx.md): Linux's former IPX code as a kernel module,
+#                  built with DKMS, and a service that binds it to the wired network
+#                  card. Kept in later runs; --no-ipx takes it back
+#   --ipx-frame F  the frame type, the same as on the other computers: 802.2 (the
+#                  default), 802.3, EtherII or SNAP
+#   --ipx-device D only this network card (or a layer 2 VPN's, such as tap0); "auto" for
+#                  the wired card that has a cable (the default)
 #   --no-shadowfb  on a virtual machine whose graphics card X draws into directly
 #                  (QEMU's standard VGA, Hyper-V, VirtualBox's VBoxVGA/VBoxSVGA),
 #                  do not make X draw in memory first (see "Virtual machines" below)
@@ -63,6 +72,8 @@ wayland=no
 prebuilt=
 shadowfb=yes
 mono=yes
+ipx=
+ipx_options=()
 while (($#)); do
     case $1 in
         --media) media=${2:?--media needs a path}; shift 2 ;;
@@ -76,6 +87,10 @@ while (($#)); do
         --wayland) wayland=yes; shift ;;
         --no-shadowfb) shadowfb=no; shift ;;
         --no-mono) mono=no; shift ;;
+        --ipx) ipx=yes; shift ;;
+        --no-ipx) ipx=no; shift ;;
+        --ipx-frame) ipx_options+=(--frame "${2:?--ipx-frame needs 802.2, 802.3, EtherII or SNAP}"); shift 2 ;;
+        --ipx-device) ipx_options+=(--device "${2:?--ipx-device needs a network card or auto}"); shift 2 ;;
         --wine-install) prebuilt=$(realpath -e -- "${2:?--wine-install needs a directory}"); shift 2 ;;
         -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
         *) printf 'Unknown option %s (see --help)\n' "$1" >&2; exit 2 ;;
@@ -89,6 +104,9 @@ done
     { printf -- '--font-smoothing is standard or cleartype\n' >&2; exit 2; }
 [[ -z $wpf || $wpf == hardware || $wpf == software ]] ||
     { printf -- '--wpf-rendering is hardware or software\n' >&2; exit 2; }
+# IPX once set up stays (session/ipx-setup.c keeps its frame type and card too)
+[[ -n $ipx || ! -e /etc/systemd/system/win4wine-ipx.service ]] || ipx=yes
+[[ ${#ipx_options[@]} -eq 0 || $ipx == yes ]] || { printf -- '--ipx-frame and --ipx-device need --ipx\n' >&2; exit 2; }
 [[ -z $media ]] || media=$(realpath -e -- "$media")
 [[ $EUID -ne 0 ]] || { printf 'Run this as the user who will log in, not as root\n' >&2; exit 2; }
 [[ $root != *[[:space:]]* ]] || { printf 'The checkout path must not contain spaces: %s\n' "$root" >&2; exit 2; }
@@ -198,6 +216,24 @@ if command -v pulseaudio >/dev/null && ! command -v pipewire-pulse >/dev/null; t
     packages+=(pulseaudio-module-bluetooth)
 else
     packages+=(libspa-0.2-bluetooth)
+fi
+if [[ $ipx == yes ]]; then
+    # The IPX module is built for this kernel and for later ones (DKMS)
+    packages+=(dkms)
+    [[ -e /lib/modules/$(uname -r)/build ]] || sudo apt-get update
+    # Their headers, in the version of the installed kernel: the meta package of the
+    # kernel's own suite (backports), which then follows its upgrades
+    arch=$(dpkg --print-architecture)
+    if ! dpkg-query -W -f='${Status}' "linux-headers-$arch" 2>/dev/null | grep -q 'install ok installed'; then
+        kernel_version=$(dpkg-query -W -f='${Version}' "linux-image-$arch" 2>/dev/null || true)
+        if [[ -n $kernel_version ]] && apt-cache show "linux-headers-$arch=$kernel_version" >/dev/null 2>&1; then
+            packages+=("linux-headers-$arch=$kernel_version")
+        fi
+    fi
+    # The running kernel's, when the meta package is not (or no longer) its
+    if [[ ! -e /lib/modules/$(uname -r)/build ]] && apt-cache show "linux-headers-$(uname -r)" >/dev/null 2>&1; then
+        packages+=("linux-headers-$(uname -r)")
+    fi
 fi
 missing=()
 for package in "${packages[@]}"; do
@@ -349,6 +385,16 @@ fi
 # back). Where controllers start, it does nothing. plans/bluetooth.md
 if ! sudo "$local/bridge/bluetooth-setup" --check; then
     sudo "$local/bridge/bluetooth-setup"
+fi
+# IPX for network games (--ipx; session/ipx-setup.c, session/ipx-bind.c; "--undo"
+# takes it back). Not worth stopping the setup for: the session does not need it.
+if [[ $ipx == yes ]]; then
+    if ! sudo "$local/bridge/ipx-setup" --check "${ipx_options[@]}"; then
+        sudo "$local/bridge/ipx-setup" "${ipx_options[@]}" ||
+            printf 'IPX is not complete (see above); the setup goes on without it\n' >&2
+    fi
+elif [[ $ipx == no ]]; then
+    sudo "$local/bridge/ipx-setup" --undo
 fi
 # polkit 126 and later (Arch Linux) have no setuid helper; the permission prompt
 # (greeter/permission.c) asks the helper through polkit's socket instead. The

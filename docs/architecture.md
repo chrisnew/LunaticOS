@@ -1080,6 +1080,21 @@ D-Bus. Headphones and speakers play through the sound server's Bluetooth part (`
   `Alias`, renaming; names as UTF-8).
 - **The bench** has no radio: `tools/bench/bluez-mock.py` stands in for `bluetoothd` on the system bus (`bench.sh bt`).
 
+## IPX and DirectPlay
+
+For network games of the 1990s against real Windows 9x machines ([plans/ipx.md](../plans/ipx.md); for users: [ipx.md](ipx.md)). Only with
+`scripts/setup.sh --ipx`, except DirectPlay, which every install has.
+
+- **The kernel module** (`third_party/ipx`, GPL-2.0): Linux dropped IPX in 4.18. Wine's IPX sockets sit on the kernel's, so with
+  the module they work without a patch. `session/ipx-setup.c` (`.local/bridge/ipx-setup`, run as root) installs the source for
+  DKMS, which builds it for each kernel with headers, and for new ones. The kernel loads it at the first IPX socket.
+- **The binding** (`session/ipx-bind.c`, `win4wine-ipx.service`): IPX has to be bound to a card with a frame type. The service binds
+  **one** card, the wired one with a cable, because the module has one primary network and a program that names no network
+  uses only that. The module drops the binding when the card goes down, so the service waits for the kernel's messages
+  about cards (rtnetlink) and binds again; it does not poll, and needs no IP address. It holds only `CAP_NET_ADMIN`.
+- **DirectPlay**: Wine's cannot create a session and has no IPX, so `w4w extras` puts XP's (`dplayx.dll`, `dpwsockx.dll`,
+  `dplaysvr.exe` and the modem and serial connections) into `syswow64`, native for every 32-bit program.
+
 ## The Recycle Bin
 
 XP's own shell32 does all of it: a deleted file moves to `RECYCLER\<user SID>` on its drive under a new name (`D`, the drive's

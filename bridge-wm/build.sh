@@ -123,6 +123,10 @@ helper samba-setup session/samba-setup.c glib-2.0
 # its set-up (scripts/setup.sh runs it as root). plans/bluetooth.md
 root_helper win4wine-bt-retry session/bt-retry.c
 helper bluetooth-setup session/bluetooth-setup.c glib-2.0
+# IPX on the wired network card, for network games (scripts/setup.sh --ipx): the
+# service's program (root; only the C library) and its set-up. plans/ipx.md
+root_helper win4wine-ipx-bind session/ipx-bind.c
+helper ipx-setup session/ipx-setup.c glib-2.0
 # Its shortcuts in My Network Places, written after each change.
 helper network-shortcuts session/network-shortcuts.c gio-2.0 -I"$root/session" "$root/session/w4w.c" -lm
 # XP's lock screen, its Welcome screen (greeter/welcome.c).

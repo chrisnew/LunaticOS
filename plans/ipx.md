@@ -1,11 +1,21 @@
 # Plan: real IPX, to play against real retro machines
 
-Status (2026-12-24): **tasks 1 to 4 are done: IPX works from Windows programs on our Wine, without a Wine patch**, between two
-virtual machines here (kernel 7.3.8, all four frame types). Nothing was changed on the EeePC. The user answered D1 to D4 (all as
-recommended) and Q1 to Q3. **The event starts in the week after, so there are five days: everything has to be ready by
-2026-12-29.** Task 4 is done too: with
-Microsoft's DirectPlay from the XP media, sessions are created and joined over TCP/IP and IPX. **In progress: task 5** (setup).
-The first yes needed from the user is for the EeePC (task 6).
+Status (2026-12-24): **tasks 1 to 5 are done**, the last one with the whole `setup.sh --ipx` on a new Debian in a virtual machine.
+IPX works from Windows programs on our Wine without a Wine patch, and with Microsoft's
+DirectPlay (extras 80) sessions are created and joined over TCP/IP and IPX. **Nothing was changed on the EeePC.** No real game,
+no Windows 98 and no real network card were part of any test yet.
+The user answered D1 to D4 (all as recommended) and Q1 to Q3. **The event starts in the week after, so everything has to be
+ready by 2026-12-29.** The user's Windows 98 virtual machine was not ready on 2026-12-24.
+**Next: task 6, on the EeePC. The user said yes (2026-12-24) to updating it to the new version and running `setup.sh --ipx`, without
+a reboot**, once the setup test in the virtual machine has passed and they have logged off. The EeePC is at e7f68ae8, extras 78,
+Wine up to L0024; the update also brings Wine L0025 (deploy the install from here, never build Wine there).
+They also allowed logging them off with `loginctl terminate-session` (the x11 session on seat0; look first that no Windows
+program is open: on 2026-12-24 at 10:00 there was none). Steps, once the test has passed and its work is pushed:
+1. `wine/container-build.sh --deploy 192.168.1.9` (waits in `wine-install.incoming` while the session runs), log off, run it again
+   to swap it in. `.local/wine-install` here has the digest of the patches (45f7a5a7…, a debug build like the one there).
+2. There: `git fetch fork && git checkout -B master fork/master`, then `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso --ipx`,
+   which also brings the prefix additions (78 to 80) and the bridge.
+3. Check `/proc/net/ipx/interface`, `systemctl status win4wine-ipx`, `dkms status`, `dmesg`; log it. The user logs on again.
 
 Goal: a Windows program on the EeePC uses IPX as it did on XP, with real IPX frames on the Ethernet cable, so that Windows 98
 and DOS machines see the netbook as one more PC. The show: **Age of Empires II on LunaticOS against a real Windows 98 machine,
@@ -94,10 +104,10 @@ Questions, answered on 2026-12-24:
 | 2 | Two Linux virtual machines exchange IPX packets, with every frame type | **done 2026-12-24** (virtual machines) |
 | 3 | The same from Windows programs on our Wine | **done 2026-12-24** (virtual machines), no patch needed |
 | 4 | Microsoft's DirectPlay in the prefix; sessions over TCP/IP and IPX | **done 2026-12-24** (bench and virtual machines; extras 80). AoE 2 itself: task 6 |
-| 5 | Setup installs the module and binds it (`--ipx`) | open |
+| 5 | Setup installs the module and binds it (`--ipx`) | **done 2026-12-24** (virtual machines) |
 | 6 | On the EeePC (**ask first**) | open |
 | 7 | AoE 2 against the Windows 98 virtual machine | open (the Futro) |
-| 8 | The sheet for the event, and the docs | open |
+| 8 | The sheet for the event, and the docs | [docs/ipx.md](../docs/ipx.md) and architecture.md written 2026-12-24; open: the README line and a picture, after task 7 |
 
 Tasks 3 and 4 do not depend on each other. 6 needs 3, 4 and 5.
 
@@ -275,6 +285,37 @@ The EeePC, looked at only (2026-12-24, 11:29): kernel 7.3.4 **with its headers**
 
 Done when: on a fresh virtual machine, `--ipx` and a reboot are enough for task 3's program to work; a second run changes
 nothing; `--undo` leaves nothing behind; and it survives a kernel upgrade from 6.12 to 7.3.
+
+#### As built (2026-12-24)
+
+- `third_party/ipx`: the module unchanged, with our `dkms.conf` (version 20251221) and `ORIGIN.md`.
+- `session/ipx-setup.c` (`.local/bridge/ipx-setup`: `--check`, `--undo`, `--frame`, `--device`) and `tests/ipx_setup.py` (8 tests).
+  A later run without options keeps the frame type and the card.
+- `session/ipx-bind.c` (`win4wine-ipx-bind`) in `win4wine-ipx.service`. **Not a udev rule as planned:** udev says nothing when a card
+  goes down and up, which is when the binding is lost. The service sleeps until the kernel reports a change of a card.
+- **One card, not every wired one, as planned:** the module allows one primary network, and a program that names no
+  network uses only that one. The service takes the wired card with a cable and moves when the cable does.
+- **Never bind a card that is bound already.** Without the primary flag, `ipxitf_create` then loses a reference to the card (read in
+  the code). The service asks first.
+- `setup.sh`: `--ipx`, `--ipx-frame`, `--ipx-device`, `--no-ipx`. The headers come in the version of the installed kernel.
+
+| Checked in the virtual machines | Result |
+|---|---|
+| `ipx-setup` on a system without the module | built for 7.3.8 and 6.12.122 (17 s for both), bound, `--check` 0, a second run changes nothing |
+| A module that does not build (a mistake in the first `dkms.conf`) | reported, exit 1, the service ends quietly |
+| The cable moved from one card to the other and back | the binding follows; a pulled cable is noticed after the driver's 2 s |
+| Card down and up; 200 times quickly | bound again each time, 0.4 s of CPU for all; 0.8 MB of memory |
+| 802.3, back to 802.2, another card | the old binding goes, the new one comes |
+| A reboot | the service runs, IPX is bound without an IP address |
+| `--undo`, twice | module, source, service and program are gone |
+| The whole `setup.sh --ipx` on a new Debian 13 (6.12.122, a Wine install from here, `--no-mono`) | 12 minutes, exit 0; module built, IPX bound, extras 80 with XP's DirectPlay |
+| The same again **without** `--ipx` | 1 minute; IPX kept, the service not restarted, nothing added |
+| A reboot of that machine | the service runs, IPX is bound, `dmesg` clean |
+
+Not tried: a kernel upgrade by apt on that machine (DKMS built the module for both kernels when both were there), and the
+headers' choice on a machine with backports' kernel before the headers are installed (the EeePC has them).
+
+For 2 to 3 s after a card comes up (until the driver reports the link), packets sent are dropped.
 
 ### Task 6: on the EeePC
 
