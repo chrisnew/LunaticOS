@@ -550,6 +550,10 @@ A disk in a USB floppy drive opens as XP's **3½ Floppy (A:)** ([plans/floppy.md
 
 <img src="images/showcase/floppy-my-computer.png" alt="My Computer with 3½ Floppy (A:) and XP's floppy drive icon under Devices with Removable Storage" width="800" />
 
+The drive is there without a disk too, and opening it asks for one and goes on by itself once it is in:
+
+<img src="images/showcase/floppy-insert-disk.png" alt="My Computer with XP's dialog Insert disk: Please insert a disk into drive A:" width="800" />
+
 A new disk waits while a program still uses the last one, as its files would be damaged otherwise.
 
 <img src="images/showcase/floppy-in-use.png" alt="Message: The disk in drive A: cannot be used yet. setup.exe is still using the disk that was in the drive before." width="620" />

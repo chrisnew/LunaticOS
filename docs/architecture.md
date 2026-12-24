@@ -722,6 +722,10 @@ are put in and need no eject: UDisks2 unmounts a disk that was taken out. `remov
 - **A disk changed within one poll** (the kernel looks every 2 s) leaves the last one mounted: `removable.c` unmounts it first.
 - **Mounted with `flush`, not `sync`**: written at once after a file is closed, so the copy dialog closes a little before the drive is done. Wait for its
   light. With `sync`, 192 KB took 74 s instead of 4 s on a virtual drive as slow as a floppy.
+- **The drive is there without a disk.** mountmgr announces A: as the drive is plugged in (Wine L0026), and a path on it then fails with
+  `ERROR_NOT_READY` (L0027: a device link `a::` in `dosdevices` without a root link `a:`), so Explorer asks for a disk.
+- **`xptray.c` treats a removable A: or B: as a floppy drive.** Only the drive itself has a sound, Found New Hardware and a line in Safely Remove
+  Hardware. A disk that comes or goes has none of these, and no AutoPlay.
 
 ### Encrypted drives (LUKS)
 

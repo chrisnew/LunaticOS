@@ -1163,6 +1163,7 @@ typedef struct
     BOOL media;             /* it has a volume */
     BOOL stick;             /* a USB stick or memory card: real hardware */
     BOOL sd;                /* on an SD bus */
+    BOOL floppy;            /* a floppy drive, A: or B: */
     BOOL image;             /* a disc image's drive (mountmgr.sys: a file's) */
     BOOL at_logon;          /* there before xptray, and not yet mounted */
     ULONGLONG unmounted;    /* when its volume went */
@@ -1227,23 +1228,24 @@ static BOOL query_drive(int index, DRIVE *drive)
         }
         CloseHandle(device);
     }
+    drive->floppy = drive->stick && index < 2;
     if (drive->stick && !drive->serial[0])
         swprintf(drive->serial, ARRAYSIZE(drive->serial), L"volume %08lx", serial);
     return TRUE;
 }
 
-/* What Safely Remove Hardware lists: sticks and disc images with a volume.
- * A computer's own CD drive is not, as on XP. */
+/* What Safely Remove Hardware lists: sticks and disc images with a volume, and
+ * floppy drives, with a disk or without. A computer's own CD drive is not, as on XP. */
 static BOOL removable(const DRIVE *drive)
 {
-    return drive->listed && drive->media && (drive->stick || drive->image);
+    return drive->listed && (drive->floppy || (drive->media && (drive->stick || drive->image)));
 }
 
 static void hotplug_icon(void)
 {
     WCHAR tip[64];
     BOOL show = GetTickCount64() < balloon_until;
-    for (int i = 2; i < 26; i++) show |= removable(&drives[i]);
+    for (int i = 0; i < 26; i++) show |= removable(&drives[i]);
     xp_string(L"stobject.dll", 211, L"Safely Remove Hardware", tip, ARRAYSIZE(tip));
     set_icon(ID_HOTPLUG, show, show ? xp_icon(13) : NULL, tip, NULL, NULL, 0);
 }
@@ -1343,7 +1345,9 @@ static void drive_arrived(int index)
     if (!query_drive(index, &drive)) return;
     /* Back again: the next eject is told of anew. */
     if (drive.serial[0] && !wcscmp(drive.serial, safe_serial)) safe_serial[0] = 0;
-    drive.listed = drive.media = TRUE;
+    drive.listed = TRUE;
+    /* A floppy drive arrives without a disk. Its disks come and go unannounced, as on XP. */
+    if (!drive.floppy) drive.media = TRUE;
     KillTimer(window, TIMER_EJECTED + index);
     drives[index] = drive;
     if (!had_media)
@@ -1356,7 +1360,7 @@ static void drive_arrived(int index)
             else device_sound(TRUE);
             if (drive.stick) found_new_hardware(&drive);
         }
-        if (!again && !quiet && !ejecting[index]) autoplay(index);
+        if (!again && !quiet && !ejecting[index] && !drive.floppy) autoplay(index);
     }
     hotplug_icon();
 }
@@ -1371,15 +1375,16 @@ static void drive_removed(int index, UINT flags)
          * reader cannot be powered off stays, and is safe to take out. */
         drives[index].media = FALSE;
         drives[index].unmounted = GetTickCount64();
-        if (drive.stick) SetTimer(window, TIMER_EJECTED + index, 3000, NULL);
+        if (drive.stick && !drive.floppy) SetTimer(window, TIMER_EJECTED + index, 3000, NULL);
     }
     else
     {
         KillTimer(window, TIMER_EJECTED + index);
         memset(&drives[index], 0, sizeof(drives[index]));
         device_sound(FALSE);
-        /* Unmounted first: ejected, not pulled out. */
-        if (drive.stick && !drive.media) safe_to_remove(&drive);
+        /* Unmounted first: ejected, not pulled out. A floppy drive without a disk
+         * tells nothing: WM_EJECTED does. */
+        if (drive.stick && !drive.floppy && !drive.media) safe_to_remove(&drive);
     }
     hotplug_icon();
 }
@@ -1444,7 +1449,7 @@ static void open_my_computer(void)
 static void scan_drives(void)
 {
     DWORD present = GetLogicalDrives();
-    for (int i = 2; i < 26; i++)
+    for (int i = 0; i < 26; i++)
         if ((present & (1u << i)) && query_drive(i, &drives[i]))
         {
             drives[i].listed = TRUE;
@@ -1534,7 +1539,7 @@ static void eject(int index)
     ejecting[index] = TRUE;
     ejected[index] = drives[index];
     /* The stick's other partitions go with it. */
-    for (int j = 2; j < 26 && drives[index].stick; j++)
+    for (int j = 0; j < 26 && drives[index].stick; j++)
         if (drives[j].listed && drives[j].stick && !wcscmp(drives[j].serial, drives[index].serial)) letters |= 1u << j;
     if ((thread = CreateThread(NULL, 0, eject_thread, (void *)(((UINT_PTR)letters << 5) | index), 0, NULL)))
         CloseHandle(thread);
@@ -1551,7 +1556,7 @@ static void hotplug_menu(void)
     int command;
 
     xp_string(L"stobject.dll", 216, L"Safely remove %s", format, ARRAYSIZE(format));
-    for (int i = 2; i < 26; i++)
+    for (int i = 0; i < 26; i++)
     {
         int count = 0;
         if (done[i] || !removable(&drives[i])) continue;
@@ -3650,7 +3655,7 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
         if ((wparam == DBT_DEVICEARRIVAL || wparam == DBT_DEVICEREMOVECOMPLETE) && volume &&
             volume->dbcv_devicetype == DBT_DEVTYP_VOLUME)
             /* Answer at once: the broadcaster waits. */
-            for (int i = 2; i < 26; i++)
+            for (int i = 0; i < 26; i++)
                 if (volume->dbcv_unitmask & (1u << i))
                     PostMessageW(hwnd, WM_DRIVE, i, MAKELPARAM(wparam == DBT_DEVICEARRIVAL, volume->dbcv_flags));
         if ((wparam == DBT_DEVICEARRIVAL || wparam == DBT_DEVICEREMOVECOMPLETE) && radio &&

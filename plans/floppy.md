@@ -1,6 +1,6 @@
 # Plan: floppy disks in a USB drive, as A:
 
-Status (2026-12-25): **tasks 1 and 2 are done** (bench and virtual machine; not on the EeePC). Next: task 3. The findings below were tried on 2026-12-25 with the real UDisks2 in a virtual
+Status (2026-12-25): **tasks 1 to 4 are done** (bench and virtual machine; not on the EeePC). Next: task 5, which needs the user's yes for the EeePC. The findings below were tried on 2026-12-25 with the real UDisks2 in a virtual
 machine and with XP's Explorer on the bench, **not with a real floppy drive**: there is none yet, the user has asked whether
 someone can bring one. D1 and D2 are answered ([Decisions](#decisions)): Format is wanted before the event, and disks may be written to.
 
@@ -22,8 +22,8 @@ The event is in the week after 2026-12-29, and the drive may first be seen there
 |---|---|---|---|---|---|
 | 1 | Test tools: a floppy drive in the bench's fake UDisks2, and a virtual machine with a real one | before the event | done 2026-12-25 | bench, virtual machine | with task 2 |
 | 2 | `removable.c`: mount floppies, and never a second disk over a first one still in use | before the event | done 2026-12-25 | bench, virtual machine | this file's commit |
-| 3 | Wine: A: without a disk, "no disk" error, FAT instead of NTFS, the drive's name and serial | before the event | open | | |
-| 4 | `xptray.c`: sound, Found New Hardware and Safely Remove for A: and B: | before the event | open | | |
+| 3 | Wine: A: without a disk, "no disk" error, FAT instead of NTFS, the drive's name and serial | before the event | done 2026-12-25 | bench | Wine L0026, L0027 |
+| 4 | `xptray.c`: sound, Found New Hardware and Safely Remove for A: and B: | before the event | done 2026-12-25 | bench | this file's commit |
 | 5 | On the EeePC (ask first), docs and pictures | before the event | open | | |
 | 6 | With a real drive: the checklist | when there is one | waits for a drive | | |
 | 7 | XP's Format dialog | before the event (D1) | open | | |
@@ -50,7 +50,7 @@ Taken without asking: no AutoPlay for floppies; the letter is A: (B: for a secon
   write to that file, the IPX machines `a` and `b` are clones of it.
 - Use a bench container of your own, `w4w-floppy`. The others belong to other work.
 - The EeePC is the user's live machine: ask before every step there. A Wine install and `xptray.exe` need a new logon.
-- Next free numbers on 2026-12-25: Wine patch L0026, extras 81. Check again (`ls wine/patches`, `const Version` in
+- Next free numbers on 2026-12-25: Wine patch L0028, extras 81. Check again (`ls wine/patches`, `const Version` in
   `w4w/internal/extras/extras.go`).
 
 ## Findings (2026-12-25)
@@ -198,6 +198,20 @@ A:\, which then opens `A:\DISK2.TXT`). If it cannot continue, write it down in B
 
 ## Task 3: Wine (skill `wine-patch`, a new patch, probably L0026)
 
+**As built (2026-12-25)**: two patches, L0026 (mountmgr, verdict `maybe`) and L0027 (ntdll, verdict `good`). Checked on the bench:
+
+- `tests/hotplug-probe.c list`: without a disk, the volume, the root, a file and a new file on A: all give 21, also when the drive was there at logon. Each disk has its own
+  label and serial number, "FAT", and the drive its bus and vendor.
+- A: without a disk: Explorer shows **"Insert disk: Please insert a disk into drive A:."** (not string 4102, which was expected).
+  A disk put in while it is open closes it, and A: opens by itself within 2 s. [Picture](../docs/images/showcase/floppy-insert-disk.png).
+- A: appears in an open My Computer window by itself, but between 1.5 and 6 s after the drive was plugged in. It stays when the disk is taken out.
+- A:'s menu has no Eject (step 3), so only Safely Remove powers the drive off.
+- A stick, a card and an encrypted stick are as before. `tests/iso_mount.py` passes; **a mounted ISO was not tried with this Wine** (the fake UDisks2 has none): task 5 does.
+- A blank disk gives 21, like no disk (step 4), until task 7.
+- The bench's shared `.local/wine-install` does not have the patches yet, as other sessions run from it: `wine/container-build.sh` first in task 5.
+
+What follows is the plan.
+
 In `dlls/mountmgr.sys/dbus.c` and `device.c`:
 
 1. **Pass `hotplug` for `DEVICE_FLOPPY` too**, without the tests of `stick` for size and file system: an empty floppy drive stays a drive.
@@ -221,6 +235,10 @@ The patch has its `Upstream:` verdict (likely `maybe`) and its row in [docs/patc
 
 ## Task 4: `xp-explorer/helpers/xptray.c`
 
+**As built (2026-12-25)**: as planned. On the bench, the drive shows Found New Hardware, and its disks no balloon and no AutoPlay. Safely Remove lists A: beside a stick and a card,
+and takes it away with one "Safe To Remove Hardware". Pulling the plug shows none. The sounds were only checked in the code (it plays one for the drive alone), not heard.
+What follows is the plan.
+
 1. The loops over `drives[]` that start at 2 (`hotplug_icon`, `scan_drives`, `eject`, `hotplug_menu`, `WM_DEVICECHANGE`) start at 0.
 2. `DRIVE` gets `floppy` (a stick at A: or B:), and `drive_arrived` starts no AutoPlay for it.
 3. **A disk going in or out makes no sound and no balloon**; only the drive itself does. `drive_removed` with `DBTF_MEDIA` sets a timer that says "Safe To Remove
@@ -233,7 +251,8 @@ The patch has its `Upstream:` verdict (likely `maybe`) and its row in [docs/patc
 ## Task 5: EeePC, docs, pictures
 
 - Setup: tasks 2 to 4 come with the normal build and a Wine install; no new package (Format adds `dosfstools`). Run `scripts/setup.sh`'s steps as for any other install.
-- **Ask first**, then deploy (skill `eeepc`), with a new logon. Without a drive, check there only that a stick and an ISO still work.
+- `wine/container-build.sh` first (L0026, L0027).
+- **Ask first**, then deploy (skill `eeepc`), with a new logon. Without a drive, check there that a stick and an ISO still work, and listen for a stick's sound.
 - [docs/architecture.md](../docs/architecture.md): "Floppy drives" under Removable drives, with the danger and why `/proc` is searched. [docs/showcase.md](../docs/showcase.md): My Computer with
   A:, from the bench until a real one can be photographed. `xp-explorer/help/drives.htm`: a line on taking a disk out. LOG.md entry.
 
