@@ -282,3 +282,9 @@ Explorer holds a balloon back while the user is idle: `drive NAME move 500 300 m
 - `tests/linux_apps.py --wine` needs the `ja_JP.UTF-8` locale, which the image has.
 - The lock screen's password for user `tester` is `Secret ^1`.
 - When done for the day, `stop` the session. `rm` the container only when its state is no longer needed.
+
+## Kernel modules: two virtual machines
+
+A container shares this machine's kernel, so a kernel module is never tried on the bench. `tools/ipx-vm.sh` (usage in its head)
+runs two Debian 13 machines in QEMU, joined by a private cable, with this checkout's Wine as a read-only share. It was made for IPX
+([plans/ipx.md](../../../plans/ipx.md)). `clone` gives both a clean disk again in seconds.

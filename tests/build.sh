@@ -43,6 +43,7 @@ compile "$out/foreground-focus-test.exe" -mwindows "$root/tests/foreground-focus
 compile "$out/alt-tab-test.exe" -municode "$root/tests/alt-tab.c" -luser32
 compile "$out/show-cursor-test.exe" "$root/tests/show-cursor.c" -luser32 -lgdi32
 compile "$out/midi-synth-test.exe" "$root/tests/midi-synth.c" -lwinmm
+compile "$out/ipx-test.exe" "$root/tests/ipx.c" -lws2_32
 compile "$out/bluetooth-radio-test.exe" "$root/tests/bluetooth-radio.c" -lbthprops
 compile "$out/bluetooth-service-test.exe" "$root/tests/bluetooth-service.c" -lbthprops
 compile "$out/bluetooth-services-test.exe" "$root/tests/bluetooth-services.c" -lbthprops
