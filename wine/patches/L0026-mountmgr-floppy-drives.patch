@@ -1,0 +1,94 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] mountmgr: a USB floppy drive is a drive with or without a disk
+
+Purpose: a USB floppy drive is in My Computer as A: from the moment it is
+plugged in, and its disks show their own label, serial number and "FAT".
+XP behavior: a floppy drive has its letter without a disk. Its disks are FAT12,
+which XP reports as "FAT", with the serial number in the boot sector.
+Wine before: UDisks2 reports a floppy drive whether or not a disk is in it, and
+mountmgr made A: for it, but announced the letter only when the first disk was
+mounted, so that programs did not learn of an empty drive. A disk was reported
+as NTFS with a made-up serial number, and the drive had no storage descriptor.
+Change: a floppy drive UDisks2 calls removable gets the information sticks and
+cards have since 0168: bus, vendor, product, serial number, and the disk's ID as
+the volume serial number. Its FAT is reported as "FAT", not FAT32. An empty
+floppy drive is announced with DBT_DEVICEARRIVAL without DBTF_MEDIA; its disks
+then come and go with DBTF_MEDIA.
+Evidence: tests/hotplug-probe.c (list, watch) on the bench with
+tools/bench/udisks-mock.py: a drive without a disk, two disks one after the
+other, the drive pulled out; a USB stick, a card and an encrypted stick beside it
+are reported as before. Not yet seen with a real drive.
+Scope: all programs; floppy drives UDisks2 reports.
+Upstream: maybe: the arrival of an empty drive and the FAT type are general, but
+they rest on 0163's and 0168's reporting of removable drives
+---
+ dlls/mountmgr.sys/dbus.c   | 11 +++++++----
+ dlls/mountmgr.sys/device.c |  8 +++++++-
+ 2 files changed, 14 insertions(+), 5 deletions(-)
+
+diff --git a/dlls/mountmgr.sys/dbus.c b/dlls/mountmgr.sys/dbus.c
+index 4c0810b..337cec2 100644
+--- a/dlls/mountmgr.sys/dbus.c
++++ b/dlls/mountmgr.sys/dbus.c
+@@ -418,7 +418,7 @@ static void udisks2_add_device( const char *udi, DBusMessageIter *dict, DBusMess
+     enum device_type drive_type = DEVICE_UNKNOWN;
+     struct hotplug_info hotplug = { NULL, NULL, "", NULL, NULL, NULL, NULL };
+     dbus_uint64_t size = 0;
+-    BOOL stick, has_filesystem = FALSE;
++    BOOL stick, floppy, has_filesystem = FALSE;
+ 
+     while ((iface = udisks_next_dict_entry( block, &iter )))
+     {
+@@ -496,6 +496,9 @@ static void udisks2_add_device( const char *udi, DBusMessageIter *dict, DBusMess
+     /* A removable drive that is neither optical nor a floppy drive: a USB stick
+      * or the card in a reader, whatever file system it holds. */
+     stick = removable && drive_type == DEVICE_UNKNOWN;
++    /* A floppy drive is a drive without a disk too: UDisks2 does not say whether
++     * there is one, only which file system it holds. */
++    floppy = removable && drive_type == DEVICE_FLOPPY;
+ 
+     if (type)
+     {
+@@ -524,13 +527,13 @@ static void udisks2_add_device( const char *udi, DBusMessageIter *dict, DBusMess
+             return;
+         }
+         if (drive_type == DEVICE_UNKNOWN) drive_type = DEVICE_HARDDISK;
+-        hotplug.drive = drive;
+-        hotplug.fs_type = type;
+     }
++    hotplug.drive = drive;
++    hotplug.fs_type = type;
+     if (device)
+     {
+         if (removable) queue_device_op( ADD_DOS_DEVICE, udi, device, mount_point, drive_type, guid_ptr, id, label,
+-                                        NULL, stick ? &hotplug : NULL );
++                                        NULL, stick || floppy ? &hotplug : NULL );
+         else if (guid_ptr) queue_device_op( ADD_VOLUME, udi, device, mount_point, DEVICE_HARDDISK_VOL, guid_ptr, id,
+                                             label, NULL, NULL );
+     }
+diff --git a/dlls/mountmgr.sys/device.c b/dlls/mountmgr.sys/device.c
+index 8337f17..3fa159e 100644
+--- a/dlls/mountmgr.sys/device.c
++++ b/dlls/mountmgr.sys/device.c
+@@ -1338,7 +1338,7 @@ static void set_hotplug_volume_info( struct volume *volume, const struct hotplug
+     if (volume->fs_type != FS_UNKNOWN || !hotplug->fs_type) return;
+     /* exFAT as FAT32, the nearest there is: XP shows no file system it cannot know */
+     if (strcmp( hotplug->fs_type, "vfat" ) && strcmp( hotplug->fs_type, "exfat" )) return;
+-    volume->fs_type = FS_FAT32;
++    volume->fs_type = volume->device->type == DEVICE_FLOPPY ? FS_FAT1216 : FS_FAT32;
+ 
+     /* FAT's and exFAT's ID is the volume serial number */
+     if (hotplug->fs_uuid && sscanf( hotplug->fs_uuid, "%4x-%4x%c", &high, &low, &end ) == 2)
+@@ -1424,6 +1424,12 @@ found:
+             event = DBT_DEVICEREMOVECOMPLETE;
+             flags = DBTF_MEDIA;
+         }
++        else if (!mount_point && type == DEVICE_FLOPPY && !drive->announced)
++        {
++            /* a floppy drive is there before a disk is */
++            event = DBT_DEVICEARRIVAL;
++            drive->announced = TRUE;
++        }
+     }
+     set_volume_info( volume, drive, device, mount_point, type, guid, label, disk_serial );
+     if (udi)

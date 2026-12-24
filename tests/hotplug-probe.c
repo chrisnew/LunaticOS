@@ -1,11 +1,13 @@
 /* Removable drives as a Windows program sees them: USB sticks, memory cards and
- * mounted disc images (Wine patches 0163, 0168-0170; the XP shell's hotplug UI).
+ * mounted disc images (Wine patches 0163, 0168-0170), floppy drives (L0026, L0027; the XP shell's hotplug UI).
  *
- *   hotplug-probe.exe list [OUT]            every drive from D: on: type, label, file
+ *   hotplug-probe.exe list [OUT]            every drive but C: and Z:: type, label, file
  *                                           system, size and storage descriptor.
  *                                           Prints PASS when every DRIVE_REMOVABLE
  *                                           drive says its media is removable and
- *                                           that it is on a USB or SD bus
+ *                                           that it is on a USB or SD bus, and when
+ *                                           a removable drive or CD drive without a
+ *                                           disk says ERROR_NOT_READY everywhere
  *   hotplug-probe.exe watch SECONDS [OUT]   the WM_DEVICECHANGE messages a top-level
  *                                           window gets, as they come
  *   hotplug-probe.exe eject LETTER [OUT]    IOCTL_STORAGE_EJECT_MEDIA to the volume,
@@ -52,7 +54,7 @@ static BOOL describe(WCHAR letter)
     WCHAR root[] = L"A:\\", label[64] = L"", fs[32] = L"";
     DWORD serial = 0, done, type;
     ULARGE_INTEGER free_bytes, total;
-    BOOL ok = TRUE;
+    BOOL ok = TRUE, ready = TRUE;
     HANDLE volume;
 
     root[0] = letter;
@@ -60,7 +62,23 @@ static BOOL describe(WCHAR letter)
     say("%c: %s", (char)letter, type < ARRAYSIZE(types) ? types[type] : "?");
     if (GetVolumeInformationW(root, label, ARRAYSIZE(label), &serial, NULL, NULL, fs, ARRAYSIZE(fs)))
         say(", label '%ls', volume serial %08lx, %ls", label, serial, fs);
-    else say(", no volume (error %lu)", GetLastError());
+    else
+    {
+        DWORD error = GetLastError(), root_error, file_error, new_error;
+        WCHAR path[] = L"A:\\folder\\file.txt";
+        path[0] = letter;
+        root_error = GetFileAttributesW(root) == INVALID_FILE_ATTRIBUTES ? GetLastError() : 0;
+        file_error = GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES ? GetLastError() : 0;
+        wcscpy(path + 3, L"new.txt");
+        volume = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_NEW, 0, NULL);
+        new_error = volume == INVALID_HANDLE_VALUE ? GetLastError() : 0;
+        if (volume != INVALID_HANDLE_VALUE) CloseHandle(volume);
+        say(", no volume (error %lu; its root %lu, a file %lu, a new file %lu)", error, root_error, file_error,
+            new_error);
+        if (type == DRIVE_REMOVABLE || type == DRIVE_CDROM)
+            ready = error == ERROR_NOT_READY && root_error == ERROR_NOT_READY && file_error == ERROR_NOT_READY &&
+                    new_error == ERROR_NOT_READY;
+    }
     if (GetDiskFreeSpaceExW(root, NULL, &total, &free_bytes))
         say(", %llu of %llu MB free", free_bytes.QuadPart >> 20, total.QuadPart >> 20);
     say("\n");
@@ -89,7 +107,7 @@ static BOOL describe(WCHAR letter)
         say("    the volume cannot be opened (error %lu)\n", GetLastError());
         ok = type != DRIVE_REMOVABLE;
     }
-    return ok;
+    return ok && ready;
 }
 
 static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
@@ -165,8 +183,8 @@ int main(void)
     {
         DWORD drives = GetLogicalDrives();
         BOOL ok = TRUE;
-        for (int i = 3; i < 26; i++)
-            if (drives & (1u << i) && i != 'Z' - 'A') ok &= describe(L'A' + i);
+        for (int i = 0; i < 26; i++)
+            if (drives & (1u << i) && i != 2 && i != 'Z' - 'A') ok &= describe(L'A' + i);
         say("%s\n", ok ? "PASS" : "FAIL");
         return !ok;
     }
