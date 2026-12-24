@@ -2,8 +2,8 @@
 
 Status (2026-12-23): **tasks 1, 2, 2b, 3a, 3c, 5, 7 and "Use only one processor" (3b) are done and on the EeePC** (repo bcaf74e7, extras 75,
 Wine up to L0021): one tab of ours, called **Compatibility**. **.NET 11 runs on the EeePC**: a console program in 1.5 s, a window 3.8 s after the
-start (6.2 s the first time), checked in the user's session ([LOG.md](../tools/eeepc/LOG.md)). Open, none of it begun: 3b's software
-drawing and task 6 (hiding features). **The virtual
+start (6.2 s the first time), checked in the user's session ([LOG.md](../tools/eeepc/LOG.md)). Open, both waiting for the user since 2026-12-24: 3b's software
+drawing and task 6 (hiding features); see below. **The virtual
 desktop of 3b is on the EeePC** (2026-12-23 23:39, repo 6caad8c3, Wine up to L0023, extras 76) and was tried there in the user's session with
 3D Pinball and Half-Life Alpha: it works. Fixed since and deployed (2026-12-24, L0022 changed, wm.c, proxy.c, extras 77): the
 icons of the user's shortcuts over the game, the title (now "game.exe - Virtual Desktop", the user's wish), a window behind the taskbar, and the
@@ -33,6 +33,8 @@ tab of Calculator's shortcut; Calculator, started from Start, Run, is classic wi
 takes Direct3D away; the findings and the recommendation are in "3b, software drawing: what it would be good for". **Open questions for the user:**
 (1) may the probe and AoE 2 be measured with it on the EeePC (nothing is built or installed for that)? (2) build the box? Recommended:
 measure first, build it if AoE 2 draws correctly and needs less CPU than with OpenGL.
+**Hiding processor features (task 6), 2026-12-24:** the proposal is written, no code. **Open question (3):** leave it out? Recommended: yes, as no
+program that needs it is known and XP had no such fix either.
 
 The user agreed (2026-12-23) that Wine changes `CPUID` in a program's memory, only for programs where the emulation is turned on.
 Paint.NET 5.1, the user's test, has a plan of its own, [paint-net.md](paint-net.md), which the user works on in another session; it uses
@@ -78,7 +80,7 @@ colors.
 | 4b | 256 colors | left out (the user, 2026-12-24), after the probe on the bench the same day |
 | 4c | 640x480 | done with "Run in a window of this size" (3b), as the user agreed 2026-12-24; the real screen's mode is not changed |
 | 5 | Probe on the EeePC: do the missing instructions all trap? What does a trap cost? | done on the EeePC 2026-12-23: all 123 forms trap; 7.5 us a trap |
-| 6 | Hide processor features | open; `CPUID` can be answered since task 7 (64-bit) |
+| 6 | Hide processor features | proposal written 2026-12-24: leave it out; waits for the user |
 | 7 | Emulate SSE4.1, SSE4.2 and POPCNT; .NET 11 starts | done 2026-12-23 (Wine L0021, extras 74); on the EeePC the same day, console and window |
 
 Tasks 1 to 3 are the feature. Tasks 5 to 7 do not hold them up.
@@ -422,6 +424,47 @@ handler in Wine, the upper bound.
   traps, and answers in its handler. The same two bytes also occur inside other instructions and in data, so this is only for
   programs the user chose, only in their executable sections, and it can break one.
 - For 64-bit programs only "Automatic" and "Emulate" are offered: SSE2 is part of x86-64.
+
+**The proposal** (2026-12-24, no code): **leave it out until a program needs it.**
+
+**Which old programs would need it: none found.**
+
+- XP's own compatibility database (`sysmain.sdb`, its names and descriptions read, nothing disassembled) uses 409 different fixes and layers. None hides a
+  processor feature. About the processor there are two: `SingleProcAffinity` (16 uses: Army Men, X-Wing vs. TIE Fighter …), which is our "Use only
+  one processor", and `EmulateSlowCPU` (27 uses: Red Alert 2, 1602 AD, Fifa 2001 …), which slows down the *timer* that programs measure speed by.
+- A web search found no old Windows game that breaks because of MMX or SSE. The known case of a wrong processor check is the Java compiler
+  (`symcjit.dll`) in [Oracle 8i's installer](https://www.itninja.com/software/oracle/oracle-client/8-39) on the Pentium 4. It goes by the processor's
+  identification, not by a feature. The Atom is of another family (6, as the Pentium III), so it should not happen here.
+- The EeePC's features are MMX, SSE, SSE2, SSE3 and SSSE3. Programs of XP's time know the first three and the Atom has them properly. They
+  do not ask for the other two.
+- A program that wants *more* than the Atom has is helped by emulating (task 7), not by hiding.
+
+**What could be offered, if one turns up**, for 32-bit programs: "Pentium (no MMX)", "Pentium II (MMX)", "Pentium III (SSE)". 64-bit programs
+always need SSE2, so nothing useful is left for them.
+
+**What 32-bit programs need beyond L0021:**
+
+| Part | Now | Needed |
+|---|---|---|
+| Finding `CPUID` in the code | reads each function from its start, from the exception table | 32-bit programs have no such table: starts would have to come from the entry point, exports and the calls found on the way, or the two bytes are taken on trust |
+| Telling the Unix side | 64-bit ntdll only | the call has to go through `wow64.dll` |
+| The trap | the handler leaves out everything but 64-bit code | the same answer for 32-bit code |
+| `IsProcessorFeaturePresent` | 32-bit ntdll already asks the 64-bit side | the answer per process: small. Programs that read the shared page themselves cannot be fooled, as it is the same for all |
+
+A guess: two to three times the work of "Disable visual themes", plus a test program for it.
+
+**The risks:**
+
+- Games of that time are often packed or have copy protection (SafeDisc). Their code is not there yet when the module is loaded, so its `CPUID` is
+  missed; and one that checks its own code finds it changed and stops. Those are just the programs that this is for.
+- Bytes that are not an instruction could be changed. In seven open source 32-bit DLLs (Wine Mono's) all 9 places were real ones, in 64-bit .NET 11
+  2 of 46 were not. That sample is too small to rely on.
+- A half answer is worse than none: a program that hears "no SSE" from `CPUID` and "SSE" from Windows is in a state that no real PC had.
+- It could not be shown to work: without a program that needs it there is only our own test.
+
+**If one turns up:** first try it on real XP in qemu, once with `-cpu pentium3` (or `pentium`, `pentium2`) and once with `-cpu n270`, an Atom.
+That needs no code and shows whether the features are the cause at all. (The emulated PC of `tools/bench/old-cpu` cannot do it: its 64-bit Linux
+needs SSE2 itself.)
 
 ## Task 7: emulate x86-64-v2 (optional)
 
