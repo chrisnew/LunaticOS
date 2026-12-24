@@ -290,6 +290,7 @@ U0016-win32u-refit-frames.patch
 U0017-user32-themed-caption-button-widths.patch
 U0018-uxtheme-themed-frame-hit-test.patch
 L0024-uxtheme-user32-disable-themes-layer.patch
+L0025-wined3d-softdraw-layer.patch
 U0020-setupapi-win2k-disk-prompts.patch
 U0021-uxtheme-external-frame-painted-once.patch
 U0022-win32u-uxtheme-external-folder-resize.patch

@@ -1,0 +1,48 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] wined3d: a program can draw without 3D
+
+Purpose: "Draw without Direct3D" for one 2D program that is drawn wrongly or
+slowly through OpenGL, such as a DirectDraw game that copies many small pictures.
+XP behavior: XP has the same as a fix in its compatibility database
+(ForceDirectDrawEmulation, for four games), not on its Compatibility tab.
+Wine before: wined3d's "renderer" could be set for all programs, by file name
+(AppDefaults) or with WINE_D3D_CONFIG, not for a program's path.
+Change: with SOFTDRAW in __COMPAT_LAYER, where ntdll puts a program's layers
+(L0017, L0018), wined3d uses the renderer that "gdi" stands for: DirectDraw's
+surfaces are in memory and GDI brings them to the window. It wins over the
+registry; a renderer in WINE_D3D_CONFIG wins over it.
+Evidence: tests/soft-draw.c passes, 32-bit and 64-bit; without the patch five of
+its checks fail. tests/d3d-renderer.c shows what works with the renderer.
+Scope: programs with the word; no opt-in. Direct3D programs of any version do
+not start with it; OpenGL ones are not changed.
+Upstream: no: the word is our own setting's, and Wine has "renderer" for this
+---
+ dlls/wined3d/wined3d_main.c | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/dlls/wined3d/wined3d_main.c b/dlls/wined3d/wined3d_main.c
+index 91d8dd5..f54ed24 100644
+--- a/dlls/wined3d/wined3d_main.c
++++ b/dlls/wined3d/wined3d_main.c
+@@ -31,6 +31,7 @@
+ #define VK_NO_PROTOTYPES
+ #include "wine/vulkan.h"
+ #include <vkd3d_utils.h>
++#include "wine/win4wine.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(d3d);
+ WINE_DECLARE_DEBUG_CHANNEL(vkd3d);
+@@ -470,6 +471,13 @@ static BOOL wined3d_dll_init(HINSTANCE hInstDLL)
+         }
+     }
+ 
++    /* The program's own compatibility setting: before the registry, after the variable. */
++    if (win4wine_has_layer("softdraw") && get_config_key(0, 0, env, "renderer", buffer, sizeof(buffer)))
++    {
++        TRACE("Disabling 3D support for this program.\n");
++        wined3d_settings.renderer = WINED3D_RENDERER_NO3D;
++    }
++
+     if (appkey) RegCloseKey( appkey );
+     if (hkey) RegCloseKey( hkey );
+ 

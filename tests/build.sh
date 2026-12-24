@@ -143,6 +143,7 @@ compile "$out/disable-themes-test.exe" -municode "$root/tests/disable-themes.c" 
 compile "$out/colors-256-test.exe" -municode "$root/tests/colors-256.c" -ladvapi32 -lgdi32 -luser32 -lddraw -ldxguid
 compile "$out/d3d-renderer-test.exe" "$root/tests/d3d-renderer.c" "$root/tests/d3d-renderer-8.c" "$root/tests/d3d-renderer-9.c" \
     -lddraw -ld3d9 -ld3d11 -ldxguid -lopengl32 -lgdi32 -luser32
+compile "$out/soft-draw-test.exe" -municode "$root/tests/soft-draw.c" -ladvapi32 -ldxguid -luser32
 case ${MINGW_CC:-} in  # 64-bit only
     x86_64*) compile "$out/cpu-v2-test.exe" -Wno-array-bounds "$root/tests/cpu-v2.c" ;;
 esac

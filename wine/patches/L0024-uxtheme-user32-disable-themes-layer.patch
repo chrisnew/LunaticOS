@@ -27,8 +27,8 @@ Upstream: maybe: XP's own layer name and documented functions, but it rests on L
 ---
  dlls/user32/sysparams.c |  1 +
  dlls/uxtheme/system.c   |  6 ++++++
- include/wine/win4wine.h | 28 ++++++++++++++++++++++++++++
- 3 files changed, 35 insertions(+)
+ include/wine/win4wine.h | 31 +++++++++++++++++++++++++++++++
+ 3 files changed, 38 insertions(+)
 
 diff --git a/dlls/user32/sysparams.c b/dlls/user32/sysparams.c
 index d536555..27cc6fc 100644
@@ -81,38 +81,41 @@ index bd1b278..dc2fb4a 100644
      UXTHEME_InitThemeChangeWatch();
      ThemeHooksInstall();
 diff --git a/include/wine/win4wine.h b/include/wine/win4wine.h
-index b45e616..06194e3 100644
+index b45e616..b4c341a 100644
 --- a/include/wine/win4wine.h
 +++ b/include/wine/win4wine.h
-@@ -143,6 +143,34 @@ static inline enum win4wine_shell win4wine_shell(void)
+@@ -143,6 +143,37 @@ static inline enum win4wine_shell win4wine_shell(void)
      return kind;
  }
  
-+/* Whether the program runs without visual styles: DISABLETHEMES among its
-+ * compatibility layers, which ntdll puts into __COMPAT_LAYER. Needs no opt-in. */
++/* Whether NAME, in lower case, is among the program's compatibility layers, which
++ * ntdll puts into __COMPAT_LAYER. */
++static inline BOOL win4wine_has_layer(const char *name)
++{
++    DWORD error = GetLastError(), len;
++    WCHAR layers[768], *p = layers;
++    BOOL found = FALSE;
++
++    len = GetEnvironmentVariableW( L"__COMPAT_LAYER", layers, ARRAY_SIZE(layers) );
++    if (!len || len >= ARRAY_SIZE(layers)) layers[0] = 0;
++    while (*p && !found)
++    {
++        /* separators, and marks of later Windows */
++        while (*p == ' ' || *p == '\t' || *p == '!' || *p == '#' || *p == '~' || *p == '$') p++;
++        for (len = 0; p[len] && p[len] != ' ' && p[len] != '\t'; len++) ;
++        found = win4wine_shell_name_is( p, len, name );
++        p += len;
++    }
++    SetLastError( error );
++    return found;
++}
++
++/* Whether the program runs without visual styles. Needs no opt-in. */
 +static inline BOOL win4wine_themes_disabled(void)
 +{
 +    static int disabled = -1;
 +
-+    if (disabled < 0)
-+    {
-+        DWORD error = GetLastError(), len;
-+        WCHAR layers[768], *p = layers;
-+        BOOL found = FALSE;
-+
-+        len = GetEnvironmentVariableW( L"__COMPAT_LAYER", layers, ARRAY_SIZE(layers) );
-+        if (!len || len >= ARRAY_SIZE(layers)) layers[0] = 0;
-+        while (*p && !found)
-+        {
-+            /* separators, and marks of later Windows */
-+            while (*p == ' ' || *p == '\t' || *p == '!' || *p == '#' || *p == '~' || *p == '$') p++;
-+            for (len = 0; p[len] && p[len] != ' ' && p[len] != '\t'; len++) ;
-+            found = win4wine_shell_name_is( p, len, "disablethemes" );
-+            p += len;
-+        }
-+        disabled = found;
-+        SetLastError( error );
-+    }
++    if (disabled < 0) disabled = win4wine_has_layer( "disablethemes" );
 +    return disabled;
 +}
 +
