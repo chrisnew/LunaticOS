@@ -27,7 +27,10 @@ agreed to the tab's layout from the picture. **256 colors are left out** (the us
 64-bit, while logged off. The theme test left another menu height and border width, so `user.reg` and `system.reg` from just before it were put back.
 **Checked in the user's session** (02:37-02:41, their yes): the session came up with the new Wine, no crash in the logs; the box on the
 tab of Calculator's shortcut; Calculator, started from Start, Run, is classic with it, beside one started before in Luna; cleared again.
-**Task 4 is finished, no question is open.** Next in this plan, when the user wants it: software drawing (3b) or hiding processor features (task 6).
+**Task 4 is finished, no question is open.** Next, in a new session (the user asked for a prompt for it, 2026-12-24;
+neither is begun): **first software drawing** (3b): find out on the bench what wined3d's renderers do for DirectDraw and Direct3D programs, with a test program
+that shows which one is used, write down a recommendation and ask the user before building the box. **Then hiding processor features** (task 6): only a
+proposal, no code: which programs need it, which features, what 32-bit programs would need beyond L0021, the risks; then ask.
 
 The user agreed (2026-12-23) that Wine changes `CPUID` in a program's memory, only for programs where the emulation is turned on.
 Paint.NET 5.1, the user's test, has a plan of its own, [paint-net.md](paint-net.md), which the user works on in another session; it uses
@@ -266,7 +269,7 @@ into `.local/bridge`: the session's start copies it from there over the prefix's
 
 **3b, still to do:**
 
-- Software drawing: wined3d's renderer for the process, and WPF's `DisableHWAcceleration` (a value for the user, not the program:
+- Software drawing: wined3d's renderer for the process (the setting `renderer` in `dlls/wined3d/wined3d_main.c`), and WPF's `DisableHWAcceleration` (a value for the user, not the program:
   see `--wpf-rendering` in setup; perhaps leave WPF out).
 - An icon is not needed; the dialog follows XP's metrics (the tab's page is 224x226 dialog units, as XP's).
 
