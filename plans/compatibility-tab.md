@@ -2,8 +2,8 @@
 
 Status (2026-12-23): **tasks 1, 2, 2b, 3a, 3c, 5, 7 and "Use only one processor" (3b) are done and on the EeePC** (repo bcaf74e7, extras 75,
 Wine up to L0021): one tab of ours, called **Compatibility**. **.NET 11 runs on the EeePC**: a console program in 1.5 s, a window 3.8 s after the
-start (6.2 s the first time), checked in the user's session ([LOG.md](../tools/eeepc/LOG.md)). Open, both waiting for the user since 2026-12-24: 3b's software
-drawing and task 6 (hiding features); see below. **The virtual
+start (6.2 s the first time), checked in the user's session ([LOG.md](../tools/eeepc/LOG.md)). Open since 2026-12-24: only whether 3b's
+software drawing is built; task 6 (hiding features) is left out; see below. **The virtual
 desktop of 3b is on the EeePC** (2026-12-23 23:39, repo 6caad8c3, Wine up to L0023, extras 76) and was tried there in the user's session with
 3D Pinball and Half-Life Alpha: it works. Fixed since and deployed (2026-12-24, L0022 changed, wm.c, proxy.c, extras 77): the
 icons of the user's shortcuts over the game, the title (now "game.exe - Virtual Desktop", the user's wish), a window behind the taskbar, and the
@@ -29,12 +29,11 @@ agreed to the tab's layout from the picture. **256 colors are left out** (the us
 tab of Calculator's shortcut; Calculator, started from Start, Run, is classic with it, beside one started before in Luna; cleared again.
 **Task 4 is finished.**
 
-**Software drawing (3b), 2026-12-24:** looked into on the bench, **nothing built**. wined3d's renderer `gdi` draws DirectDraw without OpenGL and
-takes Direct3D away; the findings and the recommendation are in "3b, software drawing: what it would be good for". **Open questions for the user:**
-(1) may the probe and AoE 2 be measured with it on the EeePC (nothing is built or installed for that)? (2) build the box? Recommended:
-measure first, build it if AoE 2 draws correctly and needs less CPU than with OpenGL.
-**Hiding processor features (task 6), 2026-12-24:** the proposal is written, no code. **Open question (3):** leave it out? Recommended: yes, as no
-program that needs it is known and XP had no such fix either.
+**Software drawing (3b), 2026-12-24:** measured on the EeePC with the user's yes ("Measured on the EeePC" below), **nothing built**. AoE 2 draws right
+with `gdi`, but gets slower: 71 instead of 114 screen updates a second, and each costs about 20% more CPU. The user had said yes to building the box if
+AoE 2 needs clearly less CPU. It uses less only because it draws less, so that yes is not taken as given. **Open question: leave the box out
+(recommended), or build it all the same** for games that draw with many small copies, which gain a lot (12 times less CPU in the probe)?
+**Hiding processor features (task 6): left out** (the user, 2026-12-24) until a program needs it.
 
 The user agreed (2026-12-23) that Wine changes `CPUID` in a program's memory, only for programs where the emulation is turned on.
 Paint.NET 5.1, the user's test, has a plan of its own, [paint-net.md](paint-net.md), which the user works on in another session; it uses
@@ -75,12 +74,12 @@ colors.
 | 2b | The tab also works for XP's own 32-bit programs in `system32` (Solitaire) | done on the bench 2026-12-23 (in Wine L0017); on the EeePC 2026-12-23 |
 | 3a | Our tab, "LunaticOS", with the newer Windows versions | done on the bench 2026-12-23 (extras 71); on the EeePC 2026-12-23 |
 | 3c | One tab: ours offers Windows 95 to 11, XP's Compatibility tab is taken out | done on the bench 2026-12-23 (extras 72); on the EeePC 2026-12-23 (extras 73) |
-| 3b | On that tab: one CPU, virtual desktop, software drawing, one after the other | one CPU done on the bench 2026-12-23 (Wine L0019), on the EeePC the same day; virtual desktop done on the bench and on the EeePC 2026-12-23 (Wine L0022, L0023, extras 76), its fixes on the bench and deployed 2026-12-24; software drawing looked into on the bench 2026-12-24, waits for the user |
+| 3b | On that tab: one CPU, virtual desktop, software drawing, one after the other | one CPU done on the bench 2026-12-23 (Wine L0019), on the EeePC the same day; virtual desktop done on the bench and on the EeePC 2026-12-23 (Wine L0022, L0023, extras 76), its fixes on the bench and deployed 2026-12-24; software drawing measured on the bench and the EeePC 2026-12-24, no gain for AoE 2, waits for the user |
 | 4a | No visual themes | done on the bench 2026-12-24 (Wine L0024, extras 78); on the EeePC and checked there the same day |
 | 4b | 256 colors | left out (the user, 2026-12-24), after the probe on the bench the same day |
 | 4c | 640x480 | done with "Run in a window of this size" (3b), as the user agreed 2026-12-24; the real screen's mode is not changed |
 | 5 | Probe on the EeePC: do the missing instructions all trap? What does a trap cost? | done on the EeePC 2026-12-23: all 123 forms trap; 7.5 us a trap |
-| 6 | Hide processor features | proposal written 2026-12-24: leave it out; waits for the user |
+| 6 | Hide processor features | left out (the user, 2026-12-24), after a proposal without code |
 | 7 | Emulate SSE4.1, SSE4.2 and POPCNT; .NET 11 starts | done 2026-12-23 (Wine L0021, extras 74); on the EeePC the same day, console and window |
 
 Tasks 1 to 3 are the feature. Tasks 5 to 7 do not hold them up.
@@ -303,7 +302,7 @@ works and what is on the screen. The same answers 32-bit and 64-bit:
 - The other kind of software drawing, Mesa's (`LIBGL_ALWAYS_SOFTWARE=1`), keeps Direct3D. AoE 2 took 295% with it on the EeePC against 124% on the
   GPU: left out.
 
-**Recommendation: measure on the EeePC, then build it if AoE 2 gains.** Nothing has to be built or installed for that, as the variable does it:
+**Recommendation before the measurement: measure on the EeePC, then build it if AoE 2 gains.** Nothing has to be built or installed for that, as the variable does it:
 
 1. `d3d-renderer-test.exe` (the cases `ddraw` and `palette`) as it is and with `WINE_D3D_CONFIG=renderer=gdi`: CPU a frame, a few minutes.
 2. AoE 2 in the same game, each way: `sample.py` for 20 s, and a look whether it draws right (it may ask for video memory).
@@ -312,9 +311,30 @@ works and what is on the screen. The same answers 32-bit and 64-bit:
   3D games do not start with it. The word is `SOFTDRAW`; Wine L0025 reads it in wined3d next to `renderer`, about 15 lines.
 - **Leave out** if not: then it would only serve a program with wrong drawing on the GMA 3150, and none is known besides WPF, which is solved.
 
+**Measured on the EeePC** (2026-12-24 03:27-03:38, Wine digest `67922871…`, GMA 3150 with Mesa's i915, in the user's session, their yes). Each figure
+twice, in turn, unless it says once; the two runs differ by 5% at most, the wineserver's share by more.
+
+| | OpenGL | `gdi` |
+|---|---|---|
+| Probe `ddraw`, 32-bit: picture, 300 sprites, copy | 11 frames a second, 174 to 176 ms CPU a frame | **68**, **14.6 ms** |
+| Probe `palette`: whole pictures in 256 colors, flip (once) | **368**, **4.8 ms** | 163, 6.1 ms |
+| AoE 2, `test.gam`, standing still: screen updates a second | **114** | 69 to 71 |
+| its CPU: game + Xorg + wineserver | 127-133 + 21-22 + 21-26% | 105 + 17 + 7% |
+| AoE 2, scrolling: screen updates a second | **127 to 133** | 72 to 73 |
+| its CPU | 138-141 + 26 + 17-18% | 97-99 + 18 + 6% |
+
+- AoE 2 looks the same both ways. It draws its picture with the CPU, as the `palette` case does, and then the GPU is the cheaper way to the screen. All three
+  processes together need 14 to 15 ms CPU an update with OpenGL and 17 to 18 ms with `gdi`.
+- What `gdi` is good for is DirectDraw's own copying of many small pictures mixed with writing by the CPU: with OpenGL the picture goes to the
+  GPU and back each frame. No installed game is known to work like that.
+- How: `WINEDEBUG=-all,+fps` counts the updates (`ddraw_surface_update_frontbuffer`), 12 s each, CPU from `/proc`.
+- **Found on the way:** a full-screen game that is killed (or crashes) leaves its screen mode: here 800x600, and after `xrandr` had set
+  1024x600 the shell still drew in 256 colors, with coarse icons in another order. Setting 1024x600 in 32 bits through Windows' call
+  (`ChangeDisplaySettingsEx`, kept in the registry) put all of it back. Not looked into further.
+
 **3b, still to do:**
 
-- Software drawing: see the next section; the user decides.
+- Software drawing: see the section before this; the user decides.
 - An icon is not needed; the dialog follows XP's metrics (the tab's page is 224x226 dialog units, as XP's).
 
 ## Task 4: 640x480, 256 colors, no themes
@@ -425,7 +445,7 @@ handler in Wine, the upper bound.
   programs the user chose, only in their executable sections, and it can break one.
 - For 64-bit programs only "Automatic" and "Emulate" are offered: SSE2 is part of x86-64.
 
-**The proposal** (2026-12-24, no code): **leave it out until a program needs it.**
+**The proposal** (2026-12-24, no code): **leave it out until a program needs it.** The user agreed the same day.
 
 **Which old programs would need it: none found.**
 

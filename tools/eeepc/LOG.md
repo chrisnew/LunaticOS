@@ -101,6 +101,18 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-24: DirectDraw without OpenGL measured with AoE 2, nothing left behind
+
+- **What:** the user's yes. `d3d-renderer-test.exe` and AoE 2 (its saved game `test`, not saved again) with and without
+  `WINE_D3D_CONFIG=renderer=gdi`, from copies in `/tmp`; the AoE 2 image mounted with `udisksctl` meanwhile.
+- **Why:** whether the Compatibility tab should offer software drawing ([plan](../../plans/compatibility-tab.md)).
+- **Result:** AoE 2 gets slower with it (71 instead of 114 screen updates a second). The game was ended with `kill`, which left the screen at
+  800x600 and the shell drawing in 256 colors. Put back: 1024x600 in 32 bits with `ChangeDisplaySettingsEx` and
+  `CDS_UPDATEREGISTRY` from a small program, then 60 Hz with `xrandr` and in `~/.local/state/win4wine/displays.json` (the call had chosen 65 Hz).
+  A screenshot after it differs from the one before only in the clock.
+- **Undo:** nothing to undo: the files in `/tmp` are removed, the image is unmounted, `test.gam` and `player.nfo` are unchanged.
+- **Setup:** nothing: a measurement.
+
 ### 2026-12-24: a program can run without visual themes (Wine L0024, extras 78, repo e7f68ae8)
 
 - **What:** with the user logged off (their yes): the prefix's `*.reg`, `.xp-extras` and `system.ini` saved in
