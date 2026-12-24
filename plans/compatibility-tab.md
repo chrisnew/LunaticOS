@@ -27,10 +27,12 @@ agreed to the tab's layout from the picture. **256 colors are left out** (the us
 64-bit, while logged off. The theme test left another menu height and border width, so `user.reg` and `system.reg` from just before it were put back.
 **Checked in the user's session** (02:37-02:41, their yes): the session came up with the new Wine, no crash in the logs; the box on the
 tab of Calculator's shortcut; Calculator, started from Start, Run, is classic with it, beside one started before in Luna; cleared again.
-**Task 4 is finished, no question is open.** Next, in a new session (the user asked for a prompt for it, 2026-12-24;
-neither is begun): **first software drawing** (3b): find out on the bench what wined3d's renderers do for DirectDraw and Direct3D programs, with a test program
-that shows which one is used, write down a recommendation and ask the user before building the box. **Then hiding processor features** (task 6): only a
-proposal, no code: which programs need it, which features, what 32-bit programs would need beyond L0021, the risks; then ask.
+**Task 4 is finished.**
+
+**Software drawing (3b), 2026-12-24:** looked into on the bench, **nothing built**. wined3d's renderer `gdi` draws DirectDraw without OpenGL and
+takes Direct3D away; the findings and the recommendation are in "3b, software drawing: what it would be good for". **Open questions for the user:**
+(1) may the probe and AoE 2 be measured with it on the EeePC (nothing is built or installed for that)? (2) build the box? Recommended:
+measure first, build it if AoE 2 draws correctly and needs less CPU than with OpenGL.
 
 The user agreed (2026-12-23) that Wine changes `CPUID` in a program's memory, only for programs where the emulation is turned on.
 Paint.NET 5.1, the user's test, has a plan of its own, [paint-net.md](paint-net.md), which the user works on in another session; it uses
@@ -71,7 +73,7 @@ colors.
 | 2b | The tab also works for XP's own 32-bit programs in `system32` (Solitaire) | done on the bench 2026-12-23 (in Wine L0017); on the EeePC 2026-12-23 |
 | 3a | Our tab, "LunaticOS", with the newer Windows versions | done on the bench 2026-12-23 (extras 71); on the EeePC 2026-12-23 |
 | 3c | One tab: ours offers Windows 95 to 11, XP's Compatibility tab is taken out | done on the bench 2026-12-23 (extras 72); on the EeePC 2026-12-23 (extras 73) |
-| 3b | On that tab: one CPU, virtual desktop, software drawing, one after the other | one CPU done on the bench 2026-12-23 (Wine L0019), on the EeePC the same day; virtual desktop done on the bench and on the EeePC 2026-12-23 (Wine L0022, L0023, extras 76), its fixes on the bench and deployed 2026-12-24; software drawing open |
+| 3b | On that tab: one CPU, virtual desktop, software drawing, one after the other | one CPU done on the bench 2026-12-23 (Wine L0019), on the EeePC the same day; virtual desktop done on the bench and on the EeePC 2026-12-23 (Wine L0022, L0023, extras 76), its fixes on the bench and deployed 2026-12-24; software drawing looked into on the bench 2026-12-24, waits for the user |
 | 4a | No visual themes | done on the bench 2026-12-24 (Wine L0024, extras 78); on the EeePC and checked there the same day |
 | 4b | 256 colors | left out (the user, 2026-12-24), after the probe on the bench the same day |
 | 4c | 640x480 | done with "Run in a window of this size" (3b), as the user agreed 2026-12-24; the real screen's mode is not changed |
@@ -267,10 +269,50 @@ which is all ours, the shell too. Seen with a Linux program's shortcut (tab befo
 before would still count and has to go in the registry; on the EeePC there is none. To try another `lunaticcompat.dll` on the bench, put it
 into `.local/bridge`: the session's start copies it from there over the prefix's.
 
+**3b, software drawing: what it would be good for** (2026-12-24, bench; nothing built)
+
+How wined3d chooses (`dlls/wined3d/wined3d_main.c`): the setting `renderer`, from `HKCU\Software\Wine\Direct3D`,
+`AppDefaults\NAME.exe\Direct3D` or the variable `WINE_D3D_CONFIG=renderer=...`. `gdi` and `no3d` are the same: DirectDraw's surfaces are
+in memory, the CPU copies them, GDI brings them to the window. Without the setting it is OpenGL, for 2D games too. `vulkan` is of no use
+here: our Wine is built without it.
+
+`tests/d3d-renderer.c` runs each interface in a process of its own and says which drivers the process really has loaded (from `/proc`), what
+works and what is on the screen. The same answers 32-bit and 64-bit:
+
+| What a program uses | OpenGL (as now) | `gdi` |
+|---|---|---|
+| DirectDraw in a window: the CPU writes a picture, 300 sprites, copy | works, 12.1 ms CPU a frame | works, **0.5 ms**, no graphics driver loaded |
+| DirectDraw, full screen, 256 colors, flip | works, 3.3 ms | works, **0.2 ms** |
+| Stretching, mirroring, `GetDC`, video pictures (YUY2) | work | work |
+| A surface that must be in video memory | works | **refused** (`DDERR_NODIRECTDRAWHW`) |
+| Direct3D 7 (and older) | works | offers its devices, but creating one **fails** |
+| Direct3D 8 and 9 | work | `CreateDevice` **fails**, no shaders, no textures |
+| Direct3D 11, and WARP | work | **fail** |
+| OpenGL (Half-Life) | works | works, **not changed** by the setting |
+| WPF (.NET 10) | works, through Direct3D 9 | works, the same picture: it draws by itself, no driver loaded |
+
+- **The times say nothing about the EeePC yet.** The bench has no GPU, so its OpenGL is Mesa's software drawing (llvmpipe), the worst case. On
+  the EeePC the GPU does part of it. What is known there: AoE 2, a DirectDraw game, takes 124% of a CPU, 45% of that in wined3d
+  ([tools/eeepc](../tools/eeepc/README.md#opengl-on-the-gma-3150)).
+- **XP has the same fix**: `ForceDirectDrawEmulation` in its compatibility database, used for 4 games (Biohazard 3, Brain Bender, Dragon Lore 2,
+  Soda Offroad Racing), and not offered on its tab. So few programs needed it for correctness; here speed would be the reason.
+- **WPF is the clean way per program** that was missing: with `gdi` it finds no usable Direct3D and draws in software, like `DisableHWAcceleration`, but
+  only in that program. The EeePC has WPF in software for the whole user already, so it gains nothing there.
+- The other kind of software drawing, Mesa's (`LIBGL_ALWAYS_SOFTWARE=1`), keeps Direct3D. AoE 2 took 295% with it on the EeePC against 124% on the
+  GPU: left out.
+
+**Recommendation: measure on the EeePC, then build it if AoE 2 gains.** Nothing has to be built or installed for that, as the variable does it:
+
+1. `d3d-renderer-test.exe` (the cases `ddraw` and `palette`) as it is and with `WINE_D3D_CONFIG=renderer=gdi`: CPU a frame, a few minutes.
+2. AoE 2 in the same game, each way: `sample.py` for 20 s, and a look whether it draws right (it may ask for video memory).
+
+- **Build** if AoE 2 draws right and needs clearly less CPU. The box then says what it costs, for example "Draw without Direct3D (for 2D games)", as
+  3D games do not start with it. The word is `SOFTDRAW`; Wine L0025 reads it in wined3d next to `renderer`, about 15 lines.
+- **Leave out** if not: then it would only serve a program with wrong drawing on the GMA 3150, and none is known besides WPF, which is solved.
+
 **3b, still to do:**
 
-- Software drawing: wined3d's renderer for the process (the setting `renderer` in `dlls/wined3d/wined3d_main.c`), and WPF's `DisableHWAcceleration` (a value for the user, not the program:
-  see `--wpf-rendering` in setup; perhaps leave WPF out).
+- Software drawing: see the next section; the user decides.
 - An icon is not needed; the dialog follows XP's metrics (the tab's page is 224x226 dialog units, as XP's).
 
 ## Task 4: 640x480, 256 colors, no themes
