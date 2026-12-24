@@ -50,7 +50,7 @@ Taken without asking: no AutoPlay for floppies; the letter is A: (B: for a secon
   write to that file, the IPX machines `a` and `b` are clones of it.
 - Use a bench container of your own, `w4w-floppy`. The others belong to other work.
 - The EeePC is the user's live machine: ask before every step there. A Wine install and `xptray.exe` need a new logon.
-- Next free numbers on 2026-12-25: Wine patch L0028, extras 81. Check again (`ls wine/patches`, `const Version` in
+- Next free numbers on 2026-12-25: Wine patch L0028, extras 82. Check again (`ls wine/patches`, `const Version` in
   `w4w/internal/extras/extras.go`).
 
 ## Findings (2026-12-25)
