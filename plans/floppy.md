@@ -1,6 +1,7 @@
 # Plan: floppy disks in a USB drive, as A:
 
-Status (2026-12-25): **tasks 1 to 4 are done** (bench and virtual machine; not on the EeePC). Next: task 5, which needs the user's yes for the EeePC. The findings below were tried on 2026-12-25 with the real UDisks2 in a virtual
+Status (2026-12-25): **tasks 1 to 4 are done** (bench and virtual machine). Task 5: Wine up to L0027, extras 81 and commit 1a669f8d are on the EeePC;
+the user is to log on, then a stick, an ISO and the sounds are checked there. The findings below were tried on 2026-12-25 with the real UDisks2 in a virtual
 machine and with XP's Explorer on the bench, **not with a real floppy drive**: there is none yet, the user has asked whether
 someone can bring one. D1 and D2 are answered ([Decisions](#decisions)): Format is wanted before the event, and disks may be written to.
 
@@ -24,7 +25,7 @@ The event is in the week after 2026-12-29, and the drive may first be seen there
 | 2 | `removable.c`: mount floppies, and never a second disk over a first one still in use | before the event | done 2026-12-25 | bench, virtual machine | this file's commit |
 | 3 | Wine: A: without a disk, "no disk" error, FAT instead of NTFS, the drive's name and serial | before the event | done 2026-12-25 | bench | Wine L0026, L0027 |
 | 4 | `xptray.c`: sound, Found New Hardware and Safely Remove for A: and B: | before the event | done 2026-12-25 | bench | this file's commit |
-| 5 | On the EeePC (ask first), docs and pictures | before the event | open | | |
+| 5 | On the EeePC (ask first), docs and pictures | before the event | under way 2026-12-25 | | |
 | 6 | With a real drive: the checklist | when there is one | waits for a drive | | |
 | 7 | XP's Format dialog | before the event (D1) | open | | |
 
@@ -249,6 +250,16 @@ What follows is the plan.
 **Done when**, on the bench: one sound and one Found New Hardware for the drive, nothing for three disk changes, Safely Remove takes A: away, and a stick beside it is unchanged.
 
 ## Task 5: EeePC, docs, pictures
+
+**Progress (2026-12-25)**, with the user's yes and logged off:
+
+- Wine built here and copied to the EeePC (its `ntdll.so` and `mountmgr.so` are the files tested on the bench; the Wine before it is `wine-install-old`). Checkout cfa73453, bridge built.
+- Help page `drives.htm`: a section on floppy disks, extras 81 (1a669f8d), checked on the bench.
+- `prefix-steps.sh` ran there twice (716 s; 446 s for extras 81), both without an error. Checkout 1a669f8d; LOG.md has the entry.
+- **Waiting for the user:** log on, plug in a USB stick, look for Found New Hardware, listen for the sound, eject it with Safely Remove; mount an ISO from `~/Images` and eject it.
+
+What follows is the plan.
+
 
 - Setup: tasks 2 to 4 come with the normal build and a Wine install; no new package (Format adds `dosfstools`). Run `scripts/setup.sh`'s steps as for any other install.
 - `wine/container-build.sh` first (L0026, L0027).
