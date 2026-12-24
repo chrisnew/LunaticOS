@@ -709,6 +709,20 @@ files too; Wine never reads the block device. Linux and Windows are linked only 
   that moment keeps showing "Removable Disk" until it is refreshed again.
 - **Internal disks** are not added, as before: only drives UDisks2 reports as removable.
 
+### Floppy disks
+
+A USB floppy drive is A: (B: for a second one), "3½ Floppy" with XP's icon ([plans/floppy.md](../plans/floppy.md)). Disks are mounted as they
+are put in and need no eject: UDisks2 unmounts a disk that was taken out. `removable.c` treats the drive differently from a stick:
+
+- **UDisks2 does not say whether there is a disk**: it always reports size 0 and a `Filesystem`. A file system (`IdUsage`) means there is one.
+- **A disk is mounted only once nothing uses the one before it.** The kernel keeps a disk's file system as long as a program has a file
+  or its current folder on it, also after the disk was taken out, and would "mount" that same one for the next disk in the drive. What is then
+  written to the new disk is lost, without an error (`tools/floppy-vm.sh` shows it). So the user's processes are searched in `/proc` for the
+  device; while one is found, the disk waits, and after 3 s `xptray.exe --disk-in-use` names the program. It is looked at again each second, only while a disk waits.
+- **A disk changed within one poll** (the kernel looks every 2 s) leaves the last one mounted: `removable.c` unmounts it first.
+- **Mounted with `flush`, not `sync`**: written at once after a file is closed, so the copy dialog closes a little before the drive is done. Wait for its
+  light. With `sync`, 192 KB took 74 s instead of 4 s on a virtual drive as slow as a floppy.
+
 ### Encrypted drives (LUKS)
 
 A LUKS partition (or disk) on a removable drive is asked for with a password dialog, once per appearance; with the right

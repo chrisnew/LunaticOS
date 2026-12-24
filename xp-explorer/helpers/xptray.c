@@ -3805,6 +3805,28 @@ static LRESULT CALLBACK services_proc(HWND hwnd, UINT message, WPARAM wparam, LP
     return DefWindowProcW(hwnd, message, wparam, lparam);
 }
 
+/* "xptray.exe --disk-in-use A: NAME" (session/removable.c): a floppy disk that
+ * cannot be used yet, as NAME (or a program without a name) uses the last one. */
+static int disk_in_use(void)
+{
+    WCHAR text[512], **argv;
+    const WCHAR *name;
+    int argc;
+
+    argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv || argc < 3) return 2;
+    name = argc > 3 && argv[3][0] ? argv[3] : own_text(L"A program", L"プログラム");
+    _snwprintf(text, ARRAYSIZE(text) - 1,
+               own_text(L"The disk in drive %c: cannot be used yet.\n\n%.100ls is still using the disk that was in the "
+                        L"drive before. Close that program, and the new disk can be used.",
+                        L"ドライブ %c: のディスクはまだ使用できません。\n\n%.100ls が前のディスクを使用しています。"
+                        L"そのプログラムを終了すると、新しいディスクを使用できます。"), argv[2][0], name);
+    text[ARRAYSIZE(text) - 1] = 0;
+    MessageBoxW(NULL, text, own_text(L"Disk in use", L"使用中のディスク"),
+                MB_OK | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST);
+    return 0;
+}
+
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, WCHAR *command_line, int show)
 {
     WNDCLASSW main_class = {.lpfnWndProc = window_proc, .hInstance = instance, .lpszClassName = L"XPTrayHelper"};
@@ -3816,6 +3838,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, WCHAR *command_line,
     (void)previous; (void)show;
 
     if (command_line && !wcsncmp(command_line, L"--unlock ", 9)) return unlock_drive(instance);
+    if (command_line && !wcsncmp(command_line, L"--disk-in-use ", 14)) return disk_in_use();
     CreateMutexW(NULL, TRUE, L"XPTrayHelperRunning");
     if (GetLastError() == ERROR_ALREADY_EXISTS)
     {

@@ -29,16 +29,27 @@
  * A file system that cannot be mounted gets XP's "The disk in drive E: is not
  * formatted." message (xptray.exe --not-formatted).
  *
+ * A floppy drive (A:) stays while its disks change, and UDisks2 does not say
+ * whether there is one: a file system on it does. The kernel keeps a disk's file
+ * system as long as a program uses it, also after the disk was taken out, and a
+ * mount of the next disk in the same drive would get that old one again: what is
+ * then written to the new disk is lost, without an error. So a disk is mounted
+ * only once nothing uses the one before it (in_use), and a program that does so for
+ * longer is named (xptray.exe --disk-in-use).
+ *
  * bridge-wm/build.sh builds it into .local/bridge/removable.
  */
 #include <gio/gio.h>
 #include <glib-unix.h>
+#include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -55,6 +66,8 @@
 #define MOUNT_MS 60000
 #define UNLOCK_MS 120000
 #define CLOSE_MS 10000
+#define HELD_MS 1000                    /* between two looks whether the last floppy is still in use */
+#define TELL_US (3 * G_USEC_PER_SEC)    /* before its program is named */
 
 typedef struct {
     char *path, *device, *name, *size;
@@ -69,12 +82,21 @@ typedef struct {
     guint reader;
 } Dialog;
 
+/* A floppy disk that waits, as a program still uses the one before it. */
+typedef struct {
+    gint64 since;
+    int pid; /* the program */
+    gboolean told;
+} Held;
+
 static const char *prefix, *wine;
 static GDBusObjectManager *manager;
 static GMainLoop *loop;
 static GHashTable *handled;  /* object path: identity of the file system mounted or tried */
 static GHashTable *asked;    /* object path: identity of the encrypted device seen */
 static GHashTable *unlocked; /* object path: device of what was unlocked here */
+static GHashTable *held;     /* object path: Held */
+static guint held_timer;
 static GQueue waiting = G_QUEUE_INIT;
 static Dialog *dialog;
 static guint dialogs; /* how many were shown: tells one from the next */
@@ -178,10 +200,35 @@ static gboolean mounted(const char *path)
     return out;
 }
 
+/* Whether DRIVE is a floppy drive. A Zip drive ("floppy_zip") is not. */
+static gboolean floppy_drive(const char *drive)
+{
+    GVariant *value = property(drive, DRIVE, "MediaCompatibility");
+    gboolean out = FALSE;
+
+    if (value && g_variant_is_of_type(value, G_VARIANT_TYPE_STRING_ARRAY)) {
+        const char **media = g_variant_get_strv(value, NULL);
+        out = g_strv_contains((const char *const *)media, "floppy");
+        g_free(media);
+    }
+    if (value)
+        g_variant_unref(value);
+    return out;
+}
+
+static gboolean floppy(const char *block)
+{
+    char *drive = object(block, BLOCK, "Drive");
+    gboolean out = drive && floppy_drive(drive);
+
+    g_free(drive);
+    return out;
+}
+
 /* The drive of BLOCK if it is a removable one and not to be left alone, else
  * NULL. An unlocked encrypted device has no drive of its own, and UDisks2 calls
  * it a system device: its encrypted device's drive and hints are the ones that
- * count. */
+ * count. A floppy drive's size is always 0. */
 static char *removable_drive(const char *block)
 {
     char *outer = object(block, BLOCK, "CryptoBackingDevice"), *drive;
@@ -193,7 +240,8 @@ static char *removable_drive(const char *block)
     if (!outer)
         outer = g_strdup(block);
     drive = object(outer, BLOCK, "Drive");
-    if (!drive || !flag(drive, DRIVE, "Removable") || number(block, BLOCK, "Size") == 0 ||
+    if (!drive || !flag(drive, DRIVE, "Removable") ||
+        (number(block, BLOCK, "Size") == 0 && !floppy_drive(drive)) ||
         flag(outer, BLOCK, "HintSystem") || flag(block, BLOCK, "HintIgnore") || flag(outer, BLOCK, "HintIgnore")) {
         g_free(drive);
         drive = NULL;
@@ -278,7 +326,7 @@ static char *drive_letter(const char *device)
     gint64 deadline = g_get_monotonic_time() + 3 * G_USEC_PER_SEC;
 
     for (;;) {
-        for (char letter = 'd'; letter <= 'y'; letter++) {
+        for (char letter = 'a'; letter <= 'y'; letter++) {
             char *path = g_strdup_printf("%s/dosdevices/%c::", prefix, letter), *target = g_file_read_link(path, NULL);
             gboolean found = target && !strcmp(target, device);
             g_free(target);
@@ -326,6 +374,186 @@ static void mount(const char *path, const char *device)
         tell_not_formatted(device);
     }
     g_free(error);
+}
+
+/* ---- floppy disks ----------------------------------------------------------- */
+
+/* Whether LINK (/proc/PID/cwd or a file it has open) leads to the file system on DEVICE. */
+static gboolean leads_to(const char *link, dev_t device)
+{
+    struct stat info;
+    return !stat(link, &info) && info.st_dev == device;
+}
+
+/* Whether process PID uses the file system on DEVICE: its folder, an open file or a mapped one. */
+static gboolean uses(int pid, dev_t device)
+{
+    static const char *const folders[] = {"cwd", "root"};
+    char path[64], number[32], *line = NULL;
+    gboolean found = FALSE;
+    size_t size = 0;
+    FILE *maps;
+    GDir *files;
+
+    for (guint i = 0; i < G_N_ELEMENTS(folders); i++) {
+        snprintf(path, sizeof path, "/proc/%d/%s", pid, folders[i]);
+        if (leads_to(path, device))
+            return TRUE;
+    }
+    snprintf(path, sizeof path, "/proc/%d/fd", pid);
+    if ((files = g_dir_open(path, 0, NULL))) {
+        const char *name;
+        while (!found && (name = g_dir_read_name(files))) {
+            snprintf(path, sizeof path, "/proc/%d/fd/%s", pid, name);
+            found = leads_to(path, device);
+        }
+        g_dir_close(files);
+    }
+    snprintf(path, sizeof path, "/proc/%d/maps", pid);
+    if (!found && (maps = fopen(path, "r"))) {
+        /* START-END MODE OFFSET MAJOR:MINOR INODE NAME */
+        snprintf(number, sizeof number, "%02x:%02x", major(device), minor(device));
+        while (!found && getline(&line, &size, maps) > 0) {
+            char where[32];
+            found = sscanf(line, "%*s %*s %*s %31s", where) == 1 && !strcmp(where, number);
+        }
+        free(line);
+        fclose(maps);
+    }
+    return found;
+}
+
+/* What a process is called: "setup.exe" of C:\...\setup.exe or /usr/bin/... */
+static char *program_name(int pid)
+{
+    char *path = g_strdup_printf("/proc/%d/cmdline", pid), *line = NULL, *name;
+
+    if (!g_file_get_contents(path, &line, NULL, NULL) || !*line) {
+        g_free(path);
+        g_free(line);
+        return g_strdup("");
+    }
+    g_free(path);
+    name = line;
+    for (char *p = line; *p; p++)
+        if ((*p == '/' || *p == '\\') && p[1])
+            name = p + 1;
+    name = g_utf8_make_valid(name, -1);
+    g_free(line);
+    return name;
+}
+
+/* Not the program itself: the wineserver has its files open too, and Wine's
+ * start.exe waits in its folder for its end. */
+static gboolean behind_a_program(const char *name)
+{
+    return g_str_has_prefix(name, "wineserver") || !g_ascii_strcasecmp(name, "start.exe");
+}
+
+/* A process that uses the file system on DEVICE, which is not mounted: so it is
+ * the one of a disk that was taken out. 0 for none. Only processes of this user
+ * can be looked into, and only they get to a disk that is mounted for this user. */
+static int in_use(dev_t device)
+{
+    GDir *processes = g_dir_open("/proc", 0, NULL);
+    const char *entry;
+    int found = 0;
+
+    /* 0 is no device, and what anonymous memory has in maps. */
+    while (device && processes && (entry = g_dir_read_name(processes))) {
+        int pid = atoi(entry);
+        char *name;
+        gboolean behind;
+
+        if (!isdigit((unsigned char)*entry) || pid == getpid() || !uses(pid, device))
+            continue;
+        found = pid;
+        name = program_name(pid);
+        behind = behind_a_program(name);
+        g_free(name);
+        if (!behind)
+            break;
+    }
+    if (processes)
+        g_dir_close(processes);
+    return found;
+}
+
+static gboolean on_held(gpointer data)
+{
+    held_timer = 0;
+    reconcile();
+    return G_SOURCE_REMOVE;
+}
+
+static void tell_in_use(const char *device, int pid)
+{
+    char *letter = drive_letter(device), *name = program_name(pid);
+    char *argv[] = {(char *)wine, "C:\\xp\\bin\\xptray.exe", "--disk-in-use", letter,
+                    behind_a_program(name) ? "" : name, NULL};
+    GPid child;
+
+    if (letter && g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD, NULL, NULL,
+                                &child, NULL))
+        g_child_watch_add(child, reap, NULL);
+    g_free(name);
+    g_free(letter);
+}
+
+/* Whether the disk in floppy drive PATH has to wait for the last one. It is
+ * looked at again each second, only while a disk waits. */
+static gboolean has_to_wait(const char *path, const char *device)
+{
+    dev_t number_of = number(path, BLOCK, "DeviceNumber");
+    Held *entry = g_hash_table_lookup(held, path);
+    int pid = entry && number_of && uses(entry->pid, number_of) ? entry->pid : in_use(number_of);
+
+    if (!pid) {
+        if (entry)
+            say("%s: the last disk is no longer in use", device);
+        g_hash_table_remove(held, path);
+        return FALSE;
+    }
+    if (!entry) {
+        char *name = program_name(pid);
+        say("%s waits: %s (%d) still uses the disk before it", device, name, pid);
+        g_free(name);
+        entry = g_new0(Held, 1);
+        entry->since = g_get_monotonic_time();
+        g_hash_table_replace(held, g_strdup(path), entry);
+    }
+    entry->pid = pid;
+    if (!entry->told && g_get_monotonic_time() - entry->since >= TELL_US) {
+        entry->told = TRUE;
+        tell_in_use(device, pid);
+    }
+    if (!held_timer)
+        held_timer = g_timeout_add(HELD_MS, on_held, NULL);
+    return TRUE;
+}
+
+/* A disk changed so fast that the drive was never seen empty: UDisks2 leaves the
+ * last disk's file system mounted then. FALSE if it stays. */
+static gboolean unmount_last(const char *path, const char *device)
+{
+    GVariantBuilder builder;
+    char *error = NULL;
+    GVariant *result;
+
+    g_variant_builder_init(&builder, G_VARIANT_TYPE_VARDICT);
+    g_variant_builder_add(&builder, "{sv}", "auth.no_user_interaction", g_variant_new_boolean(TRUE));
+    g_variant_builder_add(&builder, "{sv}", "force", g_variant_new_boolean(TRUE));
+    result = call(path, FILESYSTEM, "Unmount", g_variant_new("(a{sv})", &builder), NULL, CLOSE_MS, &error);
+    if (result || strstr(error, "NotMounted")) {
+        say("%s: another disk, the last one unmounted", device);
+        if (result)
+            g_variant_unref(result);
+        g_free(error);
+        return TRUE;
+    }
+    say("%s: the last disk could not be unmounted: %s", device, error);
+    g_free(error);
+    return FALSE;
 }
 
 /* ---- the password ----------------------------------------------------------- */
@@ -379,6 +607,7 @@ static void forget(const char *path)
     g_hash_table_remove(handled, path);
     g_hash_table_remove(asked, path);
     g_hash_table_remove(unlocked, path);
+    g_hash_table_remove(held, path);
     while (l) {
         GList *next = l->next;
         if (!strcmp(((Waiting *)l->data)->path, path)) {
@@ -530,6 +759,7 @@ static void reconcile(void)
     GHashTable *found = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);      /* fs: identity */
     GHashTable *containers = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free); /* LUKS: identity */
     GHashTable *locked = g_hash_table_new(g_str_hash, g_str_equal);
+    GHashTable *cleared = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL); /* unmounted just now */
     GHashTableIter iter;
     gpointer key, value;
     GPtrArray *gone = g_ptr_array_new_with_free_func(g_free);
@@ -550,16 +780,38 @@ static void reconcile(void)
         if (!now || strcmp(now, value))
             g_ptr_array_add(gone, g_strdup(key));
     }
-    for (guint i = 0; i < gone->len; i++)
-        g_hash_table_remove(handled, gone->pdata[i]);
+    for (guint i = 0; i < gone->len; i++) {
+        const char *path = gone->pdata[i];
+        if (floppy(path) && mounted(path)) {
+            char *device = text(path, BLOCK, "Device");
+            if (unmount_last(path, device))
+                g_hash_table_add(cleared, g_strdup(path));
+            g_free(device);
+        }
+        g_hash_table_remove(handled, path);
+    }
     g_ptr_array_set_size(gone, 0);
+    g_hash_table_iter_init(&iter, held);
+    while (g_hash_table_iter_next(&iter, &key, NULL))
+        if (!g_hash_table_contains(found, key))
+            g_hash_table_iter_remove(&iter);
     for (guint i = 0; i < paths->len; i++) {
         const char *path = paths->pdata[i];
+        gboolean here;
         char *device;
         if (!g_hash_table_contains(found, path) || g_hash_table_contains(handled, path))
             continue;
+        here = mounted(path) && !g_hash_table_contains(cleared, path);
+        if (!here && floppy(path)) {
+            gboolean wait;
+            device = text(path, BLOCK, "Device");
+            wait = has_to_wait(path, device);
+            g_free(device);
+            if (wait)
+                continue;
+        }
         g_hash_table_replace(handled, g_strdup(path), g_strdup(g_hash_table_lookup(found, path)));
-        if (!mounted(path)) {
+        if (!here) {
             device = text(path, BLOCK, "Device");
             mount(path, device);
             g_free(device);
@@ -631,6 +883,7 @@ static void reconcile(void)
         end_dialog("ok");
     ask();
     g_ptr_array_unref(gone);
+    g_hash_table_unref(cleared);
     g_hash_table_unref(locked);
     g_hash_table_unref(containers);
     g_hash_table_unref(found);
@@ -780,6 +1033,7 @@ int main(int argc, char **argv)
     handled = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
     asked = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
     unlocked = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+    held = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
     manager = g_dbus_object_manager_client_new_for_bus_sync(G_BUS_TYPE_SYSTEM, G_DBUS_OBJECT_MANAGER_CLIENT_FLAGS_NONE,
                                                             UDISKS, "/org/freedesktop/UDisks2", NULL, NULL, NULL,
                                                             NULL, &error);

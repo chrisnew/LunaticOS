@@ -4,6 +4,8 @@
   tools/bench/bench.sh usb NAME plug STICK [options]   plug a stick in
   tools/bench/bench.sh usb NAME yank STICK             pull it out, mounted or not
   tools/bench/bench.sh usb NAME media STICK out|in     take the card out of its reader, or put it back
+  tools/bench/bench.sh usb NAME plug DRIVE --floppy    a floppy drive, with no disk in it
+  tools/bench/bench.sh usb NAME media DRIVE in [--label TEXT] [--dir DIR] [--fs vfat|none]   a disk; none: a blank one
   tools/bench/bench.sh usb NAME busy STICK on|off      make unmounting it fail
   tools/bench/bench.sh usb NAME list
 
@@ -301,7 +303,10 @@ class Mock:
         elif verb == 'busy':
             self.sticks[name]['busy'] = command['state'] == 'on'
         elif verb == 'media':
-            self.media(name, command['state'] == 'in')
+            if self.sticks[name]['options'].get('floppy'):
+                self.disk(name, command if command['state'] == 'in' else None)
+            else:
+                self.media(name, command['state'] == 'in')
         return 'ok'
 
     def free_disk(self):
@@ -327,12 +332,44 @@ class Mock:
             'Id': f'{vendor}-{model}-{serial}'.replace(' ', '-'), 'ConnectionBus': bus, 'Removable': True,
             'MediaRemovable': True, 'MediaAvailable': True, 'CanPowerOff': stick['can_power_off'],
             'Ejectable': True, 'Size': 8 << 30, 'Seat': 'seat0'}})
+        if options.get('floppy'):
+            # As UDisks2 has it: one block device with a Filesystem and size 0, disk or not.
+            self.change(drive, 'org.freedesktop.UDisks2.Drive', Media='floppy', MediaCompatibility=['floppy'], Size=0,
+                        Ejectable=False)
+            path = BLOCKS + disk
+            stick['blocks'][path] = None
+            self.add(path, {'org.freedesktop.UDisks2.Block': self.block(disk, stick, 0, ''),
+                            'org.freedesktop.UDisks2.Filesystem': {'MountPoints': [], 'Size': 0}})
+            return f'{name} is /dev/{disk}, with no disk in it'
         try:
             self.media(name, True, disk)
         except Failed:
             self.yank(name)
             raise
         return f'{name} is /dev/{disk}'
+
+    def disk(self, name, options):
+        """A floppy disk going into its drive (OPTIONS: --label, --dir, --fs), or out (None).
+
+        Only properties change; the last disk is unmounted, also when a program uses it.
+        /sys/class/block/sdX/size, 0 without a disk, is the host's and cannot follow."""
+        stick = self.sticks[name]
+        path, = stick['blocks']
+        values = {'IdUsage': '', 'IdType': '', 'IdLabel': '', 'IdUUID': ''}
+        if options and options.get('fs') != 'none':
+            label = options.get('label') or 'DISK1'
+            folder = options.get('dir') or f'/tmp/udisks-mock/{name}-{label}'
+            if not os.path.isdir(folder):
+                os.makedirs(folder)
+                os.chmod(folder, 0o777)
+            stick['blocks'][path] = folder
+            uuid = f'{abs(hash(label)) & 0xffffffff:08X}'
+            values = {'IdUsage': 'filesystem', 'IdType': options.get('fs') or 'vfat', 'IdLabel': label,
+                      'IdUUID': f'{uuid[:4]}-{uuid[4:]}'}
+        self.change(path, 'org.freedesktop.UDisks2.Block', **values)
+        if self.objects[path]['org.freedesktop.UDisks2.Filesystem']['MountPoints']:
+            self.unlink_mount(path)
+            self.change(path, 'org.freedesktop.UDisks2.Filesystem', MountPoints=[])
 
     def media(self, name, present, disk=None):
         """The block devices of a stick's medium: appearing, or going."""
@@ -455,13 +492,16 @@ def main():
     for option in ('dir', 'label', 'fs', 'bus', 'vendor', 'model', 'serial', 'luks'):
         plug.add_argument('--' + option)
     plug.add_argument('--parts', type=int)
-    for flag in ('whole', 'no-power-off', 'iso9660', 'broken'):
+    for flag in ('whole', 'no-power-off', 'iso9660', 'broken', 'floppy'):
         plug.add_argument('--' + flag, action='store_true')
     verbs.add_parser('yank').add_argument('name')
     for verb, states in (('media', ('in', 'out')), ('busy', ('on', 'off'))):
         sub = verbs.add_parser(verb)
         sub.add_argument('name')
         sub.add_argument('state', choices=states)
+        if verb == 'media':
+            for option in ('label', 'dir', 'fs'):
+                sub.add_argument('--' + option)
     args = parser.parse_args()
     if args.verb == 'serve':
         serve()

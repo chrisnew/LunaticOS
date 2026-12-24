@@ -544,6 +544,18 @@ with an AutoRun starts its setup instead.
 
 *Bench with a stand-in stick (`tools/bench/udisks-mock.py`), 2026-11-28; the balloons, with their shadows, 2026-12-01.*
 
+## Floppy disks
+
+A disk in a USB floppy drive opens as XP's **3½ Floppy (A:)** ([plans/floppy.md](../plans/floppy.md)).
+
+<img src="images/showcase/floppy-my-computer.png" alt="My Computer with 3½ Floppy (A:) and XP's floppy drive icon under Devices with Removable Storage" width="800" />
+
+A new disk waits while a program still uses the last one, as its files would be damaged otherwise.
+
+<img src="images/showcase/floppy-in-use.png" alt="Message: The disk in drive A: cannot be used yet. setup.exe is still using the disk that was in the drive before." width="620" />
+
+*Bench with a stand-in drive (`tools/bench/udisks-mock.py --floppy`), 2026-12-25; not yet seen with a real one.*
+
 ## Alt+F4 on the desktop
 
 With the desktop active (clicked, or after the last window was closed), Alt+F4 opens XP's "Turn off computer", as on XP.

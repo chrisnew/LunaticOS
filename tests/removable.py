@@ -43,6 +43,9 @@ FAKE_WINE = r'''#!/usr/bin/env python3
 import os, sys, threading, time
 directory = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), 'dialogs')
 os.makedirs(directory, exist_ok=True)
+if sys.argv[2] == '--disk-in-use':
+    open(os.path.join(directory, 'in-use'), 'a').write(' '.join(sys.argv[3:]) + '\n')
+    sys.exit(0)
 if sys.argv[2] == '--not-formatted':
     open(os.path.join(directory, 'not-formatted'), 'a').write(sys.argv[3] + '\n')
     sys.exit(0)
@@ -83,8 +86,9 @@ def block(node, drive='Stick', usage='filesystem', size=8589934592, uuid='266E-8
     return BLOCKS + node, interfaces
 
 
-def drive(name='Stick', removable=True, vendor='Generic', model='Flash Disk'):
-    return DRIVES + name, {DRIVE: {'Removable': v('b', removable), 'Vendor': v('s', vendor), 'Model': v('s', model)}}
+def drive(name='Stick', removable=True, vendor='Generic', model='Flash Disk', media=()):
+    return DRIVES + name, {DRIVE: {'Removable': v('b', removable), 'Vendor': v('s', vendor), 'Model': v('s', model),
+                                   'MediaCompatibility': v('as', media)}}
 
 
 def locked(node='sdb1', drive='Stick', kind='crypto_LUKS', label='', system=False):
@@ -101,10 +105,22 @@ def cleartext(backing='sdb1', mounts=()):
 
 
 # The EeePC's own disk, a stick with a partition table, and an empty card reader.
+def floppy_drive(node='sdb', number=0):
+    """A floppy drive as UDisks2 has it: a Filesystem and size 0, with a disk or without."""
+    path, interfaces = block(node, 'Floppy', usage='filesystem', size=0, uuid='', label='')
+    interfaces[BLOCK].update(IdUsage=v('s', ''), IdType=v('s', ''), DeviceNumber=v('t', number))
+    return path, interfaces
+
+
+def disk(uuid='AAAA-0001', kind='vfat'):
+    return {'IdUsage': v('s', 'filesystem' if uuid else ''), 'IdType': v('s', kind if uuid else ''),
+            'IdUUID': v('s', uuid)}
+
+
 DEVICES = (block('sda1', 'Disk', system=True, mounts=['/boot']), drive('Disk', removable=False),
            block('sdb', usage='', uuid=''), block('sdb1'), block('sdc', 'Reader', usage='', size=0, uuid=''),
            drive(), drive('Reader'))
-SDB1 = BLOCKS + 'sdb1'
+SDB, SDB1 = BLOCKS + 'sdb', BLOCKS + 'sdb1'
 
 
 class UDisks:
@@ -342,6 +358,66 @@ class Removable(unittest.TestCase):
         self.pump(lambda: self.mounts(), 'the mount')
         self.settled()
         self.assertFalse(self.dialogs.exists())
+
+    # Floppy disks ---------------------------------------------------
+
+    def floppy(self, number=0):
+        self.start(floppy_drive(number=number), drive('Floppy', media=['floppy']))
+        self.settled()
+        self.assertEqual(self.udisks.calls, [])     # no disk in it
+
+    def test_floppy(self):
+        self.floppy()
+        self.udisks.set(SDB, BLOCK, **disk())
+        self.pump(lambda: self.mounts() == ['/dev/sdb'], 'the mount')
+        # Out, and the same one in again; then another.
+        for number, uuid in enumerate(('AAAA-0001', 'BBBB-0002'), 2):
+            self.udisks.set(SDB, BLOCK, **disk(''))
+            self.udisks.set(SDB, FILESYSTEM, MountPoints=v('aay', []))
+            self.settled()
+            self.udisks.set(SDB, BLOCK, **disk(uuid))
+            self.pump(lambda: len(self.mounts()) == number, f'mount {number}')
+        self.assertNotIn('Unmount', [method for method, _ in self.udisks.calls])
+
+    def test_floppy_changed_fast(self):
+        """Another disk before UDisks2 saw the drive empty: the last one is still mounted."""
+        self.floppy()
+        self.udisks.set(SDB, BLOCK, **disk())
+        self.pump(lambda: self.mounts(), 'the mount')
+        self.udisks.set(SDB, BLOCK, **disk('BBBB-0002'))
+        self.pump(lambda: len(self.mounts()) == 2, 'the second mount')
+        self.assertEqual([method for method, _ in self.udisks.calls], ['Mount', 'Unmount', 'Mount'])
+
+    def test_zip_drive(self):
+        self.start(floppy_drive(), drive('Floppy', media=['floppy_zip']))
+        self.udisks.set(SDB, BLOCK, **disk())
+        self.settled()
+        self.assertEqual(self.udisks.calls, [])
+
+    @unittest.skipUnless(os.path.isdir('/dev/mqueue'), 'needs a file system of its own that nobody uses')
+    def test_floppy_waits_for_the_last(self):
+        """/dev/mqueue stands for the last disk: a process is in it, and one has a file of it open."""
+        os.symlink('/dev/sdb', self.prefix / 'dosdevices/a::')
+        for name in ('its folder', 'an open file'):
+            with self.subTest(name):
+                # Not opened here: this process would use it as well.
+                user = subprocess.Popen(['sh', '-c', 'cd /dev/mqueue && exec sleep 60' if name == 'its folder' else
+                                         'exec sleep 60 < /dev/mqueue'])
+                self.addCleanup(user.kill)
+                if not self.process:
+                    self.floppy(os.stat('/dev/mqueue').st_dev)
+                (self.dialogs / 'in-use').unlink(missing_ok=True)
+                before = len(self.mounts())
+                self.udisks.set(SDB, BLOCK, **disk(f'AAAA-{before:04}'))
+                self.pump((self.dialogs / 'in-use').exists, 'the message')
+                self.assertEqual((self.dialogs / 'in-use').read_text(), 'A: sleep\n')
+                self.assertEqual(len(self.mounts()), before)
+                user.kill()
+                user.wait()
+                self.pump(lambda: len(self.mounts()) == before + 1, 'the mount')
+                self.udisks.set(SDB, BLOCK, **disk(''))
+                self.udisks.set(SDB, FILESYSTEM, MountPoints=v('aay', []))
+                self.settled()
 
     # Encrypted sticks -----------------------------------------------
 

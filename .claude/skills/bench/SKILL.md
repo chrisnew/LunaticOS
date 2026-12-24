@@ -152,11 +152,14 @@ $B usb w4w-usb plug card --whole --bus sdio --fs exfat --no-power-off
 $B usb w4w-usb plug vault --luks 'Secret 1'      # encrypted: the password dialog, then /dev/dm-0 (a container
                                                  # made before 2026-11-28's encrypted sticks lacks that node)
 $B usb w4w-usb yank holiday                      # also: media card out|in, busy holiday on, list
+$B usb w4w-usb plug fd --floppy                  # a floppy drive, A:, without a disk
+$B usb w4w-usb media fd in --label DISK1         # a disk (--fs none: a blank one); media fd out
 ```
 
 A stick's files are in `/tmp/udisks-mock/NAME` in the container (`--dir DIR` for another folder); mounting links
 `/media/tester/LABEL` to them. `start` runs the mock before the session, since mountmgr looks for UDisks2 only when it starts.
 `tests/hotplug-probe.c` shows the drives, the `WM_DEVICECHANGE` messages and ejects as a program sees them.
+What the real UDisks2 and the kernel do when a floppy is changed is tried in a virtual machine: `tools/floppy-vm.sh`.
 
 ## Bluetooth
 
