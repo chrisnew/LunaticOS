@@ -114,7 +114,8 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - **Result:** exit 0; `.xp-extras` `78 67922871…+media4 mono-10.4.1`, `w4w extras --check` 0; `lunaticcompat.dll` and `compat.htm` in the prefix
   are the new ones. `disable-themes` and `compat-version`, 32-bit and 64-bit, PASS with this prefix while logged off. The first one applies
   a colour scheme and back, which changed `MenuHeight` (18 to 19) and `BorderWidth` (0 to 1): `user.reg` and `system.reg` from
-  just before the tests were put back. Not yet looked at in the user's session.
+  just before the tests were put back. In the user's session (02:37-02:41, their yes): no crash in the logs; the box on the tab of
+  Calculator's shortcut, and Calculator without themes beside one with them. The setting was cleared again.
 - **Undo:** logged off: `mv .local/wine-install .local/wine-install-new && mv .local/wine-install-old .local/wine-install`,
   `git checkout -B master 98ffdeb3`, `scripts/setup.sh --media ISO` again.
 - **Setup:** yes: all of it is setup's own run; nothing was done by hand.

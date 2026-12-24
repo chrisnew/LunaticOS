@@ -31,7 +31,7 @@ Half-Life Alpha of 1997, which wants the whole screen, in such a window:
 
 <img src="images/showcase/game-in-window.png" alt="Half-Life Alpha running inside an XP window called enginegl.exe - Virtual Desktop, with a grey maximize button, on the XP desktop" width="1024" />
 
-*The tab and the Calculators on the bench, 2026-12-24; the game on the EeePC, 2026-12-24.*
+*All on the EeePC, 2026-12-24 (the tab and the Calculators: repo b474e341).*
 
 With Windows 10 chosen and the last box ticked a .NET 11 program opens its window on the Atom N550, 6 s after a double-click the first time and 4 s after that:
 
