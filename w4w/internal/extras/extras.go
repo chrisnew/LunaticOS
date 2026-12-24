@@ -80,7 +80,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "79"
+const Version = "80"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -182,6 +182,10 @@ var (
 	// XP's msxml3 for XP Explorer's Search Companion (assets/search), staged in
 	// syswow64 as XP's shell DLLs are; every other program keeps Wine's.
 	searchNative = []string{"msxml3.dll", "msxml3r.dll"}
+	// XP's DirectPlay (assets/directplay, plans/ipx.md), for 32-bit programs: the
+	// library, its TCP/IP and IPX connections, the helper that answers for a
+	// session, and the modem and serial connections, which Wine only lists.
+	directPlay = []string{"dplayx.dll", "dpwsockx.dll", "dplaysvr.exe", "dpmodemx.dll", "dpserial.dll"}
 	// Microsoft Agent's DLLs in the order XP's setup registers them
 	// (SYSSETUP.INF), after agentsvr.exe /regserver. Not agentctl.dll, the
 	// control for web pages, whose registration fails here and which the
@@ -644,6 +648,26 @@ func sharingRegistry() *xpprefix.Reg {
 func accountsRegistry() *xpprefix.Reg {
 	r := xpprefix.NewReg()
 	r.Add(`HKLM\Software\win4wine`, "AccountProvider", `C:\xp\bin\lunaticaccounts.dll`)
+	return r
+}
+
+// hasDirectPlay is whether XP's DirectPlay was extracted.
+func hasDirectPlay(assets string) bool {
+	for _, name := range directPlay {
+		if !pyshutil.IsFile(filepath.Join(assets, "directplay", name)) {
+			return false
+		}
+	}
+	return true
+}
+
+// directPlayRegistry gives every program XP's DirectPlay instead of Wine's,
+// which cannot create a session. 64-bit programs keep Wine's: XP's is 32-bit.
+func directPlayRegistry() *xpprefix.Reg {
+	r := xpprefix.NewReg()
+	for _, name := range []string{"dplayx", "dpwsockx", "dplaysvr.exe"} {
+		r.Add(`HKCU\Software\Wine\DllOverrides`, name, "native,builtin")
+	}
 	return r
 }
 
@@ -1454,6 +1478,11 @@ func copyFiles(assets, prefix string) {
 	if hasData(assets) {
 		must(pyshutil.CopyTree(filepath.Join(assets, "data"), filepath.Join(xp, "data"), true))
 	}
+	if hasDirectPlay(assets) {
+		for _, name := range directPlay {
+			copyIf(filepath.Join(assets, "directplay", name), filepath.Join(native, name))
+		}
+	}
 	// Ours, so that XP Explorer's stage() keeps the common controls 6 assembly
 	// in winsxs and puts XP's comctl32 beside rundll32 (Wine patch 0149).
 	must(xputil.WriteText(filepath.Join(prefix, ".patched-wine"), "1\n"))
@@ -1563,7 +1592,7 @@ func Stage(prefix string) {
 		}
 	}
 	for _, name := range concat(intl, com, network, printDLLs, systemProperties, settings, searchNative,
-		[]string{sharing, sp2Strings, photoWizard}) {
+		directPlay, []string{sharing, sp2Strings, photoWizard}) {
 		source, target := filepath.Join(prefix, "drive_c/xp/native", name), filepath.Join(system, name)
 		if pyshutil.IsFile(source) && !samefile.Same(source, target) {
 			temporary := filepath.Join(system, "."+name+".xp")
@@ -1688,6 +1717,11 @@ func apply(prefix, wine string) error {
 		regedit(wine, prefix, dataRegistry().Text())
 	} else {
 		fmt.Println("* Left out: XP's database components (Jet, ADO), which were not extracted")
+	}
+	if hasDirectPlay(assets) {
+		regedit(wine, prefix, directPlayRegistry().Text())
+	} else {
+		fmt.Println("* Left out: XP's DirectPlay for network games, which was not extracted")
 	}
 	setISOClass(wine, prefix)
 	screenSaverMapping(wine, prefix)

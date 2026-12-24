@@ -100,3 +100,30 @@ func TestInstallMono(t *testing.T) {
 		t.Errorf("environment %q, not %q", data, want)
 	}
 }
+
+func TestDirectPlay(t *testing.T) {
+	assets := t.TempDir()
+	if hasDirectPlay(assets) {
+		t.Error("DirectPlay found in an extraction without it")
+	}
+	if err := os.MkdirAll(filepath.Join(assets, "directplay"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for i, name := range directPlay {
+		if hasDirectPlay(assets) {
+			t.Errorf("DirectPlay taken as complete with %d of %d files", i, len(directPlay))
+		}
+		if err := os.WriteFile(filepath.Join(assets, "directplay", name), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !hasDirectPlay(assets) {
+		t.Error("DirectPlay not found")
+	}
+	text := directPlayRegistry().Text()
+	for _, name := range []string{"dplayx", "dpwsockx", "dplaysvr.exe"} {
+		if !strings.Contains(text, `"`+name+`"="native,builtin"`) {
+			t.Errorf("no override for %s in %s", name, text)
+		}
+	}
+}

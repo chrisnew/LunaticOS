@@ -164,6 +164,9 @@ var files = concat(
 		"mswdat10.dll", "msrd2x40.dll", "msrd3x40.dll", "msrepl40.dll", "msexch40.dll",
 		"msexcl40.dll", "msltus40.dll", "mspbde40.dll", "mstext40.dll", "msxbde40.dll",
 		"expsrv.dll", "vbajet32.dll"), "data"),
+	// XP's DirectPlay, for the network games of its time: Wine's cannot create a
+	// session, and does not do IPX (`w4w extras`, plans/ipx.md).
+	fromKeys(keys("dplayx.dll", "dpwsockx.dll", "dplaysvr.exe", "dpmodemx.dll", "dpserial.dll"), "directplay"),
 	// XP's accessories and games: the INFs of its optional components, from which
 	// copy_accessories() takes the files they install (`w4w xp-components`,
 	// plans/accessories.md).
@@ -220,7 +223,8 @@ var languageFiles = map[string][]file{
 // AddedGroups are ADDED_GROUPS: groups a later version added; setup.sh adds
 // them to an earlier extraction (--only).
 var AddedGroups = []string{"cpl", "tray", "ie", "wmp", "inf", "shell", "media", "duser", "intl", "themes",
-	"screensavers", "com", "network", "credui", "print", "data", "accessories", "midi", "settings", "fonts", "search", "agent"}
+	"screensavers", "com", "network", "credui", "print", "data", "accessories", "midi", "settings", "fonts", "search", "agent",
+	"directplay"}
 
 // mediaFiles are XP's sounds: what LAYOUT.INF installs into %windir%\Media
 // (directory 26), with the names setup gives them, in LAYOUT.INF's order.
@@ -323,7 +327,8 @@ func missingGroups(output string) []string {
 		"agent": {"agent/agentsvr.exe", "agent/agentdpv.dll"},
 		"accessories": {"accessories/accessor.inf", "accessories/mspaint.exe", "accessories/appwiz.cpl",
 			"accessories/synceng.dll", "accessories/banana.ani", "accessories/cmd.exe"},
-		"midi": {"midi/gm.dls"},
+		"midi":       {"midi/gm.dls"},
+		"directplay": {"directplay/dplayx.dll", "directplay/dpwsockx.dll", "directplay/dplaysvr.exe"},
 	}
 	var out []string
 	for _, g := range AddedGroups {

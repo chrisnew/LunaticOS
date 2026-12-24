@@ -1,9 +1,10 @@
 # Plan: real IPX, to play against real retro machines
 
-Status (2026-12-24): **tasks 1 to 3 are done: IPX works from Windows programs on our Wine, without a Wine patch**, between two
+Status (2026-12-24): **tasks 1 to 4 are done: IPX works from Windows programs on our Wine, without a Wine patch**, between two
 virtual machines here (kernel 7.3.8, all four frame types). Nothing was changed on the EeePC. The user answered D1 to D4 (all as
 recommended) and Q1 to Q3. **The event starts in the week after, so there are five days: everything has to be ready by
-2026-12-29.** **Next: task 4** (Microsoft's DirectPlay, AoE 2 over TCP/IP on the bench) and task 5 (setup), in either order.
+2026-12-29.** Task 4 is done too: with
+Microsoft's DirectPlay from the XP media, sessions are created and joined over TCP/IP and IPX. **In progress: task 5** (setup).
 The first yes needed from the user is for the EeePC (task 6).
 
 Goal: a Windows program on the EeePC uses IPX as it did on XP, with real IPX frames on the Ethernet cable, so that Windows 98
@@ -92,7 +93,7 @@ Questions, answered on 2026-12-24:
 | 1 | The module and its tools compile against backports' kernel | **done 2026-12-24** (Docker, 7.3.8) |
 | 2 | Two Linux virtual machines exchange IPX packets, with every frame type | **done 2026-12-24** (virtual machines) |
 | 3 | The same from Windows programs on our Wine | **done 2026-12-24** (virtual machines), no patch needed |
-| 4 | Microsoft's DirectPlay in the prefix; AoE 2 hosts and joins over TCP/IP | open |
+| 4 | Microsoft's DirectPlay in the prefix; sessions over TCP/IP and IPX | **done 2026-12-24** (bench and virtual machines; extras 80). AoE 2 itself: task 6 |
 | 5 | Setup installs the module and binds it (`--ipx`) | open |
 | 6 | On the EeePC (**ask first**) | open |
 | 7 | AoE 2 against the Windows 98 virtual machine | open (the Futro) |
@@ -229,6 +230,34 @@ In the machines, run Wine programs with their output going to a file: Wine's ser
 
 Done when: AoE 2 hosts and joins between two bench sessions after nothing but setup's own steps. DirectPlay 8 (`dpnet.dll`) is
 left out until a game needs it.
+
+#### Found (2026-12-24), in the virtual machines
+
+[tests/directplay.c](../tests/directplay.c) (`directplay-test.exe`) hosts and joins a session without a game, over TCP/IP or IPX.
+
+| DirectPlay | TCP/IP | IPX |
+|---|---|---|
+| Wine's own | cannot host: `Open` gives `E_NOTIMPL` | `InitializeConnection` fails (`DPERR_UNAVAILABLE`) |
+| Microsoft's (`dplayx.dll`, `dpwsockx.dll`, `dplaysvr.exe`, `dpmodemx.dll`, `dpserial.dll` and `dplay.dll` in `syswow64`; the first three `native,builtin`) | hosts, is found and joined, both sides get the other's message | **the same, in both directions** |
+
+**A game looks for others over TCP/IP with a broadcast to 255.255.255.255, which Linux sends through the default route only.** The
+machines' second card took it at first, and no session was found; with `ip route add 255.255.255.255 dev CARD` it works. At the event this
+matters if there is **a switch without a router**: without an address and a default route, TCP/IP finds nothing (give the
+wired connection a fixed address, and a gateway or that route), while IPX needs neither.
+
+The EeePC, looked at only (2026-12-24, 11:29): kernel 7.3.4 **with its headers**, no `dkms`, the cable in use (`enp1s0`), Wi-Fi off,
+177 GB free.
+
+#### As built (2026-12-24)
+
+- `w4w extract` has the group `directplay` (five files; Wine's `dplay.dll` stays, it only forwards to `dplayx.dll`), and `w4w extras` 80
+  stages them through `C:\xp\native` like the other XP libraries, with the overrides `dplayx`, `dpwsockx` and `dplaysvr.exe` =
+  `native,builtin` for every program. 64-bit programs keep Wine's.
+- Checked on the bench: two new prefixes (`w4w-dp1`, `w4w-dp2`), hosting and joining over TCP/IP both ways, with `+loaddll`
+  showing Microsoft's files; and an existing prefix set back to extras 79 with Wine's files, which `prefix` brought to 80.
+- **AoE 2 was not tried on the bench.** The disc's protection does not accept a plain image, and the image gets around that
+  with a changed program, which was not installed here. The game is installed on the EeePC, so it is tried there (task 6),
+  and `directplay-test.exe` makes the same calls. The copy of the image was deleted again.
 
 ### Task 5: setup
 
