@@ -246,6 +246,7 @@ L0026-mountmgr-floppy-drives.patch
 0213-comctl32-wizard-proptitle.patch
 0214-riched20-empty-face-name.patch
 0215-ntdll-external-xp-readonly-folders.patch
+L0027-ntdll-no-disk-in-drive.patch
 0216-comctl32-page-fusion-context.patch
 0217-msxml3-load-dispatch.patch
 0218-comctl32-wizard-watermark-repaint.patch

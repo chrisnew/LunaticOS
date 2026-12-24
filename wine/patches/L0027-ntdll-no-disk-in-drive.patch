@@ -1,0 +1,72 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] ntdll: a drive without a disk says that there is no disk
+
+Purpose: opening A: without a disk asks for one, instead of saying that the path
+does not exist.
+Windows behavior: every path on a removable or CD drive without a disk fails
+with ERROR_NOT_READY (21), also a file that is to be created.
+Wine before: a drive without a disk has a link to its device in dosdevices
+("a::") but none to a root directory ("a:"). A path on it was not found like any
+other: ERROR_PATH_NOT_FOUND or ERROR_FILE_NOT_FOUND.
+Change: when a path on a DOS drive is not found, the drive's two links are looked
+at. If the root is missing and the device is a block device, the status is
+STATUS_NO_MEDIA_IN_DEVICE. The root's link is not followed: it may lead to a
+server out of reach (0174). Paths that are found cost nothing more.
+Evidence: tests/hotplug-probe.c list on the bench: the volume, the root, a file
+and a new file on A: without a disk all give 21, and XP's Explorer shows "Insert
+disk". An empty CD drive follows the same rule; that was not tried.
+Scope: all programs.
+Upstream: good: no disk in a drive is ERROR_NOT_READY on Windows; the links in
+dosdevices that tell it are Wine's own. Needs a test
+---
+ dlls/ntdll/unix/file.c | 30 ++++++++++++++++++++++++++++++
+ 1 file changed, 30 insertions(+)
+
+diff --git a/dlls/ntdll/unix/file.c b/dlls/ntdll/unix/file.c
+index f08343d..3cf3877 100644
+--- a/dlls/ntdll/unix/file.c
++++ b/dlls/ntdll/unix/file.c
+@@ -3794,6 +3794,31 @@ static NTSTATUS lookup_unix_name( int root_fd, OBJECT_ATTRIBUTES *attr, UNICODE_
+ }
+ 
+ 
++/******************************************************************************
++ *           get_empty_drive_status
++ *
++ * The status for a path on a DOS drive that was not found: a drive that has a
++ * device (dosdevices/a::) but no root directory (dosdevices/a:) has no disk in it.
++ */
++static NTSTATUS get_empty_drive_status( WCHAR letter, NTSTATUS status )
++{
++    char *path;
++    struct stat st;
++
++    if (letter < 'a' || letter > 'z') return status;
++    if (asprintf( &path, "%s/dosdevices/%c::", config_dir, (char)letter ) == -1) return status;
++    /* the root itself is not followed: it may be on a server out of reach */
++    path[strlen( path ) - 1] = 0;
++    if (lstat( path, &st ) == -1 && errno == ENOENT)
++    {
++        strcat( path, ":" );
++        if (!stat( path, &st ) && S_ISBLK( st.st_mode )) status = STATUS_NO_MEDIA_IN_DEVICE;
++    }
++    free( path );
++    return status;
++}
++
++
+ /******************************************************************************
+  *           nt_to_unix_file_name_no_root
+  */
+@@ -3895,6 +3920,11 @@ static NTSTATUS nt_to_unix_file_name_no_root( OBJECT_ATTRIBUTES *attr, UNICODE_S
+ 
+     status = lookup_unix_name( AT_FDCWD, attr, nt_name, nt_pos, &unix_name, unix_len,
+                                pos, disposition, open_reparse, is_unix, reparse_count );
++    if (prefix[1] == ':' && !prefix[2] &&
++        (status == STATUS_OBJECT_PATH_NOT_FOUND || status == STATUS_OBJECT_NAME_NOT_FOUND ||
++         status == STATUS_NO_SUCH_FILE))
++        status = get_empty_drive_status( prefix[0], status );
++
+     if (status == STATUS_SUCCESS || status == STATUS_NO_SUCH_FILE)
+     {
+         *unix_name_ret = unix_name;
