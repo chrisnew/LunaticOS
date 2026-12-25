@@ -6,7 +6,7 @@ High level ideas to be implemented.
 
 I got the beta ISO laying around, we can play around with that.
 
-Its theme works on the bench (2026-12-25), not yet on the EeePC: `w4w whistler-theme` converts the Professional visual style
+Its theme is on the EeePC (2026-12-25), still to be looked at there: `w4w whistler-theme` or `setup.sh --whistler` converts the Professional visual style
 from the ISO ([docs/development.md](docs/development.md#the-whistler-theme)).
 
 ## Handling mass storage media

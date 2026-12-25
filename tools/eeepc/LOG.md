@@ -102,6 +102,18 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-25: the Whistler theme (repo 187ceb7c)
+
+- **What:** with the user's yes, nobody logged on: `git fetch fork && git checkout -B master fork/master` (187ceb7c, before: 60877391),
+  `w4w/build.sh`, and `.local/bin/w4w whistler-theme --prefix "$PWD/.local/prefix" ~/Images/usa__2296_x86fre.pro_whistler.iso` (0.6 s).
+  Only `w4w` was rebuilt. **The checkout is ahead of the install:** the bridge, Wine (up to L0043) and the prefix additions (92) are still
+  those of 60877391, so XP's Backup, System Restore and Security Center wait for the next full update.
+- **Why:** the look of Whistler build 2296 for the event ([docs/development.md](../../docs/development.md#the-whistler-theme)).
+- **Result:** the theme is in `.local/assets/themes` and in both of the prefix's theme folders, the same bytes as a conversion on the
+  development machine. The theme in use was not changed. **Not yet looked at in a session.**
+- **Undo:** choose another theme, then delete `Professional/` and `Whistler Professional.theme` from those three folders.
+- **Setup:** yes, `scripts/setup.sh --whistler PATH` (187ceb7c).
+
 ### 2026-12-25: the share wizard, message boxes that keep the keyboard, Scheduled Tasks and Windows Firewall (extras 92, Wine up to L0043, repo 60877391)
 
 - **What:** with the user's yes to the log-off, the update, Control Panel's new parts and `ufw`; only the screen saver was running
