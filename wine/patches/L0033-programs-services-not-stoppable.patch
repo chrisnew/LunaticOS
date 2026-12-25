@@ -1,0 +1,104 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] programs, wevtsvc: the services everything rests on cannot be stopped
+
+Purpose: with XP's Services console one click could end the session: without RPC,
+Plug and Play or the drivers' process, neither the shell nor its drives work.
+Windows behavior: Remote Procedure Call, Plug and Play and Event Log accept no
+SERVICE_CONTROL_STOP (it fails with ERROR_INVALID_SERVICE_CONTROL), and the
+Services console greys Stop and Restart for them.
+Wine before: RpcSs, PlugPlay, winedevice.exe's services and Eventlog accepted it.
+Change: they report SERVICE_ACCEPT_SHUTDOWN only. Wine itself is not affected:
+services.exe ends winedevice.exe without looking at what it accepts, and a prefix
+ends by its processes being ended.
+Evidence: tests/service-manager.c (none of the three accepts a stop or stops);
+XP's Services console on the bench. A driver still stops and its winedevice.exe
+ends.
+Scope: all programs.
+Upstream: maybe: right for the three services Windows has; that winedevice.exe
+refuses is our choice, and Wine's own tests may stop a service to clean up
+---
+ dlls/wevtsvc/wevtsvc.c       | 2 +-
+ programs/plugplay/main.c     | 4 ++--
+ programs/rpcss/rpcss_main.c  | 4 ++--
+ programs/winedevice/device.c | 4 ++--
+ 4 files changed, 7 insertions(+), 7 deletions(-)
+
+diff --git a/dlls/wevtsvc/wevtsvc.c b/dlls/wevtsvc/wevtsvc.c
+index 78c68ba..572474a 100644
+--- a/dlls/wevtsvc/wevtsvc.c
++++ b/dlls/wevtsvc/wevtsvc.c
+@@ -35,7 +35,7 @@ static void eventlog_update_status(DWORD state)
+     SERVICE_STATUS status;
+ 
+     status.dwServiceType = SERVICE_WIN32;
+-    status.dwControlsAccepted = SERVICE_ACCEPT_STOP | SERVICE_ACCEPT_SHUTDOWN;
++    status.dwControlsAccepted = SERVICE_ACCEPT_SHUTDOWN; /* not to be stopped, as on Windows */
+     status.dwWin32ExitCode = 0;
+     status.dwServiceSpecificExitCode = 0;
+     status.dwCheckPoint = 0;
+diff --git a/programs/plugplay/main.c b/programs/plugplay/main.c
+index d8f4d44..7c39d4f 100644
+--- a/programs/plugplay/main.c
++++ b/programs/plugplay/main.c
+@@ -180,7 +180,7 @@ static DWORD WINAPI service_handler( DWORD ctrl, DWORD event_type, LPVOID event_
+     SERVICE_STATUS status;
+ 
+     status.dwServiceType             = SERVICE_WIN32;
+-    status.dwControlsAccepted        = SERVICE_ACCEPT_STOP;
++    status.dwControlsAccepted        = SERVICE_ACCEPT_SHUTDOWN;
+     status.dwWin32ExitCode           = 0;
+     status.dwServiceSpecificExitCode = 0;
+     status.dwCheckPoint              = 0;
+@@ -237,7 +237,7 @@ static void WINAPI ServiceMain( DWORD argc, LPWSTR *argv )
+ 
+     status.dwServiceType             = SERVICE_WIN32;
+     status.dwCurrentState            = SERVICE_RUNNING;
+-    status.dwControlsAccepted        = SERVICE_ACCEPT_STOP | SERVICE_ACCEPT_SHUTDOWN;
++    status.dwControlsAccepted        = SERVICE_ACCEPT_SHUTDOWN; /* not to be stopped, as on Windows */
+     status.dwWin32ExitCode           = 0;
+     status.dwServiceSpecificExitCode = 0;
+     status.dwCheckPoint              = 0;
+diff --git a/programs/rpcss/rpcss_main.c b/programs/rpcss/rpcss_main.c
+index dfe5ced..ab2475b 100644
+--- a/programs/rpcss/rpcss_main.c
++++ b/programs/rpcss/rpcss_main.c
+@@ -209,7 +209,7 @@ static DWORD WINAPI service_handler( DWORD ctrl, DWORD event_type, LPVOID event_
+     SERVICE_STATUS status;
+ 
+     status.dwServiceType             = SERVICE_WIN32;
+-    status.dwControlsAccepted        = SERVICE_ACCEPT_STOP;
++    status.dwControlsAccepted        = SERVICE_ACCEPT_SHUTDOWN;
+     status.dwWin32ExitCode           = 0;
+     status.dwServiceSpecificExitCode = 0;
+     status.dwCheckPoint              = 0;
+@@ -256,7 +256,7 @@ static void WINAPI ServiceMain( DWORD argc, LPWSTR *argv )
+ 
+     status.dwServiceType             = SERVICE_WIN32;
+     status.dwCurrentState            = SERVICE_RUNNING;
+-    status.dwControlsAccepted        = SERVICE_ACCEPT_STOP | SERVICE_ACCEPT_SHUTDOWN;
++    status.dwControlsAccepted        = SERVICE_ACCEPT_SHUTDOWN; /* not to be stopped, as on Windows */
+     status.dwWin32ExitCode           = 0;
+     status.dwServiceSpecificExitCode = 0;
+     status.dwCheckPoint              = 0;
+diff --git a/programs/winedevice/device.c b/programs/winedevice/device.c
+index 8f816c2..458f3e8 100644
+--- a/programs/winedevice/device.c
++++ b/programs/winedevice/device.c
+@@ -114,7 +114,7 @@ static DWORD WINAPI service_handler( DWORD ctrl, DWORD event_type, LPVOID event_
+     default:
+         FIXME( "got service ctrl %lx for %s\n", ctrl, wine_dbgstr_w(service_group) );
+         set_service_status( service_handle, SERVICE_RUNNING,
+-                            SERVICE_ACCEPT_STOP | SERVICE_ACCEPT_SHUTDOWN );
++                            SERVICE_ACCEPT_SHUTDOWN );
+         return NO_ERROR;
+     }
+ }
+@@ -137,7 +137,7 @@ static void WINAPI ServiceMain( DWORD argc, LPWSTR *argv )
+ 
+     TRACE( "starting service group %s\n", wine_dbgstr_w(service_group) );
+     set_service_status( service_handle, SERVICE_RUNNING,
+-                        SERVICE_ACCEPT_STOP | SERVICE_ACCEPT_SHUTDOWN );
++                        SERVICE_ACCEPT_SHUTDOWN ); /* it holds the running drivers */
+ 
+     wine_ntoskrnl_main_loop( stop_event );
+ 

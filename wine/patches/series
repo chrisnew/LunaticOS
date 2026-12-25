@@ -308,3 +308,4 @@ U0030-comdlg32-item-dialog-default-title.patch
 U0031-ntdll-query-registry-table-end.patch
 L0014-win32u-external-hold-resized-surface.patch
 L0032-sechost-failure-actions-query.patch
+L0033-programs-services-not-stoppable.patch
