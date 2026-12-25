@@ -38,6 +38,10 @@
  * /usr/share/polkit-1/actions/org.lunaticos.restore.policy. It asks for a password
  * each time.
  *
+ * And for Security Center's Automatic Updates (session/updates-root.c,
+ * session/security.c): /usr/local/libexec/win4wine-updates and
+ * /usr/share/polkit-1/actions/org.lunaticos.updates.policy.
+ *
  * An earlier version also wrote
  * /etc/polkit-1/rules.d/50-lunaticos-accounts.rules, which let USER change
  * accounts without a password: applying removes it, and so does --undo. USER
@@ -76,6 +80,9 @@
 
 #define RESTORE_HELPER "usr/local/libexec/win4wine-restore"
 #define RESTORE_ACTION "usr/share/polkit-1/actions/org.lunaticos.restore.policy"
+
+#define UPDATES_HELPER "usr/local/libexec/win4wine-updates"
+#define UPDATES_ACTION "usr/share/polkit-1/actions/org.lunaticos.updates.policy"
 
 #define POLICY_START \
     "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" \
@@ -140,6 +147,12 @@ static const char RESTORE_ACTION_TEXT[] =
                   "    <annotate key=\"org.freedesktop.policykit.exec.allow_gui\">true</annotate>\n")
     POLICY_END;
 
+static const char UPDATES_ACTION_TEXT[] =
+    POLICY("org.lunaticos.updates", "Switch automatic updates from XP's Control Panel",
+           "XP のコントロール パネルから自動更新を切り替えます",
+           "Authentication is required to change Automatic Updates", "自動更新を変更するには認証が必要です",
+           "/usr/local/libexec/win4wine-updates");
+
 /* The programs, each with the action it is run by. */
 static const struct {
     const char *path, *program, *action, *text;
@@ -149,6 +162,7 @@ static const struct {
     { SHARES_HELPER, "win4wine-shares", SHARES_ACTION, SHARES_ACTION_TEXT },
     { FIREWALL_HELPER, "win4wine-firewall", FIREWALL_ACTION, FIREWALL_ACTION_TEXT },
     { RESTORE_HELPER, "win4wine-restore", RESTORE_ACTION, RESTORE_ACTION_TEXT },
+    { UPDATES_HELPER, "win4wine-updates", UPDATES_ACTION, UPDATES_ACTION_TEXT },
 };
 #define FILES (2 * G_N_ELEMENTS(PROGRAMS))
 
@@ -317,7 +331,7 @@ int main(int argc, char **argv)
         root_dir = root;
     if (take_back) {
         undo();
-        puts("Accounts: win4wine-account, win4wine-network, win4wine-shares, win4wine-firewall, win4wine-restore and their polkit actions removed");
+        puts("Accounts: win4wine-account, win4wine-network, win4wine-shares, win4wine-firewall, win4wine-restore, win4wine-updates and their polkit actions removed");
         return 0;
     }
     if (!user) {

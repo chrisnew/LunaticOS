@@ -114,7 +114,7 @@ helper security session/security.c gio-2.0 -I"$root/session" "$root/session/requ
 # What rstrui.exe runs, in C:\xp\bin too: it opens Timeshift as System Restore.
 helper system-restore session/restore.c glib-2.0
 # The programs that run as root, through pkexec, for XP's User Accounts, for the
-# Repair of Network Connections, for the visitors in Shared Folders, for the firewall and for System Restore: only the
+# Repair of Network Connections, for the visitors in Shared Folders, for the firewall, System Restore and Automatic Updates: only the
 # C library, and hardened. They are built here and installed by account-setup
 # (scripts/setup.sh runs it as root).
 root_helper() {
@@ -135,6 +135,7 @@ root_helper win4wine-network session/network-root.c
 root_helper win4wine-shares session/shares-root.c
 root_helper win4wine-firewall session/firewall-root.c
 root_helper win4wine-restore session/restore-root.c
+root_helper win4wine-updates session/updates-root.c
 helper account-setup session/account-setup.c glib-2.0
 # Samba set up for XP's folder sharing (scripts/setup.sh runs it as root).
 helper samba-setup session/samba-setup.c glib-2.0
@@ -304,6 +305,12 @@ i686-w64-mingw32-windres -I "$helpers" "$helpers/lunaticwsc.rc" -O coff -o "$roo
 compile "$root/.local/bridge/wscui.cpl" -std=gnu11 -shared "$helpers/lunaticwsc.c" "$helpers/lunaticwsc.def" \
     "$root/.local/bridge/lunaticwsc.res" -Wl,--kill-at -static-libgcc -lrpcrt4 -luser32 -ladvapi32
 rm -f "$root/.local/bridge/lunaticwsc.res"
+# Its Automatic Updates, on unattended-upgrades: our wuaucpl.cpl with XP's page; the helper is
+# security too.
+i686-w64-mingw32-windres -I "$helpers" "$helpers/lunaticwu.rc" -O coff -o "$root/.local/bridge/lunaticwu.res"
+compile "$root/.local/bridge/wuaucpl.cpl" -std=gnu11 -shared "$helpers/lunaticwu.c" "$helpers/lunaticwu.def" \
+    "$root/.local/bridge/lunaticwu.res" -Wl,--kill-at -static-libgcc -lcomctl32 -lgdi32 -luser32 -lshell32 -ladvapi32
+rm -f "$root/.local/bridge/lunaticwu.res"
 # Linux Services in XP's Management Console: the snap-in, its console file and its
 # icon, for the Start menu (plans/mmc.md).
 i686-w64-mingw32-windres -I "$helpers" -I "$root/resources" "$helpers/lunaticsvc.rc" -O coff -o "$root/.local/bridge/lunaticsvc.res"

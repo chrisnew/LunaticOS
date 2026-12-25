@@ -181,6 +181,9 @@ packages=(
     # Control Panel's Windows Firewall (session/firewall-root.c). It stays off until someone
     # turns it on there, as Debian's package leaves it
     ufw
+    # Security Center's Automatic Updates (session/updates-root.c). They stay off until someone
+    # turns them on there: see where this list is installed
+    unattended-upgrades
     # Control Panel's System Restore (session/restore-root.c). It makes no snapshot by itself
     timeshift
     # XP's printers are CUPS's, with a printer that makes PDFs and the Linux program
@@ -254,7 +257,16 @@ for package in "${packages[@]}"; do
 done
 if ((${#missing[@]})); then
     sudo apt-get update
+    # Debian's package turns automatic updates on when it is installed. Here they wait for the
+    # user, as the firewall does; a choice made before stays.
+    updates_off=
+    if [[ " ${missing[*]} " == *' unattended-upgrades '* && ! -e /etc/apt/apt.conf.d/20auto-upgrades ]]; then
+        updates_off=1
+        echo 'unattended-upgrades unattended-upgrades/enable_auto_updates boolean false' | sudo debconf-set-selections
+    fi
     sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${missing[@]}"
+    # It only waits for a running update, at a shutdown, and holds 20 MB meanwhile
+    [[ -z $updates_off ]] || sudo systemctl disable --now unattended-upgrades.service
 else
     printf 'All installed\n'
 fi

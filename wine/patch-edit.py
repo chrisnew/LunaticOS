@@ -156,7 +156,11 @@ elif command == 'make':
         sys.exit('make what? e.g. dlls/gdi32/all')
     user = [] if 'rootless' in subprocess.run(['docker', 'info', '--format', '{{.SecurityOptions}}'],
                                               capture_output=True, text=True).stdout else ['--user', f'{os.getuid()}:{os.getgid()}']
-    sys.exit(subprocess.run(['docker', 'run', '--rm', '--init', *user, '-e', 'HOME=/tmp', '-v', f'{root}:{root}', '-w', str(build),
+    # A build copied from another checkout keeps that one's path: this one goes there inside (container-build.sh)
+    inside = re.search(r'^srcdir = (/.*)/\.local/wine-upstream$', (build / 'Makefile').read_text(), re.M)
+    inside = inside[1] if inside else root
+    sys.exit(subprocess.run(['docker', 'run', '--rm', '--init', *user, '-e', 'HOME=/tmp', '-v', f'{root}:{inside}',
+                             '-w', f'{inside}/{build.relative_to(root)}',
                              'win4wine-wine-build:trixie', 'make', f'-j{os.cpu_count()}', *args]).returncode)
 elif command == 'fold':
     name = find(args[0] if args else sys.exit('fold into which patch? ID, e.g. L0001'))

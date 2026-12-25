@@ -211,8 +211,9 @@ var files = concat(
 	// xp-explorer/helpers/restore.c).
 	fromKeys(keys("rstrui.exe"), "restore"),
 	// XP's Security Center window, which our wscui.cpl opens and answers
-	// (xp-explorer/helpers/lunaticwsc.c).
-	fromKeys(keys("wscui.cpl"), "security"),
+	// (xp-explorer/helpers/lunaticwsc.c), and Automatic Updates, whose page our wuaucpl.cpl
+	// shows (lunaticwu.c).
+	fromKeys(keys("wscui.cpl", "wuaucpl.cpl"), "security"),
 	group("themes/Luna/Shell/NormalColor", "blue_ss.dll"),
 	group("themes/Luna/Shell/Homestead", "home_ss.dll"),
 	group("themes/Luna/Shell/Metallic", "metal_ss.dll"),
@@ -355,7 +356,7 @@ func missingGroups(output string) []string {
 		"mmc": {"mmc/mmc.exe", "mmc/mmcbase.dll", "mmc/mmcndmgr.dll", "mmc/mfc42u.dll",
 			"mmc/filemgmt.dll", "mmc/els.dll", "mmc/aclui.dll", "mmc/shrpubw.exe"},
 		"tasks":    {"tasks/mstask.dll"},
-		"security": {"security/wscui.cpl"},
+		"security": {"security/wscui.cpl", "security/wuaucpl.cpl"},
 		"backup":   {"backup/ntbackup.exe", "backup/ntmsapi.dll", "mmc/mfc42u.dll"},
 		"restore":  {"restore/rstrui.exe"},
 	}

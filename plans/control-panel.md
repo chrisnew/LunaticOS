@@ -1,13 +1,10 @@
 # Plan: the Control Panel entries that lead nowhere
 
-Status (2026-12-25): **tasks 0 to 8 are done on the bench** (extras 96, 332 Wine patches). D1 to D6 are answered. **One question is open, D7**: what
-"Turn on Automatic Updates" does. Until then the button shows XP's own "could not change your Automatic Updates settings". The work goes on in the
-worktree `.local/control-panel` (its own `.local/wine-*`), on branch `control-panel`, so that it does not mix with other sessions in the
-main checkout. **Tasks 1 to 5 were tried by the user on the EeePC, and work there but for two faults, both fixed here** (task 10).
-**Asked on 2026-12-25, not answered yet:** may the user be logged off on the EeePC for the full update? It takes 25 minutes or more and brings
-Security Center, Backup, System Restore and both fixes: a new Wine install (up to L0054), `w4w extract --missing` (groups `cpl`, `tasks`,
-`security`, `backup` and `restore`), the package `timeshift`, `account-setup` and extras 96. **Next here: D7's answer, then task 9** (its Windows
-Update entry depends on D7).
+Status (2026-12-26): **tasks 0 to 8 are done on the bench, and so is Automatic Updates of task 9** (extras 97, 332 Wine patches). D1 to D7
+are answered. The work goes on in the worktree `.local/control-panel` (its own `.local/wine-*`), on branch `control-panel`, so that it does not
+mix with other sessions in the main checkout. **Tasks 1 to 5 were tried by the user on the EeePC, and work there but for two faults, both
+fixed here** (task 10). **The full update of the EeePC was allowed by the user and is running** (Wine up to L0054, extras 96; the log is
+`/tmp/w4w-prefix-steps.log` there); extras 97 with Automatic Updates comes after it, while nobody is logged on. **Next here: the rest of task 9.**
 
 Goal: every entry in Control Panel's category view does its job, or says that it is not there. Reported by the user on 2026-12-25:
 
@@ -33,10 +30,10 @@ and icons from the user's CD at run time, as `lunaticbt.c` does. This is the rul
 | 3 | Phone and Modem Options: icon and an answer | – | **done 2026-12-25** | bench, `w4w-cp3` | the one with this line |
 | 4 | Remote Desktop: icon and Remote tab | – | **done 2026-12-25** | bench, `w4w-cp3` | Wine L0040, L0041, and the one with this line |
 | 5 | Windows Firewall over UFW | – | **done 2026-12-25** | bench, `w4w-cp5` | Wine L0042, and the one with this line |
-| 6 | Security Center | 5 | **done 2026-12-25**, but for D7 | bench, `w4w-cp6` (new) | Wine L0044, L0045, and the one with this line |
+| 6 | Security Center | 5 | **done 2026-12-25**, D7 on 2026-12-26 | bench, `w4w-cp6` (new), `w4w-cp7` | Wine L0044, L0045, and the one with this line |
 | 7 | XP's Backup: does it make a backup that restores? | 2 (its last check) | **yes, done 2026-12-25** | bench, `w4w-cp5`, `w4w-cp6`, `w4w-cp7` (new) | Wine L0046 to L0052, and the one with this line |
 | 8 | System Restore | – | **done 2026-12-25** | bench, `w4w-cp7`, `w4w-cp8` (new), and a virtual machine | Wine L0053, and the one with this line |
-| 9 | The other dead entries | 0 | open | | |
+| 9 | The other dead entries | 0 | open; Automatic Updates **done 2026-12-26** | bench, `w4w-cp7` | the one with this line |
 | 10 | On the EeePC | ask first | open | | |
 
 If the event comes closer than expected, stop after task 4: by then nothing on the user's list is silent if `wscui.cpl`,
@@ -44,7 +41,7 @@ If the event comes closer than expected, stop after task 4: by then nothing on t
 
 ## Decisions
 
-All by the user, 2026-12-25.
+All by the user, 2026-12-25 (D7 on 2026-12-26).
 
 - **D1: Scheduled Tasks run only while somebody is logged on**, for now. They are XP's folder and wizard on Wine's scheduler, not
   cron. **The limitation is documented** (task 2, step 6). Real cron jobs in the folder are [for later](#later).
@@ -58,9 +55,9 @@ All by the user, 2026-12-25.
 - **D5: Phone and Modem Options has its icon and says "No modem is installed on this computer."** Setup does not install
   `modem-manager-gui`: it is for mobile broadband, and `lsusb` on the EeePC shows no modem (2026-12-25).
 - **D6: the other dead entries belong to this plan** (task 9), with at least the message.
-- **D7 (open, asked 2026-12-25): "Turn on Automatic Updates" in Security Center.** Debian's program for it is `unattended-upgrades`; it is not
+- **D7 (answered 2026-12-26: a): "Turn on Automatic Updates" in Security Center.** Debian's program for it is `unattended-upgrades`; it is not
   installed, and nothing updates by itself.
-  - **(a, recommended)** Setup installs it switched off, as UFW (D2). The button asks for the administrator's password and switches it on.
+  - **(a, chosen)** Setup installs it switched off, as UFW (D2). The button asks for the administrator's password and switches it on.
     Then Debian's stable and security updates are installed in the background, once a day at about 6 o'clock, or soon after the next start
     if the computer was off (as on the EeePC). On the Atom that is noticeable while it runs. 36 MB with Python.
   - (b) Setup does not install it. The button stays as it is now: XP's box "could not change ...". Someone who installs it in Linux sees ON.
@@ -404,7 +401,24 @@ shell32 also names these files, which the prefix lacks (checked 2026-12-25; not 
 | `cleanmgr.exe` | Free up space on your hard disk; a drive's Properties | yes | probe XP's own |
 | `defrag.exe` | Rearrange items on your hard disk; a drive's Tools tab | yes (`defrag.exe`, and `dfrg.msc` for mmc.md's console) | the message: ext4 needs none |
 | `hdwwiz.cpl` | Add Hardware | yes | the message |
-| `wuaucpl.cpl`, `wupdmgr.exe` | Automatic Updates, Windows Update | yes | a Linux updater, or the message: XP's ask Microsoft's servers |
+| `wuaucpl.cpl` | Automatic Updates | yes | **done 2026-12-26**, see below |
+| `wupdmgr.exe` | Windows Update | yes | the message, or open Automatic Updates: XP's asks Microsoft's servers |
+
+### Automatic Updates (D7), as built 2026-12-26
+
+- Setup installs `unattended-upgrades` and answers its question with no beforehand, because the package would switch itself on. An
+  installation that already has it keeps its setting.
+- `win4wine-updates on|off` (`session/updates-root.c`, installed by `account-setup`, action `org.lunaticos.updates`) writes
+  `/etc/apt/apt.conf.d/20auto-upgrades` as the package does, and switches apt's two timers and the service.
+- Security Center's button and the bottom link both use it. Our `wuaucpl.cpl` (`xp-explorer/helpers/lunaticwu.c`) draws XP's own page from
+  the CD's file. "Automatic" and "Turn off" can be chosen; the two choices between them are grey, as nothing would tell anyone about
+  waiting updates. The time is fixed: apt's timer has it.
+- Files: `w4w extract --missing` (group `security`), extras 97. Help: `security.htm`. Showcase:
+  [Automatic Updates](../docs/showcase.md), picture `automatic-updates.png`.
+- Checked: `tests/updates_root.sh` (30 checks), `tests/account_setup.py`, `tests/firewall_root.sh`. On the bench: on by the button, off by the
+  page, a cancelled password changes nothing, the help link, Windows Firewall (its waiting code moved to `waiting.h`).
+- Not checked: the real password prompt with this action, and an update that really installs (the EeePC, task 10).
+- Open: XP's text in Security Center names an Automatic Updates tab in System Properties; whether ours has one was not looked at.
 
 **Found with task 7:** `control schedtasks` from Run does nothing (Wine's `control.exe` lacks XP's words: `schedtasks`, `admintools`, `folders` ...;
 which others?). Performance and Maintenance lists only Administrative Tools and Scheduled Tasks as icons; on XP also Power Options and System.

@@ -1100,6 +1100,8 @@ XP's file from `C:\xp\wsc` ([plan](../plans/control-panel.md), task 6).
 rundll32: our wscui.cpl (lunaticwsc.c) ─► XP's wscui.cpl ─► RPC, in the same process ─► our answers
           answers ─► security (session/security.c) ─► /etc/ufw/ufw.conf, apt-config dump, ClamAV
           "Enable now" ─► firewall (above) ─► administrator's password ─► ufw
+          "Turn on Automatic Updates" ─► security ─► administrator's password ─► win4wine-updates (session/updates-root.c)
+our wuaucpl.cpl (lunaticwu.c), with the page of XP's ─► security, as above
 xptray.exe: the red shield and its balloon ─► the same helper "security"
 ```
 
@@ -1107,7 +1109,12 @@ xptray.exe: the red shield and its balloon ─► the same helper "security"
 - **The calls** are listed at the top of `lunaticwsc.c`. They were seen in Wine's RPC trace and by trying answers. The window asks
   everything again when its event is set: every two seconds ours looks at the time stamps of `ufw.conf` and `apt.conf.d`.
 - **Firewall** is UFW's switch. **Automatic Updates** is what APT's timers do by themselves (`APT::Periodic`): nothing, look, download, or
-  install with `unattended-upgrades`. **Virus Protection** is ClamAV: on while `clamonacc` runs, up to date for a week.
+  install with `unattended-upgrades`. Setup installs that package switched off. The switch is the package's own file,
+  `/etc/apt/apt.conf.d/20auto-upgrades`, with the same bytes as `dpkg-reconfigure unattended-upgrades` writes, so that the package keeps
+  the choice when it is updated. Its service, which makes a shutdown wait for a running update, runs only while the updates are on.
+- **The Automatic Updates applet** (`wuaucpl.cpl`) shows the page of XP's own file, read from `C:\xp\wsc`, and none of its code runs.
+  Automatic and Off can be chosen. The two choices between them are grey: nothing here would tell anyone about new updates.
+- **Virus Protection** is ClamAV: on while `clamonacc` runs, up to date for a week.
 - **Alerts** are off until someone ticks them (`HKCU\Software\win4wine\Security`), unlike on XP: a fresh LunaticOS has a reason for each of the
   three. With no tick `xptray.exe` starts nothing.
 - **"Manage security settings for:"** lists the Control Panel items of category 10 (`w4w extras` writes XP's values). XP's shell32 gives

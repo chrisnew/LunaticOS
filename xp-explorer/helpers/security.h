@@ -1,4 +1,4 @@
-/* What Security Center (lunaticwsc.c) and its alerts in the notification area
+/* What Security Center (lunaticwsc.c), Automatic Updates (lunaticwu.c) and the alerts in the notification area
  * (xptray.c) share: the state that the Linux helper "security" reads
  * (session/security.c) and the user's choices in the registry. */
 #include "linuxhelper.h"
@@ -22,12 +22,15 @@
 #define VIRUS_ON 1
 #define VIRUS_UP_TO_DATE 2
 #define UPDATES_OFF 1
+#define UPDATES_NOTIFY 2
+#define UPDATES_DOWNLOAD 3
+#define UPDATES_ON 4
 
 /* The helper's numbers; NOT_THERE for a firewall or an antivirus that is not installed. */
 enum { NOT_THERE = -1 };
 struct security { int firewall, updates, virus; };
 
-static DWORD security_flags(void)
+static inline DWORD security_flags(void)
 {
     DWORD flags = 0, size = sizeof(flags);
 
@@ -35,7 +38,7 @@ static DWORD security_flags(void)
     return flags & FLAGS;
 }
 
-static int security_number(const char *reply, const char *key)
+static inline int security_number(const char *reply, const char *key)
 {
     size_t length = strlen(key);
 
@@ -44,7 +47,7 @@ static int security_number(const char *reply, const char *key)
     return NOT_THERE;
 }
 
-static BOOL read_security(struct security *state)
+static inline BOOL read_security(struct security *state)
 {
     struct request request = {.length = 0};
     char reply[512];
@@ -61,7 +64,7 @@ static BOOL read_security(struct security *state)
  * looking at them starts nothing. LAST holds the times; TRUE when they differ from it. */
 #define SECURITY_FILES 2
 
-static BOOL security_files_changed(FILETIME last[SECURITY_FILES])
+static inline BOOL security_files_changed(FILETIME last[SECURITY_FILES])
 {
     static const WCHAR *const files[SECURITY_FILES] = { L"Z:\\etc\\ufw\\ufw.conf", L"Z:\\etc\\apt\\apt.conf.d" };
     BOOL differs = FALSE;

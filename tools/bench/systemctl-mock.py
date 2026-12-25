@@ -7,8 +7,8 @@ the snap-in Linux Services (plans/mmc.md).
   systemctl [--options] VERB UNIT...     a client: bench.sh installs this file
                                          as /usr/local/bin/systemctl
 
-"start", "stop", "try-restart" and "is-active" act on smbd and nmbd; "disable"
-does nothing, and "is-enabled" says that ssh starts with the computer. The
+"start", "stop", "try-restart" and "is-active" act on smbd and nmbd; "enable" and "disable"
+do nothing, and "is-enabled" says that ssh starts with the computer. The
 other services are made up (SERVICES): "list-units" lists them as JSON, "show"
 says how they are, and those of CHANGEABLE can be started, stopped and
 restarted (cups-browsed takes 8 s, exim4 fails); any other is refused as polkit
@@ -120,7 +120,7 @@ def change(verb, name):
 def act(verb, units):
     """(exit status, message)."""
     names = [unit.removesuffix('.service') for unit in units]
-    if verb == 'disable':
+    if verb in ('enable', 'disable'):
         return 0, ''
     if verb == 'is-enabled':
         return (0, 'enabled') if names == ['ssh'] else (1, 'disabled')

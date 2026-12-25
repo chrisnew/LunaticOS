@@ -48,6 +48,10 @@ ClamAV. Its alerts come from the notification area, once they are ticked ([plan]
 
 <img src="images/showcase/security-center.png" alt="Windows Security Center with Firewall ON, Automatic Updates OFF and Virus Protection NOT FOUND" width="800" />
 
+**Turn on Automatic Updates** lets Debian install its updates by itself (`unattended-upgrades`), and XP's Automatic Updates turns that off again:
+
+<img src="images/showcase/automatic-updates.png" alt="Automatic Updates in XP's look: Automatic (recommended) is chosen, every day at 6 AM; the two choices below it are grey" width="433" />
+
 <img src="images/showcase/security-alert.png" alt="A red shield in the notification area with the balloon Your computer might be at risk" width="380" />
 
 *Bench, 2026-12-25.*

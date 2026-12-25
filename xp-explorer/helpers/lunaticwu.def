@@ -1,0 +1,3 @@
+LIBRARY wuaucpl.cpl
+EXPORTS
+    CPlApplet@16

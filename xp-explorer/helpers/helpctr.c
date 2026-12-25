@@ -9,7 +9,8 @@
  * It opens the start page, except for the topics of TOPICS: compatibility_tab from
  * the Compatibility tab's "Learn more" (as in the hcp:// address of XP's own page)
  * linux_services from Help in the Linux Services console (lunaticsvc.c) and
- * windows_firewall from the links in Windows Firewall (lunaticfw.c) and wschelp from
+ * windows_firewall from the links in Windows Firewall (lunaticfw.c), automatic_updates
+ * from the one in Automatic Updates (lunaticwu.c) and wschelp from
  * those in XP's Security Center (also an hcp:// address).
  * Usage: helpctr.exe [any XP arguments] */
 #ifndef UNICODE
@@ -28,6 +29,7 @@ static const struct { const WCHAR *topic, *page; } topics[] = {
     {L"compatibility_tab", L" compat.htm"},
     {L"linux_services", L" services.htm"},
     {L"windows_firewall", L" firewall.htm"},
+    {L"automatic_updates", L" security.htm"},
     {L"wschelp", L" security.htm"},
 };
 

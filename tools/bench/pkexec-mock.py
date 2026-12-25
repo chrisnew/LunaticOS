@@ -8,7 +8,7 @@
                                           /usr/local/bin/pkexec. Its stdin goes to
                                           PROGRAM, and PROGRAM's output comes back
 
-The server runs only /usr/local/libexec/win4wine-account, win4wine-firewall and
+The server runs only /usr/local/libexec/win4wine-account, win4wine-firewall, win4wine-updates and
 win4wine-restore (on the caller's display, as its action says), for callers in the group sudo ("win4wine-firewall status" for anyone), and
 win4wine-shares, for callers in sambashare, as root, with
 PKEXEC_UID set to the caller's uid (from SO_PEERCRED). Others get exit 127, as pkexec says when it refuses. While the
@@ -31,7 +31,8 @@ import threading
 SOCKET = '/run/pkexec-mock.sock'
 # Each program with the group that may run it.
 HELPERS = {'/usr/local/libexec/win4wine-account': 'sudo', '/usr/local/libexec/win4wine-shares': 'sambashare',
-           '/usr/local/libexec/win4wine-firewall': 'sudo', '/usr/local/libexec/win4wine-restore': 'sudo'}
+           '/usr/local/libexec/win4wine-firewall': 'sudo', '/usr/local/libexec/win4wine-restore': 'sudo',
+           '/usr/local/libexec/win4wine-updates': 'sudo'}
 # What has windows, and runs until they are closed.
 WINDOWS = ('/usr/local/libexec/win4wine-restore',)
 # What polkit lets anyone in the session run.

@@ -36,6 +36,7 @@
 #include <iphlpapi.h>
 #include <shellapi.h>
 #include "linuxhelper.h"
+#include "waiting.h"
 
 /* xpsp2res.dll's dialogs. */
 #define DLG_GENERAL 10601
@@ -148,50 +149,6 @@ static HICON shield(int size)
 
 /* ---- The Linux side ----------------------------------------------------- */
 
-struct call
-{
-    struct request *request;
-    char *reply;
-    size_t size;
-    DWORD ms, error;
-};
-
-static DWORD WINAPI call_thread(void *data)
-{
-    struct call *call = data;
-
-    call->error = run_helper_at(HELPER_PATH, call->request, call->reply, call->size, call->ms);
-    return 0;
-}
-
-/* Run the helper and keep OWNER's windows painted, but closed to input, as someone
- * may be typing a password meanwhile. */
-static DWORD run_waiting(HWND owner, struct request *request, char *reply, size_t size, DWORD ms)
-{
-    struct call call = { request, reply, size, ms, ERROR_NOT_ENOUGH_MEMORY };
-    HWND top = owner ? GetAncestor(owner, GA_ROOT) : NULL;
-    BOOL was_enabled = top && !EnableWindow(top, FALSE);
-    HCURSOR cursor = SetCursor(LoadCursorW(NULL, (const WCHAR *)IDC_WAIT));
-    HANDLE thread = CreateThread(NULL, 0, call_thread, &call, 0, NULL);
-    MSG msg;
-
-    if (!thread) call_thread(&call);
-    while (thread && MsgWaitForMultipleObjects(1, &thread, FALSE, INFINITE, QS_ALLINPUT) == WAIT_OBJECT_0 + 1)
-        while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE))
-        {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
-    if (thread) CloseHandle(thread);
-    SetCursor(cursor);
-    if (was_enabled)
-    {
-        EnableWindow(top, TRUE);
-        SetForegroundWindow(top);
-    }
-    return call.error;
-}
-
 static struct port *find_port(struct state *state, const WCHAR *proto, const WCHAR *ports)
 {
     int i;
@@ -271,7 +228,7 @@ static DWORD read_state(HWND owner, struct state *state)
     int i;
 
     add_line(&request, "op", L"status");
-    if ((error = run_waiting(owner, &request, reply, sizeof(reply), HELPER_MS))) return error;
+    if ((error = run_waiting(owner, HELPER_PATH, &request, reply, sizeof(reply), HELPER_MS))) return error;
     ZeroMemory(state, sizeof(*state));
     for (line = reply; line && *line; line = next)
     {
@@ -352,7 +309,7 @@ static DWORD send_words(HWND owner, struct words *words)
     wsprintfW(count, L"%d", words->count);
     add_line(&words->request, "op", L"apply");
     add_line(&words->request, "words", count);
-    return run_waiting(owner, &words->request, NULL, 0, CHANGE_MS);
+    return run_waiting(owner, HELPER_PATH, &words->request, NULL, 0, CHANGE_MS);
 }
 
 /* Why it did not work; nothing when the password was not given, as that was seen. */

@@ -107,8 +107,9 @@ mdns() {
 samba() {
     docker exec "$name" test -x /usr/sbin/smbd || return 0
     docker exec "$name" sh -c "install -m 755 $checkout/tools/bench/systemctl-mock.py /usr/local/bin/systemctl
-        # by its full name too, for session/firewall-root.c
-        test -e /usr/bin/systemctl || ln -s /usr/local/bin/systemctl /usr/bin/systemctl
+        # by its full name too, for session/firewall-root.c and updates-root.c (the real one, where
+        # a package brought it, can do nothing without systemd)
+        ln -sf /usr/local/bin/systemctl /usr/bin/systemctl
         kill -0 \$(cat /run/systemctl-mock.pid 2>/dev/null) 2>/dev/null || {
             python3 -I /usr/local/bin/systemctl serve > /tmp/systemctl-mock.log 2>&1 &
             echo \$! > /run/systemctl-mock.pid

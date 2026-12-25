@@ -9,7 +9,8 @@
  *
  * What it answers is read from Linux by the helper "security" (session/security.c):
  * UFW, APT's automatic updates and ClamAV. "Turn on Windows Firewall" goes through the
- * helper "firewall", which asks for an administrator's password.
+ * helper "firewall", "Turn on Automatic Updates" through "security" itself; both ask for
+ * an administrator's password.
  *
  * The calls were seen with Wine's +rpc trace and by trying answers; nothing of
  * XP's file was disassembled. Numbers are 32 bits wide; "result" is 0 or an error:
@@ -47,7 +48,7 @@
 #define STR_INFO 6104
 #define ICON_XP 200
 
-/* Milliseconds: the password for the firewall is typed meanwhile; how long an
+/* Milliseconds: a password is typed meanwhile; how long an
  * answer from Linux is used; and how often the watcher looks at the settings' files. */
 #define CHANGE_MS 300000
 #define FRESH_MS 5000
@@ -90,6 +91,18 @@ static DWORD turn_on_firewall(void)
     add_line(&request, "words", L"1");
     add_line(&request, "word1", L"on");
     error = run_helper_at(FIREWALL_HELPER, &request, NULL, 0, CHANGE_MS);
+    if (!error) ask_again();
+    return error;
+}
+
+static DWORD turn_on_updates(void)
+{
+    struct request request = {.length = 0};
+    DWORD error;
+
+    add_line(&request, "op", L"updates");
+    add_line(&request, "on", L"1");
+    error = run_helper_at(SECURITY_HELPER, &request, NULL, 0, CHANGE_MS);
     if (!error) ask_again();
     return error;
 }
@@ -197,7 +210,7 @@ static void __stdcall serve_call(RPC_MESSAGE *message)
         LeaveCriticalSection(&lock);
         break;
     case 6:
-        error = ERROR_CALL_NOT_IMPLEMENTED;
+        error = turn_on_updates();
         break;
     case 7:
         EnterCriticalSection(&lock);

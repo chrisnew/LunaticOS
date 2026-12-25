@@ -27,6 +27,8 @@ FIREWALL_HELPER = 'usr/local/libexec/win4wine-firewall'
 FIREWALL_ACTION = 'usr/share/polkit-1/actions/org.lunaticos.firewall.policy'
 RESTORE_HELPER = 'usr/local/libexec/win4wine-restore'
 RESTORE_ACTION = 'usr/share/polkit-1/actions/org.lunaticos.restore.policy'
+UPDATES_HELPER = 'usr/local/libexec/win4wine-updates'
+UPDATES_ACTION = 'usr/share/polkit-1/actions/org.lunaticos.updates.policy'
 USER = pwd.getpwuid(os.getuid() or 65534).pw_name
 
 
@@ -44,6 +46,7 @@ class Accounts(unittest.TestCase):
         (self.helpers / 'win4wine-shares').write_bytes(b'\x7fELF shares \x00\xff')
         (self.helpers / 'win4wine-firewall').write_bytes(b'\x7fELF firewall \x00\xff')
         (self.helpers / 'win4wine-restore').write_bytes(b'\x7fELF restore \x00\xff')
+        (self.helpers / 'win4wine-updates').write_bytes(b'\x7fELF updates \x00\xff')
         self.system = self.root / 'system'
 
     def path(self, name):
@@ -110,6 +113,12 @@ class Accounts(unittest.TestCase):
         self.assertEqual({note.get('key'): note.text for note in restore.iter('annotate')},
                          {'org.freedesktop.policykit.exec.path': '/usr/local/libexec/win4wine-restore',
                           'org.freedesktop.policykit.exec.allow_gui': 'true'})
+        # Automatic Updates: a password.
+        self.assertEqual(self.path(UPDATES_HELPER).read_bytes(), b'\x7fELF updates \x00\xff')
+        updates = ElementTree.parse(self.path(UPDATES_ACTION)).find('action')
+        self.assertEqual((updates.get('id'), updates.findtext('defaults/allow_active'), updates.findtext('defaults/allow_any'),
+                          [note.text for note in updates.iter('annotate')]),
+                         ('org.lunaticos.updates', 'auth_admin_keep', 'no', ['/usr/local/libexec/win4wine-updates']))
         # A new installation has no rule, and nothing it writes lets anyone through.
         self.assertFalse(self.path(OLD_RULE).exists())
         for path in self.system.rglob('*'):

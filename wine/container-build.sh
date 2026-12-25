@@ -73,9 +73,16 @@ EOF
 user=()
 docker info --format '{{.SecurityOptions}}' | grep -q rootless || user=(--user "$(id -u):$(id -g)")
 mkdir -p "$root/.local"
+# A worktree's build copied from another checkout keeps that one's path
+# (srcdir): this checkout then goes there inside, or all would compile again.
+build=$root/.local/wine-build
+((${#release[@]})) && build+=-release
+inside=$(sed -n 's|^srcdir = \(/.*\)/\.local/wine-upstream$|\1|p' "$build/Makefile" 2>/dev/null || true)
+inside=${inside:-$root}
+((${#release[@]})) && release=(-e WIN4WINE_RELEASE=1 -e "WINE_INSTALL=$inside/.local/wine-install-release")
 docker run --rm --init \
     "${user[@]}" -e HOME=/tmp -e JOBS="$jobs" "${release[@]}" \
-    -v "$root:$root" -w "$root" \
+    -v "$root:$inside" -w "$inside" \
     "$image" wine/build.sh 2>&1 | tee "$log"
 
 [[ -n $deploy ]] || exit 0
