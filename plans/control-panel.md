@@ -1,9 +1,11 @@
 # Plan: the Control Panel entries that lead nowhere
 
-Status (2026-12-25): **tasks 0 to 4 are done on the bench.** D1 to D6 are answered, no question is open. The user
-said "you can start working" on 2026-12-25; the work is on branch `control-panel` in the worktree `.local/control-panel` (its own
-`.local/wine-*`), so that it does not mix with other sessions in the main checkout. Next: merge the branch, then task 5. Task 10 (the EeePC) needs the
-user's yes.
+Status (2026-12-25): **tasks 0 to 4 are done on the bench and merged with [mmc.md](mmc.md)'s work** (extras 90, 319 Wine patches). D1 to
+D6 are answered, no question is open. After the merge a new container was set up from nothing (`w4w-cp4`): Scheduled Tasks,
+the Remote tab, Phone and Modem Options, the workplace message, the Internet connection's tab, Services and Event Viewer all open,
+and `tests/scheduled-tasks.c` passes. The work goes on in the worktree `.local/control-panel` (its own `.local/wine-*`), on
+branch `control-panel`, so that it does not mix with other sessions in the main checkout. **Next: task 5.** Task 10 (the EeePC) needs the
+user's yes; it brings a new Wine install, `w4w extract --missing` (groups `cpl` and `tasks`) and extras 90.
 
 Goal: every entry in Control Panel's category view does its job, or says that it is not there. Reported by the user on 2026-12-25:
 
@@ -137,7 +139,7 @@ Wizard"; `bridge-wm/build.sh` builds it and `standIns` in `extras.go` installs i
 Done when the link shows XP's box "Not implemented yet.". Commit: `xp-explorer: the workplace connection says that it is not there`.
 Help: not needed (`problems.htm` already says that some entries answer so).
 
-**As built (2026-12-25, extras 86):** as planned. In a new container the link and `rundll32 netshell.dll,StartNCW 21010` both show the
+**As built (2026-12-25, extras 90):** as planned. In a new container the link and `rundll32 netshell.dll,StartNCW 21010` both show the
 box, and OK closes it. My Network Places, the Start menu and Classic View are the same to the pixel with and without the file
 (each in a fresh session). The Start menu had no Connect To in either, so that one is not compared.
 
@@ -174,7 +176,7 @@ So two Wine patches: the triggers, and `sasec` (accepts the account, keeps no pa
 
 Commit: `xp-explorer: Scheduled Tasks opens XP's own`. Showcase: the folder with a task and the wizard. Help: step 6.
 
-**As built (2026-12-25, extras 89):** [showcase](../docs/showcase.md#scheduled-tasks), [how it works](../docs/architecture.md#scheduled-tasks).
+**As built (2026-12-25, extras 90):** [showcase](../docs/showcase.md#scheduled-tasks), [how it works](../docs/architecture.md#scheduled-tasks).
 Setup brings it with `w4w extract` (group `tasks`) and `w4w extras`. Different from the plan:
 
 - The DLL lies beside Explorer, as `C:\xp\mstask.dll`. The link asks for its icon by name, and there it finds XP's (step 3), without a
@@ -222,7 +224,7 @@ Help: not needed, the box says it.
 Done when the link has its icon and opens on the Remote tab, with the box off. Commit: `xp-explorer: Remote Desktop opens its tab`.
 Help: a line in `problems.htm`: this computer cannot be used from another one.
 
-**As built (2026-12-25, extras 89):** [showcase](../docs/showcase.md#remote-desktop). `remotepg.dll` comes with `w4w extract` (group `cpl`);
+**As built (2026-12-25, extras 90):** [showcase](../docs/showcase.md#remote-desktop). `remotepg.dll` comes with `w4w extract` (group `cpl`);
 extras puts it in `syswow64` and writes its registration itself, without `regsvr32` (`remoteRegistry`).
 
 - **The wrong tab was Wine's:** `comctl32` ignored a start page given by its name. L0040 fixes that, and with it the links for the

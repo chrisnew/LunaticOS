@@ -82,6 +82,7 @@ compile "$out/shell-item-images-test.exe" -municode "$root/tests/shell-item-imag
 compile "$out/nc-activate-flash-test.exe" "$root/tests/nc-activate-flash.c" -lopengl32 -lgdi32 -luser32
 compile "$out/wallpaper-style-test.exe" -municode "$root/tests/wallpaper-style.c" -luser32 -lgdi32 -ladvapi32
 compile "$out/wizard-title-test.exe" -municode "$root/tests/wizard-title.c" -lcomctl32 -luser32
+compile "$out/start-page-test.exe" "$root/tests/start-page.c" -lcomctl32 -luser32
 compile "$out/richedit-face-test.exe" -municode "$root/tests/richedit-face.c" -lgdi32 -luser32
 compile "$out/propsheet-actctx-test.exe" -municode "$root/tests/propsheet-actctx.c" -luser32 -lkernel32
 compile "$out/msxml-load-dispatch-test.exe" -municode "$root/tests/msxml-load-dispatch.c" -lole32 -loleaut32
