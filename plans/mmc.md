@@ -2,7 +2,8 @@
 
 Status (2026-12-25): tasks 1 to 7 are finished and on the EeePC, where the user tried the changes with their password. From
 [Later](#later), the Startup Type, the toolbar and the Properties (tasks 8 to 10) are done on the bench, extras 87. **Next: task 11,
-the EeePC** (the user must be logged off for about 8 minutes). Open for the user: [three decisions](#open-decisions).
+the EeePC** (the user agreed on 2026-12-25 to being logged off for it). Then tasks 12 to 15, from the user's
+[decisions of 2026-12-25](#decisions-of-2026-12-25).
 
 | # | Task | Status | Where checked |
 |---|---|---|---|
@@ -16,7 +17,11 @@ the EeePC** (the user must be logged off for about 8 minutes). Open for the user
 | 8 | Startup Type, and the services that are not loaded | done 2026-12-25 | bench; the helper on the EeePC's unit files |
 | 9 | Start, Stop and Restart on the toolbar | done 2026-12-25 | bench |
 | 10 | Properties: General and Dependencies | done 2026-12-25 | bench |
-| 11 | Tasks 8 to 10 on the EeePC | open | |
+| 11 | Tasks 8 to 10 on the EeePC | in progress 2026-12-25 | |
+| 12 | Shared Folders, with Sessions and Open Files from Samba | open | |
+| 13 | The log in a service's Properties, for members of `systemd-journal` or `adm` | open | |
+| 14 | XP's own Services console, for Wine's services | open | |
+| 15 | Event Viewer with the journal, for the same groups | open | |
 
 ![Linux Services on the EeePC with the menu of the bluetooth service](../docs/images/showcase/linux-services.png)
 
@@ -71,7 +76,11 @@ the EeePC** (the user must be logged off for about 8 minutes). Open for the user
 `bluetooth` (Automatic) and `ModemManager` (Manual), a Properties window whose buttons ask for the password (the user types it),
 `bluetooth` active and enabled at the end. New pictures for the showcase (list and Properties), an entry in LOG.md.
 
-## Open decisions
+## Decisions of 2026-12-25
+
+The user's answers: **1** build all of Shared Folders. **2** build it, and make it depend on the Linux group: who is in the group that may
+read the journal (`systemd-journal` or `adm`) sees the log, others are told which group is missing; no root helper, no password. **3** add
+XP's Services console anyway. The options as they were asked:
 
 1. **The log in Properties, and Event Viewer.** The system's journal can hold private data, and `cr` may not read it (neither
    `adm` nor `systemd-journal`).
