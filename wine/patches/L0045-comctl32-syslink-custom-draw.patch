@@ -1,0 +1,130 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] comctl32: SysLink paints in the colors and fonts its parent chooses
+
+Purpose: XP's Security Center shows its links as on XP: white on its blue foot, and
+those of its task pane without a line until the pointer is over them.
+XP behavior: before a SysLink paints it sends WM_CTLCOLORSTATIC and then NM_CUSTOMDRAW
+with CDDS_PREPAINT; the text has the color that the parent put into the DC. If that
+returns CDRF_NOTIFYITEMDRAW, each run of text (item -1) and each link (its index) is
+announced with CDDS_ITEMPREPAINT and CDDS_ITEMPOSTPAINT, an empty rectangle and
+CDIS_DEFAULT, and is drawn with the color and the font that are in the DC afterwards.
+CDRF_SKIPDEFAULT changes nothing there. A link's own color is COLOR_HOTLIGHT.
+Wine before: it sent WM_CTLCOLORSTATIC but set its own text color again, never sent
+NM_CUSTOMDRAW (a FIXME in its own test), and links had COLOR_HIGHLIGHT.
+Change: as above.
+Evidence: tests/syslink-draw.c prints the same with XP's comctl32 and with Wine's
+after the change; before, four of its five checks failed. Security Center on the bench.
+Scope: SysLink of Common Controls 6, for every program.
+Upstream: good: documented messages, measured on XP's control; a test has the FIXME
+---
+ dlls/comctl32_v6/syslink.c | 46 ++++++++++++++++++++++++++++++++++++++++++----
+ 1 file changed, 42 insertions(+), 4 deletions(-)
+
+diff --git a/dlls/comctl32_v6/syslink.c b/dlls/comctl32_v6/syslink.c
+index ecf9b24..b0c0ae7 100644
+--- a/dlls/comctl32_v6/syslink.c
++++ b/dlls/comctl32_v6/syslink.c
+@@ -1327,6 +1327,29 @@ static VOID SYSLINK_Render (const SYSLINK_INFO *infoPtr, HDC hdc, PRECT pRect)
+     pRect->bottom = pRect->top + szDoc.cy;
+ }
+ 
++/***********************************************************************
++ * SYSLINK_CustomDraw
++ * Asks the parent about a stage of painting. ITEM is the index of a link,
++ * and -1 for the text between links.
++ */
++static LRESULT SYSLINK_CustomDraw (const SYSLINK_INFO *infoPtr, HDC hdc, DWORD stage, int item, const RECT *rc)
++{
++    NMCUSTOMDRAW nmcd = {{0}};
++
++    nmcd.hdr.hwndFrom = infoPtr->Self;
++    nmcd.hdr.idFrom = GetWindowLongPtrW(infoPtr->Self, GWLP_ID);
++    nmcd.hdr.code = NM_CUSTOMDRAW;
++    nmcd.dwDrawStage = stage;
++    nmcd.hdc = hdc;
++    if (rc) nmcd.rc = *rc;
++    if (stage & CDDS_ITEM)
++    {
++        nmcd.dwItemSpec = item;
++        nmcd.uItemState = CDIS_DEFAULT;
++    }
++    return SendMessageW(infoPtr->Notify, WM_NOTIFY, nmcd.hdr.idFrom, (LPARAM)&nmcd);
++}
++
+ /***********************************************************************
+  * SYSLINK_Draw
+  * Draws the SysLink control.
+@@ -1336,8 +1359,10 @@ static LRESULT SYSLINK_Draw (const SYSLINK_INFO *infoPtr, HDC hdc)
+     RECT rc;
+     PDOC_ITEM Current;
+     HFONT hOldFont;
+-    COLORREF OldTextColor, OldBkColor;
++    COLORREF OldTextColor, OldBkColor, TextColor;
+     HBRUSH hBrush;
++    BOOL notify_items;
++    int link = 0;
+     UINT text_flags = ETO_CLIPPED;
+     UINT mode = GetBkMode( hdc );
+ 
+@@ -1362,6 +1387,11 @@ static LRESULT SYSLINK_Draw (const SYSLINK_INFO *infoPtr, HDC hdc)
+ 
+     DeleteObject(hBrush);
+ 
++    /* The parent may have chosen another color for the text. */
++    TextColor = GetTextColor(hdc);
++    GetClientRect(infoPtr->Self, &rc);
++    notify_items = SYSLINK_CustomDraw(infoPtr, hdc, CDDS_PREPAINT, 0, &rc) & CDRF_NOTIFYITEMDRAW;
++
+     LIST_FOR_EACH_ENTRY(Current, &infoPtr->Items, DOC_ITEM, entry)
+     {
+         int n;
+@@ -1377,7 +1407,7 @@ static LRESULT SYSLINK_Draw (const SYSLINK_INFO *infoPtr, HDC hdc)
+             if(Current->Type == slText)
+             {
+                  SelectObject(hdc, infoPtr->Font);
+-                 SetTextColor(hdc, infoPtr->TextColor);
++                 SetTextColor(hdc, TextColor);
+             }
+             else
+             {
+@@ -1385,6 +1415,10 @@ static LRESULT SYSLINK_Draw (const SYSLINK_INFO *infoPtr, HDC hdc)
+                  SetTextColor(hdc, (!(Current->u.Link.state & LIS_VISITED) ? infoPtr->LinkColor : infoPtr->VisitedColor));
+             }
+ 
++            /* The font and the colors that the parent selects are used. */
++            if (notify_items)
++                SYSLINK_CustomDraw(infoPtr, hdc, CDDS_ITEMPREPAINT, Current->Type == slLink ? link : -1, NULL);
++
+             while(n > 0)
+             {
+                 tx += bl->nSkip;
+@@ -1392,7 +1426,7 @@ static LRESULT SYSLINK_Draw (const SYSLINK_INFO *infoPtr, HDC hdc)
+                 if((Current->Type == slLink) && (Current->u.Link.state & LIS_FOCUSED) && infoPtr->HasFocus)
+                 {
+                     COLORREF PrevTextColor;
+-                    PrevTextColor = SetTextColor(hdc, infoPtr->TextColor);
++                    PrevTextColor = SetTextColor(hdc, TextColor);
+                     DrawFocusRect(hdc, &bl->rc);
+                     SetTextColor(hdc, PrevTextColor);
+                 }
+@@ -1400,7 +1434,11 @@ static LRESULT SYSLINK_Draw (const SYSLINK_INFO *infoPtr, HDC hdc)
+                 n -= bl->nChars + bl->nSkip;
+                 bl++;
+             }
++
++            if (notify_items)
++                SYSLINK_CustomDraw(infoPtr, hdc, CDDS_ITEMPOSTPAINT, Current->Type == slLink ? link : -1, NULL);
+         }
++        if(Current->Type == slLink) link++;
+     }
+ 
+     SetBkColor(hdc, OldBkColor);
+@@ -2266,7 +2304,7 @@ static LRESULT WINAPI SysLinkWindowProc(HWND hwnd, UINT message,
+         infoPtr->HasFocus = FALSE;
+         infoPtr->MouseDownID = -1;
+         infoPtr->TextColor = comctl32_color.clrWindowText;
+-        infoPtr->LinkColor = comctl32_color.clrHighlight;
++        infoPtr->LinkColor = GetSysColor(COLOR_HOTLIGHT);
+         infoPtr->VisitedColor = comctl32_color.clrHighlight;
+         infoPtr->BreakChar = ' ';
+         infoPtr->IgnoreReturn = infoPtr->Style & LWS_IGNORERETURN;

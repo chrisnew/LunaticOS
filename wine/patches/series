@@ -254,6 +254,7 @@ L0031-schedsvc-session-environment.patch
 0215-ntdll-external-xp-readonly-folders.patch
 L0027-ntdll-no-disk-in-drive.patch
 0216-comctl32-page-fusion-context.patch
+L0045-comctl32-syslink-custom-draw.patch
 0217-msxml3-load-dispatch.patch
 0218-comctl32-wizard-watermark-repaint.patch
 0219-urlmon-unc-intranet.patch

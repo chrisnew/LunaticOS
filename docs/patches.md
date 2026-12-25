@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 322 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 323 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023, L0044) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -406,6 +406,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0215 | ntdll: in the XP session a folder keeps its read-only attribute (0121's way: in `user.DOSATTRIB`, the Unix mode unchanged, so it stays writable). XP's syncui makes a new Briefcase's folder read-only, and the shell reads a folder's desktop.ini, and so the Briefcase's class, only in a read-only or system folder; Wine dropped the attribute and New » Briefcase gave a plain folder | yes (XP session) | no |
 | L0027 | ntdll: a path on a drive without a disk fails with `ERROR_NOT_READY`, as on Windows, so XP Explorer asks for a disk (before: path or file not found). Such a drive has a device link in `dosdevices` and no root link; they are looked at only when a path was not found (`tests/hotplug-probe.c`; [plan](../plans/floppy.md)) | no | good |
 | 0216 | comctl32: a property sheet page with `PSP_USEFUSIONCONTEXT` is created in its activation context (`hActCtx`), as documented; Wine ignored it. XP's Add Network Place Wizard selects its Completing page, which holds a Common Controls 6 SysLink, from its own code outside its manifest's context: the page could not be created, Wine removed it and the wizard ended without creating the place (`tests/propsheet-actctx.c`). It belongs with 0001–0011 | no | good |
+| L0045 | comctl32: a SysLink sends `NM_CUSTOMDRAW` for itself, its text and its links, and paints with the colors and the font that its parent put into the DC, as XP's does; links have `COLOR_HOTLIGHT` (`tests/syslink-draw.c`, the same on XP's comctl32). Security Center's links were black on its blue foot and all underlined ([plan](../plans/control-panel.md)) | no | good |
 | 0217 | msxml3: `IXMLDOMDocument::load` takes a DOMDocument passed as `VT_DISPATCH`, as documented (only `VT_UNKNOWN` was taken). XP's Add Network Place Wizard passes its transfer manifest so; its name page stayed empty (`tests/msxml-load-dispatch.c`). It belongs with 0001–0011 | no | good |
 | 0218 | comctl32: a Wizard97 page change repaints the sheet above its bottom line when the wizard has a watermark; only the header band was repainted, and the pages after XP's Add Network Place Wizard's welcome page kept strips of its watermark beside and below them. It belongs with 0001–0011 | no | maybe |
 | 0219 | urlmon: a UNC path to a server without dots (`\\laptop\Public`) is in the Local intranet zone while ZoneMap's `UNCAsIntranet` is on (the default; Wine registered it but did not read it); names with dots and addresses stay Internet. XP's My Network Places grouped such a place under "The Internet" (`tests/unc-zone.c`). It belongs with 0001–0011 | no | good |
@@ -594,7 +595,8 @@ The sorting so far:
     the documented BTH_ADDR layout; the probe can become a test), L0007 (device relations handled in order, a
     use-after-free fixed; a test with two invalidations would show it), L0008 (BluetoothRemoveDevice uses its IOCTL's
     byte order, as the other callers do), L0009 (a 64-bit handle event put into a WoW64 process's layout where it enters
-    the process; a test needs a driver that sends a custom event), L0011 (the documented PIN, passkey and passkey
+    the process; a test needs a driver that sends a custom event), L0045 (SysLink's custom draw, measured on XP's control; Wine's own test already has the FIXME, and the probe can become a
+    test), L0011 (the documented PIN, passkey and passkey
     notification methods on winebth's own agent design, and a double free fixed; a test needs BlueZ or a mock of it), U0030 (an empty file dialog
     title is the default one, as documented; needs a test), U0031 (the end of an RtlQueryRegistryValues table, measured on XP,
     with a conformance test), U0027 (an existing registry
