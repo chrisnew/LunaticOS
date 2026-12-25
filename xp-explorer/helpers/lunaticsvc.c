@@ -1222,6 +1222,9 @@ static void fill_log(HWND box, const struct properties *this)
     SetCursor(old);
 }
 
+/* The page is to be filled: posted, so that it shows before the log is read. */
+#define FILL_LOG WM_APP
+
 static INT_PTR CALLBACK log_proc(HWND dialog, UINT message, WPARAM wp, LPARAM lp)
 {
     struct properties *this = page_data(dialog, message, lp);
@@ -1235,8 +1238,18 @@ static INT_PTR CALLBACK log_proc(HWND dialog, UINT message, WPARAM wp, LPARAM lp
         PostMessageW(GetParent(dialog), PSM_PRESSBUTTON, PSBTN_CANCEL, 0);
         return TRUE;
     case WM_NOTIFY: /* Read again each time: a restart on the first page writes something. */
-        if (((NMHDR *)lp)->code == PSN_SETACTIVE) fill_log(GetDlgItem(dialog, IDC_LOG), this);
+        if (((NMHDR *)lp)->code == PSN_SETACTIVE)
+        {
+            if (!GetWindowTextLengthW(GetDlgItem(dialog, IDC_LOG)))
+                SetDlgItemTextW(dialog, IDC_LOG, L"Reading the log...");
+            PostMessageW(dialog, FILL_LOG, 0, 0);
+        }
         return FALSE;
+    case FILL_LOG:
+        /* The first time takes up to 3 s on the EeePC's hard disk. */
+        RedrawWindow(GetParent(dialog), NULL, NULL, RDW_UPDATENOW | RDW_ALLCHILDREN);
+        fill_log(GetDlgItem(dialog, IDC_LOG), this);
+        return TRUE;
     }
     return FALSE;
 }
