@@ -576,7 +576,7 @@ The sorting so far:
     WM_SETCURSOR as on Windows; the probe can become a test), L0005 (the size hints of Wine's own write taken without a
     round trip; the same state tracked, resting on ICCCM's rule that only the client writes them), L0013 (drawing without a window
     surface sent when the program goes idle, as surfaces are flushed; the probe can become a test), U0011 (a tree view's text
-    width measured again after callback text asked in CDDS_ITEMPREPAINT; needs a test), U0012 (CompareString's NORM_STOP_ON_NULL, measured on XP and
+    width measured again after callback text asked in CDDS_ITEMPREPAINT; `tests/treeview-draw-text.c` can become the test), U0012 (CompareString's NORM_STOP_ON_NULL, measured on XP and
     Windows 7; the probe's cases become a test), U0013 (a removed hook counted off once; needs a test), L0006 (BluetoothGetRadioInfo's address in
     the documented BTH_ADDR layout; the probe can become a test), L0007 (device relations handled in order, a
     use-after-free fixed; a test with two invalidations would show it), L0008 (BluetoothRemoveDevice uses its IOCTL's
