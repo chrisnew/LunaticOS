@@ -1,9 +1,12 @@
 # Plan: Linux Services, a snap-in for XP's Management Console
 
-Status (2026-12-25): tasks 1 to 10 and 12 to 15 are built; 12 to 15 on the bench only (extras 88, Wine up to L0036). The EeePC has
-extras 87 (tasks 8 to 10) in its prefix, not yet looked at in a session. **Next: extras 88 and the new Wine on the EeePC, then task 11's
-checks there and those of tasks 12 to 15**, with the user logged on ([what to check](#on-the-eeepc-tasks-11-to-15)). Open question to
-the user: whether `cr` joins `systemd-journal` there.
+Status (2026-12-25): everything is built, committed and on the EeePC (3b317ce8, extras 88, Wine up to L0036). **Next: the checks in
+the EeePC's session** ([list](#on-the-eeepc-tasks-11-to-15)), which need the user logged on and at the machine for the password
+prompt. **Open question to the user:** may `cr` join the group `systemd-journal` on the EeePC?
+
+- *Yes* (`sudo usermod -aG systemd-journal cr`, then log on anew): the Log page and Event Viewer show the system's messages. Every program
+  of `cr` can then read them too; they can hold private data.
+- *No*: the Log page names the missing group, and Event Viewer shows only Application.
 
 | # | Task | Status | Where checked |
 |---|---|---|---|
@@ -17,7 +20,7 @@ the user: whether `cr` joins `systemd-journal` there.
 | 8 | Startup Type, and the services that are not loaded | done 2026-12-25 | bench; the helper on the EeePC's unit files |
 | 9 | Start, Stop and Restart on the toolbar | done 2026-12-25 | bench |
 | 10 | Properties: General and Dependencies | done 2026-12-25 | bench |
-| 11 | Tasks 8 to 10 on the EeePC | installed 2026-12-25 (25e2026f, extras 87); the checks in the session are open | |
+| 11 | Tasks 8 to 10 on the EeePC | installed 2026-12-25; the checks in the session are open, also for 12 to 15 | |
 | 12 | Shared Folders, with Sessions and Open Files from Samba | done 2026-12-25 | bench, with a second computer |
 | 13 | The log in a service's Properties, for members of `systemd-journal` or `adm` | done 2026-12-25 | bench, with a stand-in for journalctl; the helper's command on the EeePC |
 | 14 | XP's own Services console, for Wine's services | done 2026-12-25 | bench |
@@ -100,9 +103,8 @@ the user: whether `cr` joins `systemd-journal` there.
   are grey for Remote Procedure Call. Event Viewer (System, an error's properties); the Log page of cups, whose newest message is last; Stop Sharing asks, without
   naming the visitors, and No keeps the share; Close Session empties the list.
 - Not as on XP: a service's Properties have no Dependencies tab (cause not looked into), and Log On has an empty list of profiles.
-- State at 14:26: the five Wine patches are committed (369c497e to 0b69adef), not pushed. To commit: the journal part (staged), the shares part, the
-  consoles in `w4w` with docs, help and pictures. The new Wine is on the EeePC (`.local/wine-install`, the same checksum as here); its
-  checkout, bridge and prefix are still at 25e2026f, extras 87.
+- Committed and pushed: 369c497e to 3b317ce8. On the EeePC since 14:53 (the LOG.md entry has the details): files, registry, root helper and
+  its rule are there, and over ssh the helpers answer or refuse as they should.
 - Seen once and not looked into: a click on the console behind a message box made the box's title inactive, and it took no keys any more; its
   OK button worked.
 
