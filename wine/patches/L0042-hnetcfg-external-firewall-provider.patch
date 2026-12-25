@@ -1,0 +1,112 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] hnetcfg: the external shell's file sharing asks a firewall provider
+
+Purpose: XP's Sharing tab says truly whether Windows Firewall keeps a shared
+folder's visitors out.
+XP behavior: the tab reads Enabled of the firewall's service for file and printer
+sharing (INetFwServices::Item, NET_FW_SERVICE_FILE_AND_PRINT) and says "will be
+configured" or "is configured to allow this folder to be shared" (+hnetcfg trace;
+it never sets it: XP's Server service opens the firewall for a new share).
+Wine before: Enabled was always true (0177). With the Linux firewall on, the tab
+said that the folder can be reached, and nobody could.
+Change: in the XP shell's processes it calls FirewallProviderGetService of the DLL
+that FirewallProvider of HKLM\Software\win4wine names (xp-explorer/helpers/
+lunaticfw.c, which asks UFW), as 0176 does for the shares. A service object knows
+its type for that. Without a provider, or when it fails, as before.
+Evidence: XP's Sharing tab on the bench with UFW on, before and after sharing.
+Scope: the XP shell's processes.
+Upstream: no: it rests on a DLL of LunaticOS's, found through a registry value
+---
+ dlls/hnetcfg/service.c | 35 +++++++++++++++++++++++++++++++++--
+ 1 file changed, 33 insertions(+), 2 deletions(-)
+
+diff --git a/dlls/hnetcfg/service.c b/dlls/hnetcfg/service.c
+index bedb5fa..16f6f20 100644
+--- a/dlls/hnetcfg/service.c
++++ b/dlls/hnetcfg/service.c
+@@ -24,18 +24,40 @@
+ #include "windef.h"
+ #include "winbase.h"
+ #include "winuser.h"
++#include "winreg.h"
+ #include "ole2.h"
+ #include "netfw.h"
+ 
+ #include "wine/debug.h"
++#include "wine/win4wine.h"
+ #include "hnetcfg_private.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(hnetcfg);
+ 
++/* A function of the provider of this computer's firewall: in the XP shell's
++ * processes, the DLL that FirewallProvider of HKLM\Software\win4wine names. */
++static void *get_firewall_provider_proc( const char *name )
++{
++    static HMODULE provider;
++    WCHAR path[MAX_PATH];
++    DWORD size = sizeof(path);
++    HMODULE module;
++
++    if (!win4wine_external_shell()) return NULL;
++    if (!provider)
++    {
++        if (RegGetValueW( HKEY_LOCAL_MACHINE, L"Software\\win4wine", L"FirewallProvider", RRF_RT_REG_SZ, NULL,
++                          path, &size ) || !(module = LoadLibraryW( path ))) return NULL;
++        if (InterlockedCompareExchangePointer( (void **)&provider, module, NULL )) FreeLibrary( module );
++    }
++    return (void *)GetProcAddress( provider, name );
++}
++
+ typedef struct fw_service
+ {
+     INetFwService INetFwService_iface;
+     LONG refs;
++    NET_FW_SERVICE_TYPE type;
+ } fw_service;
+ 
+ static inline fw_service *impl_from_INetFwService( INetFwService *iface )
+@@ -240,10 +262,18 @@ static HRESULT WINAPI fw_service_get_Enabled(
+     VARIANT_BOOL *enabled )
+ {
+     fw_service *This = impl_from_INetFwService( iface );
++    DWORD (WINAPI *get_service)( DWORD, BOOL * );
++    BOOL lets_in;
+ 
+     TRACE("%p %p\n", This, enabled);
+ 
+     if (!enabled) return E_POINTER;
++    if ((get_service = get_firewall_provider_proc( "FirewallProviderGetService" )) &&
++        !get_service( This->type, &lets_in ))
++    {
++        *enabled = lets_in ? VARIANT_TRUE : VARIANT_FALSE;
++        return S_OK;
++    }
+     /* There is no firewall here, so nothing keeps a service out.  XP's Sharing
+      * tab offers nothing while it cannot read this for file and printer
+      * sharing. */
+@@ -294,7 +324,7 @@ static const struct INetFwServiceVtbl fw_service_vtbl =
+     fw_service_get_GloballyOpenPorts
+ };
+ 
+-static HRESULT NetFwService_create( IUnknown *pUnkOuter, LPVOID *ppObj )
++static HRESULT NetFwService_create( IUnknown *pUnkOuter, NET_FW_SERVICE_TYPE type, LPVOID *ppObj )
+ {
+     fw_service *fp;
+ 
+@@ -305,6 +335,7 @@ static HRESULT NetFwService_create( IUnknown *pUnkOuter, LPVOID *ppObj )
+ 
+     fp->INetFwService_iface.lpVtbl = &fw_service_vtbl;
+     fp->refs = 1;
++    fp->type = type;
+ 
+     *ppObj = &fp->INetFwService_iface;
+ 
+@@ -441,7 +472,7 @@ static HRESULT WINAPI fw_services_Item(
+     fw_services *This = impl_from_INetFwServices( iface );
+ 
+     FIXME("%p, %u, %p\n", This, svcType, service);
+-    return NetFwService_create( NULL, (void **)service );
++    return NetFwService_create( NULL, svcType, (void **)service );
+ }
+ 
+ static HRESULT WINAPI fw_services_get__NewEnum(
