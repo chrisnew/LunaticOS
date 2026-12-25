@@ -28,6 +28,7 @@ compile "$out/file-acl-test.exe" -municode "$root/tests/file-acl.c" -ladvapi32
 compile "$out/accounts-test.exe" -municode "$root/tests/accounts.c" -ladvapi32 -lnetapi32
 compile "$out/accounts-provider-test.exe" -municode "$root/tests/accounts-provider.c" -ladvapi32 -lnetapi32
 compile "$out/service-manager-test.exe" "$root/tests/service-manager.c" -ladvapi32
+compile "$out/event-log-test.exe" "$root/tests/event-log.c" -ladvapi32
 compile "$out/computer-name-test.exe" -municode "$root/tests/computer-name.c" -lnetapi32
 compile "$out/toolbar-layout-test.exe" "$root/tests/toolbar-layout.c" -luser32 -lgdi32
 compile "$out/stretch-map-test.exe" "$root/tests/stretch-map.c" -lgdi32 -lmsimg32

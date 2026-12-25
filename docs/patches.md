@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 312 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 313 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -467,6 +467,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | L0014 | win32u: a window being resized does not flash white. Each time it crosses a 128-pixel step it gets a new surface, which starts white, and setting its region (Luna's rounded caption) flushed that before the frame was painted. 0152's hold now starts before the region is set, and covers a new surface after a resize too | yes | no |
 | L0032 | sechost, services: `QueryServiceConfig2` with `SERVICE_CONFIG_FAILURE_ACTIONS` says that a service has no failure actions (before, `ERROR_INVALID_LEVEL`: XP's Services console showed "Invalid level" with each service's Properties, without the Recovery page; `tests/service-manager.c`; [plan](../plans/mmc.md)) | no | good |
 | L0033 | rpcss, plugplay, winedevice, wevtsvc: the services everything rests on accept no stop, as on Windows, so XP's Services console greys Stop for them. Before, one click on Remote Procedure Call ended the session's shell (`tests/service-manager.c`; [plan](../plans/mmc.md)) | no | maybe |
+| L0035 | advapi32: XP's Event Viewer reads the Linux journal. In the XP shell's processes `OpenEventLogW`, `CloseEventLog`, `ReadEventLogW`, `GetNumberOfEventLogRecords` and `GetOldestEventLogRecord` call the DLL that `EventLogProvider` of `HKLM\Software\win4wine` names (`xp-explorer/helpers/lunaticevents.c`). Before, every log was empty (`tests/event-log.c`; [plan](../plans/mmc.md)) | yes | no |
 
 ## Order
 
@@ -651,5 +652,5 @@ The sorting so far:
   the proxy), 0107 (prefixes that hold Windows 7's shell registrations), 0144 (allows every program: a workaround), 0145 (XP's
   ordinals), 0157 (a batching hack for the Atom), 0177 (greys the sharing tab's firewall answer), 0164 and 0169 and 0170 and L0028
   (LunaticOS's UDisks path), 0171, 0175 (the network provider is ours), 0179 and 0181 (they call LunaticOS's accounts provider,
-  found through a registry value), L0034 (the shares' provider, found the same way), 0180 (two undocumented functions with a XOR that is not XP's method; upstream would want the
+  found through a registry value), L0034 and L0035 (the shares' and the event logs' providers, found the same way), 0180 (two undocumented functions with a XOR that is not XP's method; upstream would want the
   real algorithm or nothing), 0198, 0220 (hands the clock and zone to our settings helper), 0223 (the system volume behind WIN4WINE_SETTINGS and an XP-session mixer; the ONEBYID fix could be split off), 0224 (records modes through our settings helper; the work-area rule has the opt-in), 0226 (a new DLL and service that stand for Linux's NTP client through our settings helper), 0227 (reacts to our settings helper's exit status), L0018, L0019, L0021, L0022 and L0025 (a registry key and layer names of LunaticOS; L0021 also changes a program's code in memory), and everything else with the opt-in, the dormant Windows 7 patches (0117, 0121–0127, 0129–0137) among them.

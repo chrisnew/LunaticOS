@@ -1,0 +1,189 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] advapi32: XP's Event Viewer reads the logs of a provider
+
+Purpose: XP's Event Viewer shows the entries of the Linux journal.
+Windows behavior: OpenEventLog, ReadEventLog and the functions around them ask the
+Event Log service.
+Wine before: stubs: every log opened, and was empty.
+Change: in the XP shell's processes OpenEventLogW opens a log with the function
+EventLogProviderOpen of the DLL that EventLogProvider of HKLM\Software\win4wine
+names (xp-explorer/helpers/lunaticevents.c), and CloseEventLog, ReadEventLogW,
+GetNumberOfEventLogRecords and GetOldestEventLogRecord call the provider for such a
+log. It cannot be cleared or backed up (ERROR_NOT_SUPPORTED). A log's handle tells
+the two kinds apart: a stub's is always 0xcafe4242. Without a provider, and for
+ReportEvent and saved logs, everything is as before.
+Evidence: tests/event-log.c; XP's Event Viewer on the bench.
+Scope: the XP shell's processes.
+Upstream: no: Wine would keep logs of its own, in its Event Log service; the
+provider is a DLL of LunaticOS's
+---
+ dlls/advapi32/eventlog.c | 79 ++++++++++++++++++++++++++++++++++++++++++++++--
+ 1 file changed, 76 insertions(+), 3 deletions(-)
+
+diff --git a/dlls/advapi32/eventlog.c b/dlls/advapi32/eventlog.c
+index 46300bd..d2a978f 100644
+--- a/dlls/advapi32/eventlog.c
++++ b/dlls/advapi32/eventlog.c
+@@ -31,13 +31,50 @@
+ #include "evntrace.h"
+ #include "evntprov.h"
+ 
++#include "winreg.h"
+ #include "wine/debug.h"
++#include "wine/win4wine.h"
+ 
+ #include "advapi32_misc.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(advapi);
+ WINE_DECLARE_DEBUG_CHANNEL(eventlog);
+ 
++/* The handle of a log or a source without a provider. */
++#define STUB_LOG ((HANDLE)0xcafe4242)
++
++/* A function of the provider of this computer's event logs, with which XP's
++ * Event Viewer works: in the XP shell's processes, the DLL that
++ * EventLogProvider of HKLM\Software\win4wine names. */
++static void *get_event_log_provider_proc( const char *name )
++{
++    static HMODULE provider;
++    WCHAR path[MAX_PATH];
++    DWORD size = sizeof(path);
++    HMODULE module;
++
++    if (!win4wine_external_shell()) return NULL;
++    if (!provider)
++    {
++        if (RegGetValueW( HKEY_LOCAL_MACHINE, L"Software\\win4wine", L"EventLogProvider", RRF_RT_REG_SZ, NULL,
++                          path, &size ) || !(module = LoadLibraryW( path ))) return NULL;
++        if (InterlockedCompareExchangePointer( (void **)&provider, module, NULL )) FreeLibrary( module );
++    }
++    return (void *)GetProcAddress( provider, name );
++}
++
++/* The same for the open log HANDLE; NULL if it is not one of the provider's. */
++static void *get_log_proc( HANDLE handle, const char *name )
++{
++    return handle && handle != STUB_LOG ? get_event_log_provider_proc( name ) : NULL;
++}
++
++static BOOL set_log_error( DWORD error )
++{
++    if (error) SetLastError( error );
++    return !error;
++}
++
+ /******************************************************************************
+  * BackupEventLogA [ADVAPI32.@]
+  *
+@@ -71,6 +108,8 @@ BOOL WINAPI BackupEventLogA( HANDLE hEventLog, LPCSTR lpBackupFileName )
+  */
+ BOOL WINAPI BackupEventLogW( HANDLE hEventLog, LPCWSTR lpBackupFileName )
+ {
++    if (get_log_proc( hEventLog, "EventLogProviderClose" )) return set_log_error( ERROR_NOT_SUPPORTED );
++
+     FIXME("(%p,%s) stub\n", hEventLog, debugstr_w(lpBackupFileName));
+ 
+     if (!lpBackupFileName)
+@@ -128,6 +167,8 @@ BOOL WINAPI ClearEventLogA( HANDLE hEventLog, LPCSTR lpBackupFileName )
+  */
+ BOOL WINAPI ClearEventLogW( HANDLE hEventLog, LPCWSTR lpBackupFileName )
+ {
++    if (get_log_proc( hEventLog, "EventLogProviderClose" )) return set_log_error( ERROR_NOT_SUPPORTED );
++
+     FIXME("(%p,%s) stub\n", hEventLog, debugstr_w(lpBackupFileName));
+ 
+     if (!hEventLog)
+@@ -153,6 +194,10 @@ BOOL WINAPI ClearEventLogW( HANDLE hEventLog, LPCWSTR lpBackupFileName )
+  */
+ BOOL WINAPI CloseEventLog( HANDLE hEventLog )
+ {
++    DWORD (WINAPI *close_log)( HANDLE );
++
++    if ((close_log = get_log_proc( hEventLog, "EventLogProviderClose" ))) return set_log_error( close_log( hEventLog ));
++
+     FIXME("(%p) stub\n", hEventLog);
+ 
+     if (!hEventLog)
+@@ -299,6 +344,12 @@ BOOL WINAPI GetEventLogInformation( HANDLE hEventLog, DWORD dwInfoLevel, LPVOID
+  */
+ BOOL WINAPI GetNumberOfEventLogRecords( HANDLE hEventLog, PDWORD NumberOfRecords )
+ {
++    DWORD (WINAPI *get_records)( HANDLE, DWORD *, DWORD * );
++    DWORD oldest;
++
++    if (NumberOfRecords && (get_records = get_log_proc( hEventLog, "EventLogProviderRecords" )))
++        return set_log_error( get_records( hEventLog, &oldest, NumberOfRecords ));
++
+     FIXME("(%p,%p) stub\n", hEventLog, NumberOfRecords);
+ 
+     if (!NumberOfRecords)
+@@ -334,6 +385,12 @@ BOOL WINAPI GetNumberOfEventLogRecords( HANDLE hEventLog, PDWORD NumberOfRecords
+  */
+ BOOL WINAPI GetOldestEventLogRecord( HANDLE hEventLog, PDWORD OldestRecord )
+ {
++    DWORD (WINAPI *get_records)( HANDLE, DWORD *, DWORD * );
++    DWORD count;
++
++    if (OldestRecord && (get_records = get_log_proc( hEventLog, "EventLogProviderRecords" )))
++        return set_log_error( get_records( hEventLog, OldestRecord, &count ));
++
+     FIXME("(%p,%p) stub\n", hEventLog, OldestRecord);
+ 
+     if (!OldestRecord)
+@@ -429,7 +486,7 @@ HANDLE WINAPI OpenBackupEventLogW( LPCWSTR lpUNCServerName, LPCWSTR lpFileName )
+         return NULL;
+     }
+ 
+-    return (HANDLE)0xcafe4242;
++    return STUB_LOG;
+ }
+ 
+ /******************************************************************************
+@@ -467,6 +524,16 @@ HANDLE WINAPI OpenEventLogA( LPCSTR uncname, LPCSTR source )
+  */
+ HANDLE WINAPI OpenEventLogW( LPCWSTR uncname, LPCWSTR source )
+ {
++    DWORD (WINAPI *open_log)( const WCHAR *, HANDLE * );
++    HANDLE handle = NULL;
++
++    if (source && (!uncname || !uncname[0]) &&
++        (open_log = get_event_log_provider_proc( "EventLogProviderOpen" )))
++    {
++        TRACE("%s\n", debugstr_w(source));
++        return set_log_error( open_log( source, &handle )) ? handle : NULL;
++    }
++
+     FIXME("(%s,%s) stub\n", debugstr_w(uncname), debugstr_w(source));
+ 
+     if (!source)
+@@ -482,7 +549,7 @@ HANDLE WINAPI OpenEventLogW( LPCWSTR uncname, LPCWSTR source )
+         return NULL;
+     }
+ 
+-    return (HANDLE)0xcafe4242;
++    return STUB_LOG;
+ }
+ 
+ /******************************************************************************
+@@ -522,6 +589,12 @@ BOOL WINAPI ReadEventLogA( HANDLE hEventLog, DWORD dwReadFlags, DWORD dwRecordOf
+ BOOL WINAPI ReadEventLogW( HANDLE hEventLog, DWORD dwReadFlags, DWORD dwRecordOffset,
+     LPVOID lpBuffer, DWORD nNumberOfBytesToRead, DWORD *pnBytesRead, DWORD *pnMinNumberOfBytesNeeded )
+ {
++    DWORD (WINAPI *read_log)( HANDLE, DWORD, DWORD, void *, DWORD, DWORD *, DWORD * );
++
++    if ((read_log = get_log_proc( hEventLog, "EventLogProviderRead" )))
++        return set_log_error( read_log( hEventLog, dwReadFlags, dwRecordOffset, lpBuffer, nNumberOfBytesToRead,
++                                        pnBytesRead, pnMinNumberOfBytesNeeded ));
++
+     FIXME("(%p,0x%08lx,0x%08lx,%p,0x%08lx,%p,%p) stub\n", hEventLog, dwReadFlags,
+           dwRecordOffset, lpBuffer, nNumberOfBytesToRead, pnBytesRead, pnMinNumberOfBytesNeeded);
+ 
+@@ -567,7 +640,7 @@ HANDLE WINAPI RegisterEventSourceA( LPCSTR lpUNCServerName, LPCSTR lpSourceName
+ HANDLE WINAPI RegisterEventSourceW( LPCWSTR lpUNCServerName, LPCWSTR lpSourceName )
+ {
+     FIXME("(%s,%s): stub\n", debugstr_w(lpUNCServerName), debugstr_w(lpSourceName));
+-    return (HANDLE)0xcafe4242;
++    return STUB_LOG;
+ }
+ 
+ /******************************************************************************
