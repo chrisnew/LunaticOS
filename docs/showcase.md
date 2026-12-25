@@ -9,6 +9,18 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## The Whistler look
+
+The Professional visual style ("Watercolor") of Windows Whistler build 2296, a beta of XP from 2000, on XP's own shell and on
+Linux windows. `w4w whistler-theme` converts it from the user's own Whistler CD, and Display Properties » **Themes** switches
+between it and Windows XP ([how](development.md#the-whistler-theme)).
+
+<img src="images/showcase/whistler-theme-desktop.png" alt="A plain blue desktop with a light grey taskbar and a small Start button, the Start menu with a blue band, a My Documents window with a flat blue caption, and a Linux terminal in the same frame" width="800" />
+
+<img src="images/showcase/whistler-theme-display-properties.png" alt="Display Properties in the Whistler look, with Whistler Professional chosen in the list of themes between Windows XP and Windows Classic" width="404" />
+
+*Bench, 2026-12-25.*
+
 ## System Restore
 
 Performance and Maintenance » System Restore, with XP's icon, asks for an administrator's password and opens Timeshift, which takes snapshots of

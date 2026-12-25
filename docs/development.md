@@ -276,6 +276,25 @@ To change appearance and DPI, stop the session and run `.local/bin/w4w display -
 and GTK's `GDK_SCALE` at 192 and above; `session/dpi.c`). The Welcome screen's DPI is set by `"dpi"` in
 `/etc/win4wine/greeter.json` (in XP, too, it is a machine-wide setting).
 
+### The Whistler theme
+
+`w4w whistler-theme` adds the look of Windows Whistler build 2296, its Professional visual style ("Watercolor"), to XP's
+Display Properties. It takes the style from your own Whistler CD (an ISO, a folder with its files, or `I386/PRO.MS_` alone):
+
+```sh
+.local/bin/w4w whistler-theme --prefix PREFIX usa__2296_x86fre.pro_whistler.iso
+```
+
+Then choose **Whistler Professional** in Display Properties » Themes; it applies at once, and **Windows XP** goes back. The
+result also goes into `.local/assets/themes`, from where every new prefix gets it. Without `--prefix` it goes only there.
+`scripts/setup.sh` does not run this, since it needs a CD that few people have.
+
+Whistler's file is only read. XP's format is 3 and Whistler's is 2, so what gets installed is a converted copy
+(`w4w/internal/whistler/convert.go` lists the differences). It is made from Microsoft's file: like all extracted files, it
+never goes into Git. Known differences from Whistler itself: the caption is three pixels higher, because our Wine takes the
+size of the caption buttons from the caption's height, and group box titles are not bold. The task pane of folder windows
+stays XP's blue, as the style has none.
+
 ## Importing from an existing XP hive
 
 The hives are read read-only and converted (`w4w hive-to-reg`, without hivex). Only the namespace CLSIDs and a limited set of NLS values are handled;

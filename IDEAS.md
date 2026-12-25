@@ -6,6 +6,9 @@ High level ideas to be implemented.
 
 I got the beta ISO laying around, we can play around with that.
 
+Its theme works on the bench (2026-12-25), not yet on the EeePC: `w4w whistler-theme` converts the Professional visual style
+from the ISO ([docs/development.md](docs/development.md#the-whistler-theme)).
+
 ## Handling mass storage media
 
 Seamless integration of USB storage etc. Attaching media will show it up in explorer using the Windows API. Removing will do the same.

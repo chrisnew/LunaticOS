@@ -23,6 +23,7 @@ import (
 	"win4wine/w4w/internal/sharerights"
 	"win4wine/w4w/internal/showrights"
 	"win4wine/w4w/internal/stage"
+	"win4wine/w4w/internal/whistler"
 	"win4wine/w4w/internal/xpcomponents"
 	"win4wine/w4w/internal/xpmedia"
 	"win4wine/w4w/internal/xpprefix"
@@ -48,6 +49,7 @@ var commands = []command{
 	{"hive-to-reg", "export shell keys of local XP hives", hivetoreg.Main},
 	{"xp-components", "XP's accessories and games", xpcomponents.Main},
 	{"xp-schemes", "XP's color schemes for Display Properties", xpschemes.Main},
+	{"whistler-theme", "the visual style of Whistler build 2296, for Display Properties", whistler.Main},
 	{"xp-prefix", "XP Explorer's prefix for a stock Wine", xpprefix.Main},
 	{"pins", "the left column of XP's Start menu", pins.Main},
 	{"xp-media", "the language of extracted XP files (XP Explorer)", xpmedia.Main},
