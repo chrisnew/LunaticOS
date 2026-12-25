@@ -14,7 +14,7 @@ STATUS_NO_MEDIA_IN_DEVICE. The root's link is not followed: it may lead to a
 server out of reach (0174). Paths that are found cost nothing more.
 Evidence: tests/hotplug-probe.c list on the bench: the volume, the root, a file
 and a new file on A: without a disk all give 21, and XP's Explorer shows "Insert
-disk". An empty CD drive follows the same rule; that was not tried.
+disk". In a virtual machine with the real UDisks2 two empty CD drives do too.
 Scope: all programs.
 Upstream: good: no disk in a drive is ERROR_NOT_READY on Windows; the links in
 dosdevices that tell it are Wine's own. Needs a test

@@ -1,11 +1,12 @@
 /* Removable drives as a Windows program sees them: USB sticks, memory cards and
- * mounted disc images (Wine patches 0163, 0168-0170), floppy drives (L0026, L0027; the XP shell's hotplug UI).
+ * mounted disc images (Wine patches 0163, 0168-0170), floppy drives and floppy disk images (L0026, L0027, L0028; the XP shell's hotplug UI).
  *
  *   hotplug-probe.exe list [OUT]            every drive but C: and Z:: type, label, file
  *                                           system, size and storage descriptor.
  *                                           Prints PASS when every DRIVE_REMOVABLE
  *                                           drive says its media is removable and
- *                                           that it is on a USB or SD bus, and when
+ *                                           that it is on a USB or SD bus (or, for
+ *                                           A: and B:, a file), and when
  *                                           a removable drive or CD drive without a
  *                                           disk says ERROR_NOT_READY everywhere
  *   hotplug-probe.exe watch SECONDS [OUT]   the WM_DEVICECHANGE messages a top-level
@@ -97,7 +98,8 @@ static BOOL describe(WCHAR letter)
             say("    removable media %d, bus %d, vendor '%s', product '%s', serial '%s'\n", d->RemovableMedia,
                 d->BusType, TEXT_AT(d->VendorIdOffset), TEXT_AT(d->ProductIdOffset),
                 TEXT_AT(d->SerialNumberOffset));
-            if (type == DRIVE_REMOVABLE) ok = d->RemovableMedia && (d->BusType == 7 || d->BusType == 12);
+            if (type == DRIVE_REMOVABLE) ok = d->RemovableMedia && (d->BusType == 7 || d->BusType == 12 ||
+                                                                  (letter < 'C' && d->BusType == 15));
         }
         else say("    no storage descriptor (error %lu)\n", GetLastError());
         CloseHandle(volume);

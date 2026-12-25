@@ -1,0 +1,157 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] mountmgr: a floppy disk's image is a floppy drive
+
+Purpose: the image of a floppy disk (.img, .ima) that is attached to a loop device
+is A: or B:, as a CD's image is a CD drive.
+Windows behavior: XP opens no disk images; a mounted ISO image of Windows 8 is a
+drive on a file-backed virtual bus, which 0211 follows.
+Wine before: a loop device belongs to no drive in UDisks2, so it was no
+removable drive and got no letter, unless it held ISO 9660 or UDF.
+Change: a loop device with FAT on at most 2.88 MB, the largest floppy disk, is a
+removable floppy drive. It is announced when it is mounted, has the image's own
+serial number and "FAT", and reports removable media on
+BusTypeFileBackedVirtual. Ejecting it unmounts it and deletes the loop device, as
+for a CD's image (0164). Larger ones, such as a hard disk's image, are left alone
+as before.
+Evidence: with the real UDisks2 2.10.1 in tools/floppy-vm.sh, tests/hotplug-probe.c
+(list, eject): two images are A: and B:, a third gets no letter, one of 8 MB is
+no drive, and the letters go with the images. In the XP session on the bench:
+beside a USB floppy drive (A:) an image is B:; an ISO image and a stick are as
+before.
+Scope: all programs; loop devices UDisks2 reports.
+Upstream: no: a drive of its own for an attached image rests on 0164 and 0211 and
+on mounting images with UDisks2, which is this session's feature
+---
+ dlls/mountmgr.sys/dbus.c     | 18 ++++++++++++++++--
+ dlls/mountmgr.sys/device.c   | 20 ++++++++++----------
+ dlls/mountmgr.sys/mountmgr.c |  2 +-
+ 3 files changed, 27 insertions(+), 13 deletions(-)
+
+diff --git a/dlls/mountmgr.sys/dbus.c b/dlls/mountmgr.sys/dbus.c
+index 337cec2..65b5a99 100644
+--- a/dlls/mountmgr.sys/dbus.c
++++ b/dlls/mountmgr.sys/dbus.c
+@@ -402,6 +402,14 @@ static BOOL udisks2_get_backing_info( const char *backing_name, DBusMessageIter
+     return FALSE;
+ }
+ 
++/* A floppy disk's image: a loop device, which belongs to no drive, with a FAT
++ * file system on no more than the largest floppy disk (2.88 MB). */
++static BOOL udisks2_is_floppy_image( const char *device, const char *drive, const char *type, dbus_uint64_t size )
++{
++    return device && !strncmp( device, "/dev/loop", 9 ) && (!drive || !strcmp( drive, "/" )) &&
++           type && !strcmp( type, "vfat" ) && size && size <= 2880 * 1024;
++}
++
+ static void udisks2_add_device( const char *udi, DBusMessageIter *dict, DBusMessageIter *block )
+ {
+     DBusMessageIter iter, variant, paths, string;
+@@ -418,7 +426,7 @@ static void udisks2_add_device( const char *udi, DBusMessageIter *dict, DBusMess
+     enum device_type drive_type = DEVICE_UNKNOWN;
+     struct hotplug_info hotplug = { NULL, NULL, "", NULL, NULL, NULL, NULL };
+     dbus_uint64_t size = 0;
+-    BOOL stick, floppy, has_filesystem = FALSE;
++    BOOL stick, floppy, image, has_filesystem = FALSE;
+ 
+     while ((iface = udisks_next_dict_entry( block, &iter )))
+     {
+@@ -530,10 +538,16 @@ static void udisks2_add_device( const char *udi, DBusMessageIter *dict, DBusMess
+     }
+     hotplug.drive = drive;
+     hotplug.fs_type = type;
++    if ((image = !hint_ignore && udisks2_is_floppy_image( device, drive, type, size )))
++    {
++        removable = TRUE;
++        drive_type = DEVICE_FLOPPY;
++        hotplug.drive = hotplug.bus = NULL;  /* it is on none */
++    }
+     if (device)
+     {
+         if (removable) queue_device_op( ADD_DOS_DEVICE, udi, device, mount_point, drive_type, guid_ptr, id, label,
+-                                        NULL, stick || floppy ? &hotplug : NULL );
++                                        NULL, stick || floppy || image ? &hotplug : NULL );
+         else if (guid_ptr) queue_device_op( ADD_VOLUME, udi, device, mount_point, DEVICE_HARDDISK_VOL, guid_ptr, id,
+                                             label, NULL, NULL );
+     }
+diff --git a/dlls/mountmgr.sys/device.c b/dlls/mountmgr.sys/device.c
+index 3fa159e..b09894f 100644
+--- a/dlls/mountmgr.sys/device.c
++++ b/dlls/mountmgr.sys/device.c
+@@ -719,7 +719,7 @@ static void set_hotplug_info( struct disk_device *device, const struct hotplug_i
+     if (!info) return;
+     device->hotplug.drive = info->drive ? strdup( info->drive ) : NULL;
+     device->hotplug.backing = info->backing ? strdup( info->backing ) : NULL;
+-    device->hotplug.bus = strdup( info->bus );
++    device->hotplug.bus = info->bus ? strdup( info->bus ) : NULL;
+     device->hotplug.vendor = info->vendor ? strdup( info->vendor ) : NULL;
+     device->hotplug.product = info->product ? strdup( info->product ) : NULL;
+     device->hotplug.fs_type = info->fs_type ? strdup( info->fs_type ) : NULL;
+@@ -1424,9 +1424,9 @@ found:
+             event = DBT_DEVICEREMOVECOMPLETE;
+             flags = DBTF_MEDIA;
+         }
+-        else if (!mount_point && type == DEVICE_FLOPPY && !drive->announced)
++        else if (!mount_point && type == DEVICE_FLOPPY && hotplug && hotplug->bus && !drive->announced)
+         {
+-            /* a floppy drive is there before a disk is */
++            /* a floppy drive is there before a disk is; an image's comes with it */
+             event = DBT_DEVICEARRIVAL;
+             drive->announced = TRUE;
+         }
+@@ -1677,11 +1677,12 @@ static DWORD add_property_string( void *base, char **end, const char *string )
+     return offset;
+ }
+ 
+-/* A disc image: a loop device that UDisks2 follows as a CD or DVD drive (0164). */
++/* A disc image: a loop device that UDisks2 follows as a CD or DVD drive (0164)
++ * or as a floppy drive. */
+ static BOOL is_disc_image( const struct disk_device *dev )
+ {
+-    return (dev->type == DEVICE_CDROM || dev->type == DEVICE_DVD) && dev->unix_device &&
+-           !strncmp( dev->unix_device, "/dev/loop", 9 );
++    return (dev->type == DEVICE_CDROM || dev->type == DEVICE_DVD || dev->type == DEVICE_FLOPPY) &&
++           dev->unix_device && !strncmp( dev->unix_device, "/dev/loop", 9 );
+ }
+ 
+ static NTSTATUS query_property( struct disk_device *device, IRP *irp )
+@@ -1736,7 +1737,7 @@ static NTSTATUS query_property( struct disk_device *device, IRP *irp )
+             descriptor->Size = len;
+             descriptor->DeviceType = FILE_DEVICE_DISK;
+             descriptor->DeviceTypeModifier = 0;
+-            descriptor->RemovableMedia = device->hotplug.bus != NULL;
++            descriptor->RemovableMedia = device->hotplug.bus || device->type == DEVICE_FLOPPY;
+             descriptor->CommandQueueing = FALSE;
+             descriptor->ProductRevisionOffset = 0;
+             /* A disc image's drive is a file's, as a mounted image is on Windows. */
+@@ -1944,7 +1945,7 @@ done:
+     return status;
+ }
+ 
+-/* Eject a disc image: a loop device that UDisks2 follows as a CD or DVD drive.
++/* Eject a disc image: a loop device that UDisks2 follows as a CD, DVD or floppy drive.
+  * Unmount it and delete the loop device, with UDisks2, which lets the user of
+  * the session do both without a password; the drive goes with the device.
+  * Anything else is left as it is. */
+@@ -1958,8 +1959,7 @@ static NTSTATUS eject_disc_image( struct disk_device *dev )
+     NTSTATUS status = STATUS_NOT_SUPPORTED;
+ 
+     EnterCriticalSection( &device_section );
+-    if ((dev->type == DEVICE_CDROM || dev->type == DEVICE_DVD) && dev->unix_device &&
+-        !strncmp( dev->unix_device, "/dev/loop", 9 ))
++    if (is_disc_image( dev ))
+     {
+         device = strdup( dev->unix_device );
+         mounted = dev->unix_mount != NULL;
+diff --git a/dlls/mountmgr.sys/mountmgr.c b/dlls/mountmgr.sys/mountmgr.c
+index 424a316..80a703a 100644
+--- a/dlls/mountmgr.sys/mountmgr.c
++++ b/dlls/mountmgr.sys/mountmgr.c
+@@ -400,7 +400,7 @@ static void CALLBACK device_op( ULONG_PTR arg1, ULONG_PTR arg2, ULONG_PTR arg3 )
+     case ADD_DOS_DEVICE:
+         add_dos_device( -1, info.udi, info.device, info.mount_point,
+                         info.type, info.guid, info.serial, info.label, info.scsi_info,
+-                        info.hotplug.bus ? &info.hotplug : NULL );
++                        info.hotplug.bus || info.hotplug.fs_type ? &info.hotplug : NULL );
+         break;
+     case ADD_VOLUME:
+         add_volume( info.udi, info.device, info.mount_point, DEVICE_HARDDISK_VOL,
