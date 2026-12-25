@@ -997,7 +997,7 @@ Services       ─► filemgmt.dll ─► Wine's own service manager (L0032, L00
   console's wizard adds them. The page is XP's `aclui.dll`, for `mmc.exe` and `shrpubw.exe` only: Wine's draws no check boxes and
   changes nothing.
 - **New File Share…** runs XP's `shrpubw.exe` by its path in `system32`. The one there is a starter of ours
-  (`xp-explorer/helpers/shrpubw.c`): XP's own is in `C:\xp\mmc`, beside the `aclui.dll` that it needs, and the starter waits for
+  (`xp-explorer/helpers/beside.c`): XP's own is in `C:\xp\mmc`, beside the `aclui.dll` that it needs, and the starter waits for
   it, as the console does for the starter. What the wizard asks netapi32 is in Wine L0043. "Other users have no access" cannot be
   kept by a usershare, so the wizard ends with "Request not supported" and shares nothing.
 - **Who may read the journal is Linux's decision**: members of `systemd-journal` or `adm`. No root helper, no password, and
@@ -1013,8 +1013,9 @@ Services       ─► filemgmt.dll ─► Wine's own service manager (L0032, L00
 ## Scheduled Tasks
 
 Control Panel's Scheduled Tasks and its wizard are XP's own `mstask.dll`, unmodified (`w4w extract`, group `tasks`; `w4w extras`).
-It lies beside Explorer as `C:\xp\mstask.dll`, and only Explorer loads it: the DLL of that name in the system directory stays
-Wine's, with the API (`ITaskScheduler`) that other programs use. It goes there because Control Panel's categories ask for the
+It lies beside Explorer as `C:\xp\mstask.dll`, and only Explorer and Backup (below) load it: the DLL of that name in the system directory
+stays Wine's, with the API (`ITaskScheduler`) that other programs use. The API's classes are registered without a path, so that each
+program gets the one it finds first. It goes there because Control Panel's categories ask for the
 folder's icon as `mstask.dll,-100`, without a path. The classes it registers are those of the CD's `MSTASK.INF`, without the API's.
 
 - A task is a `.job` file in `C:\windows\Tasks`, in Windows' format. Wine's Schedule service (`schedsvc.dll`) watches that folder and
@@ -1028,6 +1029,23 @@ folder's icon as `mstask.dll,-100`, without a path. The classes it registers are
 **Limits:** the service runs in the session's prefix, so tasks run only while the user is logged on. One that was missed
 starts at the next logon, which is Wine's own idea. Not handled: starting when idle, stopping after a time, the battery options, and
 deleting a task that is done.
+
+## Backup
+
+Backup is XP's own `ntbackup.exe`, unmodified (`w4w extract`, group `backup`; `w4w extras`, [plan](../plans/control-panel.md), task 7).
+It writes Windows' `.bkf` files.
+
+- **It lies in `C:\xp\backup`**, with the XP DLLs that only it may load: `comctl32` (with Wine's list view its wizard hangs), `mstask`
+  (whose tasks bring the Schedule page of a job; Wine's have none), `mfc42u` and `ntmsapi`. `ntbackup.exe` in the system directory is a starter
+  of ours (`xp-explorer/helpers/beside.c`): a drive's Backup Now, Control Panel and Backup's own scheduled jobs run that path.
+- **What Wine lacked** is in L0046 to L0051: the backup streams, a folder for Administrators only that is the user's all the
+  same, a leaked error, functions for short names, quotas and freezing, and tasks without a folder to start in.
+- **What it leaves out**, whatever is ticked, is in `HKLM\System\CurrentControlSet\Control\BackupRestore\FilesNotToBackup`, as on XP:
+  temporary files, `/proc`, `/sys`, `/dev`, `/run`, and the checkout's `.local`, whose prefix has the whole system in it again as `Z:`.
+- **Permissions** come back with "Restore security settings", as far as an XP list can say them: the right to execute is lost.
+- **Limits**: no shadow copies, so a file that a program has locked is skipped, as the report says. No system state and no Automated
+  System Recovery. "My documents and settings" is the profile in `C:\users`, but My Documents is the Linux home folder (`H:`): what lies
+  directly in it is left out, as on XP when My Documents was moved. Help and Support says to tick Documents.
 
 ## Windows Firewall
 

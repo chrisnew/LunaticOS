@@ -68,7 +68,7 @@ for programs with an Access database (plans/jet.md); XP's accessories and games
 optional components, and the New menu's items (w4w xp-components,
 plans/accessories.md); XP's Management Console with our Linux Services
 (lunaticsvc.dll, linux-services, plans/mmc.md) and XP's Services, Shared Folders and Event
-Viewer (lunaticevents.dll, linux-events); XP's Scheduled Tasks
+Viewer (lunaticevents.dll, linux-events); XP's Scheduled Tasks and Backup;
 our Windows Firewall (firewall.cpl, firewall) and XP's Security Center (our wscui.cpl,
 security; plans/control-panel.md). This applies them to a prefix made by w4w create, with
 w4w xp-prefix's own code, and again when they change.
@@ -85,7 +85,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "93"
+const Version = "94"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -120,11 +120,11 @@ var (
 	// forwards; our fmifs.dll (xp-explorer/helpers/fmifs.c), which XP's
 	// Format dialog formats floppy disks through; and our firewall.cpl
 	// (xp-explorer/helpers/lunaticfw.c), Control Panel's Windows Firewall, on UFW;
-	// our shrpubw.exe (xp-explorer/helpers/shrpubw.c), which starts XP's
-	// wizard for a new share from the Shared Folders console;
+	// our shrpubw.exe and ntbackup.exe (xp-explorer/helpers/beside.c), which start
+	// XP's wizard for a new share and XP's Backup from where they are;
 	// and our wscui.cpl (xp-explorer/helpers/lunaticwsc.c), which opens XP's Security Center.
 	systemHelpers = []string{"nusrmgr.cpl", "systray.exe", "helpctr.exe", "bthprops.cpl", "fmifs.dll", "firewall.cpl", "shrpubw.exe",
-		"wscui.cpl"}
+		"ntbackup.exe", "wscui.cpl"}
 	// Where XP has its helpctr.exe, and where XP's Security Center looks for it.
 	helpCenter = "drive_c/windows/pchealth/helpctr/binaries"
 	// Stand-ins for XP programs LunaticOS lacks (xp-explorer/helpers/notimpl.c,
@@ -867,9 +867,8 @@ func hasTasks(assets string) bool {
 }
 
 // tasksRegistry is what the CD's MSTASK.INF registers for the shell, with the
-// DLL beside Explorer: the one in the system directory stays Wine's, whose
-// classes ({148BD520-…} and {148BD52A-…}, the API) every program gets. Only
-// Explorer loads XP's. Beside it, because Control Panel's categories ask for the
+// DLL beside Explorer: the one in the system directory stays Wine's, with the
+// API that other programs use. Beside it, because Control Panel's categories ask for the
 // icon as "mstask.dll,-100", without a path.
 func tasksRegistry() *xpprefix.Reg {
 	r := xpprefix.NewReg()
@@ -893,6 +892,12 @@ func tasksRegistry() *xpprefix.Reg {
 	r.AddKey(`HKCR\JobObject\shell`)
 	r.AddKey(`HKCR\JobObject\shellex\PropertySheetHandlers\` + tasksProperties)
 	r.Add(`HKCR\JobObject\shellex\IconHandler`, def, tasksIcons)
+	// The API's classes, without a path: Explorer and Backup have XP's DLL beside
+	// them, whose tasks bring the Schedule page that Backup asks for; every
+	// other program finds Wine's in the system directory.
+	for _, class := range []string{"{148BD520-A2AB-11CE-B11F-00AA00530503}", "{148BD52A-A2AB-11CE-B11F-00AA00530503}"} {
+		r.Add(`HKCR\CLSID\`+class+`\InprocServer32`, def, "mstask.dll")
+	}
 	r.Add(`HKLM\Software\Microsoft\SchedulingAgent`, "TasksFolder", `C:\windows\Tasks`)
 	r.Add(`HKLM\Software\Microsoft\SchedulingAgent`, "LogPath", `C:\windows\SchedLgU.Txt`)
 	return r
@@ -904,6 +909,65 @@ func installTasks(assets, prefix, wine string) {
 	xpprefix.SaveShortcut(wine, prefix, env(prefix), xpprefix.AccessoryLink(assets, prefix, "system", "Scheduled Tasks.lnk"),
 		`C:\xp\xp-explorer.exe`, `::{20D04FE0-3AEA-1069-A2D8-08002B30309D}\::{21EC2020-3AEA-1069-A2DD-08002B30309D}\::`+tasksFolder,
 		"", tasksDLL+",-100", "Schedules programs to run at a time you choose")
+}
+
+// XP's Backup, in C:\xp\backup.
+const backupProgram = `C:\xp\backup\ntbackup.exe`
+
+func hasBackup(assets string) bool {
+	for _, name := range []string{"backup/ntbackup.exe", "backup/ntmsapi.dll", "mmc/mfc42u.dll"} {
+		if !pyshutil.IsFile(filepath.Join(assets, name)) {
+			return false
+		}
+	}
+	return true
+}
+
+// backupRegistry tells the shell about Backup, as XP's setup does: Backup Now
+// in a drive's Properties (HIVESFT.INF), and the .bkf files.
+func backupRegistry() *xpprefix.Reg {
+	r := xpprefix.NewReg()
+	// Its trees of files need XP's common controls, which are beside it.
+	r.Add(`HKCU\Software\Wine\AppDefaults\ntbackup.exe\DllOverrides`, "comctl32", "native,builtin")
+	// The Schedule page of its jobs (tasksRegistry).
+	r.Add(`HKCU\Software\Wine\AppDefaults\ntbackup.exe\DllOverrides`, "mstask", "native,builtin")
+	// Without this it says at every start that Removable Storage, the service for
+	// tape drives, is not running.
+	r.Add(`HKCU\Software\Microsoft\Ntbackup`, "Dont Show MS Warning", "1", "REG_DWORD")
+	const starter = `%SystemRoot%\system32\ntbackup.exe`
+	r.Add(`HKLM\Software\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\BackupPath`, def, starter, "REG_EXPAND_SZ")
+	r.Add(`HKCR\.bkf`, def, "msbackupfile")
+	r.Add(`HKCR\msbackupfile`, def, "Windows Backup File")
+	r.Add(`HKCR\msbackupfile\DefaultIcon`, def, backupProgram+",0")
+	r.Add(`HKCR\msbackupfile\shell\open\command`, def, starter, "REG_EXPAND_SZ")
+	// What Backup leaves out, whatever is ticked: XP's own entries that apply
+	// here, then what has no end or no content on Linux (Z: is the whole system),
+	// and LunaticOS itself with this prefix, which holds Z: again.
+	left := `HKLM\System\CurrentControlSet\Control\BackupRestore\FilesNotToBackup`
+	r.AddMulti(left, "Internet Explorer", []string{`%UserProfile%\index.dat /s`})
+	r.AddMulti(left, "Temporary Files", []string{`%TEMP%\* /s`})
+	var linux []string
+	for _, dir := range []string{"proc", "sys", "dev", "run"} {
+		linux = append(linux, `Z:\`+dir+`\* /s`)
+	}
+	r.AddMulti(left, "Linux devices", linux)
+	local := filepath.Join(root(), ".local")
+	own := []string{"Z:" + strings.ReplaceAll(local, "/", `\`) + `\* /s`}
+	if home, err := os.UserHomeDir(); err == nil {
+		if rest, ok := strings.CutPrefix(local, home+"/"); ok {
+			own = append(own, `H:\`+strings.ReplaceAll(rest, "/", `\`)+`\* /s`)
+		}
+	}
+	r.AddMulti(left, "LunaticOS", own)
+	return r
+}
+
+// installBackup registers Backup, and links it in System Tools as XP does.
+func installBackup(assets, prefix, wine string) {
+	regedit(wine, prefix, backupRegistry().Text())
+	xpprefix.SaveShortcut(wine, prefix, env(prefix), xpprefix.AccessoryLink(assets, prefix, "system", "Backup.lnk"),
+		backupProgram, "", `C:\xp\backup`, backupProgram+",0",
+		"Archives data to protect it from accidental loss")
 }
 
 // remoteRegistry adds System Properties' Remote tab, as remotepg.dll registers
@@ -1762,7 +1826,7 @@ func copyFiles(assets, prefix string) {
 		for _, name := range []string{"aclui.dll", "shrpubw.exe"} {
 			copyIf(filepath.Join(assets, "mmc", name), filepath.Join(xp, "mmc", name))
 		}
-		// The wizard's starter (helpers/shrpubw.c), also where MMC looks: it
+		// The wizard's starter (helpers/beside.c), also where MMC looks: it
 		// turns the redirection to syswow64 off.
 		copyIf(filepath.Join(bridge(), "shrpubw.exe"), filepath.Join(prefix, "drive_c/windows/system32/shrpubw.exe"))
 		copyIf(filepath.Join(assets, "system32/duser.dll"), filepath.Join(xp, "mmc/duser.dll"))
@@ -1780,6 +1844,16 @@ func copyFiles(assets, prefix string) {
 	}
 	if hasTasks(assets) {
 		copyIf(filepath.Join(assets, "tasks/mstask.dll"), filepath.Join(xp, "mstask.dll"))
+	}
+	if hasBackup(assets) {
+		must(os.MkdirAll(filepath.Join(xp, "backup"), 0o777))
+		for _, name := range []string{"ntbackup.exe", "ntmsapi.dll", "ntbackup.hlp"} {
+			copyIf(filepath.Join(assets, "backup", name), filepath.Join(xp, "backup", name))
+		}
+		copyIf(filepath.Join(assets, "mmc/mfc42u.dll"), filepath.Join(xp, "backup/mfc42u.dll"))
+		copyIf(filepath.Join(xp, "comctl32.dll"), filepath.Join(xp, "backup/comctl32.dll"))
+		copyIf(filepath.Join(assets, "tasks/mstask.dll"), filepath.Join(xp, "backup/mstask.dll"))
+		copyIf(filepath.Join(bridge(), "ntbackup.exe"), filepath.Join(prefix, "drive_c/windows/system32/ntbackup.exe"))
 	}
 	// Ours, so that XP Explorer's stage() keeps the common controls 6 assembly
 	// in winsxs and puts XP's comctl32 beside rundll32 (Wine patch 0149).
@@ -2098,6 +2172,13 @@ func apply(prefix, wine string) error {
 		stop(wine, prefix)
 	} else {
 		fmt.Println("* Left out: XP's Scheduled Tasks, which was not extracted")
+	}
+	if hasBackup(assets) {
+		fmt.Println("* XP's Backup")
+		installBackup(assets, prefix, wine)
+		stop(wine, prefix)
+	} else {
+		fmt.Println("* Left out: XP's Backup, which was not extracted")
 	}
 	state := wanted(wine)
 	if hasMono() {

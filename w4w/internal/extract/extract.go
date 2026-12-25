@@ -204,6 +204,9 @@ var files = concat(
 	// Scheduled Tasks, the folder and its wizard, on Wine's scheduler (`w4w
 	// extras`, plans/control-panel.md).
 	fromKeys(keys("mstask.dll"), "tasks"),
+	// Backup, with the client DLL of Removable Storage that it links to and its
+	// help (`w4w extras`, plans/control-panel.md); its mfc42u.dll is "mmc"'s.
+	fromKeys(keys("ntbackup.exe", "ntmsapi.dll", "ntbackup.hlp"), "backup"),
 	// XP's Security Center window, which our wscui.cpl opens and answers
 	// (xp-explorer/helpers/lunaticwsc.c).
 	fromKeys(keys("wscui.cpl"), "security"),
@@ -241,7 +244,7 @@ var languageFiles = map[string][]file{
 // them to an earlier extraction (--only).
 var AddedGroups = []string{"cpl", "tray", "ie", "wmp", "inf", "shell", "media", "duser", "intl", "themes",
 	"screensavers", "com", "network", "credui", "print", "data", "accessories", "midi", "settings", "fonts", "search", "agent",
-	"directplay", "mmc", "tasks", "security"}
+	"directplay", "mmc", "tasks", "security", "backup"}
 
 // mediaFiles are XP's sounds: what LAYOUT.INF installs into %windir%\Media
 // (directory 26), with the names setup gives them, in LAYOUT.INF's order.
@@ -350,6 +353,7 @@ func missingGroups(output string) []string {
 			"mmc/filemgmt.dll", "mmc/els.dll", "mmc/aclui.dll", "mmc/shrpubw.exe"},
 		"tasks":    {"tasks/mstask.dll"},
 		"security": {"security/wscui.cpl"},
+		"backup":   {"backup/ntbackup.exe", "backup/ntmsapi.dll", "mmc/mfc42u.dll"},
 	}
 	var out []string
 	for _, g := range AddedGroups {

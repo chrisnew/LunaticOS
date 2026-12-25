@@ -1,10 +1,10 @@
 # Plan: the Control Panel entries that lead nowhere
 
-Status (2026-12-25): **tasks 0 to 6 are done on the bench** (extras 93, 323 Wine patches). D1 to D6 are answered. **One question is open, D7**: what
+Status (2026-12-25): **tasks 0 to 7 are done on the bench** (extras 94, 330 Wine patches). D1 to D6 are answered. **One question is open, D7**: what
 "Turn on Automatic Updates" does. Until then the button shows XP's own "could not change your Automatic Updates settings". The work goes on in the
 worktree `.local/control-panel` (its own `.local/wine-*`), on branch `control-panel`, so that it does not mix with other sessions in the
-main checkout. **Next: D7's answer (an hour of work at most), then task 7.** Task 10 (the EeePC) needs the user's yes; it brings a new Wine install,
-`w4w extract --missing` (groups `cpl`, `tasks` and `security`), the package `ufw`, `account-setup` and extras 93.
+main checkout. **Next: D7's answer, then task 8 (Timeshift).** Task 10 (the EeePC) needs the user's yes; it brings a new Wine install,
+`w4w extract --missing` (groups `cpl`, `tasks`, `security` and `backup`), the package `ufw`, `account-setup` and extras 94.
 
 Goal: every entry in Control Panel's category view does its job, or says that it is not there. Reported by the user on 2026-12-25:
 
@@ -31,7 +31,7 @@ and icons from the user's CD at run time, as `lunaticbt.c` does. This is the rul
 | 4 | Remote Desktop: icon and Remote tab | – | **done 2026-12-25** | bench, `w4w-cp3` | Wine L0040, L0041, and the one with this line |
 | 5 | Windows Firewall over UFW | – | **done 2026-12-25** | bench, `w4w-cp5` | Wine L0042, and the one with this line |
 | 6 | Security Center | 5 | **done 2026-12-25**, but for D7 | bench, `w4w-cp6` (new) | Wine L0044, L0045, and the one with this line |
-| 7 | Probe: does XP's Backup make a backup that restores? | 2 (its last check) | open | | |
+| 7 | XP's Backup: does it make a backup that restores? | 2 (its last check) | **yes, done 2026-12-25** | bench, `w4w-cp5`, `w4w-cp6`, `w4w-cp7` (new) | Wine L0046 to L0052, and the one with this line |
 | 8 | System Restore | – | open | | |
 | 9 | The other dead entries | 0 | open | | |
 | 10 | On the EeePC | ask first | open | | |
@@ -330,6 +330,43 @@ the interface if it is registered **without** the object ID, and an answer of th
 
 **Stop condition:** four hours, or a cause that needs more than small patches. Then ask D3 again.
 
+**Probe (2026-12-25, bench `w4w-cp5`): it restores.** 204 files, 106 MB, umlauts, an empty file and folder, one of 100 MB: deleted, restored with the
+wizard, the same by `sha256sum`, with their dates. What was missing, all of it small and public API:
+
+- `BackupRead`, `BackupSeek` and `BackupWrite` were stubs in Wine: no contents, 0 bytes, and the progress window divided by that 0.
+- `GetDriveTypeW` left `ERROR_MORE_DATA` behind although it succeeded, and Backup took that for a write error after 5 MB.
+- `SetFileShortNameW` was missing: a crash at the first long name while restoring.
+- Backup imports `vssapi` by number, and Wine's numbers were others: what looked like `ShouldBlockRevert` is `SimulateSnapshotFreeze` (its size, 32 bytes, measured by
+  calling XP's DLL). It must succeed, then Backup goes on without a shadow copy, as it says in its report.
+- With Wine's list view the wizard hangs for half a minute (its hit test asks for the text, and Backup's answer is another hit test). With
+  XP's `comctl32` beside it (0149) it does not, and it looks right. It must run with the session's environment, or 0149 is not in effect.
+
+Known: "Restore security settings" (wizard, Advanced) brings the rights back; a script's executable bit is lost, as an XP list has none.
+Links to folders are followed: "My documents and settings" holds the Linux folders behind My Documents, Desktop, Pictures and the others.
+Without a removable drive the restore wizard first says "The path must include a drive or share name" (its default file name has no drive then); OK leads to
+XP's "Check Backup File Location" with the right file.
+
+**As built (2026-12-25, bench).** Setup brings it: `w4w extract` group `backup` (`ntbackup.exe`, `ntmsapi.dll`, `ntbackup.hlp`; added to an existing
+extraction by `--missing`), `w4w extras` 94 (`installBackup`), help page `backup.htm`, [architecture](../docs/architecture.md#backup),
+Wine L0046 to L0052. Pictures: [showcase](../docs/showcase.md#backup).
+
+- It opens from the category's "Back up your data", a drive's Properties » Tools » Backup Now, System Tools, and Run. All but the
+  third go through a starter in the system directory (`helpers/beside.c`, which `shrpubw.exe` now is too).
+- **Scheduled backups** needed two more things: the job's Schedule page is XP's `mstask.dll`'s (Backup crashed without it), so Backup has that DLL
+  beside it and the API's two classes are registered without a path; and Wine's scheduler read an empty start folder as the next
+  field and did not start the job (L0051). A job then ran from Scheduled Tasks and wrote its file.
+- **A whole drive ticked** crashed at the quota functions (L0049). My Documents (`H:`, 2687 files, 97 MB) now goes out without a
+  skipped file; three files and folders deleted from it came back through the wizard, and the rest was left alone.
+- **"My documents and settings" leaves out what lies directly in My Documents**: Backup takes the profiles in `C:\users`, and My Documents
+  is `H:`. A link in the profile would close a circle through the prefix's `Z:`, so the help says to choose Documents instead.
+- **`FilesNotToBackup`** was missing: Internet Explorer's locked `index.dat` made every backup end with "some files were skipped". Ours also
+  leaves out `/proc`, `/sys`, `/dev`, `/run` and the checkout's `.local`.
+- **Save As** opened in `C:\xp\backup`: Wine's rule for the first folder was wrong for every program (L0052; Notepad too).
+- **"All information on this computer"** and Automated System Recovery end with XP's "The files for the recovery diskette could not be
+  created", without a crash. In the help.
+- Not done: a file open in a program is skipped (no shadow copies); Backup's tree shows a globe for My Computer, and its list a blank
+  document icon for the Pictures folder.
+
 ## Task 8: System Restore
 
 `timeshift` in `packages`; a stand-in `restore\rstrui.exe` starts `timeshift-launcher`. Check that the password prompt
@@ -348,6 +385,9 @@ shell32 also names these files, which the prefix lacks (checked 2026-12-25; not 
 | `hdwwiz.cpl` | Add Hardware | yes | the message |
 | `wuaucpl.cpl`, `wupdmgr.exe` | Automatic Updates, Windows Update | yes | a Linux updater, or the message: XP's ask Microsoft's servers |
 
+**Found with task 7:** `control schedtasks` from Run does nothing (Wine's `control.exe` lacks XP's words: `schedtasks`, `admintools`, `folders` ...;
+which others?). Performance and Maintenance lists only Administrative Tools and Scheduled Tasks as icons; on XP also Power Options and System.
+
 **Found with task 4:** the categories run applets with `C:\windows\system32\rundll32.exe`, which gets Wine's common controls 6. The
 desktop's Properties run `C:\windows\rundll32.exe`, with XP's `comctl32` beside it. So Display Properties opened from a category is titled
 "Properties for Display" and has two Settings tabs, and from the desktop it is right. Idea: the shell's call goes to the second one too
@@ -365,7 +405,9 @@ dialog must stay with Wine's controls, look for the cause in `UXTHEME_DefDlgProc
 
 ## Task 10: on the EeePC
 
-Ask once, when the bench is done and no other deployment is running there. Through `scripts/setup.sh`, with a `tools/eeepc/LOG.md` entry.
+**There since 2026-12-25, 16:29** (by the mmc session, with the user's yes for that install only): master 60877391, so tasks 1 to 5, with `ufw` off. Nothing of them was looked at there.
+
+Ask once, when the bench is done and no other deployment is running there; ask the session "Linux mmc plan" too, it may be driving the machine. Through `scripts/setup.sh`, with a `tools/eeepc/LOG.md` entry.
 To check: every entry of task 0's list; a task that starts at its time; the firewall on, with ssh still reachable **from a second
 connection before the first one is closed**; the time from the logon to the taskbar and the memory, as before.
 

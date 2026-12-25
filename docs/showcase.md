@@ -9,6 +9,16 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Backup
+
+"Back up your data" in Control Panel » Performance and Maintenance starts XP's own Backup, and what it saves it can also restore. Its
+wizard, its jobs in Scheduled Tasks and a drive's Backup Now work too ([plan](../plans/control-panel.md),
+[how it works](architecture.md#backup)).
+
+<img src="images/showcase/backup.png" alt="Backup Progress with a sheet of paper flying from the folder to the drive, over Backup Utility and the Performance and Maintenance category" width="800" />
+
+*Bench, 2026-12-25.*
+
 ## Security Center
 
 XP's own Security Center, and what it says is true: the firewall is UFW, Automatic Updates are Debian's, and the antivirus would be

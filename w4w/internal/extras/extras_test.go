@@ -5,6 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"win4wine/w4w/internal/textenc"
+	"win4wine/w4w/internal/winerun"
 )
 
 // assets is the checkout's extraction of the user's XP media, or "" (the test
@@ -202,8 +205,8 @@ func TestEventLogRegistry(t *testing.T) {
 	}
 }
 
-// Scheduled Tasks: Explorer alone gets XP's mstask.dll. The API's classes, which other
-// programs create, stay Wine's (plans/control-panel.md).
+// Scheduled Tasks: Explorer and Backup get XP's mstask.dll, which lies beside them. The API's
+// classes have no path, so that every other program gets Wine's (plans/control-panel.md).
 func TestTasks(t *testing.T) {
 	text := tasksRegistry().Text()
 	for _, want := range []string{
@@ -216,9 +219,27 @@ func TestTasks(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", want, text)
 		}
 	}
-	for _, api := range []string{`CLSID\{148BD520`, `CLSID\{148BD52A`} {
-		if strings.Contains(text, api) {
-			t.Errorf("the class %s is Wine's:\n%s", api, text)
+	for _, api := range []string{`{148BD520`, `{148BD52A`} {
+		if want := `CLSID\` + api + `-A2AB-11CE-B11F-00AA00530503}\InprocServer32]` + "\r\n" + `@="mstask.dll"`; !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+}
+
+// Backup: what it needs beside it, where the shell finds it, and what it never backs up.
+func TestBackup(t *testing.T) {
+	t.Setenv("HOME", root())
+	text := backupRegistry().Text()
+	for _, want := range []string{
+		`AppDefaults\ntbackup.exe\DllOverrides]` + "\r\n" + `"comctl32"="native,builtin"` + "\r\n" + `"mstask"="native,builtin"`,
+		`Explorer\MyComputer\BackupPath]`,
+		`"Linux devices"=hex(7):5a,00,3a,00,5c,00,70,00`,
+		// Z: and H: with the checkout's .local
+		`"LunaticOS"=hex(7):5a,00,3a,00,5c,00`,
+		winerun.HexBytes(textenc.UTF16LEBytes(`H:\.local\* /s`)),
+	} {
+		if !strings.Contains(strings.ReplaceAll(text, "\\\r\n  ", ""), want) {
+			t.Errorf("missing %q in:\n%s", want, text)
 		}
 	}
 }
