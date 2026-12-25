@@ -2,7 +2,7 @@
 
 Status (2026-12-25): **tasks 1 to 5 are done**; the EeePC has them (Wine up to L0027, extras 81). New: task 8, floppy images as A:, asked for by the user.
 **Task 8 (floppy images) is done and installed on the EeePC** (Wine L0028, extras 82); the user has not tried it there yet.
-**Task 7 (Format) is built and checked** on the bench and in the virtual machine, another way than planned: see its "As built". Next: install it on the EeePC (extras 83; no new Wine). Task 6 waits for a real drive. The findings below were tried on 2026-12-25 with the real UDisks2 in a virtual
+**Task 7 (Format) is built and checked** on the bench and in the virtual machine, another way than planned: see its "As built". It is installed on the EeePC too (extras 83), not yet tried there. **Next: task 6**, which waits for a real drive. The findings below were tried on 2026-12-25 with the real UDisks2 in a virtual
 machine and with XP's Explorer on the bench, **not with a real floppy drive**: there is none yet, the user has asked whether
 someone can bring one. D1 and D2 are answered ([Decisions](#decisions)): Format is wanted before the event, and disks may be written to.
 
@@ -28,7 +28,7 @@ The event is in the week after 2026-12-29, and the drive may first be seen there
 | 4 | `xptray.c`: sound, Found New Hardware and Safely Remove for A: and B: | before the event | done 2026-12-25 | bench | this file's commit |
 | 5 | On the EeePC (ask first), docs and pictures | before the event | done 2026-12-25 | EeePC (no drive there) | 05b715d7, this file's commit |
 | 6 | With a real drive: the checklist | when there is one | waits for a drive | | |
-| 7 | XP's Format dialog | before the event (D1) | done 2026-12-25 | bench, virtual machine; EeePC next | this file's commit |
+| 7 | XP's Format dialog | before the event (D1) | done 2026-12-25 | bench, virtual machine; installed on the EeePC, not yet tried there | 76e82016 |
 | 8 | Floppy images (`.img`, `.ima`) opened as A: | before task 7 (D4) | done 2026-12-25 | bench, virtual machine; installed on the EeePC, not yet tried there | 9a12082d, 9d79139e |
 
 If time runs out: stop after task 2 and deploy that. Nothing in 3, 4 or 7 is needed to read and write a disk.
