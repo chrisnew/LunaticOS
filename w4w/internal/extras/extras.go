@@ -69,8 +69,8 @@ optional components, and the New menu's items (w4w xp-components,
 plans/accessories.md); XP's Management Console with our Linux Services
 (lunaticsvc.dll, linux-services, plans/mmc.md) and XP's Services, Shared Folders and Event
 Viewer (lunaticevents.dll, linux-events); XP's Scheduled Tasks
-and our Windows Firewall (firewall.cpl, firewall; plans/control-panel.md). This applies
-them to a prefix made by w4w create, with
+our Windows Firewall (firewall.cpl, firewall) and XP's Security Center (our wscui.cpl,
+security; plans/control-panel.md). This applies them to a prefix made by w4w create, with
 w4w xp-prefix's own code, and again when they change.
 
   w4w extras PREFIX --wine WINE      apply (scripts/setup.sh runs it)
@@ -85,7 +85,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "92"
+const Version = "93"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -105,7 +105,7 @@ var (
 	helpers = []string{"xptray.exe", "autoplay.exe", "startmenu.exe", "iexplore.exe", "linux-links.exe", "linux-launch.exe",
 		"linuxcols.dll", "iso-mount", "iso-disc.ico", "floppy-image.ico", "lunaticnp.dll", "smb-connect", "lunaticshare.dll",
 		"smb-share", "lunaticaccounts.dll", "account", "lunaticsynth.dll", "lunaticcompat.dll", "floppy-format",
-		"lunaticsvc.dll", "linux-services", "linux-services.msc", "linux-services.ico", "lunaticevents.dll", "linux-events", "firewall"}
+		"lunaticsvc.dll", "linux-services", "linux-services.msc", "linux-services.ico", "lunaticevents.dll", "linux-events", "firewall", "security"}
 	// The Python helpers that C programs took over, taken out of C:\xp\bin.
 	oldHelpers = []string{"iso_mount.py", "smb_connect.py", "smb_share.py", "posix_acl.py", "wine_dacl.py",
 		"account.py"}
@@ -120,9 +120,13 @@ var (
 	// forwards; our fmifs.dll (xp-explorer/helpers/fmifs.c), which XP's
 	// Format dialog formats floppy disks through; and our firewall.cpl
 	// (xp-explorer/helpers/lunaticfw.c), Control Panel's Windows Firewall, on UFW;
-	// and our shrpubw.exe (xp-explorer/helpers/shrpubw.c), which starts XP's
-	// wizard for a new share from the Shared Folders console.
-	systemHelpers = []string{"nusrmgr.cpl", "systray.exe", "helpctr.exe", "bthprops.cpl", "fmifs.dll", "firewall.cpl", "shrpubw.exe"}
+	// our shrpubw.exe (xp-explorer/helpers/shrpubw.c), which starts XP's
+	// wizard for a new share from the Shared Folders console;
+	// and our wscui.cpl (xp-explorer/helpers/lunaticwsc.c), which opens XP's Security Center.
+	systemHelpers = []string{"nusrmgr.cpl", "systray.exe", "helpctr.exe", "bthprops.cpl", "fmifs.dll", "firewall.cpl", "shrpubw.exe",
+		"wscui.cpl"}
+	// Where XP has its helpctr.exe, and where XP's Security Center looks for it.
+	helpCenter = "drive_c/windows/pchealth/helpctr/binaries"
 	// Stand-ins for XP programs LunaticOS lacks (xp-explorer/helpers/notimpl.c,
 	// plans/dead-ends.md): "Not implemented yet", or a Linux program. They go into
 	// the system directory only where no other file of the name is, and are
@@ -671,6 +675,17 @@ func sharingRegistry() *xpprefix.Reg {
 func accountsRegistry() *xpprefix.Reg {
 	r := xpprefix.NewReg()
 	r.Add(`HKLM\Software\win4wine`, "AccountProvider", `C:\xp\bin\lunaticaccounts.dll`)
+	return r
+}
+
+// securityRegistry: the categories of XP's hivesft.inf by which Security Center finds
+// what it lists under "Manage security settings for:" (10), and itself in none.
+func securityRegistry() *xpprefix.Reg {
+	const key = `HKLM\Software\Microsoft\Windows\CurrentVersion\Control Panel\Extended Properties\{305CA226-D286-468e-B848-2B2E8E697B74} 2`
+	r := xpprefix.NewReg()
+	r.Add(key, `%SystemRoot%\system32\firewall.cpl`, "3,10")
+	r.Add(key, `%SystemRoot%\system32\inetcpl.cpl`, "3,10")
+	r.Add(key, `%SystemRoot%\system32\wscui.cpl`, "4294967295", "REG_DWORD")
 	return r
 }
 
@@ -1758,6 +1773,11 @@ func copyFiles(assets, prefix string) {
 	if icon := filepath.Join(assets, "cpl/telephon.cpl"); pyshutil.IsFile(icon) {
 		copyIf(icon, filepath.Join(xp, "telephon.cpl"))
 	}
+	must(os.MkdirAll(filepath.Join(prefix, helpCenter), 0o777)) // Stage puts it there
+	if window := filepath.Join(assets, "security/wscui.cpl"); pyshutil.IsFile(window) {
+		must(os.MkdirAll(filepath.Join(xp, "wsc"), 0o777))
+		copyIf(window, filepath.Join(xp, "wsc/wscui.cpl"))
+	}
 	if hasTasks(assets) {
 		copyIf(filepath.Join(assets, "tasks/mstask.dll"), filepath.Join(xp, "mstask.dll"))
 	}
@@ -1841,6 +1861,7 @@ func Stage(prefix string) {
 	for _, h := range systemHelpers {
 		pairs = append(pairs, pair{h, system})
 	}
+	pairs = append(pairs, pair{"helpctr.exe", filepath.Join(prefix, helpCenter)})
 	for _, p := range pairs {
 		source, target := filepath.Join(bridge(), p.helper), filepath.Join(p.folder, p.helper)
 		if pyshutil.IsFile(source) && pyshutil.IsDir(filepath.Dir(target)) && !samefile.Same(source, target) {
@@ -1973,6 +1994,7 @@ func apply(prefix, wine string) error {
 	fmt.Println("* XP Explorer additions: registry")
 	regedit(wine, prefix, removals())
 	regedit(wine, prefix, registry(language).Text())
+	regedit(wine, prefix, securityRegistry().Text())
 	regedit(wine, prefix, xpprefix.XPRegistrations(assets))
 	regedit(wine, prefix, advancedOptions(assets))
 	regedit(wine, prefix, findRegistry(assets))

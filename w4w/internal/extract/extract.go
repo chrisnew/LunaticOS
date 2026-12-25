@@ -204,6 +204,9 @@ var files = concat(
 	// Scheduled Tasks, the folder and its wizard, on Wine's scheduler (`w4w
 	// extras`, plans/control-panel.md).
 	fromKeys(keys("mstask.dll"), "tasks"),
+	// XP's Security Center window, which our wscui.cpl opens and answers
+	// (xp-explorer/helpers/lunaticwsc.c).
+	fromKeys(keys("wscui.cpl"), "security"),
 	group("themes/Luna/Shell/NormalColor", "blue_ss.dll"),
 	group("themes/Luna/Shell/Homestead", "home_ss.dll"),
 	group("themes/Luna/Shell/Metallic", "metal_ss.dll"),
@@ -238,7 +241,7 @@ var languageFiles = map[string][]file{
 // them to an earlier extraction (--only).
 var AddedGroups = []string{"cpl", "tray", "ie", "wmp", "inf", "shell", "media", "duser", "intl", "themes",
 	"screensavers", "com", "network", "credui", "print", "data", "accessories", "midi", "settings", "fonts", "search", "agent",
-	"directplay", "mmc", "tasks"}
+	"directplay", "mmc", "tasks", "security"}
 
 // mediaFiles are XP's sounds: what LAYOUT.INF installs into %windir%\Media
 // (directory 26), with the names setup gives them, in LAYOUT.INF's order.
@@ -345,7 +348,8 @@ func missingGroups(output string) []string {
 		"directplay": {"directplay/dplayx.dll", "directplay/dpwsockx.dll", "directplay/dplaysvr.exe"},
 		"mmc": {"mmc/mmc.exe", "mmc/mmcbase.dll", "mmc/mmcndmgr.dll", "mmc/mfc42u.dll",
 			"mmc/filemgmt.dll", "mmc/els.dll", "mmc/aclui.dll", "mmc/shrpubw.exe"},
-		"tasks": {"tasks/mstask.dll"},
+		"tasks":    {"tasks/mstask.dll"},
+		"security": {"security/wscui.cpl"},
 	}
 	var out []string
 	for _, g := range AddedGroups {

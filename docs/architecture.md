@@ -1055,6 +1055,32 @@ XP's Sharing tab ─► Wine's hnetcfg (0177, L0042) ─► FirewallProviderGetS
   A router's answer to the search for UPnP devices goes to a port that UFW blocks, so a router may show up in My Network Places
   only with its next announcement (from the code, not measured).
 
+## Security Center
+
+The window is XP's own `wscui.cpl`, unmodified. It knows nothing by itself: it asks XP's service `wscsvc` over local RPC, and that service
+rests on parts of XP that Wine does not have. So a `wscui.cpl` of ours stands in the system directory, answers those calls and opens
+XP's file from `C:\xp\wsc` ([plan](../plans/control-panel.md), task 6).
+
+```text
+rundll32: our wscui.cpl (lunaticwsc.c) ─► XP's wscui.cpl ─► RPC, in the same process ─► our answers
+          answers ─► security (session/security.c) ─► /etc/ufw/ufw.conf, apt-config dump, ClamAV
+          "Enable now" ─► firewall (above) ─► administrator's password ─► ufw
+xptray.exe: the red shield and its balloon ─► the same helper "security"
+```
+
+- **No service**: the answers come from the window's own process, and nothing is in memory while it is closed.
+- **The calls** are listed at the top of `lunaticwsc.c`. They were seen in Wine's RPC trace and by trying answers. The window asks
+  everything again when its event is set: every two seconds ours looks at the time stamps of `ufw.conf` and `apt.conf.d`.
+- **Firewall** is UFW's switch. **Automatic Updates** is what APT's timers do by themselves (`APT::Periodic`): nothing, look, download, or
+  install with `unattended-upgrades`. **Virus Protection** is ClamAV: on while `clamonacc` runs, up to date for a week.
+- **Alerts** are off until someone ticks them (`HKCU\Software\win4wine\Security`), unlike on XP: a fresh LunaticOS has a reason for each of the
+  three. With no tick `xptray.exe` starts nothing.
+- **"Manage security settings for:"** lists the Control Panel items of category 10 (`w4w extras` writes XP's values). XP's shell32 gives
+  no categories under WOW64, so the window's process is not told of it (L0044).
+- **It runs in the system directory's `rundll32.exe`**, with Wine's Common Controls 6: with XP's, beside `C:\windows\rundll32.exe`, its buttons
+  crash. Ours starts the other one when needed. Wine's links learned to take the window's colors for it (L0045).
+- **XP's Help links** run `C:\windows\pchealth\helpctr\binaries\helpctr.exe`: ours is there too, and opens the page Security Center.
+
 ## Access lists and Linux permissions (Wine 0120, 0185 to 0190)
 
 XP's access lists (DACLs) reach Linux in two parts. The **Linux permissions** (the mode and POSIX ACLs) are what the kernel

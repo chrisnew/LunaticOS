@@ -9,6 +9,18 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Security Center
+
+XP's own Security Center, and what it says is true: the firewall is UFW, Automatic Updates are Debian's, and the antivirus would be
+ClamAV. Its alerts come from the notification area, once they are ticked ([plan](../plans/control-panel.md),
+[how it works](architecture.md#security-center)).
+
+<img src="images/showcase/security-center.png" alt="Windows Security Center with Firewall ON, Automatic Updates OFF and Virus Protection NOT FOUND" width="800" />
+
+<img src="images/showcase/security-alert.png" alt="A red shield in the notification area with the balloon Your computer might be at risk" width="380" />
+
+*Bench, 2026-12-25.*
+
 ## Windows Firewall
 
 Control Panel » Network and Internet Connections » Change Windows Firewall settings looks as on XP and switches Linux's firewall, UFW.

@@ -109,6 +109,8 @@ helper linux-events session/linux-events.c gio-2.0 -I"$root/session" "$root/sess
     "$root/session/w4w.c" -lm
 # The helper of Windows Firewall (firewall.cpl), in C:\xp\bin too: it reads and changes UFW.
 helper firewall session/firewall.c gio-2.0 -I"$root/session" "$root/session/request.c"
+# The helper of Security Center (wscui.cpl), in C:\xp\bin too: it reads what is switched on.
+helper security session/security.c gio-2.0 -I"$root/session" "$root/session/request.c"
 # The programs that run as root, through pkexec, for XP's User Accounts, for the
 # Repair of Network Connections, for the visitors in Shared Folders and for the firewall: only the
 # C library, and hardened. They are built here and installed by account-setup
@@ -293,6 +295,12 @@ compile "$root/.local/bridge/firewall.cpl" -std=gnu11 -shared "$helpers/lunaticf
     "$root/.local/bridge/lunaticfw.res" -Wl,--kill-at -static-libgcc -lcomctl32 -lgdi32 -luser32 -lshell32 \
     -ladvapi32 -liphlpapi
 rm -f "$root/.local/bridge/lunaticfw.res"
+# Control Panel's Security Center: our wscui.cpl, which opens XP's own window and answers
+# what it asks XP's service; its helper is security, above (plans/control-panel.md).
+i686-w64-mingw32-windres -I "$helpers" "$helpers/lunaticwsc.rc" -O coff -o "$root/.local/bridge/lunaticwsc.res"
+compile "$root/.local/bridge/wscui.cpl" -std=gnu11 -shared "$helpers/lunaticwsc.c" "$helpers/lunaticwsc.def" \
+    "$root/.local/bridge/lunaticwsc.res" -Wl,--kill-at -static-libgcc -lrpcrt4 -luser32 -ladvapi32
+rm -f "$root/.local/bridge/lunaticwsc.res"
 # Linux Services in XP's Management Console: the snap-in, its console file and its
 # icon, for the Start menu (plans/mmc.md).
 i686-w64-mingw32-windres -I "$helpers" -I "$root/resources" "$helpers/lunaticsvc.rc" -O coff -o "$root/.local/bridge/lunaticsvc.res"

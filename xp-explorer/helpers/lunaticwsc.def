@@ -1,0 +1,3 @@
+LIBRARY wscui.cpl
+EXPORTS
+    CPlApplet@16

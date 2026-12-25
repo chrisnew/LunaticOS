@@ -8,6 +8,8 @@
  *   volume   a bash helper on pactl subscribe (PulseAudio) or wpctl (PipeWire)
  *   Bluetooth Wine's radios (bluetoothapis), while Bluetooth Devices' Options
  *            show the icon; its menu runs our bthprops.cpl
+ *   security Security Center's red shield and its balloon, for what someone
+ *            ticked in "Change the way Security Center alerts me"
  * and shows XP's own icons, flyouts and the Network Connections panel, from
  * the user's ISO extracted into C:\xp\tray.
  *
@@ -33,6 +35,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
+#include "security.h"
 
 #define WM_TRAY      (WM_APP + 1)
 #define WM_OPEN_CONNECTIONS (WM_APP + 2)
@@ -44,7 +47,8 @@
 #define ID_NEW_HARDWARE 5
 #define ID_DRIVES    6           /* network drives that were not reconnected */
 #define ID_BLUETOOTH 7
-#define ID_COUNT     8
+#define ID_SECURITY  8           /* Security Center's alert */
+#define ID_COUNT     9
 #define WM_DRIVE     (WM_APP + 4)  /* wParam: the drive; lParam: event and flags */
 #define WM_EJECTED   (WM_APP + 5)  /* wParam: the drive; lParam: the error */
 #define WM_NOT_FORMATTED (WM_APP + 6)  /* wParam: the drive */
@@ -53,9 +57,11 @@
 #define WM_DRIVES_FAILED (WM_APP + 9)  /* network drives could not be reconnected */
 #define WM_BLUETOOTH (WM_APP + 10) /* a radio came or went */
 #define WM_EJECT     (WM_APP + 11) /* from linuxcols.dll's menu; wParam: the drive */
+#define WM_SECURITY  (WM_APP + 12) /* wParam: the FLAG_ALERT_... of what is wrong */
 #define TIMER_NEW_HARDWARE 8
 #define TIMER_BALLOON 9
 #define TIMER_DRIVES 10
+#define TIMER_SECURITY 11
 #define TIMER_EJECTED 100          /* + the drive */
 #define CMD_EJECT    300           /* + the drive */
 #define TIMER_POLL   1
@@ -190,6 +196,7 @@ static struct { const WCHAR *file; int id; HICON icon; } xp_icons[] = {
     { L"newdev.dll", 200, NULL },    /* 14 found new hardware */
     { L"C:\\xp\\native\\shell32.dll", 11, NULL }, /* 15 disconnected network drive */
     { L"xpsp2res.dll", 1009, NULL }, /* 16 Bluetooth */
+    { L"xpsp2res.dll", 6106, NULL }, /* 17 security alert */
 };
 
 /* Where XP's FILE is: among the files extracted for these icons, unless it
@@ -1441,6 +1448,117 @@ static void drives_not_reconnected(void)
     SetTimer(window, TIMER_DRIVES, 30000, NULL);
 }
 
+/* ---- Security Center's alerts ------------------------------------------- */
+
+/* What "Change the way Security Center alerts me" (wscui.cpl) has a tick for is
+ * looked at after logon, when that changes, and when the firewall or the updates
+ * are switched. With no tick, nothing runs but a look at the registry at logon. */
+#define SECURITY_FIRST_MS 15000
+#define SECURITY_WATCH_MS 10000
+
+static UINT security_settings;      /* the message that wscui.cpl broadcasts */
+static struct security security;    /* written by the thread before WM_SECURITY */
+static BOOL security_reading, security_again;
+static DWORD security_alerts;       /* what the icon stands for */
+
+static DWORD WINAPI security_thread(void *unused)
+{
+    DWORD flags = security_flags(), wrong = 0;
+
+    (void)unused;
+    if (read_security(&security))
+    {
+        if (security.firewall != 1 && !(flags & FLAG_OWN_FIREWALL)) wrong |= FLAG_ALERT_FIREWALL;
+        if (security.updates == UPDATES_OFF) wrong |= FLAG_ALERT_UPDATES;
+        if (security.virus != (VIRUS_ON | VIRUS_UP_TO_DATE) && !(flags & FLAG_OWN_VIRUS)) wrong |= FLAG_ALERT_VIRUS;
+    }
+    PostMessageW(window, WM_SECURITY, wrong & flags, 0);
+    return 0;
+}
+
+static void check_security(BOOL now)
+{
+    static FILETIME last[SECURITY_FILES];
+    HANDLE thread;
+
+    if (!(security_flags() & FLAG_ALERTS))
+    {
+        KillTimer(window, TIMER_SECURITY);
+        security_alerts = 0;
+        set_icon(ID_SECURITY, FALSE, NULL, L"", NULL, NULL, 0);
+        return;
+    }
+    SetTimer(window, TIMER_SECURITY, SECURITY_WATCH_MS, NULL);
+    if (!security_files_changed(last) && !now) return;
+    if (security_reading)
+    {
+        security_again = TRUE;
+        return;
+    }
+    if (!(thread = CreateThread(NULL, 0, security_thread, NULL, 0, NULL))) return;
+    security_reading = TRUE;
+    CloseHandle(thread);
+}
+
+static void add_sentence(WCHAR *text, int size, UINT id, const WCHAR *otherwise, const WCHAR *name)
+{
+    WCHAR sentence[128], *place;
+    int length = wcslen(text);
+
+    xp_text(L"xpsp2res.dll", id, otherwise, sentence, ARRAYSIZE(sentence));
+    if (!(place = wcsstr(sentence, L"%1"))) _snwprintf(text + length, size - length, L"%ls\n", sentence);
+    else
+    {
+        *place = 0;
+        _snwprintf(text + length, size - length, L"%ls%ls%ls\n", sentence, name, place + 2);
+    }
+    text[size - 1] = 0;
+}
+
+/* XP's words. The balloon comes when something is newly wrong. */
+static void show_security(DWORD wrong)
+{
+    WCHAR tip[64], title[64], text[256] = L"";
+    BOOL balloon = (wrong & ~security_alerts) != 0;
+
+    security_reading = FALSE;
+    if (security_again)
+    {
+        security_again = FALSE;
+        check_security(TRUE);
+        return;
+    }
+    security_alerts = wrong;
+    if (!wrong)
+    {
+        set_icon(ID_SECURITY, FALSE, NULL, L"", NULL, NULL, 0);
+        return;
+    }
+    xp_text(L"xpsp2res.dll", 17010, L"Windows Security Alerts", tip, ARRAYSIZE(tip));
+    xp_text(L"xpsp2res.dll", 17119, L"Your computer might be at risk", title, ARRAYSIZE(title));
+    if (wrong & FLAG_ALERT_FIREWALL)
+        add_sentence(text, ARRAYSIZE(text), 17005, L"No firewall is turned on", NULL);
+    if (wrong & FLAG_ALERT_UPDATES)
+        add_sentence(text, ARRAYSIZE(text), 17003, L"Automatic Updates is turned off", NULL);
+    if (wrong & FLAG_ALERT_VIRUS)
+    {
+        if (security.virus == NOT_THERE)
+            add_sentence(text, ARRAYSIZE(text), 17006, L"Antivirus software might not be installed", NULL);
+        else if (security.virus & VIRUS_ON)
+            add_sentence(text, ARRAYSIZE(text), 17011, L"%1 might be out of date", L"ClamAV");
+        else add_sentence(text, ARRAYSIZE(text), 17012, L"%1 is turned off", L"ClamAV");
+    }
+    add_sentence(text, ARRAYSIZE(text), 17013, L"Click this balloon to fix this problem.", NULL);
+    text[wcslen(text) - 1] = 0;
+    set_icon(ID_SECURITY, TRUE, xp_icon(17), tip, balloon ? title : NULL, balloon ? text : NULL, NIIF_WARNING);
+}
+
+static void open_security_center(void)
+{
+    ShellExecuteW(NULL, NULL, L"C:\\windows\\system32\\rundll32.exe", L"shell32.dll,Control_RunDLL wscui.cpl", NULL,
+                  SW_SHOWNORMAL);
+}
+
 static void open_my_computer(void)
 {
     ShellExecuteW(NULL, NULL, L"C:\\xp\\xp-explorer.exe", L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}", NULL,
@@ -1886,6 +2004,13 @@ static void add_all(void)
         bluetooth_checked = TRUE;
     }
     show_bluetooth();
+    if (security_alerts)
+    {
+        WCHAR tip[128];
+
+        wcscpy(tip, icons[ID_SECURITY].tip);
+        set_icon(ID_SECURITY, TRUE, xp_icon(17), tip, NULL, NULL, 0);
+    }
 }
 
 static void run_settings(UINT command);
@@ -3648,6 +3773,11 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
         show_bluetooth();
         return 0;
     }
+    if (message == security_settings && security_settings)
+    {
+        check_security(TRUE);
+        return 0;
+    }
     switch (message)
     {
     case WM_DEVICECHANGE:
@@ -3721,6 +3851,7 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
             KillTimer(hwnd, TIMER_DRIVES);
             set_icon(ID_DRIVES, FALSE, NULL, L"", NULL, NULL, 0);
         }
+        else if (wparam == TIMER_SECURITY) check_security(FALSE);
         else if (wparam == TIMER_BALLOON)
         {
             KillTimer(hwnd, TIMER_BALLOON);
@@ -3733,6 +3864,7 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
                 KillTimer(hwnd, TIMER_FIND);
                 add_all();
                 SetTimer(hwnd, TIMER_POLL, 1000, NULL);
+                if (security_flags() & FLAG_ALERTS) SetTimer(hwnd, TIMER_SECURITY, SECURITY_FIRST_MS, NULL);
             }
         }
         else if (wparam == TIMER_POLL)
@@ -3752,6 +3884,9 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
             }
         }
         return 0;
+    case WM_SECURITY:
+        show_security((DWORD)wparam);
+        return 0;
     case WM_DRIVES_FAILED:
         drives_not_reconnected();
         return 0;
@@ -3762,6 +3897,11 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
             if (LOWORD(lparam) == NIN_BALLOONUSERCLICK || LOWORD(lparam) == WM_LBUTTONUP ||
                 LOWORD(lparam) == NIN_BALLOONTIMEOUT)
                 set_icon(ID_DRIVES, FALSE, NULL, L"", NULL, NULL, 0);
+            return 0;
+        }
+        if (wparam == ID_SECURITY)
+        {
+            if (LOWORD(lparam) == NIN_BALLOONUSERCLICK || LOWORD(lparam) == WM_LBUTTONDBLCLK) open_security_center();
             return 0;
         }
         if (wparam == ID_BLUETOOTH)
@@ -3891,6 +4031,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, WCHAR *command_line,
         RegisterDeviceNotificationW(window, &filter, DEVICE_NOTIFY_WINDOW_HANDLE);
         bluetooth_settings = RegisterWindowMessageW(L"win4wine-bluetooth-settings");
     }
+    security_settings = RegisterWindowMessageW(SECURITY_MESSAGE);
     /* The window the settings dialogs find by its class (a dialog class, for
      * stobject's Power Meter template: its own procedure here). */
     {

@@ -1,11 +1,10 @@
 # Plan: the Control Panel entries that lead nowhere
 
-Status (2026-12-25): **tasks 0 to 5 are done on the bench**, tasks 0 to 4 merged with [mmc.md](mmc.md)'s work (extras 91, 320 Wine
-patches). D1 to D6 are answered, no question is open. After the merge a new container was set up from nothing (`w4w-cp4`): Scheduled Tasks,
-the Remote tab, Phone and Modem Options, the workplace message, the Internet connection's tab, Services and Event Viewer all open,
-and `tests/scheduled-tasks.c` passes. The work goes on in the worktree `.local/control-panel` (its own `.local/wine-*`), on
-branch `control-panel`, so that it does not mix with other sessions in the main checkout. **Next: task 6.** Task 10 (the EeePC) needs the
-user's yes; it brings a new Wine install, `w4w extract --missing` (groups `cpl` and `tasks`), the package `ufw`, `account-setup` and extras 91.
+Status (2026-12-25): **tasks 0 to 6 are done on the bench** (extras 93, 323 Wine patches). D1 to D6 are answered. **One question is open, D7**: what
+"Turn on Automatic Updates" does. Until then the button shows XP's own "could not change your Automatic Updates settings". The work goes on in the
+worktree `.local/control-panel` (its own `.local/wine-*`), on branch `control-panel`, so that it does not mix with other sessions in the
+main checkout. **Next: D7's answer (an hour of work at most), then task 7.** Task 10 (the EeePC) needs the user's yes; it brings a new Wine install,
+`w4w extract --missing` (groups `cpl`, `tasks` and `security`), the package `ufw`, `account-setup` and extras 93.
 
 Goal: every entry in Control Panel's category view does its job, or says that it is not there. Reported by the user on 2026-12-25:
 
@@ -31,7 +30,7 @@ and icons from the user's CD at run time, as `lunaticbt.c` does. This is the rul
 | 3 | Phone and Modem Options: icon and an answer | – | **done 2026-12-25** | bench, `w4w-cp3` | the one with this line |
 | 4 | Remote Desktop: icon and Remote tab | – | **done 2026-12-25** | bench, `w4w-cp3` | Wine L0040, L0041, and the one with this line |
 | 5 | Windows Firewall over UFW | – | **done 2026-12-25** | bench, `w4w-cp5` | Wine L0042, and the one with this line |
-| 6 | Security Center | 5 | open | | |
+| 6 | Security Center | 5 | **done 2026-12-25**, but for D7 | bench, `w4w-cp6` (new) | Wine L0044, L0045, and the one with this line |
 | 7 | Probe: does XP's Backup make a backup that restores? | 2 (its last check) | open | | |
 | 8 | System Restore | – | open | | |
 | 9 | The other dead entries | 0 | open | | |
@@ -56,6 +55,14 @@ All by the user, 2026-12-25.
 - **D5: Phone and Modem Options has its icon and says "No modem is installed on this computer."** Setup does not install
   `modem-manager-gui`: it is for mobile broadband, and `lsusb` on the EeePC shows no modem (2026-12-25).
 - **D6: the other dead entries belong to this plan** (task 9), with at least the message.
+- **D7 (open, asked 2026-12-25): "Turn on Automatic Updates" in Security Center.** Debian's program for it is `unattended-upgrades`; it is not
+  installed, and nothing updates by itself.
+  - **(a, recommended)** Setup installs it switched off, as UFW (D2). The button asks for the administrator's password and switches it on.
+    Then Debian's stable and security updates are installed in the background, once a day at about 6 o'clock, or soon after the next start
+    if the computer was off (as on the EeePC). On the Atom that is noticeable while it runs. 36 MB with Python.
+  - (b) Setup does not install it. The button stays as it is now: XP's box "could not change ...". Someone who installs it in Linux sees ON.
+  - (c) Setup installs it switched on, as Debian's package does by itself. Security Center says ON from the start, but updates may run during
+    the event.
 
 ## What was tried
 
@@ -283,6 +290,31 @@ a router's UPnP answer goes to a port that UFW blocks, so routers may appear in 
 
 Its links to Microsoft's web pages are dead by now: note which of them answer.
 
+**Probe (2026-12-25, bench `w4w-cp5`): XP's `wscui.cpl` works, unmodified, with a service of ours.** `wscsvc.dll` is out: it needs undocumented
+functions of XP's `hnetcfg.dll` (`IcfConnect` ...) and WMI events that Wine does not have. But the window asks its service only ten things over
+local RPC, seen with `+rpc` and by trying answers. They are listed at the top of `xp-explorer/helpers/lunaticwsc.c`. Wine's endpoint mapper only finds
+the interface if it is registered **without** the object ID, and an answer of the wrong size leaves a section green without a word.
+
+**As built (2026-12-25, extras 93):** [showcase](../docs/showcase.md#security-center), [how it works](../docs/architecture.md#security-center).
+
+- Our `wscui.cpl` (`lunaticwsc.c`) in the system directory answers inside the window's process and opens XP's from `C:\xp\wsc` (`w4w extract`, new
+  group `security`). No service. The states come from `session/security.c`: UFW, APT's timers, ClamAV.
+- "Enable now" switches UFW on with the administrator's password. The window follows a change made elsewhere within two seconds.
+- **The alerts are real**: "Change the way Security Center alerts me" makes `xptray.exe` show XP's red shield and balloon, at logon and when
+  something is switched. All off at first, unlike on XP: each new install would nag at every logon.
+- **Wine**: L0044 (no WOW64 for this window: XP's shell32 gives no categories otherwise, and "Manage security settings for:" is missing), with
+  a change to 0150 that it needed; L0045 (a SysLink paints in its parent's colors: its links were black on blue). Beside XP's `comctl32`
+  (`C:\windows\rundll32.exe`) the window's buttons crash, so ours goes to the other `rundll32`. That matters for task 9's idea of
+  sending every applet to `C:\windows\rundll32.exe`: not this one.
+- Help: a new page Security Center; XP's own links to its help open it.
+- **Checked** in a container set up from nothing (`w4w-cp6`): opened from the category, from Run and from the balloon; firewall on and off; own
+  firewall ("NOT MONITORED"); alerts on, after a new logon, and off; Windows Firewall and Internet Settings from the last row; Classic View.
+  `w4w extract --missing` with the real ISO. `session/security.c` with the real `unattended-upgrades` and `clamav-daemon`: every state.
+- **Its links**: "latest security information" and the privacy statement open in the Linux browser; Microsoft
+  still has a page for the first, and the second ended in one more redirect from an XP address (`curl`, 2026-12-25); "Check for the latest updates" starts `wupdmgr.exe`, which is missing (task 9); "Get support" does nothing.
+- **To look at on the EeePC**: while the password is asked for, XP's window waits. If someone clicks into it, it says "Not Responding" until the
+  password is given (seen on the bench with a stand-in for the prompt). The real prompt covers the screen, so nobody should get there.
+
 ## Task 7: probe, XP's own Backup
 
 **A backup that does not restore is worse than none**, so the restore is the check, not the `.bkf`.
@@ -326,6 +358,8 @@ pointer passes over it, or the tab is changed) gets a pure white background on t
 is white. From Run, with XP's `comctl32`, it is right. The Remote tab shows it too, also with a Wine from before this plan. In Wine's `comctl32_v6`
 the page's brush handle is still the same when it goes wrong. Sending the shell's call to `C:\windows\rundll32.exe` would cure both; if a
 dialog must stay with Wine's controls, look for the cause in `UXTHEME_DefDlgProc`.
+
+**Not for Security Center** (task 6): its buttons crash beside XP's `comctl32`.
 
 `mstsc.exe` (Remote Desktop Connection, the client) is on the CD too, and not installed.
 
