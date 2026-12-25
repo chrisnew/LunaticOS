@@ -1,0 +1,59 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] svchost: a service's DLL may be named in the service's own key
+
+Purpose: XP's Event Viewer lists every key below the Event Log service's as a log,
+and showed one called "Parameters".
+Windows behavior: XP's Event Log service has no Parameters key; it is not run by
+svchost. Newer versions of svchost.exe read ServiceDll from the service's own key
+if the Parameters key does not have it.
+Wine before: svchost.exe took ServiceDll from the Parameters key only, and wine.inf
+wrote one for Eventlog.
+Change: without the value there, svchost.exe reads ServiceDll (and ServiceMain)
+from the service's key, and wine.inf writes Eventlog's there. An existing prefix
+keeps its old key, which works as before; w4w extras removes it.
+Evidence: XP's Event Viewer on the bench lists Application, Security and System,
+and the service runs (tests/service-manager.c).
+Scope: all programs; services without ServiceDll in Parameters.
+Upstream: maybe: what newer Windows does is known from descriptions of the
+registry, not measured; the reason to move Eventlog's value is XP's Event Viewer
+---
+ loader/wine.inf.in         |  2 +-
+ programs/svchost/svchost.c | 12 ++++++++++++
+ 2 files changed, 13 insertions(+), 1 deletion(-)
+
+diff --git a/loader/wine.inf.in b/loader/wine.inf.in
+index 3f15cc0..b7b245a 100644
+--- a/loader/wine.inf.in
++++ b/loader/wine.inf.in
+@@ -1040,7 +1040,7 @@ HKR,Parameters,"ServiceDll",,"%11%\qmgr.dll"
+ HKLM,%CurrentVersionNT%\SvcHost,"netsvcs",0x00010008,"BITS"
+ 
+ [EventLogServiceKeys]
+-HKR,Parameters,"ServiceDll",,"%11%\wevtsvc.dll"
++HKR,,"ServiceDll",,"%11%\wevtsvc.dll"
+ HKLM,%CurrentVersionNT%\SvcHost,"LocalServiceNetworkRestricted",0x00010008,"EventLog"
+ 
+ [StiServiceKeys]
+diff --git a/programs/svchost/svchost.c b/programs/svchost/svchost.c
+index 618147a..ed33bc2 100644
+--- a/programs/svchost/svchost.c
++++ b/programs/svchost/svchost.c
+@@ -132,6 +132,18 @@ static BOOL AddServiceElem(LPWSTR service_name,
+     service_param_key[size - 1] = '\0';
+     ret = RegOpenKeyExW(HKEY_LOCAL_MACHINE, service_param_key, 0,
+             KEY_READ, &service_hkey);
++    if (ret == ERROR_SUCCESS && RegQueryValueExW(service_hkey, L"ServiceDll", NULL, NULL, NULL, NULL))
++    {
++        RegCloseKey(service_hkey);
++        ret = ERROR_FILE_NOT_FOUND;
++    }
++    if (ret == ERROR_FILE_NOT_FOUND)
++    {
++        /* Without the parameters key, the service's own key has the value */
++        service_param_key[size - 1 - lstrlenW(L"\\Parameters")] = '\0';
++        ret = RegOpenKeyExW(HKEY_LOCAL_MACHINE, service_param_key, 0,
++                KEY_READ, &service_hkey);
++    }
+     if (ret != ERROR_SUCCESS)
+     {
+         WINE_ERR("cannot open key %s, err=%ld\n",

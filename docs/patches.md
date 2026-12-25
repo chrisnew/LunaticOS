@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 313 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 314 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -468,6 +468,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | L0032 | sechost, services: `QueryServiceConfig2` with `SERVICE_CONFIG_FAILURE_ACTIONS` says that a service has no failure actions (before, `ERROR_INVALID_LEVEL`: XP's Services console showed "Invalid level" with each service's Properties, without the Recovery page; `tests/service-manager.c`; [plan](../plans/mmc.md)) | no | good |
 | L0033 | rpcss, plugplay, winedevice, wevtsvc: the services everything rests on accept no stop, as on Windows, so XP's Services console greys Stop for them. Before, one click on Remote Procedure Call ended the session's shell (`tests/service-manager.c`; [plan](../plans/mmc.md)) | no | maybe |
 | L0035 | advapi32: XP's Event Viewer reads the Linux journal. In the XP shell's processes `OpenEventLogW`, `CloseEventLog`, `ReadEventLogW`, `GetNumberOfEventLogRecords` and `GetOldestEventLogRecord` call the DLL that `EventLogProvider` of `HKLM\Software\win4wine` names (`xp-explorer/helpers/lunaticevents.c`). Before, every log was empty (`tests/event-log.c`; [plan](../plans/mmc.md)) | yes | no |
+| L0036 | svchost, wine.inf: `ServiceDll` may be in the service's own key, and Eventlog's is. XP's Event Viewer took the service's `Parameters` key for a log of that name ([plan](../plans/mmc.md)) | no | maybe |
 
 ## Order
 
@@ -609,7 +610,8 @@ The sorting so far:
     step measured on XP only; Wine's dib tests hash gradients and pass on today's Windows, so they must be run with it), 0238
     (the icon shrink matches XP exactly only at 2:1), L0023 (Wine's virtual desktops share the displays too, but the
     registry part goes by the name of a LunaticOS setting; the server's part is general), L0033 (Windows'
-    RpcSs, PlugPlay and Eventlog refuse to stop; that winedevice.exe does too is our choice), L0024 (XP's layer DISABLETHEMES:
+    RpcSs, PlugPlay and Eventlog refuse to stop; that winedevice.exe does too is our choice), L0036 (where
+    newer Windows looks for ServiceDll was read, not measured), L0024 (XP's layer DISABLETHEMES:
     it rests on L0017, and what IsThemeActive answers there was not measured on Windows), 0248 (a region reply buffer of 256 rectangles: a size picked by measuring
     one program; upstream may prefer remembering the last size), L0002 (the move loop's steps after the first without
     z-order and activation: what flags Windows' own loop uses was not measured; a probe could watch WM_WINDOWPOSCHANGING's
