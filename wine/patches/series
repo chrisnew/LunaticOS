@@ -329,3 +329,4 @@ L0050-vssapi-xp-ordinals.patch
 L0051-schedsvc-empty-strings.patch
 L0052-comdlg32-documents-folder.patch
 L0053-user32-icon-file-variables.patch
+L0054-kernelbase-console-desktop.patch

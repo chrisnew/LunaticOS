@@ -1,0 +1,34 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] kernelbase: a console opens on the desktop of its program
+
+Purpose: a command prompt that Scheduled Tasks starts can be seen.
+XP behavior: a console program started with STARTUPINFO's lpDesktop has its console
+window on that desktop.
+Wine before: conhost.exe was started without a desktop and took the one its program was
+connected to. A program that has not used user32 yet is still connected to its parent's:
+for a scheduled task that is the services' invisible one, so cmd.exe ran without a window.
+Change: conhost.exe is started with the lpDesktop of the program.
+Evidence: tests/scheduled-tasks.c, "run cmd.exe /k title X", on the bench: cmd.exe and
+conhost.exe ran before too, the window X is there only with the patch.
+Scope: every new console; without an lpDesktop it is as before.
+Upstream: good: STARTUPINFO's lpDesktop is documented; needs a test that finds the console's
+window on a desktop of its own
+---
+ dlls/kernelbase/console.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/dlls/kernelbase/console.c b/dlls/kernelbase/console.c
+index 2b7f7ba..f6941b3 100644
+--- a/dlls/kernelbase/console.c
++++ b/dlls/kernelbase/console.c
+@@ -441,6 +441,10 @@ static BOOL alloc_console( BOOL headless )
+ 
+     GetStartupInfoW(&app_si);
+ 
++    /* the console's window belongs on the desktop of its program, which has not connected to
++     * it yet when it does not use user32: conhost would open on that of the program's parent */
++    console_si.StartupInfo.lpDesktop = app_si.lpDesktop;
++
+     /* setup a view arguments for conhost (it'll use them as default values)  */
+     if (app_si.dwFlags & STARTF_USECOUNTCHARS)
+     {
