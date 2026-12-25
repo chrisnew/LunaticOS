@@ -153,6 +153,7 @@ $B usb w4w-usb plug vault --luks 'Secret 1'      # encrypted: the password dialo
                                                  # made before 2026-11-28's encrypted sticks lacks that node)
 $B usb w4w-usb yank holiday                      # also: media card out|in, busy holiday on, list
 $B usb w4w-usb plug fd --floppy                  # a floppy drive, A:, without a disk
+                                                 # .iso and .img files: double click them, or udisksctl loop-setup
 $B usb w4w-usb media fd in --label DISK1         # a disk (--fs none: a blank one); media fd out
 ```
 

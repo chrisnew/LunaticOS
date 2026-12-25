@@ -53,7 +53,8 @@ Properties' Customize Notifications needs; Linux permissions, owner, group and
 path as columns and in the task pane's Details section of folder windows, and
 "Open in Linux Terminal" on folders, drives and folder windows' backgrounds
 (linuxcols.dll, linux-launch.exe); "Mount" on .iso files, which makes a disc
-image a CD drive (linux-launch.exe, iso-mount); network drives over SMB, with
+image a CD drive, and on .img, .ima and .vfd files, which makes a floppy disk's
+image A: (linux-launch.exe, iso-mount); network drives over SMB, with
 XP's Map Network Drive and Disconnect dialogs and a network provider of ours
 (lunaticnp.dll, smb-connect); XP's Sharing tab, which shares folders through
 Samba (ntshrui.dll, lunaticshare.dll, smb-share); our Compatibility tab in
@@ -80,7 +81,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "81"
+const Version = "82"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -98,7 +99,7 @@ const Marker = ".xp-extras"
 var (
 	// What goes from .local/bridge to C:\xp\bin.
 	helpers = []string{"xptray.exe", "autoplay.exe", "startmenu.exe", "iexplore.exe", "linux-links.exe", "linux-launch.exe",
-		"linuxcols.dll", "iso-mount", "iso-disc.ico", "lunaticnp.dll", "smb-connect", "lunaticshare.dll",
+		"linuxcols.dll", "iso-mount", "iso-disc.ico", "floppy-image.ico", "lunaticnp.dll", "smb-connect", "lunaticshare.dll",
 		"smb-share", "lunaticaccounts.dll", "account", "lunaticsynth.dll", "lunaticcompat.dll"}
 	// The Python helpers that C programs took over, taken out of C:\xp\bin.
 	oldHelpers = []string{"iso_mount.py", "smb_connect.py", "smb_share.py", "posix_acl.py", "wine_dacl.py",
@@ -142,8 +143,10 @@ const (
 	linuxTerminal = "{8524E83F-A4B4-4B25-8120-520029CC6172}"
 	comProxy      = "{B8DA6310-E19B-11D0-933C-00A0C90DCAA9}"
 	// The class of .iso files, whose "Mount" starts linux-launch.exe --mount-iso.
-	isoClass   = "win4wine.isoimage"
-	layoutsKey = `System\CurrentControlSet\Control\Keyboard Layouts`
+	isoClass = "win4wine.isoimage"
+	// And of floppy disks' images (.img, .ima, .vfd), with the same command.
+	floppyClass = "win4wine.floppyimage"
+	layoutsKey  = `System\CurrentControlSet\Control\Keyboard Layouts`
 	// XP's Sharing tab, "Sharing and Security..." and the hand on a shared folder's
 	// icon (assets/network): ntshrui.dll, native in XP Explorer only, and its
 	// classes for sharing and for a shared folder that is moved or deleted.
@@ -338,7 +341,8 @@ func registeredOwner() string {
 // language (xp-shell.json), English when it has none of these.
 var words = map[string]map[string]string{
 	"ja": {"Open in Linux Terminal": "Linux の端末で開く", "Disc Image File": "ディスク イメージ ファイル",
-		"&Mount": "マウント(&M)"},
+		"Floppy Disk Image File": "フロッピー ディスク イメージ ファイル",
+		"&Mount":                 "マウント(&M)"},
 }
 
 const def = xpprefix.Default
@@ -511,6 +515,12 @@ func registry(language string) *xpprefix.Reg {
 	r.Add(iso+`\shell`, def, "mount")
 	r.Add(iso+`\shell\mount`, def, word("&Mount"))
 	r.Add(iso+`\shell\mount\command`, def, `"C:\xp\bin\linux-launch.exe" --mount-iso "%1"`)
+	floppy := `HKCR\` + floppyClass
+	r.Add(floppy, def, word("Floppy Disk Image File"))
+	r.Add(floppy+`\DefaultIcon`, def, `C:\xp\bin\floppy-image.ico`)
+	r.Add(floppy+`\shell`, def, "mount")
+	r.Add(floppy+`\shell\mount`, def, word("&Mount"))
+	r.Add(floppy+`\shell\mount\command`, def, `"C:\xp\bin\linux-launch.exe" --mount-iso "%1"`)
 	// Network drives: Wine's mpr.dll loads the providers of this list.
 	service := `HKLM\System\CurrentControlSet\Services\` + networkProvider
 	r.Add(service+`\NetworkProvider`, "Name", "Microsoft Windows Network")
@@ -770,19 +780,22 @@ func installData(prefix, wine string) {
 
 var regSZ = regexp.MustCompile(`REG_(?:EXPAND_)?SZ[ \t]+(.*)`)
 
-// isoClass makes .iso files ISO_CLASS's, unless a program has given them a
+// imageClasses are the disc images' file types and their classes.
+var imageClasses = [][2]string{{".iso", isoClass}, {".img", floppyClass}, {".ima", floppyClass}, {".vfd", floppyClass}}
+
+// setImageClass makes TYPE's files CLASS's, unless a program has given them a
 // class of its own.
-func setISOClass(wine, prefix string) {
+func setImageClass(wine, prefix, extension, class string) {
 	e := env(prefix, "WINEDLLOVERRIDES=mscoree,mshtml=")
-	out, _, status := xputil.Capture(e, 0, nil, true, wine, "reg", "query", `HKCR\.iso`, "/ve")
+	out, _, status := xputil.Capture(e, 0, nil, true, wine, "reg", "query", `HKCR\`+extension, "/ve")
 	var value []string
 	if status == 0 {
 		value = regSZ.FindStringSubmatch(out)
 	}
 	// "(value not set)": a key without a default value.
-	if value == nil || contains([]string{"", "(value not set)", isoClass}, pystr.Strip(value[1])) {
+	if value == nil || contains([]string{"", "(value not set)", class}, pystr.Strip(value[1])) {
 		regedit(wine, prefix, "Windows Registry Editor Version 5.00\r\n\r\n"+
-			"[HKEY_CLASSES_ROOT\\.iso]\r\n@=\""+isoClass+"\"\r\n")
+			"[HKEY_CLASSES_ROOT\\"+extension+"]\r\n@=\""+class+"\"\r\n")
 	}
 }
 
@@ -1723,7 +1736,9 @@ func apply(prefix, wine string) error {
 	} else {
 		fmt.Println("* Left out: XP's DirectPlay for network games, which was not extracted")
 	}
-	setISOClass(wine, prefix)
+	for _, image := range imageClasses {
+		setImageClass(wine, prefix, image[0], image[1])
+	}
 	screenSaverMapping(wine, prefix)
 	timeZones(assets, prefix, wine, language)
 	powerSchemes(assets, prefix, wine)

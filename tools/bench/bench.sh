@@ -258,7 +258,8 @@ if command -v pulseaudio >/dev/null && ! pulseaudio --check 2>/dev/null; then
 fi
 EOF
     docker exec -d -u tester -w "$checkout" -e HOME=$home -e USER=tester -e LANG=en_US.UTF-8 \
-        -e XDG_RUNTIME_DIR=$runtime -e DISPLAY=:5 "$name" \
+        -e XDG_RUNTIME_DIR=$runtime -e DISPLAY=:5 -e WIN4WINE_SYS_BLOCK=/tmp/udisks-mock-loops/sys \
+        -e WIN4WINE_MOUNTS=/tmp/udisks-mock-loops/mounts "$name" \
         sh -c 'exec dbus-run-session -- sh -c "printf %s \"Secret ^1\" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
             exec .local/bridge/supervisor" > ~/supervisor.log 2>&1'
     as_user <<'EOF'

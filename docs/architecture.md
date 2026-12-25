@@ -667,7 +667,7 @@ UDisks2); Wine does not read the file.
   (`IOCTL_MOUNTMGR_QUERY_UNIX_DRIVE`) and opens it; without one it opens the mount point through `Z:`. It starts
   `xp-explorer.exe` with the path for that: opening a folder as a document goes over DDE, which fails from another program.
   For a disc mounted just now it leaves that to [AutoPlay](#autoplay-and-autorun-xp-explorerhelpersautoplayc) when
-  `xptray.exe` runs; without it, it waits 2 s first: a window asked for before Explorer has taken the new drive in is
+  `xptray.exe` runs; without it, it waits 3.5 s first: a window asked for before Explorer has taken the new drive in is
   titled `D:\`, without the label, and its address bar stays empty.
 - **Eject** is XP's own, on the drive's menu and in My Computer's task pane. XP's shell32 sends `IOCTL_DISK_EJECT_MEDIA` to
   the volume, with no lock or dismount before it, and patch 0164 makes `mountmgr` unmount the image and delete its loop device
@@ -681,6 +681,11 @@ UDisks2); Wine does not read the file.
   image mounted from Linux, and runs its `autorun.inf` (XP's Explorer does not read it). It is listed under Safely Remove
   Hardware too. Unmounting from Linux (`udisksctl unmount`) leaves the drive with nothing in it; it goes when the loop
   device does.
+- **Floppy disks' images** (`.img`, `.ima`, `.vfd`; class `win4wine.floppyimage`, icon [resources/floppy-image.ico](../resources/floppy-image.ico)) open the same way, read-only,
+  as A: or B: (Wine L0028): FAT on at most 2.88 MB. `iso-mount` refuses other images, as `.img` is often a hard disk's. There is no AutoPlay for them, so the launcher opens the
+  window, after 3.5 s (Explorer needs that long to know the drive). XP's menu has no Eject for A: and B:, so `linuxcols.dll` adds one for an image, which has `xptray.exe` eject it.
+  Saving to one fails with "Access is denied. Make sure the disk is not full or write-protected". Each image has a device of its own, so the danger of
+  [real disks](#floppy-disks) does not exist here. A third image gets no letter: its folder opens through `Z:`.
 - **Images stay mounted across a log off**, like a disc left in a drive. A restart of the machine clears them.
 
 ## Removable drives (`session/removable.c`)

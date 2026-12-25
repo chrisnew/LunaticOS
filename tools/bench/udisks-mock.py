@@ -13,6 +13,8 @@ Options of plug: --dir DIR (its files, a folder in the container), --label TEXT,
 --parts N (partitions, each with a file system), --whole (no partition table), --bus usb|sdio, --vendor TEXT,
 --model TEXT, --serial TEXT, --no-power-off (a drive that cannot be powered off), --iso9660 (a hybrid live
 stick), --luks PASSWORD (each partition encrypted: unlocking it shows the file system on /dev/dm-0 or dm-1).
+Disc images are mounted as on the EeePC (udisksctl loop-setup, "Mount" on .iso and .img): their files are
+unpacked with 7z, FAT and ISO 9660 are told by their first bytes, and /dev/loopN is a link to a free node.
 Unlocking, locking, and the order in which a pulled stick's devices go, are as udisks 2.10 does them.
 
 bench.sh runs "udisks-mock.py serve" as root on the container's system bus, where it owns
@@ -36,12 +38,18 @@ ROOT = '/org/freedesktop/UDisks2'
 BLOCKS = ROOT + '/block_devices/'
 DRIVES = ROOT + '/drives/'
 CONTROL = 'org.lunaticos.UDisksMock'
+# What session/iso-mount.c reads in place of /sys/block and /proc/self/mounts (bench.sh start)
+LOOPS = '/tmp/udisks-mock-loops'
 MEDIA = '/media/tester'
 
 # Interface: properties (name: signature) and methods (name: (in, out)).
 INTERFACES = {
     'org.freedesktop.UDisks2.Manager': (
-        {'Version': 's', 'SupportedFilesystems': 'as'}, {}),
+        {'Version': 's', 'SupportedFilesystems': 'as'},
+        {'LoopSetup': (('h', 'a{sv}'), 'o')}),
+    'org.freedesktop.UDisks2.Loop': (
+        {'BackingFile': 'ay', 'Autoclear': 'b', 'SetupByUID': 'u'},
+        {'Delete': ('a{sv}', ''), 'SetAutoclear': (('b', 'a{sv}'), '')}),
     'org.freedesktop.UDisks2.Block': (
         {'Device': 'ay', 'PreferredDevice': 'ay', 'Symlinks': 'aay', 'DeviceNumber': 't', 'Id': 's',
          'Size': 't', 'ReadOnly': 'b', 'Drive': 'o', 'MDRaid': 'o', 'MDRaidMember': 'o', 'IdUsage': 's',
@@ -172,6 +180,16 @@ class Mock:
             elif method == 'Lock':
                 self.lock(path)
                 result = None
+            elif method == 'LoopSetup':
+                message = invocation.get_message()
+                file = message.get_unix_fd_list().get(parameters.unpack()[0])
+                try:
+                    result = GLib.Variant('(o)', (self.loop_setup(file, parameters.unpack()[1]),))
+                finally:
+                    os.close(file)
+            elif method == 'Delete':
+                self.loop_delete(path)
+                result = None
             elif method == 'PowerOff':
                 self.power_off(path)
                 result = None
@@ -208,7 +226,73 @@ class Mock:
             point, n = f'{MEDIA}/{label}{n}', n + 1
         os.symlink(stick['blocks'][path], point)
         self.change(path, 'org.freedesktop.UDisks2.Filesystem', MountPoints=[point.encode() + b'\0'])
+        self.write_mounts()
         return point
+
+    def write_mounts(self):
+        os.makedirs(LOOPS, exist_ok=True)
+        with open(LOOPS + '/mounts', 'w', encoding='utf-8') as mounts:
+            for interfaces in self.objects.values():
+                for point in interfaces.get('org.freedesktop.UDisks2.Filesystem', {}).get('MountPoints', []):
+                    block = interfaces['org.freedesktop.UDisks2.Block']
+                    point = point[:-1].decode().replace(' ', '\\040')
+                    mounts.write(f"{block['Device'][:-1].decode()} {point} {block['IdType']} ro 0 0\n")
+
+    def loop_setup(self, file, options):
+        """A disc image attached: one block device without a drive, and no partitions."""
+        image = os.readlink(f'/proc/self/fd/{file}')
+        size = os.fstat(file).st_size
+        head = os.pread(file, 512, 0)
+        volume = os.pread(file, 2048, 32768)
+        filesystem = label = uuid = ''
+        if volume[1:6] == b'CD001':
+            filesystem, label, uuid = 'iso9660', volume[40:72].decode('ascii', 'replace').strip(), '2004-08-04-12-00-00-00'
+        elif head[54:59] == b'FAT12' or head[54:59] == b'FAT16' or head[82:87] == b'FAT32':
+            at = 71 if head[82:87] == b'FAT32' else 43
+            filesystem, label = 'vfat', head[at:at + 11].decode('ascii', 'replace').strip()
+            label = '' if label == 'NO NAME' else label
+            uuid = f'{head[at - 1]:02X}{head[at - 2]:02X}-{head[at - 3]:02X}{head[at - 4]:02X}'
+        number = next(n for n in range(100) if f'loop{n}' not in {p.rsplit('/', 1)[1] for p in self.objects})
+        used = {os.readlink(p) for p in glob.glob('/dev/loop*') if os.path.islink(p)}
+        node = next((n for n in ('/dev/sdc2', '/dev/sdd1', '/dev/sdb2', '/dev/sdc1') if n not in used and os.path.exists(n)),
+                    None)
+        if node is None:
+            raise Failed('No free node for a loop device')
+        device, name = f'/dev/loop{number}', f'loop{number}'
+        if os.path.islink(device):
+            os.unlink(device)
+        os.symlink(node, device)
+        folder = f'/tmp/udisks-mock/{name}'
+        shutil.rmtree(folder, ignore_errors=True)
+        os.makedirs(folder)
+        if filesystem:
+            subprocess.run(['7z', 'x', '-y', f'-o{folder}', image], stdout=subprocess.DEVNULL, check=False)
+            subprocess.run(['chmod', '-R', 'a-w,a+rX', folder], check=False)
+        os.makedirs(f'{LOOPS}/sys/{name}/loop')
+        with open(f'{LOOPS}/sys/{name}/loop/backing_file', 'w', encoding='utf-8') as backing:
+            backing.write(image + '\n')
+        path = BLOCKS + name
+        self.sticks[name] = {'name': name, 'drive': '/', 'blocks': {path: folder}, 'options': {}, 'inside': {},
+                             'can_power_off': False}
+        block = self.block(name, {'drive': '/'}, size, filesystem)
+        block.update(HintAuto=False, HintSystem=True, HintPartitionable=False, IdLabel=label, IdUUID=uuid,
+                     ReadOnly=bool(options.get('read-only')))
+        interfaces = {'org.freedesktop.UDisks2.Block': block,
+                      'org.freedesktop.UDisks2.Loop': {'BackingFile': image.encode() + b'\0'}}
+        if filesystem:
+            interfaces['org.freedesktop.UDisks2.Filesystem'] = {'MountPoints': [], 'Size': size}
+        self.add(path, interfaces)
+        return path
+
+    def loop_delete(self, path):
+        name = path.rsplit('/', 1)[1]
+        if self.objects[path].get('org.freedesktop.UDisks2.Filesystem', {}).get('MountPoints'):
+            raise Failed(f'Error deleting /dev/{name}: Device or resource busy', 'DeviceBusy')
+        # The real daemon keeps the object of a loop device without a file, with nothing on it.
+        self.remove(path)
+        del self.sticks[name]
+        shutil.rmtree(f'{LOOPS}/sys/{name}', ignore_errors=True)
+        os.unlink('/dev/' + name)
 
     def users(self, folder):
         """A process that is in FOLDER or has a file of it open, or None."""
@@ -235,6 +319,7 @@ class Mock:
             raise Failed(f'Error unmounting {point}: target is busy {user or ""}', 'DeviceBusy')
         os.unlink(point)
         self.change(path, 'org.freedesktop.UDisks2.Filesystem', MountPoints=[])
+        self.write_mounts()
 
     def power_off(self, path):
         stick = self.stick_of(path)
@@ -473,6 +558,7 @@ class Mock:
 
 def serve():
     shutil.rmtree(MEDIA, ignore_errors=True)
+    shutil.rmtree(LOOPS, ignore_errors=True)
     bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
     Mock(bus)
     loop = GLib.MainLoop()

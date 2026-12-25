@@ -560,6 +560,14 @@ A new disk waits while a program still uses the last one, as its files would be 
 
 *Bench with a stand-in drive (`tools/bench/udisks-mock.py --floppy`), 2026-12-25; not yet seen with a real one.*
 
+The image of a floppy disk needs no drive. It has an icon of its own, and a double click opens it as A:, write-protected:
+
+<img src="images/showcase/floppy-image-files.png" alt="Folder window with three floppy disk images, each a page with a blue floppy disk in front" width="800" />
+
+<img src="images/showcase/floppy-image-open.png" alt="The image opened as 3½ Floppy (A:), with three letters and a picture on it" width="800" />
+
+*Bench, 2026-12-25; the images are made up.*
+
 ## Alt+F4 on the desktop
 
 With the desktop active (clicked, or after the last window was closed), Alt+F4 opens XP's "Turn off computer", as on XP.

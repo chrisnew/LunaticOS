@@ -18,8 +18,8 @@
  * name reaches no shell. A folder the terminal could not start in gets a
  * message box instead: Wine would start it in another directory.
  *
- * linux-launch.exe --mount-iso PATH mounts the disc image PATH, "Mount" on .iso
- * files (w4w extras), and opens the CD drive Wine makes of it, unless the
+ * linux-launch.exe --mount-iso PATH mounts the disc image PATH, "Mount" on .iso,
+ * .img, .ima and .vfd files (w4w extras), and opens the CD or floppy drive Wine makes of it, unless the
  * disc was mounted just now and AutoPlay takes it from there (xptray.exe starts
  * autoplay.exe for it). PATH is the
  * rest of the command line, as for --terminal. iso-mount beside this program
@@ -213,8 +213,9 @@ static int terminal(WCHAR *path)
 /* How long XP's Explorer gets, after a new drive has its letter, to take it in
  * before a window of it is asked for. A window asked for too early shows "D:\"
  * without the disc's label and an empty address bar, and keeps them. On the
- * EeePC 0.3 s and 0.8 s were too short and 1.5 s enough. */
-#define SETTLE_MS 2000
+ * EeePC 0.3 s and 0.8 s were too short and 1.5 s enough for a CD; a floppy
+ * disk's image needed more than 2 s on the bench. As long as autoplay.c waits. */
+#define SETTLE_MS 3500
 
 /* Wine's Unix code page, in which its Unix file names are. */
 #define CP_UNIXCP 65010
@@ -297,7 +298,7 @@ static WCHAR drive_of(const char *device, const char *mount_point)
     if (manager == INVALID_HANDLE_VALUE) return 0;
     for (waited = 0; !found && waited < 5000; waited += 100, Sleep(100))
     {
-        for (letter = 'D'; !found && letter <= 'Z'; letter++)
+        for (letter = 'A'; !found && letter <= 'Z'; letter++)
         {
             in.letter = letter;
             memset(&out, 0, sizeof(out));
@@ -365,8 +366,9 @@ static void open_disc(const char *device, const char *mount_point, BOOL new)
 
     if ((root[0] = drive_of(device, mount_point)))
     {
-        /* A new disc is AutoPlay's: its AutoRun, its dialog or its window. */
-        if (new && autoplay_runs()) return;
+        /* A new disc is AutoPlay's: its AutoRun, its dialog or its window. A floppy
+         * disk's image is not, as XP had no AutoPlay for A: and B:. */
+        if (new && root[0] > 'B' && autoplay_runs()) return;
         if (new) Sleep(SETTLE_MS);
         open_folder(root);
         return;

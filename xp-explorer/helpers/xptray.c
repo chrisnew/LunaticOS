@@ -52,6 +52,7 @@
 #define WM_UNLOCK_REPLY (WM_APP + 8)  /* to the password dialog; wParam: REPLY_... */
 #define WM_DRIVES_FAILED (WM_APP + 9)  /* network drives could not be reconnected */
 #define WM_BLUETOOTH (WM_APP + 10) /* a radio came or went */
+#define WM_EJECT     (WM_APP + 11) /* from linuxcols.dll's menu; wParam: the drive */
 #define TIMER_NEW_HARDWARE 8
 #define TIMER_BALLOON 9
 #define TIMER_DRIVES 10
@@ -1163,7 +1164,7 @@ typedef struct
     BOOL media;             /* it has a volume */
     BOOL stick;             /* a USB stick or memory card: real hardware */
     BOOL sd;                /* on an SD bus */
-    BOOL floppy;            /* a floppy drive, A: or B: */
+    BOOL floppy;            /* a floppy drive or a floppy disk's image, A: or B: */
     BOOL image;             /* a disc image's drive (mountmgr.sys: a file's) */
     BOOL at_logon;          /* there before xptray, and not yet mounted */
     ULONGLONG unmounted;    /* when its volume went */
@@ -1189,6 +1190,7 @@ static void xp_string(const WCHAR *file, UINT id, const WCHAR *fallback, WCHAR *
 /* What the drive's kind is called, as XP's drivers named their devices. */
 static const WCHAR *device_name(const DRIVE *drive)
 {
+    if (!drive->stick && drive->floppy) return own_text(L"Floppy Disk Image", L"フロッピー ディスク イメージ");
     if (!drive->stick) return own_text(L"Disc Image", L"ディスク イメージ");
     if (drive->sd) return L"SD Storage Device";
     return own_text(L"USB Mass Storage Device", L"USB 大容量記憶装置デバイス");
@@ -1228,7 +1230,7 @@ static BOOL query_drive(int index, DRIVE *drive)
         }
         CloseHandle(device);
     }
-    drive->floppy = drive->stick && index < 2;
+    drive->floppy = (drive->stick || drive->image) && index < 2;
     if (drive->stick && !drive->serial[0])
         swprintf(drive->serial, ARRAYSIZE(drive->serial), L"volume %08lx", serial);
     return TRUE;
@@ -1346,7 +1348,7 @@ static void drive_arrived(int index)
     /* Back again: the next eject is told of anew. */
     if (drive.serial[0] && !wcscmp(drive.serial, safe_serial)) safe_serial[0] = 0;
     drive.listed = TRUE;
-    /* A floppy drive arrives without a disk. Its disks come and go unannounced, as on XP. */
+    /* A floppy drive arrives with or without a disk. Its disks come and go unannounced, as on XP. */
     if (!drive.floppy) drive.media = TRUE;
     KillTimer(window, TIMER_EJECTED + index);
     drives[index] = drive;
@@ -3691,6 +3693,9 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
         }
         return 0;
     }
+    case WM_EJECT:
+        if (wparam < 26 && removable(&drives[wparam])) eject((int)wparam);
+        return 0;
     case WM_NOT_FORMATTED:
     {
         WCHAR title[64], text[128];

@@ -98,12 +98,12 @@ class Mount(unittest.TestCase):
     def test_not_a_disc(self):
         self.answer('mount', 1, 'Error mounting /dev/loop3: GDBus.Error:org.freedesktop.UDisks2.Error.Failed: '
                                 'Object /org/freedesktop/UDisks2/block_devices/loop3 is not a mountable filesystem.\n')
-        self.assertEqual(self.result(), ['error', 'It is not a disc image (ISO 9660 or UDF).', ''])
+        self.assertEqual(self.result(), ['error', 'It is not the image of a CD, a DVD or a floppy disk.', ''])
         self.assertEqual(self.calls(), ['loop-setup'] + ['mount'] * 5 + ['loop-delete'])
 
     def test_another_file_system(self):
         (self.root / 'type').write_text('ext4')
-        self.assertEqual(self.result(), ['error', 'It is not a disc image (ISO 9660 or UDF).', ''])
+        self.assertEqual(self.result(), ['error', 'It is not the image of a CD, a DVD or a floppy disk.', ''])
         self.assertEqual(self.calls(), ['loop-setup', 'mount', 'unmount', 'loop-delete'])
 
     def test_refused(self):
@@ -116,6 +116,26 @@ class Mount(unittest.TestCase):
         self.answer('mount', 1, 'wrong fs type\n')
         self.assertEqual(self.result(), ['error', 'wrong fs type', ''])
         self.assertEqual(self.calls(), ['loop-setup', 'mount', 'loop-delete'])
+
+    def test_floppy(self):
+        self.image = self.root / 'GAME.IMG'
+        self.image.write_bytes(bytes(1440 * 1024))
+        (self.root / 'type').write_text('vfat')
+        self.assertEqual(self.result(), ['ok', '/dev/loop3', '/media/me/OFFICE 10', 'new', ''])
+        self.assertIn(' -r ', (self.root / 'calls').read_text().splitlines()[0])
+
+    def test_hard_disk(self):
+        """FAT, but more than a floppy disk holds; and one with partitions, which cannot be mounted."""
+        self.image.write_bytes(bytes(2880 * 1024 + 512))
+        (self.root / 'type').write_text('vfat')
+        refused = ['error', 'It is the image of a hard disk or a USB stick. Only images of CDs, DVDs and floppy disks '
+                   'can be opened.', '']
+        self.assertEqual(self.result(), refused)
+        self.assertEqual(self.calls(), ['loop-setup', 'mount', 'unmount', 'loop-delete'])
+        self.image.write_bytes(bytes(510) + b'\x55\xaa' + bytes(2880 * 1024))
+        self.answer('mount', 1, 'Object /org/x is not a mountable filesystem.')
+        self.assertEqual(self.result(), refused)
+        self.assertEqual(self.calls()[-1], 'loop-delete')
 
     def test_missing(self):
         self.assertEqual(self.result(self.root / 'gone.iso'), ['error', 'No such file or directory.', ''])

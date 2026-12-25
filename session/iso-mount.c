@@ -1,4 +1,5 @@
-/* Mount a disc image with UDisks2, for the shells' "Mount" on .iso files.
+/* Mount a disc image with UDisks2, for the shells' "Mount" on .iso files and on
+ * images of floppy disks (.img, .ima, .vfd).
  *
  *   iso-mount IMAGE RESULT
  *
@@ -13,8 +14,9 @@
  *   new or old          mounted now, or already before
  *
  * The image is attached to a loop device read-only and mounted by udisksd, so
- * Wine's mountmgr.sys, which follows UDisks2, makes it a CD drive. An image that
- * already is on a loop device is not attached a second time.
+ * Wine's mountmgr.sys, which follows UDisks2, makes it a CD drive, or a floppy
+ * drive for FAT on no more than 2.88 MB (Wine patch L0028, the same rule). An
+ * image that already is on a loop device is not attached a second time.
  *
  * For tests, WIN4WINE_SYS_BLOCK and WIN4WINE_MOUNTS stand for /sys/block and
  * /proc/self/mounts. bridge-wm/build.sh builds it into .local/bridge/iso-mount. */
@@ -251,7 +253,35 @@ static bool mounted(const char *device, char **point, char **type)
     return found;
 }
 
-static bool mount_device(const char *device, GError **error)
+/* The largest floppy disk, 2.88 MB. */
+#define FLOPPY_LIMIT (2880 * 1024)
+
+/* Why IMAGE is no disc: .img is a hard disk's image as often as a floppy's. */
+static bool not_a_disc(const char *image, const char *type, GError **error)
+{
+    unsigned char sector[512] = {0};
+    struct stat st;
+    int file = open(image, O_RDONLY | O_CLOEXEC);
+    bool large = file >= 0 && fstat(file, &st) == 0 && st.st_size > FLOPPY_LIMIT;
+    bool boot = file >= 0 && read(file, sector, sizeof(sector)) == sizeof(sector) && sector[510] == 0x55 &&
+                sector[511] == 0xaa;
+    if (file >= 0)
+        close(file);
+    if (large && (boot || type))
+        return refuse(error, "It is the image of a hard disk or a USB stick. Only images of CDs, DVDs and floppy disks "
+                             "can be opened.");
+    return refuse(error, "It is not the image of a CD, a DVD or a floppy disk.");
+}
+
+/* A floppy disk holds FAT; larger ones do too, which are none. */
+static bool is_disc(const char *image, const char *type)
+{
+    struct stat st;
+    return !strcmp(type, "iso9660") || !strcmp(type, "udf") ||
+           (!strcmp(type, "vfat") && stat(image, &st) == 0 && st.st_size <= FLOPPY_LIMIT);
+}
+
+static bool mount_device(const char *device, const char *image, GError **error)
 {
     /* Straight after loop-setup udisksd may not have looked at the disc yet. */
     for (int attempt = 0; attempt < 5; attempt++) {
@@ -267,7 +297,7 @@ static bool mount_device(const char *device, GError **error)
         }
         g_error_free(failure);
         if (attempt == 4)
-            return refuse(error, "It is not a disc image (ISO 9660 or UDF).");
+            return not_a_disc(image, NULL, error);
         g_usleep(200000);
     }
     return false;
@@ -322,14 +352,13 @@ static bool mount(const char *path, char **device, char **point, const char **ag
         g_free(output);
         made = true;
     }
-    g_free(image);
-    bool ok = mount_device(*device, error);
+    bool ok = mount_device(*device, image, error);
     if (ok && !mounted(*device, point, &type))
         ok = refuse(error, "%s was mounted, but is not in the list of mounts.", *device);
-    if (ok && strcmp(type, "iso9660") && strcmp(type, "udf")) {
+    if (ok && !is_disc(image, type)) {
         char *out = udisksctl(error, "unmount", "-b", *device, NULL);
         g_clear_pointer(point, g_free);
-        ok = out ? refuse(error, "It is not a disc image (ISO 9660 or UDF).") : false;
+        ok = out ? not_a_disc(image, type, error) : false;
         g_free(out);
     }
     g_free(type);
@@ -342,6 +371,7 @@ static bool mount(const char *path, char **device, char **point, const char **ag
         }
         g_free(out);
     }
+    g_free(image);
     *age = "new";
     return ok;
 }

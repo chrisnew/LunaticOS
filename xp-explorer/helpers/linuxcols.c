@@ -17,7 +17,8 @@
  *
  * The DLL also holds a context menu handler (IShellExtInit and IContextMenu),
  * "Open in Linux Terminal" on folders, drives and the background of a folder
- * window or the desktop. It adds nothing where there is no Linux path, and it
+ * window or the desktop. On a floppy disk's image (A: or B:) it adds
+ * "Eject" too. It adds nothing where there is no Linux path, and it
  * leaves the launching to linux-launch.exe --terminal (session/linux-launch.c).
  *
  * HKCU\Software\win4wine\LinuxColumns, "Debug" = 1 reports the calls through
@@ -142,6 +143,7 @@ static int wraps_after(unsigned int c, unsigned int previous, unsigned int *run)
 #include <shlobj.h>
 #include <shlguid.h>
 #include <shellapi.h>
+#include <winioctl.h>
 #include <wchar.h>
 
 static const GUID CLSID_LinuxColumns =
@@ -598,6 +600,11 @@ static IColumnProviderVtbl provider_vtbl =
 #define LAUNCHER L"C:\\xp\\bin\\linux-launch.exe"
 #define TITLE (japanese() ? L"Linux の端末で開く(&T)" : L"Open in Linux &Terminal")
 #define VERB "linuxterminal"
+/* "Eject", for a floppy disk's image: XP offers it for no A: or B:, as a real disk is taken out by hand. */
+#define EJECT_TITLE (japanese() ? L"取り出し(&J)" : L"E&ject")
+#define EJECT_VERB "linuxeject"
+#define EJECT_HELP (japanese() ? L"ディスク イメージを取り外します。" : L"Takes the disk image away.")
+#define WM_EJECT (WM_APP + 11)  /* to xptray.exe, which ejects it as Safely Remove Hardware does */
 #define HELP (japanese() ? L"このフォルダで Linux の端末を開きます。" : L"Opens a Linux terminal in this folder.")
 
 struct menu
@@ -606,6 +613,7 @@ struct menu
     IContextMenu menu;
     LONG references;
     WCHAR folder[MAX_PATH];  /* empty: no item */
+    BOOL image;              /* the folder is a floppy disk's image: "Eject" too */
 };
 
 static struct menu *from_init(IShellExtInit *iface)
@@ -639,6 +647,26 @@ static BOOL terminal_folder(const WCHAR *path)
     if (skip) return FALSE;
     attributes = GetFileAttributesW(path);
     return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+/* Whether PATH is the root of a floppy disk's image: A: or B: with a file behind it (Wine patch L0028). */
+static BOOL floppy_image(const WCHAR *path)
+{
+    STORAGE_PROPERTY_QUERY query = {StorageDeviceProperty, PropertyStandardQuery, {0}};
+    union { STORAGE_DEVICE_DESCRIPTOR d; char bytes[1024]; } answer = {0};
+    WCHAR volume[64];
+    DWORD done;
+    HANDLE device;
+    BOOL found;
+
+    if ((path[0] | 0x20) > 'b' || path[3] || !GetVolumeNameForVolumeMountPointW(path, volume, 64)) return FALSE;
+    volume[lstrlenW(volume) - 1] = 0;
+    device = CreateFileW(volume, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (device == INVALID_HANDLE_VALUE) return FALSE;
+    found = DeviceIoControl(device, IOCTL_STORAGE_QUERY_PROPERTY, &query, sizeof(query), &answer, sizeof(answer), &done,
+                            NULL) && answer.d.BusType == 15;  /* BusTypeFileBackedVirtual */
+    CloseHandle(device);
+    return found;
 }
 
 /* The path of the selection, if it is one item with a path. */
@@ -715,11 +743,13 @@ static HRESULT WINAPI init_Initialize(IShellExtInit *iface, LPCITEMIDLIST folder
 
     (void)key;
     menu->folder[0] = 0;
+    menu->image = FALSE;
     if (data) found = selected_path(data, path);
     else if (folder) found = SHGetPathFromIDListW(folder, path);
     report(L"linuxcols: thread %u menu for %s \"%.300s\"", GetCurrentThreadId(),
            data ? L"the selection" : L"the folder", found ? path : L"");
     if (found && terminal_folder(path)) lstrcpyW(menu->folder, path);
+    if (data && menu->folder[0]) menu->image = floppy_image(path);
     return S_OK;
 }
 
@@ -759,7 +789,10 @@ static HRESULT WINAPI menu_QueryContextMenu(IContextMenu *iface, HMENU popup, UI
     if (!menu->folder[0] || (flags & CMF_DEFAULTONLY) || first > last_id || already_offered(popup))
         return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
     if (!InsertMenuW(popup, index, MF_BYPOSITION | MF_STRING, first, TITLE)) return E_FAIL;
-    return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 1);
+    if (!menu->image || first == last_id ||
+        !InsertMenuW(popup, index + 1, MF_BYPOSITION | MF_STRING, first + 1, EJECT_TITLE))
+        return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 1);
+    return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 2);
 }
 
 static HRESULT WINAPI menu_InvokeCommand(IContextMenu *iface, LPCMINVOKECOMMANDINFO info)
@@ -769,7 +802,14 @@ static HRESULT WINAPI menu_InvokeCommand(IContextMenu *iface, LPCMINVOKECOMMANDI
     PROCESS_INFORMATION process;
     WCHAR line[MAX_PATH + 64];
 
-    /* Our item by its offset (0) or by its verb. */
+    /* Our items by their offset (0, 1) or by their verb. */
+    if (HIWORD((ULONG_PTR)info->lpVerb) ? !lstrcmpiA(info->lpVerb, EJECT_VERB) : LOWORD((ULONG_PTR)info->lpVerb) == 1)
+    {
+        HWND tray = FindWindowW(L"XPTrayHelper", L"XP notification icons");
+        if (!menu->image || !tray) return E_FAIL;
+        PostMessageW(tray, WM_EJECT, (menu->folder[0] | 0x20) - 'a', 0);
+        return S_OK;
+    }
     if (HIWORD((ULONG_PTR)info->lpVerb) ? lstrcmpiA(info->lpVerb, VERB) : LOWORD((ULONG_PTR)info->lpVerb))
         return E_INVALIDARG;
     if (!menu->folder[0]) return E_FAIL;
@@ -790,13 +830,13 @@ static HRESULT WINAPI menu_GetCommandString(IContextMenu *iface, UINT_PTR id, UI
 {
     (void)iface;
     (void)reserved;
-    if (id) return E_INVALIDARG;
+    if (id > 1) return E_INVALIDARG;
     switch (type)
     {
-    case GCS_VERBA: lstrcpynA(out, VERB, size); return S_OK;
-    case GCS_VERBW: lstrcpynW((WCHAR *)out, L"" VERB, size); return S_OK;
-    case GCS_HELPTEXTA: WideCharToMultiByte(CP_ACP, 0, HELP, -1, out, size, NULL, NULL); return S_OK;
-    case GCS_HELPTEXTW: lstrcpynW((WCHAR *)out, HELP, size); return S_OK;
+    case GCS_VERBA: lstrcpynA(out, id ? EJECT_VERB : VERB, size); return S_OK;
+    case GCS_VERBW: lstrcpynW((WCHAR *)out, id ? L"" EJECT_VERB : L"" VERB, size); return S_OK;
+    case GCS_HELPTEXTA: WideCharToMultiByte(CP_ACP, 0, id ? EJECT_HELP : HELP, -1, out, size, NULL, NULL); return S_OK;
+    case GCS_HELPTEXTW: lstrcpynW((WCHAR *)out, id ? EJECT_HELP : HELP, size); return S_OK;
     case GCS_VALIDATEA:
     case GCS_VALIDATEW: return S_OK;
     default: return E_INVALIDARG;
