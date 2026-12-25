@@ -192,6 +192,9 @@ var files = concat(
 	fromKeys(keys("agentsvr.exe", "agentanm.dll", "agentctl.dll", "agentdp2.dll", "agentdpv.dll", "agentmpx.dll",
 		"agentpsh.dll", "agentsr.dll", "agtctl15.tlb", "agtintl.dll", "mslwvtts.dll",
 		"agt0409.dll", "agt0407.dll", "agt0411.dll"), "agent"),
+	// XP's Management Console, which shows our Linux Services (`w4w extras`,
+	// plans/mmc.md): the console itself, none of XP's snap-ins.
+	fromKeys(keys("mmc.exe", "mmcbase.dll", "mmcndmgr.dll", "mfc42u.dll"), "mmc"),
 	group("themes/Luna/Shell/NormalColor", "blue_ss.dll"),
 	group("themes/Luna/Shell/Homestead", "home_ss.dll"),
 	group("themes/Luna/Shell/Metallic", "metal_ss.dll"),
@@ -226,7 +229,7 @@ var languageFiles = map[string][]file{
 // them to an earlier extraction (--only).
 var AddedGroups = []string{"cpl", "tray", "ie", "wmp", "inf", "shell", "media", "duser", "intl", "themes",
 	"screensavers", "com", "network", "credui", "print", "data", "accessories", "midi", "settings", "fonts", "search", "agent",
-	"directplay"}
+	"directplay", "mmc"}
 
 // mediaFiles are XP's sounds: what LAYOUT.INF installs into %windir%\Media
 // (directory 26), with the names setup gives them, in LAYOUT.INF's order.
@@ -331,6 +334,7 @@ func missingGroups(output string) []string {
 			"accessories/synceng.dll", "accessories/banana.ani", "accessories/cmd.exe"},
 		"midi":       {"midi/gm.dls"},
 		"directplay": {"directplay/dplayx.dll", "directplay/dpwsockx.dll", "directplay/dplaysvr.exe"},
+		"mmc":        {"mmc/mmc.exe", "mmc/mmcbase.dll", "mmc/mmcndmgr.dll", "mmc/mfc42u.dll"},
 	}
 	var out []string
 	for _, g := range AddedGroups {
