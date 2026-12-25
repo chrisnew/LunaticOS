@@ -27,6 +27,12 @@
  * /usr/share/polkit-1/actions/org.lunaticos.shares.policy. The rule of
  * session/samba-setup.c lets members of sambashare do that without a password.
  *
+ * And for Control Panel's Windows Firewall (session/firewall-root.c,
+ * session/firewall.c): /usr/local/libexec/win4wine-firewall and
+ * /usr/share/polkit-1/actions/org.lunaticos.firewall.policy, with two actions,
+ * told apart by the program's first argument: changing the firewall ("apply")
+ * wants an administrator's password, seeing its state ("status") none.
+ *
  * An earlier version also wrote
  * /etc/polkit-1/rules.d/50-lunaticos-accounts.rules, which let USER change
  * accounts without a password: applying removes it, and so does --undo. USER
@@ -60,11 +66,17 @@
 #define SHARES_HELPER "usr/local/libexec/win4wine-shares"
 #define SHARES_ACTION "usr/share/polkit-1/actions/org.lunaticos.shares.policy"
 
-#define POLICY(id, description, description_ja, message, message_ja, path) \
+#define FIREWALL_HELPER "usr/local/libexec/win4wine-firewall"
+#define FIREWALL_ACTION "usr/share/polkit-1/actions/org.lunaticos.firewall.policy"
+
+#define POLICY_START \
     "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" \
     "<!DOCTYPE policyconfig PUBLIC \"-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN\"\n" \
     " \"http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd\">\n" \
-    "<policyconfig>\n" \
+    "<policyconfig>\n"
+#define POLICY_END "</policyconfig>\n"
+/* ACTIVE is what the user of the local session needs; MORE, further annotations. */
+#define POLICY_ACTION(id, description, description_ja, message, message_ja, path, active, more) \
     "  <action id=\"" id "\">\n" \
     "    <description>" description "</description>\n" \
     "    <description xml:lang=\"ja\">" description_ja "</description>\n" \
@@ -73,11 +85,15 @@
     "    <defaults>\n" \
     "      <allow_any>no</allow_any>\n" \
     "      <allow_inactive>no</allow_inactive>\n" \
-    "      <allow_active>auth_admin_keep</allow_active>\n" \
+    "      <allow_active>" active "</allow_active>\n" \
     "    </defaults>\n" \
-    "    <annotate key=\"org.freedesktop.policykit.exec.path\">" path "</annotate>\n" \
-    "  </action>\n" \
-    "</policyconfig>\n"
+    "    <annotate key=\"org.freedesktop.policykit.exec.path\">" path "</annotate>\n" more \
+    "  </action>\n"
+#define POLICY(id, description, description_ja, message, message_ja, path) \
+    POLICY_START POLICY_ACTION(id, description, description_ja, message, message_ja, path, "auth_admin_keep", "") \
+    POLICY_END
+#define FIRST_ARGUMENT(word) \
+    "    <annotate key=\"org.freedesktop.policykit.exec.argv1\">" word "</annotate>\n"
 
 static const char ACTION_TEXT[] =
     POLICY("org.lunaticos.account", "Change user accounts from XP's User Accounts",
@@ -94,6 +110,18 @@ static const char SHARES_ACTION_TEXT[] =
            "XP で共有したフォルダーに接続しているユーザーを表示、切断します",
            "Authentication is required to see who uses the shared folders",
            "共有フォルダーの利用者を表示するには認証が必要です", "/usr/local/libexec/win4wine-shares");
+static const char FIREWALL_ACTION_TEXT[] =
+    POLICY_START
+    POLICY_ACTION("org.lunaticos.firewall", "Change the firewall from XP's Control Panel",
+                  "XP のコントロール パネルからファイアウォールを変更します",
+                  "Authentication is required to change the firewall", "ファイアウォールを変更するには認証が必要です",
+                  "/usr/local/libexec/win4wine-firewall", "auth_admin_keep", FIRST_ARGUMENT("apply"))
+    POLICY_ACTION("org.lunaticos.firewall.status", "See the state of the firewall in XP's Control Panel",
+                  "XP のコントロール パネルでファイアウォールの状態を表示します",
+                  "Authentication is required to see the state of the firewall",
+                  "ファイアウォールの状態を表示するには認証が必要です",
+                  "/usr/local/libexec/win4wine-firewall", "yes", FIRST_ARGUMENT("status"))
+    POLICY_END;
 
 /* The programs, each with the action it is run by. */
 static const struct {
@@ -102,6 +130,7 @@ static const struct {
     { HELPER, "win4wine-account", ACTION, ACTION_TEXT },
     { NETWORK_HELPER, "win4wine-network", NETWORK_ACTION, NETWORK_ACTION_TEXT },
     { SHARES_HELPER, "win4wine-shares", SHARES_ACTION, SHARES_ACTION_TEXT },
+    { FIREWALL_HELPER, "win4wine-firewall", FIREWALL_ACTION, FIREWALL_ACTION_TEXT },
 };
 #define FILES (2 * G_N_ELEMENTS(PROGRAMS))
 
@@ -226,18 +255,23 @@ static bool apply(const Wanted files[FILES])
     return changed;
 }
 
+static void remove_file(const char *name)
+{
+    char *path = path_of(name);
+    if (unlink(path) && errno != ENOENT) {
+        fprintf(stderr, "%s: %s\n", path, g_strerror(errno));
+        exit(1);
+    }
+    g_free(path);
+}
+
 static void undo(void)
 {
-    static const char *const names[] = { HELPER, ACTION, NETWORK_HELPER, NETWORK_ACTION, SHARES_HELPER, SHARES_ACTION,
-                                         OLD_RULE };
-    for (size_t i = 0; i < G_N_ELEMENTS(names); i++) {
-        char *path = path_of(names[i]);
-        if (unlink(path) && errno != ENOENT) {
-            fprintf(stderr, "%s: %s\n", path, g_strerror(errno));
-            exit(1);
-        }
-        g_free(path);
+    for (size_t i = 0; i < G_N_ELEMENTS(PROGRAMS); i++) {
+        remove_file(PROGRAMS[i].path);
+        remove_file(PROGRAMS[i].action);
     }
+    remove_file(OLD_RULE);
 }
 
 int main(int argc, char **argv)
@@ -265,7 +299,7 @@ int main(int argc, char **argv)
         root_dir = root;
     if (take_back) {
         undo();
-        puts("Accounts: win4wine-account, win4wine-network, win4wine-shares and their polkit actions removed");
+        puts("Accounts: win4wine-account, win4wine-network, win4wine-shares, win4wine-firewall and their polkit actions removed");
         return 0;
     }
     if (!user) {

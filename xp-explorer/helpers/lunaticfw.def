@@ -1,0 +1,4 @@
+LIBRARY firewall.cpl
+EXPORTS
+    CPlApplet@16
+    FirewallProviderGetService@8

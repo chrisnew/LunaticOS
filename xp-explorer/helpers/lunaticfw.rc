@@ -1,0 +1,3 @@
+#include <windows.h>
+/* Control Panel looks for an applet's manifest at ID 123 (Common Controls 6, XP's look). */
+123 24 "lunaticfw.manifest"

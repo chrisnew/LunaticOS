@@ -1,11 +1,11 @@
 # Plan: the Control Panel entries that lead nowhere
 
-Status (2026-12-25): **tasks 0 to 4 are done on the bench and merged with [mmc.md](mmc.md)'s work** (extras 90, 319 Wine patches). D1 to
-D6 are answered, no question is open. After the merge a new container was set up from nothing (`w4w-cp4`): Scheduled Tasks,
+Status (2026-12-25): **tasks 0 to 5 are done on the bench**, tasks 0 to 4 merged with [mmc.md](mmc.md)'s work (extras 91, 320 Wine
+patches). D1 to D6 are answered, no question is open. After the merge a new container was set up from nothing (`w4w-cp4`): Scheduled Tasks,
 the Remote tab, Phone and Modem Options, the workplace message, the Internet connection's tab, Services and Event Viewer all open,
 and `tests/scheduled-tasks.c` passes. The work goes on in the worktree `.local/control-panel` (its own `.local/wine-*`), on
-branch `control-panel`, so that it does not mix with other sessions in the main checkout. **Next: task 5.** Task 10 (the EeePC) needs the
-user's yes; it brings a new Wine install, `w4w extract --missing` (groups `cpl` and `tasks`) and extras 90.
+branch `control-panel`, so that it does not mix with other sessions in the main checkout. **Next: task 6.** Task 10 (the EeePC) needs the
+user's yes; it brings a new Wine install, `w4w extract --missing` (groups `cpl` and `tasks`), the package `ufw`, `account-setup` and extras 91.
 
 Goal: every entry in Control Panel's category view does its job, or says that it is not there. Reported by the user on 2026-12-25:
 
@@ -30,7 +30,7 @@ and icons from the user's CD at run time, as `lunaticbt.c` does. This is the rul
 | 2 | Scheduled Tasks: XP's folder and wizard | – | **done 2026-12-25** | bench, `w4w-cp2` and `w4w-cp3` | Wine L0029, L0030, L0031, and the one with this line |
 | 3 | Phone and Modem Options: icon and an answer | – | **done 2026-12-25** | bench, `w4w-cp3` | the one with this line |
 | 4 | Remote Desktop: icon and Remote tab | – | **done 2026-12-25** | bench, `w4w-cp3` | Wine L0040, L0041, and the one with this line |
-| 5 | Windows Firewall over UFW | – | open | | |
+| 5 | Windows Firewall over UFW | – | **done 2026-12-25** | bench, `w4w-cp5` | Wine L0042, and the one with this line |
 | 6 | Security Center | 5 | open | | |
 | 7 | Probe: does XP's Backup make a backup that restores? | 2 (its last check) | open | | |
 | 8 | System Restore | – | open | | |
@@ -257,6 +257,21 @@ XP's `firewall.cpl` cannot be fed ([What was tried](#what-was-tried)). So it is 
 Commit: `xp-explorer: Windows Firewall switches UFW`. Showcase: yes. Help: a section in `sharing.htm` (turn it on, let a program through,
 "others no longer see my shares").
 
+**As built (2026-12-25, extras 91):** [showcase](../docs/showcase.md#windows-firewall), [how it works](../docs/architecture.md#windows-firewall).
+Where it differs from the plan:
+
+- The dialogs are in the CD's `xpsp2res.dll`, which group `tray` extracts already. XP's `firewall.cpl` holds none, so it is not extracted.
+- Setup: the package `ufw`, and `account-setup`, which installs the root helper with the other three. There is no `firewall-setup.c`.
+- The password is asked once for each OK, and polkit keeps it for a few minutes (`auth_admin_keep`). Reading never asks.
+- The Sharing tab never opens the firewall itself (found with `+hnetcfg`). `lunaticshare.dll` does it when a folder is shared.
+- The help is a page of its own, `firewall.htm`, linked from the start page and `sharing.htm`. As a section, it was at the bottom of a long page.
+- UFW works in the bench's containers, so no stand-in was needed.
+
+Checked: `tests/firewall_root.sh` (34 checks with the real UFW, ports tried from a second network namespace), `tests/firewall_polkit.sh`,
+`tests/account_setup.py` (it found that `--undo` left the new helper behind), the dialog by hand, and a second container as the laptop:
+it finds the computer and its share with the firewall on, and gets a timeout once File and Printer Sharing is refused. **Not measured:**
+a router's UPnP answer goes to a port that UFW blocks, so routers may appear in My Network Places later than before.
+
 ## Task 6: Security Center
 
 1. Probe, two hours at most: why XP's `wscsvc.dll` does not start in Wine's `svchost` (1053). With it running, does `wscui.cpl` show its
@@ -305,6 +320,12 @@ shell32 also names these files, which the prefix lacks (checked 2026-12-25; not 
 desktop's Properties run `C:\windows\rundll32.exe`, with XP's `comctl32` beside it. So Display Properties opened from a category is titled
 "Properties for Display" and has two Settings tabs, and from the desktop it is right. Idea: the shell's call goes to the second one too
 (a Wine patch, opt-in); check each applet of the list with it.
+
+**The same detour spoils the look (found with task 5, 2026-12-25).** In a dialog opened from a category, a control that is painted again (the
+pointer passes over it, or the tab is changed) gets a pure white background on the grey gradient, and after a tab change the whole page
+is white. From Run, with XP's `comctl32`, it is right. The Remote tab shows it too, also with a Wine from before this plan. In Wine's `comctl32_v6`
+the page's brush handle is still the same when it goes wrong. Sending the shell's call to `C:\windows\rundll32.exe` would cure both; if a
+dialog must stay with Wine's controls, look for the cause in `UXTHEME_DefDlgProc`.
 
 `mstsc.exe` (Remote Desktop Connection, the client) is on the CD too, and not installed.
 

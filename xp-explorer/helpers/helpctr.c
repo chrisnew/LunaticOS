@@ -8,7 +8,8 @@
  * open already comes forward instead of a second one, on the page it shows.
  * It opens the start page, except for the topics of TOPICS: compatibility_tab from
  * the Compatibility tab's "Learn more" (as in the hcp:// address of XP's own page)
- * and linux_services from Help in the Linux Services console (lunaticsvc.c).
+ * linux_services from Help in the Linux Services console (lunaticsvc.c) and
+ * windows_firewall from the links in Windows Firewall (lunaticfw.c).
  * Usage: helpctr.exe [any XP arguments] */
 #ifndef UNICODE
 #define UNICODE
@@ -25,6 +26,7 @@
 static const struct { const WCHAR *topic, *page; } topics[] = {
     {L"compatibility_tab", L" compat.htm"},
     {L"linux_services", L" services.htm"},
+    {L"windows_firewall", L" firewall.htm"},
 };
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, WCHAR *command_line, int show)

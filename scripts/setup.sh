@@ -172,6 +172,9 @@ packages=(
     # Network drives over SMB and sftp (gvfs), XP's Sharing tab (Samba's usershares),
     # see plans/samba.md; the keyring holds their saved passwords
     gvfs gvfs-backends gvfs-fuse smbclient samba gnome-keyring libpam-gnome-keyring
+    # Control Panel's Windows Firewall (session/firewall-root.c). It stays off until someone
+    # turns it on there, as Debian's package leaves it
+    ufw
     # XP's printers are CUPS's, with a printer that makes PDFs and the Linux program
     # that adds printers (plans/printers.md). Without cups-browsed.
     cups cups-client printer-driver-cups-pdf system-config-printer
@@ -377,7 +380,8 @@ fi
 # connection, through root copies of .local/bridge/win4wine-account and
 # win4wine-network (session/account-root.c, session/network-root.c), which
 # polkit runs after an administrator's password; and Shared Folders lists the
-# visitors through win4wine-shares (session/shares-root.c). account-setup
+# visitors through win4wine-shares (session/shares-root.c), and Windows Firewall
+# switches UFW through win4wine-firewall (session/firewall-root.c). account-setup
 # (session/account-setup.c) installs them, now that they are built.
 if ! sudo "$local/bridge/account-setup" --user "$(id -un)" --check; then
     sudo "$local/bridge/account-setup" --user "$(id -un)"

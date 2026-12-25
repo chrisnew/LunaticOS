@@ -8,8 +8,9 @@
                                           /usr/local/bin/pkexec. Its stdin goes to
                                           PROGRAM, and PROGRAM's output comes back
 
-The server runs only /usr/local/libexec/win4wine-account, for callers in the
-group sudo, and win4wine-shares, for callers in sambashare, as root, with
+The server runs only /usr/local/libexec/win4wine-account and win4wine-firewall,
+for callers in the group sudo ("win4wine-firewall status" for anyone), and
+win4wine-shares, for callers in sambashare, as root, with
 PKEXEC_UID set to the caller's uid (from SO_PEERCRED). Others get exit 127, as pkexec says when it refuses. While the
 file /tmp/pkexec-mock.cancel exists, every request gets 126, as when the
 permission prompt is cancelled.
@@ -28,7 +29,10 @@ import sys
 
 SOCKET = '/run/pkexec-mock.sock'
 # Each program with the group that may run it.
-HELPERS = {'/usr/local/libexec/win4wine-account': 'sudo', '/usr/local/libexec/win4wine-shares': 'sambashare'}
+HELPERS = {'/usr/local/libexec/win4wine-account': 'sudo', '/usr/local/libexec/win4wine-shares': 'sambashare',
+           '/usr/local/libexec/win4wine-firewall': 'sudo'}
+# What polkit lets anyone in the session run.
+OPEN = (['/usr/local/libexec/win4wine-firewall', 'status'],)
 CANCEL = '/tmp/pkexec-mock.cancel'
 DISMISSED, NOT_AUTHORIZED, NOT_FOUND = 126, 127, 127
 
@@ -51,11 +55,11 @@ def handle(connection):
     request = json.loads(connection.makefile('rb').read().decode())
     argv, stdin = request['argv'], request.get('stdin') or ''
     print(f'uid {uid}: {argv[:1]} {len(argv) - 1} arguments', file=sys.stderr, flush=True)
-    if os.path.exists(CANCEL):
+    if os.path.exists(CANCEL) and argv not in OPEN:
         return reply(connection, DISMISSED, stderr='Request dismissed')
     if not argv or argv[0] not in HELPERS:
         return reply(connection, NOT_AUTHORIZED, stderr='Not authorized (the bench stand-in does not run this program)')
-    if not in_group(uid, HELPERS[argv[0]]):
+    if argv not in OPEN and not in_group(uid, HELPERS[argv[0]]):
         return reply(connection, NOT_AUTHORIZED, stderr=f'Not authorized: the caller is not in {HELPERS[argv[0]]}')
     environment = {'PKEXEC_UID': str(uid), 'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C.UTF-8'}
     try:

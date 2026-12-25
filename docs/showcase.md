@@ -9,6 +9,18 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Windows Firewall
+
+Control Panel » Network and Internet Connections » Change Windows Firewall settings looks as on XP and switches Linux's firewall, UFW.
+Sharing a folder opens it for file sharing ([plan](../plans/control-panel.md),
+[how it works](architecture.md#windows-firewall)).
+
+<img src="images/showcase/firewall.png" alt="Windows Firewall on its General tab, switched on, over the Network and Internet Connections category" width="800" />
+
+<img src="images/showcase/firewall-exceptions.png" alt="The Exceptions tab: File and Printer Sharing and Remote Login (SSH) ticked, LAN Games (DirectPlay) not" width="433" />
+
+*Bench, 2026-12-25.*
+
 ## Remote Desktop
 
 Control Panel » Network and Internet Connections » Remote Desktop has its icon again and opens System Properties on XP's own Remote tab.

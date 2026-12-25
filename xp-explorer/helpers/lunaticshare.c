@@ -706,6 +706,19 @@ static BOOL folder(const WCHAR *path)
     return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY);
 }
 
+/* As XP's Server service does, let file sharing through the firewall when a folder
+ * is shared; an administrator's password is asked for, only if it is closed
+ * (session/firewall.c). The folder is shared even when it stays closed: the
+ * Sharing tab says so. */
+static void open_firewall(void)
+{
+    struct request request = {0};
+
+    add_line(&request, "op", L"let");
+    add_line(&request, "service", L"sharing");
+    run_helper_for(module, L"firewall", &request, NULL, 0, 300000);
+}
+
 NET_API_STATUS WINAPI ShareProviderAdd(DWORD level, BYTE *buffer, DWORD *error)
 {
     SHARE_INFO_502 *info = (SHARE_INFO_502 *)buffer;  /* level 2 is its beginning */
@@ -724,7 +737,8 @@ NET_API_STATUS WINAPI ShareProviderAdd(DWORD level, BYTE *buffer, DWORD *error)
     if (!take(share.comment, COMMENT_CHARS, info->shi502_remark)) return ERROR_INVALID_PARAMETER;
     if ((ret = wanted_access(level == 502 ? info->shi502_security_descriptor : NULL, &share.writable))) return ret;
     if (!find_share(share.name, &other)) return NERR_DuplicateShare;
-    return save_share(&share);
+    if (!(ret = save_share(&share))) open_firewall();
+    return ret;
 }
 
 NET_API_STATUS WINAPI ShareProviderSetInfo(const WCHAR *name, DWORD level, BYTE *buffer, DWORD *error)

@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 SETUP = os.environ.get('WIN4WINE_ACCOUNT_SETUP', str(ROOT / '.local/bridge/account-setup'))
@@ -22,6 +23,8 @@ NETWORK_HELPER = 'usr/local/libexec/win4wine-network'
 NETWORK_ACTION = 'usr/share/polkit-1/actions/org.win4wine.network.policy'
 SHARES_HELPER = 'usr/local/libexec/win4wine-shares'
 SHARES_ACTION = 'usr/share/polkit-1/actions/org.lunaticos.shares.policy'
+FIREWALL_HELPER = 'usr/local/libexec/win4wine-firewall'
+FIREWALL_ACTION = 'usr/share/polkit-1/actions/org.lunaticos.firewall.policy'
 USER = pwd.getpwuid(os.getuid() or 65534).pw_name
 
 
@@ -37,6 +40,7 @@ class Accounts(unittest.TestCase):
         self.network_source = self.helpers / 'win4wine-network'
         self.network_source.write_bytes(b'\x7fELF network \x00\xff')
         (self.helpers / 'win4wine-shares').write_bytes(b'\x7fELF shares \x00\xff')
+        (self.helpers / 'win4wine-firewall').write_bytes(b'\x7fELF firewall \x00\xff')
         self.system = self.root / 'system'
 
     def path(self, name):
@@ -86,6 +90,15 @@ class Accounts(unittest.TestCase):
         self.assertIn('<action id="org.lunaticos.shares">', shares_action)
         self.assertIn('<allow_active>auth_admin_keep</allow_active>', shares_action)
         self.assertIn('/usr/local/libexec/win4wine-shares', shares_action)
+        # The firewall: a password to change it, none to see its state.
+        self.assertEqual(self.path(FIREWALL_HELPER).read_bytes(), b'\x7fELF firewall \x00\xff')
+        actions = {action.get('id'): action for action in ElementTree.parse(self.path(FIREWALL_ACTION)).iter('action')}
+        self.assertEqual({name: (action.findtext('defaults/allow_active'), action.findtext('defaults/allow_any'),
+                                 [note.text for note in action.iter('annotate')]) for name, action in actions.items()},
+                         {'org.lunaticos.firewall':
+                          ('auth_admin_keep', 'no', ['/usr/local/libexec/win4wine-firewall', 'apply']),
+                          'org.lunaticos.firewall.status':
+                          ('yes', 'no', ['/usr/local/libexec/win4wine-firewall', 'status'])})
         # A new installation has no rule, and nothing it writes lets anyone through.
         self.assertFalse(self.path(OLD_RULE).exists())
         for path in self.system.rglob('*'):
@@ -126,7 +139,8 @@ class Accounts(unittest.TestCase):
         self.old_installation()
         done = self.run_setup('--undo', user=None)
         self.assertEqual(done.returncode, 0, done.stderr)
-        for name in (HELPER, ACTION, NETWORK_HELPER, NETWORK_ACTION, SHARES_HELPER, SHARES_ACTION, OLD_RULE):
+        for name in (HELPER, ACTION, NETWORK_HELPER, NETWORK_ACTION, SHARES_HELPER, SHARES_ACTION, FIREWALL_HELPER,
+                     FIREWALL_ACTION, OLD_RULE):
             self.assertFalse(self.path(name).exists(), name)
         self.assertTrue(self.needed())
         self.assertEqual(self.run_setup('--undo', user=None).returncode, 0)  # nothing there to take back

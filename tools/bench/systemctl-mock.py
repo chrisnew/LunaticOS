@@ -8,11 +8,12 @@ the snap-in Linux Services (plans/mmc.md).
                                          as /usr/local/bin/systemctl
 
 "start", "stop", "try-restart" and "is-active" act on smbd and nmbd; "disable"
-does nothing. The other services are made up (SERVICES): "list-units" lists
-them as JSON, "show" says how they are, and those of CHANGEABLE can be started,
-stopped and restarted (cups-browsed takes 8 s, exim4 fails); any other is refused
-as polkit does. Anyone in the container may ask: what polkit allows is not
-tested here. The server's output (/tmp/systemctl-mock.log) lists every request.
+does nothing, and "is-enabled" says that ssh starts with the computer. The
+other services are made up (SERVICES): "list-units" lists them as JSON, "show"
+says how they are, and those of CHANGEABLE can be started, stopped and
+restarted (cups-browsed takes 8 s, exim4 fails); any other is refused as polkit
+does. Anyone in the container may ask: what polkit allows is not tested here. The
+server's output (/tmp/systemctl-mock.log) lists every request.
 """
 import json
 import os
@@ -121,6 +122,8 @@ def act(verb, units):
     names = [unit.removesuffix('.service') for unit in units]
     if verb == 'disable':
         return 0, ''
+    if verb == 'is-enabled':
+        return (0, 'enabled') if names == ['ssh'] else (1, 'disabled')
     if verb == 'list-units':
         return 0, list_units()
     if verb == 'show':

@@ -1,0 +1,38 @@
+<html>
+<head>
+<title>Windows Firewall</title>
+<link rel="stylesheet" type="text/css" href="help.css" />
+</head>
+<body class="page">
+<div class="page">
+<h1>Windows Firewall</h1>
+<p>Windows Firewall keeps other computers from connecting to this one. It is off until you turn it on. It protects Windows and
+Linux programs alike.</p>
+<h2>Turn it on or off</h2>
+<ul>
+<li>Click <b>Start</b>, <b>Control Panel</b>, <b>Network and Internet Connections</b>, and then <b>Change Windows Firewall
+settings</b>.</li>
+<li>Choose <b>On</b> or <b>Off</b> and click <b>OK</b>. You are asked for an administrator's password.</li>
+<li><b>Don't allow exceptions</b> keeps everybody out, on a public network for example. The ticks on the <b>Exceptions</b> tab
+stay for later.</li>
+</ul>
+<h2>Let others in</h2>
+<p>Tick what others may use on the <b>Exceptions</b> tab:</p>
+<ul>
+<li><b>File and Printer Sharing</b>: your shared folders. When you share a folder, this is ticked for you.</li>
+<li><b>LAN Games (DirectPlay)</b>: games that others join on this computer, such as Age of Empires II.</li>
+<li><b>Remote Login (SSH)</b>: the Linux command line from another computer. If this computer allows that, it is ticked when you
+turn the firewall on.</li>
+</ul>
+<p>For another program, click <b>Add Port</b> and enter the port number that its documentation gives. A program itself cannot be
+chosen.</p>
+<h2>When something does not work</h2>
+<ul>
+<li>You are not told when the firewall blocks something. If others cannot open your folders or join your game, look at the
+<b>Exceptions</b> tab, and see that <b>Don't allow exceptions</b> is not ticked on the <b>General</b> tab.</li>
+<li>To start over, click <b>Restore Defaults</b> on the <b>Advanced</b> tab. This turns the firewall off and removes every
+exception, those made in Linux too.</li>
+</ul>
+</div>
+</body>
+</html>

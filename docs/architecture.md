@@ -917,12 +917,14 @@ ntshrui.dll ─► netapi32 NetShare* ─► lunaticshare.dll ─► reads /var/
 - **The set-up** (`.local/bridge/samba-setup`, `session/samba-setup.c`, run by `scripts/setup.sh` with sudo once the bridge is built): Samba's `[homes]`, `[printers]` and
   `[print$]` off, every visitor as `lunatic-net` (the script makes that account if it is missing), visitors cannot set extended attributes (so none can store an access list for Wine), dot files hidden, a polkit rule that lets the active local session start and stop `smbd` and `nmbd`, and
   neither at boot. `--undo` takes it back.
-- **What the tab needs before it offers anything** (`w4w extras`): `ForceGuest` (Simple File Sharing), a Windows
-  Firewall that allows file sharing (Wine patch 0177), guests allowed (`Shell.LocalMachine`, which `lunaticshare.dll`
+- **What the tab needs before it offers anything** (`w4w extras`): `ForceGuest` (Simple File Sharing), a firewall
+  service that answers (Wine patch 0177), guests allowed (`Shell.LocalMachine`, which `lunaticshare.dll`
   provides in place of XP's `shgina.dll`), and read access as a new share's default (`LanmanServer\DefaultSecurity`). The
   box "Allow network users to change my files" reads a share's access with `GetEffectiveRightsFromAclW` (0178). The tab
   also asks for the Server service (Wine's `LanmanServer`), but works whether it runs or not.
-- **Limits**: the tab's "View your Windows Firewall settings" does nothing, and its links to help open nothing. "Allow
+- **The firewall** ([below](#windows-firewall)): the tab reads whether it lets file sharing in (L0042) and says "will be configured" if
+  not. XP's tab leaves the change to the share itself, so `lunaticshare.dll` opens it once a folder is shared.
+- **Limits**: the tab's links to help open nothing. "Allow
   network users to change my files" does not reach files that were closed on Linux, dot files and files with several hard
   links. In a writable share, visitors can rename a private folder, although they cannot open it, which XP does not allow.
   A folder reached only through a network drive cannot be shared. Windows 10 and later refuse guests
@@ -1021,6 +1023,32 @@ folder's icon as `mstask.dll,-100`, without a path. The classes it registers are
 **Limits:** the service runs in the session's prefix, so tasks run only while the user is logged on. One that was missed
 starts at the next logon, which is Wine's own idea. Not handled: starting when idle, stopping after a time, the battery options, and
 deleting a task that is done.
+
+## Windows Firewall
+
+XP's `firewall.cpl` works only with XP's own firewall service. Ours has its name and draws XP's dialogs, texts and icons, which it takes from
+the CD's `xpsp2res.dll` at run time. Behind it is UFW, Debian's own front end to netfilter
+([plan](../plans/control-panel.md), task 5).
+
+```text
+firewall.cpl (lunaticfw.c) ─► firewall (session/firewall.c) ─► pkexec win4wine-firewall (session/firewall-root.c) ─► ufw
+XP's Sharing tab ─► Wine's hnetcfg (0177, L0042) ─► FirewallProviderGetService in firewall.cpl ─► the same
+```
+
+- **Setup installs UFW and leaves it off**, as Debian does. Restore Defaults goes back there.
+- **The root helper takes fixed words only** (`on`, `off`, `block`, `allow:sharing`, `open:tcp:PORT:NAME` ...), checks every one before it
+  does anything, and never runs a shell. It reads `/etc/ufw` itself, and changes it only through `ufw`.
+- **Two polkit actions**, told apart by the helper's first argument: `status` is open to everybody, `apply` asks for an administrator's
+  password. OK sends all changes in one call, so there is one prompt. Cancel leaves the dialog open and the rules as they were.
+- **An enabled ssh server is let in before UFW is switched on**, in the same call, on the ports that `sshd -T` names, unless its tick
+  was taken away on purpose. Otherwise a computer without a screen would be out of reach.
+- **"Don't allow exceptions"** takes the rules' effect away and keeps them for later.
+- **A port whose tick is taken away** has no rule in UFW. The dialog remembers it in `HKCU\Software\win4wine\Firewall`, so that it stays in
+  the list. Rules made in Linux are listed as well.
+- **Discovery** goes on with the firewall on: UFW's own rules let mDNS in, both ways.
+- **Limits**: no exceptions for a program, since netfilter knows ports only; no scope, ICMP settings, log or notification (greyed).
+  A router's answer to the search for UPnP devices goes to a port that UFW blocks, so a router may show up in My Network Places
+  only with its next announcement (from the code, not measured).
 
 ## Access lists and Linux permissions (Wine 0120, 0185 to 0190)
 

@@ -107,6 +107,8 @@ mdns() {
 samba() {
     docker exec "$name" test -x /usr/sbin/smbd || return 0
     docker exec "$name" sh -c "install -m 755 $checkout/tools/bench/systemctl-mock.py /usr/local/bin/systemctl
+        # by its full name too, for session/firewall-root.c
+        test -e /usr/bin/systemctl || ln -s /usr/local/bin/systemctl /usr/bin/systemctl
         kill -0 \$(cat /run/systemctl-mock.pid 2>/dev/null) 2>/dev/null || {
             python3 -I /usr/local/bin/systemctl serve > /tmp/systemctl-mock.log 2>&1 &
             echo \$! > /run/systemctl-mock.pid
@@ -137,7 +139,8 @@ CUPS
 # in sudo, as the EeePC's user is.
 accounts() {
     docker exec "$name" test -x /usr/sbin/useradd || return 0
-    # --privileged: what it runs may read any process's /proc entry, as root can (win4wine-shares does).
+    # --privileged: what it runs may read any process's /proc entry, as root can (win4wine-shares does),
+    # and change the container's firewall (win4wine-firewall).
     docker exec --privileged "$name" sh -c "install -m 755 $checkout/tools/bench/pkexec-mock.py /usr/local/bin/pkexec
         kill \$(cat /run/pkexec-mock.pid 2>/dev/null) 2>/dev/null && sleep 0.2 # it may be an older one
         python3 -I /usr/local/bin/pkexec --serve > /tmp/pkexec-mock.log 2>&1 &

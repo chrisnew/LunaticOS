@@ -107,8 +107,10 @@ helper linux-services session/linux-services.c gio-2.0 -I"$root/session" "$root/
 # Log, beside them: it runs journalctl. plans/mmc.md
 helper linux-events session/linux-events.c gio-2.0 -I"$root/session" "$root/session/request.c" \
     "$root/session/w4w.c" -lm
+# The helper of Windows Firewall (firewall.cpl), in C:\xp\bin too: it reads and changes UFW.
+helper firewall session/firewall.c gio-2.0 -I"$root/session" "$root/session/request.c"
 # The programs that run as root, through pkexec, for XP's User Accounts, for the
-# Repair of Network Connections and for the visitors in Shared Folders: only the
+# Repair of Network Connections, for the visitors in Shared Folders and for the firewall: only the
 # C library, and hardened. They are built here and installed by account-setup
 # (scripts/setup.sh runs it as root).
 root_helper() {
@@ -127,6 +129,7 @@ root_helper() {
 root_helper win4wine-account session/account-root.c
 root_helper win4wine-network session/network-root.c
 root_helper win4wine-shares session/shares-root.c
+root_helper win4wine-firewall session/firewall-root.c
 helper account-setup session/account-setup.c glib-2.0
 # Samba set up for XP's folder sharing (scripts/setup.sh runs it as root).
 helper samba-setup session/samba-setup.c glib-2.0
@@ -283,6 +286,13 @@ compile "$root/.local/bridge/bthprops.cpl" -std=gnu11 -shared "$helpers/lunaticb
     "$root/.local/bridge/lunaticbt.res" -Wl,--kill-at -static-libgcc -lbluetoothapis -lcomctl32 -lgdi32 -luser32 \
     -ladvapi32
 rm -f "$root/.local/bridge/lunaticbt.res"
+# Control Panel's Windows Firewall in XP's look, on UFW: our firewall.cpl, also the provider
+# Wine's hnetcfg asks (patch 0177); its helper is firewall, above (plans/control-panel.md).
+i686-w64-mingw32-windres -I "$helpers" "$helpers/lunaticfw.rc" -O coff -o "$root/.local/bridge/lunaticfw.res"
+compile "$root/.local/bridge/firewall.cpl" -std=gnu11 -shared "$helpers/lunaticfw.c" "$helpers/lunaticfw.def" \
+    "$root/.local/bridge/lunaticfw.res" -Wl,--kill-at -static-libgcc -lcomctl32 -lgdi32 -luser32 -lshell32 \
+    -ladvapi32 -liphlpapi
+rm -f "$root/.local/bridge/lunaticfw.res"
 # Linux Services in XP's Management Console: the snap-in, its console file and its
 # icon, for the Start menu (plans/mmc.md).
 i686-w64-mingw32-windres -I "$helpers" -I "$root/resources" "$helpers/lunaticsvc.rc" -O coff -o "$root/.local/bridge/lunaticsvc.res"
