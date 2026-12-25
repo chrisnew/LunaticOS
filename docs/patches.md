@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 316 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 317 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -397,6 +397,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | L0028 | mountmgr: a floppy disk's image on a loop device (FAT, at most 2.88 MB) is a removable floppy drive, A: or B:, with the image's own serial number; ejecting it deletes the loop device, as for a CD's image (0164). Before, it got no letter (`tests/hotplug-probe.c`; [plan](../plans/floppy.md)) | no | no |
 | L0029 | schedsvc: scheduled tasks start when they are due: once on their date, every N days or weeks counted from the start date (every second week was an endless loop), monthly by date or weekday, at a logon and when the service starts, which also sets its timer then; disabled ones do not; parameters keep their first word, and a start folder is optional; the program opens on the user's desktop, and no task stays "running" from the last session. Before, none of these worked (`tests/scheduled-tasks.c`; [plan](../plans/control-panel.md)) | no | maybe |
 | L0030 | schedsvc: the published RPC interface `sasec`, with which XP's `mstask.dll` sets and reads the account of a task: the user is accepted, others are refused, no password is kept, as every task runs as that user. Before, the Scheduled Task wizard ended with 0x80041315 (`tests/scheduled-tasks.c`) | no | maybe |
+| L0031 | schedsvc: a scheduled task's program gets the environment of the session (`WIN4WINE_*`, `DISPLAY`), read from `services.exe`, so that it has XP's frame and a taskbar button like one from the Start menu | yes (XP session) | no |
 | 0212 | uxtheme: `GetThemeSysColor` and the other `GetThemeSys*` functions read the theme file the handle belongs to, as on Windows. XP's Display Properties read the 31 colours of the style they apply from a handle of `OpenThemeDataFromFile` and save them after `SetSystemVisualStyle`; Wine gave the active theme's, so Windows Classic → Windows XP saved the classic colours and dialogs, menus and captions stayed grey under Luna (from upstream win4wine, their 0212). In the XP session `GetThemeSysFont96`/`GetThemeSysSize96` give 96 DPI values, `GetThemeSysFont` converts a style's points at 96 DPI first and `GetThemeSysSize` scales, and styles without a size get XP's fixed ones (sizing border 1, buttons 18, menu bar 19), as measured on XP (`tests/theme-sys96.c`; their 0172) | partly (XP session) | maybe |
 | 0213 | comctl32: a wizard whose header has `PSH_PROPTITLE` is titled with its page's title; Wine formatted it into the wizard template's caption "Wizard", so XP's Create Shortcut wizard (`PSH_WIZARD_LITE`) was titled "Wizard". A wizard page without a title keeps the wizard's title; Wine set an empty one, and XP's Add Network Place Wizard had no title from its second page on (`tests/wizard-title.c`) | no | maybe |
 | 0214 | riched20: `EM_SETCHARFORMAT` with `CFM_FACE` and an empty face name gives the text Arial, as XP's msftedit and riched20 do (measured through their public messages); Wine stored "", and XP's WordPad showed empty font and script boxes (`tests/richedit-face.c`) | no | good |
@@ -654,8 +655,8 @@ The sorting so far:
     window after an outside change, right for every program, but a program's own change would come twice), U0025 (windows
     move off a monitor that is gone, as on Windows; it would go without the shell check and our frames' class name).
 - **Not for upstream:** what exists for XP's shell or for LunaticOS's own mechanisms: 0012, 0013, 0014 (XP's explorer and its
-  waits), 0015 and 0016 (XP's Display Properties), 0019 (the opt-in itself), 0024, 0025, 0026 and 0159 (the session, the WM and
-  the proxy), 0107 (prefixes that hold Windows 7's shell registrations), 0144 (allows every program: a workaround), 0145 (XP's
+  waits), 0015 and 0016 (XP's Display Properties), 0019 (the opt-in itself), 0024, 0025, 0026, 0159 and L0031 (the session, the WM
+  and the proxy), 0107 (prefixes that hold Windows 7's shell registrations), 0144 (allows every program: a workaround), 0145 (XP's
   ordinals), 0157 (a batching hack for the Atom), 0177 (greys the sharing tab's firewall answer), 0164 and 0169 and 0170 and L0028
   (LunaticOS's UDisks path), 0171, 0175 (the network provider is ours), 0179 and 0181 (they call LunaticOS's accounts provider,
   found through a registry value), L0034 and L0035 (the shares' and the event logs' providers, found the same way), 0180 (two undocumented functions with a XOR that is not XP's method; upstream would want the

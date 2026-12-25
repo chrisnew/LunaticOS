@@ -1,0 +1,114 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] schedsvc: tasks run with the environment of the XP shell's session
+
+Purpose: a program that Scheduled Tasks starts (plans/control-panel.md) looks and
+behaves as if it was opened from the Start menu.
+XP behavior: a task's program gets the environment of the user it runs as.
+Wine before: it got the service's, made from the registry. In the session that lacks
+WIN4WINE_*, WINEDLLOVERRIDES and DISPLAY: the program had Wine's own window frames and
+no taskbar button, and one of Linux did not find the display.
+Change: the service reads the environment of services.exe, its parent, which the
+session started, and passes it on without WINEBOOTSTRAPMODE.
+Evidence: on the bench a scheduled Calculator had no taskbar button and Wine's frame
+before, and has XP's frame and a button with the patch.
+Scope: XP session (services.exe has WIN4WINE_EXTERNAL_SHELL); anywhere else a task gets
+the service's environment as before.
+Upstream: no: only this session hands settings to its programs in the environment;
+Windows would make the block for the task's user (CreateEnvironmentBlock)
+---
+ dlls/schedsvc/Makefile.in |  2 +-
+ dlls/schedsvc/atsvc.c     | 55 ++++++++++++++++++++++++++++++++++++++++++++++-
+ 2 files changed, 55 insertions(+), 2 deletions(-)
+
+diff --git a/dlls/schedsvc/Makefile.in b/dlls/schedsvc/Makefile.in
+index accba59..543f4a0 100644
+--- a/dlls/schedsvc/Makefile.in
++++ b/dlls/schedsvc/Makefile.in
+@@ -1,5 +1,5 @@
+ MODULE    = schedsvc.dll
+-IMPORTS   = rpcrt4 advapi32 ole32 xmllite
++IMPORTS   = rpcrt4 advapi32 ole32 xmllite ntdll
+ 
+ SOURCES = \
+ 	atsvc.c \
+diff --git a/dlls/schedsvc/atsvc.c b/dlls/schedsvc/atsvc.c
+index 01202a7..64a1915 100644
+--- a/dlls/schedsvc/atsvc.c
++++ b/dlls/schedsvc/atsvc.c
+@@ -20,7 +20,10 @@
+ 
+ #include <stdarg.h>
+ 
++#include "ntstatus.h"
++#define WIN32_NO_STATUS
+ #include "windef.h"
++#include "winternl.h"
+ #include "atsvc.h"
+ #include "mstask.h"
+ #include "wine/list.h"
+@@ -993,6 +996,55 @@ void update_process_status(DWORD pid)
+     LeaveCriticalSection(&at_job_list_section);
+ }
+ 
++/* win4wine: a service gets an environment made from the registry, without what the
++ * session of the XP shell gives its programs (WIN4WINE_*, WINEDLLOVERRIDES,
++ * DISPLAY): one started with that had other window frames and no taskbar button.
++ * The parent, services.exe, was started by the session and has all of it.
++ * Returns NULL (the service's own) in any other session. */
++static WCHAR *get_session_environment(void)
++{
++    static const WCHAR session[] = L"WIN4WINE_EXTERNAL_SHELL=", bootstrap[] = L"WINEBOOTSTRAPMODE=";
++    static WCHAR *environment;
++    PROCESS_BASIC_INFORMATION info;
++    RTL_USER_PROCESS_PARAMETERS params;
++    PEB peb;
++    HANDLE process;
++    WCHAR *block, *p;
++    SIZE_T size;
++
++    if (environment) return environment;
++    if (NtQueryInformationProcess(GetCurrentProcess(), ProcessBasicInformation, &info, sizeof(info), NULL)) return NULL;
++    if (!(process = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, info.InheritedFromUniqueProcessId)))
++        return NULL;
++
++    if (!NtQueryInformationProcess(process, ProcessBasicInformation, &info, sizeof(info), NULL) &&
++        ReadProcessMemory(process, info.PebBaseAddress, &peb, sizeof(peb), NULL) &&
++        ReadProcessMemory(process, peb.ProcessParameters, &params, sizeof(params), NULL) &&
++        (size = params.EnvironmentSize) && size < 0x100000 && (block = calloc(1, size + 2 * sizeof(WCHAR))))
++    {
++        if (ReadProcessMemory(process, params.Environment, block, size, NULL))
++        {
++            WCHAR *end = block + size / sizeof(WCHAR), *next;
++
++            for (p = block; *p; p = next)
++            {
++                next = p + lstrlenW(p) + 1;
++                if (!wcsncmp(p, session, ARRAY_SIZE(session) - 1)) environment = block;
++                /* only for the programs that set the prefix up */
++                if (!wcsncmp(p, bootstrap, ARRAY_SIZE(bootstrap) - 1))
++                {
++                    memmove(p, next, (end - next) * sizeof(WCHAR));
++                    next = p;
++                }
++            }
++        }
++        if (!environment) free(block);
++    }
++    CloseHandle(process);
++    TRACE("%s\n", environment ? "the session's" : "none");
++    return environment;
++}
++
+ /* The program is one string in the file, its arguments another. */
+ static WCHAR *get_command_line(const struct job_t *job)
+ {
+@@ -1060,7 +1112,8 @@ void check_task_state(void)
+                 si.dwFlags = STARTF_USESHOWWINDOW;
+                 si.wShowWindow = SW_SHOWNORMAL;
+                 TRACE("executing %s at %s\n", debugstr_w(cmdline), debugstr_w(curdir));
+-                if (CreateProcessW(NULL, cmdline, NULL, NULL, FALSE, 0, NULL, curdir, &si, &pi))
++                if (CreateProcessW(NULL, cmdline, NULL, NULL, FALSE, CREATE_UNICODE_ENVIRONMENT,
++                                   get_session_environment(), curdir, &si, &pi))
+                 {
+                     CloseHandle(pi.hThread);
+ 

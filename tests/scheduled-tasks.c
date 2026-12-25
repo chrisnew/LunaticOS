@@ -8,6 +8,7 @@
  *                                        for the user, no user and an unknown one, and which one it
  *                                        names. DLL is XP's mstask.dll (with WINEDLLOVERRIDES=
  *                                        mstask=n): Wine's own does not ask the scheduler
+ *   scheduled-tasks-test.exe run PROGRAM PARAMETERS   the scheduler starts that at once
  *
  * Every task runs "cmd.exe /c echo x > \"FILE\"". Two rounds:
  *   running   the tasks are made while the scheduler runs, all for the same minute. Half of them
@@ -238,6 +239,40 @@ static int accounts(void)
     return bad;
 }
 
+static int run(const char *program, const char *parameters)
+{
+    WCHAR name[64], file[MAX_PATH], text[1024];
+    TASK_TRIGGER trigger = {.cbTriggerSize = sizeof(trigger), .wBeginYear = 2099, .wBeginMonth = 1, .wBeginDay = 1,
+                            .TriggerType = TASK_TIME_TRIGGER_ONCE};
+    ITaskTrigger *item;
+    WORD index;
+    IPersistFile *persist;
+    ITask *task;
+    HRESULT hr;
+
+    paths("run", name, file);
+    ITaskScheduler_Delete(scheduler, name);
+    if (!check(ITaskScheduler_NewWorkItem(scheduler, name, &CLSID_CTask, &IID_ITask, (IUnknown **)&task), "NewWorkItem", program))
+        return 1;
+    MultiByteToWideChar(CP_ACP, 0, program, -1, text, ARRAYSIZE(text));
+    ITask_SetApplicationName(task, text);
+    MultiByteToWideChar(CP_ACP, 0, parameters, -1, text, ARRAYSIZE(text));
+    ITask_SetParameters(task, text);
+    /* One without a time cannot be started by hand either. */
+    if (SUCCEEDED(ITask_CreateTrigger(task, &index, &item)))
+    {
+        ITaskTrigger_SetTrigger(item, &trigger);
+        ITaskTrigger_Release(item);
+    }
+    hr = ITask_QueryInterface(task, &IID_IPersistFile, (void **)&persist);
+    if (SUCCEEDED(hr)) hr = IPersistFile_Save(persist, NULL, TRUE);
+    if (SUCCEEDED(hr)) hr = ITask_Run(task);
+    check(hr, "Run", program);
+    Sleep(2000);
+    ITaskScheduler_Delete(scheduler, name);
+    return failures;
+}
+
 static const struct task running[] =
 {
     {"once", TASK_TIME_TRIGGER_ONCE, 0, 0, 0, 0, 0, TRUE},
@@ -281,7 +316,7 @@ int main(int argc, char **argv)
     CoInitialize(NULL);
     if (!service(TRUE)) return 1;
     Sleep(500);
-    if (argc > 2)
+    if (argc > 2 && !strcmp(argv[1], "account"))
     {
         HRESULT (WINAPI *get_class)(REFCLSID, REFIID, void **) =
             (void *)GetProcAddress(LoadLibraryA(argv[2]), "DllGetClassObject");
@@ -293,6 +328,7 @@ int main(int argc, char **argv)
     else if (!check(CoCreateInstance(&CLSID_CTaskScheduler, NULL, CLSCTX_INPROC_SERVER, &IID_ITaskScheduler,
                                      (void **)&scheduler), "CoCreateInstance", "scheduler")) return 1;
     if (argc > 1 && !strcmp(argv[1], "account")) return accounts();
+    if (argc > 3 && !strcmp(argv[1], "run")) return run(argv[2], argv[3]);
 
     next_minute(25);
     /* The last of its weekday in this month? Then "monthly weekday" is also this one. */

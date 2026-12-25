@@ -246,6 +246,7 @@ L0026-mountmgr-floppy-drives.patch
 L0028-mountmgr-floppy-images.patch
 L0029-schedsvc-task-times.patch
 L0030-schedsvc-account-interface.patch
+L0031-schedsvc-session-environment.patch
 0212-uxtheme-theme-sys-metrics-of-handle.patch
 0213-comctl32-wizard-proptitle.patch
 0214-riched20-empty-face-name.patch
