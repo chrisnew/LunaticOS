@@ -1,0 +1,37 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] kernelbase: GetDriveType leaves the last error alone
+
+Purpose: XP's Backup asks for GetLastError() after a write and a GetDriveType(); it stopped
+after 5 MB with a write error.
+XP behavior: GetDriveType() does not set the last error when it succeeds.
+Wine before: the mount manager's ERROR_MORE_DATA, as the answer has no room for paths that
+nobody asked for, stayed as the last error.
+Change: the caller's last error is put back.
+Evidence: tests/backup-stream.c checks it; a backup of 106 MB completes.
+Scope: every program.
+Upstream: good: an internal error that leaks to the caller; needs a test
+---
+ dlls/kernelbase/volume.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/kernelbase/volume.c b/dlls/kernelbase/volume.c
+index 1d46b21..5439296 100644
+--- a/dlls/kernelbase/volume.c
++++ b/dlls/kernelbase/volume.c
+@@ -113,7 +113,7 @@ static DWORD get_mountmgr_drive_type( LPCWSTR root )
+ {
+     HANDLE mgr;
+     struct mountmgr_unix_drive data;
+-    DWORD br;
++    DWORD br, error = GetLastError();
+ 
+     memset( &data, 0, sizeof(data) );
+     if (root) data.letter = root[0];
+@@ -134,6 +134,7 @@ static DWORD get_mountmgr_drive_type( LPCWSTR root )
+         data.type = DRIVE_UNKNOWN;
+ 
+     CloseHandle( mgr );
++    SetLastError( error );  /* the paths that did not fit are nothing to the caller */
+     return data.type;
+ }
+ 

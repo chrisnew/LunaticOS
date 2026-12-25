@@ -237,6 +237,11 @@ simple('C6', 6, 'f', 0o755, 'D:(A;;FA;;;U)(A;;0x1200a9;;;WD)', 0o755)
 simple('C7', 6, 'f', 0o700, 'D:(A;;FA;;;U)(A;;0x1200a9;;;WD)', 0o744)
 simple('C8', 6, 'd', 0o755, 'D:(A;OICI;FA;;;U)(A;OICI;FA;;;BA)', 0o700, (7, 0, 0))
 simple('C9', 6, 'd', 0o755, 'D:(A;OICI;FA;;;U)(A;OICI;0x1200a9;;;BU)', 0o700, (7, 0, 0))
+# a list without the owner gives it what its groups get (Wine L0047; plans/control-panel.md, task 7)
+simple('C34', 6, 'd', 0o755, 'D:(A;OICI;FA;;;BA)(A;OICI;FA;;;BO)', 0o700, (7, 0, 0))
+simple('C35', 6, 'f', 0o644, 'D:(D;;0x116;;;BA)(A;;FA;;;BA)', 0o400)
+simple('C36', 6, 'f', 0o644, 'D:(A;;0x1200a9;;;U)(A;;FA;;;BA)', 0o400)
+simple('C37', 6, 'f', 0o644, 'D:(A;;FA;;;SY)', 0o000)
 
 
 @case('A', 6)

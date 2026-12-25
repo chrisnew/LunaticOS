@@ -1,0 +1,65 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] schedsvc: an empty string in a task file is empty
+
+Purpose: a backup job from XP's Backup starts at its time.
+XP behavior: a .job file holds its strings as a length and that many characters; without a
+folder to start in the length is 0 and nothing follows ([MS-TSCH] 2.4.2).
+Wine before: a string was read up to a terminator, so an empty one took the next field, a length
+and the user's name. The task then failed to start in the folder "\7tester".
+Change: the length counts; the space left is counted down too.
+Evidence: a job from Backup ran on the bench and wrote its file.
+Scope: every task that a program saves without a folder to start in.
+Upstream: good: the documented format; needs a test
+---
+ dlls/schedsvc/atsvc.c | 18 +++++++++++++++---
+ 1 file changed, 15 insertions(+), 3 deletions(-)
+
+diff --git a/dlls/schedsvc/atsvc.c b/dlls/schedsvc/atsvc.c
+index 5c7dc11..65cd8b6 100644
+--- a/dlls/schedsvc/atsvc.c
++++ b/dlls/schedsvc/atsvc.c
+@@ -374,6 +374,17 @@ static BOOL job_runs_at(struct job_t *job, const FILETIME *begin_ft, const FILET
+     return FALSE;
+ }
+ 
++/* An empty string in the file may be only its length, without a terminator. */
++static WCHAR *dup_unicode_string(const char *data, USHORT len)
++{
++    WCHAR *str = malloc((len + 1) * sizeof(WCHAR));
++
++    if (!str) return NULL;
++    memcpy(str, data, len * sizeof(WCHAR));
++    str[len] = 0;
++    return str;
++}
++
+ static DWORD load_unicode_strings(const char *data, DWORD limit, struct job_t *job)
+ {
+     DWORD i, data_size = 0;
+@@ -402,15 +413,15 @@ static DWORD load_unicode_strings(const char *data, DWORD limit, struct job_t *j
+         switch (i)
+         {
+         case 0:
+-            job->info.Command = wcsdup((const WCHAR *)data);
++            job->info.Command = dup_unicode_string(data, len);
+             break;
+ 
+         case 1:
+-            job->params = wcsdup((const WCHAR *)data);
++            job->params = dup_unicode_string(data, len);
+             break;
+ 
+         case 2:
+-            job->curdir = wcsdup((const WCHAR *)data);
++            job->curdir = dup_unicode_string(data, len);
+             break;
+ 
+         default:
+@@ -419,6 +430,7 @@ static DWORD load_unicode_strings(const char *data, DWORD limit, struct job_t *j
+ 
+         data += len * sizeof(WCHAR);
+         data_size += len * sizeof(WCHAR);
++        limit -= len * sizeof(WCHAR);
+     }
+ 
+     return data_size;

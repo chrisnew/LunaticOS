@@ -1,0 +1,70 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] server: a list that names only the user's groups gives the owner their rights
+
+Purpose: XP's Backup keeps its catalogs in a folder that it makes for Administrators and
+Backup Operators alone; it said at every start that it could not open them.
+XP behavior: the owner has what the list gives to the groups in its token.
+Wine before: 0187 stores such a list as mode 000, so that the user is shut out of an own folder,
+although an access check of the list would let it in.
+Change: a list that names neither the owner nor Everyone gives the owner, for the user's own files,
+what it gives or denies to the groups of the token.
+Evidence: tests/file_acl.py C34 to C37; the other cases are unchanged.
+Scope: the ACL walk of 0187 and 0188.
+Upstream: no: part of 0187's translation to POSIX ACLs
+---
+ server/file.c | 35 +++++++++++++++++++++++++++++++++++
+ 1 file changed, 35 insertions(+)
+
+diff --git a/server/file.c b/server/file.c
+index b539476..fe5df98 100644
+--- a/server/file.c
++++ b/server/file.c
+@@ -592,6 +592,40 @@ static int unix_walk_ace( struct unix_classes *cl, const struct unix_walk *w, co
+     return 1;
+ }
+ 
++/* A list that does not mention the owner gives it what it gives to the groups the owner is in, as every
++ * access check does: XP's Backup makes its folder for Administrators and Backup Operators alone. Only for
++ * the user's own files, as the groups are those of its token. */
++static void unix_owner_from_groups( struct unix_classes *cl, const struct unix_walk *w, const struct acl *dacl )
++{
++    struct token *token = current->process->token;
++    const struct ace *ace;
++    unsigned int i, pass;
++
++    if (w->st->st_uid != getuid()) return;
++    for (pass = 0; pass < 2; pass++)
++    {
++        ace = (const struct ace *)(dacl + 1);
++        for (i = 0; i < dacl->count; i++, ace = ace_next( ace ))
++        {
++            const struct sid *sid = (const struct sid *)(ace + 1);
++            int deny = ace->type == ACCESS_DENIED_ACE_TYPE;
++
++            if (ace->type != ACCESS_ALLOWED_ACE_TYPE && !deny) continue;
++            if (w->is_default ? !(ace->flags & (OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE))
++                              : ace->flags & INHERIT_ONLY_ACE) continue;
++            if (!pass)
++            {
++                if (equal_sid( sid, &world_sid ) || equal_sid( sid, w->owner ) ||
++                    equal_sid( sid, security_unix_uid_to_sid( w->st->st_uid )) ||
++                    (w->is_default && equal_sid( sid, &creator_owner_sid ))) return;
++            }
++            else if (token_sid_present( token, sid, deny ))
++                unix_class_apply( &cl->c[0], deny, file_access_to_mode( ace->mask ) & 6 );
++        }
++        if (!pass) cl->c[0].allowed = cl->c[0].decided = 0;
++    }
++}
++
+ /* walks the list of SD for the access ACL (is_default 0) or the entries that objects and folders inherit */
+ static int unix_walk_dacl( const struct security_descriptor *sd, struct unix_classes *cl, struct unix_walk *w )
+ {
+@@ -612,6 +646,7 @@ static int unix_walk_dacl( const struct security_descriptor *sd, struct unix_cla
+         else if (ace->flags & INHERIT_ONLY_ACE) continue;
+         if (!unix_walk_ace( cl, w, ace )) return 0;
+     }
++    unix_owner_from_groups( cl, w, dacl );
+     return 1;
+ }
+ 

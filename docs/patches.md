@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 323 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 330 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023, L0044) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -373,6 +373,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0187 | server: in the XP session, the Linux permissions follow a list's POSIX ACLs (access, and default on folders), and a list follows them. Before, a list became the mode and was shown from it, so `Make this folder private` read back as 0775 and a list's named users had no Linux form. Generic rights in a list are stored as the file rights they stand for, as on NTFS: without that, XP's tab shows a folder it has just made private as not private. Only the XP shell session: other programs run the old code. | yes | no |
 | 0188 | advapi32: `TreeResetNamedSecurityInfoW` sets a folder, then what is in it (before, a stub that returned success, so "Make this folder private" left the files their rights). Children are looked at without following links, skipped as rule 4 says when a list opens a folder up, and the first error is returned. `TreeSetNamedSecurityInfoW` returns `ERROR_CALL_NOT_IMPLEMENTED` instead of success | no | maybe |
 | 0189 | server: in the XP session, a stored list is shown only while it still gives the rights the file has, and a file or folder that has what its folder passes on shows that list as inherited. Before, a stored list outlived a `chmod`, and a file without one showed as protected, so nothing could be passed on to it. It belongs with 0120 | yes | no |
+| L0047 | server: a list that names neither the owner nor Everyone gives the owner, for the user's own files, what it gives to the groups the user is in, as an access check does. XP's Backup makes its folder for Administrators and Backup Operators, and was shut out of it by mode 000 (`tests/file_acl.py`, C34 to C37; [plan](../plans/control-panel.md)) | yes (XP session) | no |
 | 0190 | advapi32: in the XP session, `SetNamedSecurityInfoW` on a folder passes a change of what its list hands down on to the files and folders in it whose lists are not protected. Before, only the folder changed, so `Allow network users to change my files` did not cover the files that were already there | yes | no |
 | 0191 | msi: `MsiProvideComponentFromDescriptorA` and `W` give the command an MSI descriptor stands for: the component's file in quotes, then the arguments that follow the descriptor (as XP SP3's `msi.dll` answers). Before, stubs: with Office XP a double-click on a document did nothing and Start, Run said "Call not implemented". Installing a missing component on demand is not implemented. It belongs with 0001–0011 | no | good |
 | 0192 | combase: a class without an AppID starts no DLL surrogate. Before, a process that is not told of WOW64 (XP's Explorer, patch 0023) went on with an uninitialised key, started `dllhost.exe`, which stayed (11 to 16 MB on the EeePC), and returned the error all the same | no | good |
@@ -478,6 +479,12 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | L0040 | comctl32: a property sheet with `PSH_USEPSTARTPAGE` opens on the page that `pStartPage` names (the title, whatever its case, or a string's ID), as measured on XP; before, always on the first, so that Control Panel's links for the background, the screen saver, the resolution and Remote Desktop opened the wrong tab (`tests/start-page.c`; [plan](../plans/control-panel.md)) | no | good |
 | L0041 | inetcpl: a page number after the applet's name opens that page, in Windows' numbering: `inetcpl.cpl,,4`, as Control Panel's Internet connection runs it, is Connections | no | maybe |
 | L0043 | netapi32: what XP's Create A Shared Folder Wizard asks: `I_NetPathType` (the kind of a path, as XP's own netapi32 answers), `NetServerDiskEnum` (this computer's drives) and level 102 of `NetServerGetInfo`. The wizard stopped at "Invalid level" and crashed at the stub ([plan](../plans/mmc.md)) | no | maybe |
+| L0046 | kernel32: `BackupRead`, `BackupSeek` and `BackupWrite`: a file's security and data as streams, and a file made of them again, for XP's Backup; they were stubs that succeeded without doing anything (`tests/backup-stream.c`; [plan](../plans/control-panel.md)) | no | good |
+| L0048 | kernelbase: `GetDriveType` leaves the last error alone; the mount manager's ERROR_MORE_DATA stayed, and XP's Backup took it for a write error (`tests/backup-stream.c`) | no | good |
+| L0049 | kernel32, ntdll: `SetFileShortName`, `NtQueryQuotaInformationFile` and `NtSetQuotaInformationFile`, which were missing, say that the volume has no short names and no quotas; XP's Backup crashed at them ([plan](../plans/control-panel.md)) | no | maybe |
+| L0050 | vssapi: the ordinals 3 to 6 that XP's Backup imports (`SimulateSnapshotFreeze` and three more): a freeze succeeds at once, as there are no writers to wait for; shadow copies stay unsupported ([plan](../plans/control-panel.md)) | no | maybe |
+| L0051 | schedsvc: an empty string in a `.job` file is empty; it took the next field, so a task without a folder to start in, as XP's Backup makes them, did not start ([plan](../plans/control-panel.md)) | no | good |
+| L0052 | comdlg32: without a folder from the program or an earlier dialog, a file dialog opens in the current directory only if that holds files of the selected type, else in My Documents; the test for My Documents was the wrong way round, and "All files" fitted every folder ([plan](../plans/control-panel.md)) | no | maybe |
 
 ## Order
 
@@ -604,7 +611,9 @@ The sorting so far:
     primary monitor), L0020 (QueryInterface for a Direct2D effect's ID2D1EffectImpl; the probe can become a test), L0027 (no disk in a
     drive is ERROR_NOT_READY, told from Wine's own dosdevices links; needs a test), L0032 (a service's failure actions read as
     none; the probe's checks become a test), L0040 (a property sheet's
-    start page by its title, as documented and measured on XP's comctl32; the probe can become a test).
+    start page by its title, as documented and measured on XP's comctl32; the probe can become a test), L0046 (BackupRead and
+    its companions, as documented; the probe can become a test), L0048 (an internal error that GetDriveType leaked; needs a
+    test), L0051 (an empty string in a .job file, as [MS-TSCH] has it; needs a test).
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086
@@ -633,7 +642,9 @@ The sorting so far:
     every task instead of stored accounts; needs a test with a client of its own), L0041 (the page numbers of
     Internet Options are Windows', but not documented; needs a test), L0043 (`NetServerDiskEnum` and `NetServerGetInfo`'s
     level 102 are documented and would go on their own; `I_NetPathType` is known from its server side in [MS-SRVS] and was
-    measured on XP's netapi32).
+    measured on XP's netapi32), L0049 (documented functions, but their errors were not measured on Windows without short names
+    or quotas), L0050 (undocumented ordinals, whose parameters were found with probes), L0052 (the reversed test for the
+    documents folder is a plain bug and would go on its own; that only the selected filter counts is inferred from XP's Notepad).
   - A general part would go on its own: L0029 (the due times, the changes and the timer, and the command line are documented
     behaviour and would go split up with tests; starting missed tasks is Wine's own idea), 0017 (expanding the sound scheme's REG_EXPAND_SZ paths; expanding a SND_FILENAME
     path is not documented), 0114 (the API; the frame drawing is ours), 0116 (the padded border in SM_CXFRAME, measured on
@@ -670,5 +681,5 @@ The sorting so far:
   and the proxy), 0107 (prefixes that hold Windows 7's shell registrations), 0144 (allows every program: a workaround), 0145 (XP's
   ordinals), 0157 (a batching hack for the Atom), 0177 (greys the sharing tab's firewall answer), 0164 and 0169 and 0170 and L0028
   (LunaticOS's UDisks path), 0171, 0175 (the network provider is ours), 0179 and 0181 (they call LunaticOS's accounts provider,
-  found through a registry value), L0034, L0035 and L0042 (the shares', the event logs' and the firewall's providers, found the same way), 0180 (two undocumented functions with a XOR that is not XP's method; upstream would want the
+  found through a registry value), L0047 (part of 0187's translation to POSIX ACLs), L0034, L0035 and L0042 (the shares', the event logs' and the firewall's providers, found the same way), 0180 (two undocumented functions with a XOR that is not XP's method; upstream would want the
   real algorithm or nothing), 0198, 0220 (hands the clock and zone to our settings helper), 0223 (the system volume behind WIN4WINE_SETTINGS and an XP-session mixer; the ONEBYID fix could be split off), 0224 (records modes through our settings helper; the work-area rule has the opt-in), 0226 (a new DLL and service that stand for Linux's NTP client through our settings helper), 0227 (reacts to our settings helper's exit status), L0018, L0019, L0021, L0022 and L0025 (a registry key and layer names of LunaticOS; L0021 also changes a program's code in memory), and everything else with the opt-in, the dormant Windows 7 patches (0117, 0121–0127, 0129–0137) among them.

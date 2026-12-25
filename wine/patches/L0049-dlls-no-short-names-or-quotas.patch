@@ -1,0 +1,157 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] kernel32, ntdll: SetFileShortName and the quota functions say that they are not supported
+
+Purpose: XP's Backup calls them: SetFileShortNameW for every file that it restores, and
+NtQueryQuotaInformationFile when a whole drive is ticked. It crashed at both.
+XP behavior: on a volume without short names SetFileShortName fails with
+ERROR_SHORT_NAMES_NOT_ENABLED_ON_VOLUME (Windows 7 and later), and a file system without quotas
+answers STATUS_INVALID_DEVICE_REQUEST.
+Wine before: the functions were missing.
+Change: they are there and answer that.
+Evidence: Backup on the bench: a whole drive (2687 files) backed up, and files restored.
+Scope: every program that calls them.
+Upstream: maybe: documented functions, but the errors were not measured on a volume without them
+---
+ dlls/kernel32/file.c        | 25 +++++++++++++++++++++++++
+ dlls/kernel32/kernel32.spec |  4 ++--
+ dlls/ntdll/misc.c           | 23 +++++++++++++++++++++++
+ dlls/ntdll/ntdll.spec       |  8 ++++----
+ include/winbase.h           |  3 +++
+ 5 files changed, 57 insertions(+), 6 deletions(-)
+
+diff --git a/dlls/kernel32/file.c b/dlls/kernel32/file.c
+index fab9148..c059bc9 100644
+--- a/dlls/kernel32/file.c
++++ b/dlls/kernel32/file.c
+@@ -250,6 +250,31 @@ UINT WINAPI _lwrite( HFILE hFile, LPCSTR buffer, UINT count )
+ }
+ 
+ 
++/**************************************************************************
++ *           SetFileShortNameW   (KERNEL32.@)
++ *
++ * Wine makes the short names itself, from the long ones, and Unix file systems have
++ * no place for another: like a volume on which they are switched off.
++ */
++BOOL WINAPI SetFileShortNameW( HANDLE file, const WCHAR *name )
++{
++    TRACE( "%p %s\n", file, debugstr_w(name) );
++    SetLastError( name ? ERROR_SHORT_NAMES_NOT_ENABLED_ON_VOLUME : ERROR_INVALID_PARAMETER );
++    return FALSE;
++}
++
++
++/**************************************************************************
++ *           SetFileShortNameA   (KERNEL32.@)
++ */
++BOOL WINAPI SetFileShortNameA( HANDLE file, const char *name )
++{
++    TRACE( "%p %s\n", file, debugstr_a(name) );
++    SetLastError( name ? ERROR_SHORT_NAMES_NOT_ENABLED_ON_VOLUME : ERROR_INVALID_PARAMETER );
++    return FALSE;
++}
++
++
+ /**************************************************************************
+  *           SetFileCompletionNotificationModes   (KERNEL32.@)
+  */
+diff --git a/dlls/kernel32/kernel32.spec b/dlls/kernel32/kernel32.spec
+index 5aef9ff..a6df925 100644
+--- a/dlls/kernel32/kernel32.spec
++++ b/dlls/kernel32/kernel32.spec
+@@ -1443,8 +1443,8 @@
+ # @ stub SetFileIoOverlappedRange
+ @ stdcall -import SetFilePointer(long long ptr long)
+ @ stdcall -import SetFilePointerEx(long int64 ptr long)
+-# @ stub SetFileShortNameA
+-# @ stub SetFileShortNameW
++@ stdcall SetFileShortNameA(ptr str)
++@ stdcall SetFileShortNameW(ptr wstr)
+ @ stdcall -import SetFileTime(long ptr ptr ptr)
+ @ stdcall -import SetFileValidData(ptr int64)
+ @ stdcall SetFirmwareEnvironmentVariableA(str str ptr long)
+diff --git a/dlls/ntdll/misc.c b/dlls/ntdll/misc.c
+index 976cfc0..35588c6 100644
+--- a/dlls/ntdll/misc.c
++++ b/dlls/ntdll/misc.c
+@@ -535,3 +535,26 @@ ULONG WINAPIV EtwTraceMessage( TRACEHANDLE handle, ULONG flags, LPGUID guid, /*U
+     va_end( valist );
+     return ret;
+ }
++
++/******************************************************************************
++ *              NtQueryQuotaInformationFile   (NTDLL.@)
++ *
++ * No file system here has the disk quotas of NTFS: this is what one without
++ * them answers.
++ */
++NTSTATUS WINAPI NtQueryQuotaInformationFile( HANDLE file, IO_STATUS_BLOCK *io, void *buffer, ULONG length,
++                                             BOOLEAN single, void *sids, ULONG sids_length, SID *start,
++                                             BOOLEAN restart )
++{
++    TRACE( "%p %p %p %lu %u %p %lu %p %u\n", file, io, buffer, length, single, sids, sids_length, start, restart );
++    return STATUS_INVALID_DEVICE_REQUEST;
++}
++
++/******************************************************************************
++ *              NtSetQuotaInformationFile   (NTDLL.@)
++ */
++NTSTATUS WINAPI NtSetQuotaInformationFile( HANDLE file, IO_STATUS_BLOCK *io, void *buffer, ULONG length )
++{
++    TRACE( "%p %p %p %lu\n", file, io, buffer, length );
++    return STATUS_INVALID_DEVICE_REQUEST;
++}
+diff --git a/dlls/ntdll/ntdll.spec b/dlls/ntdll/ntdll.spec
+index 518683c..5e843c8 100644
+--- a/dlls/ntdll/ntdll.spec
++++ b/dlls/ntdll/ntdll.spec
+@@ -331,7 +331,7 @@
+ # @ stub NtQueryOpenSubKeys
+ @ stdcall -syscall=0x0031 NtQueryPerformanceCounter(ptr ptr)
+ # @ stub NtQueryPortInformationProcess
+-# @ stub NtQueryQuotaInformationFile
++@ stdcall NtQueryQuotaInformationFile(ptr ptr ptr long long ptr long ptr long)
+ @ stdcall -syscall=0x0051 NtQuerySection(long long ptr long ptr)
+ @ stdcall -syscall NtQuerySecurityObject(long long ptr long ptr)
+ @ stdcall -syscall NtQuerySemaphore (long long ptr long ptr)
+@@ -407,7 +407,7 @@
+ @ stdcall -syscall NtSetLdtEntries(long int64 long int64)
+ # @ stub NtSetLowEventPair
+ # @ stub NtSetLowWaitHighEventPair
+-# @ stub NtSetQuotaInformationFile
++@ stdcall NtSetQuotaInformationFile(ptr ptr ptr long)
+ @ stdcall -syscall NtSetSecurityObject(long long ptr)
+ # @ stub NtSetSystemEnvironmentValue
+ # @ stub NtSetSystemEnvironmentValueEx
+@@ -1410,7 +1410,7 @@
+ # @ stub ZwQueryOpenSubKeys
+ @ stdcall -private ZwQueryPerformanceCounter(ptr ptr) NtQueryPerformanceCounter
+ # @ stub ZwQueryPortInformationProcess
+-# @ stub ZwQueryQuotaInformationFile
++@ stdcall -private ZwQueryQuotaInformationFile(ptr ptr ptr long long ptr long ptr long) NtQueryQuotaInformationFile
+ @ stdcall -private ZwQuerySection(long long ptr long ptr) NtQuerySection
+ @ stdcall -private ZwQuerySecurityObject(long long ptr long ptr) NtQuerySecurityObject
+ @ stdcall -private ZwQuerySemaphore(long long ptr long ptr) NtQuerySemaphore
+@@ -1486,7 +1486,7 @@
+ @ stdcall -private ZwSetLdtEntries(long int64 long int64) NtSetLdtEntries
+ # @ stub ZwSetLowEventPair
+ # @ stub ZwSetLowWaitHighEventPair
+-# @ stub ZwSetQuotaInformationFile
++@ stdcall -private ZwSetQuotaInformationFile(ptr ptr ptr long) NtSetQuotaInformationFile
+ @ stdcall -private ZwSetSecurityObject(long long ptr) NtSetSecurityObject
+ # @ stub ZwSetSystemEnvironmentValue
+ # @ stub ZwSetSystemEnvironmentValueEx
+diff --git a/include/winbase.h b/include/winbase.h
+index 0213b40..1c5e9cb 100644
+--- a/include/winbase.h
++++ b/include/winbase.h
+@@ -2381,6 +2381,9 @@ WINADVAPI  BOOL        WINAPI SetFileSecurityA(LPCSTR,SECURITY_INFORMATION,PSECU
+ WINADVAPI  BOOL        WINAPI SetFileSecurityW(LPCWSTR,SECURITY_INFORMATION,PSECURITY_DESCRIPTOR);
+ #define                       SetFileSecurity WINELIB_NAME_AW(SetFileSecurity)
+ WINBASEAPI BOOL        WINAPI SetFileTime(HANDLE,const FILETIME*,const FILETIME*,const FILETIME*);
++WINBASEAPI BOOL        WINAPI SetFileShortNameA(HANDLE,LPCSTR);
++WINBASEAPI BOOL        WINAPI SetFileShortNameW(HANDLE,LPCWSTR);
++#define                       SetFileShortName WINELIB_NAME_AW(SetFileShortName)
+ WINBASEAPI BOOL        WINAPI SetFileValidData(HANDLE,LONGLONG);
+ WINBASEAPI UINT        WINAPI SetHandleCount(UINT);
+ WINBASEAPI BOOL        WINAPI SetHandleInformation(HANDLE,DWORD,DWORD);
