@@ -3,17 +3,15 @@
 Status (2026-12-26): **tasks 0 to 8 are done on the bench, and so is Automatic Updates of task 9** (extras 97, 332 Wine patches). D1 to D7
 are answered. The work goes on in the worktree `.local/control-panel` (its own `.local/wine-*`), on branch `control-panel`, so that it does not
 mix with other sessions in the main checkout. **Tasks 1 to 5 were tried by the user on the EeePC, and work there but for two faults, both
-fixed here** (task 10). **The full update of the EeePC was allowed by the user and is running** (Wine up to L0054, extras 96; the log is
-`/tmp/w4w-prefix-steps.log` there); extras 97 with Automatic Updates comes after it, while nobody is logged on. **Next here: the rest of task 9.**
+fixed here** (task 10). **The EeePC has everything since 2026-12-26** (extras 97, Wine up to L0054), not yet looked at in a session.
+**Next here: the rest of task 9.**
 
 Beside this plan, asked by the user on 2026-12-26: the Whistler theme's Start menu like betawiki's picture of build 2296
 (`WindowsXP-5.1.2296-StartMenu.png`). Built in ccccecb1 after the preview in 2296's own `explorer.exe`, because betawiki refuses downloads by a
-program. **Open: the user's copy of the picture, to compare.** On the EeePC, `w4w whistler-theme` has to run again after extras 97. There,
-`/tmp/w4w-prep97.sh` (log `/tmp/w4w-prep97.log`) brings extras 97 by itself; its LOG.md entry is still to be written.
+program. **Open: the user's copy of the picture, to compare.** It is installed on the EeePC too.
 
-EeePC, 2026-12-26 00:24: **the first round is done** (extras 96, Wine up to L0054; 784 s, no error or warning; LOG.md). The second round runs
-(00:33: Automatic Updates installed switched off, XP's file extracted, the bridge building), and stops by itself if someone logs on. Left after it: `w4w whistler-theme`, `w4w extras --check`, `account-setup --check`, LOG.md, and then
-in a session, by the user: Security Center, Backup, System Restore, the password prompt of Automatic Updates, a scheduled `cmd.exe`.
+**To check by the user on the EeePC (asked 2026-12-26):** a scheduled `cmd.exe` shows its window; the Scheduled Tasks icon; Security Center and
+the real password prompt of "Turn on Automatic Updates"; Backup; System Restore opens; the Whistler Start menu.
 
 **Open question to the user:** the picture of the Start menu, as a file on the development machine or attached. With it: compare and adjust
 `w4w/internal/whistler/startpanel.go`. Without it: the menu stays as drawn after Microsoft's preview.
@@ -46,7 +44,7 @@ and icons from the user's CD at run time, as `lunaticbt.c` does. This is the rul
 | 7 | XP's Backup: does it make a backup that restores? | 2 (its last check) | **yes, done 2026-12-25** | bench, `w4w-cp5`, `w4w-cp6`, `w4w-cp7` (new) | Wine L0046 to L0052, and the one with this line |
 | 8 | System Restore | – | **done 2026-12-25** | bench, `w4w-cp7`, `w4w-cp8` (new), and a virtual machine | Wine L0053, and the one with this line |
 | 9 | The other dead entries | 0 | open; Automatic Updates **done 2026-12-26** | bench, `w4w-cp7` | the one with this line |
-| 10 | On the EeePC | allowed 2026-12-26 | tasks 1 to 5 checked by the user 2026-12-25; the full update is running | EeePC | 50c9be57, then master |
+| 10 | On the EeePC | allowed 2026-12-26 | tasks 1 to 5 checked by the user 2026-12-25; all installed 2026-12-26, the user's check open | EeePC | 50c9be57, then master |
 
 If the event comes closer than expected, stop after task 4: by then nothing on the user's list is silent if `wscui.cpl`,
 `firewall.cpl`, `ntbackup.exe` and `rstrui.exe` get task 1's message for the time being.
