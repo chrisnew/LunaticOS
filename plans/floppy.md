@@ -1,7 +1,7 @@
 # Plan: floppy disks in a USB drive, as A:
 
-Status (2026-12-25): **tasks 1 to 5 are done**; the EeePC has them (Wine up to L0027, extras 81). Task 7 (Format) is under way, on the bench and in
-the virtual machine only. Task 6 waits for a real drive. The findings below were tried on 2026-12-25 with the real UDisks2 in a virtual
+Status (2026-12-25): **tasks 1 to 5 are done**; the EeePC has them (Wine up to L0027, extras 81). New: task 8, floppy images as A:, asked for by the user.
+**Open: [D3 and D4](#decisions), whether images may be written to, and whether task 8 comes before task 7.** Of task 7 only the interface was looked up. Task 6 waits for a real drive. The findings below were tried on 2026-12-25 with the real UDisks2 in a virtual
 machine and with XP's Explorer on the bench, **not with a real floppy drive**: there is none yet, the user has asked whether
 someone can bring one. D1 and D2 are answered ([Decisions](#decisions)): Format is wanted before the event, and disks may be written to.
 
@@ -27,7 +27,8 @@ The event is in the week after 2026-12-29, and the drive may first be seen there
 | 4 | `xptray.c`: sound, Found New Hardware and Safely Remove for A: and B: | before the event | done 2026-12-25 | bench | this file's commit |
 | 5 | On the EeePC (ask first), docs and pictures | before the event | done 2026-12-25 | EeePC (no drive there) | 05b715d7, this file's commit |
 | 6 | With a real drive: the checklist | when there is one | waits for a drive | | |
-| 7 | XP's Format dialog | before the event (D1) | under way 2026-12-25 | | |
+| 7 | XP's Format dialog | before the event (D1) | open: only its interface looked up | | |
+| 8 | Floppy images (`.img`, `.ima`) opened as A: | see D4 | open | | |
 
 If time runs out: stop after task 2 and deploy that. Nothing in 3, 4 or 7 is needed to read and write a disk.
 
@@ -41,6 +42,12 @@ If time runs out: stop after task 2 and deploy that. Nothing in 3, 4 or 7 is nee
   - *Yes, as with a USB stick (recommended)*: files can be saved to it, which is worth showing. For a precious old disk, slide
     its write-protect tab: it is then mounted read-only (checked).
   - *Read-only always*: nothing is ever changed on a disk, but nothing can be saved, and Format makes no sense.
+- **D3 (open, asked 2026-12-25): may a floppy image be written to?**
+  - *Read-only (recommended)*: as `.iso` files are. The image, often the only copy of an old disk, never changes. Programs that save to A: get "write-protected".
+  - *Writable*: saving to A: changes the file, as on the real disk; mounting alone may already change a byte of it.
+- **D4 (open, asked 2026-12-25): task 8 before task 7?**
+  - *Images first (recommended)*: something to show even if nobody brings a drive, and it erases nothing.
+  - *Format first*: as planned in D1; only of use with a real drive.
 
 Taken without asking: no AutoPlay for floppies; the letter is A: (B: for a second drive), as Wine already does it.
 
@@ -287,7 +294,9 @@ Note the drive's maker and model here.
 
 ## Task 7: Format
 
-A new DLL of Wine's, `fmifs.dll`, with the four functions XP's shell uses. Their form is publicly documented (Mark Russinovich's `fmifs.h`).
+A new DLL of Wine's, `fmifs.dll`, with the four functions XP's shell uses. Their form is in Microsoft's own `fmifs.h`, published with File Manager under the MIT
+license (github.com/microsoft/winfile, `src/fmifs.h`; read 2026-12-25): `FormatEx`'s callback gets `FmIfsPercentCompleted`, `FmIfsFormatReport` and `FmIfsFinished`, or an error such as
+`FmIfsMediaWriteProtected`, `FmIfsCantLock` or `FmIfsIncompatibleMedia`; 1.44 MB is `FmMediaF3_1Pt44_512`, 720 KB `FmMediaF3_720_512`.
 
 - `QuerySupportedMedia` answers 1.44 MB, or 720 KB if that is the disk that is in. `ChkdskEx` and `EnableVolumeCompression` fail politely.
 - `FormatEx` sends the volume a private ioctl; mountmgr unmounts it, calls UDisks2's `Block.Format` (`vfat`, the label) and mounts it again. Quick
@@ -300,8 +309,25 @@ A new DLL of Wine's, `fmifs.dll`, with the four functions XP's shell uses. Their
 
 **Done when**, in the virtual machine, UDisks2's `Format` works as the session's user, and on the bench XP's dialog shows progress and its "Format Complete", while C:, H: and Z: are refused.
 
+## Task 8: floppy images
+
+Today (read in the code, not tried on the EeePC): `.img` and `.ima` have no "Mount". `iso-mount` refuses what is not ISO 9660 or UDF, and an image attached by hand gets no letter, as mountmgr gives
+one only to devices of a removable drive. `.img` was left out of [iso-mount.md](iso-mount.md) because it is often a hard disk image.
+
+Seen with the real UDisks2 in the virtual machine (2026-12-25): a 1.44 MB image attached with `udisksctl loop-setup` has no `Drive`, `HintSystem` true, `Size` exactly 1474560, `IdType` `vfat`,
+its label and serial number, and `ReadOnly` as asked for (`-r`). It mounts, and with `-r` writing fails with "Read-only file system".
+
+1. `session/iso-mount.c`: also accept a FAT image of exactly a floppy's size (160 KB to 2.88 MB). Anything else keeps the refusal, with a message that names hard disk images.
+2. mountmgr (new patch): a loop device with FAT and a floppy's size is a removable `DEVICE_FLOPPY`, so it is A:, or B: beside a real drive. Its bus is `BusTypeFileBackedVirtual`; ejecting it unmounts and
+   deletes the loop device (`eject_disc_image`).
+3. `w4w extras`: "Mount" on `.img`, `.ima` and `.vfd`, unless a program has taken the type; an icon of ours for them.
+4. `xptray.c`: no Found New Hardware; Safely Remove lists it as a disc image. A:'s menu has no Eject for floppies: look for a way to take the image out from there too.
+5. The danger of task 2 does not apply: each image has a device of its own. A program that wants disk 2 in A: is still stuck, as disk 2 becomes B:. Changing the image behind A: would solve that: later.
+
+**Done when**, on the bench and in the virtual machine: a double click opens the image as A: with its label, a second one is B:, a hard disk image is refused, Safely Remove takes it away, and `.iso` files work as before.
+
 ## Later, not in this plan
 
 - Low-level formatting (a disk with bad or no tracks): Debian's `ufiformat` can do it, as root.
-- Copy Disk, and floppy images (`.img`, `.ima`) opened as A: like an ISO. The second would also be something to show if nobody brings a drive.
+- Copy Disk; changing the image in A: for programs on several disks.
 - "Create an MS-DOS startup disk" in the Format dialog.
