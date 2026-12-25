@@ -318,3 +318,4 @@ L0036-svchost-service-key-dll.patch
 L0040-comctl32-propsheet-start-page.patch
 L0041-inetcpl-start-page.patch
 L0042-hnetcfg-external-firewall-provider.patch
+L0043-netapi32-share-wizard.patch

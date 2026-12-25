@@ -182,6 +182,45 @@ static void check_guests(void)
     IUnknown_Release(machine);
 }
 
+/* What XP's Create A Shared Folder Wizard (shrpubw.exe) asks before it shares:
+ * the kind of path that was typed, this computer's drives and its settings. The
+ * answers are those of XP's own netapi32. */
+static void check_wizard(void)
+{
+    typedef DWORD (WINAPI *path_type)(WCHAR *, WCHAR *, DWORD *, DWORD);
+    static const struct { const WCHAR *path; DWORD error, type; } paths[] = {
+        {L"C:\\", 0, 0x2006}, {L"C:/a b/c", 0, 0x2006}, {L"C:\\a*", 0, 0x2007}, {L"C:a", 0, 0x2004},
+        {L"C:", 0, 0x4000}, {L"a\\b", 0, 0x2000}, {L"\\a", 0, 0x2002}, {L"\\\\srv", 0, 0x1030},
+        {L"\\\\srv\\share", 0, 0x1000}, {L"\\\\srv\\share\\*", 0, 0x1001}, {L"\\\\*", 0, 0x1031},
+        {L"\\\\.\\C:", 0, 0x2006}, {L"lpt1:", 0, 0x4010}, {L"\\DEV\\COM2", 0, 0x4020}, {L"NUL", 0, 0x2000},
+        {L"", 123, 0}, {L"C:\\a\\", 123, 0}, {L"C:\\a\\\\b", 123, 0}, {L"C:\\a|b", 123, 0}, {L"C:\\a:b", 123, 0},
+        {L"1:\\a", 123, 0}, {L"\\\\srv\\", 123, 0}, {L"\\\\?\\C:\\a", 123, 0}};
+    path_type get_type = (path_type)GetProcAddress(GetModuleHandleW(L"netapi32.dll"), "I_NetPathType");
+    WCHAR buffer[64], *disks = NULL;
+    DWORD count = 0, total = 0, type, wrong = 0, i, r;
+    SERVER_INFO_102 *info = NULL;
+    BOOL system = FALSE;
+
+    for (i = 0; i < ARRAYSIZE(paths); i++)
+    {
+        type = 0;
+        r = get_type(NULL, wcscpy(buffer, paths[i].path), &type, 0);
+        if (r == paths[i].error && (r || type == paths[i].type)) continue;
+        printf("     %ls: error %lu, type %#lx\n", paths[i].path, r, type);
+        wrong++;
+    }
+    check(!wrong, "the kinds of path", wrong);
+
+    r = NetServerDiskEnum(NULL, 0, (BYTE **)&disks, MAX_PREFERRED_LENGTH, &count, &total, NULL);
+    for (i = 0; !r && i < count; i++) if (!wcscmp(disks + 3 * i, L"C:")) system = TRUE;
+    check(!r && system && total == count, "this computer's drives, C: among them", count);
+    NetApiBufferFree(disks);
+
+    r = NetServerGetInfo(NULL, 102, (BYTE **)&info);
+    check(!r && info->sv102_name && info->sv102_users && (info->sv102_type & SV_TYPE_NT), "the server's settings", r);
+    NetApiBufferFree(info);
+}
+
 int main(void)
 {
     typedef DWORD (WINAPI *name_validate)(const WCHAR *, WCHAR *, DWORD, DWORD);
@@ -208,6 +247,7 @@ int main(void)
     check_access();
     check_firewall();
     check_guests();
+    check_wizard();
 
     NetShareDel(NULL, (WCHAR *)NAME, 0);  /* left by an earlier run */
     CreateDirectoryW(FOLDER, NULL);

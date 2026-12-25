@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 320 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 321 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, L0040, L0041, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -475,6 +475,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | L0036 | svchost, wine.inf: `ServiceDll` may be in the service's own key, and Eventlog's is. XP's Event Viewer took the service's `Parameters` key for a log of that name ([plan](../plans/mmc.md)) | no | maybe |
 | L0040 | comctl32: a property sheet with `PSH_USEPSTARTPAGE` opens on the page that `pStartPage` names (the title, whatever its case, or a string's ID), as measured on XP; before, always on the first, so that Control Panel's links for the background, the screen saver, the resolution and Remote Desktop opened the wrong tab (`tests/start-page.c`; [plan](../plans/control-panel.md)) | no | good |
 | L0041 | inetcpl: a page number after the applet's name opens that page, in Windows' numbering: `inetcpl.cpl,,4`, as Control Panel's Internet connection runs it, is Connections | no | maybe |
+| L0043 | netapi32: what XP's Create A Shared Folder Wizard asks: `I_NetPathType` (the kind of a path, as XP's own netapi32 answers), `NetServerDiskEnum` (this computer's drives) and level 102 of `NetServerGetInfo`. The wizard stopped at "Invalid level" and crashed at the stub ([plan](../plans/mmc.md)) | no | maybe |
 
 ## Order
 
@@ -627,7 +628,9 @@ The sorting so far:
     non-client fonts' metrics kept: the same values, but a cache whose invalidation must cover every way the fonts can
     change; `tests/nonclient-metrics.c` would become a conformance test), L0030 (a published interface, but one user for
     every task instead of stored accounts; needs a test with a client of its own), L0041 (the page numbers of
-    Internet Options are Windows', but not documented; needs a test).
+    Internet Options are Windows', but not documented; needs a test), L0043 (`NetServerDiskEnum` and `NetServerGetInfo`'s
+    level 102 are documented and would go on their own; `I_NetPathType` is known from its server side in [MS-SRVS] and was
+    measured on XP's netapi32).
   - A general part would go on its own: L0029 (the due times, the changes and the timer, and the command line are documented
     behaviour and would go split up with tests; starting missed tasks is Wine's own idea), 0017 (expanding the sound scheme's REG_EXPAND_SZ paths; expanding a SND_FILENAME
     path is not documented), 0114 (the API; the frame drawing is ours), 0116 (the padded border in SM_CXFRAME, measured on
