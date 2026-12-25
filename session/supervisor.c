@@ -854,22 +854,13 @@ static Proc *play_sound(const char *event)
     return p;
 }
 
-/* The sound of a logon: the startup sound at the first logon since the
- * machine started (Windows 7's own, from imageres.dll), the logon sound at
- * the others, as XP and Windows 7 play them. The kernel's boot id tells the
- * first one: the state folder keeps the last one seen. */
+/* Every logon plays the startup sound (Windows 7's own, from imageres.dll),
+ * and every log off, not only a shut down, the shut down sound: XP plays its
+ * logon and log off sounds at most of them, but the session is the machine's
+ * whole start and end here (the user's choice, 2026-12-25). */
 static void play_logon_sound(void)
 {
-    char *boot = read_text("/proc/sys/kernel/random/boot_id");
-    char *stamp = path(S.state, "boot-id", NULL);
-    char *seen = read_text(stamp);
-    bool first = !boot || !seen || strcmp(g_strstrip(boot), g_strstrip(seen));
-    if (boot)
-        g_file_set_contents(stamp, boot, -1, NULL);
-    play_sound(!first ? "WindowsLogon" : S.win7 ? "--startup" : "SystemStart");
-    g_free(boot);
-    g_free(seen);
-    g_free(stamp);
+    play_sound(S.win7 ? "--startup" : "SystemStart");
 }
 
 /* The session's keyboard layout from XP's input languages (Wine patch 0043),
@@ -1478,11 +1469,10 @@ static bool end_requested(Proc *shell)
     close_guard();
     show_welcome("logoff");
     wait_welcome(5);
-    /* Exit Windows' sound when shutting down or restarting, as XP and Windows 7 play them */
-    Proc *sound = play_sound(!strcmp(request, "logoff") ? "WindowsLogoff" : "SystemExit");
+    Proc *sound = play_sound("SystemExit"); /* at a log off too: see play_logon_sound */
     proc_wait(shell, 30); /* let wineboot end the applications first */
     if (sound)
-        proc_wait(sound, 10); /* the log off sound ends before the session */
+        proc_wait(sound, 10); /* the sound ends before the session */
     char *extra = g_strdup_printf(",\n  \"request\": \"%s\"", request);
     status_write("ending", extra);
     g_free(extra);
