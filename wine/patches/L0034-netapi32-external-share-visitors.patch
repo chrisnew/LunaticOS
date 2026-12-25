@@ -1,0 +1,132 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] netapi32: the share provider lists visitors and their open files
+
+Purpose: XP's Shared Folders console shows who is connected to this computer and
+which files they have open, and can disconnect them.
+Windows behavior: NetSessionEnum, NetSessionDel, NetFileEnum and NetFileClose ask
+the Server service.
+Wine before: NetSessionEnum was a stub that listed nobody, NetFileEnum one that
+failed, and NetSessionDel and NetFileClose were missing: a program that called one
+of them ended.
+Change: as for the shares (0176), in the XP shell's processes and for the local
+computer they call the functions ShareProviderSessionEnum, ShareProviderSessionDel,
+ShareProviderFileEnum and ShareProviderFileClose of the DLL that ShareProvider of
+HKLM\Software\win4wine names (xp-explorer/helpers/lunaticshare.c, which asks
+Samba). Without a provider, or a function in it, the two enumerations are as
+before and the two new functions fail with ERROR_NOT_SUPPORTED.
+Evidence: XP's Shared Folders on the bench, with a second computer that has a file
+open; tests/netshare.c.
+Scope: the XP shell's processes; that the two functions exist, all programs.
+Upstream: no: it rests on 0176's provider, a DLL of LunaticOS's
+---
+ dlls/netapi32/netapi32.c    | 55 +++++++++++++++++++++++++++++++++++++++++++++
+ dlls/netapi32/netapi32.spec |  4 ++--
+ 2 files changed, 57 insertions(+), 2 deletions(-)
+
+diff --git a/dlls/netapi32/netapi32.c b/dlls/netapi32/netapi32.c
+index 9a29b9c..e60de3e 100644
+--- a/dlls/netapi32/netapi32.c
++++ b/dlls/netapi32/netapi32.c
+@@ -399,6 +399,18 @@ NET_API_STATUS WINAPI NetSessionEnum(LMSTR servername, LMSTR UncClientName,
+     LMSTR username, DWORD level, LPBYTE* bufptr, DWORD prefmaxlen, LPDWORD entriesread,
+     LPDWORD totalentries, LPDWORD resume_handle)
+ {
++    NET_API_STATUS (WINAPI *enum_sessions)( const WCHAR *, const WCHAR *, DWORD, LPBYTE *, DWORD, LPDWORD,
++                                            LPDWORD, LPDWORD );
++
++    if (NETAPI_IsLocalComputer( servername ) &&
++        (enum_sessions = get_share_provider_proc( "ShareProviderSessionEnum" )))
++    {
++        TRACE("%s %s %s %ld %p %ld %p %p %p\n", debugstr_w(servername), debugstr_w(UncClientName),
++              debugstr_w(username), level, bufptr, prefmaxlen, entriesread, totalentries, resume_handle);
++        return enum_sessions( UncClientName, username, level, bufptr, prefmaxlen, entriesread, totalentries,
++                              resume_handle );
++    }
++
+     FIXME("Stub (%s %s %s %ld %p %ld %p %p %p)\n", debugstr_w(servername),
+         debugstr_w(UncClientName), debugstr_w(username),
+         level, bufptr, prefmaxlen, entriesread, totalentries, resume_handle);
+@@ -406,6 +418,23 @@ NET_API_STATUS WINAPI NetSessionEnum(LMSTR servername, LMSTR UncClientName,
+     return NERR_Success;
+ }
+ 
++/************************************************************
++ * NetSessionDel  (NETAPI32.@)
++ */
++NET_API_STATUS WINAPI NetSessionDel(LMSTR servername, LMSTR UncClientName, LMSTR username)
++{
++    NET_API_STATUS (WINAPI *delete_session)( const WCHAR *, const WCHAR * );
++
++    TRACE("%s %s %s\n", debugstr_w(servername), debugstr_w(UncClientName), debugstr_w(username));
++
++    if (NETAPI_IsLocalComputer( servername ) &&
++        (delete_session = get_share_provider_proc( "ShareProviderSessionDel" )))
++        return delete_session( UncClientName, username );
++
++    FIXME("%s %s %s: stub\n", debugstr_w(servername), debugstr_w(UncClientName), debugstr_w(username));
++    return ERROR_NOT_SUPPORTED;
++}
++
+ /************************************************************
+  * NetShareEnum  (NETAPI32.@)
+  *
+@@ -579,11 +608,37 @@ NET_API_STATUS WINAPI NetFileEnum(
+     DWORD Level, LPBYTE* BufPtr, DWORD PrefMaxLen,
+     LPDWORD EntriesRead, LPDWORD TotalEntries, PDWORD_PTR ResumeHandle)
+ {
++    NET_API_STATUS (WINAPI *enum_files)( const WCHAR *, const WCHAR *, DWORD, LPBYTE *, DWORD, LPDWORD,
++                                         LPDWORD, PDWORD_PTR );
++
++    if (NETAPI_IsLocalComputer( ServerName ) && (enum_files = get_share_provider_proc( "ShareProviderFileEnum" )))
++    {
++        TRACE("%s %s %s %lu %p %lu %p %p %p\n", debugstr_w(ServerName), debugstr_w(BasePath), debugstr_w(UserName),
++              Level, BufPtr, PrefMaxLen, EntriesRead, TotalEntries, ResumeHandle);
++        return enum_files( BasePath, UserName, Level, BufPtr, PrefMaxLen, EntriesRead, TotalEntries, ResumeHandle );
++    }
++
+     FIXME("(%s, %s, %s, %lu): stub\n", debugstr_w(ServerName), debugstr_w(BasePath),
+         debugstr_w(UserName), Level);
+     return ERROR_NOT_SUPPORTED;
+ }
+ 
++/************************************************************
++ *                NetFileClose  (NETAPI32.@)
++ */
++NET_API_STATUS WINAPI NetFileClose(LMSTR servername, DWORD id)
++{
++    NET_API_STATUS (WINAPI *close_file)( DWORD );
++
++    TRACE("%s %lu\n", debugstr_w(servername), id);
++
++    if (NETAPI_IsLocalComputer( servername ) && (close_file = get_share_provider_proc( "ShareProviderFileClose" )))
++        return close_file( id );
++
++    FIXME("%s %lu: stub\n", debugstr_w(servername), id);
++    return ERROR_NOT_SUPPORTED;
++}
++
+ static void wprint_mac(WCHAR* buffer, int len, const MIB_IFROW *ifRow)
+ {
+     int i;
+diff --git a/dlls/netapi32/netapi32.spec b/dlls/netapi32/netapi32.spec
+index 88184a1..08f1d01 100644
+--- a/dlls/netapi32/netapi32.spec
++++ b/dlls/netapi32/netapi32.spec
+@@ -91,7 +91,7 @@
+ @ stub NetErrorLogClear
+ @ stub NetErrorLogRead
+ @ stub NetErrorLogWrite
+-@ stub NetFileClose
++@ stdcall NetFileClose(wstr long)
+ @ stdcall NetFileEnum(wstr wstr wstr long ptr long ptr ptr ptr)
+ @ stub NetFileGetInfo
+ @ stdcall NetFreeAadJoinInformation(ptr)
+@@ -191,7 +191,7 @@
+ @ stub NetServiceEnum
+ @ stub NetServiceGetInfo
+ @ stub NetServiceInstall
+-@ stub NetSessionDel
++@ stdcall NetSessionDel(wstr wstr wstr)
+ @ stdcall NetSessionEnum(wstr wstr wstr long ptr long ptr ptr ptr)
+ @ stub NetSessionGetInfo
+ @ stdcall NetShareAdd(wstr long ptr ptr)
