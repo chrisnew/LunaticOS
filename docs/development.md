@@ -287,7 +287,9 @@ Display Properties. It takes the style from your own Whistler CD (an ISO, a fold
 
 Then choose **Whistler Professional** in Display Properties » Themes; it applies at once, and **Windows XP** goes back. The
 result also goes into `.local/assets/themes`, from where every new prefix gets it. Without `--prefix` it goes only there.
-`scripts/setup.sh` does not run this, since it needs a CD that few people have.
+`scripts/setup.sh --whistler PATH` runs it as part of the setup, also on an existing install. To take the theme back, choose
+another one and delete `Professional/` and `Whistler Professional.theme` from `.local/assets/themes` and from the prefix's two
+folders, `drive_c/windows/Resources/Themes` and `drive_c/windows/resources/themes`.
 
 Whistler's file is only read. XP's format is 3 and Whistler's is 2, so what gets installed is a converted copy
 (`w4w/internal/whistler/convert.go` lists the differences). It is made from Microsoft's file: like all extracted files, it

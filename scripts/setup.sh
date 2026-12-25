@@ -3,7 +3,7 @@
 #
 #   scripts/setup.sh --media PATH [--greeter | --no-greeter] [--theme luna|classic]
 #                    [--dpi N] [--font-smoothing standard|cleartype]
-#                    [--wpf-rendering hardware|software] [--wayland]
+#                    [--wpf-rendering hardware|software] [--wayland] [--whistler PATH]
 #                    [--wine-install DIR | --jobs N] [--no-mono]
 #                    [--ipx [--ipx-frame F] [--ipx-device D] | --no-ipx]
 #
@@ -28,6 +28,10 @@
 #                  Direct3D) or software, for graphics chips on which their text comes
 #                  out in black boxes (Intel GMA 3150). Given explicitly, it is applied
 #                  to an existing prefix too, which keeps it in later runs
+#   --whistler PATH
+#                  the CD of Windows Whistler build 2296, if you have it (an ISO or a
+#                  folder with its files): its look, "Whistler Professional", can then be
+#                  chosen in Display Properties, Themes. Kept in later runs
 #   --wayland      also build win4wine's labwc (wayland/build.sh) and register the
 #                  Wayland session "XP Shell (Wine, Wayland)":
 #                  per-monitor and fractional scales (session.json "outputs"),
@@ -68,6 +72,7 @@ theme_given=no
 dpi=
 smoothing=
 wpf=
+whistler=
 wayland=no
 prebuilt=
 shadowfb=yes
@@ -84,6 +89,7 @@ while (($#)); do
         --dpi) dpi=${2:?--dpi needs a number}; shift 2 ;;
         --font-smoothing) smoothing=${2:?--font-smoothing needs standard or cleartype}; shift 2 ;;
         --wpf-rendering) wpf=${2:?--wpf-rendering needs hardware or software}; shift 2 ;;
+        --whistler) whistler=$(realpath -e -- "${2:?--whistler needs a path}"); shift 2 ;;
         --wayland) wayland=yes; shift ;;
         --no-shadowfb) shadowfb=no; shift ;;
         --no-mono) mono=no; shift ;;
@@ -497,6 +503,15 @@ if [[ -n $wpf ]]; then
         { tail -20 "$local/prefix.log" >&2; printf 'Setting the WPF rendering failed; see .local/prefix.log\n' >&2; exit 1; }
     WINEPREFIX=$prefix "$(dirname "$wine")/wineserver" -w 2>/dev/null || true
     printf 'WPF rendering: %s\n' "$wpf"
+fi
+# Whistler's visual style, converted (w4w/internal/whistler). It also stays with the
+# extracted files, for a new prefix. Only a look: not worth stopping the setup for.
+if [[ -n $whistler ]]; then
+    if "$w4w" whistler-theme --prefix "$prefix" "$whistler" "$assets" >> "$local/prefix.log"; then
+        printf 'Whistler Professional: in Display Properties, Themes\n'
+    else
+        printf 'Warning: no Whistler theme from %s\n' "$whistler" >&2
+    fi
 fi
 # XP Explorer's additions (w4w extras): the notification area's
 # network, battery and volume icons, the folder task pane, Display
