@@ -92,6 +92,29 @@ and a mention in the matching skill, not in the scratchpad.
 `screenshots`). Prefer pictures from the EeePC, and replace bench pictures with EeePC ones once the feature is deployed there.
 A fix that only restores expected behaviour (an icon that opens again) needs no showcase entry or picture.
 
+## Every feature is in Help and Support
+
+**Whatever LunaticOS adds to the original Windows XP experience, or makes work differently from it, is recorded in the Help and
+Support Center**, in the commit that makes the change. The showcase is for readers of the repo; the help is for the person in
+front of the machine, who knows XP and sees nothing else. The pages are ours, in `xp-explorer/help/`
+([docs/architecture.md](docs/architecture.md), "Help and Support").
+
+| The change | What the help needs |
+|---|---|
+| A feature XP did not have, or something of XP's that works differently here | what it does, how to get there and its limits, on the page of its topic |
+| A fix for something that the help calls broken or limited | that line removed (`problems.htm`, and a grep over the other pages); the feature described if people would not expect it to work |
+| A new limit, or a bug left open that a visitor will run into | a line in `problems.htm` |
+| A fix that only restores what XP does anyway, a speed-up, a change inside | nothing; the commit body says "Help: not needed" and why |
+
+- Prefer a section on an existing page. A new page (`topic.htm`, lower-case letters only: `helpctr.hta` opens no other name directly)
+  also gets its link in `home.htm`. A new key goes into `keys.htm`.
+- Write it for a visitor, in the words XP's help used: what to click and what happens. No patch numbers, file names of ours or
+  plans. Plain HTML and CSS that IE6 shows, in the style of the other pages.
+- Raise extras' `Version` with every change to the pages: only then does setup copy them to existing prefixes (one raise per
+  commit is enough).
+- Look at the changed page on the bench before committing. A changed help page needs no showcase picture of its own.
+- A plan for a feature names its help page in its tasks, and the task is not done without it.
+
 ## Plans
 
 Features are planned and carried out in `plans/*.md`: a status line under the title and, where there are tasks, a task table.

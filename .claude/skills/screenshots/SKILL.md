@@ -50,3 +50,5 @@ stripped PNG with `magick`.
 1. The picture(s) in `docs/images/showcase/`, the section in `docs/showcase.md`, links from the plan.
 2. `git add` the PNGs with the change. The pre-commit hook (`git config core.hooksPath .githooks`) checks them.
 3. Mention the picture in the commit body ("Pictured in docs/showcase.md").
+4. Is the change in the Help and Support Center too (`xp-explorer/help/`)? CLAUDE.md, "Every feature is in Help and Support", says
+   what needs it.
