@@ -94,14 +94,19 @@ A fix that only restores expected behaviour (an icon that opens again) needs no 
 
 ## Every feature is in Help and Support
 
-**Whatever LunaticOS adds to the original Windows XP experience, or makes work differently from it, is recorded in the Help and
-Support Center**, in the commit that makes the change. The showcase is for readers of the repo; the help is for the person in
-front of the machine, who knows XP and sees nothing else. The pages are ours, in `xp-explorer/help/`
-([docs/architecture.md](docs/architecture.md), "Help and Support").
+**Whatever someone at the machine needs to know to use what LunaticOS adds to the original Windows XP experience, or makes work
+differently from it, is in the Help and Support Center**, in the commit that makes the change. The pages are ours, in
+`xp-explorer/help/` ([docs/architecture.md](docs/architecture.md), "Help and Support").
+
+**The help is not a second showcase.** The showcase shows readers of the repo what was built; the help answers a question of the
+person in front of the machine, who knows XP: "How do I …?", "Why does it …?", "What do I do when …?". A sentence that answers
+none of these stays out: no trivia, no history, no how-it-was-built, no praise of a feature. (`about.htm` alone says what
+LunaticOS is.)
 
 | The change | What the help needs |
 |---|---|
-| A feature XP did not have, or something of XP's that works differently here | what it does, how to get there and its limits, on the page of its topic |
+| A feature XP did not have, or something of XP's that works differently here, that people have to find, set up or handle | the steps, what to expect, and what to do when it does not work, on the page of its topic |
+| A feature that works by itself or just as on XP, or that is only nice to look at | nothing; it belongs in the showcase |
 | A fix for something that the help calls broken or limited | that line removed (`problems.htm`, and a grep over the other pages); the feature described if people would not expect it to work |
 | A new limit, or a bug left open that a visitor will run into | a line in `problems.htm` |
 | A fix that only restores what XP does anyway, a speed-up, a change inside | nothing; the commit body says "Help: not needed" and why |
@@ -112,8 +117,10 @@ front of the machine, who knows XP and sees nothing else. The pages are ours, in
   plans. Plain HTML and CSS that IE6 shows, in the style of the other pages.
 - Raise extras' `Version` with every change to the pages: only then does setup copy them to existing prefixes (one raise per
   commit is enough).
+- No screenshots, unless the steps cannot be followed without one (a control that is hard to find or to describe): then only
+  that control, cropped. Never a showcase picture.
 - Look at the changed page on the bench before committing. A changed help page needs no showcase picture of its own.
-- A plan for a feature names its help page in its tasks, and the task is not done without it.
+- A plan for a feature that needs help names the page in its tasks, and the task is not done without it.
 
 ## Plans
 
