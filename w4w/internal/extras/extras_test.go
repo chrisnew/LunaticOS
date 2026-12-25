@@ -127,3 +127,33 @@ func TestDirectPlay(t *testing.T) {
 		}
 	}
 }
+
+// Linux Services: MMC loads our snap-in, and .msc files open in the console
+// where it is (plans/mmc.md). The IDs are also in lunaticsvc.c and the console file.
+func TestConsole(t *testing.T) {
+	text := consoleRegistry().Text()
+	for _, want := range []string{
+		`[HKEY_CLASSES_ROOT\MSCFile\shell\open\command]` + "\r\n" + `@="\"C:\\xp\\mmc\\mmc.exe\" /32 \"%1\" %*"`,
+		`[HKEY_LOCAL_MACHINE\Software\Microsoft\MMC\SnapIns\` + servicesSnapin + `\StandAlone]`,
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "CurrentControlSet") {
+		t.Errorf("Linux services are not Windows services:\n%s", text)
+	}
+	console, err := os.ReadFile("../../../xp-explorer/helpers/linux-services.msc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(console), servicesSnapin) {
+		t.Errorf("the console file does not name the snap-in %s", servicesSnapin)
+	}
+	// A console saved by MMC holds Microsoft's icons as base64 text.
+	for _, no := range []string{"<Bitmap", "<Icon"} {
+		if strings.Contains(string(console), no) {
+			t.Errorf("the console file has %s: write it by hand", no)
+		}
+	}
+}

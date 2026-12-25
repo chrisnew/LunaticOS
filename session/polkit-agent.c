@@ -39,6 +39,10 @@
  *   show    take requests again
  * The end of stdin ends the prompt and the agent.
  *
+ * "cancel" also leaves an empty file, $XDG_RUNTIME_DIR/win4wine-permission-cancelled:
+ * systemd says "Access denied" for it as for a wrong password, and
+ * session/linux-services.c shows no error after it.
+ *
  * The log (stderr) names the action, the program and the outcome, never the
  * cookie or polkit's message.
  *
@@ -391,6 +395,21 @@ static void quit(void)
     g_main_loop_quit(loop);
 }
 
+/* The file that says that the user has cancelled. */
+static void note_cancelled(void)
+{
+    const char *runtime = g_getenv("XDG_RUNTIME_DIR");
+    char *path;
+    int file;
+
+    if (!runtime || !*runtime)
+        return;
+    path = g_strdup_printf("%s/win4wine-permission-cancelled", runtime);
+    if ((file = open(path, O_WRONLY | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600)) >= 0)
+        close(file);
+    g_free(path);
+}
+
 static void on_exit_prompt(GPid pid, gint wait_status, gpointer data)
 {
     Request *request = data;
@@ -419,6 +438,7 @@ static void on_exit_prompt(GPid pid, gint wait_status, gpointer data)
         answer(request, NULL, outcome);
         g_free(outcome);
     } else if (!strcmp(said->str, "cancel")) {
+        note_cancelled();
         answer(request, CANCELLED, "cancelled in the prompt");
     } else {
         outcome = g_strdup_printf("failed: the prompt ended with status %d and no answer",

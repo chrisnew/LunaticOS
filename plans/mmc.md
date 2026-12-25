@@ -1,8 +1,39 @@
 # Plan: Linux Services, a snap-in for XP's Management Console
 
-Status (2026-11-30): planned, nothing built. A throwaway prototype works on the bench
-([what was tried](#what-was-tried)). No decision is open. Task 6 (Start, Stop and Restart) needs the password prompt of
-[uac.md](uac.md) on the EeePC first. Tasks 1 to 5, and task 7 without it, do not.
+Status (2026-12-25): **tasks 1 to 6 are done on the bench**. Next is task 7, the EeePC, which needs the user's yes first and
+the user at the machine for the password.
+
+| # | Task | Status | Where checked |
+|---|---|---|---|
+| 1 | Wine: the labels in the tree | done 2026-12-25: the patch is upstream's U0011 (in since 2026-12-17), the probe `tests/treeview-draw-text.c` | bench |
+| 2 | MMC's files from the CD | done 2026-12-25; the new group was extracted with `--missing`, not yet in a whole extraction | here |
+| 3 | MMC in the prefix | done 2026-12-25, extras 85 | bench |
+| 4 | The Linux side | done 2026-12-25 | bench; with real systemd and polkit in a virtual machine |
+| 5 | The snap-in, read-only | done 2026-12-25 | bench |
+| 6 | Start, Stop and Restart | done 2026-12-25 | bench, with a stand-in for systemctl |
+| 7 | On the EeePC | open, ask first | |
+
+![Linux Services with the menu of the stopped bluetooth service](../docs/images/showcase/linux-services.png)
+
+## As built
+
+What differs from the tasks below, or was found while building:
+
+- **Cancel and a wrong password look the same to systemctl**: "Access denied", exit status 4 (Debian 13, systemd 257, polkit 126,
+  with our agent, in a virtual machine on 2026-12-25). So the polkit agent leaves the file
+  `$XDG_RUNTIME_DIR/win4wine-permission-cancelled` on Cancel, and the helper answers 1223 for it. In the same test, three wrong
+  passwords gave 5, the right one worked, and **each change asked again**.
+- **`mmcndmgr.dll`'s registration starts `mmc.exe -32 -RegServer` and does not wait**, and that program overwrites the `.msc` keys.
+  Extras waits for the wineserver (60 s at most) before it writes ours.
+- **The shortcut** is in Accessories » System Tools, since XP leaves Administrative Tools out of All Programs.
+- **A command runs in a thread behind a "Service Control" window** as XP's. MMC goes on painting and does not count as hung.
+- **Refresh** updates the rows in place while the services are the same. MMC offers Refresh only while something is selected,
+  so an error keeps the old list, and a service that vanishes passes its selection to the next row.
+- **The rows' icon** needs the large picture set at the plain index before the small one, otherwise MMC refuses the small one.
+- **Help and F1** open the page "Linux services" in Help and Support. An about class gives the snap-in its icon and vendor in
+  Add/Remove Snap-in.
+- Not explained: one early Alt+F4 did not close the console. Ten rounds of opening and closing later all did, and left no
+  `mmc.exe` behind.
 
 Goal: XP's own Management Console (`mmc.exe`) opens a **Linux Services** console that lists the systemd services with their
 state, and starts, stops and restarts them with an administrator's password. For the demo, a visitor opens it from the
@@ -24,6 +55,21 @@ for the password, which the user types.
    without a password. Some services [cannot be changed here](#services-that-cannot-be-changed-here) at all.
    Enabling and disabling at boot is not part of this plan.
 
+## Since the plan was written
+
+The session's Python became C and the prefix code Go on 2026-12-13. Where a task names an old file, use the new one:
+
+| The plan says | Now |
+|---|---|
+| `extract/extract.py`, `FILES`, `ADDED_GROUPS`, `missing_groups()` | `w4w/internal/extract/extract.go`: `files`, `AddedGroups`, `missingGroups()`; run with `.local/bin/w4w extract --missing` |
+| `prefix/extras.py`, `VERSION`, `apply()`, `HELPERS` | `w4w/internal/extras/extras.go`: `Version`, `apply()`, `helpers` |
+| `session/linux_services.py`, modelled on `smb_share.py` | `session/linux-services.c`, on `session/request.c` as `session/smb-share.c`; built by `bridge-wm/build.sh` |
+| `smb_share.py`, `account.py`, `supervisor.py` | `session/smb-share.c`, `session/account.c`, `session/supervisor.c` |
+| Wine patch 0192 | U0011, already in |
+| `xpx.save_shortcut()` | `xpprefix.SaveShortcut()` |
+
+Since then CLAUDE.md also asks for a section in Help and Support, with the change that adds the feature.
+
 ## Services that cannot be changed here
 
 The password decides who may change a service. This list is only there so that an administrator does not end the session, or
@@ -31,11 +77,11 @@ break what LunaticOS manages itself, with one click. Their commands are greyed, 
 
 | Services | Why |
 |---|---|
-| `lightdm`, `display-manager`, `dbus*`, `polkit`, `rtkit-daemon` | the session, and the prompt itself |
+| `lightdm`, `display-manager`, `dbus`, `dbus-broker`, `polkit`, `rtkit-daemon` | the session, and the prompt itself. Not `dbus*` (as planned first): `dbus-org.bluez` is a second name of `bluetooth` |
 | `systemd-*`, `initrd-*`, `user@*`, `user-runtime-dir@*`, `emergency`, `rescue` | the system. Some of them shut it down or change its mode |
 | `getty@*` | the text console, a way back when the desktop hangs |
 | `debug-shell` | starting it opens a root shell without a password |
-| `smbd`, `nmbd` | `smb_share.py` starts and stops them with XP's shares. A Stop would cut off shares that XP still shows |
+| `smbd`, `nmbd` | `smb-share` starts and stops them with XP's shares. A Stop would cut off shares that XP still shows |
 
 The others can be changed with the password, also those that LunaticOS uses. Without `NetworkManager` there is no network,
 without `udisks2` no USB sticks, and without `ssh` no new remote logins. `avahi-daemon` is started again by its socket.
@@ -388,8 +434,8 @@ the console file's ID `{6D2A7F12-3C0E-4B7E-9D55-1F0E528A7701}`. All three are ou
    - Then `systemctl --no-pager VERB -- UNIT`, **without** `--no-ask-password` and with stdin closed, so that polkit asks
      through the prompt. `PATH` and the session's variables stay as they are. The timeout is 400 s, as for `account.py`
      (uac.md, task 5). If it runs out, the error must say that the change may still happen.
-   - Errors: 5 if stderr has `authentication required` or `Access denied` (any case). What systemctl says after Cancel is
-     not known yet: task 7 finds it out, and then it becomes 1223 (`ERROR_CANCELLED`).
+   - Errors: 5 if stderr has `authentication required` or `Access denied` (any case). Cancel becomes 1223
+     (`ERROR_CANCELLED`, [As built](#as-built)).
 2. **`tests/linux_services.py`**:
    - The exact commands. **Only these three verbs run without `--no-ask-password`.**
    - **No change runs** for each protected pattern, an alias of `lightdm` with a harmless name, `--help`, `-H host`, an empty
@@ -439,7 +485,7 @@ their password into the prompt at the machine. **Never ask for it, and never put
    |---|---|
    | Start `bluetooth`, with the right password | the prompt, then Started. `systemctl is-active bluetooth.service` says `active` |
    | Restart it right after that | the prompt **again** (if not, write that down, then stop and ask) |
-   | Stop it, with Escape in the prompt | nothing changes, and no error shows. Write down what systemctl says (in the helper's log), map it to 1223, and try again |
+   | Stop it, with Escape in the prompt | nothing changes, and no error shows |
    | Stop it, with three wrong passwords | "Access is denied.", and it still runs |
    | Stop it, with the right password | stopped |
    | the menus of `lightdm`, `smbd` and `user@1000` | all three commands are greyed |

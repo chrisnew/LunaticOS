@@ -1,0 +1,17 @@
+#include <windows.h>
+#include <commctrl.h>
+#include "lunaticsvc.h"
+
+/* bridge-wm/build.sh passes the path of resources/. */
+IDI_SERVICE ICON "linux-services.ico"
+
+/* What XP's Services shows while a service starts or stops. */
+IDD_CONTROL DIALOGEX 0, 0, 236, 66
+STYLE DS_SHELLFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION
+CAPTION "Service Control"
+FONT 8, "MS Shell Dlg", 0, 0, 1
+BEGIN
+    LTEXT "", IDC_WHAT, 7, 7, 222, 10
+    LTEXT "", IDC_SERVICE, 7, 22, 222, 10, SS_NOPREFIX
+    CONTROL "", IDC_BAR, "msctls_progress32", WS_BORDER, 7, 41, 222, 13
+END

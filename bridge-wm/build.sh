@@ -99,6 +99,10 @@ helper smb-share session/smb-share.c gio-2.0 -I"$root/session" "$root/session/re
 # too: it has the root helper change the accounts, through pkexec.
 helper account session/account.c gio-2.0 -I"$root/session" "$root/session/request.c" \
     "$root/session/w4w.c" -lm
+# The helper of the snap-in Linux Services (lunaticsvc.dll), beside it in C:\xp\bin
+# too: it runs systemctl. plans/mmc.md
+helper linux-services session/linux-services.c gio-2.0 -I"$root/session" "$root/session/request.c" \
+    "$root/session/w4w.c" -lm
 # The programs that run as root, through pkexec, for XP's User Accounts and for
 # the Repair of Network Connections: only the C library, and hardened. They are
 # built here and installed by account-setup (scripts/setup.sh runs it as root).
@@ -265,6 +269,14 @@ compile "$root/.local/bridge/bthprops.cpl" -std=gnu11 -shared "$helpers/lunaticb
     "$root/.local/bridge/lunaticbt.res" -Wl,--kill-at -static-libgcc -lbluetoothapis -lcomctl32 -lgdi32 -luser32 \
     -ladvapi32
 rm -f "$root/.local/bridge/lunaticbt.res"
+# Linux Services in XP's Management Console: the snap-in, its console file and its
+# icon, for the Start menu (plans/mmc.md).
+i686-w64-mingw32-windres -I "$helpers" -I "$root/resources" "$helpers/lunaticsvc.rc" -O coff -o "$root/.local/bridge/lunaticsvc.res"
+compile "$root/.local/bridge/lunaticsvc.dll" -std=gnu11 -shared "$helpers/lunaticsvc.c" "$helpers/lunaticsvc.def" \
+    "$root/.local/bridge/lunaticsvc.res" -Wl,--kill-at -static-libgcc -lole32 -luuid -lgdi32 -luser32 -lshell32
+rm -f "$root/.local/bridge/lunaticsvc.res"
+install -m 644 "$helpers/linux-services.msc" "$root/.local/bridge/linux-services.msc"
+install -m 644 "$root/resources/linux-services.ico" "$root/.local/bridge/linux-services.ico"
 # XP's systray.exe, which Sounds and Audio Devices runs to show the volume icon
 # (xptray.exe's); in the system directory too.
 compile "$root/.local/bridge/systray.exe" -std=gnu11 "$helpers/systray.c" -mwindows -luser32 -ladvapi32

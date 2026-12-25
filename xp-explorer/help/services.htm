@@ -1,0 +1,40 @@
+<html>
+<head>
+<title>Linux services</title>
+<link rel="stylesheet" type="text/css" href="help.css" />
+</head>
+<body class="page">
+<div class="page">
+<h1>Linux services</h1>
+<p>Services are programs that work in the background, for example for the network, printing or Bluetooth. <b>Linux Services</b>
+shows those of the Linux system under this desktop, and can stop and start them.</p>
+<h2>To see the services</h2>
+<p>Click <b>Start</b>, <b>All Programs</b>, <b>Accessories</b>, <b>System Tools</b>, and then <b>Linux Services</b>. The Status
+column says how each one is doing:</p>
+<ul>
+<li><b>Started</b>: it is running.</li>
+<li><b>Completed</b>: it did its work and has ended. This is normal.</li>
+<li><b>Failed</b>: it could not start, or it stopped because of an error.</li>
+<li>Nothing: it is not running.</li>
+</ul>
+<p>Press F5 to bring the list up to date.</p>
+<h2>To start, stop or restart a service</h2>
+<ol>
+<li>Right click the service, and then click <b>Start</b>, <b>Stop</b> or <b>Restart</b>.</li>
+<li>Type an administrator's password when you are asked for it.</li>
+</ol>
+<p>This lasts until the computer is turned off or restarted. After that, the services are as they were set up.</p>
+<h2>If it does not work</h2>
+<ul>
+<li><b>Start, Stop and Restart are gray.</b> The desktop itself needs this service, so it cannot be changed here. Start is also
+gray while a service is running, and Stop while it is not.</li>
+<li><b>"Access denied" appears.</b> The password was wrong or was not typed. Try again.</li>
+<li><b>Something stopped working after you stopped a service.</b> Start it again. Without <b>NetworkManager</b> there is no
+network, without <b>cups</b> no printing, and without <b>udisks2</b> USB sticks do not open.</li>
+<li><b>A service that you stopped is not in the list any more.</b> Linux forgets some services once they have stopped. Restarting
+the computer brings back those that belong to its start.</li>
+</ul>
+<p class="note">The services of Windows programs are not in this list.</p>
+</div>
+</body>
+</html>

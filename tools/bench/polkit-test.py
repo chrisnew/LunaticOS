@@ -50,6 +50,8 @@ POLICY = f'''<?xml version="1.0" encoding="UTF-8"?>
 </policyconfig>
 '''
 
+NOTE = 'win4wine-permission-cancelled'  # in $XDG_RUNTIME_DIR, for session/linux-services.c
+
 
 # The system, as root ----------------------------------------------------
 
@@ -189,7 +191,8 @@ class Bench:
     def start_agent(self, command=None):
         with open(self.log, 'ab') as log:
             self.agent = subprocess.Popen(command or self.agent_command(), stdin=subprocess.PIPE,
-                                          stdout=subprocess.PIPE, stderr=log)
+                                          stdout=subprocess.PIPE, stderr=log,
+                                          env=dict(os.environ, XDG_RUNTIME_DIR=str(self.directory)))
         self.registrations(1)
 
     def registrations(self, count):
@@ -319,12 +322,14 @@ def three_wrong(b):
     b.answers(WRONG, WRONG, WRONG)
     b.refused(b.pkexec(), 127)
     equal([e['result'] for e in b.events('attempt')], ['FAILURE'] * 3, 'attempts')
+    assert not (b.directory / NOTE).exists(), 'a note says that the user cancelled'
 
 
 def cancelled(b):
     b.answers('CANCEL')
     errors = b.refused(b.pkexec(), 126)
     assert 'dismissed' in errors, errors
+    assert (b.directory / NOTE).exists(), 'no note that the user cancelled'
 
 
 def other_programs_are_refused(b):

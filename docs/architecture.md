@@ -514,7 +514,7 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
   digits and hyphens only; for other names XP says the name is not valid. `/etc/hosts` keeps the old name, and
   libnss-myhostname (`scripts/setup.sh`) resolves the new one. The computer description is Linux's "pretty" host name. Not
   passed on: the workgroup (not given to Samba's `workgroup`), Hardware Profiles (shows a broken registry), Driver Signing and
-  Windows Update (open nothing), Device Manager (XP's mmc.exe is missing), and Startup and Recovery (no boot.ini, XP's page
+  Windows Update (open nothing), Device Manager (XP's snap-in for it is not installed), and Startup and Recovery (no boot.ini, XP's page
   stays grey).
 - A network connection's Properties (XP's netshell.dll General page, and netcfgx.dll's Internet Protocol (TCP/IP)
   Properties with Advanced TCP/IP Settings' IP Settings and DNS): the tray helper (`xp-explorer/helpers/netprops.c`, part of
@@ -930,6 +930,39 @@ ntshrui.dll ─► netapi32 NetShare* ─► lunaticshare.dll ─► reads /var/
   A folder on a stick or disc cannot be shared if udisks2 mounted it below `/media/USER`: that folder belongs to root, and
   visitors cannot pass through it. Copy the folder into My Documents and share the copy.
 
+## Linux Services (`xp-explorer/helpers/lunaticsvc.c`, `session/linux-services.c`)
+
+XP's own Management Console shows systemd's services, and starts, stops and restarts them ([plan](../plans/mmc.md)).
+
+```text
+Linux Services.lnk ─► C:\xp\mmc\mmc.exe /32 linux-services.msc ─► lunaticsvc.dll (the snap-in)
+                                                                    └─► linux-services ─► systemctl ─► polkit ─► the permission prompt
+```
+
+- **MMC itself comes from the CD** (`w4w extract` group `mmc`: `mmc.exe`, `mmcbase.dll`, `mmcndmgr.dll`, `mfc42u.dll`) and is in a
+  folder of its own, `C:\xp\mmc`, with `duser.dll`. Wine's system DLLs stay as they are, and none of XP's snap-ins is
+  installed. `mmcndmgr.dll`'s registration starts `mmc.exe -32 -RegServer` and does not wait for it, so extras waits for
+  the wineserver to end before it writes the `.msc` file type, which that program would overwrite. `/32` keeps MMC from looking
+  for a 64-bit one first.
+- **`linux-services.msc` is written by hand.** A console saved by MMC holds image lists, which Wine's comctl32 cannot
+  read (`ImageList_ReadEx`), so one must not take its place.
+- **Linux services are not Windows services.** Nothing of them is in Wine's service manager, where every Windows program
+  could list and stop them, and the snap-in calls none of its functions.
+- **The helper** lists what systemd has loaded (`list-units`, 0.07 s on the EeePC), and `bluetooth` and `ModemManager` also when
+  they are off. Startup types would need `list-unit-files`, 3 s there.
+- **Who may change a service is polkit's decision**: an administrator's password, each time, and LunaticOS adds no rule for it.
+  Only the three commands may ask; every other call has `--no-ask-password`. The list `PROTECTED` in the helper is only there
+  against one wrong click: the session and the prompt (`lightdm`, `dbus`, `polkit`, ...), systemd's own parts, the text
+  consoles, `debug-shell`, and `smbd` and `nmbd`, which go with XP's shares. The helper checks every name of a service, aliases
+  included. Its menu commands are greyed.
+- **Cancel in the prompt shows no error, a wrong password does.** systemd says "Access denied" for both, so the polkit agent
+  leaves a file when the user cancels (`$XDG_RUNTIME_DIR/win4wine-permission-cancelled`), and the helper answers 1223.
+- **MMC keeps painting while a command runs**: the helper is asked in a thread behind a small "Service Control" window as XP's, for
+  up to 400 s. Refresh changes the rows in place, so the selection and the scroll position stay. If the list cannot be
+  read, the old one stays, since MMC offers Refresh only while something is selected.
+- **Limits**: no startup types, no properties and no log; services that systemd has not loaded are missing, and one that
+  stops may leave the list; it does not refresh by itself. `mmc` typed into Run says first that the 64-bit one cannot be started.
+
 ## Access lists and Linux permissions (Wine 0120, 0185 to 0190)
 
 XP's access lists (DACLs) reach Linux in two parts. The **Linux permissions** (the mode and POSIX ACLs) are what the kernel
@@ -1271,7 +1304,8 @@ Center is not installed; in its place:
 - `helpctr.exe` (built by `bridge-wm/build.sh`, put in syswow64 by `w4w extras`, `SYSTEM_HELPERS`) brings an open
   "Help and Support Center" window forward, or starts XP's `mshta.exe` (from the CD's `ie` group, beside IE6's engine in
   `Program Files\Internet Explorer`, with the same native DLL overrides as `iexplore.exe`) on `C:\xp\help\helpctr.hta`.
-  Its arguments are ignored.
+  Its arguments are ignored, except for the topics that our own parts name (`compatibility_tab`, `linux_services`): a new
+  window then starts on that page.
 - The pages are ours, in `xp-explorer/help/` (copied to `C:\xp\help`): plain HTML and CSS that IE6 shows. The HTA holds
   the banner and a Back, Forward and Home bar; the pages are in its iframe (`application="yes"`, so "Pick a task" may use
   `Shell.Application` to open Control Panel items). A link in the HTA itself would open in Internet Explorer, and the

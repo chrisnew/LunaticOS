@@ -84,3 +84,9 @@ XP's own Compatibility tab in a program's Properties, and one of ours beside it:
 desktop, and processor features to hide or emulate (.NET 11 on the Atom).
 
 Planned, not built: [plans/compatibility-tab.md](plans/compatibility-tab.md).
+
+## Linux Services
+
+systemd's services in XP's own Management Console, to start and stop with an administrator's password.
+
+Built and tried on the bench, not yet on the EeePC: [plans/mmc.md](plans/mmc.md).

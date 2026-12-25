@@ -9,6 +9,19 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Linux Services in XP's Management Console
+
+Start » All Programs » Accessories » System Tools » Linux Services opens XP's own Management Console (`mmc.exe`) with a snap-in of
+ours: systemd's services, in the look of XP's Services. Start, Stop and Restart are in a service's menu and ask for an
+administrator's password. They are greyed for the services that the desktop itself needs, such as `lightdm`
+([plan](../plans/mmc.md)).
+
+<img src="images/showcase/linux-services.png" alt="The Linux Services console: a tree with Linux Services on the left, a list with Name, Description and Status on the right, and the menu of the stopped bluetooth service with Start, Stop, Restart, Refresh and Help" width="800" />
+
+<img src="images/showcase/linux-services-start-menu.png" alt="The Start menu open at All Programs, Accessories, System Tools, with Linux Services selected and its tooltip" width="640" />
+
+*Bench, 2026-12-25; the services are made up there.*
+
 ## The Compatibility tab: another Windows, a window as the screen, and missing processor instructions, for one program
 
 The Properties of a program, and of a shortcut to one, have a Compatibility tab, as on XP, but it is ours and goes further. It sets which

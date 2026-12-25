@@ -1,0 +1,5 @@
+#define IDI_SERVICE 1
+#define IDD_CONTROL 100
+#define IDC_WHAT 101
+#define IDC_SERVICE 102
+#define IDC_BAR 103

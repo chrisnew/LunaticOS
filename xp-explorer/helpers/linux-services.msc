@@ -1,0 +1,77 @@
+<?xml version="1.0"?>
+<MMC_ConsoleFile ConsoleVersion="3.0" ProgramMode="UserSDI">
+  <ConsoleFileID>{6D2A7F12-3C0E-4B7E-9D55-1F0E528A7701}</ConsoleFileID>
+  <FrameState ShowStatusBar="true" LogicalReadOnly="true">
+    <WindowPlacement ShowCommand="SW_SHOWNORMAL">
+      <Point Name="MinPosition" X="-1" Y="-1"/>
+      <Point Name="MaxPosition" X="-1" Y="-1"/>
+      <Rectangle Name="NormalPosition" Top="30" Bottom="520" Left="60" Right="900"/>
+    </WindowPlacement>
+  </FrameState>
+  <Views>
+    <View ID="1" ScopePaneWidth="156" ActionsPaneWidth="-1">
+      <BookMark Name="RootNode" NodeID="2"/>
+      <BookMark Name="SelectedNode" NodeID="2"/>
+      <WindowPlacement WPF_RESTORETOMAXIMIZED="true" ShowCommand="SW_SHOWMAXIMIZED">
+        <Point Name="MinPosition" X="-1" Y="-1"/>
+        <Point Name="MaxPosition" X="-4" Y="-30"/>
+        <Rectangle Name="NormalPosition" Top="0" Bottom="207" Left="0" Right="633"/>
+      </WindowPlacement>
+      <ViewOptions ViewMode="Report" ScopePaneVisible="true" DescriptionBarVisible="false" DefaultColumn0Width="200" DefaultColumn1Width="0"/>
+    </View>
+  </Views>
+  <VisualAttributes>
+    <String Name="ApplicationTitle" ID="2"/>
+  </VisualAttributes>
+  <Favorites>
+    <Favorite TYPE="Group">
+      <String Name="Name" ID="1"/>
+      <Favorites/>
+    </Favorite>
+  </Favorites>
+  <ScopeTree>
+    <SnapinCache>
+      <Snapin CLSID="{6D2A7F10-3C0E-4B7E-9D55-1F0E528A7701}" AllExtensionsEnabled="true"/>
+      <Snapin CLSID="{C96401CC-0E17-11D3-885B-00C04F72C717}" AllExtensionsEnabled="true"/>
+    </SnapinCache>
+    <Nodes>
+      <Node ID="1" ImageIdx="0" CLSID="{C96401CC-0E17-11D3-885B-00C04F72C717}" Preload="true">
+        <Nodes>
+          <Node ID="2" ImageIdx="0" CLSID="{6D2A7F10-3C0E-4B7E-9D55-1F0E528A7701}" Preload="false">
+            <Nodes/>
+            <String Name="Name" ID="2"/>
+            <ComponentDatas/>
+            <Components/>
+          </Node>
+        </Nodes>
+        <String Name="Name" ID="3"/>
+        <ComponentDatas>
+          <ComponentData>
+            <GUID Name="Snapin">{C96401CC-0E17-11D3-885B-00C04F72C717}</GUID>
+            <Stream BinaryRefIndex="0"/>
+          </ComponentData>
+        </ComponentDatas>
+        <Components/>
+      </Node>
+    </Nodes>
+  </ScopeTree>
+  <ConsoleTaskpads/>
+  <ViewSettingsCache/>
+  <ColumnSettingsCache/>
+  <StringTables>
+    <IdentifierPool AbsoluteMin="1" AbsoluteMax="65535" NextAvailable="4"/>
+    <StringTable>
+      <GUID>{71E5B33E-1064-11D2-808F-0000F875A9CE}</GUID>
+      <Strings>
+        <String ID="1" Refs="1">Favorites</String>
+        <String ID="2" Refs="2">Linux Services</String>
+        <String ID="3" Refs="1">Console Root</String>
+      </Strings>
+    </StringTable>
+  </StringTables>
+  <BinaryStorage>
+    <Binary>
+AQAAABQAAAAAAAAAAwAAAP////8=
+    </Binary>
+  </BinaryStorage>
+</MMC_ConsoleFile>

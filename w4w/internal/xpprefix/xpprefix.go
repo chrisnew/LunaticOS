@@ -142,8 +142,10 @@ var namespaceStrings = [][3]string{
 const programs = `C:\ProgramData\Microsoft\Windows\Start Menu\Programs`
 
 var accessoryFolders = map[string]map[string]string{
-	"ja": {"communications": "アクセサリ\\通信", "entertainment": "アクセサリ\\エンターテイメント"},
-	"en": {"communications": `Accessories\Communications`, "entertainment": `Accessories\Entertainment`},
+	"ja": {"communications": "アクセサリ\\通信", "entertainment": "アクセサリ\\エンターテイメント",
+		"system": "アクセサリ\\システム ツール"},
+	"en": {"communications": `Accessories\Communications`, "entertainment": `Accessories\Entertainment`,
+		"system": `Accessories\System Tools`},
 }
 
 var oldAccessoryLinks = []string{"Accessories/Communications/Network Connections.lnk",
@@ -158,9 +160,9 @@ func language(assets string) string {
 	return l
 }
 
-// accessoryLink is the path of the Start menu item NAME in XP's folder KIND
+// AccessoryLink is the path of the Start menu item NAME in XP's folder KIND
 // (ACCESSORY_FOLDERS); the item's old English one goes where XP's is another.
-func accessoryLink(assets, prefix, kind, name string) string {
+func AccessoryLink(assets, prefix, kind, name string) string {
 	folders, ok := accessoryFolders[language(assets)]
 	if !ok {
 		panic(fmt.Errorf("KeyError: %q", language(assets)))
@@ -715,10 +717,10 @@ func XPDefaults(assets, prefix, wine string, folders bool) {
 	}
 	// XP's icon cache keeps the folders' old icons: it is rebuilt.
 	must(pyshutil.Unlink(filepath.Join(home, "AppData/Local/IconCache.db")))
-	SaveShortcut(wine, prefix, env, accessoryLink(assets, prefix, "communications", "Network Connections.lnk"),
+	SaveShortcut(wine, prefix, env, AccessoryLink(assets, prefix, "communications", "Network Connections.lnk"),
 		`C:\xp\bin\xptray.exe`, "connections", `C:\xp\bin`, `C:\xp\tray\netshell.dll`,
 		"View and manage network connections")
-	SaveShortcut(wine, prefix, env, accessoryLink(assets, prefix, "communications", "Wireless Network Connection.lnk"),
+	SaveShortcut(wine, prefix, env, AccessoryLink(assets, prefix, "communications", "Wireless Network Connection.lnk"),
 		`C:\xp\bin\xptray.exe`, "wireless", `C:\xp\bin`, `C:\xp\tray\netshell.dll`,
 		"Choose an available wireless network")
 	must(xputil.WriteText(filepath.Join(prefix, ".xp-defaults"), DefaultsVersion+"\n"))
@@ -878,7 +880,7 @@ func installWMP(assets, prefix, wine string, env []string) {
 	}
 	xputil.Regedit(wine, env, "wmp-shell.reg", nil, r.Text())
 	playerPath := `C:\Program Files\Windows Media Player`
-	SaveShortcut(wine, prefix, env, accessoryLink(assets, prefix, "entertainment", "Windows Media Player.lnk"),
+	SaveShortcut(wine, prefix, env, AccessoryLink(assets, prefix, "entertainment", "Windows Media Player.lnk"),
 		playerPath+`\wmplayer.exe`, "", playerPath, playerPath+`\wmplayer.exe`, "Windows Media Player")
 }
 

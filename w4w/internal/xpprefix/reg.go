@@ -49,6 +49,13 @@ func (r *Reg) Add(key, name, value string, kind ...string) {
 	r.add(key, regValue{name: name, value: value, kind: k})
 }
 
+// AddKey adds KEY without a value.
+func (r *Reg) AddKey(key string) {
+	if _, ok := r.keys.Get(key); !ok {
+		r.keys.Set(key, &[]regValue{})
+	}
+}
+
 // AddMulti is add(KEY, NAME, VALUES, 'REG_MULTI_SZ').
 func (r *Reg) AddMulti(key, name string, values []string) {
 	r.add(key, regValue{name: name, multi: values, kind: "REG_MULTI_SZ"})
