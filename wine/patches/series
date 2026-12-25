@@ -316,3 +316,4 @@ L0033-programs-services-not-stoppable.patch
 L0035-advapi32-external-event-logs.patch
 L0036-svchost-service-key-dll.patch
 L0040-comctl32-propsheet-start-page.patch
+L0041-inetcpl-start-page.patch
