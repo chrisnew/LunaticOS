@@ -939,9 +939,9 @@ Linux Services.lnk ─► C:\xp\mmc\mmc.exe /32 linux-services.msc ─► lunati
                                                                     └─► linux-services ─► systemctl ─► polkit ─► the permission prompt
 ```
 
-- **MMC itself comes from the CD** (`w4w extract` group `mmc`: `mmc.exe`, `mmcbase.dll`, `mmcndmgr.dll`, `mfc42u.dll`) and is in a
-  folder of its own, `C:\xp\mmc`, with `duser.dll`. Wine's system DLLs stay as they are, and none of XP's snap-ins is
-  installed. `mmcndmgr.dll`'s registration starts `mmc.exe -32 -RegServer` and does not wait for it, so extras waits for
+- **MMC itself comes from the CD** (`w4w extract` group `mmc`: `mmc.exe`, `mmcbase.dll`, `mmcndmgr.dll`, `mfc42u.dll`, and the
+  snap-ins and `aclui.dll` of the [next section](#xps-own-consoles-shared-folders-event-viewer-and-services)) and is in a
+  folder of its own, `C:\xp\mmc`, with `duser.dll`. Wine's system DLLs stay as they are. `mmcndmgr.dll`'s registration starts `mmc.exe -32 -RegServer` and does not wait for it, so extras waits for
   the wineserver to end before it writes the `.msc` file type, which that program would overwrite. `/32` keeps MMC from looking
   for a 64-bit one first.
 - **`linux-services.msc` is written by hand.** A console saved by MMC holds image lists, which Wine's comctl32 cannot
@@ -966,8 +966,42 @@ Linux Services.lnk ─► C:\xp\mmc\mmc.exe /32 linux-services.msc ─► lunati
 - **MMC keeps painting while a command runs**: the helper is asked in a thread behind a small "Service Control" window as XP's, for
   up to 400 s. Refresh changes the rows in place, so the selection and the scroll position stay. If the list cannot be
   read, the old one stays, since MMC offers Refresh only while something is selected.
-- **Limits**: the startup type is shown but cannot be changed, and there is no log; protected services that systemd has not
+- **The page Log** shows the service's newest 200 messages (`linux-events`, `op=unit`). Who is in neither `systemd-journal` nor
+  `adm` reads the missing group and the command that adds them there instead.
+- **Limits**: the startup type is shown but cannot be changed; protected services that systemd has not
   loaded are missing; the list does not refresh by itself. `mmc` typed into Run says first that the 64-bit one cannot be started.
+
+## XP's own consoles: Shared Folders, Event Viewer and Services
+
+Three of XP's own snap-ins are in Control Panel's Administrative Tools ([plan](../plans/mmc.md), tasks 12 to 15), and open by
+the names they have on XP: `fsmgmt.msc`, `eventvwr.msc`, `services.msc`.
+
+```text
+Shared Folders ─► filemgmt.dll ─► netapi32 (0176, L0034) ─► lunaticshare.dll ─► smb-share ─► pkexec win4wine-shares ─► smbstatus
+Event Viewer   ─► els.dll ─► advapi32 (L0035) ─► lunaticevents.dll ─► linux-events ─► journalctl
+Services       ─► filemgmt.dll ─► Wine's own service manager (L0032, L0033, L0036)
+```
+
+- **The `.msc` files are ours.** `w4w extras` makes them from `linux-services.msc` with another snap-in's ID, since XP's own
+  hold image lists that Wine cannot read. They are in `system32` and `syswow64`: MMC turns the redirection of 32-bit programs
+  off. Snap-in extensions are off, which takes away the Services console's Extended tab: it stays blank here.
+- **Sessions and Open Files** come from `smbstatus`, which only root may ask. `win4wine-shares`, installed as root's copy by
+  `account-setup`, does two things: print that list, and end the `smbd` process of one visitor, after checking that it is one.
+  Members of `sambashare`, who may share folders and stop Samba anyway, need no password for it (the rule of `samba-setup`).
+  Samba cannot close a single file, so Close Open File says "not supported"; Close Session ends every connection of that
+  user from that computer.
+- **Share Permissions**: a usershare knows Everyone, for reading or for all. `lunaticshare.dll` refuses any other list ("not
+  supported"), since saving part of it could let in more people than the list says; Administrators may be in it, as the
+  console's wizard adds them. The page is XP's `aclui.dll`, for `mmc.exe` only: Wine's draws no check boxes and changes nothing.
+- **Who may read the journal is Linux's decision**: members of `systemd-journal` or `adm`. No root helper, no password, and
+  setup adds nobody. Others get "Access denied" for System and Security; Application holds the user's own programs and is open
+  to its user. `linux-events` checks the group first, since `journalctl` only prints a hint and an empty list.
+- **An event** has the journal's identifier as its source, a type from the entry's priority, the number 1 and one string, its
+  text. The Event Viewer looks up each source's message file in the registry, so the provider writes a volatile key for each
+  source when a log is read, gone with the session. It takes a log's newest 2000 entries when the log is opened, and keeps
+  them for 3 s, as the viewer opens a log several times in a row. Clearing and saving a log is refused.
+- **Services shows Wine's services**, not Linux's. Those that everything rests on, `RpcSs` among them, accept no stop (L0033),
+  as on Windows. A service's Properties lack XP's Dependencies tab (cause unknown), and Log On lists no hardware profiles.
 
 ## Access lists and Linux permissions (Wine 0120, 0185 to 0190)
 

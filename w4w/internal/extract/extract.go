@@ -193,8 +193,10 @@ var files = concat(
 		"agentpsh.dll", "agentsr.dll", "agtctl15.tlb", "agtintl.dll", "mslwvtts.dll",
 		"agt0409.dll", "agt0407.dll", "agt0411.dll"), "agent"),
 	// XP's Management Console, which shows our Linux Services (`w4w extras`,
-	// plans/mmc.md): the console itself, none of XP's snap-ins.
-	fromKeys(keys("mmc.exe", "mmcbase.dll", "mmcndmgr.dll", "mfc42u.dll"), "mmc"),
+	// plans/mmc.md), and XP's snap-ins that work here: Services and Shared
+	// Folders (filemgmt.dll) and Event Viewer (els.dll). aclui.dll is its page
+	// of permissions: Wine's shows no check boxes and changes nothing.
+	fromKeys(keys("mmc.exe", "mmcbase.dll", "mmcndmgr.dll", "mfc42u.dll", "filemgmt.dll", "els.dll", "aclui.dll"), "mmc"),
 	group("themes/Luna/Shell/NormalColor", "blue_ss.dll"),
 	group("themes/Luna/Shell/Homestead", "home_ss.dll"),
 	group("themes/Luna/Shell/Metallic", "metal_ss.dll"),
@@ -334,7 +336,8 @@ func missingGroups(output string) []string {
 			"accessories/synceng.dll", "accessories/banana.ani", "accessories/cmd.exe"},
 		"midi":       {"midi/gm.dls"},
 		"directplay": {"directplay/dplayx.dll", "directplay/dpwsockx.dll", "directplay/dplaysvr.exe"},
-		"mmc":        {"mmc/mmc.exe", "mmc/mmcbase.dll", "mmc/mmcndmgr.dll", "mmc/mfc42u.dll"},
+		"mmc": {"mmc/mmc.exe", "mmc/mmcbase.dll", "mmc/mmcndmgr.dll", "mmc/mfc42u.dll",
+			"mmc/filemgmt.dll", "mmc/els.dll", "mmc/aclui.dll"},
 	}
 	var out []string
 	for _, g := range AddedGroups {

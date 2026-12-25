@@ -31,6 +31,12 @@ same commands are in its menu when you right click it, and in its Properties.</l
 </ol>
 <p>This lasts until the computer is turned off or restarted. After that, the services are as they were set up. The startup type
 cannot be changed here.</p>
+<h2>To see a service's messages</h2>
+<p>Double click the service, and then click <b>Log</b>. The newest message is the last one.</p>
+<p>To see the messages of the whole system, click <b>Start</b>, <b>Control Panel</b>, <b>Performance and Maintenance</b>, <b>Administrative Tools</b>, and then
+<b>Event Viewer</b>. <b>Application</b> holds those of your own programs, <b>System</b> those of Linux and its services, and
+<b>Security</b> those about logging on and passwords. Double click a message to read all of it. The messages can be read here, but
+not cleared.</p>
 <h2>If it does not work</h2>
 <ul>
 <li><b>Start, Stop and Restart are gray.</b> The desktop itself needs this service, so it cannot be changed here. Start is also
@@ -38,9 +44,12 @@ gray while a service is running, and Stop while it is not.</li>
 <li><b>"Access denied" appears.</b> The password was wrong or was not typed. Try again.</li>
 <li><b>Something stopped working after you stopped a service.</b> Start it again. Without <b>NetworkManager</b> there is no
 network, without <b>cups</b> no printing, and without <b>udisks2</b> USB sticks do not open.</li>
+<li><b>The Log page or Event Viewer says that access is denied.</b> Only members of the Linux group <b>systemd-journal</b> or
+<b>adm</b> may read the system's messages. The Log page shows the command that adds you. Then log off and on again.</li>
 <li><b>The console does not close.</b> Close the Properties windows of its services first.</li>
 </ul>
-<p class="note">The services of Windows programs are not in this list.</p>
+<p class="note">The services of Windows programs are not in this list. They are in <b>Services</b>, also in <b>Administrative
+Tools</b>. Change something there only if a program's instructions say so.</p>
 </div>
 </body>
 </html>

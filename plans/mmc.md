@@ -1,9 +1,9 @@
 # Plan: Linux Services, a snap-in for XP's Management Console
 
-Status (2026-12-25): tasks 1 to 7 are finished and on the EeePC, where the user tried the changes with their password. From
-[Later](#later), the Startup Type, the toolbar and the Properties (tasks 8 to 10) are done on the bench, extras 87. **Next: task 11,
-the EeePC** (the user agreed on 2026-12-25 to being logged off for it). Then tasks 12 to 15, from the user's
-[decisions of 2026-12-25](#decisions-of-2026-12-25).
+Status (2026-12-25): tasks 1 to 10 and 12 to 15 are built; 12 to 15 on the bench only (extras 88, Wine up to L0036). The EeePC has
+extras 87 (tasks 8 to 10) in its prefix, not yet looked at in a session. **Next: extras 88 and the new Wine on the EeePC, then task 11's
+checks there and those of tasks 12 to 15**, with the user logged on ([what to check](#on-the-eeepc-tasks-11-to-15)). Open question to
+the user: whether `cr` joins `systemd-journal` there.
 
 | # | Task | Status | Where checked |
 |---|---|---|---|
@@ -17,11 +17,11 @@ the EeePC** (the user agreed on 2026-12-25 to being logged off for it). Then tas
 | 8 | Startup Type, and the services that are not loaded | done 2026-12-25 | bench; the helper on the EeePC's unit files |
 | 9 | Start, Stop and Restart on the toolbar | done 2026-12-25 | bench |
 | 10 | Properties: General and Dependencies | done 2026-12-25 | bench |
-| 11 | Tasks 8 to 10 on the EeePC | in progress 2026-12-25 | |
-| 12 | Shared Folders, with Sessions and Open Files from Samba | open | |
-| 13 | The log in a service's Properties, for members of `systemd-journal` or `adm` | open | |
-| 14 | XP's own Services console, for Wine's services | open | |
-| 15 | Event Viewer with the journal, for the same groups | open | |
+| 11 | Tasks 8 to 10 on the EeePC | installed 2026-12-25 (25e2026f, extras 87); the checks in the session are open | |
+| 12 | Shared Folders, with Sessions and Open Files from Samba | done 2026-12-25 | bench, with a second computer |
+| 13 | The log in a service's Properties, for members of `systemd-journal` or `adm` | done 2026-12-25 | bench, with a stand-in for journalctl; the helper's command on the EeePC |
+| 14 | XP's own Services console, for Wine's services | done 2026-12-25 | bench |
+| 15 | Event Viewer with the journal, for the same groups | done 2026-12-25 | bench, with a stand-in for journalctl |
 
 ![Linux Services on the EeePC with the menu of the bluetooth service](../docs/images/showcase/linux-services.png)
 
@@ -75,6 +75,42 @@ the EeePC** (the user agreed on 2026-12-25 to being logged off for it). Then tas
 (extras 87). Then, logged on: time to the filled list (before: 4.7 s, then 3.4 to 4.0 s) and to an open Properties window, the types of
 `bluetooth` (Automatic) and `ModemManager` (Manual), a Properties window whose buttons ask for the password (the user types it),
 `bluetooth` active and enabled at the end. New pictures for the showcase (list and Properties), an entry in LOG.md.
+
+## Tasks 12 to 15
+
+**As built** (2026-12-25, bench; how it works: [architecture](../docs/architecture.md#xps-own-consoles-shared-folders-event-viewer-and-services)):
+
+- All three consoles are in Control Panel, Performance and Maintenance, Administrative Tools. That folder was missing there: XP's `shell32`
+  registers it in a section for NT, which nothing had taken over (`adminToolsRegistry` in extras).
+- **"MMC cannot open the file"** had two causes: MMC turns file redirection off, so the `.msc` files must be in `system32` and in
+  `syswow64`; and `AllExtensionsEnabled="false"` needs an `<Extensions/>` inside the `Snapin`.
+- **Shared Folders** (12): Wine L0034. Close Open File gives error 50, as Samba cannot close one file. Share Permissions needs XP's
+  `aclui.dll` (Wine's shows no check boxes); a list that a usershare cannot keep is refused, not saved in part.
+- **Log** (13) and **Event Viewer** (15): one helper, `linux-events`. On the EeePC `journalctl` takes 0.6 s for 2000 entries. `cr` is in
+  neither `adm` nor `systemd-journal` there, so the Log page will name the command, and System and Security will say "Access denied".
+  Setup adds nobody to a group.
+- els.dll's needs: a list `Sources` in each log's key (else the column Source is blank), a key for every source with its message file,
+  and no other key below `Services\Eventlog`, each of which it takes for a log (Wine L0036).
+- **Services** (14): Wine L0032 (Properties said "Invalid level"), L0033 (one click on Remote Procedure Call ended the session).
+  Properties no longer crashes: the function it needs is there since Wine 0242.
+- Tests: `tests/linux_events.py`, `tests/event-log.c`, `tests/service-manager.c`, more in `tests/netshare.c`, `smb_share.py`, `account_setup.py`
+  and `samba_setup.py`.
+- Checked in the consoles on the bench, 14:22 to 14:25, everything set up by extras: Shares, Sessions and Open Files with a second computer; a Deny
+  gives "Unable to save permission changes ... Request not supported." and the share stays as it was; Start, Stop, Pause and Restart
+  are grey for Remote Procedure Call. Event Viewer (System, an error's properties); the Log page of cups, whose newest message is last; Stop Sharing asks, without
+  naming the visitors, and No keeps the share; Close Session empties the list.
+- Not as on XP: a service's Properties have no Dependencies tab (cause not looked into), and Log On has an empty list of profiles.
+- State at 14:26: the five Wine patches are committed (369c497e to 0b69adef), not pushed. To commit: the journal part (staged), the shares part, the
+  consoles in `w4w` with docs, help and pictures. The new Wine is on the EeePC (`.local/wine-install`, the same checksum as here); its
+  checkout, bridge and prefix are still at 25e2026f, extras 87.
+- Seen once and not looked into: a click on the console behind a message box made the box's title inactive, and it took no keys any more; its
+  OK button worked.
+
+### On the EeePC: tasks 11 to 15
+
+With the user logged on: task 11's list above; Administrative Tools in Control Panel; Shared Folders with a phone or a second computer
+connected, then Close Session (asks for no password); Log and Event Viewer, first as `cr` is now, and with `systemd-journal` only
+if the user wants it; Services: Stop is grey for Remote Procedure Call. New pictures for the showcase.
 
 ## Decisions of 2026-12-25
 
@@ -597,18 +633,11 @@ nothing, except that opening an `.msc` file fails.
 
 Not part of this plan. Each needs a decision of its own:
 
-- Startup Type, toolbar and Properties: built, tasks 8 to 10.
-- **The journal's last lines in Properties**: decision 1.
+- Startup Type, toolbar and Properties: built, tasks 8 to 10. The log, Shared Folders, Services and Event Viewer: tasks 12 to 15.
 - **Changing the startup type** (`systemctl enable` and `disable`), which would outlast a restart. Not planned.
-- **XP's own Services console** for Wine's services (`filemgmt.dll`). It worked on the bench, except:
-  - Its Properties crash: `cfgmgr32!CM_Get_Hardware_Profile_Info_ExW` is a stub. After it, `filemgmt.dll` also imports
-    `CM_Get_HW_Prof_Flags_ExW` and `CM_Set_HW_Prof_Flags_ExW`, both stubs too.
-  - XP's `services.msc` needs `ImageList_ReadEx` in `comctl32_v6`. Wine has `ImageList_Read` to build it on, and
-    `ImageList_WriteEx` as a model. Other consoles may need more.
-  - Its Extended tab is blank (cause unknown; it is an HTML page).
-  - It must not be able to stop what the session needs ([above](#how-windows-services-work-today)).
-- **Shared Folders** (also in `filemgmt.dll`): decision 2.
-- **Event Viewer with the journal**: decision 1.
+- **XP's own `.msc` files** need `ImageList_ReadEx` in `comctl32_v6`. Wine has `ImageList_Read` to build it on, and
+  `ImageList_WriteEx` as a model. Ours, written by hand, do without.
+- **The Services console's Extended tab** is blank (cause unknown; it is an HTML page), so our console leaves it out.
 - **Device Manager** (planned on its own), **Local Users and Groups and Disk Management** lack functions or DLLs in Wine.
   `pe-imports.py` in `.local/mmc-research/` lists missing imports, but not stubs.
 - **`mmc` typed into Run** should first show the message about the 64-bit MMC, as any start without `/32` does: `App Paths`

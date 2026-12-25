@@ -67,7 +67,8 @@ for programs with an Access database (plans/jet.md); XP's accessories and games
 (Paint, Calculator, WordPad, Solitaire, Pinball ...) from the INFs of XP's
 optional components, and the New menu's items (w4w xp-components,
 plans/accessories.md); XP's Management Console with our Linux Services
-(lunaticsvc.dll, linux-services, plans/mmc.md). This applies them to a prefix made by w4w create, with
+(lunaticsvc.dll, linux-services, plans/mmc.md) and XP's Services, Shared Folders and Event
+Viewer (lunaticevents.dll, linux-events). This applies them to a prefix made by w4w create, with
 w4w xp-prefix's own code, and again when they change.
 
   w4w extras PREFIX --wine WINE      apply (scripts/setup.sh runs it)
@@ -82,7 +83,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "87"
+const Version = "88"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -102,7 +103,7 @@ var (
 	helpers = []string{"xptray.exe", "autoplay.exe", "startmenu.exe", "iexplore.exe", "linux-links.exe", "linux-launch.exe",
 		"linuxcols.dll", "iso-mount", "iso-disc.ico", "floppy-image.ico", "lunaticnp.dll", "smb-connect", "lunaticshare.dll",
 		"smb-share", "lunaticaccounts.dll", "account", "lunaticsynth.dll", "lunaticcompat.dll", "floppy-format",
-		"lunaticsvc.dll", "linux-services", "linux-services.msc", "linux-services.ico"}
+		"lunaticsvc.dll", "linux-services", "linux-services.msc", "linux-services.ico", "lunaticevents.dll", "linux-events"}
 	// The Python helpers that C programs took over, taken out of C:\xp\bin.
 	oldHelpers = []string{"iso_mount.py", "smb_connect.py", "smb_share.py", "posix_acl.py", "wine_dacl.py",
 		"account.py"}
@@ -685,8 +686,7 @@ func directPlayRegistry() *xpprefix.Reg {
 	return r
 }
 
-// consoleFiles are XP's Management Console (assets/mmc, plans/mmc.md), without
-// any of XP's snap-ins. With duser.dll they go to C:\xp\mmc, never over Wine's
+// consoleFiles are XP's Management Console (assets/mmc, plans/mmc.md). With duser.dll they go to C:\xp\mmc, never over Wine's
 // system DLLs: Wine has an mmcndmgr.dll of its own, which only tells a version.
 var consoleFiles = []string{"mmc.exe", "mmcbase.dll", "mmcndmgr.dll", "mfc42u.dll"}
 
@@ -697,6 +697,47 @@ const (
 	servicesNode   = "{6D2A7F11-3C0E-4B7E-9D55-1F0E528A7701}"
 	servicesAbout  = "{6D2A7F13-3C0E-4B7E-9D55-1F0E528A7701}"
 )
+
+// consoles are XP's consoles that work here, with the snap-in DLLs (assets/mmc)
+// that they need, as XP names and describes them. XP's own console files hold
+// image lists that Wine's comctl32 cannot read, so ours are made from Linux
+// Services' (consoleFile). They go into both system directories: the shell
+// finds them in the 32-bit one, and MMC, which knows 64-bit Windows, opens that
+// path in the other.
+var consoles = []struct{ title, dll, snapin, id, file, icon, description string }{
+	{"Services", "filemgmt.dll", "{58221C66-EA27-11CF-ADCF-00AA00A80033}", "{6D2A7F14-3C0E-4B7E-9D55-1F0E528A7701}",
+		"services.msc", `C:\xp\mmc\filemgmt.dll|0`, "Start, stop, and configure Windows services."},
+	{"Shared Folders", "filemgmt.dll", "{58221C65-EA27-11CF-ADCF-00AA00A80033}", "{6D2A7F15-3C0E-4B7E-9D55-1F0E528A7701}",
+		"fsmgmt.msc", `C:\xp\mmc\filemgmt.dll|1`, "See who uses this computer's shared folders and their open files."},
+	{"Event Viewer", "els.dll", "{975797FC-4E2A-11D0-B702-00C04FD8DBF7}", "{6D2A7F16-3C0E-4B7E-9D55-1F0E528A7701}",
+		"eventvwr.msc", `C:\xp\mmc\els.dll|0`, "Display the messages of the Linux system and its programs."},
+}
+
+// The IDs in linux-services.msc that another console has others for: the
+// file's own, and the snap-in's.
+const servicesConsole = "{6D2A7F12-3C0E-4B7E-9D55-1F0E528A7701}"
+
+// consoleFile makes a console of the text of linux-services.msc: another
+// snap-in under another title. Without the Extended view, a web page beside
+// the list, which stays empty here.
+func consoleFile(text, title, snapin, id string) string {
+	return strings.NewReplacer(servicesConsole, id, servicesSnapin, snapin, "Linux Services", title,
+		`AllExtensionsEnabled="true"/>`, `AllExtensionsEnabled="false"><Extensions/></Snapin>`).Replace(text)
+}
+
+// eventLogRegistry names our event log provider and the logs that XP's Event
+// Viewer lists (xp-explorer/helpers/lunaticevents.c, which adds their sources
+// while it reads them). The Eventlog service's own Parameters key would be listed too (Wine patch L0036).
+func eventLogRegistry() string {
+	r := xpprefix.NewReg()
+	r.Add(`HKLM\Software\win4wine`, "EventLogProvider", `C:\xp\bin\lunaticevents.dll`)
+	service := `HKLM\System\CurrentControlSet\Services\Eventlog`
+	r.Add(service, "ServiceDll", `C:\windows\system32\wevtsvc.dll`)
+	for _, log := range []string{"Application", "Security", "System"} {
+		r.AddMulti(service+`\`+log, "Sources", nil)
+	}
+	return r.Text() + "[-HKEY_LOCAL_MACHINE\\System\\CurrentControlSet\\Services\\Eventlog\\Parameters]\r\n\r\n"
+}
 
 // hasConsole is whether XP's Management Console was extracted.
 func hasConsole(assets string) bool {
@@ -715,6 +756,8 @@ func hasConsole(assets string) bool {
 func consoleRegistry() *xpprefix.Reg {
 	r := xpprefix.NewReg()
 	r.Add(`HKCU\Software\Wine\AppDefaults\mmc.exe\DllOverrides`, "mmcndmgr", "native")
+	// Shared Folders' Share Permissions: Wine's page shows no check boxes and changes nothing.
+	r.Add(`HKCU\Software\Wine\AppDefaults\mmc.exe\DllOverrides`, "aclui", "native,builtin")
 	r.Add(`HKCR\.msc`, def, "MSCFile")
 	class := `HKCR\MSCFile`
 	r.Add(class, def, "Microsoft Common Console Document")
@@ -761,6 +804,29 @@ func installConsole(assets, prefix, wine string) {
 	xpprefix.SaveShortcut(wine, prefix, env(prefix), xpprefix.AccessoryLink(assets, prefix, "system", "Linux Services.lnk"),
 		`C:\xp\mmc\mmc.exe`, `/32 "C:\xp\bin\linux-services.msc"`, `C:\xp\mmc`, `C:\xp\bin\linux-services.ico`,
 		"Starts and stops the services of the Linux system")
+
+	regedit(wine, prefix, eventLogRegistry())
+	for _, text := range adminToolsRegistry(assets) {
+		regedit(wine, prefix, text)
+	}
+	text, err := os.ReadFile(filepath.Join(bridge(), "linux-services.msc"))
+	must(err)
+	for _, c := range consoles {
+		if !pyshutil.IsFile(filepath.Join(assets, "mmc", c.dll)) {
+			fmt.Printf("* Left out: %s, which was not extracted\n", c.title)
+			continue
+		}
+		if code := xputil.Run(e, false, 0, wine, `C:\windows\syswow64\regsvr32.exe`, "/s", `C:\xp\mmc\`+c.dll); code != 0 {
+			fmt.Printf("* %s did not register (regsvr32 returned %d)\n", c.dll, code)
+		}
+		// Where XP has them, so that Run finds them by name.
+		for _, system := range []string{"syswow64", "system32"} {
+			must(xputil.WriteText(filepath.Join(prefix, "drive_c/windows", system, c.file),
+				consoleFile(string(text), c.title, c.snapin, c.id)))
+		}
+		xpprefix.SaveShortcut(wine, prefix, env(prefix), xpprefix.AdministrativeLink(c.title+".lnk"),
+			`C:\xp\mmc\mmc.exe`, `/32 "C:\windows\system32\`+c.file+`"`, `C:\xp\mmc`, c.icon, c.description)
+	}
 }
 
 // hasData is whether XP's database components were extracted.
@@ -1126,6 +1192,19 @@ func findRegistry(assets string) string {
 	return xpreg.HiveEntries(shell32, "HKLM", []string{explorer + `\Desktop\NameSpace\` + docFindFolder,
 		explorer + `\Desktop\NameSpace\` + computerFindFolder, explorer + `\FindExtensions`},
 		xpreg.Options{Extra: map[string]string{"_SYS_MOD_PATH": `%SystemRoot%\system32\shell32.dll`}})
+}
+
+// adminToolsRegistry is Control Panel's Administrative Tools (in the category
+// Performance and Maintenance): a folder that stands for the Start menu's
+// folder of that name, as XP's shell32.dll registers it (its REGINST's section
+// for NT). XP's consoles are in it (plans/mmc.md).
+func adminToolsRegistry(assets string) []string {
+	shell32 := reginst(filepath.Join(assets, "system32/shell32.dll"), "")
+	const folder = `{D20EA4E1-3957-11d2-A40B-0C5020524153}`
+	options := xpreg.Options{Install: []string{"RegDllNT"}, Extra: map[string]string{"11": `%SystemRoot%\system32`}}
+	return []string{xpreg.HiveEntries(shell32, "HKCR", []string{`CLSID\` + folder}, options),
+		xpreg.HiveEntries(shell32, "HKLM",
+			[]string{`Software\Microsoft\Windows\CurrentVersion\Explorer\ControlPanel\NameSpace\` + folder}, options)}
 }
 
 // hasSearch is whether XP's Search Companion was extracted: srchasst.inf, which
@@ -1583,6 +1662,10 @@ func copyFiles(assets, prefix string) {
 		for _, name := range consoleFiles {
 			copyIf(filepath.Join(assets, "mmc", name), filepath.Join(xp, "mmc", name))
 		}
+		for _, c := range consoles {
+			copyIf(filepath.Join(assets, "mmc", c.dll), filepath.Join(xp, "mmc", c.dll))
+		}
+		copyIf(filepath.Join(assets, "mmc/aclui.dll"), filepath.Join(xp, "mmc/aclui.dll"))
 		copyIf(filepath.Join(assets, "system32/duser.dll"), filepath.Join(xp, "mmc/duser.dll"))
 	}
 	// Ours, so that XP Explorer's stage() keeps the common controls 6 assembly
@@ -1881,7 +1964,7 @@ func apply(prefix, wine string) error {
 	}
 	// After installIE, whose wineboot registers Wine's own classes again.
 	if hasConsole(assets) {
-		fmt.Println("* XP's Management Console with Linux Services")
+		fmt.Println("* XP's Management Console with Linux Services, Services, Shared Folders and Event Viewer")
 		installConsole(assets, prefix, wine)
 		stop(wine, prefix)
 	} else {

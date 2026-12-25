@@ -9,6 +9,26 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Shared Folders, Event Viewer and Services
+
+Three more of XP's own consoles are in Control Panel's Administrative Tools, and what they show is real ([plan](../plans/mmc.md)).
+
+**Shared Folders** lists the visitors of the folders that XP shares through Samba: which computer is connected, since when, and
+which files it has open. Close Session disconnects it.
+
+<img src="images/showcase/shared-folders-sessions.png" alt="XP's Shared Folders console at Sessions: the user Guest from the computer w4w-svc-laptop, one open file, connected for 56 seconds" width="800" />
+
+**Event Viewer** reads systemd's journal: the system's messages under System, logons and passwords under Security, and those of the
+user's own programs under Application. Linux decides who may read them: members of the group `systemd-journal` or `adm`.
+
+<img src="images/showcase/event-viewer.png" alt="XP's Event Viewer at System: a list of messages of Linux services with type, date, time and source" width="800" />
+
+**Services** shows the services of Windows programs, those of Wine. The Linux ones are in a console of ours, below.
+
+<img src="images/showcase/administrative-tools.png" alt="The folder Administrative Tools of XP's Control Panel with Event Viewer, Services and Shared Folders" width="640" />
+
+*Bench, with a stand-in for the journal and a second computer in a container, 2026-12-25.*
+
 ## Linux Services in XP's Management Console
 
 Start » All Programs » Accessories » System Tools » Linux Services opens XP's own Management Console (`mmc.exe`) with a snap-in of
@@ -19,9 +39,11 @@ administrator's password. They are greyed for the services that the desktop itse
 <img src="images/showcase/linux-services.png" alt="The Linux Services console: a tree with Linux Services on the left, a list with Name, Description and Status on the right, and the menu of the running bluetooth service with Start (grey), Stop, Restart, Refresh and Help" width="800" />
 
 A double click opens a service's Properties: the program behind it, how it starts, since when it has been running, its memory, and on the
-second page what it depends on. Its buttons are also on the console's toolbar.
+second page what it depends on. The third page shows its last messages. The buttons are also on the console's toolbar.
 
 <img src="images/showcase/linux-services-properties.png" alt="Properties for cups over the Linux Services console: service name, description, program, startup type Automatic, runs as root, memory, status Started with a date, and the buttons Start (grey), Stop and Restart" width="800" />
+
+<img src="images/showcase/linux-services-log.png" alt="Properties for cups at the page Log: what the service wrote, each message with date and time, the newest last" width="800" />
 
 <img src="images/showcase/linux-services-start-menu.png" alt="The Start menu open at All Programs, Accessories, System Tools, with Linux Services selected and its tooltip" width="640" />
 

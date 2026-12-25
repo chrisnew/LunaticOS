@@ -42,6 +42,24 @@ func TestFindRegistry(t *testing.T) {
 	}
 }
 
+// Administrative Tools in Control Panel, where XP's consoles are, and none of
+// the other folders of its section.
+func TestAdminToolsRegistry(t *testing.T) {
+	text := strings.Join(adminToolsRegistry(assets(t, "system32/shell32.dll")), "")
+	folder := `{D20EA4E1-3957-11d2-A40B-0C5020524153}`
+	for _, want := range []string{
+		`[HKEY_CLASSES_ROOT\CLSID\` + folder + `\Instance\InitPropertyBag]`, `"TargetSpecialFolder"="0x002f"`,
+		`\ControlPanel\NameSpace\` + folder + "]\r\n@=\"Administrative Tools\"",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "%_SYS_MOD_PATH%") || strings.Contains(text, "%11%") || strings.Contains(text, "0C5020524152") {
+		t.Errorf("not only that folder, or a name not filled in:\n%s", text)
+	}
+}
+
 // scripts/wine-mono.sh installs the version that extras registers, and the
 // marker names it, so that a prefix made before it was there gets it.
 func TestMono(t *testing.T) {
@@ -135,6 +153,7 @@ func TestConsole(t *testing.T) {
 	for _, want := range []string{
 		`[HKEY_CLASSES_ROOT\MSCFile\shell\open\command]` + "\r\n" + `@="\"C:\\xp\\mmc\\mmc.exe\" /32 \"%1\" %*"`,
 		`[HKEY_LOCAL_MACHINE\Software\Microsoft\MMC\SnapIns\` + servicesSnapin + `\StandAlone]`,
+		`"aclui"="native,builtin"`,
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in:\n%s", want, text)
@@ -154,6 +173,31 @@ func TestConsole(t *testing.T) {
 	for _, no := range []string{"<Bitmap", "<Icon"} {
 		if strings.Contains(string(console), no) {
 			t.Errorf("the console file has %s: write it by hand", no)
+		}
+	}
+	// The other consoles are made from it.
+	for _, c := range consoles {
+		text := consoleFile(string(console), c.title, c.snapin, c.id)
+		if strings.Contains(text, servicesSnapin) || strings.Contains(text, "Linux") || !strings.Contains(text, ">"+c.title+"<") ||
+			strings.Count(text, c.snapin) != 2 || strings.Count(text, c.id) != 1 ||
+			strings.Count(text, "<Extensions/></Snapin>") != 2 {
+			t.Errorf("not a console of its own:\n%s", text)
+		}
+	}
+}
+
+// XP's Event Viewer: our provider, three logs whose sources all have its text,
+// and no fourth from the service's Parameters key.
+func TestEventLogRegistry(t *testing.T) {
+	text := eventLogRegistry()
+	for _, want := range []string{
+		`"EventLogProvider"="C:\\xp\\bin\\lunaticevents.dll"`,
+		`[HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\Eventlog\Security]`,
+		`"ServiceDll"="C:\\windows\\system32\\wevtsvc.dll"`,
+		`[-HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\Eventlog\Parameters]`,
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %s in:\n%s", want, text)
 		}
 	}
 }

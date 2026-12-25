@@ -183,6 +183,11 @@ func AccessoryLink(assets, prefix, kind, name string) string {
 	return programs + `\` + folder + `\` + name
 }
 
+// AdministrativeLink is where NAME is in Control Panel's Administrative Tools.
+func AdministrativeLink(name string) string {
+	return programs + `\Administrative Tools\` + name
+}
+
 // SaveShortcut creates an XP Start menu link with the Shell Link API.
 func SaveShortcut(wine, prefix string, env []string, link, target, arguments, directory, icon, desc string) {
 	helper := filepath.Join(bin(), "linux-links.exe")
