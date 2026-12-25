@@ -102,6 +102,19 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-26: Security Center, Backup and System Restore (extras 96, Wine up to L0054, repo 50c9be57)
+
+- **What:** with the user's yes, nobody logged on. `apt-get install --no-install-recommends timeshift`; the checkout to 50c9be57 (before:
+  187ceb7c); `w4w/build.sh`; `w4w extract --only=security --only=backup --only=restore` from the XP ISO; `bridge-wm/build.sh`; `account-setup
+  --user cr`; the new Wine with `wine/container-build.sh --deploy` (patch digest 1c5ea19d…); `tools/eeepc/prefix-steps.sh`.
+- **Why:** the rest of [plans/control-panel.md](../../plans/control-panel.md), and the faults the user found on 2026-12-25: a scheduled `cmd.exe`
+  without a window (Wine L0054), the Scheduled Tasks icon.
+- **Result:** the prefix steps took 784 s, without an error or warning; `.xp-extras` says 96; `account-setup --check` passes. **Not yet looked at in
+  a session.**
+- **Undo:** `wine-install-old` is the Wine before (up to L0043); the registry before is in `.local/prefix-system.reg.before-96` and
+  `prefix-user.reg.before-96`; `git checkout 187ceb7c`; `sudo apt-get remove timeshift`.
+- **Setup:** yes, `scripts/setup.sh` does each of these steps.
+
 ### 2026-12-25: Windows Firewall switched on
 
 - **What:** by the user, in XP's Windows Firewall dialog: On, and an exception of their own, "Test Port 1234" (1234/tcp).
