@@ -68,7 +68,8 @@ for programs with an Access database (plans/jet.md); XP's accessories and games
 optional components, and the New menu's items (w4w xp-components,
 plans/accessories.md); XP's Management Console with our Linux Services
 (lunaticsvc.dll, linux-services, plans/mmc.md) and XP's Services, Shared Folders and Event
-Viewer (lunaticevents.dll, linux-events). This applies them to a prefix made by w4w create, with
+Viewer (lunaticevents.dll, linux-events); XP's Scheduled Tasks
+(plans/control-panel.md). This applies them to a prefix made by w4w create, with
 w4w xp-prefix's own code, and again when they change.
 
   w4w extras PREFIX --wine WINE      apply (scripts/setup.sh runs it)
@@ -83,7 +84,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "88"
+const Version = "89"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -827,6 +828,58 @@ func installConsole(assets, prefix, wine string) {
 		xpprefix.SaveShortcut(wine, prefix, env(prefix), xpprefix.AdministrativeLink(c.title+".lnk"),
 			`C:\xp\mmc\mmc.exe`, `/32 "C:\windows\system32\`+c.file+`"`, `C:\xp\mmc`, c.icon, c.description)
 	}
+}
+
+// Scheduled Tasks: the folder, and what the shell asks about a .job file.
+const (
+	tasksFolder     = "{D6277990-4C6A-11CF-8D87-00AA0060F5BF}"
+	tasksIcons      = "{DD2110F0-9EEF-11CF-8D8E-00AA0060F5BF}"
+	tasksProperties = "{797F1E90-9EDD-11CF-8D8E-00AA0060F5BF}"
+	tasksDLL        = `C:\xp\mstask.dll`
+)
+
+func hasTasks(assets string) bool {
+	return pyshutil.IsFile(filepath.Join(assets, "tasks/mstask.dll"))
+}
+
+// tasksRegistry is what the CD's MSTASK.INF registers for the shell, with the
+// DLL beside Explorer: the one in the system directory stays Wine's, whose
+// classes ({148BD520-…} and {148BD52A-…}, the API) every program gets. Only
+// Explorer loads XP's. Beside it, because Control Panel's categories ask for the
+// icon as "mstask.dll,-100", without a path.
+func tasksRegistry() *xpprefix.Reg {
+	r := xpprefix.NewReg()
+	r.Add(`HKCU\Software\Wine\AppDefaults\xp-explorer.exe\DllOverrides`, "mstask", "native,builtin")
+	for _, c := range [][2]string{{tasksFolder, "Scheduled Tasks"}, {tasksIcons, "Scheduling UI icon handler"},
+		{tasksProperties, "Scheduling UI property sheet handler"}} {
+		class := `HKCR\CLSID\` + c[0]
+		r.Add(class, def, c[1])
+		r.Add(class+`\InProcServer32`, def, tasksDLL)
+		r.Add(class+`\InProcServer32`, "ThreadingModel", "Both")
+		r.Add(`HKLM\Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved`, c[0], c[1])
+	}
+	folder := `HKCR\CLSID\` + tasksFolder
+	r.Add(folder, "LocalizedString", "@"+tasksDLL+",-3408")
+	r.Add(folder+`\DefaultIcon`, def, tasksDLL+",-100")
+	r.Add(folder+`\ShellFolder`, "Attributes", "00000021", "REG_BINARY")
+	r.Add(`HKLM\Software\Microsoft\Windows\CurrentVersion\Explorer\ControlPanel\NameSpace\`+tasksFolder, def, "Scheduled Tasks")
+	r.Add(`HKCR\.job`, def, "JobObject")
+	r.Add(`HKCR\JobObject`, def, "Task Scheduler Task Object")
+	r.Add(`HKCR\JobObject\CLSID`, def, "{148BD520-A2AB-11CE-B11F-00AA00530503}")
+	r.AddKey(`HKCR\JobObject\shell`)
+	r.AddKey(`HKCR\JobObject\shellex\PropertySheetHandlers\` + tasksProperties)
+	r.Add(`HKCR\JobObject\shellex\IconHandler`, def, tasksIcons)
+	r.Add(`HKLM\Software\Microsoft\SchedulingAgent`, "TasksFolder", `C:\windows\Tasks`)
+	r.Add(`HKLM\Software\Microsoft\SchedulingAgent`, "LogPath", `C:\windows\SchedLgU.Txt`)
+	return r
+}
+
+// installTasks registers the folder, and links it in System Tools as XP does.
+func installTasks(assets, prefix, wine string) {
+	regedit(wine, prefix, tasksRegistry().Text())
+	xpprefix.SaveShortcut(wine, prefix, env(prefix), xpprefix.AccessoryLink(assets, prefix, "system", "Scheduled Tasks.lnk"),
+		`C:\xp\xp-explorer.exe`, `::{20D04FE0-3AEA-1069-A2D8-08002B30309D}\::{21EC2020-3AEA-1069-A2DD-08002B30309D}\::`+tasksFolder,
+		"", tasksDLL+",-100", "Schedules programs to run at a time you choose")
 }
 
 // hasData is whether XP's database components were extracted.
@@ -1668,6 +1721,9 @@ func copyFiles(assets, prefix string) {
 		copyIf(filepath.Join(assets, "mmc/aclui.dll"), filepath.Join(xp, "mmc/aclui.dll"))
 		copyIf(filepath.Join(assets, "system32/duser.dll"), filepath.Join(xp, "mmc/duser.dll"))
 	}
+	if hasTasks(assets) {
+		copyIf(filepath.Join(assets, "tasks/mstask.dll"), filepath.Join(xp, "mstask.dll"))
+	}
 	// Ours, so that XP Explorer's stage() keeps the common controls 6 assembly
 	// in winsxs and puts XP's comctl32 beside rundll32 (Wine patch 0149).
 	must(xputil.WriteText(filepath.Join(prefix, ".patched-wine"), "1\n"))
@@ -1969,6 +2025,13 @@ func apply(prefix, wine string) error {
 		stop(wine, prefix)
 	} else {
 		fmt.Println("* Left out: XP's Management Console (Linux Services), which was not extracted")
+	}
+	if hasTasks(assets) {
+		fmt.Println("* XP's Scheduled Tasks")
+		installTasks(assets, prefix, wine)
+		stop(wine, prefix)
+	} else {
+		fmt.Println("* Left out: XP's Scheduled Tasks, which was not extracted")
 	}
 	state := wanted(wine)
 	if hasMono() {

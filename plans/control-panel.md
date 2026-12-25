@@ -1,8 +1,8 @@
 # Plan: the Control Panel entries that lead nowhere
 
-Status (2026-12-25): **task 1 is done on the bench, task 2 is in progress.** D1 to D6 are answered, no question is open. The user
+Status (2026-12-25): **tasks 0, 1 and 2 are done on the bench.** D1 to D6 are answered, no question is open. The user
 said "you can start working" on 2026-12-25; the work is on branch `control-panel` in the worktree `.local/control-panel` (its own
-`.local/wine-*`), so that it does not mix with other sessions in the main checkout. Next: task 2, then 4. Task 10 (the EeePC) needs the
+`.local/wine-*`), so that it does not mix with other sessions in the main checkout. Next: task 4, then 3. Task 10 (the EeePC) needs the
 user's yes.
 
 Goal: every entry in Control Panel's category view does its job, or says that it is not there. Reported by the user on 2026-12-25:
@@ -23,9 +23,9 @@ and icons from the user's CD at run time, as `lunaticbt.c` does. This is the rul
 
 | # | Task | Needs | Status | Where checked | Commit |
 |---|---|---|---|---|---|
-| 0 | Click every entry of every category and list the dead ones | – | open | | |
+| 0 | Click every entry of every category and list the dead ones | – | **done 2026-12-25** | bench, `w4w-control2` | the one with this line |
 | 1 | The workplace connection says "Not implemented yet" | – | **done 2026-12-25** | bench, `w4w-cp1` | the one with this line |
-| 2 | Scheduled Tasks: XP's folder and wizard | – | in progress | | |
+| 2 | Scheduled Tasks: XP's folder and wizard | – | **done 2026-12-25** | bench, `w4w-cp2` and `w4w-cp3` | Wine L0029, L0030, L0031, and the one with this line |
 | 3 | Phone and Modem Options: icon and an answer | – | open | | |
 | 4 | Remote Desktop: icon and Remote tab | – | open | | |
 | 5 | Windows Firewall over UFW | – | open | | |
@@ -111,6 +111,19 @@ Open each category, click each task, icon, See Also link and Troubleshooter, and
 happened. The `bench-driver` agent can do it. Expected dead, because the file shell32 names is not in the prefix: those of the
 table above and of task 9. This list is also the final check of the plan.
 
+**The list (2026-12-25, bench, before tasks 1 and 2):**
+
+| What happens | Entries |
+|---|---|
+| Nothing | Appearance: Fonts, High Contrast, troubleshooters Display and Sound. Printers: Add Hardware (no icon either), troubleshooters Hardware, Printing, Home Networking. Network: the workplace connection (task 1), Change Windows Firewall settings, Phone and Modem Options (no icon), troubleshooters Home Networking and Internet Explorer, Network Diagnostics. Date and Time: Scheduled Tasks (task 2). Sounds: Accessibility Sound Options, troubleshooters Sound and DVD. Accessibility: Adjust the contrast. Performance: troubleshooter Startup and Shutdown. The Security Center category |
+| "Windows cannot find ..." | `accwiz.exe` (Configure Windows to work for your vision, hearing, and mobility needs), `ntbackup.exe` (Back up your data), `restore\rstrui.exe` (System Restore, no icon) |
+| "Not implemented yet." | Set up a home or small office network, Set up a wireless network |
+| The wrong tab | desktop background, screen saver and screen resolution all open Themes; Mouse Pointers opens Pointer Options; the Internet connection opens General instead of Connections; File Types opens General; Remote Desktop opens General (no icon); system volume and speaker settings open Sounds, and the Volume tab is sometimes missing |
+| Something odd | the User Account Picture has no icon and opens the list of users; On-Screen Keyboard opens with a box "Warning message: Cannot create dialog"; Windows Update shows a "File Download" warning for `redir`; most categories lack "or pick a Control Panel icon" |
+| A drive's Properties, Tools | Backup Now: the Backup program is not installed; Defragment Now is grey ("No defragmentation tool is currently installed"); General has no Disk Cleanup |
+
+Everything else opened what it says.
+
 ## Task 1: the workplace connection
 
 `xp-explorer/helpers/notimpl.c` gets a fourth name, `netshell.dll`, with the entry point `StartNCW` and the title "New Connection
@@ -152,7 +165,7 @@ box, and OK closes it. My Network Places, the Start menu and Classic View are th
   run every day.
 - "Every N days" counts from today, not from the start date; "every N weeks" has the same fault.
 - Monthly tasks (by date and by weekday), "When I log on" and "When my computer starts" never run.
-- The timer is armed only after a change in `C:\\windows\\Tasks`, not when the service starts: a daily task would stop after a new logon
+- The timer is armed only after a change in `C:\windows\Tasks`, not when the service starts: a daily task would stop after a new logon
   until something touches the folder.
 - Account information: XP's `mstask.dll` sets it over the RPC interface `sasec`, which Microsoft publishes ([MS-TSCH], 3.2.5.3 and
   appendix A.2) and Wine's service does not have. Probably the cause of the box in step 4.
@@ -160,6 +173,25 @@ box, and OK closes it. My Network Places, the Start menu and Classic View are th
 So two Wine patches: the triggers, and `sasec` (accepts the account, keeps no password).
 
 Commit: `xp-explorer: Scheduled Tasks opens XP's own`. Showcase: the folder with a task and the wizard. Help: step 6.
+
+**As built (2026-12-25, extras 89):** [showcase](../docs/showcase.md#scheduled-tasks), [how it works](../docs/architecture.md#scheduled-tasks).
+Setup brings it with `w4w extract` (group `tasks`) and `w4w extras`. Different from the plan:
+
+- The DLL lies beside Explorer, as `C:\xp\mstask.dll`. The link asks for its icon by name, and there it finds XP's (step 3), without a
+  Wine patch. The same may serve tasks 3 and 4.
+- **Three patches.** L0029 (the times; the reading above was right in every point), L0030 (`sasec`; it was the cause of the box), and
+  L0031: a service lacks the session's environment, so the programs had Wine's frame and no taskbar button.
+- Wine makes up for a missed task when the service starts, so at the next logon. Kept, and in the help.
+- System Tools in the Start menu has the link that XP has there. `control schedtasks` does nothing: Wine's `control.exe` does not
+  know the word. Left so.
+
+Checked in the session: a daily task started at its time; "When I log on" opened after a new session; Run, End Task, Properties, Delete
+(into the Recycle Bin); in the new container `w4w-cp3`, set up from nothing, XTerm (Linux), picked in the wizard, started at its time. Without
+a session: `tests/scheduled-tasks.c`, 23 checks of the times and three of the account, and Wine's own tests of `schedsvc` and `mstask`, 0
+failures. The service woke up 0 times in 12 s. The CPU on the N550 was not measured.
+
+Not handled: when idle, stop after a time, the battery options, delete when done (all in the help). Not tried: a document instead of a
+program. Cosmetic: on two of the wizard's pages the last word of a line is cut off ("To see more programs, click").
 
 ## Task 3: Phone and Modem Options
 

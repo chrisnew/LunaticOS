@@ -201,3 +201,24 @@ func TestEventLogRegistry(t *testing.T) {
 		}
 	}
 }
+
+// Scheduled Tasks: Explorer alone gets XP's mstask.dll. The API's classes, which other
+// programs create, stay Wine's (plans/control-panel.md).
+func TestTasks(t *testing.T) {
+	text := tasksRegistry().Text()
+	for _, want := range []string{
+		`[HKEY_CURRENT_USER\Software\Wine\AppDefaults\xp-explorer.exe\DllOverrides]` + "\r\n" + `"mstask"="native,builtin"`,
+		`ControlPanel\NameSpace\` + tasksFolder + `]`,
+		`"Attributes"=hex:00,00,00,21`,
+		`@="C:\\xp\\mstask.dll"`,
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+	for _, api := range []string{`CLSID\{148BD520`, `CLSID\{148BD52A`} {
+		if strings.Contains(text, api) {
+			t.Errorf("the class %s is Wine's:\n%s", api, text)
+		}
+	}
+}

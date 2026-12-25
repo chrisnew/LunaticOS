@@ -197,6 +197,9 @@ var files = concat(
 	// Folders (filemgmt.dll) and Event Viewer (els.dll). aclui.dll is its page
 	// of permissions: Wine's shows no check boxes and changes nothing.
 	fromKeys(keys("mmc.exe", "mmcbase.dll", "mmcndmgr.dll", "mfc42u.dll", "filemgmt.dll", "els.dll", "aclui.dll"), "mmc"),
+	// Scheduled Tasks, the folder and its wizard, on Wine's scheduler (`w4w
+	// extras`, plans/control-panel.md).
+	fromKeys(keys("mstask.dll"), "tasks"),
 	group("themes/Luna/Shell/NormalColor", "blue_ss.dll"),
 	group("themes/Luna/Shell/Homestead", "home_ss.dll"),
 	group("themes/Luna/Shell/Metallic", "metal_ss.dll"),
@@ -231,7 +234,7 @@ var languageFiles = map[string][]file{
 // them to an earlier extraction (--only).
 var AddedGroups = []string{"cpl", "tray", "ie", "wmp", "inf", "shell", "media", "duser", "intl", "themes",
 	"screensavers", "com", "network", "credui", "print", "data", "accessories", "midi", "settings", "fonts", "search", "agent",
-	"directplay", "mmc"}
+	"directplay", "mmc", "tasks"}
 
 // mediaFiles are XP's sounds: what LAYOUT.INF installs into %windir%\Media
 // (directory 26), with the names setup gives them, in LAYOUT.INF's order.
@@ -338,6 +341,7 @@ func missingGroups(output string) []string {
 		"directplay": {"directplay/dplayx.dll", "directplay/dpwsockx.dll", "directplay/dplaysvr.exe"},
 		"mmc": {"mmc/mmc.exe", "mmc/mmcbase.dll", "mmc/mmcndmgr.dll", "mmc/mfc42u.dll",
 			"mmc/filemgmt.dll", "mmc/els.dll", "mmc/aclui.dll"},
+		"tasks": {"tasks/mstask.dll"},
 	}
 	var out []string
 	for _, g := range AddedGroups {

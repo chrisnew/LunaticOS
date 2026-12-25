@@ -1003,6 +1003,25 @@ Services       ─► filemgmt.dll ─► Wine's own service manager (L0032, L00
 - **Services shows Wine's services**, not Linux's. Those that everything rests on, `RpcSs` among them, accept no stop (L0033),
   as on Windows. A service's Properties lack XP's Dependencies tab (cause unknown), and Log On lists no hardware profiles.
 
+## Scheduled Tasks
+
+Control Panel's Scheduled Tasks and its wizard are XP's own `mstask.dll`, unmodified (`w4w extract`, group `tasks`; `w4w extras`).
+It lies beside Explorer as `C:\xp\mstask.dll`, and only Explorer loads it: the DLL of that name in the system directory stays
+Wine's, with the API (`ITaskScheduler`) that other programs use. It goes there because Control Panel's categories ask for the
+folder's icon as `mstask.dll,-100`, without a path. The classes it registers are those of the CD's `MSTASK.INF`, without the API's.
+
+- A task is a `.job` file in `C:\windows\Tasks`, in Windows' format. Wine's Schedule service (`schedsvc.dll`) watches that folder and
+  starts what is due. L0029 made its times right and lets the service start with the system once there is a task.
+- The wizard sets a user for each task, through the interface `sasec` (L0030). The user of the session is accepted, others are refused.
+  No password is stored, because every task runs as that user anyway.
+- The service gives the programs the session's environment (L0031), so they have XP's frame and a taskbar button. A Linux program is
+  its Start menu link: `linux-launch.exe` with the program's name.
+- With no task due, the service does not wake up (bench, 2026-12-25: 0 wakeups in 12 s).
+
+**Limits:** the service runs in the session's prefix, so tasks run only while the user is logged on. One that was missed
+starts at the next logon, which is Wine's own idea. Not handled: starting when idle, stopping after a time, the battery options, and
+deleting a task that is done.
+
 ## Access lists and Linux permissions (Wine 0120, 0185 to 0190)
 
 XP's access lists (DACLs) reach Linux in two parts. The **Linux permissions** (the mode and POSIX ACLs) are what the kernel

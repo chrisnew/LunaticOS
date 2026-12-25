@@ -9,6 +9,18 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Scheduled Tasks
+
+Control Panel » Performance and Maintenance » Scheduled Tasks opens XP's own folder, and Add Scheduled Task its wizard. Wine's
+scheduler starts the programs at their time, the Linux ones from the Start menu too, while somebody is logged on
+([plan](../plans/control-panel.md), [how it works](architecture.md#scheduled-tasks)).
+
+<img src="images/showcase/scheduled-tasks.png" alt="The Scheduled Tasks folder with Add Scheduled Task and two tasks: XTerm (Linux), daily at 11:42 AM, and Calculator, at logon, which is running" width="800" />
+
+<img src="images/showcase/scheduled-tasks-wizard.png" alt="The Scheduled Task Wizard's list of programs, with XP's own and Linux programs, XTerm (Linux) selected" width="439" />
+
+*Bench, 2026-12-25.*
+
 ## Shared Folders, Event Viewer and Services
 
 Three more of XP's own consoles are in Control Panel's Administrative Tools, and what they show is real ([plan](../plans/mmc.md)).
