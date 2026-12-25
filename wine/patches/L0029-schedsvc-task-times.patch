@@ -12,14 +12,17 @@ endless loop. Monthly tasks and those for a logon or the system's start never ra
 disabled ones did. The timer was only set after a change in the tasks folder, so
 after a start of the service nothing ran by itself. Of several changes at once only
 the first counted. The parameters were passed as the whole command line, which lost
-the first one, and a task without a start folder did not start at all.
+the first one, and a task without a start folder did not start at all. A program opened
+on the desktop of the services' own window station, where nobody sees it, and a task
+that ran when the session ended was "running" for ever and could not be started.
 Change: one function tells the days a trigger is due on, counted from the start date,
 with repetitions within a day. The service keeps the time up to which tasks were
 started, starts what became due since, and sets its timer after each step and when it
 starts. Then it also starts tasks for a logon or the system's start, and as before
 those missed meanwhile, now also ones that never ran, since they were last changed.
 All changes of a notification count, and a task keeps its ID when it is loaded again.
-The service starts with the system once there is a task.
+The service starts with the system once there is a task. Programs open on
+WinSta0\Default, and at the service's start no task counts as running.
 Not handled, as before: tasks for idle times, the limits on running time and battery
 power, and deleting a task that is done.
 Evidence: tests/scheduled-tasks.c: 17 kinds of tasks for the same minute and five
@@ -31,13 +34,13 @@ Upstream: maybe: documented behaviour that is right for every program, but it wo
 split up (due times, changes and timer, command line) with tests; starting missed tasks
 is Wine's own idea
 ---
- dlls/schedsvc/atsvc.c            | 332 +++++++++++++++++++++++++++------------
+ dlls/schedsvc/atsvc.c            | 344 ++++++++++++++++++++++++++++-----------
  dlls/schedsvc/schedsvc_private.h |   2 +
- dlls/schedsvc/svc_main.c         | 132 +++++++++-------
- 3 files changed, 309 insertions(+), 157 deletions(-)
+ dlls/schedsvc/svc_main.c         | 132 ++++++++-------
+ 3 files changed, 320 insertions(+), 158 deletions(-)
 
 diff --git a/dlls/schedsvc/atsvc.c b/dlls/schedsvc/atsvc.c
-index e90b9c8..01202a7 100644
+index e90b9c8..9587402 100644
 --- a/dlls/schedsvc/atsvc.c
 +++ b/dlls/schedsvc/atsvc.c
 @@ -66,6 +66,7 @@ struct job_t
@@ -411,7 +414,7 @@ index e90b9c8..01202a7 100644
  
              TRACE("running process %s\n", debugstr_w(job->info.Command));
  
-@@ -969,9 +1046,12 @@ void check_task_state(void)
+@@ -969,9 +1046,13 @@ void check_task_state(void)
                  FIXME("process %s is already running\n", debugstr_w(job->info.Command));
  
              runjob = malloc(sizeof(*runjob));
@@ -419,13 +422,15 @@ index e90b9c8..01202a7 100644
 +            cmdline = get_command_line(job);
 +            if (runjob && cmdline)
              {
-                 static WCHAR winsta0[] = { 'W','i','n','S','t','a','0',0 };
+-                static WCHAR winsta0[] = { 'W','i','n','S','t','a','0',0 };
++                /* a name alone is a desktop of the services' window station */
++                static WCHAR winsta0[] = L"WinSta0\\Default";
 +                /* not set is an empty string in the file */
 +                const WCHAR *curdir = job->curdir && job->curdir[0] ? job->curdir : NULL;
  
                  memset(&si, 0, sizeof(si));
                  si.cb = sizeof(si);
-@@ -979,8 +1059,8 @@ void check_task_state(void)
+@@ -979,8 +1060,8 @@ void check_task_state(void)
                  si.lpDesktop = winsta0;
                  si.dwFlags = STARTF_USESHOWWINDOW;
                  si.wShowWindow = SW_SHOWNORMAL;
@@ -436,7 +441,7 @@ index e90b9c8..01202a7 100644
                  {
                      CloseHandle(pi.hThread);
  
-@@ -1000,8 +1080,11 @@ void check_task_state(void)
+@@ -1000,8 +1081,11 @@ void check_task_state(void)
                      WARN("failed to execute %s\n", debugstr_w(job->info.Command));
                      job->data.status = SCHED_S_TASK_HAS_NOT_RUN;
                      job->instance_count = 0;
@@ -448,7 +453,7 @@ index e90b9c8..01202a7 100644
  
              job->data.flags &= ~0x0c000000;
              update_job_status(job);
-@@ -1017,33 +1100,59 @@ static void run_job(struct job_t *job)
+@@ -1017,33 +1101,59 @@ static void run_job(struct job_t *job)
      update_job_status(job);
  }
  
@@ -515,11 +520,24 @@ index e90b9c8..01202a7 100644
  void check_missed_task_time(void)
  {
      FILETIME current_ft, last_ft;
-@@ -1056,14 +1165,18 @@ void check_missed_task_time(void)
+@@ -1056,14 +1166,27 @@ void check_missed_task_time(void)
  
      LIST_FOR_EACH_ENTRY(job, &at_job_list, struct job_t, entry)
      {
 -        if (SystemTimeToFileTime(&job->data.last_runtime, &last_ft))
++        /* what ran when the system went down does not run any more */
++        if (job->instance_count || job->data.status == SCHED_S_TASK_RUNNING)
+         {
+-            if (job_runs_at(job, &last_ft, &current_ft))
+-            {
+-                run_job(job);
+-            }
++            job->data.status = SCHED_S_TASK_TERMINATED;
++            job->data.flags &= ~0x0c000000;
++            job->instance_count = 0;
++            update_job_status(job);
++        }
++
 +        /* since it ran, was made or was changed */
 +        if (!job->data.last_runtime.wYear || !SystemTimeToFileTime(&job->data.last_runtime, &last_ft) ||
 +            CompareFileTime(&last_ft, &job->changed) < 0)
@@ -527,11 +545,7 @@ index e90b9c8..01202a7 100644
 +        filetime_add_ms(&last_ft, 1);
 +
 +        if (job_runs_at_start(job, &current_ft) || job_runs_at(job, &last_ft, &current_ft))
-         {
--            if (job_runs_at(job, &last_ft, &current_ft))
--            {
--                run_job(job);
--            }
++        {
 +            run_job(job);
          }
      }
@@ -539,7 +553,7 @@ index e90b9c8..01202a7 100644
  
      LeaveCriticalSection(&at_job_list_section);
  }
-@@ -1082,6 +1195,29 @@ void remove_job(const WCHAR *name)
+@@ -1082,6 +1205,29 @@ void remove_job(const WCHAR *name)
      LeaveCriticalSection(&at_job_list_section);
  }
  
