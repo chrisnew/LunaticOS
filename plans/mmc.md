@@ -1,7 +1,7 @@
 # Plan: Linux Services, a snap-in for XP's Management Console
 
-Status (2026-12-25): **tasks 1 to 6 are done on the bench**. Next is task 7, the EeePC, which needs the user's yes first and
-the user at the machine for the password.
+Status (2026-12-25): **tasks 1 to 6 are done on the bench; task 7, the EeePC, is under way** (the user agreed on 2026-12-25, also to
+being logged off). See [On the EeePC](#on-the-eeepc) for what is done and what is left.
 
 | # | Task | Status | Where checked |
 |---|---|---|---|
@@ -11,9 +11,25 @@ the user at the machine for the password.
 | 4 | The Linux side | done 2026-12-25 | bench; with real systemd and polkit in a virtual machine |
 | 5 | The snap-in, read-only | done 2026-12-25 | bench |
 | 6 | Start, Stop and Restart | done 2026-12-25 | bench, with a stand-in for systemctl |
-| 7 | On the EeePC | open, ask first | |
+| 7 | On the EeePC | steps 1 to 3 on 2026-12-25; the checks with the user's password are open | |
 
 ![Linux Services with the menu of the stopped bluetooth service](../docs/images/showcase/linux-services.png)
+
+## On the EeePC
+
+2026-12-25, repo ec7f72b6:
+
+- Before: `bluetooth`, `cron` and `ssh` were all `active` and `enabled`. **`bluetooth` must be running and enabled again at the end.**
+- MMC's four files copied (sizes as in task 2), checkout updated, bridge (487 s) and `w4w` built there. Wine is the same build
+  as here, so it was not deployed.
+- The helper over ssh, with the real systemd: 110 services in 0.40 s, 42 of them can be changed; `lightdm`, `dbus` and
+  `user@1000` cannot; `ModemManager` is listed although it is off. `smbd` and `nmbd` were not loaded, so not listed.
+- `systemctl --no-ask-password restart bluetooth.service` over ssh was refused, and bluetooth went on running.
+- The user was logged off (from here, with their yes), and `tools/eeepc/prefix-steps.sh` ran (484 s): extras 85, its check passes,
+  and the console's files and `.msc` keys are in the prefix. The registry was not saved before.
+
+Left: steps 4 to 8 of [task 7](#task-7-on-the-eeepc). **Waiting for the user to log on.** First Claude drives the session for the times,
+the comparison with `systemctl` and the pictures, then the user does step 4 with their password.
 
 ## As built
 
