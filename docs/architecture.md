@@ -731,6 +731,12 @@ are put in and need no eject: UDisks2 unmounts a disk that was taken out. `remov
   `ERROR_NOT_READY` (L0027: a device link `a::` in `dosdevices` without a root link `a:`), so Explorer asks for a disk.
 - **`xptray.c` treats a removable A: or B: as a floppy drive.** Only the drive itself has a sound, Found New Hardware and a line in Safely Remove
   Hardware. A disk that comes or goes has none of these, and no AutoPlay.
+- **Format is XP's own dialog.** XP's shell32 shows it only if it can load `diskcopy.dll` (from the XP CD, put in by `w4w extras`) and `fmifs.dll`, which formats.
+  That one is ours (`xp-explorer/helpers/fmifs.c`): XP's writes to a raw volume, which Wine lacks. It runs `C:\xp\bin\floppy-format` (`session/floppy-format.c`),
+  which has UDisks2 make the file system (`mkfs.fat`, package `dosfstools`) and counts the sectors written for the progress bar. Quick Format skips the zeroing.
+- **Only floppy disks can be formatted.** The same menu entry is on C:, H: (the home folder), Z: (all of Linux) and sticks. The DLL passes on A: and B: only, and the helper
+  then checks the device itself, whatever the letter: UDisks2 must call it a removable floppy drive and the kernel must say that the disk has at most 2.88 MB.
+- **A blank disk is not offered for formatting** when it is opened, as XP did: until it is mounted, a good disk looks the same, and the user could be asked to erase it.
 
 ### Encrypted drives (LUKS)
 

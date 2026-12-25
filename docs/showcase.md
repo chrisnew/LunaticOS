@@ -558,6 +558,10 @@ A new disk waits while a program still uses the last one, as its files would be 
 
 <img src="images/showcase/floppy-in-use.png" alt="Message: The disk in drive A: cannot be used yet. setup.exe is still using the disk that was in the drive before." width="620" />
 
+**Format...** in A:'s menu is XP's own dialog, and it does format the disk, with progress and Cancel. Hard disks, sticks and the home folder are refused.
+
+<img src="images/showcase/floppy-format.png" alt="XP's Format dialog for 3½ Floppy (A:): its warning that all data will be erased, and the progress bar while it formats" width="800" />
+
 *Bench with a stand-in drive (`tools/bench/udisks-mock.py --floppy`), 2026-12-25; not yet seen with a real one.*
 
 The image of a floppy disk needs no drive. It has an icon of its own, and a double click opens it as A:, write-protected:

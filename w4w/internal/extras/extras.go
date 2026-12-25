@@ -81,7 +81,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "82"
+const Version = "83"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -100,7 +100,7 @@ var (
 	// What goes from .local/bridge to C:\xp\bin.
 	helpers = []string{"xptray.exe", "autoplay.exe", "startmenu.exe", "iexplore.exe", "linux-links.exe", "linux-launch.exe",
 		"linuxcols.dll", "iso-mount", "iso-disc.ico", "floppy-image.ico", "lunaticnp.dll", "smb-connect", "lunaticshare.dll",
-		"smb-share", "lunaticaccounts.dll", "account", "lunaticsynth.dll", "lunaticcompat.dll"}
+		"smb-share", "lunaticaccounts.dll", "account", "lunaticsynth.dll", "lunaticcompat.dll", "floppy-format"}
 	// The Python helpers that C programs took over, taken out of C:\xp\bin.
 	oldHelpers = []string{"iso_mount.py", "smb_connect.py", "smb_share.py", "posix_acl.py", "wine_dacl.py",
 		"account.py"}
@@ -112,8 +112,9 @@ var (
 	// which the Start menu's Help and Support and F1 run: it opens our help pages;
 	// and our bthprops.cpl (xp-explorer/helpers/lunaticbt.c), Control Panel's
 	// Bluetooth Devices, over Wine's file of that name, whose Bluetooth API it
-	// forwards.
-	systemHelpers = []string{"nusrmgr.cpl", "systray.exe", "helpctr.exe", "bthprops.cpl"}
+	// forwards; and our fmifs.dll (xp-explorer/helpers/fmifs.c), which XP's
+	// Format dialog formats floppy disks through.
+	systemHelpers = []string{"nusrmgr.cpl", "systray.exe", "helpctr.exe", "bthprops.cpl", "fmifs.dll"}
 	// Stand-ins for XP programs LunaticOS lacks (xp-explorer/helpers/notimpl.c,
 	// plans/dead-ends.md): "Not implemented yet", or a Linux program. They go into
 	// the system directory only where no other file of the name is, and are
@@ -133,6 +134,7 @@ const (
 	// netplwiz's Add Network Place Wizard ("Shell Publishing Wizard Object"), which
 	// netplwiz registers in its REGINST only (Wine's regsvr32 does not apply it).
 	photoWizard      = "photowiz.dll"
+	diskCopy         = "diskcopy.dll" // shell32 shows its Format dialog only with it (and our fmifs.dll)
 	publishingWizard = "{6B33163C-76A5-4B6C-BF21-45DE9CD503A1}"
 	// linuxcols.dll's column handler (xp-explorer/helpers/linuxcols.c), and the
 	// property set of its columns.
@@ -1605,7 +1607,7 @@ func Stage(prefix string) {
 		}
 	}
 	for _, name := range concat(intl, com, network, printDLLs, systemProperties, settings, searchNative,
-		directPlay, []string{sharing, sp2Strings, photoWizard}) {
+		directPlay, []string{sharing, sp2Strings, photoWizard, diskCopy}) {
 		source, target := filepath.Join(prefix, "drive_c/xp/native", name), filepath.Join(system, name)
 		if pyshutil.IsFile(source) && !samefile.Same(source, target) {
 			temporary := filepath.Join(system, "."+name+".xp")

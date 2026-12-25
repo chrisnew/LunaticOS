@@ -2,7 +2,7 @@
 
 Status (2026-12-25): **tasks 1 to 5 are done**; the EeePC has them (Wine up to L0027, extras 81). New: task 8, floppy images as A:, asked for by the user.
 **Task 8 (floppy images) is done and installed on the EeePC** (Wine L0028, extras 82); the user has not tried it there yet.
-**Task 7 (Format) is under way on the bench**, another way than planned: see its "As being built". Task 6 waits for a real drive. The findings below were tried on 2026-12-25 with the real UDisks2 in a virtual
+**Task 7 (Format) is built and checked** on the bench and in the virtual machine, another way than planned: see its "As built". Next: install it on the EeePC (extras 83; no new Wine). Task 6 waits for a real drive. The findings below were tried on 2026-12-25 with the real UDisks2 in a virtual
 machine and with XP's Explorer on the bench, **not with a real floppy drive**: there is none yet, the user has asked whether
 someone can bring one. D1 and D2 are answered ([Decisions](#decisions)): Format is wanted before the event, and disks may be written to.
 
@@ -28,7 +28,7 @@ The event is in the week after 2026-12-29, and the drive may first be seen there
 | 4 | `xptray.c`: sound, Found New Hardware and Safely Remove for A: and B: | before the event | done 2026-12-25 | bench | this file's commit |
 | 5 | On the EeePC (ask first), docs and pictures | before the event | done 2026-12-25 | EeePC (no drive there) | 05b715d7, this file's commit |
 | 6 | With a real drive: the checklist | when there is one | waits for a drive | | |
-| 7 | XP's Format dialog | before the event (D1) | under way 2026-12-25 | bench, virtual machine | |
+| 7 | XP's Format dialog | before the event (D1) | done 2026-12-25 | bench, virtual machine; EeePC next | this file's commit |
 | 8 | Floppy images (`.img`, `.ima`) opened as A: | before task 7 (D4) | done 2026-12-25 | bench, virtual machine; installed on the EeePC, not yet tried there | 9a12082d, 9d79139e |
 
 If time runs out: stop after task 2 and deploy that. Nothing in 3, 4 or 7 is needed to read and write a disk.
@@ -59,7 +59,7 @@ Taken without asking: no AutoPlay for floppies; the letter is A: (B: for a secon
   write to that file, the IPX machines `a` and `b` are clones of it.
 - Use a bench container of your own, `w4w-floppy`. The others belong to other work.
 - The EeePC is the user's live machine: ask before every step there. A Wine install and `xptray.exe` need a new logon.
-- Next free numbers on 2026-12-25: Wine patch L0029, extras 83. Check again (`ls wine/patches`, `const Version` in
+- Next free numbers on 2026-12-25: Wine patch L0029, extras 84. Check again (`ls wine/patches`, `const Version` in
   `w4w/internal/extras/extras.go`).
 
 ## Findings (2026-12-25)
@@ -295,15 +295,27 @@ Note the drive's maker and model here.
 
 ## Task 7: Format
 
-**As being built (2026-12-25)**: without a Wine patch. XP's shell32 loads `fmifs.dll` by name, so it is a DLL of ours in the prefix (`xp-explorer/helpers/fmifs.c`, put into the system
+**As built (2026-12-25)**: without a Wine patch. XP's shell32 loads `fmifs.dll` by name, so it is a DLL of ours in the prefix (`xp-explorer/helpers/fmifs.c`, put into the system
 directory by `w4w extras`), which runs a Unix helper, `C:\xp\bin\floppy-format` (`session/floppy-format.c`), as our Sharing tab does. The helper checks the drive itself, whatever the letter:
 UDisks2 must call it a floppy drive and the kernel must say that the disk has at most 2.88 MB.
 
 - shell32 needs a fifth function or it shows nothing: `QueryDeviceInformation` (not in Microsoft's header; [ReactOS's](https://doxygen.reactos.org/df/d85/fmifs_8h_source.html) describes it).
 - Checked in the virtual machine with the real UDisks2 2.10.1: quick 0.25 s, a blank disk too; system disk, CD drive and loop device refused; "busy", write-protected, no disk and a bad label
   each have their own error; full with progress and Cancel on a slow drive. UDisks2 tells its progress only once each MB, so the helper counts the sectors written in `/sys/block/X/stat`.
+- shell32 also wants `diskcopy.dll`, or there is no dialog. It comes from the XP CD: `w4w extract` (group `shell`), then `w4w extras` (83), which must put it into `syswow64`:
+  in `C:\xp\native` alone it is not found, and Format does nothing (found by installing from scratch on the bench). `dosfstools` is in `scripts/setup.sh`.
+- The whole chain in the virtual machine (`tests/format-probe.c`, `fmifs.dll`, helper, real UDisks2): C:, D: and Z: refused; quick 0.5 s, and the disk can be written to afterwards;
+  a disk in use, write-protected, no disk, full with progress, Cancel.
+- XP's dialog on the bench: full format to "Format Complete.", Cancel, a write-protected, empty and blank disk, a bad label, A: open in a window (it formats); H:, Z:, a stick and an image
+  refused with XP's messages, their files unchanged. For C: the dialog was only opened, Start not pressed (the probe tried C:).
+- `tests/floppy_format.py`: 15 tests.
+- **Task 3, step 4 stays at error 21** (no 1005, "not formatted, do you want to format it now?"): a good disk looks the same until `removable.c` has mounted it, so the user could be asked
+  to erase a good disk. A blank one is formatted from A:'s menu.
+- **Known gap: "Create an MS-DOS startup disk"** ends with "You do not have sufficient rights to perform this operation.", before anything is written: XP's code writes to the raw volume.
 
-What follows is the plan.
+![XP's Format dialog: the warning, and the progress](../docs/images/showcase/floppy-format.png)
+
+What follows is the plan as it was.
 
 A new DLL of Wine's, `fmifs.dll`, with the four functions XP's shell uses. Their form is in Microsoft's own `fmifs.h`, published with File Manager under the MIT
 license (github.com/microsoft/winfile, `src/fmifs.h`; read 2026-12-25): `FormatEx`'s callback gets `FmIfsPercentCompleted`, `FmIfsFormatReport` and `FmIfsFinished`, or an error such as
@@ -356,4 +368,4 @@ its label and serial number, and `ReadOnly` as asked for (`-r`). It mounts, and 
 
 - Low-level formatting (a disk with bad or no tracks): Debian's `ufiformat` can do it, as root.
 - Copy Disk; changing the image in A: for programs on several disks.
-- "Create an MS-DOS startup disk" in the Format dialog.
+- "Create an MS-DOS startup disk" in the Format dialog (refused today, see task 7).

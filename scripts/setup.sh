@@ -166,8 +166,9 @@ packages=(
     # My Network Places: mDNS (session/network-places.c)
     avahi-daemon
     # "Mount" on .iso files (session/iso-mount.c) and USB sticks (session/removable.c),
-    # without a password in the session
-    udisks2 polkitd pkexec libpam-systemd
+    # without a password in the session; dosfstools (mkfs.fat) for Format on floppy
+    # disks (session/floppy-format.c)
+    udisks2 polkitd pkexec libpam-systemd dosfstools
     # Network drives over SMB and sftp (gvfs), XP's Sharing tab (Samba's usershares),
     # see plans/samba.md; the keyring holds their saved passwords
     gvfs gvfs-backends gvfs-fuse smbclient samba gnome-keyring libpam-gnome-keyring

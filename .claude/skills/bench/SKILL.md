@@ -154,7 +154,8 @@ $B usb w4w-usb plug vault --luks 'Secret 1'      # encrypted: the password dialo
 $B usb w4w-usb yank holiday                      # also: media card out|in, busy holiday on, list
 $B usb w4w-usb plug fd --floppy                  # a floppy drive, A:, without a disk
                                                  # .iso and .img files: double click them, or udisksctl loop-setup
-$B usb w4w-usb media fd in --label DISK1         # a disk (--fs none: a blank one); media fd out
+$B usb w4w-usb media fd in --label DISK1         # a disk (--fs none: a blank one; --read-only: write-protected);
+                                                 # media fd out. Format in A:'s menu takes 6 s, Quick Format none
 ```
 
 A stick's files are in `/tmp/udisks-mock/NAME` in the container (`--dir DIR` for another folder); mounting links

@@ -84,6 +84,8 @@ helper iso-mount session/iso-mount.c gio-2.0
 helper polkit-agent session/polkit-agent.c gio-unix-2.0
 # USB sticks and memory cards, mounted with UDisks2.
 helper removable session/removable.c gio-unix-2.0
+# XP's Format dialog: fmifs.dll (below) runs it from C:\xp\bin.
+helper floppy-format session/floppy-format.c gio-2.0 -I"$root/session" "$root/session/request.c"
 # My Network Places: mDNS and SSDP, and network-shortcuts on a change.
 helper network-places session/network-places.c gio-unix-2.0
 # The helpers of the network provider and the share provider (linuxnp.dll,
@@ -253,6 +255,9 @@ compile "$root/.local/bridge/lunaticaccounts.dll" -std=gnu11 -shared "$helpers/l
 # above (w4w extras puts it in the system directory).
 compile "$root/.local/bridge/nusrmgr.cpl" -std=gnu11 -shared "$helpers/lunaticusers.c" "$helpers/lunaticusers.def" \
     -Wl,--kill-at -static-libgcc -luser32
+# XP's Format dialog: shell32 loads fmifs.dll by name, and Wine has none (plans/floppy.md).
+compile "$root/.local/bridge/fmifs.dll" -std=gnu11 -shared "$helpers/fmifs.c" "$helpers/fmifs.def" \
+    -Wl,--kill-at -static-libgcc
 # Control Panel's Bluetooth Devices in XP's look, on Wine's Bluetooth API: our bthprops.cpl
 # (plans/bluetooth.md), which also forwards the API of Wine's own.
 i686-w64-mingw32-windres -I "$helpers" "$helpers/lunaticbt.rc" -O coff -o "$root/.local/bridge/lunaticbt.res"

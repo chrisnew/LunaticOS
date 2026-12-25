@@ -1,5 +1,6 @@
 /* Asking a Linux helper beside the calling DLL, as LunaticOS's network
- * provider (lunaticnp.c) and share provider (lunaticshare.c) do.
+ * provider (lunaticnp.c) and share provider (lunaticshare.c) do, or in another
+ * folder (fmifs.c).
  *
  * Wine gives a Linux program neither its standard input nor its exit status:
  * the request, which may hold a password, goes into a file in the user's
@@ -69,14 +70,13 @@ static void add_line(struct request *request, const char *key, const WCHAR *valu
     SecureZeroMemory(utf8, sizeof(utf8));
 }
 
-/* Runs the helper NAME beside OWNER's file with REQUEST, and waits MS for it.
+/* Runs the helper SCRIPT, a Windows path, with REQUEST, and waits MS for it.
  * Returns 0 with what its answer says after "ok", lines of UTF-8, in REPLY, or
  * a Windows error. */
-static DWORD run_helper_for(HMODULE owner, const WCHAR *name, struct request *request, char *reply, size_t reply_size,
-                            DWORD ms)
+static DWORD run_helper_at(const WCHAR *script, struct request *request, char *reply, size_t reply_size, DWORD ms)
 {
     static LONG serial;
-    WCHAR script[MAX_PATH], path[MAX_PATH], answer[MAX_PATH], line[1024], *slash;
+    WCHAR path[MAX_PATH], answer[MAX_PATH], line[1024], *slash;
     char unix_path[128], unix_answer[136], *helper, *text, *second;
     STARTUPINFOW startup = {.cb = sizeof(startup)};
     PROCESS_INFORMATION process;
@@ -85,12 +85,7 @@ static DWORD run_helper_for(HMODULE owner, const WCHAR *name, struct request *re
     HANDLE file;
     int length;
 
-    size = GetModuleFileNameW(owner, script, MAX_PATH);
-    if (!size || size >= MAX_PATH || !(slash = wcsrchr(script, '\\')) ||
-        slash + 1 - script + wcslen(name) >= MAX_PATH || !user_id(&uid))
-        return ERROR_NO_NETWORK;
-    wcscpy(slash + 1, name);
-
+    if (!user_id(&uid)) return ERROR_NO_NETWORK;
     snprintf(unix_path, sizeof(unix_path), "/run/user/%lu/lunatic-%lu-%lu-%ld", uid, GetCurrentProcessId(),
              GetTickCount(), InterlockedIncrement(&serial));
     snprintf(unix_answer, sizeof(unix_answer), "%s.result", unix_path);
@@ -156,6 +151,20 @@ static DWORD run_helper_for(HMODULE owner, const WCHAR *name, struct request *re
     }
     HeapFree(GetProcessHeap(), 0, text);
     return size;
+}
+
+/* The same with the helper NAME beside OWNER's file. */
+static inline DWORD run_helper_for(HMODULE owner, const WCHAR *name, struct request *request, char *reply,
+                                   size_t reply_size, DWORD ms)
+{
+    WCHAR script[MAX_PATH], *slash;
+    DWORD size = GetModuleFileNameW(owner, script, MAX_PATH);
+
+    if (!size || size >= MAX_PATH || !(slash = wcsrchr(script, '\\')) ||
+        slash + 1 - script + wcslen(name) >= MAX_PATH)
+        return ERROR_NO_NETWORK;
+    wcscpy(slash + 1, name);
+    return run_helper_at(script, request, reply, reply_size, ms);
 }
 
 static inline DWORD run_helper(HMODULE owner, const WCHAR *name, struct request *request, char *reply,

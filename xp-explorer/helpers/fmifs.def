@@ -1,0 +1,7 @@
+LIBRARY fmifs.dll
+EXPORTS
+    ChkdskEx@20
+    EnableVolumeCompression@8
+    FormatEx@28
+    QueryDeviceInformation@12
+    QuerySupportedMedia@16

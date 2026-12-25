@@ -5,7 +5,7 @@
   tools/bench/bench.sh usb NAME yank STICK             pull it out, mounted or not
   tools/bench/bench.sh usb NAME media STICK out|in     take the card out of its reader, or put it back
   tools/bench/bench.sh usb NAME plug DRIVE --floppy    a floppy drive, with no disk in it
-  tools/bench/bench.sh usb NAME media DRIVE in [--label TEXT] [--dir DIR] [--fs vfat|none]   a disk; none: a blank one
+  tools/bench/bench.sh usb NAME media DRIVE in [--label TEXT] [--dir DIR] [--fs vfat|none] [--read-only]   a disk; none: a blank one
   tools/bench/bench.sh usb NAME busy STICK on|off      make unmounting it fail
   tools/bench/bench.sh usb NAME list
 
@@ -27,9 +27,11 @@ import argparse
 import glob
 import json
 import os
+import random
 import shutil
 import subprocess
 import sys
+import time
 
 from gi.repository import Gio, GLib
 
@@ -56,7 +58,7 @@ INTERFACES = {
          'IdType': 's', 'IdVersion': 's', 'IdLabel': 's', 'IdUUID': 's', 'Configuration': 'a(sa{sv})',
          'CryptoBackingDevice': 'o', 'HintPartitionable': 'b', 'HintSystem': 'b', 'HintIgnore': 'b',
          'HintAuto': 'b', 'HintName': 's', 'HintIconName': 's', 'HintSymbolicIconName': 's',
-         'UserspaceMountOptions': 'as'}, {}),
+         'UserspaceMountOptions': 'as'}, {'Format': (('s', 'a{sv}'), '')}),
     'org.freedesktop.UDisks2.Filesystem': (
         {'MountPoints': 'aay', 'Size': 't'},
         {'Mount': ('a{sv}', 's'), 'Unmount': ('a{sv}', '')}),
@@ -190,6 +192,9 @@ class Mock:
             elif method == 'Delete':
                 self.loop_delete(path)
                 result = None
+            elif method == 'Format':
+                self.format(path, *parameters.unpack())
+                result = None
             elif method == 'PowerOff':
                 self.power_off(path)
                 result = None
@@ -321,6 +326,42 @@ class Mock:
         self.change(path, 'org.freedesktop.UDisks2.Filesystem', MountPoints=[])
         self.write_mounts()
 
+    def format(self, path, filesystem, options):
+        """A new file system on a floppy disk. Erasing takes 6 s, and counts in LOOPS/sys/sdX/stat."""
+        name = path.rsplit('/', 1)[1]
+        stick = self.stick_of(path)
+        if not stick['options'].get('floppy'):
+            raise Failed(f'The mock formats floppy disks only, not /dev/{name}')
+        block = self.objects[path]['org.freedesktop.UDisks2.Block']
+        opening = f"Error wiping device: Failed to open the device '/dev/{name}'"
+        if self.objects[path]['org.freedesktop.UDisks2.Filesystem']['MountPoints']:
+            raise Failed(f'{opening}: Device or resource busy')
+        if stick['blocks'][path] is None:
+            raise Failed(f'{opening}: No medium found')
+        if block.get('ReadOnly'):
+            raise Failed(f'{opening}: Read-only file system')
+        if options.get('erase'):
+            for step in range(1, 31):
+                self.write_stat(name, step * 96)
+                time.sleep(0.2)
+        folder = f'/tmp/udisks-mock/{stick["name"]}-formatted'
+        shutil.rmtree(folder, ignore_errors=True)
+        os.makedirs(folder)
+        os.chmod(folder, 0o777)
+        stick['blocks'][path] = folder
+        uuid = f'{random.getrandbits(32):08X}'
+        self.change(path, 'org.freedesktop.UDisks2.Block', IdUsage='filesystem', IdType=filesystem,
+                    IdLabel=options.get('label', '').upper(), IdUUID=f'{uuid[:4]}-{uuid[4:]}')
+
+    def write_stat(self, name, sectors, size=None):
+        """What session/floppy-format.c reads of /sys/block/sdX: the disk's size, the sectors written."""
+        os.makedirs(f'{LOOPS}/sys/{name}', exist_ok=True)
+        with open(f'{LOOPS}/sys/{name}/stat', 'w', encoding='utf-8') as stat:
+            stat.write(f'   0 0 0 0 0 0 {sectors} 0 0 0 0\n')
+        if size is not None:
+            with open(f'{LOOPS}/sys/{name}/size', 'w', encoding='utf-8') as file:
+                file.write(f'{size}\n')
+
     def power_off(self, path):
         stick = self.stick_of(path)
         if not stick['can_power_off']:
@@ -425,6 +466,7 @@ class Mock:
             stick['blocks'][path] = None
             self.add(path, {'org.freedesktop.UDisks2.Block': self.block(disk, stick, 0, ''),
                             'org.freedesktop.UDisks2.Filesystem': {'MountPoints': [], 'Size': 0}})
+            self.write_stat(disk, 0, 0)
             return f'{name} is /dev/{disk}, with no disk in it'
         try:
             self.media(name, True, disk)
@@ -437,10 +479,13 @@ class Mock:
         """A floppy disk going into its drive (OPTIONS: --label, --dir, --fs), or out (None).
 
         Only properties change; the last disk is unmounted, also when a program uses it.
-        /sys/class/block/sdX/size, 0 without a disk, is the host's and cannot follow."""
+        /sys/class/block/sdX/size, 0 without a disk, is the host's and cannot follow; LOOPS/sys has one that does."""
         stick = self.sticks[name]
         path, = stick['blocks']
-        values = {'IdUsage': '', 'IdType': '', 'IdLabel': '', 'IdUUID': ''}
+        values = {'IdUsage': '', 'IdType': '', 'IdLabel': '', 'IdUUID': '',
+                  'ReadOnly': bool(options and options.get('read_only'))}
+        self.write_stat(path.rsplit('/', 1)[1], 0, 2880 if options else 0)
+        stick['blocks'][path] = '' if options else None
         if options and options.get('fs') != 'none':
             label = options.get('label') or 'DISK1'
             folder = options.get('dir') or f'/tmp/udisks-mock/{name}-{label}'
@@ -449,8 +494,8 @@ class Mock:
                 os.chmod(folder, 0o777)
             stick['blocks'][path] = folder
             uuid = f'{abs(hash(label)) & 0xffffffff:08X}'
-            values = {'IdUsage': 'filesystem', 'IdType': options.get('fs') or 'vfat', 'IdLabel': label,
-                      'IdUUID': f'{uuid[:4]}-{uuid[4:]}'}
+            values.update(IdUsage='filesystem', IdType=options.get('fs') or 'vfat', IdLabel=label,
+                          IdUUID=f'{uuid[:4]}-{uuid[4:]}')
         self.change(path, 'org.freedesktop.UDisks2.Block', **values)
         if self.objects[path]['org.freedesktop.UDisks2.Filesystem']['MountPoints']:
             self.unlink_mount(path)
@@ -588,6 +633,7 @@ def main():
         if verb == 'media':
             for option in ('label', 'dir', 'fs'):
                 sub.add_argument('--' + option)
+            sub.add_argument('--read-only', action='store_true', help='a write-protected floppy disk')
     args = parser.parse_args()
     if args.verb == 'serve':
         serve()
