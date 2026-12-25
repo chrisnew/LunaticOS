@@ -3,6 +3,7 @@
 <title>Help and Support Center</title>
 <link rel="stylesheet" type="text/css" href="help.css" />
 <script type="text/javascript" src="help.js"></script>
+<script type="text/javascript" src="trivia.js"></script>
 </head>
 <body class="page">
 <table class="home" cellspacing="0" cellpadding="0"><tr>
@@ -18,6 +19,7 @@
       <div class="item"><span class="bullet">&raquo;</span><a href="processor.htm">Emulated processor instructions</a></div>
       <div class="item"><span class="bullet">&raquo;</span><a href="sharing.htm">Sharing files with the network</a></div>
       <div class="item"><span class="bullet">&raquo;</span><a href="drives.htm">USB sticks, CDs and disc images</a></div>
+      <div class="item"><span class="bullet">&raquo;</span><a href="bluetooth.htm">Bluetooth devices</a></div>
       <div class="item"><span class="bullet">&raquo;</span><a href="printing.htm">Printing</a></div>
       <div class="item"><span class="bullet">&raquo;</span><a href="problems.htm">Known problems</a></div>
     </div>
@@ -41,11 +43,14 @@
     </div>
   </div>
   <div class="tip">
-    <div class="tip-title">Did you know?</div>
-    The taskbar, the Start menu and the folder windows are the real ones of Windows XP, and the Linux windows beside them
-    get the same frames and taskbar buttons. <a href="about.htm">How it is built</a>
+    <table class="tip-title" cellspacing="0" cellpadding="0"><tr>
+      <td class="tip-title">Did you know?</td>
+      <td class="tip-next"><span class="bullet">&raquo;</span><a href="#" onclick="return nextTrivia();">Next</a></td>
+    </tr></table>
+    <div id="trivia"></div>
   </div>
 </td>
 </tr></table>
+<script type="text/javascript">showTrivia();</script>
 </body>
 </html>

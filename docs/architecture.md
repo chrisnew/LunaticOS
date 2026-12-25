@@ -1276,6 +1276,9 @@ Center is not installed; in its place:
   the banner and a Back, Forward and Home bar; the pages are in its iframe (`application="yes"`, so "Pick a task" may use
   `Shell.Application` to open Control Panel items). A link in the HTA itself would open in Internet Explorer, and the
   iframe's own history does not move in an HTA, so the frame keeps its own list of pages.
+- The start page's "Did you know?" shows one item of the list in `trivia.js`, a random one first; Next goes through the
+  others. It is the only place for trivia: the topic pages say how to use things (CLAUDE.md, "Help and Support explains
+  how to use it").
 - The icon is ours, `resources/help.ico` (drawn by `resources/help-icon.py` after the icon guide).
 
 ## Search and the Search Companion

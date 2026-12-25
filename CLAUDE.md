@@ -100,13 +100,17 @@ differently from it, is in the Help and Support Center**, in the commit that mak
 
 **The help is not a second showcase.** The showcase shows readers of the repo what was built; the help answers a question of the
 person in front of the machine, who knows XP: "How do I …?", "Why does it …?", "What do I do when …?". A sentence that answers
-none of these stays out: no trivia, no history, no how-it-was-built, no praise of a feature. (`about.htm` alone says what
-LunaticOS is.)
+none of these stays out of the topic pages: no trivia, no history, no how-it-was-built, no praise of a feature. (`about.htm`
+alone says what LunaticOS is.)
+
+**Trivia has one place: "Did you know?" on the start page**, which shows one item at a time from the list in
+`xp-explorer/help/trivia.js`. An item is one to three sentences, surprising and checked to be true, without a picture; it may
+link to a topic page. It never holds something that people need to know: that goes on the topic page.
 
 | The change | What the help needs |
 |---|---|
 | A feature XP did not have, or something of XP's that works differently here, that people have to find, set up or handle | the steps, what to expect, and what to do when it does not work, on the page of its topic |
-| A feature that works by itself or just as on XP, or that is only nice to look at | nothing; it belongs in the showcase |
+| A feature that works by itself or just as on XP, or that is only nice to look at | nothing; it belongs in the showcase (and in `trivia.js`, if there is a good story in it) |
 | A fix for something that the help calls broken or limited | that line removed (`problems.htm`, and a grep over the other pages); the feature described if people would not expect it to work |
 | A new limit, or a bug left open that a visitor will run into | a line in `problems.htm` |
 | A fix that only restores what XP does anyway, a speed-up, a change inside | nothing; the commit body says "Help: not needed" and why |

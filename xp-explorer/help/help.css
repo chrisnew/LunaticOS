@@ -27,7 +27,7 @@ h1 { font-family: Trebuchet MS, Tahoma, sans-serif; font-size: 14pt; font-weight
   margin: 0 0 10px 0; padding-bottom: 4px; border-bottom: 1px solid #a6b9e6; }
 h2 { font-size: 9pt; color: #0a246a; margin: 14px 0 4px 0; }
 p { margin: 0 0 8px 0; line-height: 140%; }
-ul { margin-top: 0; margin-bottom: 8px; }
+ul, ol { margin-top: 0; margin-bottom: 8px; }
 li { margin-bottom: 4px; line-height: 135%; }
 a { color: #0033cc; }
 a:hover { color: #e66a00; }
@@ -49,4 +49,6 @@ div.box-body { padding: 6px 8px 4px 8px; background: #f3f6fd; }
 div.item { padding: 3px 0 4px 0; }
 span.bullet { color: #2a8c1e; font-weight: bold; padding-right: 4px; }
 div.tip { border: 1px solid #a6b9e6; padding: 6px 8px; background: #fff; }
-div.tip-title { font-weight: bold; color: #0a246a; margin-bottom: 3px; }
+table.tip-title { width: 100%; margin-bottom: 3px; }
+td.tip-title { font-weight: bold; color: #0a246a; }
+td.tip-next { text-align: right; }
