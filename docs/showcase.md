@@ -13,13 +13,13 @@ Microsoft.
 
 The Professional visual style ("Watercolor") of Windows Whistler build 2296, a beta of XP from 2000, on XP's own shell and on
 Linux windows. `w4w whistler-theme` converts it from the user's own Whistler CD, and Display Properties » **Themes** switches
-between it and Windows XP ([how](development.md#the-whistler-theme)).
+between it and Windows XP ([how](development.md#the-whistler-theme)). The Start menu is drawn after the small preview picture in Whistler's own explorer.
 
-<img src="images/showcase/whistler-theme-desktop.png" alt="A plain blue desktop with a light grey taskbar and a small Start button, the Start menu with a blue band, a My Documents window with a flat blue caption, and a Linux terminal in the same frame" width="800" />
+<img src="images/showcase/whistler-theme-desktop.png" alt="A plain blue desktop with a light grey taskbar and a small Start button, the Start menu as a white sheet on a blue frame, a folder window with a flat blue caption, and a Linux terminal in the same frame" width="800" />
 
 <img src="images/showcase/whistler-theme-display-properties.png" alt="Display Properties in the Whistler look, with Whistler Professional chosen in the list of themes between Windows XP and Windows Classic" width="404" />
 
-*Bench, 2026-12-25.*
+*Bench, 2026-12-25; the Start menu 2026-12-26.*
 
 ## System Restore
 

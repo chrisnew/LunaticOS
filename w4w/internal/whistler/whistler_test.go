@@ -128,6 +128,30 @@ func TestConvert(t *testing.T) {
 			t.Errorf("the ini lacks %q:\n%s", want, text)
 		}
 	}
+	// The Start menu's sections, with an image for each that names one
+	panel := text[strings.Index(text, "[StartPanel]"):]
+	images := 0
+	for _, line := range strings.Split(panel, "\r\n") {
+		if file, ok := strings.CutPrefix(line, "ImageFile = "); ok {
+			images++
+			name := strings.ToUpper(strings.ReplaceAll(file, ".", "_"))
+			if _, d, err := s.bitmap(name); err != nil || d.bytes != 3 {
+				t.Errorf("%s: %v %v", name, d, err)
+			}
+		}
+	}
+	if images != 11 {
+		t.Errorf("the Start menu has %d images", images)
+	}
+	if _, d, err := s.bitmap("STARTPANELPROGRAMS_BMP"); err != nil {
+		t.Error(err)
+	} else { // the last row: light edge, white sheet, blue between the columns
+		for x, want := range map[int]rgb{0: panelLight, panelLeft / 2: white, panelLeft - 1: panelBlue} {
+			if got := (rgb{float64(d.pixels[x*3+2]), float64(d.pixels[x*3+1]), float64(d.pixels[x*3])}); got != want {
+				t.Errorf("the programs' column at %d: %v, want %v", x, got, want)
+			}
+		}
+	}
 	for _, gone := range []string{"[Window.Frame]", "[Window.SmallFrame]", "9 9 9", "DpiX", "FileSizes", "NormalIndex"} {
 		if strings.Contains(text, gone) {
 			t.Errorf("the ini still has %q", gone)

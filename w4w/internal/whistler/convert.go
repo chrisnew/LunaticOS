@@ -16,7 +16,9 @@ import (
 //     caption, instead of by SM_CYSIZE;
 //   - the numbers of the strings with its name and description;
 //   - a few properties that have another name, or that Luna gives and
-//     Professional leaves to the system.
+//     Professional leaves to the system;
+//   - the Start menu's two columns, which only XP's styles describe
+//     (startpanel.go).
 func Convert(data []byte) ([]byte, error) {
 	list, err := readResources(data)
 	if err != nil {
@@ -53,7 +55,7 @@ func Convert(data []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	ini.Data = utf16le(text)
+	ini.Data = utf16le(text + strings.Join(s.startPanel(ini.Lang), "\r\n"))
 	s.moveStrings()
 	return writeResources(append(s.list, s.added...)), nil
 }

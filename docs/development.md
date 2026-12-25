@@ -295,8 +295,13 @@ Whistler's file is only read. XP's format is 3 and Whistler's is 2, so what gets
 (`w4w/internal/whistler/convert.go` lists the differences). It is made from Microsoft's file: like all extracted files, it
 never goes into Git. Known differences from Whistler itself: the caption is three pixels higher, because our Wine takes the
 size of the caption buttons from the caption's height, and group box titles are not bold. The task pane of folder windows
-stays XP's blue, and the Start menu has the plain look that XP gives it without a visual style: Whistler's style describes
-neither, only the Start button.
+stays XP's blue, as Whistler's style does not describe it.
+
+Nor does it describe the Start menu, only the Start button: Whistler's explorer drew the menu itself, and XP's explorer would make it
+plain. So its colors and pictures are ours (`w4w/internal/whistler/startpanel.go`), drawn after the preview picture of the "Simple Start
+menu" in Whistler's own Taskbar and Start Menu Properties (bitmap 170 in 2296's `explorer.exe`): a white sheet on a blue frame. One
+thing differs: XP can only put the user's name at the top, and there it ran up the left side. After an update of `w4w`, run
+`w4w whistler-theme` again, then choose another theme and this one again.
 
 ## Importing from an existing XP hive
 
