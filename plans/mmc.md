@@ -1,7 +1,7 @@
 # Plan: Linux Services, a snap-in for XP's Management Console
 
-Status (2026-12-25): **tasks 1 to 6 are done on the bench; task 7, the EeePC, is under way** (the user agreed on 2026-12-25, also to
-being logged off). See [On the EeePC](#on-the-eeepc) for what is done and what is left.
+Status (2026-12-25): **finished, and on the EeePC**, where the user tried the changes with their password. What could follow is under
+[Later](#later).
 
 | # | Task | Status | Where checked |
 |---|---|---|---|
@@ -10,8 +10,8 @@ being logged off). See [On the EeePC](#on-the-eeepc) for what is done and what i
 | 3 | MMC in the prefix | done 2026-12-25, extras 85 | bench |
 | 4 | The Linux side | done 2026-12-25 | bench; with real systemd and polkit in a virtual machine |
 | 5 | The snap-in, read-only | done 2026-12-25 | bench |
-| 6 | Start, Stop and Restart | done 2026-12-25 | bench, with a stand-in for systemctl |
-| 7 | On the EeePC | steps 1 to 3 on 2026-12-25; the checks with the user's password are open | |
+| 6 | Start, Stop and Restart | done 2026-12-25 | bench, with a stand-in for systemctl; EeePC |
+| 7 | On the EeePC | done 2026-12-25 | EeePC |
 
 ![Linux Services on the EeePC with the menu of the bluetooth service](../docs/images/showcase/linux-services.png)
 
@@ -35,8 +35,12 @@ being logged off). See [On the EeePC](#on-the-eeepc) for what is done and what i
   then 4.0, 3.6 and 3.4 s. The window shows 0.2 to 0.3 s before. `mmc.exe`: 30 MB PSS, 46 MB RSS.
 - Found: the helper sorted by the name with ".service", so `apt-daily-upgrade` came before `apt-daily`. Fixed, extras 86.
 
-Left: **step 4, by the user with their password** (the console is open there; the table is in [task 7](#task-7-on-the-eeepc)), a USB stick,
-and extras 86 on the EeePC. Then `bluetooth` must be running again.
+- **With the user's password** (step 4, 12:59 to 13:01, all as expected; polkit.log, the helper's log and the journal agree): Restart
+  twice, each with a prompt of its own; Cancel twice, 1223 and no error; three wrong passwords, error 5 and bluetooth went on
+  running; Stop and Start with the right one. The menus of `lightdm` and `user@1000` are grey. A USB stick mounted.
+- `bluetooth` is `active` and `enabled` again.
+- The helper that sorts by name (54ea70b3) was copied into the prefix by hand with the session running, and F5 showed its order.
+  `.xp-extras` says 85 there until the next run of setup.
 
 ## As built
 

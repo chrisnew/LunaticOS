@@ -111,11 +111,14 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - **Why:** systemd's services in XP's look, started and stopped with an administrator's password ([plans/mmc.md](../../plans/mmc.md)).
 - **Result:** `.xp-extras` `85 d42ee70f…+media4 mono-10.4.1`, `w4w extras --check` 0; `C:\xp\mmc`, the snap-in, its helper, the help page and
   `helpctr.exe` in the prefix are the new ones, and `.msc` files open with `C:\xp\mmc\mmc.exe`. Over ssh the helper lists 110 services in
-  0.40 s, and restarting `bluetooth` without a password is refused. The checks in the session are in the plan.
+  0.40 s, and restarting `bluetooth` without a password is refused. In the session the user restarted, stopped and started
+  `bluetooth` with their password, each with a prompt; it runs and is enabled again. The times are in the plan.
+- **Later that day:** checkout to 54ea70b3, `w4w/build.sh`, and only `linux-services` compiled (as `bridge-wm/build.sh` does) and put into
+  `.local/bridge` and `C:\xp\bin`, with the session running: the list is sorted by the name it shows. `.xp-extras` still says 85.
 - **Undo:** logged off: `git checkout -B master 4ecb86af`, `bridge-wm/build.sh`, `w4w/build.sh`, delete `C:\xp\mmc` and the shortcut in
   Accessories, System Tools. The registry was not saved before this run: the console's keys stay, and do nothing except that opening
   an `.msc` file fails.
-- **Setup:** yes: `w4w extract` (group `mmc`; `--missing` for older extractions), the bridge build and `w4w extras` 85.
+- **Setup:** yes: `w4w extract` (group `mmc`; `--missing` for older extractions), the bridge build and `w4w extras` 86. The next `setup.sh` or `prefix-steps.sh` applies 86 here.
 
 ### 2026-12-25: help pages: Bluetooth, known problems, trivia (repo 4ecb86af)
 

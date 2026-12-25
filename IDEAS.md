@@ -89,4 +89,4 @@ Planned, not built: [plans/compatibility-tab.md](plans/compatibility-tab.md).
 
 systemd's services in XP's own Management Console, to start and stop with an administrator's password.
 
-Built and tried on the bench, not yet on the EeePC: [plans/mmc.md](plans/mmc.md).
+Done and on the EeePC: [plans/mmc.md](plans/mmc.md).
