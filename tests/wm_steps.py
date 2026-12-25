@@ -587,6 +587,28 @@ try:
     dump('a balloon over the Start panel')
     message(popup, '_NET_ACTIVE_WINDOW', [1])
     dump('the Start panel activated under its balloon')
+
+    # A Windows program's window behind its message box is disabled: Wine takes
+    # closing (0x20) from its functions. A click on it or its taskbar button
+    # leaves the keyboard to the box, and the box brings its owner along.
+    behind = make('behind-box', 300, 40, 260, 180, hwnd=0x51, mapped=False)
+    behind.change_property(atom('_MOTIF_WM_HINTS'), atom('_MOTIF_WM_HINTS'), 32, [3, 0x3e, 0x7e, 0, 0])
+    behind.map()
+    box = make('box', 340, 80, 160, 80, hwnd=0x52, owner=behind)
+    behind.change_property(atom('_MOTIF_WM_HINTS'), atom('_MOTIF_WM_HINTS'), 32, [3, 0x06, 0x7e, 0, 0])
+    other = make('beside-box', 320, 60, 200, 140, hwnd=0x53)
+    dump('a disabled window and its message box under another window')
+    message(behind, '_NET_ACTIVE_WINDOW', [1])
+    dump('the disabled window activated: its box has the keyboard')
+    message(other, '_NET_ACTIVE_WINDOW', [1])
+    settle()
+    message(box, '_NET_ACTIVE_WINDOW', [1])
+    dump('the box activated: its owner comes up behind it')
+    box.destroy()
+    behind.change_property(atom('_MOTIF_WM_HINTS'), atom('_MOTIF_WM_HINTS'), 32, [3, 0x3e, 0x7e, 0, 0])
+    settle()
+    message(behind, '_NET_ACTIVE_WINDOW', [1])
+    dump('the box answered: the window takes the keyboard again')
 finally:
     wm.terminate()
     wm.wait()

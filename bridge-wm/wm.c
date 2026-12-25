@@ -70,6 +70,7 @@
 #define MWM_FUNC_ALL (1L << 0)
 #define MWM_FUNC_RESIZE (1L << 1)
 #define MWM_FUNC_MAXIMIZE (1L << 4)
+#define MWM_FUNC_CLOSE (1L << 5)
 #define MWM_DECOR_ALL (1L << 0)
 #define MWM_DECOR_BORDER (1L << 1)
 #define MWM_DECOR_TITLE (1L << 3)
@@ -159,6 +160,7 @@ struct client
     int ghost_active; /* the ghost took the place of the active window */
     int decorated; /* the application wants a title bar and border (_MOTIF_WM_HINTS) */
     int fixed;     /* its size does not change: neither resized nor maximized (_MOTIF_WM_HINTS) */
+    int disabled;  /* its program takes no input there, as behind a message box (_MOTIF_WM_HINTS) */
 };
 
 /* Atoms the WM uses, interned at once at startup. */
@@ -808,6 +810,18 @@ static int fixed_size(xcb_window_t w)
     return fixed;
 }
 
+/* Whether a Windows program's window is disabled (WS_DISABLED): Wine takes
+ * closing from such a window's functions, and only from such. */
+static int disabled_window(xcb_window_t w)
+{
+    uint32_t *values;
+    int count, disabled;
+    xcb_get_property_reply_t *r = prop32(w, A._MOTIF_WM_HINTS, &values, &count);
+    disabled = r && count >= 2 && values[0] & MWM_HINTS_FUNCTIONS && !(values[1] & (MWM_FUNC_ALL | MWM_FUNC_CLOSE));
+    free(r);
+    return disabled;
+}
+
 /* Cache the client properties that every bridge pass reads.
  *
  * Right after a native window moves, the X server is busy repainting
@@ -879,6 +893,7 @@ static void refresh(struct client *c, xcb_atom_t atom)
     {
         c->decorated = wants_decorations(c->id);
         c->fixed = fixed_size(c->id);
+        c->disabled = disabled_window(c->id);
     }
 }
 
@@ -1782,6 +1797,39 @@ static void ghost_gone(xcb_window_t w)
         else i++;
 }
 
+/* Bring the windows that own C, a Windows program's window that is on top now,
+ * up behind it, as Windows does when a dialog is activated: its taskbar button
+ * activates the dialog itself, which showed alone over another program. */
+static void raise_owners(struct client *c)
+{
+    for (int depth = 0; c->hwnd && c->owner && depth < 8; depth++)
+    {
+        struct client *owner = find_client(c->owner);
+        if (!owner || owner->kind != KIND_NORMAL || !owner->hwnd || owner->hidden || owner->held) return;
+        uint32_t list[2] = {c->id, XCB_STACK_MODE_BELOW};
+        xcb_configure_window(conn, owner->id, XCB_CONFIG_WINDOW_SIBLING | XCB_CONFIG_WINDOW_STACK_MODE, list);
+        raise_owned(owner->id, NULL, 0);
+        c = owner;
+    }
+}
+
+/* The window that a disabled window of a Windows program waits for: the
+ * topmost of those it owns (or they own) that takes input, as a message box. */
+static xcb_window_t enabled_popup(xcb_window_t owner, int depth)
+{
+    int count;
+    xcb_window_t *order = stacking(&count), found = XCB_NONE;
+    for (int i = count - 1; i >= 0 && !found; i--)
+    {
+        struct client *c = find_client(order[i]);
+        if (!c || c->owner != owner || c->kind != KIND_NORMAL || c->hidden || c->held || !c->hwnd) continue;
+        if (!c->disabled) found = c->id;
+        else if (depth < 8) found = enabled_popup(c->id, depth + 1);
+    }
+    free(order);
+    return found;
+}
+
 static void focus(xcb_window_t w)
 {
     /* Wine activation targets the proxy's XID; the native client owns X
@@ -1842,6 +1890,18 @@ static void focus(xcb_window_t w)
     show_owned(w);
     configure_stack(w, XCB_STACK_MODE_ABOVE);
     raise_owned(w, NULL, 0);
+    if (c->disabled && c->hwnd)
+    {
+        /* As on Windows, a click on a window behind its message box, or its
+         * taskbar button, brings both up and leaves the keyboard to the box. */
+        xcb_window_t popup = enabled_popup(w, 0);
+        if (popup)
+        {
+            focus(popup);
+            return;
+        }
+    }
+    raise_owners(c);
     if (has_atom(w, A.WM_PROTOCOLS, A.WM_TAKE_FOCUS)) take_focus_message(w, XCB_CURRENT_TIME);
     xcb_set_input_focus(conn, REVERT_TO_POINTER_ROOT, w, XCB_CURRENT_TIME);
     set_active(w);

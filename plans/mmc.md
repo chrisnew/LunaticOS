@@ -2,7 +2,7 @@
 
 Status (2026-12-25): **all tasks are done and checked on the EeePC** (3b317ce8, extras 88, Wine up to L0036). The check there found two
 faults, both fixed on the bench: New File Share… said "File not found" (task 16), and the Log page stayed blank while the journal was
-read. **Next: bring extras 92 and Wine L0043 to the EeePC.** The user has to be logged off for that, and it also brings Control Panel's
+read. **Next: bring extras 92, Wine L0043 and the new WM to the EeePC.** The user has to be logged off for that, and it also brings Control Panel's
 new parts and UFW ([plan](control-panel.md)), so ask first. Then share a folder with the wizard there, and look at the Log page.
 
 | # | Task | Status | Where checked |
@@ -103,8 +103,8 @@ new parts and UFW ([plan](control-panel.md)), so ask first. Then share a folder 
 - Not as on XP: a service's Properties have no Dependencies tab (cause not looked into), and Log On has an empty list of profiles.
 - Committed and pushed: 369c497e to 3b317ce8. On the EeePC since 14:53 (the LOG.md entry has the details): files, registry, root helper and
   its rule are there, and over ssh the helpers answer or refuse as they should.
-- Seen again and reproduced in Notepad (task 16): a click on the console behind a message box made the box's title inactive, and it took no keys any more; its
-  OK button worked.
+- A click on the console behind a message box made the box's title inactive, and it took no keys any more. It was a bug of the WM's
+  that every Windows program had: fixed on 2026-12-25 (task 16).
 
 ### On the EeePC: tasks 11 to 15
 
@@ -132,6 +132,8 @@ new parts and UFW ([plan](control-panel.md)), so ask first. Then share a folder 
   "other users have no access" (refused, nothing is shared); Customize with a change (`F`).
 - **Customize without a change** gives read-only, although its window shows Full control: the wizard then hands over no list at all.
 - The Customize window opens so low that its buttons are behind the taskbar at 1024x600. Enter works, and so does moving the window.
+- **Found on the way, in the WM**: a click on a window behind its own message box took the keyboard from the box, in every Windows program.
+  The keyboard now stays with the box, and a dialog brings the window it belongs to along (`tests/wm_steps.py`).
 - **Log**: "Reading the log..." shows until the entries are there (seen with a `journalctl` slowed down by 5 s).
 
 ## Decisions of 2026-12-25
