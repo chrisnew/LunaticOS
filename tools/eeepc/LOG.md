@@ -102,6 +102,15 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-25: Windows Firewall switched on
+
+- **What:** by the user, in XP's Windows Firewall dialog: On, and an exception of their own, "Test Port 1234" (1234/tcp).
+- **Why:** the check of Control Panel's new parts in the session ([plans/control-panel.md](../../plans/control-panel.md), task 10).
+- **Result:** `ufw status`: active, incoming denied except 22/tcp ("Remote Login (SSH)", added by the dialog) and 1234/tcp. A new ssh
+  connection gets through. The other results of this check are in the plan. File and Printer Sharing and LAN games are not ticked, so both are closed to other computers.
+- **Undo:** the dialog's General tab, Off; its Advanced tab, Restore Defaults, also removes the exceptions. Or `sudo ufw disable`.
+- **Setup:** no, the user's own choice; setup leaves the firewall off.
+
 ### 2026-12-25: the Whistler theme (repo 187ceb7c)
 
 - **What:** with the user's yes, nobody logged on: `git fetch fork && git checkout -B master fork/master` (187ceb7c, before: 60877391),

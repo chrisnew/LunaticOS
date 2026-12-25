@@ -3,8 +3,9 @@
 Status (2026-12-25): **all tasks are done and checked on the EeePC** (3b317ce8, extras 88, Wine up to L0036). The check there found two
 faults, both fixed on the bench: New File Share… said "File not found" (task 16), and the Log page stayed blank while the journal was
 read. **All of it is on the EeePC since 16:29** (60877391, extras 92, Wine up to L0043;
-[LOG.md](../tools/eeepc/LOG.md)), checked over ssh. **Next, once the user has logged on and leaves the machine alone for about five minutes**: share
-a test folder with the wizard and remove it again, the Log page of `bluetooth`, a click behind Notepad's message box, and the time from the logon.
+[LOG.md](../tools/eeepc/LOG.md)). **The user checked it there by hand in the evening** (first session: 23:12): New File Share
+and Stop Sharing, the Log page of `bluetooth`, and Notepad's message box, which keeps the keyboard after a click behind it, all work.
+Left: only the time from the logon, which was not measured.
 
 | # | Task | Status | Where checked |
 |---|---|---|---|
@@ -23,7 +24,7 @@ a test folder with the wizard and remove it again, the Log page of `bluetooth`, 
 | 13 | The log in a service's Properties, for members of `systemd-journal` or `adm` | done 2026-12-25 | bench; EeePC |
 | 14 | XP's own Services console, for Wine's services | done 2026-12-25 | bench; EeePC |
 | 15 | Event Viewer with the journal, for the same groups | done 2026-12-25 | bench; EeePC |
-| 16 | The wizard behind New File Share…, and "Reading the log..." on the Log page | done 2026-12-25 | bench |
+| 16 | The wizard behind New File Share…, and "Reading the log..." on the Log page | done 2026-12-25 | bench; EeePC |
 
 ![Linux Services on the EeePC with the menu of the bluetooth service](../docs/images/showcase/linux-services.png)
 

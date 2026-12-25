@@ -1,10 +1,13 @@
 # Plan: the Control Panel entries that lead nowhere
 
-Status (2026-12-25): **tasks 0 to 8 are done on the bench** (extras 95, 331 Wine patches). D1 to D6 are answered. **One question is open, D7**: what
+Status (2026-12-25): **tasks 0 to 8 are done on the bench** (extras 96, 332 Wine patches). D1 to D6 are answered. **One question is open, D7**: what
 "Turn on Automatic Updates" does. Until then the button shows XP's own "could not change your Automatic Updates settings". The work goes on in the
 worktree `.local/control-panel` (its own `.local/wine-*`), on branch `control-panel`, so that it does not mix with other sessions in the
-main checkout. **Next: D7's answer, then task 9 (its Windows Update entry depends on D7).** Task 10 (the EeePC) needs the user's yes; it brings a new Wine install,
-`w4w extract --missing` (groups `cpl`, `tasks`, `security`, `backup` and `restore`), the packages `ufw` and `timeshift`, `account-setup` and extras 95.
+main checkout. **Tasks 1 to 5 were tried by the user on the EeePC, and work there but for two faults, both fixed here** (task 10).
+**Asked on 2026-12-25, not answered yet:** may the user be logged off on the EeePC for the full update? It takes 25 minutes or more and brings
+Security Center, Backup, System Restore and both fixes: a new Wine install (up to L0054), `w4w extract --missing` (groups `cpl`, `tasks`,
+`security`, `backup` and `restore`), the package `timeshift`, `account-setup` and extras 96. **Next here: D7's answer, then task 9** (its Windows
+Update entry depends on D7).
 
 Goal: every entry in Control Panel's category view does its job, or says that it is not there. Reported by the user on 2026-12-25:
 
@@ -426,7 +429,17 @@ dialog must stay with Wine's controls, look for the cause in `UXTHEME_DefDlgProc
 **For task 8**: open System Restore with the real password prompt, look whether the system disk is chosen, and take the showcase picture again. Creating a
 snapshot there needs a yes of its own (several GB, and long on the N550).
 
-**There since 2026-12-25, 16:29** (by the mmc session, with the user's yes for that install only): master 60877391, so tasks 1 to 5, with `ufw` off. Nothing of them was looked at there.
+**There since 2026-12-25, 16:29** (by the mmc session, with the user's yes for that install only): master 60877391, so tasks 1 to 5, with `ufw` off.
+**The user looked at them there the same evening:**
+
+- Remote Desktop, Phone and Modem Options, the workplace connection: as built.
+- Windows Firewall: on, with the password; an exception (a test port, 1234/tcp) works. A new ssh connection got through with the firewall on. It
+  was left on, with that port open.
+- Scheduled Tasks: the wizard and the schedule work, for Solitaire and UXTerm. Three findings:
+  - Its Start menu link had no icon: the link named a file `mstask.dll,-100`. Fixed since be12fca5 (extras 95), not there yet.
+  - `cmd.exe` ran without a window: its console opened on the services' desktop. Fixed on the bench: Wine L0054.
+  - UXTerm's task counts as finished while the program is open, because `linux-launch.exe` hands over and ends. Left so, and in the help
+    (extras 96): waiting would keep a Wine process for each Linux program.
 
 Ask once, when the bench is done and no other deployment is running there; ask the session "Linux mmc plan" too, it may be driving the machine. Through `scripts/setup.sh`, with a `tools/eeepc/LOG.md` entry.
 To check: every entry of task 0's list; a task that starts at its time; the firewall on, with ssh still reachable **from a second
