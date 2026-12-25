@@ -46,6 +46,8 @@ compile "$out/alt-tab-test.exe" -municode "$root/tests/alt-tab.c" -luser32
 compile "$out/show-cursor-test.exe" "$root/tests/show-cursor.c" -luser32 -lgdi32
 compile "$out/midi-synth-test.exe" "$root/tests/midi-synth.c" -lwinmm
 compile "$out/ipx-test.exe" "$root/tests/ipx.c" -lws2_32
+# The mstask.h of MinGW has the documented API (Task Scheduler 1.0).
+compile "$out/scheduled-tasks-test.exe" "$root/tests/scheduled-tasks.c" -lole32 -luuid -ladvapi32
 compile "$out/directplay-test.exe" "$root/tests/directplay.c" -lole32 -luser32
 compile "$out/bluetooth-radio-test.exe" "$root/tests/bluetooth-radio.c" -lbthprops
 compile "$out/bluetooth-service-test.exe" "$root/tests/bluetooth-service.c" -lbthprops
