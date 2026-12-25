@@ -147,6 +147,18 @@ accounts() {
 }
 
 copy_checkout() {
+# systemd's journal: a stand-in for journalctl (journalctl-mock.py), and a file with the
+# journal's rights. tester joins systemd-journal only when it is made, so that a test can
+# take it out.
+journal() {
+    docker exec "$name" sh -c "install -m 755 $checkout/tools/bench/journalctl-mock.py /usr/local/bin/journalctl
+        test -e /var/log/journal/bench/system.journal && exit 0
+        getent group systemd-journal >/dev/null || groupadd --system systemd-journal
+        mkdir -p /var/log/journal/bench
+        install -m 640 -g systemd-journal /dev/null /var/log/journal/bench/system.journal
+        usermod -aG systemd-journal tester"
+}
+
     tar -C "$root" --exclude=./.local --exclude=./localres --exclude=./.git -cf - . |
         docker exec -i "$name" tar -C "$checkout" -xf -
     docker exec "$name" chown -R tester:tester "$checkout"
@@ -238,6 +250,7 @@ start)
     cups
     accounts
     docker exec "$name" sh -c "[ -d $runtime ] || install -d -m 700 -o tester -g tester $runtime"
+    journal
     as_user <<EOF
 python3 - '$debug' <<'PY'
 import json, os, sys

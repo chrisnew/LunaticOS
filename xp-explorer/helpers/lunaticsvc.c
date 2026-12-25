@@ -8,7 +8,9 @@
  * Nothing here is in Wine's service manager, nor asks it: Windows programs do
  * not see Linux services, and the names of the two mean different things. All
  * comes from "linux-services" beside this DLL (session/linux-services.c), which
- * runs systemctl. A change asks for an administrator's password there, in the
+ * runs systemctl; what a service wrote comes from "linux-events"
+ * (session/linux-events.c), which reads the journal for members of the group
+ * systemd-journal. A change asks for an administrator's password there, in the
  * session's permission prompt, so it runs in a thread behind XP's "Service
  * Control" dialog: MMC goes on painting, and its window does not count as hung.
  *
@@ -29,6 +31,7 @@
 
 #define TITLE L"Linux Services"
 #define HELPER L"linux-services"
+#define LOG_HELPER L"linux-events"
 /* The helper's own limits are 30 s and 400 s. */
 #define LIST_MS 40000
 #define CHANGE_MS 420000
@@ -179,27 +182,27 @@ failed:
 }
 
 /* Whether the helper is there: a missing one would only be noticed by its silence. */
-static BOOL have_helper(void)
+static BOOL have_helper(const WCHAR *name)
 {
     WCHAR path[MAX_PATH], *slash;
     DWORD size = GetModuleFileNameW(module, path, MAX_PATH);
 
-    if (!size || size + ARRAYSIZE(HELPER) >= MAX_PATH || !(slash = wcsrchr(path, '\\'))) return FALSE;
-    wcscpy(slash + 1, HELPER);
+    if (!size || size + wcslen(name) >= MAX_PATH || !(slash = wcsrchr(path, '\\'))) return FALSE;
+    wcscpy(slash + 1, name);
     return GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES;
 }
 
-/* VERB, for UNIT if there is one. Returns a Windows error. */
-static DWORD ask_helper(const WCHAR *verb, const WCHAR *unit, char *reply, size_t size, DWORD ms)
+/* VERB of the helper NAME, for UNIT if there is one. Returns a Windows error. */
+static DWORD ask_helper(const WCHAR *name, const WCHAR *verb, const WCHAR *unit, char *reply, size_t size, DWORD ms)
 {
     struct request *request;
     DWORD error;
 
-    if (!have_helper()) return ERROR_NO_NETWORK;
+    if (!have_helper(name)) return ERROR_NO_NETWORK;
     if (!(request = allocate(sizeof(*request)))) return ERROR_NOT_ENOUGH_MEMORY;
     add_line(request, "op", verb);
     add_line(request, "unit", unit);
-    error = run_helper_for(module, HELPER, request, reply, size, ms);
+    error = run_helper_for(module, name, request, reply, size, ms);
     release(request);
     return error;
 }
@@ -211,7 +214,7 @@ static DWORD load_list(struct list *list)
     DWORD error = ERROR_NOT_ENOUGH_MEMORY;
 
     memset(list, 0, sizeof(*list));
-    if (reply && !(error = ask_helper(L"list", NULL, reply, ANSWER_BYTES, LIST_MS))) error = parse_list(reply, list);
+    if (reply && !(error = ask_helper(HELPER, L"list", NULL, reply, ANSWER_BYTES, LIST_MS))) error = parse_list(reply, list);
     release(reply);
     SetCursor(old);
     return error;
@@ -273,7 +276,7 @@ static DWORD WINAPI job_thread(void *context)
 {
     struct job *job = context;
 
-    job->error = ask_helper(commands[job->command].verb, job->unit, NULL, 0, CHANGE_MS);
+    job->error = ask_helper(HELPER, commands[job->command].verb, job->unit, NULL, 0, CHANGE_MS);
     PostMessageW(job->dialog, WM_APP, 0, 0);
     return 0;
 }
@@ -948,9 +951,9 @@ static IExtendControlbarVtbl bar_vtbl = {
     bar_QueryInterface, bar_AddRef, bar_Release, bar_SetControlbar, bar_ControlbarNotify,
 };
 
-/* ---- Properties: General and Dependencies ---- */
+/* ---- Properties: General, Dependencies and Log ---- */
 
-/* What both pages of one window share. MMC shows it in a thread of its own. */
+/* What the pages of one window share. MMC shows it in a thread of its own. */
 struct properties
 {
     LONG ref;
@@ -983,7 +986,7 @@ static DWORD load_details(struct properties *this)
     WCHAR *text = NULL;
     int size;
 
-    if (reply && !(error = ask_helper(L"show", this->unit, reply, ANSWER_BYTES, LIST_MS)))
+    if (reply && !(error = ask_helper(HELPER, L"show", this->unit, reply, ANSWER_BYTES, LIST_MS)))
     {
         size = MultiByteToWideChar(CP_UTF8, 0, reply, -1, NULL, 0);
         if ((text = allocate((size + 1) * sizeof(WCHAR))))
@@ -1001,26 +1004,36 @@ static DWORD load_details(struct properties *this)
     return error;
 }
 
-/* "Started, since 12/25/2026 1:00 PM" */
-static void status_since(const struct properties *this, WCHAR *text, int size)
+/* SECONDS since 1970 in the user's time zone and form, or FALSE. */
+static BOOL date_text(ULONGLONG seconds, DWORD time_flags, WCHAR *text, int size)
 {
-    const WCHAR *status = status_text(detail(this, L"active"), detail(this, L"sub"));
-    ULONGLONG since = _wcstoui64(detail(this, L"since"), NULL, 10);
     WCHAR date[80], time[80];
     ULARGE_INTEGER ticks;
     FILETIME file;
     SYSTEMTIME utc, local;
 
-    lstrcpynW(text, *status ? status : L"Stopped", size);
-    if (!since) return;
-    ticks.QuadPart = (since + 11644473600ULL) * 10000000;
+    ticks.QuadPart = (seconds + 11644473600ULL) * 10000000;
     file.dwLowDateTime = ticks.LowPart;
     file.dwHighDateTime = ticks.HighPart;
     if (!FileTimeToSystemTime(&file, &utc) || !SystemTimeToTzSpecificLocalTime(NULL, &utc, &local) ||
         !GetDateFormatW(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &local, NULL, date, ARRAYSIZE(date)) ||
-        !GetTimeFormatW(LOCALE_USER_DEFAULT, TIME_NOSECONDS, &local, NULL, time, ARRAYSIZE(time)))
-        return;
-    _snwprintf(text, size, L"%s, since %s %s", status, date, time);
+        !GetTimeFormatW(LOCALE_USER_DEFAULT, time_flags, &local, NULL, time, ARRAYSIZE(time)))
+        return FALSE;
+    _snwprintf(text, size, L"%s %s", date, time);
+    text[size - 1] = 0;
+    return TRUE;
+}
+
+/* "Started, since 12/25/2026 1:00 PM" */
+static void status_since(const struct properties *this, WCHAR *text, int size)
+{
+    const WCHAR *status = status_text(detail(this, L"active"), detail(this, L"sub"));
+    ULONGLONG since = _wcstoui64(detail(this, L"since"), NULL, 10);
+    WCHAR when[160];
+
+    lstrcpynW(text, *status ? status : L"Stopped", size);
+    if (!since || !date_text(since, TIME_NOSECONDS, when, ARRAYSIZE(when))) return;
+    _snwprintf(text, size, L"%s, since %s", status, when);
     text[size - 1] = 0;
 }
 
@@ -1127,6 +1140,107 @@ static INT_PTR CALLBACK dependencies_proc(HWND dialog, UINT message, WPARAM wp, 
     return TRUE;
 }
 
+/* The log of UNIT as text for an edit control, from the lines of linux-events
+ * (session/linux-events.c says what they are). */
+static WCHAR *read_log(const WCHAR *unit, DWORD *error)
+{
+    char *reply = allocate(ANSWER_BYTES);
+    WCHAR *lines = NULL, *text = NULL, *line, *out;
+    size_t size, count = 1;
+
+    *error = ERROR_NOT_ENOUGH_MEMORY;
+    if (reply && !(*error = ask_helper(LOG_HELPER, L"unit", unit, reply, ANSWER_BYTES, LIST_MS)))
+    {
+        size = MultiByteToWideChar(CP_UTF8, 0, reply, -1, NULL, 0);
+        for (const char *c = reply; *c; c++) count += *c == '\n';
+        /* Each line gets a date, ": " and a line break. */
+        if ((lines = allocate(size * sizeof(WCHAR)))) text = allocate((size + count * 170) * sizeof(WCHAR));
+        if (text) MultiByteToWideChar(CP_UTF8, 0, reply, -1, lines, size);
+        else *error = ERROR_NOT_ENOUGH_MEMORY;
+    }
+    for (line = lines, out = text; text && *line;)
+    {
+        WCHAR *fields[4], *next = line + wcscspn(line, L"\n");
+        int i;
+
+        if (*next) *next++ = 0;
+        for (i = 0; i < 4 && wcschr(line, '\t'); i++) fields[i] = next_field(&line);
+        if (i == 4)
+        {
+            if (out != text)
+            {
+                *out++ = '\r';
+                *out++ = '\n';
+            }
+            if (date_text(_wcstoui64(fields[0], NULL, 10), 0, out, 160))
+            {
+                out += wcslen(out);
+                *out++ = ' ';
+            }
+            wcscat(wcscpy(out, fields[3]), L": ");
+            out += wcslen(out);
+            for (; *line; line++)
+            {
+                if (*line != '\\' || !line[1]) *out++ = *line;
+                else if (*++line == 'n')
+                {
+                    *out++ = '\r';
+                    *out++ = '\n';
+                }
+                else *out++ = *line == 't' ? ' ' : *line;
+            }
+        }
+        line = next;
+    }
+    release(lines);
+    release(reply);
+    return text;
+}
+
+static void fill_log(HWND box, const struct properties *this)
+{
+    HCURSOR old = SetCursor(LoadCursorW(NULL, (const WCHAR *)IDC_WAIT));
+    WCHAR message[1024], user[256] = L"NAME";
+    DWORD error, size = ARRAYSIZE(user);
+    WCHAR *text = read_log(this->unit, &error);
+
+    if (error == ERROR_ACCESS_DENIED)
+    {
+        GetUserNameW(user, &size);
+        _snwprintf(message, ARRAYSIZE(message), L"Only members of the group systemd-journal can read what the services "
+                   L"write.\r\n\r\nAn administrator can add you to it. In a terminal, type\r\n\r\n"
+                   L"    sudo usermod -aG systemd-journal %s\r\n\r\nThen log off and on again.", user);
+        message[ARRAYSIZE(message) - 1] = 0;
+    }
+    else if (error) error_text(error, L"The log could not be read.", message, ARRAYSIZE(message));
+    else wcscpy(message, L"It has written nothing yet.");
+    SetWindowTextW(box, text && *text ? text : message);
+    /* To the newest line. */
+    SendMessageW(box, EM_SETSEL, text && *text ? 0x7fffffff : 0, text && *text ? 0x7fffffff : 0);
+    SendMessageW(box, EM_SCROLLCARET, 0, 0);
+    release(text);
+    SetCursor(old);
+}
+
+static INT_PTR CALLBACK log_proc(HWND dialog, UINT message, WPARAM wp, LPARAM lp)
+{
+    struct properties *this = page_data(dialog, message, lp);
+
+    (void)wp;
+    switch (message)
+    {
+    case WM_INITDIALOG:
+        return TRUE;
+    case WM_CLOSE: /* as in general_proc */
+        PostMessageW(GetParent(dialog), PSM_PRESSBUTTON, PSBTN_CANCEL, 0);
+        return TRUE;
+    case WM_NOTIFY: /* Read again each time: a restart on the first page writes something. */
+        if (((NMHDR *)lp)->code == PSN_SETACTIVE) fill_log(GetDlgItem(dialog, IDC_LOG), this);
+        return FALSE;
+    }
+    return FALSE;
+}
+
 static UINT CALLBACK page_callback(HWND window, UINT message, PROPSHEETPAGEW *page)
 {
     (void)window;
@@ -1155,7 +1269,8 @@ static HRESULT WINAPI sheet_CreatePropertyPages(IExtendPropertySheet *iface, IPr
                                                 IDataObject *object)
 {
     static const struct { int id; DLGPROC proc; } pages[] = {{IDD_GENERAL, general_proc},
-                                                             {IDD_DEPENDENCIES, dependencies_proc}};
+                                                             {IDD_DEPENDENCIES, dependencies_proc},
+                                                             {IDD_LOG, log_proc}};
     struct component *this = from_sheet(iface);
     const struct service *row = row_of(this, cookie_of(this, object));
     struct properties *properties;

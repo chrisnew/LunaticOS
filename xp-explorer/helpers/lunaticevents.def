@@ -1,0 +1,6 @@
+LIBRARY lunaticevents.dll
+EXPORTS
+    EventLogProviderOpen@8
+    EventLogProviderClose@4
+    EventLogProviderRecords@12
+    EventLogProviderRead@28

@@ -103,9 +103,14 @@ helper account session/account.c gio-2.0 -I"$root/session" "$root/session/reques
 # too: it runs systemctl. plans/mmc.md
 helper linux-services session/linux-services.c gio-2.0 -I"$root/session" "$root/session/request.c" \
     "$root/session/w4w.c" -lm
-# The programs that run as root, through pkexec, for XP's User Accounts and for
-# the Repair of Network Connections: only the C library, and hardened. They are
-# built here and installed by account-setup (scripts/setup.sh runs it as root).
+# The helper of the event log provider (lunaticevents.dll) and of the snap-in's page
+# Log, beside them: it runs journalctl. plans/mmc.md
+helper linux-events session/linux-events.c gio-2.0 -I"$root/session" "$root/session/request.c" \
+    "$root/session/w4w.c" -lm
+# The programs that run as root, through pkexec, for XP's User Accounts, for the
+# Repair of Network Connections and for the visitors in Shared Folders: only the
+# C library, and hardened. They are built here and installed by account-setup
+# (scripts/setup.sh runs it as root).
 root_helper() {
     local name=$1 source=$2
     temporary=$(mktemp "$root/.local/bridge/$name.XXXXXX")
@@ -242,6 +247,14 @@ compile "$root/.local/bridge/lunaticshare.dll" -std=gnu11 -shared "$helpers/luna
     -Wl,--kill-at -static-libgcc -lnetapi32 -ladvapi32 \
     -loleaut32 -luuid
 # A MIDI output device on DirectMusic's synth with XP's gm.dls, which winmm
+# XP's Event Viewer: the provider Wine's advapi32 reads the logs of (patch L0035), with
+# the one text of its events, and its helper beside it (linux-events, above). plans/mmc.md
+messages=$(mktemp -d)
+i686-w64-mingw32-windmc -h "$messages" -r "$messages" "$helpers/lunaticevents.mc"
+i686-w64-mingw32-windres -I "$messages" "$messages/lunaticevents.rc" -O coff -o "$messages/lunaticevents.res"
+compile "$root/.local/bridge/lunaticevents.dll" -std=gnu11 -shared "$helpers/lunaticevents.c" \
+    "$helpers/lunaticevents.def" "$messages/lunaticevents.res" -Wl,--kill-at -static-libgcc -ladvapi32
+rm -rf -- "$messages"
 # loads from Drivers32 (Wine patch 0207, plans/accessories.md).
 compile "$root/.local/bridge/lunaticsynth.dll" -std=gnu11 -shared -D_WIN32_WINNT=0x0602 "$helpers/lunaticsynth.c" \
     "$helpers/lunaticsynth.def" -Wl,--kill-at -static-libgcc -lwinmm -lole32 -luuid
@@ -273,7 +286,7 @@ rm -f "$root/.local/bridge/lunaticbt.res"
 # icon, for the Start menu (plans/mmc.md).
 i686-w64-mingw32-windres -I "$helpers" -I "$root/resources" "$helpers/lunaticsvc.rc" -O coff -o "$root/.local/bridge/lunaticsvc.res"
 compile "$root/.local/bridge/lunaticsvc.dll" -std=gnu11 -shared "$helpers/lunaticsvc.c" "$helpers/lunaticsvc.def" \
-    "$root/.local/bridge/lunaticsvc.res" -Wl,--kill-at -static-libgcc -lole32 -luuid -lgdi32 -luser32 -lshell32 -lcomctl32
+    "$root/.local/bridge/lunaticsvc.res" -Wl,--kill-at -static-libgcc -lole32 -luuid -lgdi32 -luser32 -lshell32 -lcomctl32 -ladvapi32
 rm -f "$root/.local/bridge/lunaticsvc.res"
 install -m 644 "$helpers/linux-services.msc" "$root/.local/bridge/linux-services.msc"
 install -m 644 "$root/resources/linux-services.ico" "$root/.local/bridge/linux-services.ico"

@@ -18,3 +18,5 @@
 #define IDC_NEEDS 131
 #define IDC_NEEDED 132
 #define IDC_NOTE 133
+#define IDD_LOG 140
+#define IDC_LOG 141
