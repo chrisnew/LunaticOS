@@ -1,6 +1,7 @@
 EXPORTS
     HomeNetWizardRunDll@16
     FlashConfigCreateNetwork@16
+    StartNCW@16
     CPlApplet@16
     DllGetClassObject@12
     DllCanUnloadNow@0

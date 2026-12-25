@@ -1,10 +1,11 @@
 /* Stand-ins for the XP programs LunaticOS does not have (plans/dead-ends.md).
  *
- * One source, built under three names by bridge-wm/build.sh and installed into
+ * One source, built under four names by bridge-wm/build.sh and installed into
  * the 32-bit system directory (w4w extras) only where XP's own file is
  * missing:
  *   hnetwiz.dll   "Set up a home or small office network" (HomeNetWizardRunDll)
  *   wzcdlg.dll    "Set up a wireless network ..." (FlashConfigCreateNetwork)
+ *   netshell.dll  "Create a connection to the network at your workplace" (StartNCW)
  *   ncpa.cpl      Network Connections, Properties of My Network Places, and the
  *                 server of XP's Network Connections folder (see below)
  * and, in all of them, the in-process servers of the drop targets that "E-mail
@@ -38,6 +39,7 @@ static const struct
 } programs[] = {
     {L"hnetwiz", L"Network Setup", L"", NULL, NULL},
     {L"wzcdlg", L"Wireless Network Setup", L"", NULL, NULL},
+    {L"netshell", L"New Connection Wizard", L"", NULL, NULL},
     {L"ncpa", L"Network Connections", L"Connect to other computers, networks and the Internet.",
      L"nm-connection-editor", L"C:\\xp\\tray\\netshell.dll"},
 };
@@ -114,6 +116,12 @@ void CALLBACK HomeNetWizardRunDll(HWND owner, HINSTANCE instance, LPSTR line, in
 }
 
 void CALLBACK FlashConfigCreateNetwork(HWND owner, HINSTANCE instance, LPSTR line, int show)
+{
+    (void)instance; (void)line; (void)show;
+    run(owner);
+}
+
+void CALLBACK StartNCW(HWND owner, HINSTANCE instance, LPSTR line, int show)
 {
     (void)instance; (void)line; (void)show;
     run(owner);

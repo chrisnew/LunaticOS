@@ -1,0 +1,268 @@
+# Plan: the Control Panel entries that lead nowhere
+
+Status (2026-12-25): **task 1 is done on the bench, task 2 is in progress.** D1 to D6 are answered, no question is open. The user
+said "you can start working" on 2026-12-25; the work is on branch `control-panel` in the worktree `.local/control-panel` (its own
+`.local/wine-*`), so that it does not mix with other sessions in the main checkout. Next: task 2, then 4. Task 10 (the EeePC) needs the
+user's yes.
+
+Goal: every entry in Control Panel's category view does its job, or says that it is not there. Reported by the user on 2026-12-25:
+
+| # | Entry | Now | Cause | Task |
+|---|---|---|---|---|
+| 1 | Date, Time, Language, and Regional Options » Scheduled Tasks | nothing | XP's `mstask.dll` (the folder) is not installed; Wine's has only the API | 2 |
+| 2 | Security Center; Change Windows Firewall settings | nothing | `wscui.cpl`, `firewall.cpl` not there | 5, 6 |
+| 3 | Performance and Maintenance » Back up your data; System Restore | "ntbackup.exe" is missing | `ntbackup.exe`, `restore\rstrui.exe` not there | 7, 8 |
+| 4a | Network and Internet Connections » Phone and Modem Options | no icon, nothing | `telephon.cpl` not there | 3 |
+| 4b | the same » Remote Desktop | no icon, opens System Properties without a word | `remotepg.dll` (icon and Remote tab) not there | 4 |
+| 4c | the same » Create a connection to the network at your workplace | nothing | runs `rundll32 netshell.dll,StartNCW 21010`; no `netshell.dll` in the system directory | 1 |
+
+XP's part comes first and is used unmodified. Where it needs a service we cannot give it, our own program draws XP's dialogs, texts
+and icons from the user's CD at run time, as `lunaticbt.c` does. This is the rule of [original-parts.md](original-parts.md).
+
+## Tasks
+
+| # | Task | Needs | Status | Where checked | Commit |
+|---|---|---|---|---|---|
+| 0 | Click every entry of every category and list the dead ones | – | open | | |
+| 1 | The workplace connection says "Not implemented yet" | – | **done 2026-12-25** | bench, `w4w-cp1` | the one with this line |
+| 2 | Scheduled Tasks: XP's folder and wizard | – | in progress | | |
+| 3 | Phone and Modem Options: icon and an answer | – | open | | |
+| 4 | Remote Desktop: icon and Remote tab | – | open | | |
+| 5 | Windows Firewall over UFW | – | open | | |
+| 6 | Security Center | 5 | open | | |
+| 7 | Probe: does XP's Backup make a backup that restores? | 2 (its last check) | open | | |
+| 8 | System Restore | – | open | | |
+| 9 | The other dead entries | 0 | open | | |
+| 10 | On the EeePC | ask first | open | | |
+
+If the event comes closer than expected, stop after task 4: by then nothing on the user's list is silent if `wscui.cpl`,
+`firewall.cpl`, `ntbackup.exe` and `rstrui.exe` get task 1's message for the time being.
+
+## Decisions
+
+All by the user, 2026-12-25.
+
+- **D1: Scheduled Tasks run only while somebody is logged on**, for now. They are XP's folder and wizard on Wine's scheduler, not
+  cron. **The limitation is documented** (task 2, step 6). Real cron jobs in the folder are [for later](#later).
+- **D2: the firewall follows the system's default.** Setup installs UFW and does not turn it on, as Debian's package does. The user
+  turns it on in the dialog with the administrator's password, and UFW's own default rules apply then, plus the exceptions of
+  task 5. Security Center says that it is off while it is off.
+- **D3: XP's own NT Backup, if task 7 proves that it restores, and Timeshift for System Restore.** If task 7 fails: ask again, between
+  a Linux program (`grsync` 2 MB, `luckybackup` 16 MB, `deja-dup` 33 MB, `backintime-qt` 71 MB) and the message. XP's own System
+  Restore is out: it needs XP's file system driver (`sr.sys`).
+- **D4: Remote Desktop is only shown, and stays off.** Icon and tab, no server. A working one is [for later](#later).
+- **D5: Phone and Modem Options has its icon and says "No modem is installed on this computer."** Setup does not install
+  `modem-manager-gui`: it is for mobile broadband, and `lsusb` on the EeePC shows no modem (2026-12-25).
+- **D6: the other dead entries belong to this plan** (task 9), with at least the message.
+
+## What was tried
+
+Bench, 2026-12-25, new container `w4w-control` made from the working tree of that day (extras 85, with mmc.md's unfinished
+files). XP's files are unpacked in `.local/control-panel-research/xp`, the pictures in `.local/control-panel-research/shots`, neither in
+Git. Nothing was changed on the EeePC. The container now holds XP files placed by hand: **do not use it to check an
+installation**, make a new one.
+
+| Tried | Result |
+|---|---|
+| XP's `mstask.dll` in `C:\xp\mstask`, registered for class `{D6277990-4C6A-11CF-8D87-00AA0060F5BF}` | Nothing: Wine loaded its own `mstask` from that path |
+| The same with `mstask` = `native,builtin` for `xp-explorer.exe` | **The folder opens; the wizard makes `Calculator.job`; Run starts Calculator**, Status "Running", Last Run Time filled |
+| The wizard's Finish with an empty password | The task is made, with a box: "may not run because the account information could not be set", 0x80041315 |
+| `wscui.cpl` | **Security Center opens and looks right**, but says that its service is not running |
+| The same with a placeholder service `wscsvc` that only says "running" | Its window stops painting: it waits for an answer over RPC |
+| XP's `wscsvc.dll` in Wine's `svchost` | Did not start, error 1053. Cause not looked into |
+| `firewall.cpl` | "Due to an unidentified problem ...": no service `SharedAccess` |
+| The same with a placeholder `SharedAccess` | Asks Wine's `hnetcfg` for an undocumented interface, `{4fbe7fe9-4ad1-4d70-bb77-66963016fd09}` |
+| The same with XP's `hnetcfg.dll` | Same box: that one calls the real `SharedAccess` service over RPC |
+| `telephon.cpl` | Ends at once: Wine's `tapi32` has no `internalConfig` (undocumented) |
+| `remotepg.dll` copied to `syswow64` | The link gets its icon |
+| The same after `regsvr32` | **System Properties has XP's Remote tab.** The link still opens General. "Allow users to connect remotely" is **ticked**, with nothing behind it |
+| `ntbackup.exe` with `mfc42u.dll` and `ntmsapi.dll` beside it | Two boxes (catalog folder, Removable Storage), then its main window. Starting a backup crashes at `vssapi.ShouldBlockRevert`, a stub in Wine |
+| `ntbackup.exe backup C:\tobackup /J x /SNAP:off /F C:\x.bkf` | Gets to Backup Progress and writes 14 KB of the 60 KB, then crashes: division by zero at 01077BE4 |
+| `rstrui.exe` | Does not start: `framedyn.dll` missing. Not followed up (D3) |
+
+**Not tried:** a task that starts by itself at its time, a task with a password, restoring a `.bkf`, UFW, Timeshift, any server for
+Remote Desktop.
+
+## How to work (read first)
+
+- Read CLAUDE.md. Skills: `bench` for every task, `wine-patch` for a Wine change, `screenshots` for what is visible, `eeepc` only after
+  the user agreed.
+- **Two other plans use the same files**: [mmc.md](mmc.md) (in progress on 2026-12-25, with uncommitted changes to
+  `extract.go`, `extras.go` and others) and [original-parts.md](original-parts.md) (task 4 there is "Set up a wireless network", task 7 Device
+  Manager: not done here). Look at `git status` first, and commit only your own lines (`tools/stage-edit.py`).
+- A container of your own for each check of an installation:
+
+  ```sh
+  B=tools/bench/bench.sh
+  $B up w4w-control2 && $B start w4w-control2
+  $B drive w4w-control2 chord Super_L+r wait Run 10 type control key Return wait 'Control Panel' 20
+  ```
+
+- A file from the CD: `files`, `AddedGroups` and `missingGroups()` in `w4w/internal/extract/extract.go`. Its installation:
+  `w4w/internal/extras/extras.go`, with `Version` raised by one from the value in the file at that moment.
+- shell32 looks for these files by name, so they go into `C:\windows\syswow64`. XP's `mstask.dll` is the exception: Wine has one
+  there, which every other program keeps.
+- See each check fail before the fix. One commit per task. Update this file before asking and before ending a turn.
+- **Stop and ask** when a task needs a Microsoft file changed or disassembled, and for anything on the EeePC.
+
+## Task 0: the list of dead entries
+
+Open each category, click each task, icon, See Also link and Troubleshooter, and write one row per entry here: entry, what
+happened. The `bench-driver` agent can do it. Expected dead, because the file shell32 names is not in the prefix: those of the
+table above and of task 9. This list is also the final check of the plan.
+
+## Task 1: the workplace connection
+
+`xp-explorer/helpers/notimpl.c` gets a fourth name, `netshell.dll`, with the entry point `StartNCW` and the title "New Connection
+Wizard"; `bridge-wm/build.sh` builds it and `standIns` in `extras.go` installs it.
+
+- Check first who else asks for `netshell.dll` by name: with ours in the system directory, an icon that was missing or came from
+  elsewhere may become blank. Compare My Network Places, the Start menu's Connect To and Control Panel's Classic View before and
+  after. `xptray.exe` and `ncpa.cpl` read `C:\xp\tray\netshell.dll` by its full path and are not affected.
+- Later, not now: `nm-connection-editor --create --type=vpn` when a VPN plugin of NetworkManager is installed. Setup installs none.
+
+Done when the link shows XP's box "Not implemented yet.". Commit: `xp-explorer: the workplace connection says that it is not there`.
+Help: not needed (`problems.htm` already says that some entries answer so).
+
+**As built (2026-12-25, extras 86):** as planned. In a new container the link and `rundll32 netshell.dll,StartNCW 21010` both show the
+box, and OK closes it. My Network Places, the Start menu and Classic View are the same to the pixel with and without the file
+(each in a fresh session). The Start menu had no Connect To in either, so that one is not compared.
+
+## Task 2: Scheduled Tasks
+
+1. Extract `mstask.dll` (group `tasks`) and install it to `C:\xp\mstask`; override `mstask` = `native,builtin` for `xp-explorer.exe` only.
+2. Registry, as `MSTASK.INF` on the CD has it, with that path: the classes `{D6277990-4C6A-11CF-8D87-00AA0060F5BF}` (the folder, with
+   `ShellFolder\Attributes` = `00 00 00 21`), `{DD2110F0-9EEF-11cf-8D8E-00AA0060F5BF}` and `{797F1E90-9EDD-11cf-8D8E-00AA0060F5BF}` (icons and
+   Properties), `.job` and `JobObject`, `Software\Microsoft\SchedulingAgent`, and `ControlPanel\NameSpace`. **Not** `{148BD520-...}`
+   and `{148BD52A-...}`, the API's classes: those stay Wine's.
+3. The link's icon: shell32 reads `mstask.dll,-100` by name and finds Wine's. See whether it still has none after steps 1 and 2.
+4. The account box after Finish (0x80041315, "the service is not running"): find with `+rpc,+mstask,+schedsvc` which call fails. Wine's
+   scheduler runs tasks as the user anyway, so storing no password is right, and the call should succeed (a Wine patch).
+5. Check: a task two minutes ahead starts by itself, daily and once; it is still listed and still runs after `stop` and `start`; Run,
+   End Task, Properties, Delete; a Linux program through `linux-launch.exe`. A new container too. Watch the wakeups of
+   `svchost.exe` with `tools/bench/threadwake.sh`: on the N550 it may cost nothing while idle.
+
+6. **Document the limitation (D1)**: a task runs only while its user is logged on; one whose time passed meanwhile is not made up for,
+   or is (find out: Wine's `check_missed_task_time()`), and "When my computer starts" can only mean the logon. In Help and
+   Support (`programs.htm`, how to add a task and this limit; a line in `problems.htm`) and in `docs/architecture.md`.
+
+**Found by reading Wine's `dlls/schedsvc/atsvc.c` (2026-12-25), not yet seen in a test:**
+
+- "One time only" uses today's date with the start time, not the task's date: a task for next week is not armed, and one in the past would
+  run every day.
+- "Every N days" counts from today, not from the start date; "every N weeks" has the same fault.
+- Monthly tasks (by date and by weekday), "When I log on" and "When my computer starts" never run.
+- The timer is armed only after a change in `C:\\windows\\Tasks`, not when the service starts: a daily task would stop after a new logon
+  until something touches the folder.
+- Account information: XP's `mstask.dll` sets it over the RPC interface `sasec`, which Microsoft publishes ([MS-TSCH], 3.2.5.3 and
+  appendix A.2) and Wine's service does not have. Probably the cause of the box in step 4.
+
+So two Wine patches: the triggers, and `sasec` (accepts the account, keeps no password).
+
+Commit: `xp-explorer: Scheduled Tasks opens XP's own`. Showcase: the folder with a task and the wizard. Help: step 6.
+
+## Task 3: Phone and Modem Options
+
+A stand-in `telephon.cpl` of ours (notimpl.c again) that says "No modem is installed on this computer." (D5), listed under "Phone and Modem Options" with shell32's own text.
+The icon is `telephon.cpl,0`, read from that very file, so ours needs an icon of its own: draw one
+(`XP-Style Icon Guide.md`), or find out whether the icon can come from an extracted file, as `ncpa.cpl` does it.
+
+Do not install XP's: without `internalConfig` it ends without a word. Its arguments are not documented, and guessing them is a
+crash waiting to happen.
+
+## Task 4: Remote Desktop
+
+1. Extract `remotepg.dll` (group `cpl`), install it to `syswow64` and register it there with the 32-bit `regsvr32` after
+   `install_ie()`, as mmc.md's Traps say.
+2. **The box must not claim what is not true.** It reads
+   `HKLM\SYSTEM\CurrentControlSet\Control\Terminal Server`; `fDenyTSConnections` = 1 should untick it. Check it.
+3. The box stays off (D4): find out whether the tab can grey it (a policy under
+   `Software\Policies\Microsoft\Windows NT\Terminal Services`). If not, a visitor's tick must not survive OK.
+4. The link runs `sysdm.cpl ,@remotepg.dll,10000`, which should open the Remote tab, but General shows. The same form
+   (`@sysdm.cpl,10000`) is used by other links. Trace what becomes of the third argument on its way through `control.exe` (Wine
+   0210) and `Control_RunDLL`.
+
+Done when the link has its icon and opens on the Remote tab, with the box off. Commit: `xp-explorer: Remote Desktop opens its tab`.
+Help: a line in `problems.htm`: this computer cannot be used from another one.
+
+## Task 5: Windows Firewall over UFW
+
+XP's `firewall.cpl` cannot be fed ([What was tried](#what-was-tried)). So it is one of ours, `firewall.cpl` from
+`xp-explorer/helpers/lunaticfw.c`, with XP's dialogs, texts and icons from the extracted file (group `tray`), modelled on `lunaticbt.c`.
+
+- **General**: On, "Don't allow exceptions", Off. **Exceptions**: a fixed list first (File and Printer Sharing, Remote login (ssh),
+  LAN games), each a tick; Add Port after that. **Advanced**: Restore Defaults; the rest greyed.
+- **The Linux side**: a root helper through `pkexec`, as `session/account-root.c`, with a polkit action that asks for an administrator's
+  password each time. It takes only fixed words (`on`, `off`, `allow NAME`, `port NUMBER/tcp`), never a line for a shell.
+  Reading the state must not ask.
+- **Before UFW is ever switched on, the helper allows ssh** if `ssh` is enabled, in the same step. Otherwise the EeePC cannot be reached
+  any more. Test this first.
+- File and Printer Sharing follows XP's Sharing tab. Wine 0177 tells that tab that nothing is blocked: it must read the real state
+  then. The tab's "View your Windows Firewall settings" (now dead) opens our dialog.
+- mDNS (My Network Places) must go on working with the firewall on. UFW's default rules should let it through: check, do not assume.
+- Setup: `ufw` in `packages`, the helper and its polkit action by a `session/firewall-setup.c` with `--check` and `--undo`; also the
+  bench's Dockerfile. Rootless Docker may not allow netfilter: then the real check is in the virtual machine (as `tools/ipx-vm.sh`) and
+  the bench uses a stand-in for `ufw`.
+- Not `gufw`: 150 MB, because it brings WebKit.
+
+Commit: `xp-explorer: Windows Firewall switches UFW`. Showcase: yes. Help: a section in `sharing.htm` (turn it on, let a program through,
+"others no longer see my shares").
+
+## Task 6: Security Center
+
+1. Probe, two hours at most: why XP's `wscsvc.dll` does not start in Wine's `svchost` (1053). With it running, does `wscui.cpl` show its
+   three sections, and what does it say about the firewall? It probably reads that from `SharedAccess` and WMI, so it would have
+   to be told UFW's state.
+2. If that works: install both, with the service started on demand, not at logon (memory).
+3. If not: our own window of the same look, showing Firewall (UFW, from task 5), Automatic Updates and Virus Protection. What
+   the last two say must be true: ask the user then.
+
+Its links to Microsoft's web pages are dead by now: note which of them answer.
+
+## Task 7: probe, XP's own Backup
+
+**A backup that does not restore is worse than none**, so the restore is the check, not the `.bkf`.
+
+1. Install by hand in a container: `ntbackup.exe`, `ntmsapi.dll` and `mfc42u.dll` (mmc.md extracts it too) in a folder of their own.
+2. The crashes one by one: `ShouldBlockRevert` in Wine's `vssapi` (documented in the Windows SDK), then the division by zero while
+   writing. Look at the public calls just before it (`+relay`): `GetDiskFreeSpace`, `GetTickCount` and the like are candidates.
+   Not a disassembly.
+3. The two boxes at the start: the catalog folder under `ProgramData` (it exists, so why?), and Removable Storage (its own "Do not
+   show this message again").
+4. Back up a folder with 200 files, umlauts, an empty one, one of 100 MB and one that is open; delete it; restore; compare with
+   `sha256sum`. Then the wizard, and a scheduled backup (task 2).
+
+**Stop condition:** four hours, or a cause that needs more than small patches. Then ask D3 again.
+
+## Task 8: System Restore
+
+`timeshift` in `packages`; a stand-in `restore\rstrui.exe` starts `timeshift-launcher`. Check that the password prompt
+is ours ([uac.md](uac.md)), that the window fits 1024x600, and that Timeshift makes **no** snapshots by itself until asked. On the
+EeePC a first snapshot takes long and fills the disk: only with the user's yes. Restoring is tried in a virtual machine, never there.
+
+## Task 9: the other dead entries
+
+shell32 also names these files, which the prefix lacks (checked 2026-12-25; not clicked yet, task 0 does that):
+
+| File | Entry | On the CD | Idea |
+|---|---|---|---|
+| `access.cpl`, `accwiz.exe` | the whole Accessibility Options category | yes | XP's own; which settings take effect here? |
+| `cleanmgr.exe` | Free up space on your hard disk; a drive's Properties | yes | probe XP's own |
+| `defrag.exe` | Rearrange items on your hard disk; a drive's Tools tab | yes (`defrag.exe`, and `dfrg.msc` for mmc.md's console) | the message: ext4 needs none |
+| `hdwwiz.cpl` | Add Hardware | yes | the message |
+| `wuaucpl.cpl`, `wupdmgr.exe` | Automatic Updates, Windows Update | yes | a Linux updater, or the message: XP's ask Microsoft's servers |
+
+`mstsc.exe` (Remote Desktop Connection, the client) is on the CD too, and not installed.
+
+## Task 10: on the EeePC
+
+Ask once, when the bench is done and no other deployment is running there. Through `scripts/setup.sh`, with a `tools/eeepc/LOG.md` entry.
+To check: every entry of task 0's list; a task that starts at its time; the firewall on, with ssh still reachable **from a second
+connection before the first one is closed**; the time from the logon to the taskbar and the memory, as before.
+
+## Later
+
+- **Cron in Scheduled Tasks**: the folder also lists the user's crontab, and a task runs without a logon. Needs our own code that turns
+  crontab lines into tasks and back; some of cron's schedules have no XP counterpart.
+- **A working Remote Desktop**, after the event: a server that shows this desktop, off by default. Candidates: `freerdp3-shadow-x11`, or
+  `xrdp` with `x11vnc`. Nothing was tried. Unknown: the cost on the N550, and whether XP's own client (`mstsc.exe`) connects.

@@ -260,8 +260,8 @@ rm -rf -- "$messages"
 compile "$root/.local/bridge/lunaticsynth.dll" -std=gnu11 -shared -D_WIN32_WINNT=0x0602 "$helpers/lunaticsynth.c" \
     "$helpers/lunaticsynth.def" -Wl,--kill-at -static-libgcc -lwinmm -lole32 -luuid
 # Stand-ins for XP programs that LunaticOS lacks (plans/dead-ends.md): one
-# source under three names; w4w extras installs each only where XP has none.
-for name in hnetwiz.dll wzcdlg.dll ncpa.cpl; do
+# source under four names; w4w extras installs each only where XP has none.
+for name in hnetwiz.dll wzcdlg.dll netshell.dll ncpa.cpl; do
     compile "$root/.local/bridge/$name" -std=gnu11 -shared "$helpers/notimpl.c" "$helpers/notimpl.def" \
         -Wl,--kill-at -static-libgcc -luser32 -lshell32 -lole32 -luuid
 done

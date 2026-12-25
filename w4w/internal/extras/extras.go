@@ -123,7 +123,7 @@ var (
 	// the system directory only where no other file of the name is, and are
 	// updated while the file there is still ours (it holds NOT_IMPLEMENTED).
 	// XP's own Power Options (SETTINGS) replaced the powercfg.cpl stand-in.
-	standIns = []string{"hnetwiz.dll", "wzcdlg.dll", "ncpa.cpl"}
+	standIns = []string{"hnetwiz.dll", "wzcdlg.dll", "netshell.dll", "ncpa.cpl"}
 )
 
 // help is LunaticOS's Help and Support pages (xp-explorer/help), to C:\xp\help.
