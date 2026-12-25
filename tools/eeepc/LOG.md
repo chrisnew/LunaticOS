@@ -102,6 +102,15 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-25: `cr` may read the system's journal
+
+- **What:** `sudo usermod -aG systemd-journal cr`, with the user's yes, while nobody was logged on.
+- **Why:** Linux Services' Log page and Event Viewer's System and Security show the journal only to members of `systemd-journal` or `adm`
+  ([plans/mmc.md](../../plans/mmc.md)).
+- **Result:** `id cr` names the group; it applies from the next logon.
+- **Undo:** `sudo gpasswd -d cr systemd-journal`, then log off and on.
+- **Setup:** no, the user's own choice: every program of theirs can read the system's messages now. The Log page tells others the command.
+
 ### 2026-12-25: XP's Shared Folders, Event Viewer and Services (extras 87 and 88, Wine up to L0036, repo 3b317ce8)
 
 - **What:** at the user's request ("feel free to log off the session on the EeePC and deploy things there"), with nobody logged on:
