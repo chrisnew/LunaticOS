@@ -252,8 +252,9 @@ var (
 	printDLLs = []string{"printui.dll", "compstui.dll"}
 	// XP's System Properties (assets/cpl): My Computer's Properties run
 	// "rundll32 shell32,Control_RunDLL SYSDM.CPL", which looks in the 32-bit system
-	// directory (dead-ends.md task 1).
-	systemProperties = []string{"sysdm.cpl"}
+	// directory (dead-ends.md task 1). remotepg.dll is its Remote tab and the icon
+	// of Control Panel's Remote Desktop.
+	systemProperties = []string{"sysdm.cpl", "remotepg.dll"}
 	// XP's database components (assets/data, plans/jet.md): where XP's MDAC.INF puts them,
 	// below Common Files; every other file of the group goes into the system
 	// directory.
@@ -880,6 +881,23 @@ func installTasks(assets, prefix, wine string) {
 	xpprefix.SaveShortcut(wine, prefix, env(prefix), xpprefix.AccessoryLink(assets, prefix, "system", "Scheduled Tasks.lnk"),
 		`C:\xp\xp-explorer.exe`, `::{20D04FE0-3AEA-1069-A2D8-08002B30309D}\::{21EC2020-3AEA-1069-A2DD-08002B30309D}\::`+tasksFolder,
 		"", tasksDLL+",-100", "Schedules programs to run at a time you choose")
+}
+
+// remoteRegistry adds System Properties' Remote tab, as remotepg.dll registers
+// itself. Nothing here answers a Remote Desktop connection: the policy keeps its
+// box off and grey (plans/control-panel.md, D4). Remote Assistance has no such
+// box, but forgets a tick, as its class (racpldlg.dll) is not installed.
+func remoteRegistry() *xpprefix.Reg {
+	const class, name = "{F0152790-D56E-4445-850E-4F3117DB740C}", "Remote Sessions CPL Extension"
+	r := xpprefix.NewReg()
+	r.Add(`HKCR\CLSID\`+class, def, name)
+	r.Add(`HKCR\CLSID\`+class+`\InProcServer32`, def, `C:\windows\system32\remotepg.dll`)
+	r.Add(`HKCR\CLSID\`+class+`\InProcServer32`, "ThreadingModel", "Apartment")
+	r.Add(`HKLM\Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved`, class, name)
+	r.Add(`HKLM\Software\Microsoft\Windows\CurrentVersion\Controls Folder\System\shellex\PropertySheetHandlers\`+name, def, class)
+	r.Add(`HKLM\System\CurrentControlSet\Control\Terminal Server`, "fDenyTSConnections", "1", "REG_DWORD")
+	r.Add(`HKLM\Software\Policies\Microsoft\Windows NT\Terminal Services`, "fDenyTSConnections", "1", "REG_DWORD")
+	return r
 }
 
 // hasData is whether XP's database components were extracted.
@@ -2017,6 +2035,13 @@ func apply(prefix, wine string) error {
 		stop(wine, prefix)
 	} else {
 		fmt.Println("* Left out: XP's accessories and games, which were not extracted")
+	}
+	if pyshutil.IsFile(filepath.Join(assets, "cpl/remotepg.dll")) {
+		fmt.Println("* System Properties' Remote tab")
+		regedit(wine, prefix, remoteRegistry().Text())
+		stop(wine, prefix)
+	} else {
+		fmt.Println("* Left out: System Properties' Remote tab, which was not extracted")
 	}
 	// After installIE, whose wineboot registers Wine's own classes again.
 	if hasConsole(assets) {

@@ -1,8 +1,8 @@
 # Plan: the Control Panel entries that lead nowhere
 
-Status (2026-12-25): **tasks 0, 1 and 2 are done on the bench.** D1 to D6 are answered, no question is open. The user
+Status (2026-12-25): **tasks 0, 1, 2 and 4 are done on the bench.** D1 to D6 are answered, no question is open. The user
 said "you can start working" on 2026-12-25; the work is on branch `control-panel` in the worktree `.local/control-panel` (its own
-`.local/wine-*`), so that it does not mix with other sessions in the main checkout. Next: task 4, then 3. Task 10 (the EeePC) needs the
+`.local/wine-*`), so that it does not mix with other sessions in the main checkout. Next: task 3, then 5. Task 10 (the EeePC) needs the
 user's yes.
 
 Goal: every entry in Control Panel's category view does its job, or says that it is not there. Reported by the user on 2026-12-25:
@@ -27,7 +27,7 @@ and icons from the user's CD at run time, as `lunaticbt.c` does. This is the rul
 | 1 | The workplace connection says "Not implemented yet" | – | **done 2026-12-25** | bench, `w4w-cp1` | the one with this line |
 | 2 | Scheduled Tasks: XP's folder and wizard | – | **done 2026-12-25** | bench, `w4w-cp2` and `w4w-cp3` | Wine L0029, L0030, L0031, and the one with this line |
 | 3 | Phone and Modem Options: icon and an answer | – | open | | |
-| 4 | Remote Desktop: icon and Remote tab | – | open | | |
+| 4 | Remote Desktop: icon and Remote tab | – | **done 2026-12-25** | bench, `w4w-cp3` | Wine L0040, L0041, and the one with this line |
 | 5 | Windows Firewall over UFW | – | open | | |
 | 6 | Security Center | 5 | open | | |
 | 7 | Probe: does XP's Backup make a backup that restores? | 2 (its last check) | open | | |
@@ -217,6 +217,16 @@ crash waiting to happen.
 Done when the link has its icon and opens on the Remote tab, with the box off. Commit: `xp-explorer: Remote Desktop opens its tab`.
 Help: a line in `problems.htm`: this computer cannot be used from another one.
 
+**As built (2026-12-25, extras 89):** [showcase](../docs/showcase.md#remote-desktop). `remotepg.dll` comes with `w4w extract` (group `cpl`);
+extras puts it in `syswow64` and writes its registration itself, without `regsvr32` (`remoteRegistry`).
+
+- **The wrong tab was Wine's:** `comctl32` ignored a start page given by its name. L0040 fixes that, and with it the links for the
+  background, the screen saver and the resolution (all opened Themes). L0041 does the same for the Internet connection, whose applet
+  is Wine's. Mouse Pointers runs `main.cpl ,2`, which is Pointer Options in XP's own applet: not a fault of ours.
+- **The box** is off and grey with the documented policy `fDenyTSConnections`. **Remote Assistance** cannot be greyed: its box reads a
+  class in `racpldlg.dll`, which stays out, so a tick is forgotten with OK. With that DLL installed it would be kept.
+- Not looked into: white rectangles behind the tab's texts (General has them too).
+
 ## Task 5: Windows Firewall over UFW
 
 XP's `firewall.cpl` cannot be fed ([What was tried](#what-was-tried)). So it is one of ours, `firewall.cpl` from
@@ -283,6 +293,11 @@ shell32 also names these files, which the prefix lacks (checked 2026-12-25; not 
 | `defrag.exe` | Rearrange items on your hard disk; a drive's Tools tab | yes (`defrag.exe`, and `dfrg.msc` for mmc.md's console) | the message: ext4 needs none |
 | `hdwwiz.cpl` | Add Hardware | yes | the message |
 | `wuaucpl.cpl`, `wupdmgr.exe` | Automatic Updates, Windows Update | yes | a Linux updater, or the message: XP's ask Microsoft's servers |
+
+**Found with task 4:** the categories run applets with `C:\windows\system32\rundll32.exe`, which gets Wine's common controls 6. The
+desktop's Properties run `C:\windows\rundll32.exe`, with XP's `comctl32` beside it. So Display Properties opened from a category is titled
+"Properties for Display" and has two Settings tabs, and from the desktop it is right. Idea: the shell's call goes to the second one too
+(a Wine patch, opt-in); check each applet of the list with it.
 
 `mstsc.exe` (Remote Desktop Connection, the client) is on the CD too, and not installed.
 

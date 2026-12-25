@@ -66,8 +66,9 @@ var files = concat(
 		"logonui.exe", "winlogon.exe",
 		// DirectUser: draws the folder task pane (common tasks).
 		"duser.dll"), "system32"),
-	// XP's Display Properties (Themes, Desktop, Screen Saver, Appearance, Settings).
-	fromKeys(keys("desk.cpl", "themeui.dll", "deskadp.dll", "deskmon.dll", "logon.scr", "sysdm.cpl"), "cpl"),
+	// XP's Display Properties (Themes, Desktop, Screen Saver, Appearance, Settings) and
+	// System Properties with its Remote tab.
+	fromKeys(keys("desk.cpl", "themeui.dll", "deskadp.dll", "deskmon.dll", "logon.scr", "sysdm.cpl", "remotepg.dll"), "cpl"),
 	// XP's other screen savers, listed by the Screen Saver tab (`w4w extras`
 	// puts them in syswow64 with logon.scr, "Windows XP").
 	fromKeys(keys("scrnsave.scr", "ss3dfo.scr", "ssbezier.scr", "ssflwbox.scr", "ssmarque.scr",
@@ -318,7 +319,7 @@ func missingGroups(output string) []string {
 		fonts = append(fonts, "fonts/"+f.name)
 	}
 	checks := map[string][]string{
-		"cpl": {"cpl/desk.cpl", "cpl/sysdm.cpl"},
+		"cpl": {"cpl/desk.cpl", "cpl/sysdm.cpl", "cpl/remotepg.dll"},
 		"tray": {"tray/hotplug.dll", "tray/winsrv.dll", "tray/win32k.sys", "tray/netcfgx.dll", "tray/nettcpip.inf",
 			"tray/irprops.cpl"},
 		"ie": {"ie/iexplore.exe", "ie/mshta.exe"}, "wmp": {"wmp/wmplayer.exe"}, "inf": {"inf/hivecls.inf"},

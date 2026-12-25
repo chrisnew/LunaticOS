@@ -222,3 +222,17 @@ func TestTasks(t *testing.T) {
 		}
 	}
 }
+
+// Remote Desktop is shown, but its box stays off and grey: nothing answers it.
+func TestRemote(t *testing.T) {
+	text := remoteRegistry().Text()
+	for _, want := range []string{
+		`Terminal Server]` + "\r\n" + `"fDenyTSConnections"=dword:00000001`,
+		`Policies\Microsoft\Windows NT\Terminal Services]` + "\r\n" + `"fDenyTSConnections"=dword:00000001`,
+		`Controls Folder\System\shellex\PropertySheetHandlers\Remote Sessions CPL Extension]`,
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+}

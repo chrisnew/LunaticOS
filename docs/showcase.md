@@ -9,6 +9,15 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Remote Desktop
+
+Control Panel » Network and Internet Connections » Remote Desktop has its icon again and opens System Properties on XP's own Remote tab.
+Nothing in LunaticOS answers a connection, so the box is off and grey ([plan](../plans/control-panel.md)).
+
+<img src="images/showcase/remote-desktop.png" alt="System Properties on the Remote tab, with Allow users to connect remotely to this computer unticked and grey, over the Network and Internet Connections category" width="800" />
+
+*Bench, 2026-12-25.*
+
 ## Scheduled Tasks
 
 Control Panel » Performance and Maintenance » Scheduled Tasks opens XP's own folder, and Add Scheduled Task its wizard. Wine's
