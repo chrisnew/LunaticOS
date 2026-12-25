@@ -110,6 +110,8 @@ class Configuring(unittest.TestCase):
                        'subject.local', 'subject.active'):
             self.assertIn(needed, rule)
         self.assertNotIn('manage-unit-files', rule)
+        # The visitors of the shares, for those who may share folders.
+        self.assertIn('action.id == "org.lunaticos.shares" && subject.isInGroup("sambashare")', rule)
 
     def test_user(self):
         with tempfile.TemporaryDirectory() as root:

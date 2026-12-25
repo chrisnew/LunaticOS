@@ -6,5 +6,9 @@ EXPORTS
     ShareProviderGetInfo@12
     ShareProviderSetInfo@16
     ShareProviderConnectionEnum@28
+    ShareProviderSessionEnum@32
+    ShareProviderSessionDel@8
+    ShareProviderFileEnum@32
+    ShareProviderFileClose@4
     DllGetClassObject@12 PRIVATE
     DllCanUnloadNow@0 PRIVATE

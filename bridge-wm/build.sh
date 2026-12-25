@@ -126,6 +126,7 @@ root_helper() {
 }
 root_helper win4wine-account session/account-root.c
 root_helper win4wine-network session/network-root.c
+root_helper win4wine-shares session/shares-root.c
 helper account-setup session/account-setup.c glib-2.0
 # Samba set up for XP's folder sharing (scripts/setup.sh runs it as root).
 helper samba-setup session/samba-setup.c glib-2.0
@@ -246,7 +247,6 @@ compile "$root/.local/bridge/lunaticnp.dll" -std=gnu11 -shared "$helpers/lunatic
 compile "$root/.local/bridge/lunaticshare.dll" -std=gnu11 -shared "$helpers/lunaticshare.c" "$helpers/lunaticshare.def" \
     -Wl,--kill-at -static-libgcc -lnetapi32 -ladvapi32 \
     -loleaut32 -luuid
-# A MIDI output device on DirectMusic's synth with XP's gm.dls, which winmm
 # XP's Event Viewer: the provider Wine's advapi32 reads the logs of (patch L0035), with
 # the one text of its events, and its helper beside it (linux-events, above). plans/mmc.md
 messages=$(mktemp -d)
@@ -255,6 +255,7 @@ i686-w64-mingw32-windres -I "$messages" "$messages/lunaticevents.rc" -O coff -o 
 compile "$root/.local/bridge/lunaticevents.dll" -std=gnu11 -shared "$helpers/lunaticevents.c" \
     "$helpers/lunaticevents.def" "$messages/lunaticevents.res" -Wl,--kill-at -static-libgcc -ladvapi32
 rm -rf -- "$messages"
+# A MIDI output device on DirectMusic's synth with XP's gm.dls, which winmm
 # loads from Drivers32 (Wine patch 0207, plans/accessories.md).
 compile "$root/.local/bridge/lunaticsynth.dll" -std=gnu11 -shared -D_WIN32_WINNT=0x0602 "$helpers/lunaticsynth.c" \
     "$helpers/lunaticsynth.def" -Wl,--kill-at -static-libgcc -lwinmm -lole32 -luuid

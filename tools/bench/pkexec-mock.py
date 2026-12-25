@@ -8,9 +8,9 @@
                                           /usr/local/bin/pkexec. Its stdin goes to
                                           PROGRAM, and PROGRAM's output comes back
 
-The server runs only /usr/local/libexec/win4wine-account, as root, with
-PKEXEC_UID set to the caller's uid (from SO_PEERCRED), and only for callers in
-the group sudo. Others get exit 127, as pkexec says when it refuses. While the
+The server runs only /usr/local/libexec/win4wine-account, for callers in the
+group sudo, and win4wine-shares, for callers in sambashare, as root, with
+PKEXEC_UID set to the caller's uid (from SO_PEERCRED). Others get exit 127, as pkexec says when it refuses. While the
 file /tmp/pkexec-mock.cancel exists, every request gets 126, as when the
 permission prompt is cancelled.
 What the polkit action asks for is not tested here: the bench has no polkit
@@ -27,7 +27,8 @@ import subprocess
 import sys
 
 SOCKET = '/run/pkexec-mock.sock'
-HELPER = '/usr/local/libexec/win4wine-account'
+# Each program with the group that may run it.
+HELPERS = {'/usr/local/libexec/win4wine-account': 'sudo', '/usr/local/libexec/win4wine-shares': 'sambashare'}
 CANCEL = '/tmp/pkexec-mock.cancel'
 DISMISSED, NOT_AUTHORIZED, NOT_FOUND = 126, 127, 127
 
@@ -36,12 +37,12 @@ def reply(connection, code, stdout='', stderr=''):
     connection.sendall(json.dumps({'code': code, 'stdout': stdout, 'stderr': stderr}).encode())
 
 
-def in_sudo(uid):
+def in_group(uid, group):
     try:
         user = pwd.getpwuid(uid).pw_name
     except KeyError:
         return False
-    return user in grp.getgrnam('sudo').gr_mem or pwd.getpwuid(uid).pw_gid == grp.getgrnam('sudo').gr_gid
+    return user in grp.getgrnam(group).gr_mem or pwd.getpwuid(uid).pw_gid == grp.getgrnam(group).gr_gid
 
 
 def handle(connection):
@@ -52,10 +53,10 @@ def handle(connection):
     print(f'uid {uid}: {argv[:1]} {len(argv) - 1} arguments', file=sys.stderr, flush=True)
     if os.path.exists(CANCEL):
         return reply(connection, DISMISSED, stderr='Request dismissed')
-    if not argv or argv[0] != HELPER:
-        return reply(connection, NOT_AUTHORIZED, stderr='Not authorized (the bench stand-in runs only the account helper)')
-    if not in_sudo(uid):
-        return reply(connection, NOT_AUTHORIZED, stderr='Not authorized: the caller is not in sudo')
+    if not argv or argv[0] not in HELPERS:
+        return reply(connection, NOT_AUTHORIZED, stderr='Not authorized (the bench stand-in does not run this program)')
+    if not in_group(uid, HELPERS[argv[0]]):
+        return reply(connection, NOT_AUTHORIZED, stderr=f'Not authorized: the caller is not in {HELPERS[argv[0]]}')
     environment = {'PKEXEC_UID': str(uid), 'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C.UTF-8'}
     try:
         result = subprocess.run(argv, input=stdin, capture_output=True, text=True, errors='replace',

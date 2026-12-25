@@ -376,7 +376,8 @@ fi
 # XP's User Accounts changes accounts, and Network Connections repairs a
 # connection, through root copies of .local/bridge/win4wine-account and
 # win4wine-network (session/account-root.c, session/network-root.c), which
-# polkit runs after an administrator's password. account-setup
+# polkit runs after an administrator's password; and Shared Folders lists the
+# visitors through win4wine-shares (session/shares-root.c). account-setup
 # (session/account-setup.c) installs them, now that they are built.
 if ! sudo "$local/bridge/account-setup" --user "$(id -un)" --check; then
     sudo "$local/bridge/account-setup" --user "$(id -un)"

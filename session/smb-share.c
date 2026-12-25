@@ -16,6 +16,14 @@
  *                hold keys and passwords. A private folder is refused too, and
  *                so is one above it that visitors cannot pass through.
  *   op=delete    name=
+ *   op=visitors  who uses the shares now, for the Shared Folders console: after
+ *                "ok", a line for each session, use of a share and open file,
+ *                its fields separated by tabs:
+ *                  S PID USER COMPUTER GUEST(1|0) SECONDS PROTOCOL
+ *                  T SHARE PID USER COMPUTER SECONDS
+ *                  F PID USER COMPUTER ACCESS(Samba's mask) PATH
+ *                None while Samba does not run.
+ *   op=end       pid=: disconnect the visitor of that session
  *
  * The result is "ok" (an add's with the folder's real path on the next line),
  * or "error", a Windows error code and what went wrong.
@@ -32,14 +40,17 @@
  * and only those are ever removed. A folder that is private (is_private) gets
  * no entry, and loses its entry at logon.
  *
+ * Only root sees Samba's visitors: session/shares-root.c does, through pkexec,
+ * which asks members of sambashare no password (session/samba-setup.c).
+ *
  * The POSIX ACLs are the extended attribute system.posix_acl_access, in the
  * format Wine's server reads and writes too (patch 0191), and a folder's stored
  * Windows list is user.wine.dacl (patch 0120); tests/lib has both in Python.
  *
  * For tests: WIN4WINE_USERSHARES is the folder of the usershares,
  * WIN4WINE_SHARE_HOME the home folder, WIN4WINE_SHARE_UID the user's ID and
- * WIN4WINE_SHARE_VISITOR the visitors' "UID:GID,GID..."; "net" and systemctl
- * are found in $PATH. --can-pass FOLDER UID [GID...] says whether that user
+ * WIN4WINE_SHARE_VISITOR the visitors' "UID:GID,GID..."; "net", systemctl
+ * and pkexec are found in $PATH, and WIN4WINE_SMBD_PID is smbd's pid file. --can-pass FOLDER UID [GID...] says whether that user
  * may pass through FOLDER (exit code 0), and --set-user FOLDER UID PERM sets
  * the user's entry.
  *
@@ -934,9 +945,160 @@ static bool delete(GHashTable *request, char **reply, Refusal *why)
     return true;
 }
 
+/* The visitors ---------------------------------------------------------------- */
+
+/* pkexec win4wine-shares with VERB and PID; its output, or NULL with WHY. */
+static char *shares_root(const char *verb, const char *pid, Refusal *why)
+{
+    char **command = strv_new("pkexec", "--disable-internal-agent", "/usr/local/libexec/win4wine-shares", verb, NULL);
+    if (pid)
+        strv_append(&command, pid);
+    char *out, *err;
+    int status = run_capture(command, 30, &out, &err);
+    g_strfreev(command);
+    if (status) {
+        char *said = join_words(err ? err : "");
+        refuse(why, status == 126 || status == 127 ? ACCESS_DENIED : UNEXP_NET_ERR, "win4wine-shares %s: %s", verb,
+               *said ? said : "it failed");
+        g_free(said);
+        g_free(out);
+        out = NULL;
+    }
+    g_free(err);
+    return out;
+}
+
+/* A field of a line: what would end it is a space. */
+static void field(GString *line, const char *text)
+{
+    g_string_append_c(line, '\t');
+    for (; *text; text++)
+        g_string_append_c(line, (unsigned char)*text < 32 ? ' ' : *text);
+}
+
+/* The seconds since TIME, as Samba writes it. */
+static void since(GString *line, const char *time)
+{
+    GDateTime *then = g_date_time_new_from_iso8601(time, NULL);
+    gint64 seconds = then ? g_get_real_time() / G_USEC_PER_SEC - g_date_time_to_unix(then) : 0;
+    if (then)
+        g_date_time_unref(then);
+    g_string_append_printf(line, "\t%" G_GINT64_FORMAT, seconds > 0 ? seconds : 0);
+}
+
+static const char *server_pid(const Json *entry)
+{
+    return json_str(json_get(entry, "server_id"), "pid", "0");
+}
+
+static const char *visitor_name(const Json *session)
+{
+    const char *name = session ? json_str(session, "username", "") : "";
+    /* Samba's guest account, whom Windows calls Guest. */
+    return !strcmp(name, "nobody") ? "Guest" : name;
+}
+
+/* The session that Samba's process PID serves; NULL if there is none. */
+static const Json *session_of(const Json *sessions, const char *pid)
+{
+    for (guint i = 0; sessions && sessions->type == J_OBJECT && i < sessions->items->len; i++)
+        if (!strcmp(server_pid(sessions->items->pdata[i]), pid))
+            return sessions->items->pdata[i];
+    return NULL;
+}
+
+static bool visitors(GHashTable *request, char **reply, Refusal *why)
+{
+    (void)request;
+    const char *running = g_getenv("WIN4WINE_SMBD_PID");
+    if (!g_file_test(running ? running : "/run/samba/smbd.pid", G_FILE_TEST_EXISTS)) {
+        *reply = g_strdup("");
+        return true;
+    }
+    char *text = shares_root("list", NULL, why), *error = NULL;
+    if (!text)
+        return false;
+    Json *all = json_parse(text, &error);
+    g_free(text);
+    if (!all || all->type != J_OBJECT) {
+        refuse(why, UNEXP_NET_ERR, "smbstatus: %s", error ? error : "not an object");
+        g_free(error);
+        json_free(all);
+        return false;
+    }
+    const Json *sessions = json_get(all, "sessions"), *uses = json_get(all, "tcons"),
+               *files = json_get(all, "open_files");
+    GString *lines = g_string_new(NULL);
+    for (guint i = 0; sessions && sessions->type == J_OBJECT && i < sessions->items->len; i++) {
+        const Json *session = sessions->items->pdata[i];
+        g_string_append_c(lines, 'S');
+        field(lines, server_pid(session));
+        field(lines, visitor_name(session));
+        field(lines, json_str(session, "remote_machine", ""));
+        field(lines, !strcmp(json_str(session, "username", ""), "nobody") ? "1" : "0");
+        since(lines, json_str(session, "creation_time", ""));
+        field(lines, json_str(session, "session_dialect", ""));
+        g_string_append_c(lines, '\n');
+    }
+    for (guint i = 0; uses && uses->type == J_OBJECT && i < uses->items->len; i++) {
+        const Json *use = uses->items->pdata[i];
+        const char *share = json_str(use, "service", ""), *pid = server_pid(use);
+        /* Each visitor also uses this one, to ask for the list of shares. */
+        if (!strcmp(share, "IPC$"))
+            continue;
+        g_string_append_c(lines, 'T');
+        field(lines, share);
+        field(lines, pid);
+        field(lines, visitor_name(session_of(sessions, pid)));
+        field(lines, json_str(use, "machine", ""));
+        since(lines, json_str(use, "connected_at", ""));
+        g_string_append_c(lines, '\n');
+    }
+    for (guint i = 0; files && files->type == J_OBJECT && i < files->items->len; i++) {
+        const Json *file = files->items->pdata[i], *opens = json_get(file, "opens");
+        /* The share's own folder is "." in it. */
+        const char *folder = json_str(file, "service_path", ""), *name = json_str(file, "filename", "");
+        char *path = strcmp(name, ".") ? g_build_filename(folder, name, NULL) : g_strdup(folder);
+        for (guint j = 0; opens && opens->type == J_OBJECT && j < opens->items->len; j++) {
+            const Json *open = opens->items->pdata[j], *session = session_of(sessions, server_pid(open));
+            g_string_append_c(lines, 'F');
+            field(lines, server_pid(open));
+            field(lines, visitor_name(session));
+            field(lines, session ? json_str(session, "remote_machine", "") : "");
+            field(lines, json_str(json_get(open, "access_mask"), "hex", "0"));
+            field(lines, path);
+            g_string_append_c(lines, '\n');
+        }
+        g_free(path);
+    }
+    json_free(all);
+    if (lines->len)
+        g_string_truncate(lines, lines->len - 1);
+    *reply = g_string_free(lines, FALSE);
+    return true;
+}
+
+static bool end(GHashTable *request, char **reply, Refusal *why)
+{
+    (void)reply;
+    const char *pid = request_get(request, "pid");
+    if (!pid || !*pid || strspn(pid, "0123456789") != strlen(pid)) {
+        refuse(why, INVALID_PARAMETER, "No session to end");
+        return false;
+    }
+    char *out = shares_root("end", pid, why);
+    g_free(out);
+    return out != NULL;
+}
+
 static bool answer(GHashTable *request, char **reply, Refusal *why)
 {
     const char *op = request_get(request, "op");
+    /* These change no share: they do not wait for one that is made. */
+    if (!g_strcmp0(op, "visitors"))
+        return visitors(request, reply, why);
+    if (!g_strcmp0(op, "end"))
+        return end(request, reply, why);
     RequestAnswer operation = !g_strcmp0(op, "add") ? add : !g_strcmp0(op, "delete") ? delete : NULL;
     if (!operation) {
         char *shown = py_repr(op);
@@ -1035,8 +1197,8 @@ int main(int argc, char **argv)
     if (argc != 2 || !strcmp(argv[1], "-h") || !strcmp(argv[1], "--help")) {
         fputs("usage: smb-share REQUEST | --start | --clear\n\n"
               "Share folders with Samba's usershares, for XP's Sharing tab. REQUEST is a file\n"
-              "of \"key=value\" lines (op=add with name=, path=, comment=, writable=1, or\n"
-              "op=delete with name=; result=FILE), deleted as soon as it is read. --start\n"
+              "of \"key=value\" lines (op=add with name=, path=, comment=, writable=1;\n"
+              "op=delete with name=; op=visitors; op=end with pid=; result=FILE), deleted as soon as it is read. --start\n"
               "starts Samba if something is shared; --clear takes back the entries on the\n"
               "folders above the shares.\n", stderr);
         return 2;

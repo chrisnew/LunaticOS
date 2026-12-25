@@ -20,6 +20,8 @@ ACTION = 'usr/share/polkit-1/actions/org.lunaticos.account.policy'
 OLD_RULE = 'etc/polkit-1/rules.d/50-lunaticos-accounts.rules'
 NETWORK_HELPER = 'usr/local/libexec/win4wine-network'
 NETWORK_ACTION = 'usr/share/polkit-1/actions/org.win4wine.network.policy'
+SHARES_HELPER = 'usr/local/libexec/win4wine-shares'
+SHARES_ACTION = 'usr/share/polkit-1/actions/org.lunaticos.shares.policy'
 USER = pwd.getpwuid(os.getuid() or 65534).pw_name
 
 
@@ -34,6 +36,7 @@ class Accounts(unittest.TestCase):
         self.source.write_bytes(b'\x7fELF helper \x00\xff')
         self.network_source = self.helpers / 'win4wine-network'
         self.network_source.write_bytes(b'\x7fELF network \x00\xff')
+        (self.helpers / 'win4wine-shares').write_bytes(b'\x7fELF shares \x00\xff')
         self.system = self.root / 'system'
 
     def path(self, name):
@@ -76,6 +79,13 @@ class Accounts(unittest.TestCase):
         self.assertIn('org.win4wine.network', network_action)
         self.assertIn('<allow_active>auth_admin_keep</allow_active>', network_action)
         self.assertIn('/usr/local/libexec/win4wine-network', network_action)
+        # The shares' visitors: a password too, unless samba-setup's rule says otherwise.
+        self.assertEqual(self.path(SHARES_HELPER).read_bytes(), b'\x7fELF shares \x00\xff')
+        self.assertEqual(self.path(SHARES_HELPER).stat().st_mode & 0o777, 0o755)
+        shares_action = self.path(SHARES_ACTION).read_text()
+        self.assertIn('<action id="org.lunaticos.shares">', shares_action)
+        self.assertIn('<allow_active>auth_admin_keep</allow_active>', shares_action)
+        self.assertIn('/usr/local/libexec/win4wine-shares', shares_action)
         # A new installation has no rule, and nothing it writes lets anyone through.
         self.assertFalse(self.path(OLD_RULE).exists())
         for path in self.system.rglob('*'):
@@ -116,7 +126,7 @@ class Accounts(unittest.TestCase):
         self.old_installation()
         done = self.run_setup('--undo', user=None)
         self.assertEqual(done.returncode, 0, done.stderr)
-        for name in (HELPER, ACTION, NETWORK_HELPER, NETWORK_ACTION, OLD_RULE):
+        for name in (HELPER, ACTION, NETWORK_HELPER, NETWORK_ACTION, SHARES_HELPER, SHARES_ACTION, OLD_RULE):
             self.assertFalse(self.path(name).exists(), name)
         self.assertTrue(self.needed())
         self.assertEqual(self.run_setup('--undo', user=None).returncode, 0)  # nothing there to take back

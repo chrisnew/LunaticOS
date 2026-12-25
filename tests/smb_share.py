@@ -7,6 +7,7 @@ Needs a file system with POSIX ACLs and user attributes.
     tests/smb_share.py
 """
 import importlib.util
+import datetime
 import json
 import os
 from pathlib import Path
@@ -256,6 +257,69 @@ class Sharing(unittest.TestCase):
         (self.usershares / 'photos').write_text('')
         self.start()
         self.assertEqual(self.active, {'smbd.service', 'nmbd.service'})
+
+    def visitors(self, status, code=0):
+        """The answer's lines while smbstatus says STATUS."""
+        (self.bin / 'smbstatus').write_text(json.dumps(status))
+        (self.bin / 'pkexec').write_text(f'#!{sys.executable}\nimport sys\n'
+                                         f'open({str(self.bin / "root")!r}, "a").write(" ".join(sys.argv[1:]) + "\\n")\n'
+                                         f'print(open({str(self.bin / "smbstatus")!r}).read())\nsys.exit({code})\n')
+        (self.bin / 'pkexec').chmod(0o755)
+        pid = self.root / 'smbd.pid'
+        pid.write_text('1')
+        self.env['WIN4WINE_SMBD_PID'] = str(pid)
+        return self.answer(op='visitors')
+
+    def test_visitors(self):
+        now = datetime.datetime.now(datetime.timezone.utc)
+        ago = lambda seconds: (now - datetime.timedelta(seconds=seconds)).isoformat()
+        server = lambda pid: {'server_id': {'pid': pid}}
+        lines = self.visitors({
+            'sessions': {'1': dict(server('71'), username='nobody', remote_machine='192.168.1.4', creation_time=ago(60),
+                                   session_dialect='SMB3_11'),
+                         '2': dict(server('72'), username='cr', remote_machine='laptop', creation_time='nonsense',
+                                   session_dialect='NT1')},
+            'tcons': {'5': dict(server('71'), service='Holiday Photos', machine='192.168.1.4', connected_at=ago(30)),
+                      '6': dict(server('71'), service='IPC$', machine='192.168.1.4', connected_at=ago(60))},
+            'open_files': {'/a/film.avi': {'service_path': '/a', 'filename': 'odd\tname\n.avi', 'opens': {
+                               '71/5': dict(server('71'), access_mask={'hex': '0x00000001'}),
+                               '72/9': dict(server('72'), access_mask={'hex': '0x00000003'})}},
+                           '/a': {'service_path': '/a', 'filename': '.', 'opens': {
+                               '71/6': dict(server('71'), access_mask={'hex': '0x00100080'})}}}})
+        self.assertEqual(lines[0], 'ok')
+        rows = [line.split('\t') for line in lines[1:] if line]
+        self.assertEqual([row[:5] for row in rows if row[0] == 'S'],
+                         [['S', '71', 'Guest', '192.168.1.4', '1'], ['S', '72', 'cr', 'laptop', '0']])
+        sessions = [row for row in rows if row[0] == 'S']
+        self.assertIn(int(sessions[0][5]), range(59, 70))
+        self.assertEqual(sessions[1][5:], ['0', 'NT1'])
+        uses = [row for row in rows if row[0] == 'T']
+        self.assertEqual(len(uses), 1, 'IPC$ is no share of the user')
+        self.assertEqual(uses[0][:5], ['T', 'Holiday Photos', '71', 'Guest', '192.168.1.4'])
+        self.assertEqual([row for row in rows if row[0] == 'F'],
+                         [['F', '71', 'Guest', '192.168.1.4', '0x00000001', '/a/odd name .avi'],
+                          ['F', '72', 'cr', 'laptop', '0x00000003', '/a/odd name .avi'],
+                          ['F', '71', 'Guest', '192.168.1.4', '0x00100080', '/a']])
+        self.assertEqual((self.bin / 'root').read_text(),
+                         '--disable-internal-agent /usr/local/libexec/win4wine-shares list\n')
+
+    def test_no_visitors(self):
+        self.assertEqual(self.visitors({'sessions': {}, 'tcons': {}, 'open_files': {}})[:2], ['ok', ''])
+        self.assertEqual(self.visitors([])[:2], ['error', '59'])
+        self.assertEqual(self.visitors({}, code=127)[:2], ['error', '5'])
+        # Samba does not run: nobody is asked.
+        (self.bin / 'root').unlink()
+        self.env['WIN4WINE_SMBD_PID'] = str(self.root / 'none')
+        self.assertEqual(self.answer(op='visitors')[:2], ['ok', ''])
+        self.assertFalse((self.bin / 'root').exists())
+
+    def test_end_visitor(self):
+        self.visitors({})
+        (self.bin / 'root').unlink()
+        self.assertEqual(self.answer(op='end', pid='71')[0], 'ok')
+        self.assertTrue((self.bin / 'root').read_text().endswith(' end 71\n'))
+        for pid in ('', '-1', '1 2', 'x'):
+            self.assertEqual(self.answer(op='end', pid=pid)[:2], ['error', '87'], pid)
 
     def test_request_file(self):
         reply = self.answer(op='nothing', name='Photos')

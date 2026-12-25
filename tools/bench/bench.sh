@@ -137,16 +137,16 @@ CUPS
 # in sudo, as the EeePC's user is.
 accounts() {
     docker exec "$name" test -x /usr/sbin/useradd || return 0
-    docker exec "$name" sh -c "install -m 755 $checkout/tools/bench/pkexec-mock.py /usr/local/bin/pkexec
-        kill -0 \$(cat /run/pkexec-mock.pid 2>/dev/null) 2>/dev/null || {
-            python3 -I /usr/local/bin/pkexec --serve > /tmp/pkexec-mock.log 2>&1 &
-            echo \$! > /run/pkexec-mock.pid
-            for i in \$(seq 50); do grep -q serving /tmp/pkexec-mock.log && break; sleep 0.1; done; }
+    # --privileged: what it runs may read any process's /proc entry, as root can (win4wine-shares does).
+    docker exec --privileged "$name" sh -c "install -m 755 $checkout/tools/bench/pkexec-mock.py /usr/local/bin/pkexec
+        kill \$(cat /run/pkexec-mock.pid 2>/dev/null) 2>/dev/null && sleep 0.2 # it may be an older one
+        python3 -I /usr/local/bin/pkexec --serve > /tmp/pkexec-mock.log 2>&1 &
+        echo \$! > /run/pkexec-mock.pid
+        for i in \$(seq 50); do grep -q serving /tmp/pkexec-mock.log && break; sleep 0.1; done
         id -nG tester | grep -qw sudo || usermod -aG sudo,users tester
         $checkout/.local/bridge/account-setup --user tester >/dev/null"
 }
 
-copy_checkout() {
 # systemd's journal: a stand-in for journalctl (journalctl-mock.py), and a file with the
 # journal's rights. tester joins systemd-journal only when it is made, so that a test can
 # take it out.
@@ -159,6 +159,7 @@ journal() {
         usermod -aG systemd-journal tester"
 }
 
+copy_checkout() {
     tar -C "$root" --exclude=./.local --exclude=./localres --exclude=./.git -cf - . |
         docker exec -i "$name" tar -C "$checkout" -xf -
     docker exec "$name" chown -R tester:tester "$checkout"
@@ -249,8 +250,8 @@ start)
     samba
     cups
     accounts
-    docker exec "$name" sh -c "[ -d $runtime ] || install -d -m 700 -o tester -g tester $runtime"
     journal
+    docker exec "$name" sh -c "[ -d $runtime ] || install -d -m 700 -o tester -g tester $runtime"
     as_user <<EOF
 python3 - '$debug' <<'PY'
 import json, os, sys

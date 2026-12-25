@@ -27,7 +27,9 @@
  *   own group, no home folder and no login shell. It has only its own group,
  *   and the program stops, changing nothing, when it has any other.
  * - /etc/polkit-1/rules.d/50-lunaticos-samba.rules: USER, in the active local
- *   session, may start and stop smbd and nmbd, and nothing else.
+ *   session, may start and stop smbd and nmbd, and nothing else. Members of
+ *   sambashare may also see and disconnect the visitors of the shares without a
+ *   password (session/shares-root.c, which session/account-setup.c installs).
  * - smbd and nmbd no longer start at boot: the session runs them while
  *   something is shared (session/smb-share.c).
  *
@@ -203,6 +205,10 @@ static char *polkit_rule(const char *user)
         "        (action.lookup(\"unit\") == \"smbd.service\" || action.lookup(\"unit\") == \"nmbd.service\") &&\n"
         "        (action.lookup(\"verb\") == \"start\" || action.lookup(\"verb\") == \"stop\") &&\n"
         "        subject.user == \"%s\" && subject.local && subject.active) {\n"
+        "        return polkit.Result.YES;\n"
+        "    }\n"
+        "    if (action.id == \"org.lunaticos.shares\" && subject.isInGroup(\"sambashare\") &&\n"
+        "        subject.local && subject.active) {\n"
         "        return polkit.Result.YES;\n"
         "    }\n"
         "});\n", user);

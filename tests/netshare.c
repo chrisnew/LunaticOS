@@ -67,6 +67,28 @@ static DWORD rights(PSECURITY_DESCRIPTOR sd, PSID sid)
     return GetEffectiveRightsFromAclW(acl, &trustee, &mask) ? ~0u : mask;
 }
 
+/* A list that names only the administrators, or that lets Everyone read but DENIES writing. */
+static PSECURITY_DESCRIPTOR other_descriptor(BOOL denies)
+{
+    static SECURITY_DESCRIPTOR sd;
+    static DWORD acl_buffer[64];
+    BYTE administrators[SECURITY_MAX_SID_SIZE];
+    DWORD size = sizeof(administrators);
+    ACL *acl = (ACL *)acl_buffer;
+
+    CreateWellKnownSid(WinBuiltinAdministratorsSid, NULL, administrators, &size);
+    InitializeAcl(acl, sizeof(acl_buffer), ACL_REVISION);
+    if (denies)
+    {
+        AddAccessDeniedAce(acl, ACL_REVISION, FILE_WRITE_DATA, world);
+        AddAccessAllowedAce(acl, ACL_REVISION, FILE_GENERIC_READ, world);
+    }
+    else AddAccessAllowedAce(acl, ACL_REVISION, FILE_ALL_ACCESS, administrators);
+    InitializeSecurityDescriptor(&sd, SECURITY_DESCRIPTOR_REVISION);
+    SetSecurityDescriptorDacl(&sd, TRUE, acl, FALSE);
+    return &sd;
+}
+
 /* Whether the list of shares at level 502 holds ours; its access into *MASK. */
 static BOOL listed(DWORD *mask, WCHAR *path)
 {
@@ -215,6 +237,13 @@ int main(void)
     r = NetShareSetInfo(NULL, (WCHAR *)NAME, 1501, (BYTE *)&access, NULL);
     check(r == NERR_Success && listed(&mask, NULL) && (mask & FILE_WRITE_DATA) && usershare_says(":F"),
           "let visitors change files", r);
+    /* A usershare knows only Everyone: a list it cannot keep must not become one that lets everybody in. */
+    access.shi1501_security_descriptor = other_descriptor(FALSE);
+    r = NetShareSetInfo(NULL, (WCHAR *)NAME, 1501, (BYTE *)&access, NULL);
+    check(r == ERROR_NOT_SUPPORTED && usershare_says(":F"), "a list without Everyone is refused", r);
+    access.shi1501_security_descriptor = other_descriptor(TRUE);
+    r = NetShareSetInfo(NULL, (WCHAR *)NAME, 1501, (BYTE *)&access, NULL);
+    check(r == ERROR_NOT_SUPPORTED && usershare_says(":F"), "so is one that denies", r);
 
     r = NetConnectionEnum(NULL, (WCHAR *)NAME, 1, (BYTE **)&buffer, MAX_PREFERRED_LENGTH, &count, &total, NULL);
     check(!r && !count, "nobody connected", r);

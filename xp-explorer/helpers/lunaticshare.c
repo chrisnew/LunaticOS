@@ -19,6 +19,10 @@
  * in HKLM\Software\win4wine\Shares, since several can lead to one folder, and
  * XP finds a share by its path.
  *
+ * Who uses the shares (sessions, open files, a share's connections; Wine patch
+ * L0034) is asked of smb-share too, and only when a program asks for that: it
+ * costs a process that runs as root (session/shares-root.c).
+ *
  * The DLL is also the class Shell.LocalMachine, XP's shgina.dll's, as far as
  * the tab needs it: ntshrui asks it whether guests may come in over the
  * network, and offers nothing without it. They may.
@@ -51,6 +55,7 @@ struct share
     WCHAR comment[COMMENT_CHARS];
     WCHAR path[MAX_PATH];  /* as Windows names it */
     BOOL writable;
+    DWORD uses;            /* connections now, where the caller shows them */
 };
 
 static HINSTANCE module;
@@ -206,28 +211,52 @@ static BOOL make_descriptor(BOOL writable, void *buffer)
            MakeSelfRelativeSD(&descriptor, buffer, &size);
 }
 
-/* Whether DESCRIPTOR lets Everyone write. Without one, no: a share is open for
- * writing only when asked for. */
-static BOOL lets_write(PSECURITY_DESCRIPTOR descriptor)
+/* What DESCRIPTOR lets Everyone do, in *WRITABLE. A usershare knows only Everyone,
+ * who reads or also writes: a list that says something else (nobody, a user of
+ * its own, "Deny") is refused, so that nobody gets more than it says.
+ * Administrators may be in it, as the console's wizard puts them there: they come
+ * in as everyone does. Without a descriptor the share is for reading. */
+static NET_API_STATUS wanted_access(PSECURITY_DESCRIPTOR descriptor, BOOL *writable)
 {
-    BYTE sid[SECURITY_MAX_SID_SIZE];
-    BOOL present, defaulted;
+    BYTE world[SECURITY_MAX_SID_SIZE], administrators[SECURITY_MAX_SID_SIZE];
+    DWORD size = sizeof(administrators), i;
+    BOOL present, defaulted, reads = FALSE;
     ACCESS_ALLOWED_ACE *ace;
     ACL *acl;
-    DWORD i;
 
-    if (!descriptor || !GetSecurityDescriptorDacl(descriptor, &present, &acl, &defaulted) || !everyone(sid))
-        return FALSE;
+    *writable = FALSE;
+    if (!descriptor) return NERR_Success;
+    if (!GetSecurityDescriptorDacl(descriptor, &present, &acl, &defaulted) || !everyone(world) ||
+        !CreateWellKnownSid(WinBuiltinAdministratorsSid, NULL, administrators, &size))
+        return ERROR_INVALID_PARAMETER;
     /* No list of access: everyone may do everything. */
-    if (!present || !acl) return TRUE;
+    if (!present || !acl)
+    {
+        *writable = TRUE;
+        return NERR_Success;
+    }
     for (i = 0; i < acl->AceCount; i++)
-        if (GetAce(acl, i, (void **)&ace) && ace->Header.AceType == ACCESS_ALLOWED_ACE_TYPE &&
-            EqualSid(&ace->SidStart, sid) && (ace->Mask & (FILE_WRITE_DATA | GENERIC_WRITE | GENERIC_ALL)))
-            return TRUE;
-    return FALSE;
+    {
+        if (!GetAce(acl, i, (void **)&ace)) return ERROR_INVALID_PARAMETER;
+        if (ace->Header.AceType != ACCESS_ALLOWED_ACE_TYPE) return ERROR_NOT_SUPPORTED;
+        if (EqualSid(&ace->SidStart, administrators)) continue;
+        if (!EqualSid(&ace->SidStart, world)) return ERROR_NOT_SUPPORTED;
+        if (ace->Mask & (FILE_READ_DATA | GENERIC_READ | GENERIC_ALL)) reads = TRUE;
+        if (ace->Mask & (FILE_WRITE_DATA | GENERIC_WRITE | GENERIC_ALL)) *writable = TRUE;
+    }
+    return reads ? NERR_Success : ERROR_NOT_SUPPORTED;
 }
 
 /* ---- Lists -------------------------------------------------------------- */
+
+static void count_uses(struct share *shares, DWORD count);
+
+/* Whether LEVEL's connections are shown: by the Shared Folders console. XP's
+ * Explorer asks for the shares again and again, and only for their folders. */
+static BOOL wants_uses(DWORD level)
+{
+    return (level == 2 || level == 502) && GetModuleHandleW(L"filemgmt.dll");
+}
 
 static size_t level_size(DWORD level)
 {
@@ -273,7 +302,7 @@ static void fill(DWORD level, const struct share *share, void *slot, BYTE **end)
     if (level != 2 && level != 502) return;
     info->shi502_permissions = 0;
     info->shi502_max_uses = SHI_USES_UNLIMITED;
-    info->shi502_current_uses = 0;
+    info->shi502_current_uses = share->uses;
     info->shi502_path = append(end, share->path);
     info->shi502_passwd = NULL;
     if (level == 2) return;
@@ -314,6 +343,7 @@ NET_API_STATUS WINAPI ShareProviderEnum(DWORD level, BYTE **buffer, DWORD prefer
     if (!buffer || !entries || !total) return ERROR_INVALID_PARAMETER;
     if (!level_size(level) || level == 1005) return ERROR_INVALID_LEVEL;
     if (!(shares = read_shares(&count))) return ERROR_NOT_ENOUGH_MEMORY;
+    if (wants_uses(level)) count_uses(shares, count);
     if (!(ret = give(level, shares, count, buffer)))
     {
         *entries = *total = count;
@@ -334,17 +364,298 @@ NET_API_STATUS WINAPI ShareProviderGetInfo(const WCHAR *name, DWORD level, BYTE 
     return give(level, &share, 1, buffer);
 }
 
-/* Nobody is ever listed as connected. */
+/* ---- Visitors ----------------------------------------------------------- */
+
+/* A line of the helper's list (session/smb-share.c, op=visitors), its fields cut apart. */
+struct line
+{
+    WCHAR *field[7];
+    int fields;
+};
+
+struct visitors
+{
+    WCHAR *text;
+    struct line *lines;
+    DWORD count;
+};
+
+static void free_visitors(struct visitors *list)
+{
+    HeapFree(GetProcessHeap(), 0, list->text);
+    HeapFree(GetProcessHeap(), 0, list->lines);
+    memset(list, 0, sizeof(*list));
+}
+
+/* Asks the helper who uses the shares now. */
+static NET_API_STATUS read_visitors(struct visitors *list)
+{
+    struct request request = {0};
+    char *reply = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, ANSWER_BYTES);
+    NET_API_STATUS ret = ERROR_NOT_ENOUGH_MEMORY;
+    DWORD size, count = 0;
+    WCHAR *p, *next;
+
+    memset(list, 0, sizeof(*list));
+    if (!reply) return ret;
+    request.length = sprintf(request.text, "op=visitors\n");
+    if ((ret = run_helper(module, L"smb-share", &request, reply, ANSWER_BYTES))) goto done;
+    ret = ERROR_NOT_ENOUGH_MEMORY;
+    size = MultiByteToWideChar(CP_UTF8, 0, reply, -1, NULL, 0);
+    if (!(list->text = HeapAlloc(GetProcessHeap(), 0, (size + 1) * sizeof(WCHAR)))) goto done;
+    MultiByteToWideChar(CP_UTF8, 0, reply, -1, list->text, size);
+    for (p = list->text; *p; p++) count += *p == '\n';
+    if (!(list->lines = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, (count + 1) * sizeof(*list->lines)))) goto done;
+    for (p = list->text; p && *p; p = next)
+    {
+        struct line *line = &list->lines[list->count];
+
+        if ((next = wcschr(p, '\n'))) *next++ = 0;
+        line->fields = 0;
+        while (p && line->fields < (int)ARRAYSIZE(line->field))
+        {
+            line->field[line->fields++] = p;
+            if ((p = wcschr(p, '\t'))) *p++ = 0;
+        }
+        /* S and T lines are complete with seven and six fields, F lines with six. */
+        if (line->fields >= 6) list->count++;
+    }
+    ret = NERR_Success;
+done:
+    if (ret) free_visitors(list);
+    HeapFree(GetProcessHeap(), 0, reply);
+    return ret;
+}
+
+static DWORD number(const WCHAR *text)
+{
+    return wcstoul(text, NULL, 0);
+}
+
+/* A computer's name without the backslashes that Windows' names of them start with. */
+static const WCHAR *bare(const WCHAR *computer)
+{
+    while (computer && *computer == '\\') computer++;
+    return computer;
+}
+
+/* Whether WANTED, a filter that may be left out, is VALUE. */
+static BOOL matches(const WCHAR *wanted, const WCHAR *value)
+{
+    return !wanted || !*wanted || !_wcsicmp(wanted, value);
+}
+
+/* The lines that WANTED takes from LIST as structures of SIZE in one buffer:
+ * what the enumerations below have in common. */
+typedef BOOL (*row_filter)(const struct line *line, const WCHAR *first, const WCHAR *second);
+typedef void (*row_filler)(DWORD level, const struct visitors *list, DWORD index, void *slot, BYTE **end);
+
+static NET_API_STATUS give_rows(const struct visitors *list, row_filter wanted, const WCHAR *first, const WCHAR *second,
+                                row_filler fill_row, DWORD level, size_t size, BYTE **buffer, DWORD *entries,
+                                DWORD *total)
+{
+    size_t strings = 0;
+    DWORD count = 0, i, done = 0;
+    NET_API_STATUS ret;
+    BYTE *end;
+    int j;
+
+    for (i = 0; i < list->count; i++)
+    {
+        if (!wanted(&list->lines[i], first, second)) continue;
+        count++;
+        for (j = 0; j < list->lines[i].fields; j++) strings += wcslen(list->lines[i].field[j]) + MAX_PATH;
+    }
+    if ((ret = NetApiBufferAllocate(count * size + (strings + 1) * sizeof(WCHAR), (void **)buffer))) return ret;
+    memset(*buffer, 0, count * size);
+    end = *buffer + count * size;
+    for (i = 0; i < list->count; i++)
+        if (wanted(&list->lines[i], first, second)) fill_row(level, list, i, *buffer + done++ * size, &end);
+    *entries = *total = count;
+    return NERR_Success;
+}
+
+static DWORD count_lines(const struct visitors *list, WCHAR kind, int field, const WCHAR *value)
+{
+    DWORD count = 0, i;
+
+    for (i = 0; i < list->count; i++)
+        count += list->lines[i].field[0][0] == kind && !_wcsicmp(list->lines[i].field[field], value);
+    return count;
+}
+
+static void count_uses(struct share *shares, DWORD count)
+{
+    struct visitors list;
+    DWORD i;
+
+    if (!count || read_visitors(&list)) return;
+    for (i = 0; i < count; i++) shares[i].uses = count_lines(&list, 'T', 1, shares[i].name);
+    free_visitors(&list);
+}
+
+/* S PID USER COMPUTER GUEST SECONDS PROTOCOL */
+static BOOL is_session(const struct line *line, const WCHAR *computer, const WCHAR *user)
+{
+    return line->field[0][0] == 'S' && line->fields == 7 && matches(bare(computer), line->field[3]) &&
+           matches(user, line->field[2]);
+}
+
+static void fill_session(DWORD level, const struct visitors *list, DWORD index, void *slot, BYTE **end)
+{
+    const struct line *line = &list->lines[index];
+    SESSION_INFO_502 *info = slot;  /* levels 0, 1 and 2 are its beginning */
+    WCHAR *computer = append(end, line->field[3]), *user;
+
+    info->sesi502_cname = computer;
+    if (level == 0) return;
+    user = append(end, line->field[2]);
+    if (level == 10)
+    {
+        ((SESSION_INFO_10 *)slot)->sesi10_username = user;
+        ((SESSION_INFO_10 *)slot)->sesi10_time = number(line->field[5]);
+        return;
+    }
+    info->sesi502_username = user;
+    info->sesi502_num_opens = count_lines(list, 'F', 1, line->field[1]);
+    info->sesi502_time = number(line->field[5]);
+    info->sesi502_idle_time = 0;  /* Samba does not say */
+    info->sesi502_user_flags = number(line->field[4]) ? SESS_GUEST : 0;
+    if (level >= 2) info->sesi502_cltype_name = append(end, line->field[6]);
+    if (level == 502) info->sesi502_transport = append(end, L"");
+}
+
+NET_API_STATUS WINAPI ShareProviderSessionEnum(const WCHAR *computer, const WCHAR *user, DWORD level, BYTE **buffer,
+                                               DWORD preferred, DWORD *entries, DWORD *total, DWORD *resume)
+{
+    size_t size = level == 0 ? sizeof(SESSION_INFO_0) : level == 1 ? sizeof(SESSION_INFO_1) :
+                  level == 2 ? sizeof(SESSION_INFO_2) : level == 10 ? sizeof(SESSION_INFO_10) :
+                  level == 502 ? sizeof(SESSION_INFO_502) : 0;
+    struct visitors list;
+    NET_API_STATUS ret;
+
+    (void)preferred;
+    if (!buffer || !entries || !total) return ERROR_INVALID_PARAMETER;
+    if (!size) return ERROR_INVALID_LEVEL;
+    if ((ret = read_visitors(&list))) return ret;
+    ret = give_rows(&list, is_session, computer, user, fill_session, level, size, buffer, entries, total);
+    if (resume) *resume = 0;
+    free_visitors(&list);
+    return ret;
+}
+
+NET_API_STATUS WINAPI ShareProviderSessionDel(const WCHAR *computer, const WCHAR *user)
+{
+    NET_API_STATUS ret, found = NERR_ClientNameNotFound;
+    struct request request;
+    struct visitors list;
+    DWORD i;
+
+    if ((ret = read_visitors(&list))) return ret;
+    for (i = 0; i < list.count; i++)
+    {
+        if (!is_session(&list.lines[i], computer, user)) continue;
+        memset(&request, 0, sizeof(request));
+        request.length = sprintf(request.text, "op=end\n");
+        add_line(&request, "pid", list.lines[i].field[1]);
+        if ((ret = run_helper(module, L"smb-share", &request, NULL, 0))) break;
+        found = NERR_Success;
+    }
+    free_visitors(&list);
+    return ret ? ret : found;
+}
+
+/* F PID USER COMPUTER ACCESS PATH */
+static BOOL is_file(const struct line *line, const WCHAR *folder, const WCHAR *user)
+{
+    (void)folder;  /* compared by the caller's program: Shared Folders asks for all */
+    return line->field[0][0] == 'F' && line->fields == 6 && matches(user, line->field[2]);
+}
+
+static void fill_file(DWORD level, const struct visitors *list, DWORD index, void *slot, BYTE **end)
+{
+    dos_file_name get = (dos_file_name)(void *)GetProcAddress(GetModuleHandleW(L"kernel32.dll"),
+                                                              "wine_get_dos_file_name");
+    const struct line *line = &list->lines[index];
+    FILE_INFO_3 *info = slot;  /* level 2 is its beginning */
+    DWORD mask = number(line->field[4]);
+    char utf8[4 * MAX_PATH];
+    WCHAR *dos = NULL;
+
+    info->fi3_id = index + 1;
+    if (level == 2) return;
+    if (mask & (FILE_READ_DATA | FILE_EXECUTE)) info->fi3_permissions |= PERM_FILE_READ;
+    if (mask & (FILE_WRITE_DATA | FILE_APPEND_DATA)) info->fi3_permissions |= PERM_FILE_WRITE;
+    if (mask & DELETE) info->fi3_permissions |= PERM_FILE_CREATE;
+    info->fi3_num_locks = 0;  /* Samba does not say */
+    if (get && WideCharToMultiByte(CP_UNIXCP, 0, line->field[5], -1, utf8, sizeof(utf8), NULL, NULL)) dos = get(utf8);
+    info->fi3_pathname = append(end, dos && wcslen(dos) < wcslen(line->field[5]) + MAX_PATH ? dos : line->field[5]);
+    HeapFree(GetProcessHeap(), 0, dos);
+    info->fi3_username = append(end, line->field[2]);
+}
+
+NET_API_STATUS WINAPI ShareProviderFileEnum(const WCHAR *folder, const WCHAR *user, DWORD level, BYTE **buffer,
+                                            DWORD preferred, DWORD *entries, DWORD *total, DWORD_PTR *resume)
+{
+    size_t size = level == 2 ? sizeof(FILE_INFO_2) : level == 3 ? sizeof(FILE_INFO_3) : 0;
+    struct visitors list;
+    NET_API_STATUS ret;
+
+    (void)preferred;
+    if (!buffer || !entries || !total) return ERROR_INVALID_PARAMETER;
+    if (!size) return ERROR_INVALID_LEVEL;
+    if ((ret = read_visitors(&list))) return ret;
+    ret = give_rows(&list, is_file, folder, user, fill_file, level, size, buffer, entries, total);
+    if (resume) *resume = 0;
+    free_visitors(&list);
+    return ret;
+}
+
+/* Samba cannot close one file of a visitor, only disconnect the visitor. */
+NET_API_STATUS WINAPI ShareProviderFileClose(DWORD id)
+{
+    (void)id;
+    return ERROR_NOT_SUPPORTED;
+}
+
+/* T SHARE PID USER COMPUTER SECONDS: QUALIFIER is a share, or \\computer. */
+static BOOL is_connection(const struct line *line, const WCHAR *qualifier, const WCHAR *unused)
+{
+    (void)unused;
+    return line->field[0][0] == 'T' && line->fields == 6 &&
+           !_wcsicmp(bare(qualifier), line->field[qualifier[0] == '\\' ? 4 : 1]);
+}
+
+static void fill_connection(DWORD level, const struct visitors *list, DWORD index, void *slot, BYTE **end)
+{
+    const struct line *line = &list->lines[index];
+    CONNECTION_INFO_1 *info = slot;  /* level 0 is its beginning */
+
+    info->coni1_id = index + 1;
+    if (level == 0) return;
+    info->coni1_type = STYPE_DISKTREE;
+    info->coni1_num_opens = count_lines(list, 'F', 1, line->field[2]);
+    info->coni1_num_users = 1;
+    info->coni1_time = number(line->field[5]);
+    info->coni1_username = append(end, line->field[3]);
+    info->coni1_netname = append(end, line->field[1]);
+}
+
 NET_API_STATUS WINAPI ShareProviderConnectionEnum(const WCHAR *qualifier, DWORD level, BYTE **buffer,
                                                   DWORD preferred, DWORD *entries, DWORD *total, DWORD *resume)
 {
-    (void)qualifier;
+    struct visitors list;
+    NET_API_STATUS ret;
+
     (void)preferred;
-    if (!buffer || !entries || !total) return ERROR_INVALID_PARAMETER;
+    if (!qualifier || !buffer || !entries || !total) return ERROR_INVALID_PARAMETER;
     if (level > 1) return ERROR_INVALID_LEVEL;
-    *entries = *total = 0;
+    if ((ret = read_visitors(&list))) return ret;
+    ret = give_rows(&list, is_connection, qualifier, NULL, fill_connection, level,
+                    level ? sizeof(CONNECTION_INFO_1) : sizeof(CONNECTION_INFO_0), buffer, entries, total);
     if (resume) *resume = 0;
-    return NetApiBufferAllocate(1, (void **)buffer);
+    free_visitors(&list);
+    return ret;
 }
 
 /* ---- Changes ------------------------------------------------------------ */
@@ -399,6 +710,7 @@ NET_API_STATUS WINAPI ShareProviderAdd(DWORD level, BYTE *buffer, DWORD *error)
 {
     SHARE_INFO_502 *info = (SHARE_INFO_502 *)buffer;  /* level 2 is its beginning */
     struct share share, other;
+    NET_API_STATUS ret;
 
     if (error) *error = 0;
     if (level != 2 && level != 502) return ERROR_INVALID_LEVEL;
@@ -410,7 +722,7 @@ NET_API_STATUS WINAPI ShareProviderAdd(DWORD level, BYTE *buffer, DWORD *error)
     if (!take(share.name, SHARE_CHARS, info->shi502_netname)) return ERROR_INVALID_NAME;
     if (!take(share.path, MAX_PATH, info->shi502_path) || !folder(share.path)) return NERR_UnknownDevDir;
     if (!take(share.comment, COMMENT_CHARS, info->shi502_remark)) return ERROR_INVALID_PARAMETER;
-    share.writable = level == 502 && lets_write(info->shi502_security_descriptor);
+    if ((ret = wanted_access(level == 502 ? info->shi502_security_descriptor : NULL, &share.writable))) return ret;
     if (!find_share(share.name, &other)) return NERR_DuplicateShare;
     return save_share(&share);
 }
@@ -433,15 +745,16 @@ NET_API_STATUS WINAPI ShareProviderSetInfo(const WCHAR *name, DWORD level, BYTE 
         if (info->shi502_path && info->shi502_path[0] &&
             (!take(share.path, MAX_PATH, info->shi502_path) || !folder(share.path))) return NERR_UnknownDevDir;
         if (!take(share.comment, COMMENT_CHARS, info->shi502_remark)) return ERROR_INVALID_PARAMETER;
-        if (level == 502 && info->shi502_security_descriptor)
-            share.writable = lets_write(info->shi502_security_descriptor);
+        if (level == 502 && info->shi502_security_descriptor &&
+            (ret = wanted_access(info->shi502_security_descriptor, &share.writable))) return ret;
         break;
     case 1004:
         if (!take(share.comment, COMMENT_CHARS, ((SHARE_INFO_1004 *)buffer)->shi1004_remark))
             return ERROR_INVALID_PARAMETER;
         break;
     case 1501:
-        share.writable = lets_write(((SHARE_INFO_1501 *)buffer)->shi1501_security_descriptor);
+        if ((ret = wanted_access(((SHARE_INFO_1501 *)buffer)->shi1501_security_descriptor, &share.writable)))
+            return ret;
         break;
     default:
         /* Flags and a limit of users, which a usershare does not have. */

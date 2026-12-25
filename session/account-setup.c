@@ -22,6 +22,11 @@
  * neigh-flush): /usr/local/libexec/win4wine-network and
  * /usr/share/polkit-1/actions/org.win4wine.network.policy.
  *
+ * And for the Shared Folders console's list of visitors (session/shares-root.c,
+ * session/smb-share.c): /usr/local/libexec/win4wine-shares and
+ * /usr/share/polkit-1/actions/org.lunaticos.shares.policy. The rule of
+ * session/samba-setup.c lets members of sambashare do that without a password.
+ *
  * An earlier version also wrote
  * /etc/polkit-1/rules.d/50-lunaticos-accounts.rules, which let USER change
  * accounts without a password: applying removes it, and so does --undo. USER
@@ -31,7 +36,7 @@
  * which the XP shell's netplwiz calls.
  *
  * For tests: --root DIR stands for /, and --helpers DIR for the folder of this
- * program, where the two programs to install are.
+ * program, where the programs to install are.
  *
  * bridge-wm/build.sh builds it into .local/bridge/account-setup. */
 #define _GNU_SOURCE
@@ -52,6 +57,8 @@
 #define OLD_RULE "etc/polkit-1/rules.d/50-lunaticos-accounts.rules"
 #define NETWORK_HELPER "usr/local/libexec/win4wine-network"
 #define NETWORK_ACTION "usr/share/polkit-1/actions/org.win4wine.network.policy"
+#define SHARES_HELPER "usr/local/libexec/win4wine-shares"
+#define SHARES_ACTION "usr/share/polkit-1/actions/org.lunaticos.shares.policy"
 
 #define POLICY(id, description, description_ja, message, message_ja, path) \
     "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" \
@@ -82,6 +89,21 @@ static const char NETWORK_ACTION_TEXT[] =
            "XP の [ネットワーク接続] からネットワーク接続を修復します",
            "Authentication is required to repair a network connection", "ネットワーク接続を修復するには認証が必要です",
            "/usr/local/libexec/win4wine-network");
+static const char SHARES_ACTION_TEXT[] =
+    POLICY("org.lunaticos.shares", "See and disconnect the visitors of folders shared from XP",
+           "XP で共有したフォルダーに接続しているユーザーを表示、切断します",
+           "Authentication is required to see who uses the shared folders",
+           "共有フォルダーの利用者を表示するには認証が必要です", "/usr/local/libexec/win4wine-shares");
+
+/* The programs, each with the action it is run by. */
+static const struct {
+    const char *path, *program, *action, *text;
+} PROGRAMS[] = {
+    { HELPER, "win4wine-account", ACTION, ACTION_TEXT },
+    { NETWORK_HELPER, "win4wine-network", NETWORK_ACTION, NETWORK_ACTION_TEXT },
+    { SHARES_HELPER, "win4wine-shares", SHARES_ACTION, SHARES_ACTION_TEXT },
+};
+#define FILES (2 * G_N_ELEMENTS(PROGRAMS))
 
 static const char *root_dir = "/";
 
@@ -119,22 +141,20 @@ typedef struct {
     int mode;
 } Wanted;
 
-/* Each file's path and what it must hold; the two programs are read from HELPERS. */
-static void wanted(const char *helpers, Wanted files[4])
+/* Each file's path and what it must hold; the programs are read from HELPERS. */
+static void wanted(const char *helpers, Wanted files[FILES])
 {
-    static const char *const programs[][2] = { { HELPER, "win4wine-account" }, { NETWORK_HELPER, "win4wine-network" } };
-    for (int i = 0; i < 2; i++) {
-        char *source = g_build_filename(helpers, programs[i][1], NULL);
+    for (size_t i = 0; i < G_N_ELEMENTS(PROGRAMS); i++) {
+        char *source = g_build_filename(helpers, PROGRAMS[i].program, NULL);
         GError *error = NULL;
-        files[i * 2] = (Wanted){ programs[i][0], NULL, 0, 0755 };
+        files[i * 2] = (Wanted){ PROGRAMS[i].path, NULL, 0, 0755 };
         if (!g_file_get_contents(source, &files[i * 2].data, &files[i * 2].length, &error)) {
             fprintf(stderr, "%s (bridge-wm/build.sh builds it)\n", error->message);
             exit(1);
         }
         g_free(source);
+        files[i * 2 + 1] = (Wanted){ PROGRAMS[i].action, g_strdup(PROGRAMS[i].text), strlen(PROGRAMS[i].text), 0644 };
     }
-    files[1] = (Wanted){ ACTION, g_strdup(ACTION_TEXT), strlen(ACTION_TEXT), 0644 };
-    files[3] = (Wanted){ NETWORK_ACTION, g_strdup(NETWORK_ACTION_TEXT), strlen(NETWORK_ACTION_TEXT), 0644 };
 }
 
 static bool holds(const Wanted *file)
@@ -158,10 +178,10 @@ static bool old_rule(void)
     return there;
 }
 
-static bool needed(const Wanted files[4])
+static bool needed(const Wanted files[FILES])
 {
     bool need = old_rule();
-    for (int i = 0; i < 4; i++)
+    for (size_t i = 0; i < FILES; i++)
         need |= !holds(&files[i]);
     return need;
 }
@@ -189,7 +209,7 @@ static void write_file(const Wanted *file)
 }
 
 /* Remove the old rule and write the files that differ; whether it changed anything. */
-static bool apply(const Wanted files[4])
+static bool apply(const Wanted files[FILES])
 {
     bool changed = old_rule();
     char *rule = path_of(OLD_RULE);
@@ -198,7 +218,7 @@ static bool apply(const Wanted files[4])
         exit(1);
     }
     g_free(rule);
-    for (int i = 0; i < 4; i++)
+    for (size_t i = 0; i < FILES; i++)
         if (!holds(&files[i])) {
             write_file(&files[i]);
             changed = true;
@@ -208,7 +228,8 @@ static bool apply(const Wanted files[4])
 
 static void undo(void)
 {
-    static const char *const names[] = { HELPER, ACTION, NETWORK_HELPER, NETWORK_ACTION, OLD_RULE };
+    static const char *const names[] = { HELPER, ACTION, NETWORK_HELPER, NETWORK_ACTION, SHARES_HELPER, SHARES_ACTION,
+                                         OLD_RULE };
     for (size_t i = 0; i < G_N_ELEMENTS(names); i++) {
         char *path = path_of(names[i]);
         if (unlink(path) && errno != ENOENT) {
@@ -244,7 +265,7 @@ int main(int argc, char **argv)
         root_dir = root;
     if (take_back) {
         undo();
-        puts("Accounts: win4wine-account, win4wine-network and their polkit actions removed");
+        puts("Accounts: win4wine-account, win4wine-network, win4wine-shares and their polkit actions removed");
         return 0;
     }
     if (!user) {
@@ -257,7 +278,7 @@ int main(int argc, char **argv)
         helpers = g_path_get_dirname(self ? self : ".");
         g_free(self);
     }
-    Wanted files[4];
+    Wanted files[FILES];
     wanted(helpers, files);
     if (check)
         return needed(files) ? 1 : 0;
