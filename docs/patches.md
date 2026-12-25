@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 315 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 316 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -396,6 +396,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | L0026 | mountmgr: a USB floppy drive is announced when it is plugged in, with or without a disk (before, only with its first disk), and its disks have their own serial number and "FAT" as the file system (before: a made-up number and NTFS). The drive has a storage descriptor as sticks have since 0168 (`tests/hotplug-probe.c`; [plan](../plans/floppy.md)) | no | maybe |
 | L0028 | mountmgr: a floppy disk's image on a loop device (FAT, at most 2.88 MB) is a removable floppy drive, A: or B:, with the image's own serial number; ejecting it deletes the loop device, as for a CD's image (0164). Before, it got no letter (`tests/hotplug-probe.c`; [plan](../plans/floppy.md)) | no | no |
 | L0029 | schedsvc: scheduled tasks start when they are due: once on their date, every N days or weeks counted from the start date (every second week was an endless loop), monthly by date or weekday, at a logon and when the service starts, which also sets its timer then; disabled ones do not; parameters keep their first word, and a start folder is optional. Before, none of these worked (`tests/scheduled-tasks.c`; [plan](../plans/control-panel.md)) | no | maybe |
+| L0030 | schedsvc: the published RPC interface `sasec`, with which XP's `mstask.dll` sets and reads the account of a task: the user is accepted, others are refused, no password is kept, as every task runs as that user. Before, the Scheduled Task wizard ended with 0x80041315 (`tests/scheduled-tasks.c`) | no | maybe |
 | 0212 | uxtheme: `GetThemeSysColor` and the other `GetThemeSys*` functions read the theme file the handle belongs to, as on Windows. XP's Display Properties read the 31 colours of the style they apply from a handle of `OpenThemeDataFromFile` and save them after `SetSystemVisualStyle`; Wine gave the active theme's, so Windows Classic → Windows XP saved the classic colours and dialogs, menus and captions stayed grey under Luna (from upstream win4wine, their 0212). In the XP session `GetThemeSysFont96`/`GetThemeSysSize96` give 96 DPI values, `GetThemeSysFont` converts a style's points at 96 DPI first and `GetThemeSysSize` scales, and styles without a size get XP's fixed ones (sizing border 1, buttons 18, menu bar 19), as measured on XP (`tests/theme-sys96.c`; their 0172) | partly (XP session) | maybe |
 | 0213 | comctl32: a wizard whose header has `PSH_PROPTITLE` is titled with its page's title; Wine formatted it into the wizard template's caption "Wizard", so XP's Create Shortcut wizard (`PSH_WIZARD_LITE`) was titled "Wizard". A wizard page without a title keeps the wizard's title; Wine set an empty one, and XP's Add Network Place Wizard had no title from its second page on (`tests/wizard-title.c`) | no | maybe |
 | 0214 | riched20: `EM_SETCHARFORMAT` with `CFM_FACE` and an empty face name gives the text Arial, as XP's msftedit and riched20 do (measured through their public messages); Wine stored "", and XP's WordPad showed empty font and script boxes (`tests/richedit-face.c`) | no | good |
@@ -619,7 +620,8 @@ The sorting so far:
     flags during a drag), L0003 (a mouse move only for a window change in the cursor's way: that Windows sends none for a
     window moving elsewhere was not measured; a probe could count WM_MOUSEMOVE while another window moves), L0004 (the
     non-client fonts' metrics kept: the same values, but a cache whose invalidation must cover every way the fonts can
-    change; `tests/nonclient-metrics.c` would become a conformance test).
+    change; `tests/nonclient-metrics.c` would become a conformance test), L0030 (a published interface, but one user for
+    every task instead of stored accounts; needs a test with a client of its own).
   - A general part would go on its own: L0029 (the due times, the changes and the timer, and the command line are documented
     behaviour and would go split up with tests; starting missed tasks is Wine's own idea), 0017 (expanding the sound scheme's REG_EXPAND_SZ paths; expanding a SND_FILENAME
     path is not documented), 0114 (the API; the frame drawing is ours), 0116 (the padded border in SM_CXFRAME, measured on
