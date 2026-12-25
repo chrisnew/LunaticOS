@@ -1,0 +1,73 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] sechost, services: a service's failure actions can be read
+
+Purpose: XP's Services console shows a service's Properties without an error
+message, with its Recovery page.
+Windows behavior: QueryServiceConfig2 with SERVICE_CONFIG_FAILURE_ACTIONS gives a
+SERVICE_FAILURE_ACTIONS; for a service without any, all its members are 0.
+Wine before: ERROR_INVALID_LEVEL. XP's filemgmt.dll showed "Invalid level" each
+time a service's Properties opened, and left the Recovery page out.
+Change: the level is known to QueryServiceConfig2A and W and to services.exe, and
+says that the service has no failure actions. Setting them stays as it was:
+ChangeServiceConfig2 accepts them and keeps nothing.
+Evidence: tests/service-manager.c (the size asked for, W and A, and a handle
+without SERVICE_QUERY_CONFIG); XP's Services console on the bench.
+Scope: all programs.
+Upstream: good: documented, and true as long as Wine keeps no failure actions; the
+probe's checks fit advapi32's service tests
+---
+ dlls/sechost/service.c  | 10 ++++++++++
+ programs/services/rpc.c |  5 +++++
+ 2 files changed, 15 insertions(+)
+
+diff --git a/dlls/sechost/service.c b/dlls/sechost/service.c
+index beae2a6..17cd48c 100644
+--- a/dlls/sechost/service.c
++++ b/dlls/sechost/service.c
+@@ -797,6 +797,7 @@ BOOL WINAPI DECLSPEC_HOTPATCH QueryServiceConfig2A( SC_HANDLE service, DWORD lev
+                 else configA->lpDescription = NULL;
+             }
+             break;
++        case SERVICE_CONFIG_FAILURE_ACTIONS: /* without strings, see QueryServiceConfig2W */
+         case SERVICE_CONFIG_PRESHUTDOWN_INFO:
+         case SERVICE_CONFIG_DELAYED_AUTO_START_INFO:
+             if (buffer && bufferW && *ret_size <= size)
+@@ -839,6 +840,7 @@ BOOL WINAPI DECLSPEC_HOTPATCH QueryServiceConfig2W( SC_HANDLE service, DWORD lev
+         }
+         break;
+ 
++    case SERVICE_CONFIG_FAILURE_ACTIONS:
+     case SERVICE_CONFIG_PRESHUTDOWN_INFO:
+     case SERVICE_CONFIG_DELAYED_AUTO_START_INFO:
+         bufptr = buffer;
+@@ -905,6 +907,14 @@ BOOL WINAPI DECLSPEC_HOTPATCH QueryServiceConfig2W( SC_HANDLE service, DWORD lev
+         free( bufptr );
+         break;
+     }
++    case SERVICE_CONFIG_FAILURE_ACTIONS:
++        if (err) return set_error( err );
++        /* The service manager keeps no failure actions: the service has none. */
++        *ret_size = sizeof(SERVICE_FAILURE_ACTIONSW);
++        if (size < *ret_size) return set_error( ERROR_INSUFFICIENT_BUFFER );
++        memset( buffer, 0, *ret_size );
++        break;
++
+     case SERVICE_CONFIG_PRESHUTDOWN_INFO:
+     case SERVICE_CONFIG_DELAYED_AUTO_START_INFO:
+         return set_error( err );
+diff --git a/programs/services/rpc.c b/programs/services/rpc.c
+index b2f541e..9e3c46a 100644
+--- a/programs/services/rpc.c
++++ b/programs/services/rpc.c
+@@ -1063,6 +1063,11 @@ DWORD __cdecl svcctl_QueryServiceConfig2W( SC_RPC_HANDLE hService, DWORD level,
+         service_unlock(service->service_entry);
+         break;
+ 
++    case SERVICE_CONFIG_FAILURE_ACTIONS:
++        /* None can be set yet, so there is nothing to send. */
++        *needed = 0;
++        break;
++
+     default:
+         WINE_FIXME("level %lu not implemented\n", level);
+         err = ERROR_INVALID_LEVEL;
