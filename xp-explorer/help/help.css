@@ -49,6 +49,6 @@ div.box-body { padding: 6px 8px 4px 8px; background: #f3f6fd; }
 div.item { padding: 3px 0 4px 0; }
 span.bullet { color: #2a8c1e; font-weight: bold; padding-right: 4px; }
 div.tip { border: 1px solid #a6b9e6; padding: 6px 8px; background: #fff; }
-table.tip-title { width: 100%; margin-bottom: 3px; }
-td.tip-title { font-weight: bold; color: #0a246a; }
-td.tip-next { text-align: right; }
+/* No table: IE6 makes one of full width 16 pixels wider than this box, and the page's right half with it. */
+div.tip-title { font-weight: bold; color: #0a246a; margin-bottom: 3px; }
+div.tip-next { float: right; font-weight: normal; }
