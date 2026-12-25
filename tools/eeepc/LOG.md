@@ -102,6 +102,23 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-25: the share wizard, message boxes that keep the keyboard, Scheduled Tasks and Windows Firewall (extras 92, Wine up to L0043, repo 60877391)
+
+- **What:** with the user's yes to the log-off, the update, Control Panel's new parts and `ufw`; only the screen saver was running
+  (`loginctl terminate-session`), 16:04 to 16:29:
+  - `apt-get install ufw` (0.36.2-9), as `setup.sh` does. It is off (`ufw status`: inactive), and ssh is untouched.
+  - `git fetch fork && git checkout -B master fork/master` (60877391, before: 3b317ce8), `w4w/build.sh`, `w4w extract --missing` and the files
+    it asked for from the XP ISO, `bridge-wm/build.sh`, `samba-setup` and `account-setup`, `wine/container-build.sh --deploy 192.168.1.9`,
+    `tools/eeepc/prefix-steps.sh` (772 s).
+  - The new root part: `/usr/local/libexec/win4wine-firewall` with its polkit action.
+- **Why:** the two faults that the check of the consoles found, the WM's fix for modal dialogs ([plans/mmc.md](../../plans/mmc.md) task 16), and
+  Control Panel's tasks 1 to 5 ([plans/control-panel.md](../../plans/control-panel.md)).
+- **Result:** `.xp-extras` 92, `w4w extras --check` 0, both setup programs' `--check` pass. **Not yet looked at in a session.**
+- **Undo:** logged off: `wine-install-old` back in place of `wine-install`, `git checkout -B master 3b317ce8`, `bridge-wm/build.sh`, `w4w/build.sh`,
+  `prefix-steps.sh`; the registry from before is `.local/prefix-system.reg.before-92` and `.local/prefix-user.reg.before-92`.
+  `sudo apt-get purge ufw`; delete the root part.
+- **Setup:** yes, all of it: the package, the extraction, the bridge build, `account-setup`, the Wine build and `w4w extras` 92.
+
 ### 2026-12-25: `cr` may read the system's journal
 
 - **What:** `sudo usermod -aG systemd-journal cr`, with the user's yes, while nobody was logged on.

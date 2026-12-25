@@ -2,8 +2,9 @@
 
 Status (2026-12-25): **all tasks are done and checked on the EeePC** (3b317ce8, extras 88, Wine up to L0036). The check there found two
 faults, both fixed on the bench: New File Share… said "File not found" (task 16), and the Log page stayed blank while the journal was
-read. **Next: bring extras 92, Wine L0043 and the new WM to the EeePC.** The user has to be logged off for that, and it also brings Control Panel's
-new parts and UFW ([plan](control-panel.md)), so ask first. Then share a folder with the wizard there, and look at the Log page.
+read. **All of it is on the EeePC since 16:29** (60877391, extras 92, Wine up to L0043;
+[LOG.md](../tools/eeepc/LOG.md)), checked over ssh. **Next, once the user has logged on and leaves the machine alone for about five minutes**: share
+a test folder with the wizard and remove it again, the Log page of `bluetooth`, a click behind Notepad's message box, and the time from the logon.
 
 | # | Task | Status | Where checked |
 |---|---|---|---|
