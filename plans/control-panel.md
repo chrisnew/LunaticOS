@@ -1,8 +1,8 @@
 # Plan: the Control Panel entries that lead nowhere
 
-Status (2026-12-25): **tasks 0, 1, 2 and 4 are done on the bench.** D1 to D6 are answered, no question is open. The user
+Status (2026-12-25): **tasks 0 to 4 are done on the bench.** D1 to D6 are answered, no question is open. The user
 said "you can start working" on 2026-12-25; the work is on branch `control-panel` in the worktree `.local/control-panel` (its own
-`.local/wine-*`), so that it does not mix with other sessions in the main checkout. Next: task 3, then 5. Task 10 (the EeePC) needs the
+`.local/wine-*`), so that it does not mix with other sessions in the main checkout. Next: merge the branch, then task 5. Task 10 (the EeePC) needs the
 user's yes.
 
 Goal: every entry in Control Panel's category view does its job, or says that it is not there. Reported by the user on 2026-12-25:
@@ -26,7 +26,7 @@ and icons from the user's CD at run time, as `lunaticbt.c` does. This is the rul
 | 0 | Click every entry of every category and list the dead ones | – | **done 2026-12-25** | bench, `w4w-control2` | the one with this line |
 | 1 | The workplace connection says "Not implemented yet" | – | **done 2026-12-25** | bench, `w4w-cp1` | the one with this line |
 | 2 | Scheduled Tasks: XP's folder and wizard | – | **done 2026-12-25** | bench, `w4w-cp2` and `w4w-cp3` | Wine L0029, L0030, L0031, and the one with this line |
-| 3 | Phone and Modem Options: icon and an answer | – | open | | |
+| 3 | Phone and Modem Options: icon and an answer | – | **done 2026-12-25** | bench, `w4w-cp3` | the one with this line |
 | 4 | Remote Desktop: icon and Remote tab | – | **done 2026-12-25** | bench, `w4w-cp3` | Wine L0040, L0041, and the one with this line |
 | 5 | Windows Firewall over UFW | – | open | | |
 | 6 | Security Center | 5 | open | | |
@@ -201,6 +201,11 @@ The icon is `telephon.cpl,0`, read from that very file, so ours needs an icon of
 
 Do not install XP's: without `internalConfig` it ends without a word. Its arguments are not documented, and guessing them is a
 crash waiting to happen.
+
+**As built (2026-12-25, extras 90):** no icon was drawn. XP's `telephon.cpl` (`w4w extract`, group `cpl`) lies beside Explorer as
+`C:\xp\telephon.cpl`, only to be read: the link asks for its icon by name and finds it there, and the stand-in shows the same one in
+Classic View. What runs is the stand-in in `syswow64`, because the link names the system directory. No picture: a message box.
+Help: not needed, the box says it.
 
 ## Task 4: Remote Desktop
 

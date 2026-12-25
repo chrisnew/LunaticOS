@@ -84,7 +84,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "89"
+const Version = "90"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -124,7 +124,7 @@ var (
 	// the system directory only where no other file of the name is, and are
 	// updated while the file there is still ours (it holds NOT_IMPLEMENTED).
 	// XP's own Power Options (SETTINGS) replaced the powercfg.cpl stand-in.
-	standIns = []string{"hnetwiz.dll", "wzcdlg.dll", "netshell.dll", "ncpa.cpl"}
+	standIns = []string{"hnetwiz.dll", "wzcdlg.dll", "netshell.dll", "ncpa.cpl", "telephon.cpl"}
 )
 
 // help is LunaticOS's Help and Support pages (xp-explorer/help), to C:\xp\help.
@@ -1738,6 +1738,12 @@ func copyFiles(assets, prefix string) {
 		}
 		copyIf(filepath.Join(assets, "mmc/aclui.dll"), filepath.Join(xp, "mmc/aclui.dll"))
 		copyIf(filepath.Join(assets, "system32/duser.dll"), filepath.Join(xp, "mmc/duser.dll"))
+	}
+	// For its icon: Control Panel's link asks for "telephon.cpl,0" without a path, which
+	// finds it beside Explorer, and our stand-in shows the same. What runs is the stand-in
+	// in the system directory; XP's ends at once here (plans/control-panel.md, task 3).
+	if icon := filepath.Join(assets, "cpl/telephon.cpl"); pyshutil.IsFile(icon) {
+		copyIf(icon, filepath.Join(xp, "telephon.cpl"))
 	}
 	if hasTasks(assets) {
 		copyIf(filepath.Join(assets, "tasks/mstask.dll"), filepath.Join(xp, "mstask.dll"))

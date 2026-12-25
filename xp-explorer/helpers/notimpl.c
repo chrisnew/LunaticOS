@@ -1,6 +1,6 @@
 /* Stand-ins for the XP programs LunaticOS does not have (plans/dead-ends.md).
  *
- * One source, built under four names by bridge-wm/build.sh and installed into
+ * One source, built under five names by bridge-wm/build.sh and installed into
  * the 32-bit system directory (w4w extras) only where XP's own file is
  * missing:
  *   hnetwiz.dll   "Set up a home or small office network" (HomeNetWizardRunDll)
@@ -8,13 +8,14 @@
  *   netshell.dll  "Create a connection to the network at your workplace" (StartNCW)
  *   ncpa.cpl      Network Connections, Properties of My Network Places, and the
  *                 server of XP's Network Connections folder (see below)
+ *   telephon.cpl  Phone and Modem Options: no modem is installed
  * and, in all of them, the in-process servers of the drop targets that "E-mail
  * this file" and "Print pictures" ask for (see below).
  * What it does depends on the file's own name (see "programs"): it says "Not
- * implemented yet." in an information box, or, where a Linux program does the
+ * implemented yet.", or what it knows better, in an information box, or, where a Linux program does the
  * job, starts that through /usr/bin/env, as iexplore.exe does, and says it only
  * when the program is not installed. As a control panel item it takes its
- * icon from the XP files in C:\xp\tray, when there. Public Win32 APIs only. */
+ * icon from XP's files below C:\xp, when there. Public Win32 APIs only. */
 #ifndef UNICODE
 #define UNICODE
 #endif
@@ -36,12 +37,15 @@ static const struct
     const WCHAR *info;      /* the control panel item's description */
     const WCHAR *program;   /* the Linux program that does it, or NULL */
     const WCHAR *icons;     /* XP's file with the icon (icon 0), or NULL */
+    const WCHAR *answer;    /* what it says, or NULL: not implemented yet */
 } programs[] = {
-    {L"hnetwiz", L"Network Setup", L"", NULL, NULL},
-    {L"wzcdlg", L"Wireless Network Setup", L"", NULL, NULL},
-    {L"netshell", L"New Connection Wizard", L"", NULL, NULL},
+    {L"hnetwiz", L"Network Setup", L"", NULL, NULL, NULL},
+    {L"wzcdlg", L"Wireless Network Setup", L"", NULL, NULL, NULL},
+    {L"netshell", L"New Connection Wizard", L"", NULL, NULL, NULL},
     {L"ncpa", L"Network Connections", L"Connect to other computers, networks and the Internet.",
-     L"nm-connection-editor", L"C:\\xp\\tray\\netshell.dll"},
+     L"nm-connection-editor", L"C:\\xp\\tray\\netshell.dll", NULL},
+    {L"telephon", L"Phone and Modem Options", L"Modems and dialing rules.", NULL, L"C:\\xp\\telephon.cpl",
+     L"No modem is installed on this computer."},
 };
 
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, void *reserved)
@@ -105,7 +109,8 @@ static void run(HWND owner)
         swprintf(script, ARRAYSIZE(script), L"exec %ls", programs[i].program);
         if (sh(script)) return;
     }
-    MessageBoxW(owner, L"Not implemented yet.", programs[i].title, MB_OK | MB_ICONINFORMATION);
+    MessageBoxW(owner, programs[i].answer ? programs[i].answer : L"Not implemented yet.", programs[i].title,
+                MB_OK | MB_ICONINFORMATION);
 }
 
 /* rundll32's entry points: void CALLBACK Entry(HWND, HINSTANCE, LPSTR, int) */
