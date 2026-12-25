@@ -18,7 +18,8 @@ session (see CLAUDE.md, "Plans"):
   second Stop after a refusal (stop_hook_active), so a session cannot loop.
 
 "Changed" is the file's mtime, so edits made with Bash or tools/stage-edit.py
-count too. The hook never fails a session on its own errors: it lets it pass.
+count too. The plans are those of the project and of the folder the session
+works in, which can be a worktree with plans of its own. The hook never fails a session on its own errors: it lets it pass.
 """
 import json
 import os
@@ -86,8 +87,19 @@ def scan(transcript):
     return plan_session, last_input, tools_since
 
 
-def newest_plan_mtime(root):
-    times = [p.stat().st_mtime for p in (root / "plans").glob("*.md")]
+def plan_roots(cwd):
+    """The project's folder and the checkout that CWD is in (a worktree)."""
+    roots = {Path(d).resolve() for d in (os.environ.get("CLAUDE_PROJECT_DIR"),) if d}
+    here = Path(cwd or ".").resolve()
+    for folder in (here, *here.parents):
+        if (folder / ".git").exists():  # a folder, or a worktree's file
+            roots.add(folder)
+            break
+    return roots
+
+
+def newest_plan_mtime(roots):
+    times = [p.stat().st_mtime for root in roots for p in (root / "plans").glob("*.md")]
     return max(times, default=0.0)
 
 
@@ -108,8 +120,7 @@ def main():
     plan_session, last_input, tools_since = scan(transcript)
     if not plan_session or last_input is None:
         return
-    root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or ".")
-    if newest_plan_mtime(root) > last_input:
+    if newest_plan_mtime(plan_roots(data.get("cwd"))) > last_input:
         return
     if event == "PreToolUse":
         print(json.dumps({"hookSpecificOutput": {
