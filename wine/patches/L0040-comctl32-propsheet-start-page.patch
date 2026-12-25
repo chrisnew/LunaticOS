@@ -1,0 +1,101 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] comctl32: a property sheet opens on the page that pStartPage names
+
+Purpose: Control Panel's links open an applet on one of its tabs: Remote Desktop is
+"sysdm.cpl ,@remotepg.dll,10000", the desktop's background "desk.cpl ,@Desktop".
+XP behavior: with PSH_USEPSTARTPAGE the sheet opens on the page whose title is
+pStartPage, a string or the ID of one, as documented. Measured with XP's
+comctl32.dll 5.82: the whole title, whatever its case, "&" included; the first
+page if there is none.
+Wine before: the flag was only traced, and the first page opened. All of these links
+opened General or Themes.
+Change: the page is looked up by its title once the pages are known.
+Evidence: tests/start-page.c, 14 cases: XP's comctl32.dll passes all, Wine's failed
+five before and passes all now. On the bench Control Panel's links for the
+background, the screen saver, the resolution and Remote Desktop open their tab.
+Wine's own propsheet and tab tests pass as before.
+Scope: all programs; property sheets with PSH_USEPSTARTPAGE.
+Upstream: good: a documented flag, measured on XP; the probe can become a test
+---
+ dlls/comctl32/propsheet.c | 40 +++++++++++++++++++++++++++++++---------
+ 1 file changed, 31 insertions(+), 9 deletions(-)
+
+diff --git a/dlls/comctl32/propsheet.c b/dlls/comctl32/propsheet.c
+index b27487c..3ce4b5b 100644
+--- a/dlls/comctl32/propsheet.c
++++ b/dlls/comctl32/propsheet.c
+@@ -42,7 +42,6 @@
+  *     o PSH_RTLREADING
+  *     o PSH_STRETCHWATERMARK
+  *     o PSH_USEPAGELANG
+- *     o PSH_USEPSTARTPAGE
+  *   - Page styles:
+  *     o PSP_USEREFPARENT
+  */
+@@ -774,10 +773,7 @@ static void PROPSHEET_CollectSheetInfoA(LPCPROPSHEETHEADERA lppsh,
+   psInfo->nPages = lppsh->nPages;
+ 
+   if (dwFlags & PSH_USEPSTARTPAGE)
+-  {
+-    TRACE("PSH_USEPSTARTPAGE is on\n");
+-    psInfo->active_page = 0;
+-  }
++    psInfo->active_page = 0; /* found by name once the pages are known */
+   else
+     psInfo->active_page = lppsh->nStartPage;
+ 
+@@ -811,10 +807,7 @@ static void PROPSHEET_CollectSheetInfoW(LPCPROPSHEETHEADERW lppsh,
+   psInfo->nPages = lppsh->nPages;
+ 
+   if (dwFlags & PSH_USEPSTARTPAGE)
+-  {
+-    TRACE("PSH_USEPSTARTPAGE is on\n");
+-    psInfo->active_page = 0;
+-  }
++    psInfo->active_page = 0; /* found by name once the pages are known */
+   else
+     psInfo->active_page = lppsh->nStartPage;
+ 
+@@ -3096,6 +3089,33 @@ static INT do_loop(const PropSheetInfo *psInfo)
+     return ret;
+ }
+ 
++/******************************************************************************
++ *            PROPSHEET_FindStartPage
++ *
++ * The index of the page that pStartPage names: the page's whole title, without
++ * regard to case, or the ID of a string with it. The first page if there is none.
++ */
++static int PROPSHEET_FindStartPage(const PropSheetInfo *psInfo, BOOL unicode)
++{
++  const WCHAR *name = psInfo->ppshheader.pStartPage;
++  WCHAR buffer[256], *converted = NULL;
++  int i;
++
++  if (IS_INTRESOURCE(name))
++  {
++    if (!LoadStringW(psInfo->ppshheader.hInstance, LOWORD(name), buffer, ARRAY_SIZE(buffer))) return 0;
++    name = buffer;
++  }
++  else if (!unicode) name = converted = heap_strdupAtoW((const char *)name);
++
++  for (i = psInfo->nPages - 1; i > 0; i--)
++    if (name && psInfo->proppage[i].pszText && !lstrcmpiW(psInfo->proppage[i].pszText, name)) break;
++
++  TRACE("%s is page %d\n", debugstr_w(name), i);
++  Free(converted);
++  return max(i, 0);
++}
++
+ /******************************************************************************
+  *            PROPSHEET_PropertySheet
+  *
+@@ -3105,6 +3125,8 @@ static INT_PTR PROPSHEET_PropertySheet(PropSheetInfo* psInfo, BOOL unicode)
+ {
+   INT_PTR bRet = 0;
+   HWND parent = NULL;
++  if (psInfo->ppshheader.dwFlags & PSH_USEPSTARTPAGE)
++      psInfo->active_page = PROPSHEET_FindStartPage(psInfo, unicode);
+   if (psInfo->active_page >= psInfo->nPages) psInfo->active_page = 0;
+   TRACE("startpage: %d of %d pages\n", psInfo->active_page, psInfo->nPages);
+ 

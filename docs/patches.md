@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 317 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 318 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, L0040, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -472,6 +472,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | L0033 | rpcss, plugplay, winedevice, wevtsvc: the services everything rests on accept no stop, as on Windows, so XP's Services console greys Stop for them. Before, one click on Remote Procedure Call ended the session's shell (`tests/service-manager.c`; [plan](../plans/mmc.md)) | no | maybe |
 | L0035 | advapi32: XP's Event Viewer reads the Linux journal. In the XP shell's processes `OpenEventLogW`, `CloseEventLog`, `ReadEventLogW`, `GetNumberOfEventLogRecords` and `GetOldestEventLogRecord` call the DLL that `EventLogProvider` of `HKLM\Software\win4wine` names (`xp-explorer/helpers/lunaticevents.c`). Before, every log was empty (`tests/event-log.c`; [plan](../plans/mmc.md)) | yes | no |
 | L0036 | svchost, wine.inf: `ServiceDll` may be in the service's own key, and Eventlog's is. XP's Event Viewer took the service's `Parameters` key for a log of that name ([plan](../plans/mmc.md)) | no | maybe |
+| L0040 | comctl32: a property sheet with `PSH_USEPSTARTPAGE` opens on the page that `pStartPage` names (the title, whatever its case, or a string's ID), as measured on XP; before, always on the first, so that Control Panel's links for the background, the screen saver, the resolution and Remote Desktop opened the wrong tab (`tests/start-page.c`; [plan](../plans/control-panel.md)) | no | good |
 
 ## Order
 
@@ -596,7 +597,8 @@ The sorting so far:
     link opened itself with REG_OPTION_OPEN_LINK, as kernelbase does; needs a test), U0028 (an unplugged output is not the
     primary monitor), L0020 (QueryInterface for a Direct2D effect's ID2D1EffectImpl; the probe can become a test), L0027 (no disk in a
     drive is ERROR_NOT_READY, told from Wine's own dosdevices links; needs a test), L0032 (a service's failure actions read as
-    none; the probe's checks become a test).
+    none; the probe's checks become a test), L0040 (a property sheet's
+    start page by its title, as documented and measured on XP's comctl32; the probe can become a test).
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086
