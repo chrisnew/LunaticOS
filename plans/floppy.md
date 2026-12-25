@@ -1,8 +1,8 @@
 # Plan: floppy disks in a USB drive, as A:
 
 Status (2026-12-25): **tasks 1 to 5 are done**; the EeePC has them (Wine up to L0027, extras 81). New: task 8, floppy images as A:, asked for by the user.
-**Task 8 (floppy images) is done on the bench and in the virtual machine**, not yet on the EeePC (ask first: Wine L0028 and extras 82, so logged off again).
-**Next: task 7 (Format)**, of which only the interface was looked up. Task 6 waits for a real drive. The findings below were tried on 2026-12-25 with the real UDisks2 in a virtual
+**Task 8 (floppy images) is done and installed on the EeePC** (Wine L0028, extras 82); the user has not tried it there yet.
+**Task 7 (Format) is under way on the bench**, another way than planned: see its "As being built". Task 6 waits for a real drive. The findings below were tried on 2026-12-25 with the real UDisks2 in a virtual
 machine and with XP's Explorer on the bench, **not with a real floppy drive**: there is none yet, the user has asked whether
 someone can bring one. D1 and D2 are answered ([Decisions](#decisions)): Format is wanted before the event, and disks may be written to.
 
@@ -28,8 +28,8 @@ The event is in the week after 2026-12-29, and the drive may first be seen there
 | 4 | `xptray.c`: sound, Found New Hardware and Safely Remove for A: and B: | before the event | done 2026-12-25 | bench | this file's commit |
 | 5 | On the EeePC (ask first), docs and pictures | before the event | done 2026-12-25 | EeePC (no drive there) | 05b715d7, this file's commit |
 | 6 | With a real drive: the checklist | when there is one | waits for a drive | | |
-| 7 | XP's Format dialog | before the event (D1) | open: only its interface looked up | | |
-| 8 | Floppy images (`.img`, `.ima`) opened as A: | before task 7 (D4) | done 2026-12-25, not on the EeePC | bench, virtual machine | Wine L0028, this file's commit |
+| 7 | XP's Format dialog | before the event (D1) | under way 2026-12-25 | bench, virtual machine | |
+| 8 | Floppy images (`.img`, `.ima`) opened as A: | before task 7 (D4) | done 2026-12-25 | bench, virtual machine; installed on the EeePC, not yet tried there | 9a12082d, 9d79139e |
 
 If time runs out: stop after task 2 and deploy that. Nothing in 3, 4 or 7 is needed to read and write a disk.
 
@@ -294,6 +294,16 @@ Note the drive's maker and model here.
 **Only use disks nobody needs until this table has passed.**
 
 ## Task 7: Format
+
+**As being built (2026-12-25)**: without a Wine patch. XP's shell32 loads `fmifs.dll` by name, so it is a DLL of ours in the prefix (`xp-explorer/helpers/fmifs.c`, put into the system
+directory by `w4w extras`), which runs a Unix helper, `C:\xp\bin\floppy-format` (`session/floppy-format.c`), as our Sharing tab does. The helper checks the drive itself, whatever the letter:
+UDisks2 must call it a floppy drive and the kernel must say that the disk has at most 2.88 MB.
+
+- shell32 needs a fifth function or it shows nothing: `QueryDeviceInformation` (not in Microsoft's header; [ReactOS's](https://doxygen.reactos.org/df/d85/fmifs_8h_source.html) describes it).
+- Checked in the virtual machine with the real UDisks2 2.10.1: quick 0.25 s, a blank disk too; system disk, CD drive and loop device refused; "busy", write-protected, no disk and a bad label
+  each have their own error; full with progress and Cancel on a slow drive. UDisks2 tells its progress only once each MB, so the helper counts the sectors written in `/sys/block/X/stat`.
+
+What follows is the plan.
 
 A new DLL of Wine's, `fmifs.dll`, with the four functions XP's shell uses. Their form is in Microsoft's own `fmifs.h`, published with File Manager under the MIT
 license (github.com/microsoft/winfile, `src/fmifs.h`; read 2026-12-25): `FormatEx`'s callback gets `FmIfsPercentCompleted`, `FmIfsFormatReport` and `FmIfsFinished`, or an error such as
