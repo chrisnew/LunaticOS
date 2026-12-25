@@ -175,6 +175,8 @@ packages=(
     # Control Panel's Windows Firewall (session/firewall-root.c). It stays off until someone
     # turns it on there, as Debian's package leaves it
     ufw
+    # Control Panel's System Restore (session/restore-root.c). It makes no snapshot by itself
+    timeshift
     # XP's printers are CUPS's, with a printer that makes PDFs and the Linux program
     # that adds printers (plans/printers.md). Without cups-browsed.
     cups cups-client printer-driver-cups-pdf system-config-printer
@@ -381,7 +383,8 @@ fi
 # win4wine-network (session/account-root.c, session/network-root.c), which
 # polkit runs after an administrator's password; and Shared Folders lists the
 # visitors through win4wine-shares (session/shares-root.c), and Windows Firewall
-# switches UFW through win4wine-firewall (session/firewall-root.c). account-setup
+# switches UFW through win4wine-firewall (session/firewall-root.c), and System
+# Restore is Timeshift, through win4wine-restore (session/restore-root.c). account-setup
 # (session/account-setup.c) installs them, now that they are built.
 if ! sudo "$local/bridge/account-setup" --user "$(id -un)" --check; then
     sudo "$local/bridge/account-setup" --user "$(id -un)"

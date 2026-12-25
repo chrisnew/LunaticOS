@@ -207,6 +207,9 @@ var files = concat(
 	// Backup, with the client DLL of Removable Storage that it links to and its
 	// help (`w4w extras`, plans/control-panel.md); its mfc42u.dll is "mmc"'s.
 	fromKeys(keys("ntbackup.exe", "ntmsapi.dll", "ntbackup.hlp"), "backup"),
+	// The icon of System Restore, which our rstrui.exe gets (`w4w extras`,
+	// xp-explorer/helpers/restore.c).
+	fromKeys(keys("rstrui.exe"), "restore"),
 	// XP's Security Center window, which our wscui.cpl opens and answers
 	// (xp-explorer/helpers/lunaticwsc.c).
 	fromKeys(keys("wscui.cpl"), "security"),
@@ -244,7 +247,7 @@ var languageFiles = map[string][]file{
 // them to an earlier extraction (--only).
 var AddedGroups = []string{"cpl", "tray", "ie", "wmp", "inf", "shell", "media", "duser", "intl", "themes",
 	"screensavers", "com", "network", "credui", "print", "data", "accessories", "midi", "settings", "fonts", "search", "agent",
-	"directplay", "mmc", "tasks", "security", "backup"}
+	"directplay", "mmc", "tasks", "security", "backup", "restore"}
 
 // mediaFiles are XP's sounds: what LAYOUT.INF installs into %windir%\Media
 // (directory 26), with the names setup gives them, in LAYOUT.INF's order.
@@ -354,6 +357,7 @@ func missingGroups(output string) []string {
 		"tasks":    {"tasks/mstask.dll"},
 		"security": {"security/wscui.cpl"},
 		"backup":   {"backup/ntbackup.exe", "backup/ntmsapi.dll", "mmc/mfc42u.dll"},
+		"restore":  {"restore/rstrui.exe"},
 	}
 	var out []string
 	for _, g := range AddedGroups {

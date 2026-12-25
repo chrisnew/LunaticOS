@@ -255,6 +255,9 @@ static bool shown(GHashTable *entry)
         return false;
     if (boolean(entry, "NoDisplay") || boolean(entry, "Hidden"))
         return false;
+    /* System Restore, in System Tools, opens it (session/restore-root.c). */
+    if (!strcmp(get(entry, "Exec"), "timeshift-launcher"))
+        return false;
     const char *current = g_getenv("XDG_CURRENT_DESKTOP");
     char **desktops = g_strsplit(current ? current : "", ":", -1);
     char **only = strings(entry, "OnlyShowIn"), **not = strings(entry, "NotShowIn");

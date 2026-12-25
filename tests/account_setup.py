@@ -25,6 +25,8 @@ SHARES_HELPER = 'usr/local/libexec/win4wine-shares'
 SHARES_ACTION = 'usr/share/polkit-1/actions/org.lunaticos.shares.policy'
 FIREWALL_HELPER = 'usr/local/libexec/win4wine-firewall'
 FIREWALL_ACTION = 'usr/share/polkit-1/actions/org.lunaticos.firewall.policy'
+RESTORE_HELPER = 'usr/local/libexec/win4wine-restore'
+RESTORE_ACTION = 'usr/share/polkit-1/actions/org.lunaticos.restore.policy'
 USER = pwd.getpwuid(os.getuid() or 65534).pw_name
 
 
@@ -41,6 +43,7 @@ class Accounts(unittest.TestCase):
         self.network_source.write_bytes(b'\x7fELF network \x00\xff')
         (self.helpers / 'win4wine-shares').write_bytes(b'\x7fELF shares \x00\xff')
         (self.helpers / 'win4wine-firewall').write_bytes(b'\x7fELF firewall \x00\xff')
+        (self.helpers / 'win4wine-restore').write_bytes(b'\x7fELF restore \x00\xff')
         self.system = self.root / 'system'
 
     def path(self, name):
@@ -99,6 +102,14 @@ class Accounts(unittest.TestCase):
                           ('auth_admin_keep', 'no', ['/usr/local/libexec/win4wine-firewall', 'apply']),
                           'org.lunaticos.firewall.status':
                           ('yes', 'no', ['/usr/local/libexec/win4wine-firewall', 'status'])})
+        # System Restore: a password each time, and Timeshift's windows on the session's display.
+        self.assertEqual(self.path(RESTORE_HELPER).read_bytes(), b'\x7fELF restore \x00\xff')
+        restore = ElementTree.parse(self.path(RESTORE_ACTION)).find('action')
+        self.assertEqual((restore.get('id'), restore.findtext('defaults/allow_active'), restore.findtext('defaults/allow_any')),
+                         ('org.lunaticos.restore', 'auth_admin', 'no'))
+        self.assertEqual({note.get('key'): note.text for note in restore.iter('annotate')},
+                         {'org.freedesktop.policykit.exec.path': '/usr/local/libexec/win4wine-restore',
+                          'org.freedesktop.policykit.exec.allow_gui': 'true'})
         # A new installation has no rule, and nothing it writes lets anyone through.
         self.assertFalse(self.path(OLD_RULE).exists())
         for path in self.system.rglob('*'):

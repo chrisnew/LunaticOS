@@ -1047,6 +1047,23 @@ It writes Windows' `.bkf` files.
   System Recovery. "My documents and settings" is the profile in `C:\users`, but My Documents is the Linux home folder (`H:`): what lies
   directly in it is left out, as on XP when My Documents was moved. Help and Support says to tick Documents.
 
+### System Restore
+
+XP's `rstrui.exe` works only with Windows' own restore points. Ours, in its place, opens Timeshift, which keeps snapshots of the Linux
+system ([plan](../plans/control-panel.md), task 8):
+
+```
+restore\rstrui.exe (restore.c) ─► system-restore (session/restore.c) ─► pkexec win4wine-restore (session/restore-root.c) ─► timeshift-gtk
+```
+
+- **The icon** is XP's: `w4w extras` copies it from the CD's `rstrui.exe` into ours (`rstrui.exe /icon`). Without it the link has none.
+- **`win4wine-restore`** is what the permission prompt asks for. The first time, it writes Timeshift's settings, so that snapshots go to the
+  system's own disk and none is made by itself; Timeshift would open its wizard, which ticks a daily one. And it gives Timeshift a style
+  sheet (`XDG_CONFIG_HOME` in `/run/win4wine-restore`), as its wizard and settings are 625 pixels high otherwise, more than the netbook has.
+- **What it restores** is the system without the home folders (Timeshift's own rule): packages, `/etc`, the kernel. The Wine prefix is
+  in the home folder, so Windows programs and the registry stay as they are.
+- Timeshift's own Start menu entry is left out (`session/linux-apps.c`).
+
 ## Windows Firewall
 
 XP's `firewall.cpl` works only with XP's own firewall service. Ours has its name and draws XP's dialogs, texts and icons, which it takes from

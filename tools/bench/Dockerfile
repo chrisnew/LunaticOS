@@ -15,7 +15,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
         cabextract p7zip-full locales dbus procps libgl1-mesa-dri mesa-utils udisks2 \
         libglib2.0-bin gvfs gvfs-backends gvfs-fuse smbclient samba gnome-keyring libsecret-tools iproute2 \
         avahi-daemon avahi-utils cups cups-client printer-driver-cups-pdf network-manager-gnome \
-        imagemagick gstreamer1.0-plugins-base gstreamer1.0-plugins-good pulseaudio pulseaudio-utils xdg-user-dirs bluez ufw openssh-server \
+        imagemagick gstreamer1.0-plugins-base gstreamer1.0-plugins-good pulseaudio pulseaudio-utils xdg-user-dirs bluez ufw timeshift openssh-server \
     && sed -i 's/^# *\(en_US.UTF-8 UTF-8\)/\1/; s/^# *\(ja_JP.UTF-8 UTF-8\)/\1/' /etc/locale.gen && locale-gen \
     && useradd -m -s /bin/bash tester && echo 'tester:Secret ^1' | chpasswd \
     && mv /usr/bin/fusermount3 /usr/local/bin/ && ln -s /usr/local/bin/fusermount3 /usr/bin/fusermount3 \

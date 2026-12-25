@@ -85,7 +85,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "94"
+const Version = "95"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -105,7 +105,8 @@ var (
 	helpers = []string{"xptray.exe", "autoplay.exe", "startmenu.exe", "iexplore.exe", "linux-links.exe", "linux-launch.exe",
 		"linuxcols.dll", "iso-mount", "iso-disc.ico", "floppy-image.ico", "lunaticnp.dll", "smb-connect", "lunaticshare.dll",
 		"smb-share", "lunaticaccounts.dll", "account", "lunaticsynth.dll", "lunaticcompat.dll", "floppy-format",
-		"lunaticsvc.dll", "linux-services", "linux-services.msc", "linux-services.ico", "lunaticevents.dll", "linux-events", "firewall", "security"}
+		"lunaticsvc.dll", "linux-services", "linux-services.msc", "linux-services.ico", "lunaticevents.dll", "linux-events", "firewall", "security",
+		"system-restore"}
 	// The Python helpers that C programs took over, taken out of C:\xp\bin.
 	oldHelpers = []string{"iso_mount.py", "smb_connect.py", "smb_share.py", "posix_acl.py", "wine_dacl.py",
 		"account.py"}
@@ -908,7 +909,7 @@ func installTasks(assets, prefix, wine string) {
 	regedit(wine, prefix, tasksRegistry().Text())
 	xpprefix.SaveShortcut(wine, prefix, env(prefix), xpprefix.AccessoryLink(assets, prefix, "system", "Scheduled Tasks.lnk"),
 		`C:\xp\xp-explorer.exe`, `::{20D04FE0-3AEA-1069-A2D8-08002B30309D}\::{21EC2020-3AEA-1069-A2DD-08002B30309D}\::`+tasksFolder,
-		"", tasksDLL+",-100", "Schedules programs to run at a time you choose")
+		"", tasksDLL+"|-100", "Schedules programs to run at a time you choose")
 }
 
 // XP's Backup, in C:\xp\backup.
@@ -966,9 +967,29 @@ func backupRegistry() *xpprefix.Reg {
 func installBackup(assets, prefix, wine string) {
 	regedit(wine, prefix, backupRegistry().Text())
 	xpprefix.SaveShortcut(wine, prefix, env(prefix), xpprefix.AccessoryLink(assets, prefix, "system", "Backup.lnk"),
-		backupProgram, "", `C:\xp\backup`, backupProgram+",0",
+		backupProgram, "", `C:\xp\backup`, backupProgram,
 		"Archives data to protect it from accidental loss")
 }
+
+// installRestore puts our rstrui.exe (xp-explorer/helpers/restore.c), which opens
+// Timeshift, where Control Panel looks for XP's System Restore, with XP's icon
+// if that was extracted, and links it in System Tools as XP does.
+func installRestore(assets, prefix, wine string) {
+	source, icon := filepath.Join(bridge(), "rstrui.exe"), filepath.Join(assets, "restore/rstrui.exe")
+	for _, system := range []string{"system32", "syswow64"} {
+		folder := filepath.Join(prefix, "drive_c/windows", system, "restore")
+		must(os.MkdirAll(folder, 0o777))
+		target := filepath.Join(folder, "rstrui.exe")
+		must(pyshutil.CopyFile(source, target))
+		if pyshutil.IsFile(icon) {
+			xputil.Run(env(prefix), false, 0, wine, source, "/icon", winerun.WindowsPath(icon), winerun.WindowsPath(target))
+		}
+	}
+	xpprefix.SaveShortcut(wine, prefix, env(prefix), xpprefix.AccessoryLink(assets, prefix, "system", "System Restore.lnk"),
+		restoreProgram, "", "", restoreProgram, "Restores the system to a selected restore point")
+}
+
+const restoreProgram = `C:\windows\system32\restore\rstrui.exe`
 
 // remoteRegistry adds System Properties' Remote tab, as remotepg.dll registers
 // itself. Nothing here answers a Remote Desktop connection: the policy keeps its
@@ -2051,7 +2072,7 @@ func apply(prefix, wine string) error {
 	must(err)
 	assets := configString(config, "assets")
 	var missing []string
-	for _, h := range concat(helpers, systemHelpers, standIns) {
+	for _, h := range concat(helpers, systemHelpers, standIns, []string{"rstrui.exe"}) {
 		if !pyshutil.IsFile(filepath.Join(bridge(), h)) {
 			missing = append(missing, h)
 		}
@@ -2180,6 +2201,9 @@ func apply(prefix, wine string) error {
 	} else {
 		fmt.Println("* Left out: XP's Backup, which was not extracted")
 	}
+	fmt.Println("* System Restore")
+	installRestore(assets, prefix, wine)
+	stop(wine, prefix)
 	state := wanted(wine)
 	if hasMono() {
 		fmt.Println("* Wine Mono, for programs for the .NET Framework")

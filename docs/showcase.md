@@ -9,6 +9,15 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## System Restore
+
+Performance and Maintenance » System Restore, with XP's icon, asks for an administrator's password and opens Timeshift, which takes snapshots of
+the Linux system and brings them back ([plan](../plans/control-panel.md), [how it works](architecture.md#system-restore)).
+
+<img src="images/showcase/system-restore.png" alt="Timeshift in an XP frame over the Performance and Maintenance category, whose System Restore link has XP's icon" width="800" />
+
+*Bench, 2026-12-25. The bench has no disk of its own, so Timeshift finds none; on a real computer it is ready to create a snapshot.*
+
 ## Backup
 
 "Back up your data" in Control Panel » Performance and Maintenance starts XP's own Backup, and what it saves it can also restore. Its

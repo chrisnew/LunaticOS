@@ -1,10 +1,10 @@
 # Plan: the Control Panel entries that lead nowhere
 
-Status (2026-12-25): **tasks 0 to 7 are done on the bench** (extras 94, 330 Wine patches). D1 to D6 are answered. **One question is open, D7**: what
+Status (2026-12-25): **tasks 0 to 8 are done on the bench** (extras 95, 331 Wine patches). D1 to D6 are answered. **One question is open, D7**: what
 "Turn on Automatic Updates" does. Until then the button shows XP's own "could not change your Automatic Updates settings". The work goes on in the
 worktree `.local/control-panel` (its own `.local/wine-*`), on branch `control-panel`, so that it does not mix with other sessions in the
-main checkout. **Next: D7's answer, then task 8 (Timeshift).** Task 10 (the EeePC) needs the user's yes; it brings a new Wine install,
-`w4w extract --missing` (groups `cpl`, `tasks`, `security` and `backup`), the package `ufw`, `account-setup` and extras 94.
+main checkout. **Next: D7's answer, then task 9 (its Windows Update entry depends on D7).** Task 10 (the EeePC) needs the user's yes; it brings a new Wine install,
+`w4w extract --missing` (groups `cpl`, `tasks`, `security`, `backup` and `restore`), the packages `ufw` and `timeshift`, `account-setup` and extras 95.
 
 Goal: every entry in Control Panel's category view does its job, or says that it is not there. Reported by the user on 2026-12-25:
 
@@ -32,7 +32,7 @@ and icons from the user's CD at run time, as `lunaticbt.c` does. This is the rul
 | 5 | Windows Firewall over UFW | – | **done 2026-12-25** | bench, `w4w-cp5` | Wine L0042, and the one with this line |
 | 6 | Security Center | 5 | **done 2026-12-25**, but for D7 | bench, `w4w-cp6` (new) | Wine L0044, L0045, and the one with this line |
 | 7 | XP's Backup: does it make a backup that restores? | 2 (its last check) | **yes, done 2026-12-25** | bench, `w4w-cp5`, `w4w-cp6`, `w4w-cp7` (new) | Wine L0046 to L0052, and the one with this line |
-| 8 | System Restore | – | open | | |
+| 8 | System Restore | – | **done 2026-12-25** | bench, `w4w-cp7`, `w4w-cp8` (new), and a virtual machine | Wine L0053, and the one with this line |
 | 9 | The other dead entries | 0 | open | | |
 | 10 | On the EeePC | ask first | open | | |
 
@@ -373,6 +373,24 @@ Wine L0046 to L0052. Pictures: [showcase](../docs/showcase.md#backup).
 is ours ([uac.md](uac.md)), that the window fits 1024x600, and that Timeshift makes **no** snapshots by itself until asked. On the
 EeePC a first snapshot takes long and fills the disk: only with the user's yes. Restoring is tried in a virtual machine, never there.
 
+**As built (2026-12-25).** Setup brings it: `timeshift` in `packages`, `account-setup` (`win4wine-restore` and its polkit action), `w4w extract` group
+`restore` (XP's `rstrui.exe`, for its icon), extras 95 (`installRestore`); the help is a section in `backup.htm`. How it works:
+[architecture](../docs/architecture.md#system-restore). Picture: [showcase](../docs/showcase.md#system-restore).
+
+- **Not `timeshift-launcher`, but a root helper of our own** (`session/restore-root.c`), for three reasons: the prompt says "System Restore"; Timeshift's
+  first-run wizard ticks a daily snapshot, and with prepared settings the wizard does not come; and its wizard and settings are at least 625
+  pixels high, with the buttons below the edge of a 600-pixel screen. A style sheet makes them 530 and 539.
+- **The restore works.** Virtual machine with Debian 13 on ext4, real polkit (a test rule instead of the password), Timeshift opened through `system-restore`:
+  a snapshot, then a changed and a deleted system file, a new one, and a changed document. Restore listed exactly the system files,
+  brought them back, removed the new one, left the home folder alone and restarted the computer, which came up "running". No schedule and nothing in
+  `/etc/cron.d`. Timeshift finds the disk by itself only when `/etc/fstab` names it by UUID, as Debian's installer writes it (the cloud
+  image has PARTUUID: there the disk must be chosen).
+- **Icons**: Control Panel asks for `%systemroot%\...`, which Wine did not expand (L0053). The links of Backup and Scheduled Tasks in System Tools had
+  none either: our links wrote "file,0" as a file name. Fixed with this task.
+- **A bug in Wine, not fixed**: `UpdateResource` writes a new section's header over the code when the program's header has no room for it. Our
+  `rstrui.exe` is stripped, which leaves room.
+- Not checked: the real password prompt with this action (the EeePC, task 10), a system on btrfs or on an encrypted disk.
+
 ## Task 9: the other dead entries
 
 shell32 also names these files, which the prefix lacks (checked 2026-12-25; not clicked yet, task 0 does that):
@@ -404,6 +422,9 @@ dialog must stay with Wine's controls, look for the cause in `UXTHEME_DefDlgProc
 `mstsc.exe` (Remote Desktop Connection, the client) is on the CD too, and not installed.
 
 ## Task 10: on the EeePC
+
+**For task 8**: open System Restore with the real password prompt, look whether the system disk is chosen, and take the showcase picture again. Creating a
+snapshot there needs a yes of its own (several GB, and long on the N550).
 
 **There since 2026-12-25, 16:29** (by the mmc session, with the user's yes for that install only): master 60877391, so tasks 1 to 5, with `ufw` off. Nothing of them was looked at there.
 

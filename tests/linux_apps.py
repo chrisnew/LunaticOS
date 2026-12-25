@@ -65,6 +65,7 @@ def fixture(base, marker):
     entry(apps, 'plain.desktop', 'Name=Plain: one\nExec=true\n')
     entry(apps, 'twin.desktop', 'Name=Plain: one\nExec=true\n')
     entry(apps, 'hidden.desktop', 'Name=Hidden\nExec=true\nNoDisplay=true\n')
+    entry(apps, 'timeshift-gtk.desktop', 'Name=Timeshift\nExec=timeshift-launcher\n')  # it is System Restore
     entry(apps, 'other-desktop.desktop', 'Name=Other\nExec=true\nOnlyShowIn=GNOME;\n')
     entry(apps, 'missing.desktop', 'Name=Missing\nExec=true\nTryExec=w4w-no-such-program\n')
     entry(apps, 'masked.desktop', 'Name=Masked\nExec=true\n')

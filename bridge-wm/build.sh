@@ -111,8 +111,10 @@ helper linux-events session/linux-events.c gio-2.0 -I"$root/session" "$root/sess
 helper firewall session/firewall.c gio-2.0 -I"$root/session" "$root/session/request.c"
 # The helper of Security Center (wscui.cpl), in C:\xp\bin too: it reads what is switched on.
 helper security session/security.c gio-2.0 -I"$root/session" "$root/session/request.c"
+# What rstrui.exe runs, in C:\xp\bin too: it opens Timeshift as System Restore.
+helper system-restore session/restore.c glib-2.0
 # The programs that run as root, through pkexec, for XP's User Accounts, for the
-# Repair of Network Connections, for the visitors in Shared Folders and for the firewall: only the
+# Repair of Network Connections, for the visitors in Shared Folders, for the firewall and for System Restore: only the
 # C library, and hardened. They are built here and installed by account-setup
 # (scripts/setup.sh runs it as root).
 root_helper() {
@@ -132,6 +134,7 @@ root_helper win4wine-account session/account-root.c
 root_helper win4wine-network session/network-root.c
 root_helper win4wine-shares session/shares-root.c
 root_helper win4wine-firewall session/firewall-root.c
+root_helper win4wine-restore session/restore-root.c
 helper account-setup session/account-setup.c glib-2.0
 # Samba set up for XP's folder sharing (scripts/setup.sh runs it as root).
 helper samba-setup session/samba-setup.c glib-2.0
@@ -311,6 +314,10 @@ rm -f "$root/.local/bridge/lunaticsvc.res"
 # what a drive's Properties and Control Panel start for a backup.
 compile "$root/.local/bridge/shrpubw.exe" -std=gnu11 -municode '-DPROGRAM=L"C:\\xp\\mmc\\shrpubw.exe"' "$helpers/beside.c" -mwindows
 compile "$root/.local/bridge/ntbackup.exe" -std=gnu11 -municode '-DPROGRAM=L"C:\\xp\\backup\\ntbackup.exe"' "$helpers/beside.c" -mwindows
+# System Restore's rstrui.exe, which opens Timeshift. plans/control-panel.md
+# Stripped: w4w extras gives it XP's icon, and Wine's UpdateResource writes the new
+# section's header over the code when the debug sections have filled the header.
+compile "$root/.local/bridge/rstrui.exe" -s -std=gnu11 -municode "$helpers/restore.c" -mwindows -lshell32
 install -m 644 "$helpers/linux-services.msc" "$root/.local/bridge/linux-services.msc"
 install -m 644 "$root/resources/linux-services.ico" "$root/.local/bridge/linux-services.ico"
 # XP's systray.exe, which Sounds and Audio Devices runs to show the volume icon

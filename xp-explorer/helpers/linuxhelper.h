@@ -59,7 +59,7 @@ struct request
     BOOL overflow;
 };
 
-static void add_line(struct request *request, const char *key, const WCHAR *value)
+static inline void add_line(struct request *request, const char *key, const WCHAR *value)
 {
     char utf8[1536];
     int size;

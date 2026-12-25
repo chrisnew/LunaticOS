@@ -33,6 +33,11 @@
  * told apart by the program's first argument: changing the firewall ("apply")
  * wants an administrator's password, seeing its state ("status") none.
  *
+ * And for System Restore (session/restore-root.c, session/restore.c), which is
+ * Timeshift: /usr/local/libexec/win4wine-restore and
+ * /usr/share/polkit-1/actions/org.lunaticos.restore.policy. It asks for a password
+ * each time.
+ *
  * An earlier version also wrote
  * /etc/polkit-1/rules.d/50-lunaticos-accounts.rules, which let USER change
  * accounts without a password: applying removes it, and so does --undo. USER
@@ -68,6 +73,9 @@
 
 #define FIREWALL_HELPER "usr/local/libexec/win4wine-firewall"
 #define FIREWALL_ACTION "usr/share/polkit-1/actions/org.lunaticos.firewall.policy"
+
+#define RESTORE_HELPER "usr/local/libexec/win4wine-restore"
+#define RESTORE_ACTION "usr/share/polkit-1/actions/org.lunaticos.restore.policy"
 
 #define POLICY_START \
     "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" \
@@ -122,6 +130,15 @@ static const char FIREWALL_ACTION_TEXT[] =
                   "ファイアウォールの状態を表示するには認証が必要です",
                   "/usr/local/libexec/win4wine-firewall", "yes", FIRST_ARGUMENT("status"))
     POLICY_END;
+/* (allow_gui: Timeshift's windows are on the session's display) */
+static const char RESTORE_ACTION_TEXT[] =
+    POLICY_START
+    POLICY_ACTION("org.lunaticos.restore", "Open XP's System Restore",
+                  "XP の [システムの復元] を開きます",
+                  "Authentication is required to open System Restore", "[システムの復元] を開くには認証が必要です",
+                  "/usr/local/libexec/win4wine-restore", "auth_admin",
+                  "    <annotate key=\"org.freedesktop.policykit.exec.allow_gui\">true</annotate>\n")
+    POLICY_END;
 
 /* The programs, each with the action it is run by. */
 static const struct {
@@ -131,6 +148,7 @@ static const struct {
     { NETWORK_HELPER, "win4wine-network", NETWORK_ACTION, NETWORK_ACTION_TEXT },
     { SHARES_HELPER, "win4wine-shares", SHARES_ACTION, SHARES_ACTION_TEXT },
     { FIREWALL_HELPER, "win4wine-firewall", FIREWALL_ACTION, FIREWALL_ACTION_TEXT },
+    { RESTORE_HELPER, "win4wine-restore", RESTORE_ACTION, RESTORE_ACTION_TEXT },
 };
 #define FILES (2 * G_N_ELEMENTS(PROGRAMS))
 
@@ -299,7 +317,7 @@ int main(int argc, char **argv)
         root_dir = root;
     if (take_back) {
         undo();
-        puts("Accounts: win4wine-account, win4wine-network, win4wine-shares, win4wine-firewall and their polkit actions removed");
+        puts("Accounts: win4wine-account, win4wine-network, win4wine-shares, win4wine-firewall, win4wine-restore and their polkit actions removed");
         return 0;
     }
     if (!user) {
