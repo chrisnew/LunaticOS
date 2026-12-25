@@ -1,5 +1,20 @@
 #define IDI_SERVICE 1
+#define IDM_THEME 2
 #define IDD_CONTROL 100
 #define IDC_WHAT 101
 #define IDC_SERVICE 102
 #define IDC_BAR 103
+#define IDD_GENERAL 110
+#define IDC_DESCRIPTION 111
+#define IDC_COMMAND 112
+#define IDC_STARTUP 113
+#define IDC_USER 114
+#define IDC_MEMORY 115
+#define IDC_STATUS 116
+#define IDC_START 117 /* and Stop and Restart behind it, as COMMAND_* */
+#define IDC_STOP 118
+#define IDC_RESTART 119
+#define IDD_DEPENDENCIES 130
+#define IDC_NEEDS 131
+#define IDC_NEEDED 132
+#define IDC_NOTE 133

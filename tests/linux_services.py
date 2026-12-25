@@ -77,12 +77,22 @@ class Services(unittest.TestCase):
         result.unlink(missing_ok=True)
         file.write_bytes(''.join(f'{key}={value}\n' for key, value in request.items()).encode() +
                          f'result={result}\n'.encode())
-        done = subprocess.run([HELPER, str(file)], env=dict(os.environ, PATH=str(self.bin), XDG_RUNTIME_DIR=str(self.bin)), capture_output=True,
+        done = subprocess.run([HELPER, str(file)], env=dict(os.environ, PATH=str(self.bin), XDG_RUNTIME_DIR=str(self.bin),
+                                                             WIN4WINE_UNIT_ROOT=str(self.root / 'units')), capture_output=True,
                               text=True, stdin=subprocess.PIPE)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertFalse(file.exists())
         self.log = done.stderr
         return result.read_text().split('\n')
+
+    def unit_file(self, path, description=None, link=None):
+        """A unit file, or a link, below the made-up root."""
+        file = self.root / 'units' / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        if link:
+            file.symlink_to(link)
+        else:
+            file.write_text('[Unit]\n' + (f'Description={description}\n' if description else '') + '[Service]\n')
 
     def list(self, *units):
         self.put('list-units', json.dumps(units))
@@ -100,35 +110,74 @@ class Services(unittest.TestCase):
         return [call for call in self.calls if any(verb in call for verb in CHANGES)]
 
     def test_list(self):
-        self.put('show', show('bluetooth', description='Bluetooth service') + '\n' + show('ModemManager', 'not-found'))
         rows = self.list(unit('ssh'), unit('Cron', description='Runs\tthings\nat times'), unit('gone', 'not-found'),
                          unit('off', 'masked'), unit('apparmor', sub='exited'), unit('bad', active='failed', sub='failed'))
-        self.assertEqual(rows, [['apparmor.service', 'active', 'exited', '1', 'A service'],
-                                ['bad.service', 'failed', 'failed', '1', 'A service'],
-                                ['bluetooth.service', 'inactive', 'dead', '1', 'Bluetooth service'],
-                                ['Cron.service', 'active', 'running', '1', 'Runs things at times'],
-                                ['ssh.service', 'active', 'running', '1', 'A service']])
-        self.assertEqual(self.calls, [
-            [ASK, '--no-pager', 'list-units', '--type=service', '--all', '--output=json'],
-            [ASK, '--no-pager', 'show', '--property=Id,LoadState,ActiveState,SubState,Description', '--',
-             'bluetooth.service', 'ModemManager.service']])
+        self.assertEqual(rows, [['apparmor.service', 'active', 'exited', '1', 'manual', 'A service'],
+                                ['bad.service', 'failed', 'failed', '1', 'manual', 'A service'],
+                                ['Cron.service', 'active', 'running', '1', 'manual', 'Runs things at times'],
+                                ['ssh.service', 'active', 'running', '1', 'manual', 'A service']])
+        self.assertEqual(self.calls, [[ASK, '--no-pager', 'list-units', '--type=service', '--all', '--output=json']])
+
+    def test_installed(self):
+        """Installed services that systemd has not loaded, and what starts by itself."""
+        lib, etc = 'usr/lib/systemd/system', 'etc/systemd/system'
+        for name in ('ssh', 'bluetooth', 'ModemManager', 'systemd-poweroff', 'smbd', 'getty@', 'journal', 'early', 'gone', 'late'):
+            self.unit_file(f'{lib}/{name}.service', f'{name} of the package')
+        self.unit_file(f'{etc}/ModemManager.service', 'ModemManager of this machine')
+        self.unit_file(f'{etc}/gone.service', link='/dev/null')
+        self.unit_file(f'{etc}/plain.service')
+        self.unit_file(f'{etc}/broken.service', link='nowhere/broken.service')
+        self.unit_file(f'{etc}/dbus-org.bluez.service', link='/usr/lib/systemd/system/bluetooth.service')
+        self.unit_file(f'{lib}/other-name.service', link='late.service')
+        self.unit_file(f'{etc}/multi-user.target.wants/ssh.service', link='/usr/lib/systemd/system/ssh.service')
+        self.unit_file(f'{etc}/getty.target.wants/getty@tty1.service', link='/usr/lib/systemd/system/getty@.service')
+        self.unit_file(f'{lib}/sysinit.target.requires/journal.service', link='../journal.service')
+        self.unit_file(f'{lib}/initrd.target.wants/early.service', link='../early.service')
+        self.unit_file('run/systemd/generator.late/old.service', 'LSB: old')
+        self.unit_file('run/systemd/generator.late/multi-user.target.wants/old.service', link='../old.service')
+        rows = self.list(unit('ssh', description='As systemd says'), unit('getty@tty1'), unit('smbd', active='inactive', sub='dead'))
+        self.assertEqual([[row[0].removesuffix('.service'), row[1], row[4], row[5]] for row in rows], [
+            ['bluetooth', 'inactive', 'auto', 'bluetooth of the package'],
+            ['early', 'inactive', 'manual', 'early of the package'],
+            ['getty@tty1', 'active', 'auto', 'A service'],
+            ['journal', 'inactive', 'auto', 'journal of the package'],
+            ['late', 'inactive', 'manual', 'late of the package'],
+            ['ModemManager', 'inactive', 'manual', 'ModemManager of this machine'],
+            ['old', 'inactive', 'auto', 'LSB: old'],
+            ['plain', 'inactive', 'manual', ''],
+            ['smbd', 'inactive', 'manual', 'A service'],
+            ['ssh', 'active', 'auto', 'As systemd says']])
+        self.assertEqual(len(self.calls), 1)
+
+    def test_show(self):
+        self.unit_file('etc/systemd/system/multi-user.target.wants/ssh.service', link='/usr/lib/systemd/system/ssh.service')
+        text = (show('ssh', active='active', sub='running', description='Secure Shell') +
+                'ExecStart={ path=/usr/sbin/sshd ; argv[]=/usr/sbin/sshd -D $OPTS ; ignore_errors=no ; pid=0 }\n'
+                'FragmentPath=/usr/lib/systemd/system/ssh.service\nUser=\nDynamicUser=no\nActiveEnterTimestamp=@1798037599\n'
+                'MemoryCurrent=19320832\nRequires=-.mount dbus.socket system.slice\nWants=sshd-keygen.service\nBindsTo=\n'
+                'RequiredBy=\nWantedBy=multi-user.target other.service\n')
+        self.put('show', text)
+        reply = self.ask(op='show', unit='ssh.service')
+        self.assertEqual(reply[0], 'ok', reply)
+        self.assertEqual(dict(line.split('=', 1) for line in reply[1:] if line), dict(
+            description='Secure Shell', active='active', sub='running', changeable='1', startup='auto',
+            command='/usr/sbin/sshd -D $OPTS', file='/usr/lib/systemd/system/ssh.service', user='', since='1798037599',
+            memory='19320832', needs='dbus.socket sshd-keygen.service', needed='other.service'))
+        self.assertIn(ASK, self.calls[0])
+        self.put('show', text.replace('=active', '=inactive').replace('19320832', '[not set]').replace('=no', '=yes'))
+        values = dict(line.split('=', 1) for line in self.ask(op='show', unit='ssh.service')[1:] if line)
+        self.assertEqual((values['since'], values['memory'], values['user']), ('', '', '(one of its own)'))
+        self.put('show', show('lightdm', names='lightdm.service harmless.service'))
+        self.assertIn('changeable=0', self.ask(op='show', unit='harmless.service'))
+        self.put('show', show('ssh', 'not-found'))
+        self.assertEqual(self.ask(op='show', unit='ssh.service')[1], str(DOES_NOT_EXIST))
+        self.assertEqual(self.ask(op='show', unit='--help')[1], str(INVALID_PARAMETER))
 
     def test_order(self):
         """By the name without ".service", which the console does not show."""
         rows = self.list(unit('apt-daily-upgrade'), unit('NetworkManager-dispatcher'), unit('networkmanager'), unit('apt-daily'))
-        self.assertEqual([row[0].removesuffix('.service') for row in rows if row[0] not in
-                          ('bluetooth.service', 'ModemManager.service')],
+        self.assertEqual([row[0].removesuffix('.service') for row in rows],
                          ['apt-daily', 'apt-daily-upgrade', 'networkmanager', 'NetworkManager-dispatcher'])
-
-    def test_list_once(self):
-        """A service of ALSO that systemd has loaded is not asked for."""
-        rows = self.list(unit('bluetooth'), unit('ModemManager'))
-        self.assertEqual([row[0] for row in rows], ['bluetooth.service', 'ModemManager.service'])
-        self.assertEqual(len(self.calls), 1)
-
-    def test_list_without_the_others(self):
-        self.put('show.error', 'no')
-        self.assertEqual(len(self.list(unit('ssh'))), 1)
 
     def test_protected(self):
         rows = self.list(*map(unit, PROTECTED + FREE))
@@ -140,7 +189,7 @@ class Services(unittest.TestCase):
         rows = self.list(*(unit(f'service{i:04}', description='ü' * 200) for i in range(400)))
         self.assertLess(len(rows), 400)
         self.assertGreater(len(rows), 100)
-        self.assertTrue(all(len(row) == 5 and row[4] == 'ü' * 200 for row in rows))
+        self.assertTrue(all(len(row) == 6 and row[5] == 'ü' * 200 for row in rows))
         self.assertLess((self.root / 'result').stat().st_size, 60100)
         self.assertIn(f'first {len(rows)} of 400', self.log)
 

@@ -1,17 +1,22 @@
 # Plan: Linux Services, a snap-in for XP's Management Console
 
-Status (2026-12-25): **finished, and on the EeePC**, where the user tried the changes with their password. What could follow is under
-[Later](#later).
+Status (2026-12-25): tasks 1 to 7 are finished and on the EeePC, where the user tried the changes with their password. From
+[Later](#later), the Startup Type, the toolbar and the Properties (tasks 8 to 10) are done on the bench, extras 87. **Next: task 11,
+the EeePC** (the user must be logged off for about 8 minutes). Open for the user: [three decisions](#open-decisions).
 
 | # | Task | Status | Where checked |
 |---|---|---|---|
 | 1 | Wine: the labels in the tree | done 2026-12-25: the patch is upstream's U0011 (in since 2026-12-17), the probe `tests/treeview-draw-text.c` | bench |
-| 2 | MMC's files from the CD | done 2026-12-25; the new group was extracted with `--missing`, not yet in a whole extraction | here |
+| 2 | MMC's files from the CD | done 2026-12-25; also in a whole extraction from the CD (570 files, the same as with `--missing`) | here |
 | 3 | MMC in the prefix | done 2026-12-25, extras 85 | bench |
 | 4 | The Linux side | done 2026-12-25 | bench; with real systemd and polkit in a virtual machine |
 | 5 | The snap-in, read-only | done 2026-12-25 | bench |
 | 6 | Start, Stop and Restart | done 2026-12-25 | bench, with a stand-in for systemctl; EeePC |
 | 7 | On the EeePC | done 2026-12-25 | EeePC |
+| 8 | Startup Type, and the services that are not loaded | done 2026-12-25 | bench; the helper on the EeePC's unit files |
+| 9 | Start, Stop and Restart on the toolbar | done 2026-12-25 | bench |
+| 10 | Properties: General and Dependencies | done 2026-12-25 | bench |
+| 11 | Tasks 8 to 10 on the EeePC | open | |
 
 ![Linux Services on the EeePC with the menu of the bluetooth service](../docs/images/showcase/linux-services.png)
 
@@ -41,6 +46,49 @@ Status (2026-12-25): **finished, and on the EeePC**, where the user tried the ch
 - `bluetooth` is `active` and `enabled` again.
 - The helper that sorts by name (54ea70b3) was copied into the prefix by hand with the session running, and F5 showed its order.
   `.xp-extras` says 85 there until the next run of setup.
+
+## Tasks 8 to 11
+
+**As built** (2026-12-25, bench):
+
+- **Startup Type** (8): the helper reads the unit folders itself, as `list-unit-files` took 4 to 9 s on the EeePC. Checked with
+  the EeePC's own folders and lists, copied here: all 26 `enabled` services come out as Automatic, every `disabled` one as Manual;
+  28 `static` ones that the start pulls in are Automatic too. Installed services that are not loaded are now listed as well
+  (`ModemManager`, `powertop`, `nftables` and others), so `ALSO` of task 4 is gone. Protected ones that are not loaded stay out.
+- **Toolbar** (9): `IExtendControlbar`, with drawn pictures. A row's data object carries the unit's name, not its place in the list.
+- **Properties** (10): the default command, so a double click opens it. Start, Stop and Restart are there too, and the list
+  behind follows. For a protected service the page says why the buttons are grey. No log: see the decisions.
+- MMC does by itself: a second double click brings up the window that is open already, and the console refuses to close
+  while Properties windows are open.
+- Escape in the Description box closed nothing, since a multi-line edit control sends `WM_CLOSE` to the page. The page passes it on.
+- Checked: each command from the page and the toolbar (seen in the stand-in's log), exim4's failure, `dbus`, two windows, the
+  helper missing, no `mmc.exe` left behind.
+- Seen once and not again in five tries: with two consoles open, closing a Properties window gave the keyboard to the desktop,
+  so that Alt+F4 opened "Turn off computer".
+
+**Task 11, on the EeePC:** ask the user, who must be logged off; checkout, `bridge-wm/build.sh`, `w4w`, `tools/eeepc/prefix-steps.sh`
+(extras 87). Then, logged on: time to the filled list (before: 4.7 s, then 3.4 to 4.0 s) and to an open Properties window, the types of
+`bluetooth` (Automatic) and `ModemManager` (Manual), a Properties window whose buttons ask for the password (the user types it),
+`bluetooth` active and enabled at the end. New pictures for the showcase (list and Properties), an entry in LOG.md.
+
+## Open decisions
+
+1. **The log in Properties, and Event Viewer.** The system's journal can hold private data, and `cr` may not read it (neither
+   `adm` nor `systemd-journal`).
+   - *Leave it out* (recommended for the event).
+   - *A page "Log"* with the service's last lines, shown after an administrator's password each time. It needs a root helper.
+   - *Event Viewer* on top of that: also Wine's `ReadEventLogW` and the functions around it, which are stubs.
+2. **Shared Folders**, XP's own (`filemgmt.dll`, from the CD). Tried on the bench on 2026-12-25: Shares lists our shares with path,
+   comment and connections, New, Stop Sharing and Properties are there, and Stop Sharing works. Needed: the file in the `mmc`
+   group, a console written by hand (`.local/mmc-research/proto/shares.msc`; XP's own needs `ImageList_ReadEx`), a shortcut and help.
+   Sessions is always empty and Open Files gives error 50, since `NetSessionEnum` and `NetFileEnum` are stubs. On the page Share
+   Permissions the check boxes do not show.
+   - *Shares, Sessions and Open Files* (recommended): the two functions get their data from Samba (`smbstatus`, which needs root, so a
+     helper). At the event it shows who is connected right now.
+   - *Shares only*: less work, but the other two folders stay in the tree and look broken.
+   - *Leave it out.*
+3. **XP's own Services console** for Wine's services: *leave it out* (recommended, as a visitor could stop what the session
+   needs, and it needs several Wine patches), or build it.
 
 ## As built
 
@@ -540,11 +588,9 @@ nothing, except that opening an `.msc` file fails.
 
 Not part of this plan. Each needs a decision of its own:
 
-- **Startup Type column.** It needs `list-unit-files` (3.2 s on the EeePC), so it must load in the background after the list
-  is shown. It would also add the installed services that systemd has not loaded.
-- **Start and Stop buttons on the toolbar** (`IExtendControlbar`) and a **Properties** window with the journal's last lines
-  (`IExtendPropertySheet`). On the EeePC `cr` is in neither `adm` nor `systemd-journal`, so reading the system's journal
-  would need a new right. It can hold private data, so decide first what visitors may see.
+- Startup Type, toolbar and Properties: built, tasks 8 to 10.
+- **The journal's last lines in Properties**: decision 1.
+- **Changing the startup type** (`systemctl enable` and `disable`), which would outlast a restart. Not planned.
 - **XP's own Services console** for Wine's services (`filemgmt.dll`). It worked on the bench, except:
   - Its Properties crash: `cfgmgr32!CM_Get_Hardware_Profile_Info_ExW` is a stub. After it, `filemgmt.dll` also imports
     `CM_Get_HW_Prof_Flags_ExW` and `CM_Set_HW_Prof_Flags_ExW`, both stubs too.
@@ -552,11 +598,10 @@ Not part of this plan. Each needs a decision of its own:
     `ImageList_WriteEx` as a model. Other consoles may need more.
   - Its Extended tab is blank (cause unknown; it is an HTML page).
   - It must not be able to stop what the session needs ([above](#how-windows-services-work-today)).
-- **Shared Folders** (also in `filemgmt.dll`). It opened on the bench, but the list was only seen empty, so whether it shows
-  our shares is not known.
-- **Event Viewer with the journal.** Wine's `ReadEventLogW` is a stub. The same question of private data applies.
-- **Device Manager, Local Users and Groups and Disk Management** lack functions or DLLs in Wine. `pe-imports.py` in
-  `.local/mmc-research/` lists missing imports, but not stubs.
+- **Shared Folders** (also in `filemgmt.dll`): decision 2.
+- **Event Viewer with the journal**: decision 1.
+- **Device Manager** (planned on its own), **Local Users and Groups and Disk Management** lack functions or DLLs in Wine.
+  `pe-imports.py` in `.local/mmc-research/` lists missing imports, but not stubs.
 - **`mmc` typed into Run** should first show the message about the 64-bit MMC, as any start without `/32` does: `App Paths`
   cannot add it. Typing it was not tried.
 

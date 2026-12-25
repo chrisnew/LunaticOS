@@ -17,13 +17,20 @@ column says how each one is doing:</p>
 <li><b>Failed</b>: it could not start, or it stopped because of an error.</li>
 <li>Nothing: it is not running.</li>
 </ul>
+<p>The Startup Type column says whether a service starts with the computer (<b>Automatic</b>) or only when something needs it
+or you start it (<b>Manual</b>).</p>
 <p>Press F5 to bring the list up to date.</p>
+<h2>To learn more about a service</h2>
+<p>Double click it. <b>General</b> shows the program that it runs, since when it has been running and how much memory it uses.
+<b>Dependencies</b> shows which services it uses, and which services use it. Those that use it may stop too when you stop it.</p>
 <h2>To start, stop or restart a service</h2>
 <ol>
-<li>Right click the service, and then click <b>Start</b>, <b>Stop</b> or <b>Restart</b>.</li>
+<li>Click the service, and then click <b>Start Service</b>, <b>Stop Service</b> or <b>Restart Service</b> on the toolbar. The
+same commands are in its menu when you right click it, and in its Properties.</li>
 <li>Type an administrator's password when you are asked for it.</li>
 </ol>
-<p>This lasts until the computer is turned off or restarted. After that, the services are as they were set up.</p>
+<p>This lasts until the computer is turned off or restarted. After that, the services are as they were set up. The startup type
+cannot be changed here.</p>
 <h2>If it does not work</h2>
 <ul>
 <li><b>Start, Stop and Restart are gray.</b> The desktop itself needs this service, so it cannot be changed here. Start is also
@@ -31,8 +38,7 @@ gray while a service is running, and Stop while it is not.</li>
 <li><b>"Access denied" appears.</b> The password was wrong or was not typed. Try again.</li>
 <li><b>Something stopped working after you stopped a service.</b> Start it again. Without <b>NetworkManager</b> there is no
 network, without <b>cups</b> no printing, and without <b>udisks2</b> USB sticks do not open.</li>
-<li><b>A service that you stopped is not in the list any more.</b> Linux forgets some services once they have stopped. Restarting
-the computer brings back those that belong to its start.</li>
+<li><b>The console does not close.</b> Close the Properties windows of its services first.</li>
 </ul>
 <p class="note">The services of Windows programs are not in this list.</p>
 </div>

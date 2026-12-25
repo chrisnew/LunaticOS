@@ -4,14 +4,55 @@
 
 /* bridge-wm/build.sh passes the path of resources/. */
 IDI_SERVICE ICON "linux-services.ico"
+/* Common Controls 6, XP's look, for our dialogs and pages (theme_context()): MMC runs snap-ins without. */
+IDM_THEME 24 "xptray.manifest"
 
 /* What XP's Services shows while a service starts or stops. */
 IDD_CONTROL DIALOGEX 0, 0, 236, 66
 STYLE DS_SHELLFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION
 CAPTION "Service Control"
-FONT 8, "MS Shell Dlg", 0, 0, 1
+FONT 8, "MS Shell Dlg 2", 0, 0, 1
 BEGIN
     LTEXT "", IDC_WHAT, 7, 7, 222, 10
     LTEXT "", IDC_SERVICE, 7, 22, 222, 10, SS_NOPREFIX
     CONTROL "", IDC_BAR, "msctls_progress32", WS_BORDER, 7, 41, 222, 13
+END
+
+/* The pages of a service's Properties, after those of XP's Services. */
+IDD_GENERAL DIALOGEX 0, 0, 252, 218
+STYLE DS_SHELLFONT | WS_CHILD | WS_CAPTION | WS_DISABLED
+CAPTION "General"
+FONT 8, "MS Shell Dlg 2", 0, 0, 1
+BEGIN
+    LTEXT "Service name:", -1, 7, 11, 66, 8
+    LTEXT "", IDC_SERVICE, 76, 11, 169, 8, SS_NOPREFIX
+    LTEXT "Description:", -1, 7, 28, 66, 8
+    EDITTEXT IDC_DESCRIPTION, 76, 26, 169, 24, ES_MULTILINE | ES_READONLY | WS_VSCROLL
+    LTEXT "Program that it runs:", -1, 7, 57, 238, 8
+    EDITTEXT IDC_COMMAND, 7, 68, 238, 13, ES_AUTOHSCROLL | ES_READONLY
+    LTEXT "Startup type:", -1, 7, 87, 66, 8
+    LTEXT "", IDC_STARTUP, 76, 87, 169, 8
+    LTEXT "Runs as:", -1, 7, 102, 66, 8
+    LTEXT "", IDC_USER, 76, 102, 169, 8, SS_NOPREFIX
+    LTEXT "Memory in use:", -1, 7, 117, 66, 8
+    LTEXT "", IDC_MEMORY, 76, 117, 169, 8
+    CONTROL "", -1, "Static", SS_ETCHEDHORZ, 7, 133, 238, 1
+    LTEXT "Service status:", -1, 7, 142, 66, 8
+    LTEXT "", IDC_STATUS, 76, 142, 169, 8
+    PUSHBUTTON "&Start", IDC_START, 7, 160, 56, 14
+    PUSHBUTTON "S&top", IDC_STOP, 68, 160, 56, 14
+    PUSHBUTTON "&Restart", IDC_RESTART, 129, 160, 56, 14
+    LTEXT "LunaticOS asks for an administrator's password before it starts or stops a service.", IDC_NOTE, 7, 184, 238, 18
+END
+
+IDD_DEPENDENCIES DIALOGEX 0, 0, 252, 218
+STYLE DS_SHELLFONT | WS_CHILD | WS_CAPTION | WS_DISABLED
+CAPTION "Dependencies"
+FONT 8, "MS Shell Dlg 2", 0, 0, 1
+BEGIN
+    LTEXT "Some services depend on other services. If a service is stopped, services that depend on it may stop too.", -1, 7, 7, 238, 18
+    LTEXT "This service &uses:", -1, 7, 35, 238, 8
+    LISTBOX IDC_NEEDS, 7, 46, 238, 70, LBS_SORT | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_BORDER | WS_TABSTOP
+    LTEXT "These &services use this service:", -1, 7, 124, 238, 8
+    LISTBOX IDC_NEEDED, 7, 135, 238, 70, LBS_SORT | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_BORDER | WS_TABSTOP
 END

@@ -39,6 +39,8 @@ GUID_OF(IID_Comp,    0x43136eb2, 0xd36c, 0x11cf, 0xad, 0xbc, 0x00, 0xaa, 0x00, 0
 GUID_OF(IID_Header,  0x43136eb3, 0xd36c, 0x11cf, 0xad, 0xbc, 0x00, 0xaa, 0x00, 0xa8, 0x00, 0x33);
 GUID_OF(IID_Result,  0x31da5fa0, 0xe0eb, 0x11cf, 0x9f, 0x21, 0x00, 0xaa, 0x00, 0x3c, 0xa9, 0xf6);
 GUID_OF(IID_Menu,    0x4f3b7a4f, 0xcfac, 0x11cf, 0xb8, 0xe3, 0x00, 0xc0, 0x4f, 0xd8, 0xd5, 0xb0);
+GUID_OF(IID_Sheet,   0x85de64dc, 0xef21, 0x11cf, 0xa2, 0x85, 0x00, 0xc0, 0x4f, 0xd8, 0xdb, 0xe6);
+GUID_OF(IID_Bar,     0x49506520, 0x6f40, 0x11d0, 0xa9, 0x8b, 0x00, 0xc0, 0x4f, 0xd8, 0xd5, 0x65);
 GUID_OF(IID_About,   0x1245208c, 0xa151, 0x11d0, 0xa7, 0xd7, 0x00, 0xc0, 0x4f, 0xd9, 0x09, 0xdd);
 /* Ours (w4w/internal/extras registers them): the snap-in, its node and its "about" class. */
 GUID_OF(CLSID_Services, 0x6d2a7f10, 0x3c0e, 0x4b7e, 0x9d, 0x55, 0x1f, 0x0e, 0x52, 0x8a, 0x77, 0x01);
@@ -59,11 +61,28 @@ static void release(void *memory)
     if (memory) HeapFree(GetProcessHeap(), 0, memory);
 }
 
+/* The activation context of our manifest, or INVALID_HANDLE_VALUE. */
+static HANDLE theme_context(void)
+{
+    static HANDLE context;
+    WCHAR path[MAX_PATH];
+    ACTCTXW actctx = {.cbSize = sizeof(actctx), .dwFlags = ACTCTX_FLAG_HMODULE_VALID | ACTCTX_FLAG_RESOURCE_NAME_VALID,
+                      .lpSource = path, .lpResourceName = MAKEINTRESOURCEW(IDM_THEME), .hModule = module};
+    HANDLE made;
+
+    if (context) return context;
+    if (!GetModuleFileNameW(module, path, MAX_PATH)) return INVALID_HANDLE_VALUE;
+    made = CreateActCtxW(&actctx);
+    /* The Properties windows have threads of their own. */
+    if (InterlockedCompareExchangePointer(&context, made, NULL) && made != INVALID_HANDLE_VALUE) ReleaseActCtx(made);
+    return context;
+}
+
 /* ---- the services ---- */
 
 struct service
 {
-    const WCHAR *unit, *name, *description, *status; /* unit: with .service; name: without */
+    const WCHAR *unit, *name, *description, *status, *startup; /* unit: with .service; name: without */
     BOOL active, busy, changeable;
 };
 
@@ -92,6 +111,16 @@ static const WCHAR *status_text(const WCHAR *active, const WCHAR *sub)
     if (!lstrcmpW(active, L"deactivating")) return L"Stopping";
     if (!lstrcmpW(active, L"failed")) return L"Failed";
     return L"";
+}
+
+static const WCHAR *startup_text(const WCHAR *startup)
+{
+    return lstrcmpW(startup, L"auto") ? L"Manual" : L"Automatic";
+}
+
+static BOOL is_busy(const WCHAR *active)
+{
+    return !lstrcmpW(active, L"activating") || !lstrcmpW(active, L"deactivating") || !lstrcmpW(active, L"reloading");
 }
 
 /* The next field of a line, which ends at END (a tab or the line's 0). */
@@ -130,6 +159,7 @@ static DWORD parse_list(const char *utf8, struct list *list)
         active = next_field(&line);
         sub = next_field(&line);
         row->changeable = !lstrcmpW(next_field(&line), L"1");
+        row->startup = startup_text(next_field(&line));
         row->description = line;
         if (!*row->unit) continue;
         name = list->names + (row->unit - list->text);
@@ -138,8 +168,7 @@ static DWORD parse_list(const char *utf8, struct list *list)
         row->name = name;
         row->status = status_text(active, sub);
         row->active = !lstrcmpW(active, L"active");
-        row->busy = !lstrcmpW(active, L"activating") || !lstrcmpW(active, L"deactivating") ||
-                    !lstrcmpW(active, L"reloading");
+        row->busy = is_busy(active);
         list->count++;
     }
     return 0;
@@ -284,17 +313,21 @@ static INT_PTR CALLBACK control_proc(HWND dialog, UINT message, WPARAM wp, LPARA
 }
 
 /* COMMAND for a service; a Windows error. */
-static DWORD control(HWND parent, int command, const struct service *service)
+static DWORD control(HWND parent, int command, const WCHAR *unit, const WCHAR *name)
 {
     struct job *job = allocate(sizeof(*job));
+    ULONG_PTR cookie;
+    BOOL themed;
     DWORD error;
 
     if (!job) return ERROR_NOT_ENOUGH_MEMORY;
     job->command = command;
-    lstrcpynW(job->unit, service->unit, ARRAYSIZE(job->unit));
-    lstrcpynW(job->name, service->name, ARRAYSIZE(job->name));
+    lstrcpynW(job->unit, unit, ARRAYSIZE(job->unit));
+    lstrcpynW(job->name, name, ARRAYSIZE(job->name));
+    themed = theme_context() != INVALID_HANDLE_VALUE && ActivateActCtx(theme_context(), &cookie);
     if (DialogBoxParamW(module, MAKEINTRESOURCEW(IDD_CONTROL), parent, control_proc, (LPARAM)job) == -1)
         job->error = GetLastError();
+    if (themed) DeactivateActCtx(0, cookie);
     /* The thread has posted its last message, or the dialog went without it. */
     if (job->thread)
     {
@@ -312,7 +345,7 @@ struct data
 {
     IDataObject IDataObject_iface;
     LONG ref;
-    MMC_COOKIE cookie;
+    WCHAR unit[256]; /* the row's service, or empty for the node: the rows' cookies change with the list */
 };
 
 static HRESULT WINAPI data_QueryInterface(IDataObject *iface, REFIID id, void **out)
@@ -345,14 +378,15 @@ static HRESULT WINAPI data_GetData(IDataObject *iface, FORMATETC *format, STGMED
 
 static HRESULT WINAPI data_GetDataHere(IDataObject *iface, FORMATETC *format, STGMEDIUM *medium)
 {
+    const struct data *data = (const struct data *)iface;
     const void *bytes;
     IStream *stream;
     HRESULT hr;
     ULONG size;
 
-    (void)iface;
     if (format->cfFormat == cf_node) bytes = &NODE_Services, size = sizeof(NODE_Services);
     else if (format->cfFormat == cf_sznode) bytes = node_text, size = sizeof(node_text);
+    else if (format->cfFormat == cf_name && *data->unit) bytes = data->unit, size = (wcslen(data->unit) + 1) * sizeof(WCHAR);
     else if (format->cfFormat == cf_name) bytes = TITLE, size = sizeof(TITLE);
     else if (format->cfFormat == cf_class) bytes = &CLSID_Services, size = sizeof(CLSID_Services);
     else return DV_E_FORMATETC;
@@ -410,7 +444,7 @@ static IDataObjectVtbl data_vtbl = {
     data_GetCanonicalFormatEtc, data_SetData, data_EnumFormatEtc, data_DAdvise, data_DUnadvise, data_EnumDAdvise,
 };
 
-static HRESULT new_data(MMC_COOKIE cookie, IDataObject **out)
+static HRESULT new_data(const WCHAR *unit, IDataObject **out)
 {
     struct data *data = allocate(sizeof(*data));
 
@@ -418,27 +452,32 @@ static HRESULT new_data(MMC_COOKIE cookie, IDataObject **out)
     if (!data) return E_OUTOFMEMORY;
     data->IDataObject_iface.lpVtbl = &data_vtbl;
     data->ref = 1;
-    data->cookie = cookie;
+    lstrcpynW(data->unit, unit, ARRAYSIZE(data->unit));
     *out = &data->IDataObject_iface;
     return S_OK;
 }
 
-/* The cookie of one of our data objects: a row's index plus one, 0 for the node
- * and for everything else MMC passes (NULL and its special values too). */
-static MMC_COOKIE cookie_of(IDataObject *object)
+/* The service of one of our data objects: empty for the node and for everything
+ * else MMC passes (NULL and its special values too). */
+static const WCHAR *unit_of(IDataObject *object)
 {
-    if (!object || IS_SPECIAL_DATAOBJECT(object) || object->lpVtbl != &data_vtbl) return 0;
-    return ((struct data *)object)->cookie;
+    if (!object || IS_SPECIAL_DATAOBJECT(object) || object->lpVtbl != &data_vtbl) return L"";
+    return ((struct data *)object)->unit;
 }
 
-/* ---- IComponent and IExtendContextMenu: the list ---- */
+/* ---- the list: IComponent, and what extends its menu, toolbar and Properties ---- */
 
 struct component
 {
     IComponent IComponent_iface;
     IExtendContextMenu IExtendContextMenu_iface;
+    IExtendControlbar IExtendControlbar_iface;
+    IExtendPropertySheet IExtendPropertySheet_iface;
     LONG ref;
+    HWND window; /* for LOAD_AGAIN from the Properties windows, which have threads of their own */
     IConsole *console;
+    IControlbar *controlbar;
+    IToolbar *toolbar;
     IHeaderCtrl *header;
     IResultData *result;
     struct list list;
@@ -455,9 +494,42 @@ static struct component *from_menu(IExtendContextMenu *iface)
     return CONTAINING_RECORD(iface, struct component, IExtendContextMenu_iface);
 }
 
+static struct component *from_bar(IExtendControlbar *iface)
+{
+    return CONTAINING_RECORD(iface, struct component, IExtendControlbar_iface);
+}
+
+static struct component *from_sheet(IExtendPropertySheet *iface)
+{
+    return CONTAINING_RECORD(iface, struct component, IExtendPropertySheet_iface);
+}
+
+/* A row's cookie is its index plus one. */
 static struct service *row_of(struct component *this, LPARAM cookie)
 {
     return cookie >= 1 && cookie <= this->list.count ? &this->list.rows[cookie - 1] : NULL;
+}
+
+/* The cookie of a data object's row in today's list, or 0. */
+static int cookie_of(struct component *this, IDataObject *object)
+{
+    const WCHAR *unit = unit_of(object);
+
+    for (int i = 0; *unit && i < this->list.count; i++)
+        if (!lstrcmpW(this->list.rows[i].unit, unit)) return i + 1;
+    return 0;
+}
+
+static BOOL can(const struct service *row, int command)
+{
+    if (!row || !row->changeable || row->busy) return FALSE;
+    return command == COMMAND_START ? !row->active : row->active;
+}
+
+static void set_buttons(struct component *this)
+{
+    for (int i = 0; this->toolbar && i < COMMANDS; i++)
+        IToolbar_SetButtonState(this->toolbar, i, ENABLED, can(row_of(this, this->selected), i));
 }
 
 static void show_error(struct component *this, DWORD error, const WCHAR *what)
@@ -516,6 +588,7 @@ static void load(struct component *this)
             if (SUCCEEDED(IResultData_FindItemByLParam(this->result, i + 1, &id)))
                 IResultData_UpdateItem(this->result, id);
         free_list(&old);
+        set_buttons(this);
         return;
     }
     selected = selected_again(&old, this->selected, &new);
@@ -532,6 +605,27 @@ static void load(struct component *this)
     /* With nothing selected MMC would take Refresh away. */
     if (selected && SUCCEEDED(IResultData_FindItemByLParam(this->result, selected, &id)))
         IResultData_ModifyItemState(this->result, 0, id, LVIS_SELECTED | LVIS_FOCUSED, 0);
+    set_buttons(this);
+}
+
+#define LOAD_AGAIN WM_APP
+
+static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wp, LPARAM lp)
+{
+    struct component *this = (struct component *)GetWindowLongPtrW(window, GWLP_USERDATA);
+
+    if (message != LOAD_AGAIN || !this) return DefWindowProcW(window, message, wp, lp);
+    load(this);
+    return 0;
+}
+
+static void make_window(struct component *this)
+{
+    WNDCLASSW class = {.lpfnWndProc = window_proc, .hInstance = module, .lpszClassName = L"LunaticServices"};
+
+    RegisterClassW(&class);
+    if ((this->window = CreateWindowExW(0, class.lpszClassName, NULL, 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, module, NULL)))
+        SetWindowLongPtrW(this->window, GWLP_USERDATA, (LONG_PTR)this);
 }
 
 static HRESULT WINAPI component_QueryInterface(IComponent *iface, REFIID id, void **out)
@@ -541,6 +635,8 @@ static HRESULT WINAPI component_QueryInterface(IComponent *iface, REFIID id, voi
     *out = NULL;
     if (IsEqualGUID(id, &IID_IUnknown) || IsEqualGUID(id, &IID_Comp)) *out = &this->IComponent_iface;
     else if (IsEqualGUID(id, &IID_Menu)) *out = &this->IExtendContextMenu_iface;
+    else if (IsEqualGUID(id, &IID_Bar)) *out = &this->IExtendControlbar_iface;
+    else if (IsEqualGUID(id, &IID_Sheet)) *out = &this->IExtendPropertySheet_iface;
     else return E_NOINTERFACE;
     IComponent_AddRef(iface);
     return S_OK;
@@ -571,6 +667,7 @@ static HRESULT WINAPI component_Initialize(IComponent *iface, IConsole *console)
 
     this->console = console;
     IConsole_AddRef(console);
+    make_window(this);
     if (FAILED(hr = IConsole_QueryInterface(console, &IID_Header, (void **)&this->header))) return hr;
     IConsole_SetHeader(console, this->header);
     return IConsole_QueryInterface(console, &IID_Result, (void **)&this->result);
@@ -600,9 +697,10 @@ static HRESULT WINAPI component_Notify(IComponent *iface, IDataObject *object, M
     case MMCN_SHOW:
         if (!arg) return S_OK;
         /* MMC takes the columns away with the view. */
-        IHeaderCtrl_InsertColumn(this->header, 0, L"Name", LVCFMT_LEFT, 160);
-        IHeaderCtrl_InsertColumn(this->header, 1, L"Description", LVCFMT_LEFT, 300);
-        IHeaderCtrl_InsertColumn(this->header, 2, L"Status", LVCFMT_LEFT, 80);
+        IHeaderCtrl_InsertColumn(this->header, 0, L"Name", LVCFMT_LEFT, 150);
+        IHeaderCtrl_InsertColumn(this->header, 1, L"Description", LVCFMT_LEFT, 255);
+        IHeaderCtrl_InsertColumn(this->header, 2, L"Status", LVCFMT_LEFT, 75);
+        IHeaderCtrl_InsertColumn(this->header, 3, L"Startup Type", LVCFMT_LEFT, 85);
         /* It has taken the rows away too. */
         free_list(&this->list);
         this->selected = 0;
@@ -612,10 +710,15 @@ static HRESULT WINAPI component_Notify(IComponent *iface, IDataObject *object, M
         add_images((IImageList *)arg);
         return S_OK;
     case MMCN_SELECT:
-        if (!LOWORD(arg)) this->selected = HIWORD(arg) ? cookie_of(object) : 0;
+        if (!LOWORD(arg)) this->selected = HIWORD(arg) ? cookie_of(this, object) : 0;
         if (HIWORD(arg) && SUCCEEDED(IConsole_QueryConsoleVerb(this->console, &verbs)))
         {
             IConsoleVerb_SetVerbState(verbs, MMC_VERB_REFRESH, ENABLED, TRUE);
+            if (*unit_of(object))
+            {
+                IConsoleVerb_SetVerbState(verbs, MMC_VERB_PROPERTIES, ENABLED, TRUE);
+                IConsoleVerb_SetDefaultVerb(verbs, MMC_VERB_PROPERTIES); /* a double click */
+            }
             IConsoleVerb_Release(verbs);
         }
         return S_OK;
@@ -636,6 +739,8 @@ static HRESULT WINAPI component_Destroy(IComponent *iface, MMC_COOKIE cookie)
     struct component *this = from_component(iface);
 
     (void)cookie;
+    if (this->window) DestroyWindow(this->window);
+    this->window = NULL;
     if (this->result) IResultData_Release(this->result);
     if (this->console) IConsole_SetHeader(this->console, NULL);
     if (this->header) IHeaderCtrl_Release(this->header);
@@ -649,8 +754,9 @@ static HRESULT WINAPI component_Destroy(IComponent *iface, MMC_COOKIE cookie)
 static HRESULT WINAPI component_QueryDataObject(IComponent *iface, MMC_COOKIE cookie, DATA_OBJECT_TYPES type,
                                                 IDataObject **out)
 {
-    (void)iface;
-    return new_data(type == CCT_RESULT ? cookie : 0, out);
+    const struct service *row = type == CCT_RESULT ? row_of(from_component(iface), cookie) : NULL;
+
+    return new_data(row ? row->unit : L"", out);
 }
 
 static HRESULT WINAPI component_GetResultViewType(IComponent *iface, MMC_COOKIE cookie, LPOLESTR *type, LONG *options)
@@ -670,14 +776,15 @@ static HRESULT WINAPI component_GetDisplayInfo(IComponent *iface, RESULTDATAITEM
     item->str = (WCHAR *)L"";
     if (item->bScopeItem) item->str = (WCHAR *)TITLE;
     else if ((row = row_of(from_component(iface), item->lParam)))
-        item->str = (WCHAR *)(item->nCol == 0 ? row->name : item->nCol == 1 ? row->description : row->status);
+        item->str = (WCHAR *)(item->nCol == 0 ? row->name : item->nCol == 1 ? row->description :
+                              item->nCol == 2 ? row->status : row->startup);
     return S_OK;
 }
 
 static HRESULT WINAPI component_CompareObjects(IComponent *iface, IDataObject *a, IDataObject *b)
 {
     (void)iface;
-    return cookie_of(a) == cookie_of(b) ? S_OK : S_FALSE;
+    return lstrcmpW(unit_of(a), unit_of(b)) ? S_FALSE : S_OK;
 }
 
 static IComponentVtbl component_vtbl = {
@@ -701,16 +808,11 @@ static ULONG WINAPI menu_Release(IExtendContextMenu *iface)
     return component_Release(&from_menu(iface)->IComponent_iface);
 }
 
-static BOOL can(const struct service *row, int command)
-{
-    if (!row->changeable || row->busy) return FALSE;
-    return command == COMMAND_START ? !row->active : row->active;
-}
-
 static HRESULT WINAPI menu_AddMenuItems(IExtendContextMenu *iface, IDataObject *object, IContextMenuCallback *callback,
                                         LONG *allowed)
 {
-    const struct service *row = row_of(from_menu(iface), cookie_of(object));
+    struct component *this = from_menu(iface);
+    const struct service *row = row_of(this, cookie_of(this, object));
 
     if (!row || !(*allowed & CCM_INSERTIONALLOWED_TOP)) return S_OK;
     for (int i = 0; i < COMMANDS; i++)
@@ -723,33 +825,386 @@ static HRESULT WINAPI menu_AddMenuItems(IExtendContextMenu *iface, IDataObject *
     return S_OK;
 }
 
-static HRESULT WINAPI menu_Command(IExtendContextMenu *iface, LONG command, IDataObject *object)
+/* COMMAND for the service of OBJECT, from the menu or the toolbar. */
+static void run_command(struct component *this, int command, IDataObject *object)
 {
-    struct component *this = from_menu(iface);
-    const struct service *row = row_of(this, cookie_of(object));
+    const struct service *row = row_of(this, cookie_of(this, object));
     WCHAR what[320];
     HWND window = NULL;
     DWORD error;
 
     /* The list may have changed since the menu opened. */
-    if (!row || command < 0 || command >= COMMANDS || !can(row, command)) return S_OK;
+    if (command < 0 || command >= COMMANDS || !can(row, command)) return;
     _snwprintf(what, ARRAYSIZE(what), commands[command].failed, row->name);
     what[ARRAYSIZE(what) - 1] = 0;
-    IExtendContextMenu_AddRef(iface);
+    IComponent_AddRef(&this->IComponent_iface);
     IConsole_GetMainWindow(this->console, &window);
-    error = control(window, command, row);
+    error = control(window, command, row->unit, row->name);
     if (this->console) /* MMC has not gone meanwhile */
     {
         /* Not for a user who cancelled the permission prompt. */
         if (error && error != ERROR_CANCELLED) show_error(this, error, what);
         load(this);
     }
-    IExtendContextMenu_Release(iface);
+    IComponent_Release(&this->IComponent_iface);
+}
+
+static HRESULT WINAPI menu_Command(IExtendContextMenu *iface, LONG command, IDataObject *object)
+{
+    run_command(from_menu(iface), command, object);
     return S_OK;
 }
 
 static IExtendContextMenuVtbl menu_vtbl = {
     menu_QueryInterface, menu_AddRef, menu_Release, menu_AddMenuItems, menu_Command,
+};
+
+/* ---- the toolbar: Start, Stop and Restart, as in XP's Services ---- */
+
+/* Three pictures of 16x16 on MASK: a triangle, a square, and both. */
+static HBITMAP button_bitmap(COLORREF mask)
+{
+    static const POINT start[] = {{5, 3}, {5, 12}, {10, 8}, {10, 7}}, restart[] = {{41, 3}, {41, 12}, {46, 8}, {46, 7}};
+    HDC screen = GetDC(NULL), dc = CreateCompatibleDC(screen);
+    HBITMAP bitmap = CreateCompatibleBitmap(screen, 48, 16);
+    HGDIOBJ old = SelectObject(dc, bitmap);
+    HBRUSH brush = CreateSolidBrush(mask);
+    RECT all = {0, 0, 48, 16}, stop = {20, 4, 28, 12}, stop_small = {34, 4, 39, 12};
+
+    FillRect(dc, &all, brush);
+    DeleteObject(brush);
+    SelectObject(dc, GetStockObject(BLACK_BRUSH));
+    SelectObject(dc, GetStockObject(BLACK_PEN));
+    Polygon(dc, start, ARRAYSIZE(start));
+    Polygon(dc, restart, ARRAYSIZE(restart));
+    FillRect(dc, &stop, GetStockObject(BLACK_BRUSH));
+    FillRect(dc, &stop_small, GetStockObject(BLACK_BRUSH));
+    SelectObject(dc, old);
+    DeleteDC(dc);
+    ReleaseDC(NULL, screen);
+    return bitmap;
+}
+
+static HRESULT WINAPI bar_QueryInterface(IExtendControlbar *iface, REFIID id, void **out)
+{
+    return component_QueryInterface(&from_bar(iface)->IComponent_iface, id, out);
+}
+
+static ULONG WINAPI bar_AddRef(IExtendControlbar *iface)
+{
+    return component_AddRef(&from_bar(iface)->IComponent_iface);
+}
+
+static ULONG WINAPI bar_Release(IExtendControlbar *iface)
+{
+    return component_Release(&from_bar(iface)->IComponent_iface);
+}
+
+/* MMC gives its toolbars here, and takes them back with NULL. */
+static HRESULT WINAPI bar_SetControlbar(IExtendControlbar *iface, IControlbar *controlbar)
+{
+    static const WCHAR *const names[COMMANDS] = {L"Start Service", L"Stop Service", L"Restart Service"};
+    struct component *this = from_bar(iface);
+    const COLORREF mask = RGB(255, 0, 255);
+    HBITMAP bitmap;
+    HRESULT hr;
+
+    if (this->toolbar) IToolbar_Release(this->toolbar);
+    if (this->controlbar) IControlbar_Release(this->controlbar);
+    this->toolbar = NULL;
+    if (!(this->controlbar = controlbar)) return S_OK;
+    IControlbar_AddRef(controlbar);
+    if (FAILED(hr = IControlbar_Create(controlbar, TOOLBAR, iface, (IUnknown **)&this->toolbar)))
+    {
+        this->toolbar = NULL;
+        return hr;
+    }
+    bitmap = button_bitmap(mask);
+    IToolbar_AddBitmap(this->toolbar, COMMANDS, bitmap, 16, 16, mask);
+    DeleteObject(bitmap);
+    for (int i = 0; i < COMMANDS; i++)
+    {
+        MMCBUTTON button = {i, i, 0, TBSTYLE_BUTTON, (WCHAR *)L"", (WCHAR *)names[i]};
+        IToolbar_InsertButton(this->toolbar, i, &button);
+    }
+    return S_OK;
+}
+
+static HRESULT WINAPI bar_ControlbarNotify(IExtendControlbar *iface, MMC_NOTIFY_TYPE event, LPARAM arg, LPARAM param)
+{
+    struct component *this = from_bar(iface);
+
+    if (event == MMCN_BTN_CLICK) run_command(this, param, (IDataObject *)arg);
+    if (event != MMCN_SELECT || !this->toolbar) return S_OK;
+    /* It stays while the node or a row is selected. */
+    if (HIWORD(arg)) IControlbar_Attach(this->controlbar, TOOLBAR, (IUnknown *)this->toolbar);
+    else if (LOWORD(arg)) IControlbar_Detach(this->controlbar, (IUnknown *)this->toolbar);
+    if (!LOWORD(arg)) this->selected = HIWORD(arg) ? cookie_of(this, (IDataObject *)param) : 0;
+    set_buttons(this);
+    return S_OK;
+}
+
+static IExtendControlbarVtbl bar_vtbl = {
+    bar_QueryInterface, bar_AddRef, bar_Release, bar_SetControlbar, bar_ControlbarNotify,
+};
+
+/* ---- Properties: General and Dependencies ---- */
+
+/* What both pages of one window share. MMC shows it in a thread of its own. */
+struct properties
+{
+    LONG ref;
+    WCHAR unit[256], name[256];
+    HWND window;    /* the component's, for LOAD_AGAIN */
+    WCHAR *details; /* the helper's lines, each ended by a 0, and an empty one */
+};
+
+static void release_properties(struct properties *this)
+{
+    if (InterlockedDecrement(&this->ref)) return;
+    release(this->details);
+    release(this);
+}
+
+static const WCHAR *detail(const struct properties *this, const WCHAR *key)
+{
+    size_t length = wcslen(key);
+
+    for (const WCHAR *line = this->details; line && *line; line += wcslen(line) + 1)
+        if (!wcsncmp(line, key, length) && line[length] == '=') return line + length + 1;
+    return L"";
+}
+
+static DWORD load_details(struct properties *this)
+{
+    HCURSOR old = SetCursor(LoadCursorW(NULL, (const WCHAR *)IDC_WAIT));
+    char *reply = allocate(ANSWER_BYTES);
+    DWORD error = ERROR_NOT_ENOUGH_MEMORY;
+    WCHAR *text = NULL;
+    int size;
+
+    if (reply && !(error = ask_helper(L"show", this->unit, reply, ANSWER_BYTES, LIST_MS)))
+    {
+        size = MultiByteToWideChar(CP_UTF8, 0, reply, -1, NULL, 0);
+        if ((text = allocate((size + 1) * sizeof(WCHAR))))
+        {
+            MultiByteToWideChar(CP_UTF8, 0, reply, -1, text, size);
+            for (WCHAR *c = text; *c; c++)
+                if (*c == '\n') *c = 0;
+            release(this->details);
+            this->details = text;
+        }
+        else error = ERROR_NOT_ENOUGH_MEMORY;
+    }
+    release(reply);
+    SetCursor(old);
+    return error;
+}
+
+/* "Started, since 12/25/2026 1:00 PM" */
+static void status_since(const struct properties *this, WCHAR *text, int size)
+{
+    const WCHAR *status = status_text(detail(this, L"active"), detail(this, L"sub"));
+    ULONGLONG since = _wcstoui64(detail(this, L"since"), NULL, 10);
+    WCHAR date[80], time[80];
+    ULARGE_INTEGER ticks;
+    FILETIME file;
+    SYSTEMTIME utc, local;
+
+    lstrcpynW(text, *status ? status : L"Stopped", size);
+    if (!since) return;
+    ticks.QuadPart = (since + 11644473600ULL) * 10000000;
+    file.dwLowDateTime = ticks.LowPart;
+    file.dwHighDateTime = ticks.HighPart;
+    if (!FileTimeToSystemTime(&file, &utc) || !SystemTimeToTzSpecificLocalTime(NULL, &utc, &local) ||
+        !GetDateFormatW(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &local, NULL, date, ARRAYSIZE(date)) ||
+        !GetTimeFormatW(LOCALE_USER_DEFAULT, TIME_NOSECONDS, &local, NULL, time, ARRAYSIZE(time)))
+        return;
+    _snwprintf(text, size, L"%s, since %s %s", status, date, time);
+    text[size - 1] = 0;
+}
+
+static void fill_general(HWND dialog, const struct properties *this)
+{
+    ULONGLONG memory = _wcstoui64(detail(this, L"memory"), NULL, 10);
+    const WCHAR *active = detail(this, L"active"), *user = detail(this, L"user");
+    const struct service row = {.active = !lstrcmpW(active, L"active"), .busy = is_busy(active),
+                                .changeable = !lstrcmpW(detail(this, L"changeable"), L"1")};
+    WCHAR text[256] = L"";
+
+    SetDlgItemTextW(dialog, IDC_SERVICE, this->name);
+    SetDlgItemTextW(dialog, IDC_DESCRIPTION, detail(this, L"description"));
+    SetDlgItemTextW(dialog, IDC_COMMAND, detail(this, L"command"));
+    SetDlgItemTextW(dialog, IDC_STARTUP, this->details ? startup_text(detail(this, L"startup")) : L"");
+    SetDlgItemTextW(dialog, IDC_USER, *user || !this->details ? user : L"root (the administrator)");
+    if (memory >= 1 << 20) _snwprintf(text, ARRAYSIZE(text), L"%I64u.%I64u MB", memory >> 20, (memory % (1 << 20)) * 10 >> 20);
+    else if (memory) _snwprintf(text, ARRAYSIZE(text), L"%I64u KB", memory >> 10);
+    SetDlgItemTextW(dialog, IDC_MEMORY, text);
+    if (this->details) status_since(this, text, ARRAYSIZE(text));
+    SetDlgItemTextW(dialog, IDC_STATUS, text);
+    for (int i = 0; i < COMMANDS; i++) EnableWindow(GetDlgItem(dialog, IDC_START + i), can(&row, i));
+    if (this->details && !row.changeable)
+        SetDlgItemTextW(dialog, IDC_NOTE, L"The computer or your session needs this service, so it cannot be started or stopped here.");
+}
+
+static struct properties *page_data(HWND dialog, UINT message, LPARAM lp)
+{
+    if (message == WM_INITDIALOG) SetWindowLongPtrW(dialog, DWLP_USER, ((PROPSHEETPAGEW *)lp)->lParam);
+    return (struct properties *)GetWindowLongPtrW(dialog, DWLP_USER);
+}
+
+static void page_error(HWND dialog, DWORD error, const WCHAR *what)
+{
+    WCHAR text[1024];
+
+    error_text(error, what, text, ARRAYSIZE(text));
+    MessageBoxW(GetParent(dialog), text, TITLE, MB_OK | MB_ICONERROR);
+}
+
+static INT_PTR CALLBACK general_proc(HWND dialog, UINT message, WPARAM wp, LPARAM lp)
+{
+    struct properties *this = page_data(dialog, message, lp);
+    WCHAR what[320];
+    DWORD error;
+    int command;
+
+    switch (message)
+    {
+    case WM_INITDIALOG:
+        fill_general(dialog, this);
+        return TRUE;
+    case WM_CLOSE: /* Escape in the description: a multi-line edit control closes its parent, which is only the page. */
+        PostMessageW(GetParent(dialog), PSM_PRESSBUTTON, PSBTN_CANCEL, 0);
+        return TRUE;
+    case WM_COMMAND:
+        command = LOWORD(wp) - IDC_START;
+        if (HIWORD(wp) != BN_CLICKED || command < 0 || command >= COMMANDS) return FALSE;
+        if ((error = control(GetParent(dialog), command, this->unit, this->name)) && error != ERROR_CANCELLED)
+        {
+            _snwprintf(what, ARRAYSIZE(what), commands[command].failed, this->name);
+            what[ARRAYSIZE(what) - 1] = 0;
+            page_error(dialog, error, what);
+        }
+        PostMessageW(this->window, LOAD_AGAIN, 0, 0);
+        load_details(this);
+        fill_general(dialog, this);
+        /* The button that had the focus may be grey now. */
+        if (!IsWindowEnabled(GetDlgItem(dialog, IDC_START + command)))
+            SendMessageW(GetParent(dialog), WM_NEXTDLGCTL, (WPARAM)GetDlgItem(GetParent(dialog), IDOK), TRUE);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+/* The names in the helper's list for KEY, one a row, without .service. */
+static void fill_names(HWND box, const struct properties *this, const WCHAR *key)
+{
+    const WCHAR *names = detail(this, key), *end;
+    WCHAR name[256];
+
+    for (; *names; names = *end ? end + 1 : end)
+    {
+        WCHAR *dot;
+        end = names + wcscspn(names, L" ");
+        lstrcpynW(name, names, min((size_t)(end - names) + 1, ARRAYSIZE(name)));
+        if ((dot = wcsrchr(name, '.')) && !lstrcmpW(dot, L".service")) *dot = 0;
+        if (*name && SendMessageW(box, LB_FINDSTRINGEXACT, -1, (LPARAM)name) == LB_ERR)
+            SendMessageW(box, LB_ADDSTRING, 0, (LPARAM)name);
+    }
+    if (SendMessageW(box, LB_GETCOUNT, 0, 0)) return;
+    SendMessageW(box, LB_ADDSTRING, 0, (LPARAM)L"<None>");
+    EnableWindow(box, FALSE);
+}
+
+static INT_PTR CALLBACK dependencies_proc(HWND dialog, UINT message, WPARAM wp, LPARAM lp)
+{
+    struct properties *this = page_data(dialog, message, lp);
+
+    (void)wp;
+    if (message != WM_INITDIALOG) return FALSE;
+    fill_names(GetDlgItem(dialog, IDC_NEEDS), this, L"needs");
+    fill_names(GetDlgItem(dialog, IDC_NEEDED), this, L"needed");
+    return TRUE;
+}
+
+static UINT CALLBACK page_callback(HWND window, UINT message, PROPSHEETPAGEW *page)
+{
+    (void)window;
+    if (message == PSPCB_RELEASE) release_properties((struct properties *)page->lParam);
+    return 1;
+}
+
+static HRESULT WINAPI sheet_QueryInterface(IExtendPropertySheet *iface, REFIID id, void **out)
+{
+    return component_QueryInterface(&from_sheet(iface)->IComponent_iface, id, out);
+}
+
+static ULONG WINAPI sheet_AddRef(IExtendPropertySheet *iface)
+{
+    return component_AddRef(&from_sheet(iface)->IComponent_iface);
+}
+
+static ULONG WINAPI sheet_Release(IExtendPropertySheet *iface)
+{
+    return component_Release(&from_sheet(iface)->IComponent_iface);
+}
+
+/* HANDLE is for MMCPropertyChangeNotify, which is only in Microsoft's mmc.lib;
+ * the pages tell our window instead, and the handle's few bytes stay. */
+static HRESULT WINAPI sheet_CreatePropertyPages(IExtendPropertySheet *iface, IPropertySheetCallback *sheet, LONG_PTR handle,
+                                                IDataObject *object)
+{
+    static const struct { int id; DLGPROC proc; } pages[] = {{IDD_GENERAL, general_proc},
+                                                             {IDD_DEPENDENCIES, dependencies_proc}};
+    struct component *this = from_sheet(iface);
+    const struct service *row = row_of(this, cookie_of(this, object));
+    struct properties *properties;
+    WCHAR what[320];
+    DWORD error;
+
+    (void)handle;
+    if (!row) return S_FALSE;
+    if (!(properties = allocate(sizeof(*properties)))) return E_OUTOFMEMORY;
+    properties->ref = 1;
+    properties->window = this->window;
+    lstrcpynW(properties->unit, row->unit, ARRAYSIZE(properties->unit));
+    lstrcpynW(properties->name, row->name, ARRAYSIZE(properties->name));
+    if ((error = load_details(properties)))
+    {
+        _snwprintf(what, ARRAYSIZE(what), L"The properties of the %s service could not be read.", properties->name);
+        what[ARRAYSIZE(what) - 1] = 0;
+        show_error(this, error, what);
+        release_properties(properties);
+        return S_FALSE;
+    }
+    for (size_t i = 0; i < ARRAYSIZE(pages); i++)
+    {
+        PROPSHEETPAGEW page = {.dwSize = sizeof(page), .dwFlags = PSP_USECALLBACK, .hInstance = module,
+                               .pszTemplate = MAKEINTRESOURCEW(pages[i].id), .pfnDlgProc = pages[i].proc,
+                               .lParam = (LPARAM)properties, .pfnCallback = page_callback};
+        HPROPSHEETPAGE handle;
+
+        if (theme_context() != INVALID_HANDLE_VALUE)
+        {
+            page.dwFlags |= PSP_USEFUSIONCONTEXT;
+            page.hActCtx = theme_context();
+        }
+        InterlockedIncrement(&properties->ref); /* page_callback's */
+        if (!(handle = CreatePropertySheetPageW(&page))) release_properties(properties);
+        else if (FAILED(IPropertySheetCallback_AddPage(sheet, handle))) DestroyPropertySheetPage(handle);
+    }
+    release_properties(properties);
+    return S_OK;
+}
+
+static HRESULT WINAPI sheet_QueryPagesFor(IExtendPropertySheet *iface, IDataObject *object)
+{
+    (void)iface;
+    return *unit_of(object) ? S_OK : S_FALSE;
+}
+
+static IExtendPropertySheetVtbl sheet_vtbl = {
+    sheet_QueryInterface, sheet_AddRef, sheet_Release, sheet_CreatePropertyPages, sheet_QueryPagesFor,
 };
 
 /* ---- IComponentData: the tree, which has the one node ---- */
@@ -797,6 +1252,8 @@ static HRESULT WINAPI tree_CreateComponent(IComponentData *iface, IComponent **o
     if (!this) return E_OUTOFMEMORY;
     this->IComponent_iface.lpVtbl = &component_vtbl;
     this->IExtendContextMenu_iface.lpVtbl = &menu_vtbl;
+    this->IExtendControlbar_iface.lpVtbl = &bar_vtbl;
+    this->IExtendPropertySheet_iface.lpVtbl = &sheet_vtbl;
     this->ref = 1;
     *out = &this->IComponent_iface;
     return S_OK;
@@ -819,7 +1276,7 @@ static HRESULT WINAPI tree_QueryDataObject(IComponentData *iface, MMC_COOKIE coo
                                            IDataObject **out)
 {
     (void)iface, (void)cookie, (void)type;
-    return new_data(0, out);
+    return new_data(L"", out);
 }
 
 static HRESULT WINAPI tree_GetDisplayInfo(IComponentData *iface, SCOPEDATAITEM *item)
@@ -832,7 +1289,7 @@ static HRESULT WINAPI tree_GetDisplayInfo(IComponentData *iface, SCOPEDATAITEM *
 static HRESULT WINAPI tree_CompareObjects(IComponentData *iface, IDataObject *a, IDataObject *b)
 {
     (void)iface;
-    return cookie_of(a) == cookie_of(b) ? S_OK : S_FALSE;
+    return lstrcmpW(unit_of(a), unit_of(b)) ? S_FALSE : S_OK;
 }
 
 static IComponentDataVtbl tree_vtbl = {

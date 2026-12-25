@@ -948,20 +948,26 @@ Linux Services.lnk ─► C:\xp\mmc\mmc.exe /32 linux-services.msc ─► lunati
   read (`ImageList_ReadEx`), so one must not take its place.
 - **Linux services are not Windows services.** Nothing of them is in Wine's service manager, where every Windows program
   could list and stop them, and the snap-in calls none of its functions.
-- **The helper** lists what systemd has loaded (`list-units`, 0.07 s on the EeePC), and `bluetooth` and `ModemManager` also when
-  they are off. Startup types would need `list-unit-files`, 3 s there.
+- **The helper** lists what systemd has loaded (`list-units`, 0.07 s on the EeePC) and the installed services that it has not
+  loaded. For those and for the Startup Type it reads systemd's unit folders itself, since `list-unit-files` took 4 to 9 s
+  there. Automatic is a service that another unit's `.wants` or `.requires` folder names or that has an alias in
+  `/etc/systemd/system`; the EeePC's 26 `enabled` services all come out as Automatic, its `disabled` ones as Manual. Templates and
+  masked services are left out.
+- **Properties** (double click) and the toolbar's Start, Stop and Restart are the snap-in's too (`IExtendPropertySheet`,
+  `IExtendControlbar`). MMC runs each Properties window in a thread of its own, so a page tells the console through a message
+  window to read the list again. The page reads one service with the helper's `op=show`.
 - **Who may change a service is polkit's decision**: an administrator's password, each time, and LunaticOS adds no rule for it.
   Only the three commands may ask; every other call has `--no-ask-password`. The list `PROTECTED` in the helper is only there
   against one wrong click: the session and the prompt (`lightdm`, `dbus`, `polkit`, ...), systemd's own parts, the text
   consoles, `debug-shell`, and `smbd` and `nmbd`, which go with XP's shares. The helper checks every name of a service, aliases
-  included. Its menu commands are greyed.
+  included. Its commands are greyed, and its Properties say why.
 - **Cancel in the prompt shows no error, a wrong password does.** systemd says "Access denied" for both, so the polkit agent
   leaves a file when the user cancels (`$XDG_RUNTIME_DIR/win4wine-permission-cancelled`), and the helper answers 1223.
 - **MMC keeps painting while a command runs**: the helper is asked in a thread behind a small "Service Control" window as XP's, for
   up to 400 s. Refresh changes the rows in place, so the selection and the scroll position stay. If the list cannot be
   read, the old one stays, since MMC offers Refresh only while something is selected.
-- **Limits**: no startup types, no properties and no log; services that systemd has not loaded are missing, and one that
-  stops may leave the list; it does not refresh by itself. `mmc` typed into Run says first that the 64-bit one cannot be started.
+- **Limits**: the startup type is shown but cannot be changed, and there is no log; protected services that systemd has not
+  loaded are missing; the list does not refresh by itself. `mmc` typed into Run says first that the 64-bit one cannot be started.
 
 ## Access lists and Linux permissions (Wine 0120, 0185 to 0190)
 

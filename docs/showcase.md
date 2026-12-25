@@ -18,9 +18,14 @@ administrator's password. They are greyed for the services that the desktop itse
 
 <img src="images/showcase/linux-services.png" alt="The Linux Services console: a tree with Linux Services on the left, a list with Name, Description and Status on the right, and the menu of the running bluetooth service with Start (grey), Stop, Restart, Refresh and Help" width="800" />
 
+A double click opens a service's Properties: the program behind it, how it starts, since when it has been running, its memory, and on the
+second page what it depends on. Its buttons are also on the console's toolbar.
+
+<img src="images/showcase/linux-services-properties.png" alt="Properties for cups over the Linux Services console: service name, description, program, startup type Automatic, runs as root, memory, status Started with a date, and the buttons Start (grey), Stop and Restart" width="800" />
+
 <img src="images/showcase/linux-services-start-menu.png" alt="The Start menu open at All Programs, Accessories, System Tools, with Linux Services selected and its tooltip" width="640" />
 
-*EeePC, 2026-12-25 (repo ec7f72b6).*
+*EeePC, 2026-12-25 (repo ec7f72b6); the Properties on the bench, with a stand-in for systemd, 2026-12-25.*
 
 ## The Compatibility tab: another Windows, a window as the screen, and missing processor instructions, for one program
 

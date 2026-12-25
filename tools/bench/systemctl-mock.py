@@ -26,7 +26,7 @@ UNITS = ('smbd', 'nmbd')
 CHANGEABLE = ('bluetooth', 'cron', 'cups-browsed', 'exim4', 'packagekit')
 # name: [load, active, sub, description]. As on systemd, one that is off is
 # listed only while something has it loaded; those of OFF only while they run.
-OFF = ('bluetooth', 'packagekit')
+OFF = ('packagekit',)
 SERVICES = {name: state.split('/') + [description] for name, state, description in (
     ('accounts-daemon', 'loaded/active/running', 'Accounts Service'),
     ('alsa-restore', 'loaded/active/exited', 'Save/Restore Sound Card State'),
@@ -96,8 +96,14 @@ def show(names):
     for name in names:
         load, active, sub, description = state(name)
         also = ' dbus-org.bluez.service' if name == 'bluetooth' else ''
+        since = f'@{int(time.time()) - 3600}' if active == 'active' else ''
         blocks.append(f'Id={name}.service\nNames={name}.service{also}\nDescription={description}\n'
-                      f'LoadState={load}\nActiveState={active}\nSubState={sub}\n')
+                      f'LoadState={load}\nActiveState={active}\nSubState={sub}\n'
+                      f'ExecStart={{ path=/usr/sbin/{name} ; argv[]=/usr/sbin/{name} --foreground ; ignore_errors=no }}\n'
+                      f'FragmentPath=/usr/lib/systemd/system/{name}.service\nUser=\nDynamicUser=no\n'
+                      f'ActiveEnterTimestamp={since}\nMemoryCurrent={"7036928" if since else "[not set]"}\n'
+                      'Requires=system.slice sysinit.target dbus.socket\nBindsTo=dbus.service\n'
+                      'Wants=network.target\nRequiredBy=NetworkManager-wait-online.service\nWantedBy=multi-user.target\n')
     return '\n'.join(blocks)
 
 

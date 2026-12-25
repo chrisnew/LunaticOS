@@ -273,7 +273,7 @@ rm -f "$root/.local/bridge/lunaticbt.res"
 # icon, for the Start menu (plans/mmc.md).
 i686-w64-mingw32-windres -I "$helpers" -I "$root/resources" "$helpers/lunaticsvc.rc" -O coff -o "$root/.local/bridge/lunaticsvc.res"
 compile "$root/.local/bridge/lunaticsvc.dll" -std=gnu11 -shared "$helpers/lunaticsvc.c" "$helpers/lunaticsvc.def" \
-    "$root/.local/bridge/lunaticsvc.res" -Wl,--kill-at -static-libgcc -lole32 -luuid -lgdi32 -luser32 -lshell32
+    "$root/.local/bridge/lunaticsvc.res" -Wl,--kill-at -static-libgcc -lole32 -luuid -lgdi32 -luser32 -lshell32 -lcomctl32
 rm -f "$root/.local/bridge/lunaticsvc.res"
 install -m 644 "$helpers/linux-services.msc" "$root/.local/bridge/linux-services.msc"
 install -m 644 "$root/resources/linux-services.ico" "$root/.local/bridge/linux-services.ico"
