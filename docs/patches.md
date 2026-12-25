@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 321 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 322 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -16,7 +16,7 @@ Changes for the XP shell only take effect in processes that have the environment
 (`session/supervisor.c`) and the prefix's helper tools set it. Ordinary Windows apps run on the same Wine behave as before.
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
-  ntdll reads the same variable with Rtl functions, and wow64.dll (0023) with ntdll functions.
+  ntdll reads the same variable with Rtl functions, and wow64.dll (0023, L0044) with ntdll functions.
 - Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
@@ -102,6 +102,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | 0021 | kernelbase: resolve the name explorer.exe to the renamed XP shell | yes | no |
 | 0022 | ntdll: load comctl32 from next to the executable | yes | no |
 | 0023 | wow64: do not tell the XP shell it runs under WOW64 | yes (XP's explorer only) | no |
+| L0044 | wow64: nor XP's Security Center, which rundll32 runs (a command line that names `wscui.cpl`). XP's shell32 gives Control Panel items no category under WOW64, so the window had no row of security settings ([plan](../plans/control-panel.md)) | yes (that window only) | no |
 | 0024 | user32: tell the session about log off and shut down requests | `WIN4WINE_SESSION_REQUEST` | no |
 
 ### Working with the bridge (WM and proxy), X11 display, Japanese input (0025–0043)

@@ -34,6 +34,7 @@ L0015-kernelbase-version-query-value-index.patch
 0021-kernelbase-xp-shell-module-alias.patch
 0022-ntdll-external-comctl32-search.patch
 0023-wow64-external-xp-shell-native.patch
+L0044-wow64-external-security-center.patch
 0024-user32-external-session-request.patch
 0025-winex11-export-window-identity.patch
 0026-user32-shell-hook-subscriptions.patch
