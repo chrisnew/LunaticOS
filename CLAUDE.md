@@ -92,7 +92,7 @@ and a mention in the matching skill, not in the scratchpad.
 `screenshots`). Prefer pictures from the EeePC, and replace bench pictures with EeePC ones once the feature is deployed there.
 A fix that only restores expected behaviour (an icon that opens again) needs no showcase entry or picture.
 
-## Every feature is in Help and Support
+## Help and Support explains how to use it
 
 **Whatever someone at the machine needs to know to use what LunaticOS adds to the original Windows XP experience, or makes work
 differently from it, is in the Help and Support Center**, in the commit that makes the change. The pages are ours, in
