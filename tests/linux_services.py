@@ -113,6 +113,13 @@ class Services(unittest.TestCase):
             [ASK, '--no-pager', 'show', '--property=Id,LoadState,ActiveState,SubState,Description', '--',
              'bluetooth.service', 'ModemManager.service']])
 
+    def test_order(self):
+        """By the name without ".service", which the console does not show."""
+        rows = self.list(unit('apt-daily-upgrade'), unit('NetworkManager-dispatcher'), unit('networkmanager'), unit('apt-daily'))
+        self.assertEqual([row[0].removesuffix('.service') for row in rows if row[0] not in
+                          ('bluetooth.service', 'ModemManager.service')],
+                         ['apt-daily', 'apt-daily-upgrade', 'networkmanager', 'NetworkManager-dispatcher'])
+
     def test_list_once(self):
         """A service of ALSO that systemd has loaded is not asked for."""
         rows = self.list(unit('bluetooth'), unit('ModemManager'))

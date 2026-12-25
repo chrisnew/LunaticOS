@@ -168,10 +168,19 @@ static bool listed(GPtrArray *services, const char *unit)
     return false;
 }
 
+/* UNIT as the console shows it: with ".service", apt-daily would come after apt-daily-upgrade. */
+static char *shown_name(const char *unit)
+{
+    return g_strndup(unit, strlen(unit) - (g_str_has_suffix(unit, ".service") ? strlen(".service") : 0));
+}
+
 static gint by_name(gconstpointer a, gconstpointer b)
 {
     const Service *x = *(Service *const *)a, *y = *(Service *const *)b;
-    int order = g_ascii_strcasecmp(x->unit, y->unit);
+    char *first = shown_name(x->unit), *second = shown_name(y->unit);
+    int order = g_ascii_strcasecmp(first, second);
+    g_free(first);
+    g_free(second);
     return order ? order : strcmp(x->unit, y->unit);
 }
 

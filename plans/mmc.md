@@ -13,7 +13,7 @@ being logged off). See [On the EeePC](#on-the-eeepc) for what is done and what i
 | 6 | Start, Stop and Restart | done 2026-12-25 | bench, with a stand-in for systemctl |
 | 7 | On the EeePC | steps 1 to 3 on 2026-12-25; the checks with the user's password are open | |
 
-![Linux Services with the menu of the stopped bluetooth service](../docs/images/showcase/linux-services.png)
+![Linux Services on the EeePC with the menu of the bluetooth service](../docs/images/showcase/linux-services.png)
 
 ## On the EeePC
 
@@ -28,8 +28,15 @@ being logged off). See [On the EeePC](#on-the-eeepc) for what is done and what i
 - The user was logged off (from here, with their yes), and `tools/eeepc/prefix-steps.sh` ran (484 s): extras 85, its check passes,
   and the console's files and `.msc` keys are in the prefix. The registry was not saved before.
 
-Left: steps 4 to 8 of [task 7](#task-7-on-the-eeepc). **Waiting for the user to log on.** First Claude drives the session for the times,
-the comparison with `systemctl` and the pictures, then the user does step 4 with their password.
+- In the session (steps 5 to 7, the user logged on): the status of `apparmor`, `bluetooth`, `cron`, `cups`, `NetworkManager` and
+  `ModemManager` matches `systemctl`. The console opens from the Start menu; F1 opens its help page; a folder window and the
+  notification area work.
+- **Times** from Enter in Run to the filled list (0.04 s steps, watching the list's pixels): **4.7 s** for the first after the logon,
+  then 4.0, 3.6 and 3.4 s. The window shows 0.2 to 0.3 s before. `mmc.exe`: 30 MB PSS, 46 MB RSS.
+- Found: the helper sorted by the name with ".service", so `apt-daily-upgrade` came before `apt-daily`. Fixed, extras 86.
+
+Left: **step 4, by the user with their password** (the console is open there; the table is in [task 7](#task-7-on-the-eeepc)), a USB stick,
+and extras 86 on the EeePC. Then `bluetooth` must be running again.
 
 ## As built
 
