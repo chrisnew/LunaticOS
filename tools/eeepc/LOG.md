@@ -108,8 +108,8 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   `58a31c1d…`; the previous install is `wine-install-old`, `45f7a5a7…`); there `git fetch fork && git checkout -B master fork/master` (cfa73453, before: 52bf1d42),
   `bridge-wm/build.sh`, [prefix-steps.sh](prefix-steps.sh); then 1a669f8d, `w4w/build.sh` and `prefix-steps.sh` again for extras 81. No package, no reboot.
 - **Why:** a USB floppy drive at the event ([plans/floppy.md](../../plans/floppy.md), task 5).
-- **Result:** both prefix runs ended without an error (716 s and 446 s); `.xp-extras` says 81 with the new digest. Not yet seen in a session: a stick, an ISO and
-  the sounds are to be checked after the next logon. No floppy drive was there.
+- **Result:** both prefix runs ended without an error (716 s and 446 s); `.xp-extras` says 81 with the new digest. After the next logon the user checked a USB stick
+  (sound, Found New Hardware, AutoPlay), Safely Remove and an ISO, mounted and ejected: all three work. No floppy drive was there.
 - **Undo:** logged off, `mv .local/wine-install .local/wine-install-new && mv .local/wine-install-old .local/wine-install`,
   `git checkout -B master 52bf1d42`, `scripts/setup.sh --media ISO`.
 - **Setup:** yes: `removable`, `xptray.exe`, the Wine patches and the help page come with setup's own build and `w4w extras`.
