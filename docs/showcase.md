@@ -49,7 +49,11 @@ Three more of XP's own consoles are in Control Panel's Administrative Tools, and
 **Shared Folders** lists the visitors of the folders that XP shares through Samba: which computer is connected, since when, and
 which files it has open. Close Session disconnects it.
 
-<img src="images/showcase/shared-folders-sessions.png" alt="XP's Shared Folders console at Sessions: the user Guest from the computer w4w-svc-laptop, one open file, connected for 56 seconds" width="800" />
+<img src="images/showcase/shared-folders-sessions.png" alt="XP's Shared Folders console at Sessions: the user Guest from the computer 192.168.1.8, one open file, connected for 35 seconds" width="800" />
+
+New File Share… starts XP's wizard, which shares a folder in three steps.
+
+<img src="images/showcase/share-wizard.png" alt="The last page of XP's Create A Shared Folder Wizard over the Shared Folders console: You successfully shared the following folder, C:\holiday-probe" width="800" />
 
 **Event Viewer** reads systemd's journal: the system's messages under System, logons and passwords under Security, and those of the
 user's own programs under Application. Linux decides who may read them: members of the group `systemd-journal` or `adm`.
@@ -60,7 +64,7 @@ user's own programs under Application. Linux decides who may read them: members 
 
 <img src="images/showcase/administrative-tools.png" alt="The folder Administrative Tools of XP's Control Panel with Event Viewer, Services and Shared Folders" width="640" />
 
-*Bench, with a stand-in for the journal and a second computer in a container, 2026-12-25.*
+*EeePC, 2026-12-25 (repo 3b317ce8); the wizard on the bench, 2026-12-25.*
 
 ## Linux Services in XP's Management Console
 
@@ -74,13 +78,13 @@ administrator's password. They are greyed for the services that the desktop itse
 A double click opens a service's Properties: the program behind it, how it starts, since when it has been running, its memory, and on the
 second page what it depends on. The third page shows its last messages. The buttons are also on the console's toolbar.
 
-<img src="images/showcase/linux-services-properties.png" alt="Properties for cups over the Linux Services console: service name, description, program, startup type Automatic, runs as root, memory, status Started with a date, and the buttons Start (grey), Stop and Restart" width="800" />
+<img src="images/showcase/linux-services-properties.png" alt="Properties for bluetooth over the Linux Services console: service name, description, program, startup type Automatic, runs as root, memory, status Started with a date, and the buttons Start (grey), Stop and Restart" width="800" />
 
-<img src="images/showcase/linux-services-log.png" alt="Properties for cups at the page Log: what the service wrote, each message with date and time, the newest last" width="800" />
+<img src="images/showcase/linux-services-log.png" alt="Properties for bluetooth at the page Log: what the service wrote, each message with date and time, the newest last" width="800" />
 
 <img src="images/showcase/linux-services-start-menu.png" alt="The Start menu open at All Programs, Accessories, System Tools, with Linux Services selected and its tooltip" width="640" />
 
-*EeePC, 2026-12-25 (repo ec7f72b6); the Properties on the bench, with a stand-in for systemd, 2026-12-25.*
+*EeePC, 2026-12-25 (repo ec7f72b6, the Properties 3b317ce8).*
 
 ## The Compatibility tab: another Windows, a window as the screen, and missing processor instructions, for one program
 

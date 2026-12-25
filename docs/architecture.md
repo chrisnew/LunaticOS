@@ -994,7 +994,12 @@ Services       ─► filemgmt.dll ─► Wine's own service manager (L0032, L00
   user from that computer.
 - **Share Permissions**: a usershare knows Everyone, for reading or for all. `lunaticshare.dll` refuses any other list ("not
   supported"), since saving part of it could let in more people than the list says; Administrators may be in it, as the
-  console's wizard adds them. The page is XP's `aclui.dll`, for `mmc.exe` only: Wine's draws no check boxes and changes nothing.
+  console's wizard adds them. The page is XP's `aclui.dll`, for `mmc.exe` and `shrpubw.exe` only: Wine's draws no check boxes and
+  changes nothing.
+- **New File Share…** runs XP's `shrpubw.exe` by its path in `system32`. The one there is a starter of ours
+  (`xp-explorer/helpers/shrpubw.c`): XP's own is in `C:\xp\mmc`, beside the `aclui.dll` that it needs, and the starter waits for
+  it, as the console does for the starter. What the wizard asks netapi32 is in Wine L0043. "Other users have no access" cannot be
+  kept by a usershare, so the wizard ends with "Request not supported" and shares nothing.
 - **Who may read the journal is Linux's decision**: members of `systemd-journal` or `adm`. No root helper, no password, and
   setup adds nobody. Others get "Access denied" for System and Security; Application holds the user's own programs and is open
   to its user. `linux-events` checks the group first, since `journalctl` only prints a hint and an empty list.

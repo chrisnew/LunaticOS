@@ -299,6 +299,8 @@ i686-w64-mingw32-windres -I "$helpers" -I "$root/resources" "$helpers/lunaticsvc
 compile "$root/.local/bridge/lunaticsvc.dll" -std=gnu11 -shared "$helpers/lunaticsvc.c" "$helpers/lunaticsvc.def" \
     "$root/.local/bridge/lunaticsvc.res" -Wl,--kill-at -static-libgcc -lole32 -luuid -lgdi32 -luser32 -lshell32 -lcomctl32 -ladvapi32
 rm -f "$root/.local/bridge/lunaticsvc.res"
+# What XP's Shared Folders starts for a new share: XP's wizard, beside MMC.
+compile "$root/.local/bridge/shrpubw.exe" -std=gnu11 -municode "$helpers/shrpubw.c" -mwindows
 install -m 644 "$helpers/linux-services.msc" "$root/.local/bridge/linux-services.msc"
 install -m 644 "$root/resources/linux-services.ico" "$root/.local/bridge/linux-services.ico"
 # XP's systray.exe, which Sounds and Audio Devices runs to show the volume icon

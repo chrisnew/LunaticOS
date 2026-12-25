@@ -1,12 +1,9 @@
 # Plan: Linux Services, a snap-in for XP's Management Console
 
-Status (2026-12-25): everything is built, committed and on the EeePC (3b317ce8, extras 88, Wine up to L0036). **Next: the checks in
-the EeePC's session** ([list](#on-the-eeepc-tasks-11-to-15)), which need the user logged on and at the machine for the password
-prompt. **Open question to the user:** may `cr` join the group `systemd-journal` on the EeePC?
-
-- *Yes* (`sudo usermod -aG systemd-journal cr`, then log on anew): the Log page and Event Viewer show the system's messages. Every program
-  of `cr` can then read them too; they can hold private data.
-- *No*: the Log page names the missing group, and Event Viewer shows only Application.
+Status (2026-12-25): **all tasks are done and checked on the EeePC** (3b317ce8, extras 88, Wine up to L0036). The check there found two
+faults, both fixed on the bench: New File Share… said "File not found" (task 16), and the Log page stayed blank while the journal was
+read. **Next: bring extras 92 and Wine L0043 to the EeePC.** The user has to be logged off for that, and it also brings Control Panel's
+new parts and UFW ([plan](control-panel.md)), so ask first. Then share a folder with the wizard there, and look at the Log page.
 
 | # | Task | Status | Where checked |
 |---|---|---|---|
@@ -20,11 +17,12 @@ prompt. **Open question to the user:** may `cr` join the group `systemd-journal`
 | 8 | Startup Type, and the services that are not loaded | done 2026-12-25 | bench; the helper on the EeePC's unit files |
 | 9 | Start, Stop and Restart on the toolbar | done 2026-12-25 | bench |
 | 10 | Properties: General and Dependencies | done 2026-12-25 | bench |
-| 11 | Tasks 8 to 10 on the EeePC | installed 2026-12-25; the checks in the session are open, also for 12 to 15 | |
-| 12 | Shared Folders, with Sessions and Open Files from Samba | done 2026-12-25 | bench, with a second computer |
-| 13 | The log in a service's Properties, for members of `systemd-journal` or `adm` | done 2026-12-25 | bench, with a stand-in for journalctl; the helper's command on the EeePC |
-| 14 | XP's own Services console, for Wine's services | done 2026-12-25 | bench |
-| 15 | Event Viewer with the journal, for the same groups | done 2026-12-25 | bench, with a stand-in for journalctl |
+| 11 | Tasks 8 to 10 on the EeePC | done 2026-12-25 | EeePC |
+| 12 | Shared Folders, with Sessions and Open Files from Samba | done 2026-12-25 | bench; EeePC |
+| 13 | The log in a service's Properties, for members of `systemd-journal` or `adm` | done 2026-12-25 | bench; EeePC |
+| 14 | XP's own Services console, for Wine's services | done 2026-12-25 | bench; EeePC |
+| 15 | Event Viewer with the journal, for the same groups | done 2026-12-25 | bench; EeePC |
+| 16 | The wizard behind New File Share…, and "Reading the log..." on the Log page | done 2026-12-25 | bench |
 
 ![Linux Services on the EeePC with the menu of the bluetooth service](../docs/images/showcase/linux-services.png)
 
@@ -105,14 +103,36 @@ prompt. **Open question to the user:** may `cr` join the group `systemd-journal`
 - Not as on XP: a service's Properties have no Dependencies tab (cause not looked into), and Log On has an empty list of profiles.
 - Committed and pushed: 369c497e to 3b317ce8. On the EeePC since 14:53 (the LOG.md entry has the details): files, registry, root helper and
   its rule are there, and over ssh the helpers answer or refuse as they should.
-- Seen once and not looked into: a click on the console behind a message box made the box's title inactive, and it took no keys any more; its
+- Seen again and reproduced in Notepad (task 16): a click on the console behind a message box made the box's title inactive, and it took no keys any more; its
   OK button worked.
 
 ### On the EeePC: tasks 11 to 15
 
-With the user logged on: task 11's list above; Administrative Tools in Control Panel; Shared Folders with a phone or a second computer
-connected, then Close Session (asks for no password); Log and Event Viewer, first as `cr` is now, and with `systemd-journal` only
-if the user wants it; Services: Stop is grey for Remote Procedure Call. New pictures for the showcase.
+2026-12-25, 15:09 to 15:19, repo 3b317ce8, `cr` in `systemd-journal` (the user's yes), driven from here with the user's go-ahead:
+
+- **Linux Services**: the first start took 4.6 s to the window and 4.9 s to the filled list (4.7 s before tasks 8 to 10); `mmc.exe` 48 MB
+  RSS. `bluetooth` is Automatic, `ModemManager` Manual. Properties opened in 1.1 s. Restart from the page asked for the password,
+  the page followed by itself, and `bluetooth` is active and enabled.
+- **Log**: real entries, but the page was blank for more than 2.5 s the first time. `journalctl` for one unit takes 0.6 to 2.7 s cold
+  and 0.1 s warm (journal of 494 MB). Fixed in task 16.
+- **Event Viewer**: 3.4 s to the window, all three logs filled. Cold, `journalctl` takes 0.9 s for System, 0.6 s for Security and 3.2 s
+  for Application.
+- **Services**: 4.4 s; Stop, Pause and Restart are grey for Remote Procedure Call.
+- **Shared Folders**: a folder shared for the test, a visitor from here: the session, the open file and the connection showed without a
+  password; Close Session disconnected the visitor in Samba too; Stop Sharing stopped Samba. The folder is gone again, and the home
+  folder's rights are as before. New File Share… said "Error 0x80070002: File not found." (task 16).
+
+### Task 16, as built
+
+- **The wizard is XP's `shrpubw.exe`** from the CD, in `C:\xp\mmc` with `aclui.dll`; the console runs a starter of ours in `system32`
+  ([architecture](../docs/architecture.md#xps-own-consoles-shared-folders-event-viewer-and-services)). It needed three functions of netapi32:
+  Wine L0043, checked in `tests/netshare.c`. `I_NetPathType` was compared with XP's own netapi32 in 79 calls.
+- Checked on the bench: a share from the console, which then lists it by itself; Browse; "Q:\nowhere" ("not on a valid drive"); a name that
+  is taken; "All users have read-only access" and "Administrators have full access; other users have read-only access" (both `R` in Samba);
+  "other users have no access" (refused, nothing is shared); Customize with a change (`F`).
+- **Customize without a change** gives read-only, although its window shows Full control: the wizard then hands over no list at all.
+- The Customize window opens so low that its buttons are behind the taskbar at 1024x600. Enter works, and so does moving the window.
+- **Log**: "Reading the log..." shows until the entries are there (seen with a `journalctl` slowed down by 5 s).
 
 ## Decisions of 2026-12-25
 

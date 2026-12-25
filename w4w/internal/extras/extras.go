@@ -85,7 +85,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "91"
+const Version = "92"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -119,8 +119,10 @@ var (
 	// Bluetooth Devices, over Wine's file of that name, whose Bluetooth API it
 	// forwards; our fmifs.dll (xp-explorer/helpers/fmifs.c), which XP's
 	// Format dialog formats floppy disks through; and our firewall.cpl
-	// (xp-explorer/helpers/lunaticfw.c), Control Panel's Windows Firewall, on UFW.
-	systemHelpers = []string{"nusrmgr.cpl", "systray.exe", "helpctr.exe", "bthprops.cpl", "fmifs.dll", "firewall.cpl"}
+	// (xp-explorer/helpers/lunaticfw.c), Control Panel's Windows Firewall, on UFW;
+	// and our shrpubw.exe (xp-explorer/helpers/shrpubw.c), which starts XP's
+	// wizard for a new share from the Shared Folders console.
+	systemHelpers = []string{"nusrmgr.cpl", "systray.exe", "helpctr.exe", "bthprops.cpl", "fmifs.dll", "firewall.cpl", "shrpubw.exe"}
 	// Stand-ins for XP programs LunaticOS lacks (xp-explorer/helpers/notimpl.c,
 	// plans/dead-ends.md): "Not implemented yet", or a Linux program. They go into
 	// the system directory only where no other file of the name is, and are
@@ -763,7 +765,9 @@ func consoleRegistry() *xpprefix.Reg {
 	r := xpprefix.NewReg()
 	r.Add(`HKCU\Software\Wine\AppDefaults\mmc.exe\DllOverrides`, "mmcndmgr", "native")
 	// Shared Folders' Share Permissions: Wine's page shows no check boxes and changes nothing.
-	r.Add(`HKCU\Software\Wine\AppDefaults\mmc.exe\DllOverrides`, "aclui", "native,builtin")
+	for _, program := range []string{"mmc.exe", "shrpubw.exe"} {
+		r.Add(`HKCU\Software\Wine\AppDefaults\`+program+`\DllOverrides`, "aclui", "native,builtin")
+	}
 	r.Add(`HKCR\.msc`, def, "MSCFile")
 	class := `HKCR\MSCFile`
 	r.Add(class, def, "Microsoft Common Console Document")
@@ -1740,7 +1744,12 @@ func copyFiles(assets, prefix string) {
 		for _, c := range consoles {
 			copyIf(filepath.Join(assets, "mmc", c.dll), filepath.Join(xp, "mmc", c.dll))
 		}
-		copyIf(filepath.Join(assets, "mmc/aclui.dll"), filepath.Join(xp, "mmc/aclui.dll"))
+		for _, name := range []string{"aclui.dll", "shrpubw.exe"} {
+			copyIf(filepath.Join(assets, "mmc", name), filepath.Join(xp, "mmc", name))
+		}
+		// The wizard's starter (helpers/shrpubw.c), also where MMC looks: it
+		// turns the redirection to syswow64 off.
+		copyIf(filepath.Join(bridge(), "shrpubw.exe"), filepath.Join(prefix, "drive_c/windows/system32/shrpubw.exe"))
 		copyIf(filepath.Join(assets, "system32/duser.dll"), filepath.Join(xp, "mmc/duser.dll"))
 	}
 	// For its icon: Control Panel's link asks for "telephon.cpl,0" without a path, which
