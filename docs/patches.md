@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 332 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 333 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023, L0044) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0054, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0054, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, U0032, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -471,6 +471,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0029 | ntdll: when the shell makes its environment anew from the registry (an installer changed PATH and announced it), `RtlSetCurrentEnvironment` keeps the session's variables that the new one lacks: `WINE*`, `WIN4WINE_*`, those the supervisor lists in `WIN4WINE_SESSION_VARIABLES` and the folders XP does not know. Before, the tray's icons turned black and the Run dialog started nothing until the next logon. Upstream's 0254 | yes | no |
 | U0030 | comdlg32: an empty title given to `IFileDialog::SetTitle` means the default one ("Open", "Save As", "Select Folder"), as documented; Windows Forms programs passed one and had a blank title bar. A save dialog without a title is "Save As", not "Save". Upstream's 0228 | no | good |
 | U0031 | ntdll: an `RtlQueryRegistryValues` table ends at the first entry with no routine and neither the SUBKEY nor the DIRECT flag, whatever its name (measured on XP); Wine read on into what followed. Upstream's 0231 | no | good |
+| U0032 | server: a registry key created by its full path (without a parent handle) marks its parents as changed, so it and what is changed below it later are saved; before, both were lost until something else in the same file changed (`tests/registry-saved.c`). Upstream's 0454 | no | good |
 | L0014 | win32u: a window being resized does not flash white. Each time it crosses a 128-pixel step it gets a new surface, which starts white, and setting its region (Luna's rounded caption) flushed that before the frame was painted. 0152's hold now starts before the region is set, and covers a new surface after a resize too | yes | no |
 | L0032 | sechost, services: `QueryServiceConfig2` with `SERVICE_CONFIG_FAILURE_ACTIONS` says that a service has no failure actions (before, `ERROR_INVALID_LEVEL`: XP's Services console showed "Invalid level" with each service's Properties, without the Recovery page; `tests/service-manager.c`; [plan](../plans/mmc.md)) | no | good |
 | L0033 | rpcss, plugplay, winedevice, wevtsvc: the services everything rests on accept no stop, as on Windows, so XP's Services console greys Stop for them. Before, one click on Remote Procedure Call ended the session's shell (`tests/service-manager.c`; [plan](../plans/mmc.md)) | no | maybe |
@@ -616,7 +617,8 @@ The sorting so far:
     start page by its title, as documented and measured on XP's comctl32; the probe can become a test), L0046 (BackupRead and
     its companions, as documented; the probe can become a test), L0048 (an internal error that GetDriveType leaked; needs a
     test), L0051 (an empty string in a .job file, as [MS-TSCH] has it; needs a test), L0054 (a console on STARTUPINFO's lpDesktop,
-    as documented; needs a test).
+    as documented; needs a test),
+    U0032 (a registry key created by its full path is saved; the probe can become a test).
 - **Maybe:**
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086

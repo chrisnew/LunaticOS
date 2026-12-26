@@ -183,3 +183,4 @@ compile "$out/frame-hit-test-test.exe" "$root/tests/frame-hit-test.c" -luxtheme 
     -Wl,--major-subsystem-version,4,--minor-subsystem-version,0
 compile "$out/stretch-centres-test.exe" "$root/tests/stretch-centres.c" -lgdi32
 compile "$out/setupapi-delreg-test.exe" "$root/tests/setupapi-delreg.c" -lsetupapi -luser32 -ladvapi32
+compile "$out/registry-saved-test.exe" "$root/tests/registry-saved.c" -ladvapi32

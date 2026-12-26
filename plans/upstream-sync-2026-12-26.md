@@ -1,7 +1,7 @@
 # Taking upstream win4wine's work of 2026-12-23 to 12-27 into LunaticOS
 
 Status (2026-12-26): **group A is being ported on the bench (the user chose it for before the event, D1)**; B and C come after it.
-Steps 1 and 2 are done; next is step 3, the ten Wine patches: the Status column of [group A](#a-fixes-for-what-a-visitor-or-the-user-can-run-into) and
+Steps 1 and 2 are done; step 3, the ten Wine patches, is under way (in the working tree as U0032 to U0041, one build for all, then one commit per row): the Status column of [group A](#a-fixes-for-what-a-visitor-or-the-user-can-run-into) and
 [As built](#as-built) say how far. The merge mark is not made, so `tools/upstream-sync.py list` still shows all of it.
 
 Asked by the user on 2026-12-26 ("Can you do a sync with upstream? What's new? What's relevant for us?"). How: skill `upstream-sync`.
@@ -40,7 +40,7 @@ works: later ones were tried without the failed ones before them.
 | A3 | `dea30dd5` | We have most of it (`60877391`: a click behind a message box leaves the keyboard to the box). Only to check: when a dialog closes, its owner becomes active, not the window used last | no | check first | **done** 2026-12-26 (bench): seen with Linux programs |
 | A4 | `531fe640` | The volume slider opens again after it closed while opening; the same for the Power Meter | no | yes | **done** 2026-12-26 (bench) |
 | A5 | `45d13217` (not the Windows 7 part) | Notifications: the actions menu does not time out, a critical one does not block the others | no | check first: our host has no timers, so perhaps nothing is left to take | **done** 2026-12-26 (bench): only the menu's part was needed |
-| A6 | 0436 (`b50d3104`) | A registry key created by its full path is saved; before, it and later changes below it could be lost | yes | yes | open |
+| A6 | 0436 (`b50d3104`) | A registry key created by its full path is saved; before, it and later changes below it could be lost | yes | yes | **done** 2026-12-26 (bench) |
 | A7 | 0417 (`f32a8352`) | More than 62 folder windows in one session; from the 63rd on none opened | yes | yes | open |
 | A8 | 0448 (`9dcc26cb`), 0488 (`2b9f3cb6`) | Notepad, WordPad and all that can print start about a second sooner. Ours also calls `cupsGetDests2` at each start | yes | yes | open |
 | A9 | 0459 (`906b5f8f`) | Starting a program does not repaint the whole screen (one line in the server) | yes | yes | open |
@@ -129,6 +129,23 @@ and that nobody may be logged on. Then skill `eeepc`, LOG.md, and there: a start
   taken. The menu had the fault in another place: the proxy's own timer, 40 s after the balloon showed, ended the notification while its
   menu was open, and the choice was lost. Now it arrives after 45 s, 2 of 2, and after 8 s as before. Not needed here: theirs in `notify.c`
   and looking the notification up again after the menu (our list is only read when the menu has closed).
+- **Step 3, the faults on the Wine of 2026-12-25, before the build** (bench, 2026-12-26):
+  - A6: `registry-saved` fails: the creation is not notified, a key below it is not saved.
+  - A7: `many-apartments` hangs with their "wait failed with error 87".
+  - A8: with Avahi running (`avahi-daemon` started by hand; without it the bench does not have the fault) `winspool.drv` takes 1.04 s to load, and Notepad 1.14 s,
+    WordPad 1.20 s to the window. Without Avahi Notepad needs 0.10 s.
+  - A9: **not seen**: in four sessions a program that shows no window did not repaint another one (X damage counted). Upstream says that it hangs on the
+    timing of a logon. Taken all the same: one line, and the cause is plain in the source.
+  - A10: with `tada.wav` as an event's `.Current`, `Windows XP Error.wav`, its `.Default`, played.
+  - A11, 0477: only with Task Manager's "Always On Top" on (it is off here at first): closed over a folder and Notepad, no window was active, 7 of 7.
+  - A11, 0483: a button of a folder's toolbar (Search, Folders) stayed lit after the mouse had left, each time, also after a slow leave. The Start button did not.
+  - A11, 0481: Notepad's File menu stayed on the empty desktop after Win+D, 3 of 3.
+- **Step 3, with the new Wine** (all ten built at once, bench, 2026-12-26):
+  - A6 (U0032): `registry-saved` passes.
+- `.local/wine-upstream` held the source of 2026-12-25, older than L0029–L0054's last forms, so the build began from upstream's Wine again. Its
+  diff is kept in `.local/wine-upstream-backup-2026-12-26.diff`.
+- Upstream has gone on by three commits (`2b9f3cb6..315174fd`: GDI+ faster, a test, Windows 2000's folders). They belong to the next look; everything here
+  is taken from `2b9f3cb6`.
 - **Found on the way, not part of this sync:** a right click on a notification area icon sometimes opens the taskbar's own menu as well as
   the icon's (volume icon and a notification's icon; the same with the WM from before today). Not in BUGS.md yet; to tell the user.
 - Seen on the way, not followed: a WM that takes over in a running session (`pkill -x wm`) while a message box is open does not pass a click on
