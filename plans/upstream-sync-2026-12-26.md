@@ -1,7 +1,8 @@
 # Taking upstream win4wine's work of 2026-12-23 to 12-27 into LunaticOS
 
 Status (2026-12-26): **group A is being ported on the bench (the user chose it for before the event, D1)**; B and C come after it.
-Steps 1 and 2 are done; step 3, the ten Wine patches, is under way (in the working tree as U0032 to U0041, one build for all, then one commit per row): the Status column of [group A](#a-fixes-for-what-a-visitor-or-the-user-can-run-into) and
+Steps 1 to 3 are done and pushed (`6af6a005` to `f74ce31c`). **Step 4, the last look on the bench, is half done** (stopped by the user; what is left is at the end of
+[As built](#as-built)); after it comes step 5, the question about the EeePC. The Status column of [group A](#a-fixes-for-what-a-visitor-or-the-user-can-run-into) and
 [As built](#as-built) say how far. The merge mark is not made, so `tools/upstream-sync.py list` still shows all of it.
 
 Asked by the user on 2026-12-26 ("Can you do a sync with upstream? What's new? What's relevant for us?"). How: skill `upstream-sync`.
@@ -141,13 +142,13 @@ and that nobody may be logged on. Then skill `eeepc`, LOG.md, and there: a start
   - A11, 0483: a button of a folder's toolbar (Search, Folders) stayed lit after the mouse had left, each time, also after a slow leave. The Start button did not.
   - A11, 0481: Notepad's File menu stayed on the empty desktop after Win+D, 3 of 3.
 - **Step 3, with the new Wine** (all ten built at once, bench, 2026-12-26):
-  - A6 (U0032): `registry-saved` passes.
-  - A7 (U0033): `many-apartments` passes, 150 apartments in turn in 1.9 s and twelve at once in 0.5 s. My Documents opened from the desktop and closed 70 times in a row, the slowest in 0.23 s.
-  - A8 (U0034, U0035): with Avahi `winspool.drv` takes 24 ms (1.04 s before), Notepad 0.11 s (1.14 s) and WordPad 0.15 s (1.20 s) to the window. PDF and Laser are in Printers and
+  - A6 (U0032), `1fba0d87`: `registry-saved` passes.
+  - A7 (U0033), `3041b570`: `many-apartments` passes, 150 apartments in turn in 1.9 s and twelve at once in 0.5 s. My Documents opened from the desktop and closed 70 times in a row, the slowest in 0.23 s.
+  - A8 (U0034, U0035), `7a6b2a17`: with Avahi `winspool.drv` takes 24 ms (1.04 s before), Notepad 0.11 s (1.14 s) and WordPad 0.15 s (1.20 s) to the window. PDF and Laser are in Printers and
     Faxes; a queue added or deleted and another default show at the next start of a program, or within 5 s while Printers and Faxes is open; Notepad printed to PDF.
-  - A9 (U0036): the desktop, folders and program starts look right. Whether it helps shows only in a session that has the fault.
-  - A10 (U0037, U0038): the same event opens `tada.wav` now. Checked with the registry value that the control panel writes, not by clicking in it, and in the trace, as the bench has no sound. A file with a Chinese name was not tried.
-  - A11 (U0039 to U0041): Task Manager with "Always On Top" closed over a folder and two Notepads: Notepad active, 7 of 7. Search, Folders and the Start button light under the mouse and go out, after a slow leave and
+  - A9 (U0036), `3fe7dc15`: the desktop, folders and program starts look right. Whether it helps shows only in a session that has the fault.
+  - A10 (U0037, U0038), `dc9d241e`: the same event opens `tada.wav` now. Checked with the registry value that the control panel writes, not by clicking in it, and in the trace, as the bench has no sound. A file with a Chinese name was not tried.
+  - A11 (U0039 to U0041), `f74ce31c`: Task Manager with "Always On Top" closed over a folder and two Notepads: Notepad active, 7 of 7. Search, Folders and the Start button light under the mouse and go out, after a slow leave and
     after 20 quick passes. Notepad's menu is gone after Win+D and does not come back with the window, 3 of 3.
 - `.local/wine-upstream` held the source of 2026-12-25, older than L0029–L0054's last forms, so the build began from upstream's Wine again. Its
   diff is kept in `.local/wine-upstream-backup-2026-12-26.diff`.
@@ -155,8 +156,16 @@ and that nobody may be logged on. Then skill `eeepc`, LOG.md, and there: a start
   is taken from `2b9f3cb6`.
 - **Found on the way, not part of this sync:** a right click on a notification area icon sometimes opens the taskbar's own menu as well as
   the icon's (volume icon and a notification's icon; the same with the WM from before today). Not in BUGS.md yet; to tell the user.
+- **Two more older faults found, not part of this sync** (the same with the Wine of 2026-12-25; not in BUGS.md yet; to tell the user):
+  - A folder that is open already and is run again (Win+R, `c:\windows`) stays behind the active window, 3 of 3.
+  - Once Printers and Faxes was opened and closed, explorer keeps `winspool.drv` loaded, and from then on a queue added or deleted in CUPS does not show in
+    programs (checked for 5.5 s after each change), as only the first program that loads it imports.
 - Seen on the way, not followed: a WM that takes over in a running session (`pkill -x wm`) while a message box is open does not pass a click on
   the disabled window on to the box. A new session does.
+- **Step 4, so far** (2026-12-26, commit `f74ce31c`, new Wine): `tests/wm_steps.sh` passes and `tests/wm_integration.py` passes. In `w4w-sync26`, after a new logon, My Documents,
+  My Computer, Notepad and its Print dialog opened, and a second job reached the PDF printer. **Left:** look at the pictures of that round
+  (`/tmp/w4w-t1.ppm` to `t7.ppm` in the container: folders, a menu, the desktop's menu, Notepad, the Start menu); log off through the Start menu; compare the logs with step 1;
+  a fresh prefix with the new Wine (`bench.sh up` in a new container), which was cut off.
 
 ## B: speed (after the event)
 
