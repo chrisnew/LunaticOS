@@ -37,7 +37,7 @@ works: later ones were tried without the failed ones before them.
 |---|---|---|---|---|---|
 | A1 | `31ff0393` `e2a73896` | Wireless: a wrong key is told in seconds. Ours throws nmcli's answer away (`xptray.c`, "wifi connect"), so it only says "unable to connect" | no | by hand | **done** 2026-12-26 (bench, with a stand-in for `nmcli`) |
 | A2 | `8a7799cc` | A window clicked while the Start menu is open stays active (theirs: about one click in three left none active) | no | by hand | **done** 2026-12-26 (bench) |
-| A3 | `dea30dd5` | We have most of it (`60877391`: a click behind a message box leaves the keyboard to the box). Only to check: when a dialog closes, its owner becomes active, not the window used last | no | check first | open |
+| A3 | `dea30dd5` | We have most of it (`60877391`: a click behind a message box leaves the keyboard to the box). Only to check: when a dialog closes, its owner becomes active, not the window used last | no | check first | **done** 2026-12-26 (bench): seen with Linux programs |
 | A4 | `531fe640` | The volume slider opens again after it closed while opening; the same for the Power Meter | no | yes | **done** 2026-12-26 (bench) |
 | A5 | `45d13217` (not the Windows 7 part) | Notifications: the actions menu does not time out, a critical one does not block the others | no | check first: our host has no timers, so perhaps nothing is left to take | open |
 | A6 | 0436 (`b50d3104`) | A registry key created by its full path is saved; before, it and later changes below it could be lost | yes | yes | open |
@@ -119,7 +119,13 @@ and that nobody may be logged on. Then skill `eeepc`, LOG.md, and there: a start
 - **A2**: seen here in 1 of 20 clicks a second after the menu opened, and in 15 of 80 half a second after: no window active, the keyboard on
   the taskbar. With the fix 0 of 80. `focus_chosen` is a small wrapper around our `focus()`, which passes the activation on to a
   message box itself; theirs (`focus_with_dialog`) is not taken. The new step in `tests/wm_integration.py` fails with the WM before
-  and passes now; `tests/wm_steps.sh` passes unchanged.
+  and passes now; `tests/wm_steps.sh` passes unchanged. `960711b8`.
+- **A3**: Windows programs were right already (Notepad's save question, Character Map used in between: 12 of 12), as an activated box brings its
+  owner up behind it. **Linux programs had the fault**: `tests/owned-dialog.py`, Character Map clicked, the dialog clicked and closed, and
+  Character Map was active. Taken: the part in `unmanage`, and theirs in the proxy's `pass_foreground`. `tests/wm_steps.py` has the case. Its
+  record changed in one older step, for the better: a box that closes no longer gives the keyboard to a topmost balloon for a moment.
+- Seen on the way, not followed: a WM that takes over in a running session (`pkill -x wm`) while a message box is open does not pass a click on
+  the disabled window on to the box. A new session does.
 
 ## B: speed (after the event)
 

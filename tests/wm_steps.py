@@ -609,6 +609,15 @@ try:
     settle()
     message(behind, '_NET_ACTIVE_WINDOW', [1])
     dump('the box answered: the window takes the keyboard again')
+    # A Linux program's dialog closes while another window lies between it and
+    # its owner: the owner is active then, as on Windows.
+    linux = make('linux-owner', 60, 60, 260, 180)
+    asked = make('linux-dialog', 100, 100, 160, 80, owner=linux)
+    between = make('between', 80, 80, 200, 140, hwnd=0x54)
+    message(asked, '_NET_ACTIVE_WINDOW', [1])
+    dump('a dialog activated over another window than its owner')
+    asked.destroy()
+    dump('the dialog closed: its owner has the keyboard')
 finally:
     wm.terminate()
     wm.wait()

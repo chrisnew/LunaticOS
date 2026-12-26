@@ -2093,6 +2093,7 @@ static void icon_name(char *out, size_t size, xcb_window_t w, int small, const c
 static void unmanage(xcb_window_t window_id)
 {
     struct client *c = find_client(window_id);
+    xcb_window_t owner = c && c->kind == KIND_NORMAL ? c->owner : XCB_NONE;
     char name[64];
     list_remove(unmanaged, &unmanaged_count, window_id);
     /* Its dialogs, hidden with it while it was minimized, stay with the
@@ -2137,9 +2138,14 @@ static void unmanage(xcb_window_t window_id)
     if (active == window_id)
     {
         /* Focus the next window still shown, not a minimized one (Wine
-         * withdraws a minimized window that it restores, and maps it again). */
+         * withdraws a minimized window that it restores, and maps it again).
+         * After a dialog that is its owner, as on Windows, also when another
+         * window lies over it: a Linux program's owner does not come up with
+         * its dialog (raise_owners). */
         active = 0;
-        focus_visible();
+        c = find_client(owner);
+        if (c && c->kind == KIND_NORMAL && !c->hidden && !c->held) focus(owner);
+        else focus_visible();
     }
     restack();
     workarea();
