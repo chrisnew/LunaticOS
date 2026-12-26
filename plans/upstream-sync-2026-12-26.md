@@ -43,7 +43,7 @@ works: later ones were tried without the failed ones before them.
 | A6 | 0436 (`b50d3104`) | A registry key created by its full path is saved; before, it and later changes below it could be lost | yes | yes | **done** 2026-12-26 (bench) |
 | A7 | 0417 (`f32a8352`) | More than 62 folder windows in one session; from the 63rd on none opened | yes | yes | **done** 2026-12-26 (bench) |
 | A8 | 0448 (`9dcc26cb`), 0488 (`2b9f3cb6`) | Notepad, WordPad and all that can print start about a second sooner. Ours also calls `cupsGetDests2` at each start | yes | yes | **done** 2026-12-26 (bench) |
-| A9 | 0459 (`906b5f8f`) | Starting a program does not repaint the whole screen (one line in the server) | yes | yes | open |
+| A9 | 0459 (`906b5f8f`) | Starting a program does not repaint the whole screen (one line in the server) | yes | yes | **done** 2026-12-26 (bench): the fault was not seen here, taken for its plain cause |
 | A10 | 0486, 0487 (`d79e230b`) | The sound the user chose plays. Seen in our source: `.Default` is read before `.Current` | yes | yes | open |
 | A11 | 0477 (`885c0cfc`), 0481 (`28c045ff`), 0483 (`d85a7c83`) | The window below a closed topmost one gets active; a minimized window's menu closes; a highlight ends when the mouse has left | yes | yes | open |
 
@@ -145,6 +145,7 @@ and that nobody may be logged on. Then skill `eeepc`, LOG.md, and there: a start
   - A7 (U0033): `many-apartments` passes, 150 apartments in turn in 1.9 s and twelve at once in 0.5 s. My Documents opened from the desktop and closed 70 times in a row, the slowest in 0.23 s.
   - A8 (U0034, U0035): with Avahi `winspool.drv` takes 24 ms (1.04 s before), Notepad 0.11 s (1.14 s) and WordPad 0.15 s (1.20 s) to the window. PDF and Laser are in Printers and
     Faxes; a queue added or deleted and another default show at the next start of a program, or within 5 s while Printers and Faxes is open; Notepad printed to PDF.
+  - A9 (U0036): the desktop, folders and program starts look right. Whether it helps shows only in a session that has the fault.
 - `.local/wine-upstream` held the source of 2026-12-25, older than L0029–L0054's last forms, so the build began from upstream's Wine again. Its
   diff is kept in `.local/wine-upstream-backup-2026-12-26.diff`.
 - Upstream has gone on by three commits (`2b9f3cb6..315174fd`: GDI+ faster, a test, Windows 2000's folders). They belong to the next look; everything here
