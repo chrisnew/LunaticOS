@@ -159,6 +159,7 @@ compile "$out/d2d-effect-object-test.exe" "$root/tests/d2d-effect-object.c" -ld2
 
 compile "$out/print-jobs-test.exe" "$root/tests/print-jobs.c" -lwinspool
 compile "$out/print-changes-test.exe" "$root/tests/print-changes.c" -lwinspool
+compile "$out/print-list-test.exe" "$root/tests/print-list.c"
 
 # Synthetic strings exercise the source parser without reading theme assets.
 python3 "$root/tests/font_parser.py"
