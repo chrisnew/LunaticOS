@@ -336,6 +336,7 @@ U0032-server-save-registry-keys-created-by-full-path.patch
 U0033-combase-one-endpoint-per-process.patch
 U0034-winspool-no-network-look-at-start.patch
 U0035-winspool-load-printers-outside-dllmain.patch
+L0058-winspool-changed-queues-at-start.patch
 U0036-server-keep-window-dpi.patch
 U0037-winmm-mmio-open-unicode-name.patch
 U0038-winmm-playsound-current-first.patch

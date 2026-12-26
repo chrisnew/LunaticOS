@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 345 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 346 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023, L0044) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0054, L0055, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0036, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0209, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0054, L0055, L0058, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0036, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0244, 0245), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -476,6 +476,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0033 | combase: a process has one RPC endpoint for all its COM apartments, as on Windows. Before, each apartment that marshalled an interface registered its own, and the server thread waits for 64 at most: from the 63rd folder window on, XP's explorer opened none until the next logon (`tests/many-apartments.c`). Upstream's 0431 | no | good |
 | U0034 | winspool: a program that can print starts without looking for printers in the network (1 s each time, with Avahi). A hash of what CUPS answers from memory, kept in the registry, tells whether anything changed; the network is looked at by a thread, every 5 minutes at most (`tests/print-list.c`). Upstream's 0301 | no | maybe |
 | U0035 | winspool: `DllMain` only starts a thread that loads the printers, so other threads can load DLLs meanwhile; the first call that needs the printers waits for them. Upstream's 0488 | no | maybe |
+| L0058 | winspool: a program that starts while another has the printers loaded (Notepad open, or Explorer after the first look into Printers and Faxes) asks CUPS for the hash of its own queues, waiting half a second at most, and imports them when they changed since the last import; before, a new queue did not show and a deleted one stayed until every program with `winspool.drv` had ended. Probe `tests/print-list.c` | no | maybe |
 | U0036 | server: a `set_window_pos` without a DPI keeps the window's; the desktop window lost its own, and every program that started then set the desktop's size again, which repainted the whole screen. Upstream's 0235 | no | good |
 | U0037 | winmm: `mmioOpenW` opens the file by its Unicode name; a sound whose name the ANSI code page lacks did not play. Upstream's 0486 | no | good |
 | U0038 | winmm: `PlaySound` plays an event's `.Current` sound, the one chosen in Sounds and Audio Devices, not its `.Default`; an event set to no sound is silent. Upstream's 0487 | no | good |
@@ -701,7 +702,7 @@ The sorting so far:
     window after an outside change, right for every program, but a program's own change would come twice), U0025 (windows
     move off a monitor that is gone, as on Windows; it would go without the shell check and our frames' class name),
     U0034 (no look at the network at a program's start is right for every program, but it rests on 0193–0197's import and on an exact hash),
-    U0035 (DllMain must not wait for a server; built on 0193–0197 and U0034).
+    U0035 (DllMain must not wait for a server; built on 0193–0197 and U0034), L0058 (changed queues seen at a program's start; built on the same).
 - **Not for upstream:** what exists for XP's shell or for LunaticOS's own mechanisms: 0012, 0013, 0014 (XP's explorer and its
   waits), 0015 and 0016 (XP's Display Properties), 0019 (the opt-in itself), 0024, 0025, 0026, 0159 and L0031 (the session, the WM
   and the proxy), 0107 (prefixes that hold Windows 7's shell registrations), 0144 (allows every program: a workaround), 0145 (XP's
