@@ -1,0 +1,153 @@
+# Taking upstream win4wine's work of 2026-12-23 to 12-27 into LunaticOS
+
+Status (2026-12-26): **group A is being ported on the bench (the user chose it for before the event, D1)**; B and C come after it.
+Step 1 is done, step 2 under way: the Status column of [group A](#a-fixes-for-what-a-visitor-or-the-user-can-run-into) and
+[As built](#as-built) say how far. The merge mark is not made, so `tools/upstream-sync.py list` still shows all of it.
+
+Asked by the user on 2026-12-26 ("Can you do a sync with upstream? What's new? What's relevant for us?"). How: skill `upstream-sync`.
+Previous: [upstream-sync-2026-12-22.md](upstream-sync-2026-12-22.md).
+
+Read here: the messages of all 110 of upstream's own commits in `8936c41c..2b9f3cb6` (their v0.21.0 and what came after it; their
+branches `next` and `shared-apps` hold nothing more). The code was read only where this file says so.
+
+**The event is in the week after 2026-12-29** ([floppy.md](floppy.md)). That decides the order below. The timings are upstream's, on their
+machines; nothing was measured or compiled here.
+
+## Decisions
+
+- **D1 (the user, 2026-12-26: A only): what goes in before the event?**
+  - *A only (chosen)*: the fixes in group A, on the bench first and then in one deployment to the EeePC. B and C after the event.
+  - *A and B*: also the speed patches. They promise the most on the Atom, but they change how the server, the registry, painting and
+    resizing work, and there are few days left to find what they break.
+  - *Nothing*: the EeePC stays as it is until after the event, and the whole sync is done then.
+- **D2 (with C, after the event): XP's own Task Manager in place of Wine's?** It is task 5 of [original-parts.md](original-parts.md).
+  Upstream runs it already, so that probe is mostly answered.
+
+## Do their patches fit?
+
+Tried on 2026-12-26 in a scratch tree with our whole series (332 patches), theirs one after the other, without those only for Windows 7.
+Of 76 patches, 50 apply as they are and 8 more with shifted context. 18 need work by hand: 0414, 0415, 0430, 0433, 0439, 0440,
+0445, 0450, 0451, 0452, 0461, 0464, 0465, 0467, 0472, 0474, 0478 and 0479 (their numbers of before `e450367d`, which
+sorted them anew; the files as they were: `git show 'e450367d^:wine/patches/NAME'`). A patch that applies is not yet one that compiles or
+works: later ones were tried without the failed ones before them.
+
+## A: fixes for what a visitor or the user can run into
+
+| # | Theirs | What | Wine? | Fits | Status |
+|---|---|---|---|---|---|
+| A1 | `31ff0393` `e2a73896` | Wireless: a wrong key is told in seconds. Ours throws nmcli's answer away (`xptray.c`, "wifi connect"), so it only says "unable to connect" | no | by hand | open |
+| A2 | `8a7799cc` | A window clicked while the Start menu is open stays active (theirs: about one click in three left none active) | no | by hand | open |
+| A3 | `dea30dd5` | We have most of it (`60877391`: a click behind a message box leaves the keyboard to the box). Only to check: when a dialog closes, its owner becomes active, not the window used last | no | check first | open |
+| A4 | `531fe640` | The volume slider opens again after it closed while opening; the same for the Power Meter | no | yes | **done** 2026-12-26 (bench) |
+| A5 | `45d13217` (not the Windows 7 part) | Notifications: the actions menu does not time out, a critical one does not block the others | no | check first: our host has no timers, so perhaps nothing is left to take | open |
+| A6 | 0436 (`b50d3104`) | A registry key created by its full path is saved; before, it and later changes below it could be lost | yes | yes | open |
+| A7 | 0417 (`f32a8352`) | More than 62 folder windows in one session; from the 63rd on none opened | yes | yes | open |
+| A8 | 0448 (`9dcc26cb`), 0488 (`2b9f3cb6`) | Notepad, WordPad and all that can print start about a second sooner. Ours also calls `cupsGetDests2` at each start | yes | yes | open |
+| A9 | 0459 (`906b5f8f`) | Starting a program does not repaint the whole screen (one line in the server) | yes | yes | open |
+| A10 | 0486, 0487 (`d79e230b`) | The sound the user chose plays. Seen in our source: `.Default` is read before `.Current` | yes | yes | open |
+| A11 | 0477 (`885c0cfc`), 0481 (`28c045ff`), 0483 (`d85a7c83`) | The window below a closed topmost one gets active; a minimized window's menu closes; a highlight ends when the mouse has left | yes | yes | open |
+
+## Group A, step by step
+
+Rules for all of it:
+
+- Read CLAUDE.md, then the skills `upstream-sync` (part 2), `wine-patch` and `bench`. Work on `master` in the main checkout, one commit per
+  row, their author kept (`git commit --author`), their commit and patch number in the body, pushed to `origin`.
+- **Not ours to commit:** `IDEAS.md`, `.claude/skills/bench/SKILL.md`, `.claude/skills/screenshots/SKILL.md`, `.claude/agents/` and
+  `plans/original-parts.md` hold other uncommitted work. Stage files by name, never `git add -A`. This plan goes into the first commit.
+- A bench container of its own, `w4w-sync26`. The other `w4w-*` containers and the worktree `.local/control-panel` belong to other work.
+- See each fault on the bench before its fix, where the table below says how. If it does not show here after an honest try, write that into
+  the row: a small fix whose cause is plain in our code may still go in; A2, A3 and A5 do not go in without seeing the fault.
+- **Only group A.** No patch from B or C, also when it looks easy.
+- **Nothing on the EeePC** without the user's yes.
+
+**Step 1: the bench as it is now.** `tools/bench/bench.sh up w4w-sync26`, then `start w4w-sync26`, and a shot of the desktop. Run
+`tests/wm_steps.py` once before any change (skill `upstream-sync`, part 3): it has to pass.
+
+**Step 2: without Wine**, in this order:
+
+| Row | How | Check |
+|---|---|---|
+| A4 | `git show 531fe640 -- xp-explorer/helpers/xptray.c`, `git apply` (7 lines, applies) | It compiles; the slider opens, closes when another window is clicked, and opens again, ten times |
+| A1 | `31ff0393`, then `e2a73896` on top: `wifi-connect`, `wifi-disconnect` and `wifi-active` in `session/settings.c`, the window in `xptray.c` (around "wifi connect"), `tests/wifi_connect.py`. Only our X11 session with XP | `tests/wifi_connect.py` passes in the container (it brings its own nmcli). The help: if a page says what happens with a wrong key, correct it, and raise extras' `Version` |
+| A2 | `8a7799cc`: `left_shell`, its test in `tests/wm_integration.py`. It builds on `dea30dd5`'s `focus_chosen`; ours passes the activation on in another way (`disabled_window`, `60877391`), so fit it to ours and do not bring theirs in beside it | First without it: Start menu open, click a Notepad window, 20 times; count how often no window is active. After it: 0 of 20. `wm_steps.py` unchanged |
+| A3 | Only the part in `unmanage`: after a dialog its owner gets active | Notepad A with a message box, use window B, then close A's box: XP makes A active. If ours does already, close the row without a change |
+| A5 | `45d13217`. Our `session/notify.c` is another one: no timers, so the first fault (the menu times out) may not exist | `notify-send -u critical`, then a normal one: does the second show? A notification with actions (`notify-send -A`), its menu open for 40 s: does the choice still arrive? Port only what fails; else close the row |
+
+**Step 3: Wine.** Tried on 2026-12-26: these ten apply to our series as it is, at its end, in this order:
+
+| Order | Row | Take | Check |
+|---|---|---|---|
+| 1 | A6 | `take upstream/master 0454-server-save-registry-keys-created-by-full-path.patch` | their `tests/registry-saved.c`: fails before, passes after |
+| 2 | A7 | `take upstream/master 0431-combase-one-endpoint-per-process.patch` | their `tests/many-apartments.c`; 70 folder windows, one after the other, each closed again |
+| 3 | A8 | `take upstream/master 0301-winspool-no-network-look-at-start.patch` | their `tests/print-list.c`; Notepad's start timed before and after; the bench's printers PDF and Laser are in Printers and Faxes, a new queue shows |
+| 4 | A8 | `take upstream/master 0488-winspool-load-printers-outside-dllmain.patch` | with 3; print from Notepad to PDF |
+| 5 | A9 | `take upstream/master 0235-server-keep-window-dpi.patch` | a program starts, the desktop looks right |
+| 6 | A10 | `take upstream/master 0486-winmm-mmio-open-unicode-name.patch` | with 7 |
+| 7 | A10 | `take upstream/master 0487-winmm-playsound-current-first.patch` | another sound chosen for an event in Sounds and Audio Devices: `WINEDEBUG=+winmm,+mmio` names the chosen file |
+| 8 | A11 | `take upstream/master 0258-win32u-external-activate-below-topmost.patch` | Task Manager opened over Notepad and closed: Notepad is active |
+| 9 | A11 | `take upstream/master 0483-win32u-track-mouse-leave-over-other-window.patch` | it compiles; tooltips and hot buttons still work |
+| 10 | A11 | `take 'e450367d^' 0481-win32u-end-menu-of-minimized-window.patch` (`upstream/master`'s form, 0259, does **not** apply here) | a menu open in Notepad, Win+D: the menu is gone |
+
+- `take` is `python3 tools/upstream-sync.py take REF FILE`, without `--after`: the end of the series. They get U0032 to U0041. Their tests come
+  with `git show upstream/master:tests/NAME`, with a line in `tests/build.sh`.
+- For each: the numbers it cites rewritten to ours (`numbers`), the `Upstream:` verdict, its row, the counts and the lists in
+  docs/patches.md and docs/README.md. Theirs are 0301 → U0034 and so on: put this into the commit body.
+- One Wine build for all ten (`wine/container-build.sh`), after the check of the whole series on a clean tree (skill `upstream-sync`, part 2).
+  To see the faults before it, use the Wine that is there now. If one patch makes trouble, take it out again and say so here; the others go on.
+
+**Step 4: a last look on the bench** with everything: log on, open and close folders, menus, Notepad, print, log off; `session` logs without
+new errors against step 1. `tests/wm_steps.py` again.
+
+**Step 5: stop and ask the user** for the deployment to the EeePC: what goes there (the commits, one Wine, the bridge), that it needs a log-off,
+and that nobody may be logged on. Then skill `eeepc`, LOG.md, and there: a start of Notepad timed, a wrong Wi-Fi key, the Start menu click.
+
+**Stop and ask earlier** when a fix needs more than its own lines (another of their patches first, a change of a patch of ours), or when
+`master` has got commits from another session that touch the same files.
+
+## As built
+
+- **Step 1** (2026-12-26, `197c4967`): `w4w-sync26` made, the session starts, `tests/wm_steps.sh` passes. Its logs, to compare with in
+  step 4, hold only these errors: Vulkan, `winemenubuilder`, Kerberos, `themeui.dll`, and the two COM classes `{3fc0b520…}` and `{dd522acc…}`.
+- **A4**: seen here. The icon clicked and Notepad clicked 480 to 600 ms later (the slider comes up after the double-click time): from the first
+  time on the slider did not open any more, 13 of 13. With the fix it opened each time, 10 of 10. The Power Meter's half was not tried
+  (the bench has no battery).
+
+## B: speed (after the event)
+
+| # | Theirs | What they say |
+|---|---|---|
+| B1 | 0460, 0443 | Calls to 32-bit window procedures take a third of the time (all of XP's Explorer is 32-bit); each server request without two system calls |
+| B2 | 0413–0416, 0438–0442, 0445, 0451, 0452, 0455–0457, and the later 0475, 0476 | Answers from the registry, folders, drives and themes are remembered. A folder of 5000 files opens in 0.8 s, not 4 |
+| B3 | 0444, 0470, 0471, `546bc1ce` | Programs and the logon start faster: the list of fonts in a file, the desktop beside the services, fewer nmcli |
+| B4 | 0427–0435, 0449, 0450, 0458, 0461–0467, `359c335e` | Painting, maximizing, lists and stretched wallpapers (four times as fast) |
+| B5 | 0472, 0474, `0a505c52` | A dragged border follows the pointer. The most work: it meets our L0014, 0083 and 0203. Their `frames.c` we do not have |
+| B6 | `0996c318`, `9e2fdfbd` with `e150241a`, 0437 | The WM's clicks and restacks, an idle tray, shorter stops when the registry is saved |
+
+Take them group by group and measure each on the EeePC. Some of it we solved another way (L0004 against 0464, bridge-requests.md).
+
+## C: things to see, and setup (after the event)
+
+| # | Theirs | What |
+|---|---|---|
+| C1 | 0418–0424, `139157ca` | XP's own Task Manager, with the Linux processes in it (D2) |
+| C2 | 0426, 0468, 0469, 0477–0480 (the later numbers), `e950a5b6` | The Command Prompt as on XP: classic frame, the shortcut's name and icon, menus, paste, and XP's own Properties |
+| C3 | 0476, 0478, 0479 (`cc7ff9e3`, `91c80d68`, `536655a1`), `6917ee4e` | A drive's real file system, programs open folders in Explorer, Shared Documents has its name. Our own `ncpa.cpl` stays |
+| C4 | 0447 (`c6ae4a93`) | **Fresh installs only:** our release build has the fault too. In `.local/wine-install-release` 1449 of 1491 modules are not aligned to pages, so no program shares them (theirs: 248 against 143 MB of private memory in a session). The EeePC runs a development build, where 0 of 1501 are |
+| C5 | `f73bfa5f` with `bd081144`, `f38ff1d2`, `6d8cea99` | A new Wine updates the prefix once, not two or three times; setup under a running session leaves it alone |
+| C6 | `b0d923bb` (X11 part) | Brightness keys. First see whether the EeePC's keys work by themselves |
+| C7 | 0484, 0481 (the later number) | ReplaceFile keeps attributes; installed programs find Windows 10 (theirs is for the shared prefix: read it before deciding) |
+
+## Not taken
+
+- Windows 7, Windows 2000, ReactOS and Wayland; the patches only for them (0425, 0453, 0454, 0473, 0480, 0482, 0483 and the later 0482,
+  0484, 0485).
+- One prefix for all shells and "win4wine Settings", which updates, switches and adds shells: we have one shell.
+- The bridge in their releases, their INSTALL and docs, the renumbering `e450367d`, 386 builds.
+- 0446 (ntsync's own header): our container build already has it. The EeePC uses ntsync.
+- `cf38f22a` (fcitx5), 0475 (`DOTNET_ROOT`), `86cbe274` (Chinese media): not our setup.
+- `4005af2a` (packages installed again): our `setup.sh` asks for each package alone and has not that fault.
+
+## Next
+
+Group A, as above. The merge mark comes only when B and C are done or decided, so `list` goes on showing all 110 commits until then.

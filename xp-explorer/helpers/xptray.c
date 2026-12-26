@@ -2121,6 +2121,7 @@ static INT_PTR CALLBACK volume_proc(HWND dialog, UINT message, WPARAM wparam, LP
 static void show_popup(void)
 {
     static HMODULE sndvol;
+    if (popup && !IsWindow(popup)) popup = NULL;
     if (popup) return;
     if (!sndvol)
     {
@@ -2133,6 +2134,11 @@ static void show_popup(void)
         sndvol = xp_module(L"sndvol32.exe");
     }
     if (sndvol) popup = CreateDialogParamW(sndvol, MAKEINTRESOURCEW(106), NULL, volume_proc, 0);
+    /* The flyout destroys itself when it loses the activation, which can be
+     * inside WM_INITDIALOG (another window took the foreground meanwhile):
+     * CreateDialog returns the handle all the same, of a window that is gone,
+     * and WM_DESTROY has already come. Kept, it would stop every later click. */
+    if (popup && !IsWindow(popup)) popup = NULL;
 }
 
 /* Power Meter: batmeter's page inside stobject's frame. */
@@ -2209,6 +2215,7 @@ static INT_PTR CALLBACK power_meter_proc(HWND dialog, UINT message, WPARAM wpara
 static void show_power_meter(void)
 {
     static HMODULE stobject;
+    if (power_meter && !IsWindow(power_meter)) power_meter = power_page = NULL;
     if (power_meter)
     {
         SetForegroundWindow(power_meter);
