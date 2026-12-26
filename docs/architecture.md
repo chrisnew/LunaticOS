@@ -87,6 +87,8 @@ fitted into its frame (`_NET_FRAME_EXTENTS`) is not placed again. A WM that ends
 - Reads `_MOTIF_WM_HINTS`: a Linux window that asks for no decorations, because it draws its own title bar (GTK's header bars) or wants
   none, gets no XP frame, as XP leaves programs with their own frame alone (Winamp). It keeps its stand-in window, whose non-client area
   is empty (`WM_NCCALCSIZE` in the proxy), so the taskbar, Alt+Tab, Show Desktop and window snapping treat it as any other window.
+- Drags and sizes a Linux window when its program asks for it (`_NET_WM_MOVERESIZE`), as Firefox, GTK, Qt and Chromium do for a title
+  bar they draw themselves. Firefox does not move at all without it. Wine's windows keep Win32's own loop (Wine patch L0056).
 - Automatically redirects Wine's windows (except proxy frames) with Composite, so the X server keeps their contents (`composite` in
   `session.json`, default `true`). When moving or closing a window uncovers a Wine window, the X server shows its contents as they were,
   so it never shows black until that window's process repaints (Wine makes the background of its X windows black). Linux windows repaint
