@@ -1910,6 +1910,37 @@ static void focus(xcb_window_t w)
     redraw_native(w);
 }
 
+/* The window that a choice took the keyboard to from the taskbar or the Start
+ * menu, and until when the taskbar may not have it back. Explorer closes the
+ * menu when it loses the keyboard, and then activates the taskbar: that request
+ * came some 10 ms after the click and won over the clicked window. On Windows
+ * the clicked window stays active. Anything the user does after the choice
+ * ends this. */
+#define SHELL_CLOSES 1000
+static struct
+{
+    xcb_window_t window;
+    int64_t until;
+} left_shell;
+
+/* The user chose W (a click, a taskbar button, Alt+Tab). */
+static void focus_chosen(xcb_window_t w)
+{
+    struct client *before = find_client(focused_client());
+    int from_shell = before && (before->kind == KIND_DOCK || before->kind == KIND_POPUP);
+    focus(w);
+    if (!from_shell || !active) return;
+    left_shell.window = active; /* W, or the message box it waits for */
+    left_shell.until = now_ms() + SHELL_CLOSES;
+}
+
+/* Whether the taskbar's request for the keyboard comes from the menu that the
+ * user has just left. */
+static int left_the_shell(const struct client *c)
+{
+    return c && c->kind == KIND_DOCK && left_shell.until && now_ms() < left_shell.until && active == left_shell.window;
+}
+
 /* Focus the topmost client that is shown, or else XP's desktop, or
  * nothing: XP activates the next window in its Z-order when the active one
  * goes, which is the one used last, as activating a window raises it. (The
@@ -4053,7 +4084,7 @@ static void commands(void)
         if (!strcmp(op, "switch") && c && c->kind == KIND_NORMAL)
         {
             /* Alt+Tab chose this window, which may also be a Wine one. */
-            focus(c->id);
+            focus_chosen(c->id);
         }
         else if (c && c->kind == KIND_NORMAL && !c->hwnd)
         {
@@ -4077,7 +4108,7 @@ static void commands(void)
                 }
             }
             else if (!strcmp(op, "restore")) maximize(c->id, 1);
-            else if (!strcmp(op, "activate")) focus(c->id);
+            else if (!strcmp(op, "activate")) focus_chosen(c->id);
             else if (!strcmp(op, "show")) { if (c->hidden) unhide(c); }
             else if (!strcmp(op, "minimize"))
             {
@@ -4310,12 +4341,13 @@ static void handle_event(xcb_generic_event_t *ev)
     case XCB_BUTTON_PRESS:
     {
         xcb_button_press_event_t *e = (void *)ev;
+        left_shell.until = 0;
         if (e->state & XCB_MOD_MASK_1 && e->event == root && e->child)
         {
             struct client *child = find_client(e->child);
             if (child && child->kind == KIND_NORMAL)
             {
-                focus(e->child);
+                focus_chosen(e->child);
                 xcb_get_geometry_reply_t *g = get_geometry(e->child);
                 if (g)
                 {
@@ -4336,7 +4368,7 @@ static void handle_event(xcb_generic_event_t *ev)
         {
             struct client *c = find_client(e->event);
             if (c && (c->kind == KIND_DESKTOP || c->kind == KIND_DOCK)) focus_shell(e->event, e->time);
-            else focus(e->event);
+            else focus_chosen(e->event);
             xcb_allow_events(conn, XCB_ALLOW_REPLAY_POINTER, XCB_CURRENT_TIME);
         }
         break;
@@ -4368,6 +4400,7 @@ static void handle_event(xcb_generic_event_t *ev)
     {
         xcb_key_press_event_t *e = (void *)ev;
         const char *script = type == XCB_KEY_PRESS ? volume_script(e->detail) : NULL;
+        if (type == XCB_KEY_PRESS) left_shell.until = 0;
         if (script) volume_key(script);
         else if (type == XCB_KEY_PRESS && is_print(e->detail) && !shell_combo_active)
         {
@@ -4473,7 +4506,13 @@ static void handle_event(xcb_generic_event_t *ev)
             struct client *native = c && c->kind == KIND_PROXY ? find_client(frame_native(c->id)) : NULL;
             /* Wine asks for a frame that it has restored; the user minimized
              * the window meanwhile, which the proxy has yet to follow. */
-            if (!native || !native->hidden || now_ms() >= c->minimize_echo) focus(e->window);
+            if (!native || !native->hidden || now_ms() >= c->minimize_echo)
+            {
+                if (native) focus_chosen(e->window); /* the frame was clicked */
+                /* Again, since Wine has made the taskbar its foreground window. */
+                else if (left_the_shell(c)) focus(left_shell.window);
+                else focus(e->window);
+            }
         }
         else if (e->type == A._NET_CLOSE_WINDOW) close_window(e->window);
         else if (e->type == A.WM_CHANGE_STATE && values[0] == 3)

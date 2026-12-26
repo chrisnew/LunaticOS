@@ -127,6 +127,24 @@ try:
     windows.remove(second)
     d.flush()
     wait(lambda: f'{second.id:x}\t' not in (ipc / 'windows.tsv').read_text(), 'second removed')
+    # Explorer asks for its taskbar as it closes the Start menu, just after a
+    # click elsewhere: the clicked window stays active. After a key it may.
+    def ask_for_taskbar():
+        root.send_event(protocol.event.ClientMessage(window=dock, client_type=atom('_NET_ACTIVE_WINDOW'),
+                                                     data=(32, [2, 0, 0, 0, 0])),
+                        event_mask=X.SubstructureRedirectMask | X.SubstructureNotifyMask)
+        d.flush()
+        time.sleep(.3)
+    subprocess.run(['xdotool', 'mousemove', '10', str(g.height - 10), 'click', '1'], check=True)
+    wait(lambda: d.get_input_focus().focus.id == dock.id, 'taskbar clicked')
+    subprocess.run(['xdotool', 'mousemove', '100', '250', 'click', '1'], check=True)
+    wait(lambda: prop(root, '_NET_ACTIVE_WINDOW') == [first.id], 'window clicked from the taskbar')
+    ask_for_taskbar()
+    wait(lambda: prop(root, '_NET_ACTIVE_WINDOW') == [first.id] and d.get_input_focus().focus.id == first.id,
+         'the clicked window stays active')
+    subprocess.run(['xdotool', 'key', 'super'], check=True)
+    ask_for_taskbar()
+    wait(lambda: d.get_input_focus().focus.id == dock.id, 'the taskbar gets the keyboard after the Windows key')
     d.set_input_focus(X.PointerRoot, X.RevertToPointerRoot, X.CurrentTime)
     d.flush()
     (ipc / 'single.tmp').write_text(f'minimize {first.id:x}\n')
@@ -135,7 +153,7 @@ try:
     time.sleep(.3)
     assert first.get_attributes().map_state != X.IsViewable
     print('PASS: workarea, native snapshot, Alt+Tab, shell keys, desktop focus, Alt+F4 on the desktop, Show Desktop, minimize, restore, '
-          'activation, close')
+          'activation, close, a click out of the taskbar')
 finally:
     for w in windows:
         try:

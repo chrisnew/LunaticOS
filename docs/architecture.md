@@ -72,6 +72,8 @@ fitted into its frame (`_NET_FRAME_EXTENTS`) is not placed again. A WM that ends
   taskbar takes room on its own monitor only. A maximized Linux window covers the work area of the monitor it is on. Linux windows
   on a monitor that is gone move to the nearest one that is there.
 - Activates windows on click. Clicking the desktop or the taskbar gives it the keyboard.
+  A window clicked while the Start menu or the taskbar has the keyboard stays the active one: Explorer asks for its taskbar as it closes
+  the menu, and the WM declines that until the user does something else, for a second at most.
   A window that appears gets the keyboard, unless it maps with `_NET_WM_USER_TIME` 0: Wine sets that for a window it
   shows without activation (mshtml's tooltips, which Wine manages), and the WM then only raises it.
   Windows owned by a raised window (`WM_TRANSIENT_FOR`; modal dialogs and the like) are kept above it, as in Windows.

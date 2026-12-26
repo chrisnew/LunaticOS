@@ -138,7 +138,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 
 | Test | What it covers |
 |---|---|
-| `tests/wm_integration.py` | The WM alone (Alt+Tab, focus, minimizing, passing on the Windows key). Runs against either WM |
+| `tests/wm_integration.py` | The WM alone (Alt+Tab, focus, minimizing, passing on the Windows key, a click out of the taskbar). Runs against either WM |
 | `tests/wm_steps.py` | Drives the WM through frames, commands, icons, maximizing and stacking and compares its state after each step with `tests/wm_steps.txt` (recorded when the Python WM, retired on 2026-12-06, and `wm.c` gave the same; run it on a fresh Xvfb, or on this machine with `tests/wm_steps.sh`, which builds `wm.c` and runs it in the bench image). After a deliberate change to the WM's behaviour, check it and write the record again with `--record`, and read the diff of the record: only the steps meant to change may differ |
 | `tests/wm_monitors.py` | Two monitors without Wine: a Linux window maximized on each covers that monitor's work area, and Win+Shift+arrows reach the proxy with their Shift. Needs an empty X display of 1600x600 (`Xvfb :9 -screen 0 1600x600x24`) and an IPC directory of mode 0700 |
 | `tests/owned-dialog.py [--nested]` | A GTK 3 window with dialogs transient for it (and a dialog's dialog): minimizing it hides them, restoring brings them back (plans/wm-owned-windows.md); in a session, on the bench or the EeePC |
