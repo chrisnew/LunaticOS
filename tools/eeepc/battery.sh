@@ -1,9 +1,9 @@
 #!/bin/sh
 # The battery's draw on the EeePC, sampled there on its own so that ssh stays quiet while it runs.
 #
-#   scp tools/eeepc/battery.sh 192.168.1.9:/tmp/w4w-battery.sh
-#   ssh 192.168.1.9 'nohup sh /tmp/w4w-battery.sh /tmp/w4w-bat-NAME.txt 300 10 >/dev/null 2>&1 &'
-#   (wait SECONDS) ssh 192.168.1.9 cat /tmp/w4w-bat-NAME.txt
+#   scp tools/eeepc/battery.sh eeepc:/tmp/w4w-battery.sh
+#   ssh eeepc 'nohup sh /tmp/w4w-battery.sh /tmp/w4w-bat-NAME.txt 300 10 >/dev/null 2>&1 &'
+#   (wait SECONDS) ssh eeepc cat /tmp/w4w-bat-NAME.txt
 #
 # Writes one line per sample (seconds, mA, V, W), then the mean W, the capacity before and after, and how
 # long each CPU idle state held cpu0 meanwhile. Only meaningful on battery: it stops if the charger is in.

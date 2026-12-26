@@ -169,7 +169,7 @@ and all 244 patches applied to an unmodified Wine 11.0 (`w4w patch-state --apply
 - D2 → A: `tools/eeepc/libpciaccess/build.sh` copies the libpciaccess-dev it builds (`03bba0b`); on the EeePC, logged off,
   `apt-get install ./libpciaccess-dev_0.17-3+w4w1_amd64.deb libdw-dev/trixie-backports libelf-dev/trixie-backports`
   (dry run first with the GStreamer -dev packages: 27 to install, nothing removed), `apt-mark hold libpciaccess-dev`.
-- Checkout `03bba0b`; `wine/container-build.sh --deploy 192.168.1.9` (debug build up to 0244, exit 0); then
+- Checkout `03bba0b`; `wine/container-build.sh --deploy eeepc` (debug build up to 0244, exit 0); then
   `scripts/setup.sh --media ISO` there, detached, log `~/setup-followup.log`: **1267 s, exit 0**; it installed the GStreamer
   and XComposite -dev packages, extras 61, `+media4` (XP's WMA/WMV decoders registered: checked in `system.reg`).
   tools/eeepc/LOG.md entry of 2026-12-13.

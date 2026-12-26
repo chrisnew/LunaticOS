@@ -95,7 +95,7 @@ file to stdout.
 cd ~/Work/private/win4wine            # the checkout
 mkdir -p .local/search-research/cd
 ISO='~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso'
-ssh 192.168.1.9 "7z l $ISO" | grep -i -E 'I386/(SRCHUI|SRCHCTLS|MSGR3EN|NLS302EN|ROVER|COURTNEY|EARL|SRCHASST|AGENT|AGT|MSLWVTTS|MSXML3)' \
+ssh eeepc "7z l $ISO" | grep -i -E 'I386/(SRCHUI|SRCHCTLS|MSGR3EN|NLS302EN|ROVER|COURTNEY|EARL|SRCHASST|AGENT|AGT|MSLWVTTS|MSXML3)' \
     | awk '{print $NF}' > .local/search-research/cd-list.txt
 for x in BALLOON.XS_ BAR.XS_ CHARCHSR.XM_ CHARCTXT.XM_ ERROR.XM_ FINISH.XM_ INDXSVC.XM_ INETFIND.XM_ INETOPTS.XM_ \
          INETPREF.XM_ INETSRCH.XM_ INTENTS.XM_ INTRO.XM_ LCLADV.XM_ LCLADVD.XM_ LCLADVDF.XM_ LCLADVMM.XM_ LCLCOMP.XM_ \
@@ -103,7 +103,7 @@ for x in BALLOON.XS_ BAR.XS_ CHARCHSR.XM_ CHARCTXT.XM_ ERROR.XM_ FINISH.XM_ INDX
          LCLSIZE.XM_ LCLSRCH.XM_ LCLTECHY.XM_; do echo "I386/$x"; done >> .local/search-research/cd-list.txt
 wc -l .local/search-research/cd-list.txt
 while read -r f; do
-    ssh -n 192.168.1.9 "7z x -so $ISO '$f'" > ".local/search-research/cd/$(basename "$f")"
+    ssh -n eeepc "7z x -so $ISO '$f'" > ".local/search-research/cd/$(basename "$f")"
 done < .local/search-research/cd-list.txt
 ls -l .local/search-research/cd | awk '$5 == 0 {print "EMPTY:", $NF}'
 ```

@@ -9,8 +9,8 @@ It is the user's live machine. **Ask before changing anything on it** (packages,
 checkout) and before killing processes. Input from `drive` or `insession` lands in the user's session: ask, and have them leave
 the machine alone meanwhile. Reading is fine without asking: logs, `ps`, screenshots, `sample`.
 
-How to reach it is in `CLAUDE.local.md`. `tools/eeepc/eee.sh` takes the host from `$EEEPC` or `.local/eeepc-host` (not in
-Git; write the host from `CLAUDE.local.md` there if it is missing). The machine, its numbers so far and the other tools are in
+Its hostname is `eeepc`: `ssh eeepc`. Use the name, never an IP address. `tools/eeepc/eee.sh` takes the host from `$EEEPC` or
+`.local/eeepc-host` (not in Git; write `eeepc` there if it is missing). The machine, its numbers so far and the other tools are in
 [tools/eeepc/README.md](../../../tools/eeepc/README.md).
 
 ## From here
@@ -47,7 +47,7 @@ $E insession probe.sh                          # a script from here, run inside 
    |---|---|
    | proxy, xp-explorer, xptray (bridge) | `bridge-wm/build.sh` there; reload with `pkill -x proxy.exe` **only after checking no Windows program is open** (the shell restarts and ends them all). Never `pkill -f` with a pattern that is in the ssh command line: it kills the ssh shell |
    | WM, supervisor, session scripts | the user logs off and on (the session ends when the WM exits). A WM change is checked with `tests/wm_steps.py` (here: `tests/wm_steps.sh`) |
-   | Wine | the user logs off; here `wine/container-build.sh --deploy HOST`; then there the prefix additions as `scripts/setup.sh` runs them after a Wine build: `.local/bin/w4w extras`, `.local/bridge/linux-apps`, `.local/bin/w4w pins` in `xvfb-run`, then `wineserver -k` and `-w`, then `.local/bin/w4w stage PREFIX --wine WINE` in an `xvfb-run` of its own (XP's registry profile, which would else keep the next login waiting; about 9 minutes in all): `tools/eeepc/prefix-steps.sh` does them (its head has the commands). A session needs the user's password: ask them to log on |
+   | Wine | the user logs off; here `wine/container-build.sh --deploy eeepc`; then there the prefix additions as `scripts/setup.sh` runs them after a Wine build: `.local/bin/w4w extras`, `.local/bridge/linux-apps`, `.local/bin/w4w pins` in `xvfb-run`, then `wineserver -k` and `-w`, then `.local/bin/w4w stage PREFIX --wine WINE` in an `xvfb-run` of its own (XP's registry profile, which would else keep the next login waiting; about 9 minutes in all): `tools/eeepc/prefix-steps.sh` does them (its head has the commands). A session needs the user's password: ask them to log on |
    | prefix additions (`w4w extras`, its `Version`) | as for Wine, without the build |
 
    A Wine install copied while a session runs waits in `.local/wine-install.incoming`. Run `--deploy` again after logging out.

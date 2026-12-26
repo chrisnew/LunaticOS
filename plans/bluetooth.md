@@ -542,7 +542,7 @@ Steps:
   Bluetooth keyboard, an older phone or headset)? (b) may Wine with L0011 be deployed to the EeePC and setup run (needs
   them logged off)? Meanwhile 7b starts on the bench.
   **Answers:** (a) a Bluetooth keyboard; (b) yes, the user logs off. Steps then: checkout `fork/master`,
-  `bridge-wm/build.sh` there (the applet), `wine/container-build.sh --deploy 192.168.1.9` here,
+  `bridge-wm/build.sh` there (the applet), `wine/container-build.sh --deploy eeepc` here,
   `tools/eeepc/prefix-steps.sh` there (extras put the applet in), LOG.md entry; then the user logs on and pairs the
   keyboard through the wizard.
   **Done 22:21-22:44:** logged off at 22:20; checkout fa6f86cb, bridge built, Wine with L0011 deployed, prefix steps
@@ -671,7 +671,7 @@ by `pactl set-card-profile`. If it is taken up again: option (b), after a look a
   it (`Device1.Connect`), so PulseAudio makes a new card with A2DP. Simple, but the other boxes then do nothing.
 
 With the user logged off: checkout to `fork/master` (bce6db7e or later), `wine/container-build.sh --deploy
-192.168.1.9` (L0012), `bridge-wm/build.sh` there (the applet); LOG.md entry ("Setup: yes", the applet and Wine come
+eeepc` (L0012), `bridge-wm/build.sh` there (the applet); LOG.md entry ("Setup: yes", the applet and Wine come
 through setup and the logon's stage). Then the user logs on, the JBL GO switched on: Properties → Services (expected:
 Audio Sink, Handsfree Telephony, Remote Control, Remote Control Target; to see which UUIDs the real speaker offers),
 Audio Sink off/on with Apply (the sound should leave the speaker and come back), a rename and back (`bluetoothctl
@@ -702,7 +702,7 @@ the page shows it checked again when opened anew. Said in the patch's verdict an
 - `go test ./...` in `w4w`: extract and extras pass; `internal/stage` fails `TestQuickLaunchKept` (and, here,
   `TestQuickLaunchLanguage`) on HEAD without this change too: older, not ours.
 - **The EeePC step (asks the user first; they log off for the Wine):** checkout to master; `wine/container-build.sh
-  --deploy 192.168.1.9` (L0010); restore Wine's own `syswow64/irprops.cpl` there (put over by hand on 2026-12-20, LOG.md;
+  --deploy eeepc` (L0010); restore Wine's own `syswow64/irprops.cpl` there (put over by hand on 2026-12-20, LOG.md;
   from `.local/wine-install/lib/wine/i386-windows/irprops.cpl`); then `scripts/setup.sh --media
   ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (keeps the deployed Wine, extracts the
   tray group again, extras 67). Then the user logs on: the JBL GO through the wizard should play at once (6b), and its

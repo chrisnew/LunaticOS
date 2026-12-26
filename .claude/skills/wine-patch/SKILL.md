@@ -66,7 +66,7 @@ wine/patch-edit.py sync                      # checks that the series gives the 
   runs Wine and your programs on an emulated PC without them (its head has the usage; no XP session, times mean little).
   `tests/net11/build.sh` makes two .NET 11 programs for it.
 - The bench sees a new `.local/wine-install` at once: `bench.sh stop`, `wine/container-build.sh`, `bench.sh start`.
-- On the EeePC: `wine/container-build.sh --deploy HOST` with the user logged off (`eeepc` skill), then the prefix additions,
+- On the EeePC: `wine/container-build.sh --deploy eeepc` with the user logged off (`eeepc` skill), then the prefix additions,
   and a `LOG.md` entry.
 
 ## Committing
