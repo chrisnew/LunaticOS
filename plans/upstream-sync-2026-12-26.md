@@ -45,7 +45,7 @@ works: later ones were tried without the failed ones before them.
 | A8 | 0448 (`9dcc26cb`), 0488 (`2b9f3cb6`) | Notepad, WordPad and all that can print start about a second sooner. Ours also calls `cupsGetDests2` at each start | yes | yes | **done** 2026-12-26 (bench) |
 | A9 | 0459 (`906b5f8f`) | Starting a program does not repaint the whole screen (one line in the server) | yes | yes | **done** 2026-12-26 (bench): the fault was not seen here, taken for its plain cause |
 | A10 | 0486, 0487 (`d79e230b`) | The sound the user chose plays. Seen in our source: `.Default` is read before `.Current` | yes | yes | **done** 2026-12-26 (bench) |
-| A11 | 0477 (`885c0cfc`), 0481 (`28c045ff`), 0483 (`d85a7c83`) | The window below a closed topmost one gets active; a minimized window's menu closes; a highlight ends when the mouse has left | yes | yes | open |
+| A11 | 0477 (`885c0cfc`), 0481 (`28c045ff`), 0483 (`d85a7c83`) | The window below a closed topmost one gets active; a minimized window's menu closes; a highlight ends when the mouse has left | yes | yes | **done** 2026-12-26 (bench) |
 
 ## Group A, step by step
 
@@ -147,6 +147,8 @@ and that nobody may be logged on. Then skill `eeepc`, LOG.md, and there: a start
     Faxes; a queue added or deleted and another default show at the next start of a program, or within 5 s while Printers and Faxes is open; Notepad printed to PDF.
   - A9 (U0036): the desktop, folders and program starts look right. Whether it helps shows only in a session that has the fault.
   - A10 (U0037, U0038): the same event opens `tada.wav` now. Checked with the registry value that the control panel writes, not by clicking in it, and in the trace, as the bench has no sound. A file with a Chinese name was not tried.
+  - A11 (U0039 to U0041): Task Manager with "Always On Top" closed over a folder and two Notepads: Notepad active, 7 of 7. Search, Folders and the Start button light under the mouse and go out, after a slow leave and
+    after 20 quick passes. Notepad's menu is gone after Win+D and does not come back with the window, 3 of 3.
 - `.local/wine-upstream` held the source of 2026-12-25, older than L0029–L0054's last forms, so the build began from upstream's Wine again. Its
   diff is kept in `.local/wine-upstream-backup-2026-12-26.diff`.
 - Upstream has gone on by three commits (`2b9f3cb6..315174fd`: GDI+ faster, a test, Windows 2000's folders). They belong to the next look; everything here

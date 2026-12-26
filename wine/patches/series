@@ -337,3 +337,6 @@ U0035-winspool-load-printers-outside-dllmain.patch
 U0036-server-keep-window-dpi.patch
 U0037-winmm-mmio-open-unicode-name.patch
 U0038-winmm-playsound-current-first.patch
+U0039-win32u-external-activate-below-topmost.patch
+U0040-win32u-track-mouse-leave-over-other-window.patch
+U0041-win32u-end-menu-of-minimized-window.patch
