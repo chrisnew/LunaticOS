@@ -159,7 +159,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   (`loginctl terminate-session`), 16:04 to 16:29:
   - `apt-get install ufw` (0.36.2-9), as `setup.sh` does. It is off (`ufw status`: inactive), and ssh is untouched.
   - `git fetch fork && git checkout -B master fork/master` (60877391, before: 3b317ce8), `w4w/build.sh`, `w4w extract --missing` and the files
-    it asked for from the XP ISO, `bridge-wm/build.sh`, `samba-setup` and `account-setup`, `wine/container-build.sh --deploy eeepc`,
+    it asked for from the XP ISO, `bridge-wm/build.sh`, `samba-setup` and `account-setup`, `wine/container-build.sh --deploy cr-eeepc`,
     `tools/eeepc/prefix-steps.sh` (772 s).
   - The new root part: `/usr/local/libexec/win4wine-firewall` with its polkit action.
 - **Why:** the two faults that the check of the consoles found, the WM's fix for modal dialogs ([plans/mmc.md](../../plans/mmc.md) task 16), and
@@ -183,7 +183,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 - **What:** at the user's request ("feel free to log off the session on the EeePC and deploy things there"), with nobody logged on:
   - Before 14:00: checkout 25e2026f, `bridge-wm/build.sh`, `w4w/build.sh`, `tools/eeepc/prefix-steps.sh` (488 s): extras 87.
-  - 14:24: `wine/container-build.sh --deploy eeepc` (Wine up to L0036).
+  - 14:24: `wine/container-build.sh --deploy cr-eeepc` (Wine up to L0036).
   - 14:30 to 14:53, as setup.sh does it: `git fetch fork && git checkout -B master fork/master` (3b317ce8), `w4w/build.sh`,
     `w4w extract --only=mmc ISO .local/assets` (`--missing` asked for it), `bridge-wm/build.sh`, `sudo .local/bridge/samba-setup --user cr` and
     `sudo .local/bridge/account-setup --user cr`, `tools/eeepc/prefix-steps.sh` (768 s).
@@ -241,7 +241,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ### 2026-12-25: floppy disk images as A:, Wine L0028 (extras 82, repo 9d79139e)
 
-- **What:** with the user's yes and logged off: from the dev machine `wine/container-build.sh --deploy eeepc` (debug build, patch digest
+- **What:** with the user's yes and logged off: from the dev machine `wine/container-build.sh --deploy cr-eeepc` (debug build, patch digest
   `d42ee70f…`; the previous install is `wine-install-old`, `58a31c1d…`); there `git fetch fork && git checkout -B master fork/master` (9d79139e, before: 1a669f8d),
   `bridge-wm/build.sh`, `w4w/build.sh`, [prefix-steps.sh](prefix-steps.sh). No package, no reboot. The supervisor came along with d415e3f3: the startup sound
   at every logon, the shut down sound at every log off.
@@ -254,7 +254,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ### 2026-12-25: floppy disks as A:, Wine L0026 and L0027 (extras 81, repo 1a669f8d)
 
-- **What:** with the user's yes and logged off: from the dev machine `wine/container-build.sh --deploy eeepc` (debug build, patch digest
+- **What:** with the user's yes and logged off: from the dev machine `wine/container-build.sh --deploy cr-eeepc` (debug build, patch digest
   `58a31c1d…`; the previous install is `wine-install-old`, `45f7a5a7…`); there `git fetch fork && git checkout -B master fork/master` (cfa73453, before: 52bf1d42),
   `bridge-wm/build.sh`, [prefix-steps.sh](prefix-steps.sh); then 1a669f8d, `w4w/build.sh` and `prefix-steps.sh` again for extras 81. No package, no reboot.
 - **Why:** a USB floppy drive at the event ([plans/floppy.md](../../plans/floppy.md), task 5).
@@ -268,7 +268,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 - **What:** with the user's yes to the update, to `setup.sh --ipx` and to being logged off (`loginctl terminate-session`, no program was
   open; no reboot): the prefix's `*.reg`, `.xp-extras` and `system.ini` saved in `.local/backup-before-ipx-2026-12-24/`; from the dev
-  machine `wine/container-build.sh --deploy eeepc` (debug build, patch digest `45f7a5a7…`; the previous install is `wine-install-old`);
+  machine `wine/container-build.sh --deploy cr-eeepc` (debug build, patch digest `45f7a5a7…`; the previous install is `wine-install-old`);
   `git fetch fork && git checkout -B master fork/master` (5ea20d26, before: e7f68ae8); `scripts/setup.sh --media
   ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso --ipx` (log `~/setup-ipx.log`). Then 85776025 and the
   same without `--ipx`, which brought `tcpdump` (log `~/setup-ipx2.log`). New packages: `dkms`, `tcpdump`.
@@ -300,7 +300,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 - **What:** with the user logged off (their yes): the prefix's `*.reg`, `.xp-extras` and `system.ini` saved in
   `.local/backup-2026-12-24-no-themes/`; `git fetch fork && git checkout -B master fork/master` (e7f68ae8, before: 98ffdeb3); from
-  the dev machine `wine/container-build.sh --deploy eeepc` (debug build, patch digest `67922871…`; the previous install, digest
+  the dev machine `wine/container-build.sh --deploy cr-eeepc` (debug build, patch digest `67922871…`; the previous install, digest
   `2fa9dc42…`, is `wine-install-old`); `scripts/setup.sh --media
   ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (02:09-02:29, log `~/setup-no-themes.log`). Test
   programs and the registry from before them in `~/.cache/w4w-no-themes`.
@@ -319,7 +319,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 - **What:** with the user logged off (their yes): the prefix's `*.reg`, `.xp-extras` and `system.ini` saved in
   `.local/backup-2026-12-24-balloon-tab/`; `git fetch fork && git checkout -B master fork/master` (98ffdeb3, before: 6caad8c3); from
-  the dev machine `wine/container-build.sh --deploy eeepc` (debug build, patch digest `2fa9dc42…`; the previous install, digest
+  the dev machine `wine/container-build.sh --deploy cr-eeepc` (debug build, patch digest `2fa9dc42…`; the previous install, digest
   `60ef4423…`, is `wine-install-old`); `scripts/setup.sh --media
   ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (00:35-00:55, log `~/setup-balloon-tab.log`).
 - **Why:** only the shadow of the balloon "New programs installed." showed; Linux programs had a Compatibility tab that does nothing good
@@ -339,7 +339,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 - **What:** with the user logged off (their yes): the whole prefix copied to `.local/backup-2026-12-23-own-window/prefix` (3.0 GB,
   14,767 entries, compared); `git fetch fork && git checkout -B master fork/master` (6caad8c3, before: bcaf74e7); from the dev machine
-  `wine/container-build.sh --deploy eeepc` (debug build, patch digest `60ef4423…`; the previous install, up to L0021, is
+  `wine/container-build.sh --deploy cr-eeepc` (debug build, patch digest `60ef4423…`; the previous install, up to L0021, is
   `wine-install-old`); `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso`
   (23:19-23:39, log `~/setup-own-window.log`). Test programs in `~/.cache/w4w-own-window` (1.2 MB).
 - **Why:** old games that want the whole screen: "Run in a window of this size" on the Compatibility tab
@@ -369,7 +369,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 - **What:** with the user logged off (their yes): the prefix's `*.reg`, `.xp-extras` and `system.ini` saved in
   `.local/backup-2026-12-23-cpu/`; `git fetch fork && git checkout -B master fork/master` (459816c4, before: ba9b52f6); from the dev
-  machine `wine/container-build.sh --deploy eeepc` (debug build, patch digest `b836650d…`; the previous install, up to L0020, is
+  machine `wine/container-build.sh --deploy cr-eeepc` (debug build, patch digest `b836650d…`; the previous install, up to L0020, is
   `wine-install-old`); `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso`
   (21:32-21:52, log `~/setup-cpu.log`). Test programs in `~/.cache/w4w-cpu-test` (211 MB), removed again at 22:14.
 - **Why:** task 7 of [plans/compatibility-tab.md](../../plans/compatibility-tab.md): .NET 11 refuses the N550, which lacks SSE4.1, SSE4.2
@@ -388,7 +388,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 - **What:** with the user logged off (their yes): the prefix's `*.reg`, `.xp-extras` and `system.ini` saved in
   `.local/backup-2026-12-23-one-tab/`; `git fetch fork && git checkout -B master fork/master` (ba9b52f6, before: 8d07fbb7); from
-  the dev machine `wine/container-build.sh --deploy eeepc` (debug build, patch digest `e15a34f8…`; the previous install, up
+  the dev machine `wine/container-build.sh --deploy cr-eeepc` (debug build, patch digest `e15a34f8…`; the previous install, up
   to L0018, is `wine-install-old`); `scripts/setup.sh --media
   ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (20:08-20:28, log `~/setup-one-tab.log`).
 - **Why:** tasks 3c and 3b (one processor) of [plans/compatibility-tab.md](../../plans/compatibility-tab.md): one tab instead of two;
@@ -404,7 +404,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 - **What:** with the user logged off (their yes): the prefix's `*.reg`, `.xp-extras` and `system.ini` saved in
   `.local/backup-2026-12-23-lunatic-tab/`; `git fetch fork && git checkout -B master fork/master` (8d07fbb7, before: 5a20d2cc); from
-  the dev machine `wine/container-build.sh --deploy eeepc` (debug build, patch digest `2c691cd7…`; the previous install,
+  the dev machine `wine/container-build.sh --deploy cr-eeepc` (debug build, patch digest `2c691cd7…`; the previous install,
   the first with L0016-L0018, is `wine-install-old`); `scripts/setup.sh --media
   ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (18:58-19:17, log `~/setup-lunatic-tab.log`).
 - **Why:** tasks 2b and 3a of [plans/compatibility-tab.md](../../plans/compatibility-tab.md): the Compatibility tab did nothing for
@@ -422,7 +422,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 - **What:** with the user logged off (their yes): the prefix's `*.reg`, `.xp-extras` and `system.ini` saved in
   `.local/backup-2026-12-23-l0018/`; `git fetch fork && git checkout -B master fork/master` (5a20d2cc, before: d0e876a3); from the
-  dev machine `wine/container-build.sh --deploy eeepc` (debug build, patch digest `fa04532b…`; the previous install, up
+  dev machine `wine/container-build.sh --deploy cr-eeepc` (debug build, patch digest `fa04532b…`; the previous install, up
   to L0015, is `wine-install-old`); `scripts/setup.sh --media
   ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (18:21-18:41, log `~/setup-l0018.log`). Setup
   added `slayerxp.dll` to the extraction.
@@ -440,7 +440,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 - **What:** with the user logged off (their yes): the prefix's `*.reg`, markers and `system.ini` saved in
   `.local/backup-2026-12-23-l0015/`; `git fetch fork && git checkout -B master fork/master` (d0e876a3, before: fee1a93a); from the
-  dev machine `wine/container-build.sh --deploy eeepc` (debug build, patch digest `089a2693…`; the previous install, up
+  dev machine `wine/container-build.sh --deploy cr-eeepc` (debug build, patch digest `089a2693…`; the previous install, up
   to L0014, is `wine-install-old`); `tools/eeepc/prefix-steps.sh` (662 s).
 - **Why:** Properties of `sol.exe`, Version tab: "unimplemented function VERSION.dll.VerQueryValueIndexW", and XP's Explorer
   ended (b31b33a4).
@@ -483,7 +483,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 - **What:** with the user logged off (their yes): the prefix's `*.reg`, markers and `system.ini` saved in
   `.local/backup-2026-12-23-l0014/`; `git fetch fork && git checkout -B master fork/master` (cb10f9f1, before: 31475882); from the
-  dev machine `wine/container-build.sh --deploy eeepc` (debug build, patch digest `b139d2d5…`; the previous install, up
+  dev machine `wine/container-build.sh --deploy cr-eeepc` (debug build, patch digest `b139d2d5…`; the previous install, up
   to L0013, is `wine-install-old`); `scripts/setup.sh --media
   ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (12:49-13:09, log `~/setup-sync22c.log`).
 - **Why:** the user saw window frames flash white while resizing (Wine L0014 and the changed 0083, 2042b17e;
@@ -497,7 +497,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 ### 2026-12-23: Wine with L0013 and U0021-U0031 deployed, setup run twice (repo b1e71880, 31475882): Wine Mono
 
 - **What:** with the user logged off (their yes to the new Wine and setup): the prefix's `*.reg`, markers and `system.ini`
-  saved in `.local/backup-2026-12-23-sync22/`; from the dev machine `wine/container-build.sh --deploy eeepc` (debug
+  saved in `.local/backup-2026-12-23-sync22/`; from the dev machine `wine/container-build.sh --deploy cr-eeepc` (debug
   build, patch digest `37d5bbbd…`; the previous install, up to L0012, is `wine-install-old`); `git fetch fork && git checkout
   -B master fork/master` (b1e71880, before: 84572bc7); `scripts/setup.sh --media
   ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (11:29-11:49, log `~/setup-sync22.log`),
@@ -528,7 +528,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 - **What:** with the user logged off (their yes, 23:20): `git fetch fork && git checkout -B master fork/master`
   (bce6db7e), `bridge-wm/build.sh` (the applet with the Services page and renaming), from the dev machine
-  `wine/container-build.sh --deploy eeepc` (debug build with Wine L0012; the previous install, up to L0011, is
+  `wine/container-build.sh --deploy cr-eeepc` (debug build with Wine L0012; the previous install, up to L0011, is
   `wine-install-old`), then `tools/eeepc/prefix-steps.sh` (23:33, 591 s, no errors).
 - **Why:** [plans/bluetooth.md](../../plans/bluetooth.md) task 7b: a device's Properties get XP's Services page and
   rename the device (`BluetoothEnumerateInstalledServices`, `BluetoothUpdateDeviceRecord`).
@@ -543,7 +543,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 - **What:** with the user logged off (their yes, 22:20): `git fetch fork && git checkout -B master fork/master`
   (fa6f86cb), `bridge-wm/build.sh` (the applet with the wizard's passkey choices), from the dev machine
-  `wine/container-build.sh --deploy eeepc` (debug build with Wine L0011; the previous install, up to L0010, is
+  `wine/container-build.sh --deploy cr-eeepc` (debug build with Wine L0011; the previous install, up to L0010, is
   `wine-install-old`), then `tools/eeepc/prefix-steps.sh` (22:33, 624 s, no errors).
 - **Why:** [plans/bluetooth.md](../../plans/bluetooth.md) task 6c: devices that ask for a PIN or a passkey (keyboards,
   Bluetooth 2.0 phones and headsets) could not be paired; L0011 and the wizard's passkey page fix that.
@@ -557,7 +557,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 ### 2026-12-20: Wine with L0010 deployed (repo 58abd531); setup run: Bluetooth Devices through setup
 
 - **What:** with the user logged off (their yes): `git fetch fork && git checkout -B master fork/master` (58abd531); from
-  the dev machine `wine/container-build.sh --deploy eeepc` (debug build with Wine L0010; the previous install,
+  the dev machine `wine/container-build.sh --deploy cr-eeepc` (debug build with Wine L0010; the previous install,
   L0006-L0009, is `wine-install-old`); Wine's own `irprops.cpl` put back over the XP one copied by hand earlier today
   (`cp .local/wine-install/lib/wine/i386-windows/irprops.cpl .local/prefix/drive_c/windows/syswow64/`); then
   `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso --wine-install
@@ -580,7 +580,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 ### 2026-12-20: Wine with L0006-L0009 deployed (repo fd0d0509); Bluetooth Devices put into the prefix by hand
 
 - **What:** with the user logged off, the checkout to `fork/master` (fd0d0509), then from the dev machine
-  `wine/container-build.sh --deploy eeepc` (the debug build; the previous install is `wine-install-old`), then on
+  `wine/container-build.sh --deploy cr-eeepc` (the debug build; the previous install is `wine-install-old`), then on
   the EeePC `bridge-wm/build.sh` (427 s; it builds `.local/bridge/bthprops.cpl`) and `tools/eeepc/prefix-steps.sh`
   (599 s). Then by hand, for the test of [plans/bluetooth.md](../../plans/bluetooth.md) task 6:
   ```sh
@@ -747,7 +747,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 ### 2026-12-18: Upstream sync of 2026-12-17 deployed (repo 8dc4c5d): Wine U0001–U0012, setup run again
 
 - **What:** with the user logged off: `git fetch fork && git checkout -B master fork/master` (8dc4c5d); here
-  `wine/container-build.sh --deploy eeepc` (debug build; the old install is `.local/wine-install-old`); there
+  `wine/container-build.sh --deploy cr-eeepc` (debug build; the old install is `.local/wine-install-old`); there
   `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (it stops
   without `--media`), then `tools/eeepc/prefix-steps.sh` (346 s; setup stages the prefix only after a Wine build of its own).
 - **Why:** [plans/upstream-sync-2026-12-17.md](../../plans/upstream-sync-2026-12-17.md) task 10: upstream's foreground and
@@ -793,7 +793,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - **What:** at 01:27, with the session idle and no program holding unsaved work, there `git fetch fork && git checkout
   -B master fork/master` (694da67) and `bridge-wm/build.sh`. Then `loginctl terminate-session 97` (the user had said to
   log them off with loginctl for a Wine install). From the development machine `wine/container-build.sh --deploy
-  eeepc` (debug build up to L0005; `winex11.so` 897a3b0d… was d25d1ce5…; the one up to L0004 is now in
+  cr-eeepc` (debug build up to L0005; `winex11.so` 897a3b0d… was d25d1ce5…; the one up to L0004 is now in
   `wine-install-old`, the one up to L0003 is gone). Then `tools/eeepc/prefix-steps.sh` (01:36:48 to 01:47:50, 647 s).
   The user logged on at about 01:52.
 - **Why:** [plans/gui-costs.md](../../plans/gui-costs.md) tasks 15 and 16. The WM now hands the frame geometry to the
@@ -816,7 +816,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - **What:** the user ran `apt upgrade` first (libc6 2.41-12+deb13u6, dbus 1.16.6, samba, GStreamer, firefox-esr and
   more; not Xorg, the intel driver or the kernel) and logged off. There `git fetch fork && git checkout -B master
   fork/master` (8cfbfa0) and `bridge-wm/build.sh`. From the development machine `wine/container-build.sh --deploy
-  eeepc` (debug build up to L0004; `win32u.so` 0de3ec72… was 16d8bf0a…; the one before it, up to L0003, is in
+  cr-eeepc` (debug build up to L0004; `win32u.so` 0de3ec72… was 16d8bf0a…; the one before it, up to L0003, is in
   `wine-install-old`). Then `tools/eeepc/prefix-steps.sh` (the prefix additions setup.sh runs after a Wine build).
 - **Why:** [plans/gui-costs.md](../../plans/gui-costs.md) task 14: Wine L0004 stops measuring the menu and caption
   fonts on every window move (18.6% of the proxy in a self-move), and the proxy's loops stop at the last client slot
@@ -859,7 +859,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 ### 2026-12-15: Lock inbox and Wine L0003 deployed, debug symbols for Xorg and the intel driver (repo d4dc9b6)
 
 - **What:** found logged off (the user logged off for it). There `git fetch fork && git checkout -B master fork/master`
-  (d4dc9b6) and `bridge-wm/build.sh`. From the development machine `wine/container-build.sh --deploy eeepc`
+  (d4dc9b6) and `bridge-wm/build.sh`. From the development machine `wine/container-build.sh --deploy cr-eeepc`
   (debug build up to L0003; wineserver fab75485… was 63a6a714…, win32u.so unchanged 1d704379…; the one before it, up to
   L0002, is in `wine-install-old`). Then the prefix steps as setup.sh runs them after a Wine build (`w4w extras`,
   `linux-apps`, `w4w pins` in `xvfb-run`, `wineserver -k`/`-w`, `w4w stage`), from `/tmp/w4w-prefix-steps.sh`.
@@ -884,7 +884,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 ### 2026-12-15: Fewer wineserver requests in the bridge, Wine 0043, 0156, L0001, L0002 (repo 51c23ef)
 
 - **What:** found logged off. There `git fetch fork && git checkout -B master fork/master` (51c23ef) and
-  `bridge-wm/build.sh` (proxy, WM, tray). From the development machine `wine/container-build.sh --deploy eeepc`
+  `bridge-wm/build.sh` (proxy, WM, tray). From the development machine `wine/container-build.sh --deploy cr-eeepc`
   (debug build up to L0002, win32u.so 1d704379…, wineserver unchanged 63a6a714…; the one before it, up to 0250, is in
   `wine-install-old`). Then the prefix steps as setup.sh runs them after a Wine build: `w4w extras`, `linux-apps`,
   `w4w pins` in `xvfb-run`, `wineserver -k`/`-w`, `w4w stage` (714 s; `.xp-extras` 63).
@@ -928,7 +928,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 ### 2026-12-14: Cursor shown under a still pointer, Wine 0250 and the WM's root cursor (repo 96e57f0)
 
 - **What:** there `git fetch fork && git checkout -B master fork/master` (96e57f0) and `bridge-wm/build.sh`. From the
-  development machine `wine/container-build.sh --deploy eeepc` with the user logged off (debug build up to Wine 0250,
+  development machine `wine/container-build.sh --deploy cr-eeepc` with the user logged off (debug build up to Wine 0250,
   wineserver 63a6a714…; the one before it, up to 0249, is in `wine-install-old`). Then the prefix steps as setup.sh runs them
   after a Wine build: `w4w extras`, `linux-apps`, `w4w pins` in `xvfb-run`, `wineserver -k`/`-w`, `w4w stage` (717 s in all).
 - **Why:** the black X11 arrow showed over a new window and over the desktop's context menu until the mouse moved. Before
@@ -946,7 +946,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 ### 2026-12-13: Rover idle CPU, Wine 0246–0249 (repo 89889fe)
 
 - **What:** there `git fetch fork && git checkout -B master fork/master` (89889fe). From the development machine
-  `wine/container-build.sh --deploy eeepc` (debug build up to Wine 0249, digest 08db3f5d…; the one before it, up to
+  `wine/container-build.sh --deploy cr-eeepc` (debug build up to Wine 0249, digest 08db3f5d…; the one before it, up to
   0245, is in `wine-install-old`), copied while the session ran, swapped in after the user logged off (second `--deploy`).
   Then the prefix steps as setup.sh runs them after a Wine build: `w4w extras`, `linux-apps`, `w4w pins` in `xvfb-run`,
   `wineserver -k`/`-w`, `w4w stage` (759 s; `.xp-extras` 63 with the new digest). `session.json`'s `"debug"` left as it was.
@@ -961,7 +961,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ### 2026-12-13: Search Companion with Rover, Wine 0245, extras 63 (repo e52e215)
 
-- **What:** logged off. From the development machine `wine/container-build.sh --deploy eeepc` (debug build up to Wine
+- **What:** logged off. From the development machine `wine/container-build.sh --deploy cr-eeepc` (debug build up to Wine
   0245; the one before it is in `wine-install-old`). There `git fetch fork && git checkout -B master fork/master` (e52e215),
   then `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (detached,
   log `~/setup-search.log`, about 20 min, exit 0). It added the groups `search` and `agent` to `.local/assets` (54 files,
@@ -981,7 +981,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - **What:** logged off. `sudo apt-get install --no-install-recommends ./libpciaccess-dev_0.17-3+w4w1_amd64.deb
   libdw-dev/trixie-backports libelf-dev/trixie-backports` (the .deb from `tools/eeepc/libpciaccess/build.sh`, copied to
   `/tmp`), `sudo apt-mark hold libpciaccess-dev`. Checkout `git checkout -B master fork/master` (03bba0b). From the
-  development machine `wine/container-build.sh --deploy eeepc` (debug build up to Wine 0244, with GStreamer and
+  development machine `wine/container-build.sh --deploy cr-eeepc` (debug build up to Wine 0244, with GStreamer and
   XComposite; the one before it is in `wine-install-old`). Then `scripts/setup.sh --media
   ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (detached, log `~/setup-followup.log`,
   1267 s, exit 0): it installed `libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libxcomposite-dev` and what they pull
@@ -1004,7 +1004,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 ### 2026-12-13: upstream sync to v0.19.0
 : Wine 0229–0241, the session and greeter in C, w4w in Go (repo d3a65e3)
 
-- **What:** from the development machine `wine/container-build.sh --deploy eeepc` (debug build, digest d93a5fd4…; the
+- **What:** from the development machine `wine/container-build.sh --deploy cr-eeepc` (debug build, digest d93a5fd4…; the
   first try copied nothing because its remote check needed Go there, fixed in d3a65e3). There, logged off:
   `git fetch fork && git checkout -B master fork/master` (d3a65e3), then
   `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso`
@@ -1066,7 +1066,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 ### 2026-12-09: Wine 0226 fix, services get the settings helper (repo 0820d49)
 
 - **What:** logged off. Checkout `git fetch fork && git checkout -B master fork/master` (`9c91ef7` to `0820d49`); on the
-  development machine `wine/container-build.sh --deploy eeepc` from the worktree `.local/sync-1208` (debug build at
+  development machine `wine/container-build.sh --deploy cr-eeepc` from the worktree `.local/sync-1208` (debug build at
   `3370b39`, the same patches as `master`; the Wine before it is `wine-install-old`, the one of 2026-12-08). Then the prefix
   additions as `scripts/setup.sh` runs them after a Wine build: `wineserver -k`, in `xvfb-run` `prefix/extras.py`,
   `session/linux_apps.py`, `xp-explorer/scripts/pins.py` (prefix and `--wine .local/wine-install/bin/wine`), `wineserver -k`
@@ -1084,7 +1084,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 ### 2026-12-08: XP's settings applets set up Linux, Wine 0220–0228, prefix additions 52 (repo 313ea30)
 
 - **What:** logged off. Checkout `git checkout -B master fork/master` (`01b8653` to `313ea30`); on the development machine
-  `wine/container-build.sh --deploy eeepc` from the worktree `.local/sync-1208` (debug build with Wine 0220–0228, same
+  `wine/container-build.sh --deploy cr-eeepc` from the worktree `.local/sync-1208` (debug build with Wine 0220–0228, same
   patches as `master`; the Wine before it is `wine-install-old`); the prefix's `*.reg`, `system.ini` and `.xp-extras` (44)
   saved in `.local/backup-2026-12-08-settings/`; `scripts/setup.sh --media
   ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso --greeter`, which installed xinput,
@@ -1101,7 +1101,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 ### 2026-12-08: Wine 0213, 0216–0219 for the Add Network Place Wizard (repo 01b8653)
 
 - **What:** logged off. Checkout `git checkout -B master fork/master` (`2c053e2`, then `01b8653`), and twice
-  `wine/container-build.sh --deploy eeepc` from the development machine (debug build; the second with 0219), each
+  `wine/container-build.sh --deploy cr-eeepc` from the development machine (debug build; the second with 0219), each
   followed by the prefix additions as setup runs them after a Wine build (`/tmp/w4w-post-wine.sh`: `wineserver -k`,
   `prefix/extras.py`, `session/linux_apps.py`, `xp-explorer/scripts/pins.py` in `xvfb-run`, `wineserver -k`/`-w`, then
   `prefix/stage.py` in its own `xvfb-run`; logs `~/post-wine-0218.log`, `~/post-wine-0219.log`).
@@ -1143,7 +1143,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 ### 2026-12-08: Wine 0153 extended, a new wallpaper position shows at once (repo 41132f4)
 
 - **What:** logged off. Checkout `git checkout -B master fork/master` (`41132f4`, [plans/p3-bugs.md](../../plans/p3-bugs.md)
-  task 16). Wine with 0153 extended: `wine/container-build.sh --deploy eeepc` from the dev machine (debug build; the
+  task 16). Wine with 0153 extended: `wine/container-build.sh --deploy cr-eeepc` from the dev machine (debug build; the
   previous install is `.local/wine-install-old`). Then the prefix additions as `scripts/setup.sh` runs them after a Wine build,
   with the same script as the entry below (`.local/tmp/additions.sh`, log `.local/prefix.log`).
 - **Why:** BUGS.md "A new wallpaper position shows only after the next login" (Center → Stretch kept the centred picture).
@@ -1155,7 +1155,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 ### 2026-12-08: the P3 bugs: Wine 0210, 0213–0215, synceng.dll, prefix additions 42 (repo 00478c5)
 
 - **What:** logged off. Checkout `git checkout -B master fork/master` (`00478c5`, [plans/p3-bugs.md](../../plans/p3-bugs.md)).
-  Wine with 0210 changed and 0213, 0214, 0215 added: `wine/container-build.sh --deploy eeepc` from the dev machine (debug
+  Wine with 0210 changed and 0213, 0214, 0215 added: `wine/container-build.sh --deploy cr-eeepc` from the dev machine (debug
   build; the previous install is `.local/wine-install-old`). Then setup's own steps by hand, as `scripts/setup.sh` runs them:
   `extract/extract.py --missing .local/assets` said `accessories`, so `extract/extract.py --only=accessories
   ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso .local/assets` (adds `synceng.dll`);
@@ -1185,7 +1185,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 - **What:** logged off. Checkout `git checkout -B master fork/master` (`89e4850`, the sync of
   [plans/upstream-sync-2026-12-06.md](../../plans/upstream-sync-2026-12-06.md)). Wine with Wine 0049, 0094, 0102, 0152,
-  0153, 0194 changed and 0208–0212 added: `wine/container-build.sh --deploy eeepc` from the dev machine (debug build,
+  0153, 0194 changed and 0208–0212 added: `wine/container-build.sh --deploy cr-eeepc` from the dev machine (debug build,
   patch digest `d4a2960d…`; the previous install is `.local/wine-install-old`). Then `scripts/setup.sh --media
   ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso --greeter` (log `~/setup-2026-12-06.log`):
   it installed 44 packages (`libxcb-composite0-dev`, `libxcb-damage0-dev`, `libxcb-shape0-dev`, `libxcb-xtest0-dev`,
@@ -1203,7 +1203,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 - **What** (logged off, twice): the checkout to d6d5616, then to 7e6be77 (`git fetch fork && git checkout -B master
   fork/master`); copies of the prefix's `*.reg`, `system.ini` and `.xp-extras` in `.local/backup-2026-12-02-midi/`; on the
-  development machine `wine/container-build.sh --deploy eeepc` (debug build; the one before it is
+  development machine `wine/container-build.sh --deploy cr-eeepc` (debug build; the one before it is
   `.local/wine-install-old`); there `scripts/setup.sh --media
   ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso --greeter`, which extracted 159 files
   (groups `accessories` and `midi`), built `lunaticsynth.dll` and applied `extras.py` VERSION 28 and 29.
@@ -1214,7 +1214,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   SimCity 2000's music. `tests/midi-synth.c` (with the fixed winmm, before the deploy): all PASS, the synth opens in 1.5 s and
   dmsynth reported 12 underruns. CPU while playing not measured yet; Winamp not tried again.
 - **Undo:** the Wine before 0207 is no longer kept (`.local/wine-install-old` is the first deploy's): `git checkout d5ddc77` and
-  `wine/container-build.sh --deploy eeepc` from the development machine; then restore the prefix's files from
+  `wine/container-build.sh --deploy cr-eeepc` from the development machine; then restore the prefix's files from
   `.local/backup-2026-12-02-midi/` (without the accessories and the MIDI settings).
 - **Setup:** repo b70b935, c00dbe1, d6d5616 and 7e6be77: `extract/extract.py` (groups `accessories`, `midi`),
   `prefix/extras.py` VERSION 29 with `prefix/xp_components.py`, `bridge-wm/build.sh` (`lunaticsynth.dll`), Wine 0207.
@@ -1235,7 +1235,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 ### 2026-12-02: Wine 0205, the ignored desktop clicks (repo 4d1be54)
 
 - **What:** with no session running: `git fetch fork && git checkout -B master fork/master` (4d1be54); from the development
-  machine `wine/container-build.sh --deploy eeepc` (the one before it is `.local/wine-install-old`); then there the
+  machine `wine/container-build.sh --deploy cr-eeepc` (the one before it is `.local/wine-install-old`); then there the
   prefix additions as `setup.sh` runs them after a Wine build (`extras.py`, `linux_apps.py`, `pins.py`), `wineserver -k` and
   `-w`, and `prefix/stage.py`, each in `xvfb-run`. No new packages, no bridge change.
 - **Why:** [plans/p1-bugs.md](../../plans/p1-bugs.md), bug 8: desktop clicks ignored after its context menu.
@@ -1247,7 +1247,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 ### 2026-12-02: Wine 0202 to 0204 and the P1 bug fixes (repo 864b829)
 
 - **What:** with no session running: `git fetch fork && git checkout -B master fork/master` (864b829); from the development
-  machine `wine/container-build.sh --deploy eeepc` (the one before it is `.local/wine-install-old`); then there
+  machine `wine/container-build.sh --deploy cr-eeepc` (the one before it is `.local/wine-install-old`); then there
   `bridge-wm/build.sh`, the prefix additions as `setup.sh` runs them after a Wine build (`extras.py`, `linux_apps.py`,
   `pins.py`) and `prefix/stage.py` (registry profile 29), each under `xvfb-run`. No new packages.
 - **Why:** [plans/p1-bugs.md](../../plans/p1-bugs.md): the Program Files window at login, Ctrl+Alt+Del and Ctrl+Shift+Esc,
@@ -1274,7 +1274,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ### 2026-12-02: Wine 0200 and 0201, and winsrv.dll, for the hung-program handling
 
-- **What:** the user logged out. On the development machine `wine/container-build.sh --deploy eeepc` (Wine up to 0201 is
+- **What:** the user logged out. On the development machine `wine/container-build.sh --deploy cr-eeepc` (Wine up to 0201 is
   now `.local/wine-install`, the one before it `.local/wine-install-old`). On the EeePC: `git fetch fork && git checkout -B master
   fork/master` (9dae138), then
   `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso --wine-install ~/win4wine/.local/wine-install`
@@ -1290,7 +1290,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 **What:** logged out, no wineserver. Registry files saved in `~/printers-backup-20261202` (`system.reg`, `user.reg`,
 `userdef.reg`, `commit.txt`; the commit before was a761e80). `git checkout -B master fork/master`, then from the development
-machine `wine/container-build.sh --deploy eeepc` (debug build, Wine up to 0199; the old one is `wine-install-old`).
+machine `wine/container-build.sh --deploy cr-eeepc` (debug build, Wine up to 0199; the old one is `wine-install-old`).
 Then, with the user's yes for `sudo -n`: `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso`
 (log `~/setup-printers.log`). It installed `cups cups-client printer-driver-cups-pdf system-config-printer` (and their
 dependencies), put `cr` into `lpadmin`, enabled `cups.socket cups.path cups.service`, made the queue `PDF` (`cups-pdf:/`) the
@@ -1394,7 +1394,7 @@ system-config-printer` and what only they brought (`/var/log/apt/history.log`).
 
 ### 2026-12-01: Wine up to 0192
 
-- **What:** logged off, from the development machine `wine/container-build.sh --deploy eeepc` (repo 3f23d3d), which
+- **What:** logged off, from the development machine `wine/container-build.sh --deploy cr-eeepc` (repo 3f23d3d), which
   removed the older `.local/wine-install-old` (the build of repo 9d2fa0a) and moved the build up to 0191 there. Then the
   prefix additions with the commands of `scripts/setup.sh` (`wineserver -k`; `prefix/extras.py`, `session/linux_apps.py` and
   `xp-explorer/scripts/pins.py` in `xvfb-run`, appending to `.local/prefix.log`; `wineserver -k` and `-w`).
@@ -1559,7 +1559,7 @@ system-config-printer` and what only they brought (`/var/log/apt/history.log`).
 
 ### 2026-11-30: Wine 0185 and the prefix additions (task 1, step 2)
 
-- **What:** with the user logged off: `wine/container-build.sh --deploy eeepc` from the development machine (the
+- **What:** with the user logged off: `wine/container-build.sh --deploy cr-eeepc` from the development machine (the
   install's patch digest `bb452418…`, Wine 0185, repo 69d39c1). It moved `.local/wine-install` to `wine-install-old` (the
   Wine of 2026-11-24, before 0185) and put the new one in place. Then the checkout: `git fetch fork && git checkout -B master
   fork/master` (`67a24fe`). Then the prefix additions as `scripts/setup.sh` runs them: `prefix/extras.py --check` (it said out
@@ -1676,7 +1676,7 @@ system-config-printer` and what only they brought (`/var/log/apt/history.log`).
     `scripts/setup.sh`'s package list, so a fresh install gets it).
   - Checkout at `ab967a8` (`git fetch fork && git checkout -B master fork/master`), then `bridge-wm/build.sh`: the bridge has
     `lunaticaccounts.dll` and `account.py`.
-  - The Wine install from `wine/container-build.sh --deploy eeepc` (patches up to 0181, repo 4161ec3). The one before is
+  - The Wine install from `wine/container-build.sh --deploy cr-eeepc` (patches up to 0181, repo 4161ec3). The one before is
     kept as `.local/wine-install-old`.
   - The prefix additions, as `setup.sh` runs them when `extras.py --check` fails: `extras.py`, `linux_apps.py` and `pins.py`
     under `xvfb-run`, then `wineserver -k` and `-w`. Then `cp .local/bridge/account.py` into the prefix's `C:\xp\bin`
@@ -1777,7 +1777,7 @@ system-config-printer` and what only they brought (`/var/log/apt/history.log`).
 - **What** (logged off, no wineserver left), in `~/win4wine`: copies of the prefix's `*.reg`, `system.ini`, `.xp-extras`,
   `.xp-defaults`, `.xp-registry-version` and a listing of `dosdevices` in `.local/backup-2026-11-28-luks/`;
   `git fetch fork && git checkout -B master fork/master` (c546766 to fdb30a8); `bridge-wm/build.sh`; on the development
-  machine `wine/container-build.sh --deploy eeepc` (the Wine installed earlier that day is now
+  machine `wine/container-build.sh --deploy cr-eeepc` (the Wine installed earlier that day is now
   `.local/wine-install-old`); then there
 
   ```sh
@@ -1801,7 +1801,7 @@ system-config-printer` and what only they brought (`/var/log/apt/history.log`).
 - **What** (logged off, no wineserver left), in `~/win4wine`: copies of the prefix's `*.reg`, `system.ini`, `.xp-extras`,
   `.xp-defaults`, `.xp-registry-version` and a listing of `dosdevices` in `.local/backup-2026-11-28-hybrid/`;
   `git fetch fork && git checkout -B master fork/master` (ccaa301 to c546766); on the development machine
-  `wine/container-build.sh --deploy eeepc` (the Wine installed earlier that day is now `.local/wine-install-old`);
+  `wine/container-build.sh --deploy cr-eeepc` (the Wine installed earlier that day is now `.local/wine-install-old`);
   then there
 
   ```sh
@@ -1832,7 +1832,7 @@ system-config-printer` and what only they brought (`/var/log/apt/history.log`).
   bridge-wm/build.sh
   ```
 
-  on the development machine `wine/container-build.sh --deploy eeepc` (the Wine up to 0167 is now
+  on the development machine `wine/container-build.sh --deploy cr-eeepc` (the Wine up to 0167 is now
   `.local/wine-install-old`); then there
 
   ```sh
@@ -1860,7 +1860,7 @@ system-config-printer` and what only they brought (`/var/log/apt/history.log`).
   `.xp-defaults`, `.xp-registry-version` and the extraction's `manifest.json` in `.local/backup-2026-11-28-filetypes/`;
   `git fetch fork && git checkout -B master fork/master` (5cafcaf to 9aaf532, which also brings the German XP media and
   offline keyboard changes of pull requests 1 and 2); on the development machine
-  `wine/container-build.sh --deploy eeepc` (the Wine up to 0166 is now `.local/wine-install-old`); then there
+  `wine/container-build.sh --deploy cr-eeepc` (the Wine up to 0166 is now `.local/wine-install-old`); then there
 
   ```sh
   TMPDIR=$PWD/.local/tmp python3 extract/extract.py --only=inf \
@@ -1911,7 +1911,7 @@ system-config-printer` and what only they brought (`/var/log/apt/history.log`).
   - removed the two old, broken bins: `rm -r ~/win4wine/.local/prefix/drive_c/RECYCLER ~/RECYCLER`. They held
     `New Microsoft Word Document.doc` (10 KB, from the desktop) and `Shortcut to Book1.lnk` (from H:);
   - `git fetch fork && git checkout -B master fork/master` (982cb4c to 05e7ff0); on the development machine
-    `wine/container-build.sh --deploy eeepc` (the Wine with 0166 is now `.local/wine-install-old`);
+    `wine/container-build.sh --deploy cr-eeepc` (the Wine with 0166 is now `.local/wine-install-old`);
   - copies of the prefix's `*.reg`, `system.ini`, `.xp-extras` and `.xp-registry-version` in
     `.local/backup-2026-11-28-recyclebin/`, then in `xvfb-run` `prefix/extras.py`, `session/linux_apps.py` and
     `xp-explorer/scripts/pins.py` (355 s), then `wineserver -k` and `-w`;
@@ -1927,7 +1927,7 @@ system-config-printer` and what only they brought (`/var/log/apt/history.log`).
 ### 2026-11-28: Wine 0166 (the desktop takes clicks after a program ends holding the mouse) installed
 
 - **What** (logged off): `git fetch fork && git checkout -B master fork/master` (8ccc822 to 0780637); on the development
-  machine `wine/container-build.sh --deploy eeepc` (the Wine up to 0165 is now `.local/wine-install-old`); copies of
+  machine `wine/container-build.sh --deploy cr-eeepc` (the Wine up to 0165 is now `.local/wine-install-old`); copies of
   the prefix's `*.reg`, `system.ini` and `.xp-extras` in `.local/backup-2026-11-28-wine0166/`, then, as `setup.sh` does
   after a Wine build, in `xvfb-run`: `prefix/extras.py .local/prefix --wine W`, `session/linux_apps.py` and
   `xp-explorer/scripts/pins.py` likewise (417 s), then `wineserver -k` and `-w`.
@@ -1986,7 +1986,7 @@ system-config-printer` and what only they brought (`/var/log/apt/history.log`).
 ### 2026-11-27: mounting disc images (Wine 0162 to 0165) installed
 
 - **What:** four rounds, each with XP logged off: `git fetch fork && git checkout -B eeepc fork/eeepc` (a76fdac to 7eadf57,
-  e9899c3, c5a27d8, dc08256); on the development machine `wine/container-build.sh --deploy eeepc` (not for c5a27d8);
+  e9899c3, c5a27d8, dc08256); on the development machine `wine/container-build.sh --deploy cr-eeepc` (not for c5a27d8);
   `bridge-wm/build.sh`; the prefix additions as `scripts/setup.sh` runs them after a Wine build (`prefix/extras.py`,
   `session/linux_apps.py`, `xp-explorer/scripts/pins.py` in `xvfb-run`, then `wineserver -k` and `-w`), about 7 minutes. For
   c5a27d8 (the icon) only one registry value and the file, replaced by the full additions in the last round (VERSION 15).
@@ -2033,7 +2033,7 @@ system-config-printer` and what only they brought (`/var/log/apt/history.log`).
 ### 2026-11-27: Wine 0161 (copy and paste of files) installed
 
 - **What:** the XP session was ended over ssh (`pkill -x wm`; HexChat closed with it), then `git fetch fork && git checkout -B
-  eeepc fork/eeepc` (dba2ad6 to 152c0d4); on the development machine `wine/container-build.sh --deploy eeepc`, which
+  eeepc fork/eeepc` (dba2ad6 to 152c0d4); on the development machine `wine/container-build.sh --deploy cr-eeepc`, which
   went straight into `.local/wine-install` (the Wine up to 0160 is now `.local/wine-install-old`). Then, with the registry
   files and `system.ini` copied to `.local/backup-before-wine0161/`, `bridge-wm/build.sh` and the prefix additions as
   `scripts/setup.sh` runs them after a Wine build (`prefix/extras.py`, `session/linux_apps.py`,
@@ -2166,7 +2166,7 @@ system-config-printer` and what only they brought (`/var/log/apt/history.log`).
 ### 2026-11-27: Wine without the grey square on the tray's chevron button installed
 
 - **What** (logged off): `git fetch fork && git checkout -B eeepc fork/eeepc` (4a956d9 to 49f4a46); on the development machine
-  `wine/container-build.sh --deploy eeepc`, which went straight into `.local/wine-install` (the Wine up to d2619cd is
+  `wine/container-build.sh --deploy cr-eeepc`, which went straight into `.local/wine-install` (the Wine up to d2619cd is
   now `.local/wine-install-old`). The installed one before had the patch series of 4a956d9 (compared by its digest), so only
   0066 and 0079 changed.
 - **Why:** a grey square showed around the round button that opens the hidden notification icons.
@@ -2177,7 +2177,7 @@ system-config-printer` and what only they brought (`/var/log/apt/history.log`).
 ### 2026-11-27: Linux columns deployed
 
 - **What:** `git fetch fork && git checkout -B eeepc fork/eeepc` (f503652 to d2619cd) and `bridge-wm/build.sh` with the session
-  running; on the development machine `wine/container-build.sh --deploy eeepc`, run again after logging off (the Wine up
+  running; on the development machine `wine/container-build.sh --deploy cr-eeepc`, run again after logging off (the Wine up
   to 0159 is now `.local/wine-install-old`). Logged off: copies of the prefix's `*.reg`, `system.ini` and `.xp-extras` in
   `.local/backup-2026-11-27-linuxcols/`, then, as `setup.sh` does after a Wine build, in `xvfb-run`:
   `prefix/extras.py .local/prefix --wine W`, `session/linux_apps.py .local/prefix --wine W` and
@@ -2236,7 +2236,7 @@ system-config-printer` and what only they brought (`/var/log/apt/history.log`).
 ### 2026-11-27: screen savers and the lock screen deployed
 
 - **What** (logged off): `git fetch fork && git checkout -B eeepc fork/eeepc` (da48e71 to 6b3f9bc); on the development machine
-  `wine/container-build.sh --deploy eeepc` (the Wine of 0157 is now `.local/wine-install-old`); copies of the prefix's
+  `wine/container-build.sh --deploy cr-eeepc` (the Wine of 0157 is now `.local/wine-install-old`); copies of the prefix's
   `*.reg`, `system.ini` and `.xp-extras` in `.local/backup-2026-11-27/`; `scripts/setup.sh --media
   ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso --greeter`, which installed no packages,
   rebuilt the bridge (now with `idle-watch`), applied `extras.py` VERSION 7, installed `/etc/pam.d/win4wine-lock` and
@@ -2268,7 +2268,7 @@ system-config-printer` and what only they brought (`/var/log/apt/history.log`).
 
 ### 2026-11-26: Wine with 0157 (batched immediate mode GL) installed
 
-- **What:** on the development machine, `wine/container-build.sh --deploy eeepc` (no session was running, so it went
+- **What:** on the development machine, `wine/container-build.sh --deploy cr-eeepc` (no session was running, so it went
   straight into `.local/wine-install`; `.local/wine-install-old` is the ntsync install of 21:18). The checkout was moved to
   4815ba5 with `git fetch fork && git checkout -B eeepc fork/eeepc`.
 - **Why:** Wine 0157 sends glBegin/glVertex/... across in one unix call per batch instead of one each. Half-Life Alpha spent
@@ -2290,7 +2290,7 @@ system-config-printer` and what only they brought (`/var/log/apt/history.log`).
 
 ### 2026-11-26: Wine with ntsync and patches up to 0156 installed
 
-- **What:** on the development machine, `wine/container-build.sh --deploy eeepc`. Then a logout and login. The install is
+- **What:** on the development machine, `wine/container-build.sh --deploy cr-eeepc`. Then a logout and login. The install is
   in `.local/wine-install` (files dated 21:18); `.local/wine-install-old` is the one before it.
 - **Why:** to use ntsync (built in since 0a46acc), Wine 0155 (each Unix program start leaked two files: xptray had 6224 fds
   after two days) and Wine 0156 (GetProp answered from a cache).

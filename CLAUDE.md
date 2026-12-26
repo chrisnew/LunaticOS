@@ -160,7 +160,7 @@ it ends), and the next one, often a smaller model, knows only what the plan says
     is edited, compiled and turned into a patch with `wine/patch-edit.py` (skill `wine-patch`).
   - The whole XP session runs on Xvfb at 1024x600 with `tools/bench/bench.sh` (skill `bench`): try a change there, and take
     its screenshots, before it goes to the EeePC. Speed is measured only on the EeePC.
-- The EeePC runs the real session, from a checkout of branch `master`. Its hostname is `eeepc` (`ssh eeepc`);
+- The EeePC runs the real session, from a checkout of branch `master`. Its hostname is `cr-eeepc` (`ssh cr-eeepc`);
   use that, not an IP address. More is in `CLAUDE.local.md`.
   **It is the user's live machine: ask before changing anything on it**, and before killing processes there.
 - Every change made on the EeePC outside the checkout (packages, the kernel, `/etc`, services, the prefix, a new Wine install)

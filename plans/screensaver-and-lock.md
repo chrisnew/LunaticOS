@@ -14,7 +14,7 @@ machine's `.local/wine-install` is built with patches up to 0159. Nothing was ch
 it out of commits.
 
 **Rules.** It is the user's live machine: get a go-ahead before step 2, and ask again before ending the session or killing
-anything. The user has to be at the EeePC for steps 3 and 7 to 10. `sudo` may want a password (`ssh eeepc sudo -n true` tells);
+anything. The user has to be at the EeePC for steps 3 and 7 to 10. `sudo` may want a password (`ssh cr-eeepc sudo -n true` tells);
 then the user runs the `sudo` steps (`ssh -t`, or at the machine). Keep one SSH shell open from step 4 on: it is the way back if
 the login screen or the lock screen traps you.
 
@@ -59,7 +59,7 @@ The user logs off XP (Start, Log Off) and stays at the login screen. Everything 
 On the **development machine** (the checkout on `eeepc`, clean apart from `IDEAS.md`):
 
 ```sh
-wine/container-build.sh --deploy eeepc
+wine/container-build.sh --deploy cr-eeepc
 ```
 
 It must end with "now has this Wine". If it says the session still runs, log off and run it again. **Do not run it again after it

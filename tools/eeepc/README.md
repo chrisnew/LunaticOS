@@ -3,7 +3,7 @@
 Helpers for testing and measuring LunaticOS on the target machine, an Asus EeePC 1015PEM. Most of them run **on the EeePC**,
 inside its X session (`DISPLAY=:0 XAUTHORITY=~/.Xauthority`). `eee.sh` runs the everyday ones from the development machine: it
 copies `drive.py`, `shot.py` and `sample.py` to `/tmp/w4w-*.py` there and calls them over ssh (the host: `$EEEPC` or
-`.local/eeepc-host`, which holds `eeepc`, its hostname). Copy the others over with `scp`; `wmbench.sh` expects
+`.local/eeepc-host`, which holds `cr-eeepc`, its hostname). Copy the others over with `scp`; `wmbench.sh` expects
 `/tmp/w4w-wmbench.py`. `drive.py`, `shot.py` and `sample.py` also work on the bench's display ([tools/bench](../bench/bench.sh)).
 
 ## The machine

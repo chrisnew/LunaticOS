@@ -1146,7 +1146,7 @@ nothing), and the commit's points under "Done when" must be checked. Task 8 itse
 2. With the user logged out and no wineserver running: copy `system.reg`, `user.reg` and `userdef.reg` from the prefix to a
    dated folder outside it. Note the current commit (`git rev-parse HEAD`), the Wine (`.local/wine-install`) and, with `dpkg
    -l`, which of setup.sh's new packages are already there.
-3. Deploy: the checkout (skill `eeepc`), then `wine/container-build.sh --deploy eeepc` from here. `scripts/setup.sh` asks
+3. Deploy: the checkout (skill `eeepc`), then `wine/container-build.sh --deploy cr-eeepc` from here. `scripts/setup.sh` asks
    for sudo: **the user runs it, or says that `sudo -n` may be used**. From the ISO there, it extracts XP's two files.
 
    **Before the user logs on**, check that `ls .local/assets/print` there lists **both** `printui.dll` and `compstui.dll`, and

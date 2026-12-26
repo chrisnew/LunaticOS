@@ -254,7 +254,7 @@ Other packages ported (2026-12-13), compared with the Python where no Wine is ne
 
 - Read there (no change): logged off, `sudo -n` works, checkout at `eb7ee9d` (only plan commits behind `origin/master`), a
   debug Wine (digest 700fea8d…), prefix extras 53, no Go. The XP ISO is `~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso`.
-- Steps, once task 4's build passes the bench: push; `wine/container-build.sh --deploy eeepc` (debug, as there); there
+- Steps, once task 4's build passes the bench: push; `wine/container-build.sh --deploy cr-eeepc` (debug, as there); there
   `git fetch fork && git checkout -B master fork/master`, then `scripts/setup.sh --media ISO` (installs golang-go, builds
   w4w and the bridge, `--missing` extraction (accessories: MousePoint and cmd.exe), extras 60, stage, session),
   logged in LOG.md. Then the user logs on; checks: the session starts (C supervisor, C greeter), pointer schemes, cmd,
@@ -266,7 +266,7 @@ Other packages ported (2026-12-13), compared with the Python where no Wine is ne
 ## Progress of task 5 (EeePC, 2026-12-13)
 
 - Pushed `b6cc31d`; the EeePC's checkout moved to it, then to `d3a65e3`.
-- The first `container-build.sh --deploy eeepc` copied nothing: its remote check ran `w4w/build.sh --path` there, and
+- The first `container-build.sh --deploy cr-eeepc` copied nothing: its remote check ran `w4w/build.sh --path` there, and
   the EeePC had no Go yet. Fixed in `d3a65e3` (the note compares git's tree of `wine/patches`, needs only git). The second
   deploy swapped in Wine d93a5fd4… (debug, as before; the previous install is `.local/wine-install-old`).
 - `scripts/setup.sh --media ~/Images/en_windows_xp_…iso` started there, logged off, detached (`setsid nohup`), log

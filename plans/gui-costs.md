@@ -592,7 +592,7 @@ Steps, after task 6's measurements (each with the user):
 1. **Before**, the session logged on and left alone, the charger unplugged (ask the user): the battery's draw for
    5 minutes, sampled every 10 s by `tools/eeepc/battery.sh` (written for this, 2026-12-15), which runs there on its
    own so that ssh stays quiet: copy it to `/tmp/w4w-battery.sh`, then
-   `ssh eeepc 'nohup sh /tmp/w4w-battery.sh /tmp/w4w-bat-before.txt 300 10 >/dev/null 2>&1 &'`, wait 5 minutes
+   `ssh cr-eeepc 'nohup sh /tmp/w4w-battery.sh /tmp/w4w-bat-before.txt 300 10 >/dev/null 2>&1 &'`, wait 5 minutes
    and read the file (the mean in W, the capacity before and after, cpu0's seconds in each idle state). Wait about a
    minute after the charger comes out before starting, so the draw settles. The same brightness both times.
 2. Add `intel_idle.max_cstate=2` to `GRUB_CMDLINE_LINUX_DEFAULT` (keep `/etc/default/grub` as
@@ -698,7 +698,7 @@ highest slot with an `xid`), raise it when a slot is taken, lower it when the to
 Steps (the user logs off once and on again; about 20 minutes in all):
 1. There, logged on or off: `cd ~/win4wine && git fetch fork && git checkout -B master fork/master` and
    `bridge-wm/build.sh` (the proxy of task 13).
-2. The user logs off. Here: `wine/container-build.sh --deploy eeepc` (Wine up to L0004; the one before stays as
+2. The user logs off. Here: `wine/container-build.sh --deploy cr-eeepc` (Wine up to L0004; the one before stays as
    `wine-install-old`). There: `tools/eeepc/prefix-steps.sh` (new 2026-12-16: the prefix additions after a Wine build,
    as a script in the repo; its head has the commands), about 12 minutes.
 3. The user logs on. Then, as in task 7: an xterm, `sample` during `selfmove.py` with the pointer away (twice) and on
@@ -844,7 +844,7 @@ event and reads the property only when no write of Wine's own is pending.
 ### Task 17: EeePC, tasks 15 and 16 (ask first)
 
 As task 14: the checkout and `bridge-wm/build.sh` there; the user logs off; `wine/container-build.sh --deploy
-eeepc` and `tools/eeepc/prefix-steps.sh` there (about 12 minutes); the user logs on. Then the same xterm, `sample`
+cr-eeepc` and `tools/eeepc/prefix-steps.sh` there (about 12 minutes); the user logs on. Then the same xterm, `sample`
 during `selfmove.py` with the pointer away (twice) and on the path (twice), `dragbench.py` twice, and
 `CALLGRAPH=1 KEEP=1 profile.sh` of the proxy in a self-move (`usr1_handler`, `read_changes_apc` and
 `XGetWMNormalHints` gone). A LOG.md entry and the Wine row. Undo: `wine-install-old`, the prefix steps, the commit before
@@ -854,7 +854,7 @@ Progress (2026-12-16, the user's go-ahead to deploy at my discretion):
 - 01:27: the session idle (screen saver), no program with unsaved work; checkout updated to 694da67 and
   `bridge-wm/build.sh` (exit 0).
 - `loginctl terminate-session 97` (the user's words: log off with loginctl for a Wine install); the greeter showed.
-- `wine/container-build.sh --deploy eeepc`: debug build up to L0005 (the one up to L0004 is now
+- `wine/container-build.sh --deploy cr-eeepc`: debug build up to L0005 (the one up to L0004 is now
   `wine-install-old`); `tools/eeepc/prefix-steps.sh` started 01:36:48 and ended 01:47:50 ("prefix steps done after
   647 s", no wineserver left).
 - The user logged on at about 01:52. The proxy's log says "geometry channel in use"; `geometry/text.shm` and

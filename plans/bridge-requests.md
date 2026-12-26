@@ -492,7 +492,7 @@ result and `docs/architecture.md` where behaviour changed (the proxy's geometry 
 
 **EeePC, 2026-12-15.** Deployed as the eeepc skill says (the user allowed it; the machine was logged off): there
 `git checkout -B master fork/master` (51c23ef) and `bridge-wm/build.sh`; from here `wine/container-build.sh --deploy
-eeepc`; there the prefix steps (714 s). `tools/eeepc/LOG.md` has the entry. The user logged on and allowed the
+cr-eeepc`; there the prefix steps (714 s). `tools/eeepc/LOG.md` has the entry. The user logged on and allowed the
 measurements. Numbers: "EeePC", "After" below; `tools/eeepc/README.md` ("Measured so far") and `docs/architecture.md`
 (when the proxy sends a `geometry` command; the tray's inbox, task 10) updated. The user dragged a window and typed in
 Notepad there afterwards: both look right (2026-12-15). The order of the runs matters: Wine's

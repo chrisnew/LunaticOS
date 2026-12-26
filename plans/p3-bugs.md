@@ -402,7 +402,7 @@ most (i945, our GMA 3150).
 ### The deploy these checks need (asked 2026-12-08, not yet answered)
 
 With the user logged off on the EeePC: `git fetch fork && git checkout -B master fork/master`, then
-`wine/container-build.sh --deploy eeepc` (Wine 0210, 0213, 0214, 0215; the dev build), then `scripts/setup.sh` (it adds
+`wine/container-build.sh --deploy cr-eeepc` (Wine 0210, 0213, 0214, 0215; the dev build), then `scripts/setup.sh` (it adds
 `synceng.dll` to the extraction from the XP ISO and applies extras VERSION 42), a LOG.md entry, and log on (task 1's supervisor
 change needs the new login). Then items 1 to 5, and items 6 to 8:
 
@@ -414,7 +414,7 @@ Answered 2026-12-08: (a) the user logged off; deploy approved and done the same 
 --only=accessories` from the ISO gave `synceng.dll`, prefix additions and `stage.py` ran without errors). (b) task 11: wontfix, wait for a Debian 13 update.
 
 Task 16 (asked 2026-12-08; answered the same day: the user logged off, deploy approved; Wine deployed, prefix additions done without errors; check 9 passed, see below): with the user logged off, `git fetch fork && git checkout -B master
-fork/master`, then `wine/container-build.sh --deploy eeepc` (0153 extended), a LOG.md entry, log on, then check 9.
+fork/master`, then `wine/container-build.sh --deploy cr-eeepc` (0153 extended), a LOG.md entry, log on, then check 9.
 No setup step is needed: the change is in Wine only.
 
 ### Results on the EeePC (2026-12-08, after the user's login)
