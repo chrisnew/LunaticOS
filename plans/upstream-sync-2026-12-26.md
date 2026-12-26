@@ -1,9 +1,9 @@
 # Taking upstream win4wine's work of 2026-12-23 to 12-27 into LunaticOS
 
-Status (2026-12-26): **group A is being ported on the bench (the user chose it for before the event, D1)**; B and C come after it.
-Steps 1 to 3 are done and pushed (`6af6a005` to `f74ce31c`). **Step 4, the last look on the bench, is half done** (stopped by the user; what is left is at the end of
-[As built](#as-built)); after it comes step 5, the question about the EeePC. The Status column of [group A](#a-fixes-for-what-a-visitor-or-the-user-can-run-into) and
-[As built](#as-built) say how far. The merge mark is not made, so `tools/upstream-sync.py list` still shows all of it.
+Status (2026-12-26): **group A is finished on the bench** (steps 1 to 4, `6af6a005` to `f74ce31c`, pushed); B and C come after the event (D1).
+**Next: step 5, the user's answer to the [open questions](#open-questions)**: the deployment to the EeePC, and three older faults for BUGS.md.
+Nothing of it is on the EeePC yet. The Status column of [group A](#a-fixes-for-what-a-visitor-or-the-user-can-run-into) and [As built](#as-built) have the details.
+The merge mark is not made, so `tools/upstream-sync.py list` still shows all of it.
 
 Asked by the user on 2026-12-26 ("Can you do a sync with upstream? What's new? What's relevant for us?"). How: skill `upstream-sync`.
 Previous: [upstream-sync-2026-12-22.md](upstream-sync-2026-12-22.md).
@@ -97,7 +97,7 @@ Rules for all of it:
 - One Wine build for all ten (`wine/container-build.sh`), after the check of the whole series on a clean tree (skill `upstream-sync`, part 2).
   To see the faults before it, use the Wine that is there now. If one patch makes trouble, take it out again and say so here; the others go on.
 
-**Step 4: a last look on the bench** with everything: log on, open and close folders, menus, Notepad, print, log off; `session` logs without
+**Step 4: a last look on the bench** (done 2026-12-26) with everything: log on, open and close folders, menus, Notepad, print, log off; `session` logs without
 new errors against step 1. `tests/wm_steps.py` again.
 
 **Step 5: stop and ask the user** for the deployment to the EeePC: what goes there (the commits, one Wine, the bridge), that it needs a log-off,
@@ -162,10 +162,37 @@ and that nobody may be logged on. Then skill `eeepc`, LOG.md, and there: a start
     programs (checked for 5.5 s after each change), as only the first program that loads it imports.
 - Seen on the way, not followed: a WM that takes over in a running session (`pkill -x wm`) while a message box is open does not pass a click on
   the disabled window on to the box. A new session does.
-- **Step 4, so far** (2026-12-26, commit `f74ce31c`, new Wine): `tests/wm_steps.sh` passes and `tests/wm_integration.py` passes. In `w4w-sync26`, after a new logon, My Documents,
-  My Computer, Notepad and its Print dialog opened, and a second job reached the PDF printer. **Left:** look at the pictures of that round
-  (`/tmp/w4w-t1.ppm` to `t7.ppm` in the container: folders, a menu, the desktop's menu, Notepad, the Start menu); log off through the Start menu; compare the logs with step 1;
-  a fresh prefix with the new Wine (`bench.sh up` in a new container), which was cut off.
+- **Step 4** (2026-12-26, bench, commit `f74ce31c`, new Wine): **done**, no fault found that the Wine of 2026-12-25 does not have, but one click was missed once (below).
+  - `tests/wm_steps.sh` and `tests/wm_integration.py` pass. No code changed after that, so they were not run again.
+  - The round in `w4w-sync26` after a new logon looks right in its pictures: My Documents and its File menu, My Computer, the desktop's menu, Notepad and
+    its question to save, the Start menu. A second job reached the PDF printer.
+  - Log off through the Start menu: the question comes, the desktop turns grey, and after "Log Off" the session has ended in about 4 s with none of its processes left.
+  - A fresh prefix with the new Wine (`bench.sh up`, `w4w-fresh26`): made with the same few log lines as with the old Wine (Vulkan, `winebth`), the shell up in 5 s, the Start menu open by itself at the first logon as on
+    XP. Desktop and Printers and Faxes look the same as in a second fresh prefix with the Wine of 2026-12-25 (`w4w-old26`). Both containers are removed.
+  - The logs held errors that step 1 does not list: `{6935db93…}`, `{00bb2764…}` and `{00bb2763…}` (Run and address bars), `{601ac3dc…}` and "Failed to marshal the
+    interface `{49c929ee…}`" (Printers and Faxes), `libodbc.so` (the log-off question), and registry keys that the wineserver lists as it ends. **None is new**: after the
+    same steps the old Wine's session logs the same lines. Step 1's session had only not opened these.
+  - **Seen once, not explained:** the first click on Log Off closed the Start menu and no question came. Before it, Printers and Faxes had been opened and
+    closed, a click had closed the balloon "New programs installed" and the pointer had rested on Log Off for some seconds, while this computer was busy with building
+    two containers. The question's DLL was loaded, so the click had arrived. Not seen again with the new Wine in 47 tries (22 of them the first of a session, 6
+    of these with the CPU held at 0.4 of a core, 4 with the whole sequence repeated), nor with the old one in 16. It may be older or come from A2 or U0039, which
+    change what gets active when the Start menu closes. **To watch for on the EeePC**; a second click opened it.
+  - The balloon comes back at the next logon when `StartMenu_Balloon_Time` is taken out of `Explorer\StartPage` in `user.reg` (session stopped).
+  - The battery icon is at times drawn in its old 16-colour form in the notification area, with both Wines. Not followed.
+
+## Open questions
+
+Asked on 2026-12-26, when step 4 was done:
+
+- **Q1: deploy group A to the EeePC now?** The checkout at `master`, the bridge built there (WM, proxy, `xptray`, `settings`), and one Wine (U0032 to U0041) with the prefix
+  additions run again, as `setup.sh` does after a new Wine. Extras' version, packages and system settings do not change. It needs the user logged off, and a new logon after it.
+  - *Yes, now*: then the checks of step 5 there, and the days until the event to notice a fault.
+  - *Bridge only*: A1 to A5 without the new Wine; A6 to A11 wait until after the event.
+  - *Not before the event*: the EeePC stays as it is.
+  - **Not checked, as the bench cannot:** speed on the Atom (Notepad's second is measured only here, with Avahi), a real wireless network, the Power Meter's half of A4, sound that can be
+    heard (A10 only in the trace), a real printer. A9's fault was never seen here. The missed click above.
+- **Q2: put the three older faults into BUGS.md?** They are under "Found on the way" and "Two more older faults" above: the taskbar's menu on top of an icon's, a folder run again that
+  stays behind, and a printer queue that does not show in programs after Printers and Faxes was open. Proposed: P2 for the first two, P3 for the third.
 
 ## B: speed (after the event)
 
@@ -204,4 +231,4 @@ Take them group by group and measure each on the EeePC. Some of it we solved ano
 
 ## Next
 
-Group A, as above. The merge mark comes only when B and C are done or decided, so `list` goes on showing all 110 commits until then.
+Step 5, once the [open questions](#open-questions) are answered. The merge mark comes only when B and C are done or decided, so `list` goes on showing all 110 commits until then.
