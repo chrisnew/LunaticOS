@@ -41,7 +41,7 @@ works: later ones were tried without the failed ones before them.
 | A4 | `531fe640` | The volume slider opens again after it closed while opening; the same for the Power Meter | no | yes | **done** 2026-12-26 (bench) |
 | A5 | `45d13217` (not the Windows 7 part) | Notifications: the actions menu does not time out, a critical one does not block the others | no | check first: our host has no timers, so perhaps nothing is left to take | **done** 2026-12-26 (bench): only the menu's part was needed |
 | A6 | 0436 (`b50d3104`) | A registry key created by its full path is saved; before, it and later changes below it could be lost | yes | yes | **done** 2026-12-26 (bench) |
-| A7 | 0417 (`f32a8352`) | More than 62 folder windows in one session; from the 63rd on none opened | yes | yes | open |
+| A7 | 0417 (`f32a8352`) | More than 62 folder windows in one session; from the 63rd on none opened | yes | yes | **done** 2026-12-26 (bench) |
 | A8 | 0448 (`9dcc26cb`), 0488 (`2b9f3cb6`) | Notepad, WordPad and all that can print start about a second sooner. Ours also calls `cupsGetDests2` at each start | yes | yes | open |
 | A9 | 0459 (`906b5f8f`) | Starting a program does not repaint the whole screen (one line in the server) | yes | yes | open |
 | A10 | 0486, 0487 (`d79e230b`) | The sound the user chose plays. Seen in our source: `.Default` is read before `.Current` | yes | yes | open |
@@ -142,6 +142,7 @@ and that nobody may be logged on. Then skill `eeepc`, LOG.md, and there: a start
   - A11, 0481: Notepad's File menu stayed on the empty desktop after Win+D, 3 of 3.
 - **Step 3, with the new Wine** (all ten built at once, bench, 2026-12-26):
   - A6 (U0032): `registry-saved` passes.
+  - A7 (U0033): `many-apartments` passes, 150 apartments in turn in 1.9 s and twelve at once in 0.5 s. My Documents opened from the desktop and closed 70 times in a row, the slowest in 0.23 s.
 - `.local/wine-upstream` held the source of 2026-12-25, older than L0029–L0054's last forms, so the build began from upstream's Wine again. Its
   diff is kept in `.local/wine-upstream-backup-2026-12-26.diff`.
 - Upstream has gone on by three commits (`2b9f3cb6..315174fd`: GDI+ faster, a test, Windows 2000's folders). They belong to the next look; everything here

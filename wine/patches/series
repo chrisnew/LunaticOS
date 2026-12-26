@@ -331,3 +331,4 @@ L0052-comdlg32-documents-folder.patch
 L0053-user32-icon-file-variables.patch
 L0054-kernelbase-console-desktop.patch
 U0032-server-save-registry-keys-created-by-full-path.patch
+U0033-combase-one-endpoint-per-process.patch
