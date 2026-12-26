@@ -13,17 +13,25 @@ the cursor where it had last seen it, on the window left.
 Change: in external shell sessions Wine's windows select LeaveWindowMask,
 and a LeaveNotify (NotifyNormal, not to a child, not from a grab, not
 older than the last motion) becomes an absolute mouse move to the
-pointer's position.
+pointer's position, sent to no window: the server finds the one there. A move
+to where the cursor is already, but by another window than the one it is in, is
+still a move (server/queue.c).
 Evidence (upstream): in the XP session Quick Launch's tooltip closed when
 the pointer went over an xterm, and a briefly hovered one did not open.
+2026-12-27: the move first went to the window left. When its thread was faster
+than that of the Wine window entered, that one's own event brought no
+WM_MOUSEMOVE: in 6 of 8 clicks straight from Notepad to a notification icon the
+icon was not lit (TB_GETHOTITEM -1), and Explorer opened the taskbar's menu
+over the icon's.
 Scope: external shell sessions.
 Upstream: no: behind the opt-in; for Linux windows beside Wine's in the shell session (plain Wine with a desktop WM would want it too, but that needs its own case and test)
 ---
  dlls/winex11.drv/event.c  |  2 +-
- dlls/winex11.drv/mouse.c  | 36 ++++++++++++++++++++++++++++++++++++
+ dlls/winex11.drv/mouse.c  | 40 ++++++++++++++++++++++++++++++++++++++++
  dlls/winex11.drv/window.c |  3 +++
  dlls/winex11.drv/x11drv.h |  1 +
- 4 files changed, 41 insertions(+), 1 deletion(-)
+ server/queue.c            |  5 ++++-
+ 5 files changed, 49 insertions(+), 2 deletions(-)
 
 diff --git a/dlls/winex11.drv/event.c b/dlls/winex11.drv/event.c
 index daa43b3..7cc6579 100644
@@ -39,7 +47,7 @@ index daa43b3..7cc6579 100644
      X11DRV_FocusOut,          /* 10 FocusOut */
      X11DRV_KeymapNotify,      /* 11 KeymapNotify */
 diff --git a/dlls/winex11.drv/mouse.c b/dlls/winex11.drv/mouse.c
-index 1ddd302..2951452 100644
+index 1ddd302..c28cf4d 100644
 --- a/dlls/winex11.drv/mouse.c
 +++ b/dlls/winex11.drv/mouse.c
 @@ -53,6 +53,7 @@ MAKE_FUNCPTR(XcursorLibraryLoadCursor);
@@ -50,7 +58,7 @@ index 1ddd302..2951452 100644
  #include "wine/debug.h"
  
  WINE_DEFAULT_DEBUG_CHANNEL(cursor);
-@@ -1647,6 +1648,41 @@ BOOL X11DRV_EnterNotify( HWND hwnd, XEvent *xev )
+@@ -1647,6 +1648,45 @@ BOOL X11DRV_EnterNotify( HWND hwnd, XEvent *xev )
      return TRUE;
  }
  
@@ -85,7 +93,11 @@ index 1ddd302..2951452 100644
 +    input.mi.dwExtraInfo = 0;
 +
 +    map_event_coords( hwnd, event->window, event->root, event->x_root, event->y_root, &input );
-+    send_mouse_input( hwnd, event->window, event->state, &input );
++    /* To no window: the server finds the one the cursor is over now. Sent to
++     * the window left, it took the move from another Wine window entered at the
++     * same place, whose own was then no change any more (a notification icon
++     * clicked at once was not lit, and the taskbar's menu opened too). */
++    NtUserSendHardwareInput( 0, 0, &input, 0 );
 +    return TRUE;
 +}
 +
@@ -118,3 +130,19 @@ index 7e3bf6a..f5519fb 100644
  extern BOOL X11DRV_KeyEvent( HWND hwnd, XEvent *event );
  extern BOOL X11DRV_KeymapNotify( HWND hwnd, XEvent *event );
  extern BOOL X11DRV_DestroyNotify( HWND hwnd, XEvent *event );
+diff --git a/server/queue.c b/server/queue.c
+index 4f797fc..6cd67a4 100644
+--- a/server/queue.c
++++ b/server/queue.c
+@@ -2309,7 +2309,10 @@ static int queue_mouse_message( struct desktop *desktop, user_handle_t win, cons
+             x = desktop_shm->cursor.x + input->mouse.x;
+             y = desktop_shm->cursor.y + input->mouse.y;
+         }
+-        if (x == desktop_shm->cursor.x && y == desktop_shm->cursor.y)
++        /* win4wine: the same place, but the cursor came to another window there
++         * (the window left had told it first): that window gets the move too */
++        if (x == desktop_shm->cursor.x && y == desktop_shm->cursor.y &&
++            !(win4wine_external_shell() && win && get_user_full_handle( win ) != desktop->cursor_win))
+             flags &= ~MOUSEEVENTF_MOVE;
+     }
+     else
