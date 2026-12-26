@@ -148,6 +148,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/os-edition.c` | The edition the prefix reports: `GetVersionEx`'s product type and suite mask and `IsOS`'s answers (PASS for XP Professional) |
 | `tests/nc-activate-flash.c [ROUNDS]` with `tests/nc-activate-flash.py [SECONDS]` | Whether a classic frame ever reaches the screen while a window's activation or title changes: run the first in the session, the second beside it on the same display (PASS/FAIL) |
 | `tests/alt-tab.c` | Windows for the proxy's Alt+Tab rules (modal dialog, hidden owner, tool window) in a running session; its header says which are listed |
+| `tests/console-scroll.c` | `ScrollConsoleScreenBuffer` with regions beyond the screen buffer, as `cls` in XP's `cmd.exe` uses it (PASS or FAIL per case) |
 | `tests/wine_restore.py` | A Wine window minimized and restored from Win32 is shown again (pass `WINE` and `WINEPREFIX`) |
 | `tests/bridge_integration.py` | The WM, the proxy and the XP shell together |
 | `tests/clock-theme.c` | The taskbar clock's painting; run it with and without `WIN4WINE_EXTERNAL_SHELL` (Wine looks at the variable once per process) |
