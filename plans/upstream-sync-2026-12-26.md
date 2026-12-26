@@ -35,7 +35,7 @@ works: later ones were tried without the failed ones before them.
 
 | # | Theirs | What | Wine? | Fits | Status |
 |---|---|---|---|---|---|
-| A1 | `31ff0393` `e2a73896` | Wireless: a wrong key is told in seconds. Ours throws nmcli's answer away (`xptray.c`, "wifi connect"), so it only says "unable to connect" | no | by hand | open |
+| A1 | `31ff0393` `e2a73896` | Wireless: a wrong key is told in seconds. Ours throws nmcli's answer away (`xptray.c`, "wifi connect"), so it only says "unable to connect" | no | by hand | **done** 2026-12-26 (bench, with a stand-in for `nmcli`) |
 | A2 | `8a7799cc` | A window clicked while the Start menu is open stays active (theirs: about one click in three left none active) | no | by hand | open |
 | A3 | `dea30dd5` | We have most of it (`60877391`: a click behind a message box leaves the keyboard to the box). Only to check: when a dialog closes, its owner becomes active, not the window used last | no | check first | open |
 | A4 | `531fe640` | The volume slider opens again after it closed while opening; the same for the Power Meter | no | yes | **done** 2026-12-26 (bench) |
@@ -111,7 +111,11 @@ and that nobody may be logged on. Then skill `eeepc`, LOG.md, and there: a start
   step 4, hold only these errors: Vulkan, `winemenubuilder`, Kerberos, `themeui.dll`, and the two COM classes `{3fc0b520…}` and `{dd522acc…}`.
 - **A4**: seen here. The icon clicked and Notepad clicked 480 to 600 ms later (the slider comes up after the double-click time): from the first
   time on the slider did not open any more, 13 of 13. With the fix it opened each time, 10 of 10. The Power Meter's half was not tried
-  (the bench has no battery).
+  (the bench has no battery). `6af6a005`.
+- **A1**: seen here with the test's stand-in for `nmcli` in the session (a wrong key goes round until `nmcli`'s time is up): 30 s
+  "Connecting…", then "The network may no longer be in range". Now within 3 s the same with "The network key was not accepted. Check it
+  and connect again.", and the profile is gone. The right key connects and stays; Disconnect works. `tests/wifi_connect.py`: 11 passed. The
+  help says nothing about wrong keys, so nothing to change there. **To check on the EeePC**: a wrong key with the real NetworkManager and radio.
 
 ## B: speed (after the event)
 
