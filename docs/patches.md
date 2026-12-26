@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 343 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 344 patches, applied in order to an unmodified Wine 11.0 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -481,6 +481,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0039 | win32u: when a topmost window is closed or minimized, the next program's window becomes active before the taskbar and other tool windows do: closing Task Manager with "Always On Top" left nothing active. Upstream's 0258 | yes | no |
 | U0040 | win32u: `TrackMouseEvent` with `TME_LEAVE` posts `WM_MOUSELEAVE` at once when the mouse is over another window, not only over none (since 0009 the window under the cursor is looked up among all windows); a button that asked late stayed lit. Upstream's 0483 | no | good |
 | U0041 | win32u: minimizing a window ends the menu that it opened; with Win+D the menu stayed on the desktop and kept the keyboard. Upstream's 0481 | yes | no |
+| L0056 | winex11: Windows programs keep Win32's own loop for moving and sizing although the WM offers `_NET_WM_MOVERESIZE`, which Firefox needs to be dragged by its own title bar; not in the Wayland session, whose labwc moves them | yes | no |
 | L0014 | win32u: a window being resized does not flash white. Each time it crosses a 128-pixel step it gets a new surface, which starts white, and setting its region (Luna's rounded caption) flushed that before the frame was painted. 0152's hold now starts before the region is set, and covers a new surface after a resize too | yes | no |
 | L0032 | sechost, services: `QueryServiceConfig2` with `SERVICE_CONFIG_FAILURE_ACTIONS` says that a service has no failure actions (before, `ERROR_INVALID_LEVEL`: XP's Services console showed "Invalid level" with each service's Properties, without the Recovery page; `tests/service-manager.c`; [plan](../plans/mmc.md)) | no | good |
 | L0033 | rpcss, plugplay, winedevice, wevtsvc: the services everything rests on accept no stop, as on Windows, so XP's Services console greys Stop for them. Before, one click on Remote Procedure Call ended the session's shell (`tests/service-manager.c`; [plan](../plans/mmc.md)) | no | maybe |

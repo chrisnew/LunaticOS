@@ -341,3 +341,4 @@ U0038-winmm-playsound-current-first.patch
 U0039-win32u-external-activate-below-topmost.patch
 U0040-win32u-track-mouse-leave-over-other-window.patch
 U0041-win32u-end-menu-of-minimized-window.patch
+L0056-winex11-external-own-move-loop.patch
