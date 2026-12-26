@@ -644,6 +644,11 @@ Folders and drives that exist on the Linux file system offer **Open in Linux Ter
 - **The environment** is the session's, without `WINEDEBUG` and `FONTCONFIG_FILE`. `WINEPREFIX`, the `PATH` with the session's
   Wine, `WIN4WINE_*` and `WINEDLLOVERRIDES` stay, so `wine notepad` typed there opens Notepad in the session with its XP frame
   (without them its frame is broken). Linux programs do not read them.
+- **Copy and paste**: xterm (and `uxterm`, `lxterm`) uses only X's `PRIMARY` selection, which Wine neither reads nor sets, and sends
+  Ctrl+Shift+C on as Ctrl+C. So the supervisor adds `*VT100.translations` to the X resources at logon (`session/dpi.c`):
+  Ctrl+Shift+C copies to `CLIPBOARD`, Ctrl+Shift+V and Shift+Insert paste from it. Selecting text alone leaves the clipboard as it
+  is, and the middle button still pastes `PRIMARY`. A user's own `XTerm*VT100.translations` (`UXTerm*` for `uxterm`) in
+  `~/.Xresources` wins.
 
 ## Disc images (`session/iso-mount.c`)
 
