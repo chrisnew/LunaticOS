@@ -1,7 +1,7 @@
 # Taking upstream win4wine's work of 2026-12-23 to 12-27 into LunaticOS
 
 Status (2026-12-26): **group A is being ported on the bench (the user chose it for before the event, D1)**; B and C come after it.
-Step 1 is done, step 2 under way: the Status column of [group A](#a-fixes-for-what-a-visitor-or-the-user-can-run-into) and
+Steps 1 and 2 are done; next is step 3, the ten Wine patches: the Status column of [group A](#a-fixes-for-what-a-visitor-or-the-user-can-run-into) and
 [As built](#as-built) say how far. The merge mark is not made, so `tools/upstream-sync.py list` still shows all of it.
 
 Asked by the user on 2026-12-26 ("Can you do a sync with upstream? What's new? What's relevant for us?"). How: skill `upstream-sync`.
@@ -39,7 +39,7 @@ works: later ones were tried without the failed ones before them.
 | A2 | `8a7799cc` | A window clicked while the Start menu is open stays active (theirs: about one click in three left none active) | no | by hand | **done** 2026-12-26 (bench) |
 | A3 | `dea30dd5` | We have most of it (`60877391`: a click behind a message box leaves the keyboard to the box). Only to check: when a dialog closes, its owner becomes active, not the window used last | no | check first | **done** 2026-12-26 (bench): seen with Linux programs |
 | A4 | `531fe640` | The volume slider opens again after it closed while opening; the same for the Power Meter | no | yes | **done** 2026-12-26 (bench) |
-| A5 | `45d13217` (not the Windows 7 part) | Notifications: the actions menu does not time out, a critical one does not block the others | no | check first: our host has no timers, so perhaps nothing is left to take | open |
+| A5 | `45d13217` (not the Windows 7 part) | Notifications: the actions menu does not time out, a critical one does not block the others | no | check first: our host has no timers, so perhaps nothing is left to take | **done** 2026-12-26 (bench): only the menu's part was needed |
 | A6 | 0436 (`b50d3104`) | A registry key created by its full path is saved; before, it and later changes below it could be lost | yes | yes | open |
 | A7 | 0417 (`f32a8352`) | More than 62 folder windows in one session; from the 63rd on none opened | yes | yes | open |
 | A8 | 0448 (`9dcc26cb`), 0488 (`2b9f3cb6`) | Notepad, WordPad and all that can print start about a second sooner. Ours also calls `cupsGetDests2` at each start | yes | yes | open |
@@ -124,6 +124,13 @@ and that nobody may be logged on. Then skill `eeepc`, LOG.md, and there: a start
   owner up behind it. **Linux programs had the fault**: `tests/owned-dialog.py`, Character Map clicked, the dialog clicked and closed, and
   Character Map was active. Taken: the part in `unmanage`, and theirs in the proxy's `pass_foreground`. `tests/wm_steps.py` has the case. Its
   record changed in one older step, for the better: a box that closes no longer gives the keyboard to a topmost balloon for a moment.
+  `ac193d7e`.
+- **A5**: a critical notification does not block the next one here (it ends with its balloon; both programs got `NotificationClosed`): nothing
+  taken. The menu had the fault in another place: the proxy's own timer, 40 s after the balloon showed, ended the notification while its
+  menu was open, and the choice was lost. Now it arrives after 45 s, 2 of 2, and after 8 s as before. Not needed here: theirs in `notify.c`
+  and looking the notification up again after the menu (our list is only read when the menu has closed).
+- **Found on the way, not part of this sync:** a right click on a notification area icon sometimes opens the taskbar's own menu as well as
+  the icon's (volume icon and a notification's icon; the same with the WM from before today). Not in BUGS.md yet; to tell the user.
 - Seen on the way, not followed: a WM that takes over in a running session (`pkill -x wm`) while a message box is open does not pass a click on
   the disabled window on to the box. A new session does.
 

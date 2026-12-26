@@ -2117,6 +2117,9 @@ static int notice_hiding;
  * press on the icon while its balloon shows as NIN_BALLOONUSERCLICK, before
  * the press itself, and a right-click there should open the icon's menu. */
 static int notice_click_pending;
+/* The actions menu is open: the balloon's end does not end the notification
+ * then, nor does its timer, or the choice would come too late. */
+static int notice_menu_open;
 
 static struct notice *notice_find(unsigned id)
 {
@@ -2278,7 +2281,8 @@ static void notice_balloon(UINT owner_id, UINT event)
 {
     struct notice *notice;
     char data[80];
-    if (notice_hiding || !(notice = notice_current()) || notice->owner_id != owner_id || notice->done) return;
+    if (notice_hiding || notice_menu_open || !(notice = notice_current()) || notice->owner_id != owner_id || notice->done)
+        return;
     switch (event)
     {
     case NIN_BALLOONUSERCLICK:
@@ -2494,9 +2498,12 @@ static void notice_menu(struct notice *notice)
     if (!menu) return;
     for (i = 0; i < notice->action_count; ++i) AppendMenuW(menu, MF_STRING, i + 1, notice->actions[i].label);
     GetCursorPos(&point);
+    KillTimer(notice_window, NOTICE_TIMEOUT_TIMER);
     SetForegroundWindow(notice_window);
+    notice_menu_open = 1;
     chosen = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, point.x, point.y, notice_window,
                               NULL);
+    notice_menu_open = 0;
     PostMessageW(notice_window, WM_NULL, 0, 0);
     DestroyMenu(menu);
     if (chosen > 0 && (unsigned)chosen <= notice->action_count)
@@ -2665,6 +2672,7 @@ static LRESULT CALLBACK notice_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     }
     if (msg != NOTICE_CALLBACK || notice_hiding) return DefWindowProcW(hwnd, msg, wp, lp);
+    if (notice_menu_open) return 0;
     if (LOWORD(lp) == NIN_BALLOONSHOW || LOWORD(lp) == NIN_BALLOONUSERCLICK || LOWORD(lp) == NIN_BALLOONTIMEOUT ||
         LOWORD(lp) == NIN_BALLOONHIDE)
     {
