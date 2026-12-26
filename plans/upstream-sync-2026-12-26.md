@@ -1,8 +1,7 @@
 # Taking upstream win4wine's work of 2026-12-23 to 12-27 into LunaticOS
 
 Status (2026-12-26): **group A is finished on the bench** (steps 1 to 4, `6af6a005` to `f74ce31c`, pushed); B and C come after the event (D1).
-**Next: step 5, the user's answer to the [open questions](#open-questions)**: the deployment to the EeePC, and three older faults for BUGS.md.
-Nothing of it is on the EeePC yet. The Status column of [group A](#a-fixes-for-what-a-visitor-or-the-user-can-run-into) and [As built](#as-built) have the details.
+**Not on the EeePC yet: the user wants bugs fixed first (2026-12-26). Next: [bugs-2026-12-26.md](bugs-2026-12-26.md)**, then step 5, the question about the EeePC, again. The Status column of [group A](#a-fixes-for-what-a-visitor-or-the-user-can-run-into) and [As built](#as-built) have the details.
 The merge mark is not made, so `tools/upstream-sync.py list` still shows all of it.
 
 Asked by the user on 2026-12-26 ("Can you do a sync with upstream? What's new? What's relevant for us?"). How: skill `upstream-sync`.
@@ -112,7 +111,7 @@ and that nobody may be logged on. Then skill `eeepc`, LOG.md, and there: a start
   step 4, hold only these errors: Vulkan, `winemenubuilder`, Kerberos, `themeui.dll`, and the two COM classes `{3fc0b520…}` and `{dd522acc…}`.
 - **A4**: seen here. The icon clicked and Notepad clicked 480 to 600 ms later (the slider comes up after the double-click time): from the first
   time on the slider did not open any more, 13 of 13. With the fix it opened each time, 10 of 10. The Power Meter's half was not tried
-  (the bench has no battery). `6af6a005`.
+  (the bench has a battery after all, this laptop's: bugs-2026-12-26.md task 6). `6af6a005`.
 - **A1**: seen here with the test's stand-in for `nmcli` in the session (a wrong key goes round until `nmcli`'s time is up): 30 s
   "Connecting…", then "The network may no longer be in range". Now within 3 s the same with "The network key was not accepted. Check it
   and connect again.", and the profile is gone. The right key connects and stays; Disconnect works. `tests/wifi_connect.py`: 11 passed. The
@@ -155,11 +154,11 @@ and that nobody may be logged on. Then skill `eeepc`, LOG.md, and there: a start
 - Upstream has gone on by three commits (`2b9f3cb6..315174fd`: GDI+ faster, a test, Windows 2000's folders). They belong to the next look; everything here
   is taken from `2b9f3cb6`.
 - **Found on the way, not part of this sync:** a right click on a notification area icon sometimes opens the taskbar's own menu as well as
-  the icon's (volume icon and a notification's icon; the same with the WM from before today). Not in BUGS.md yet; to tell the user.
-- **Two more older faults found, not part of this sync** (the same with the Wine of 2026-12-25; not in BUGS.md yet; to tell the user):
+  the icon's (volume icon and a notification's icon; the same with the WM from before today). In BUGS.md since.
+- **Two more older faults found, not part of this sync** (the same with the Wine of 2026-12-25; in BUGS.md since):
   - A folder that is open already and is run again (Win+R, `c:\windows`) stays behind the active window, 3 of 3.
   - Once Printers and Faxes was opened and closed, explorer keeps `winspool.drv` loaded, and from then on a queue added or deleted in CUPS does not show in
-    programs (checked for 5.5 s after each change), as only the first program that loads it imports.
+    programs (checked for 5.5 s after each change), as only the first program that loads it imports. Any program that has it does the same, an open Notepad too.
 - Seen on the way, not followed: a WM that takes over in a running session (`pkill -x wm`) while a message box is open does not pass a click on
   the disabled window on to the box. A new session does.
 - **Step 4** (2026-12-26, bench, commit `f74ce31c`, new Wine): **done**, no fault found that the Wine of 2026-12-25 does not have, but one click was missed once (below).
@@ -178,18 +177,19 @@ and that nobody may be logged on. Then skill `eeepc`, LOG.md, and there: a start
     of these with the CPU held at 0.4 of a core, 4 with the whole sequence repeated), nor with the old one in 16. It may be older or come from A2 or U0039, which
     change what gets active when the Start menu closes. **To watch for on the EeePC**; a second click opened it.
   - The balloon comes back at the next logon when `StartMenu_Balloon_Time` is taken out of `Explorer\StartPage` in `user.reg` (session stopped).
-  - The battery icon is at times drawn in its old 16-colour form in the notification area, with both Wines. Not followed.
+  - The battery icon in the notification area changed its look during the round: these are two of XP's icons, "plugged in" (which XP has only in 16 colours) and "on battery". No fault.
 
 ## Open questions
 
-Asked on 2026-12-26, when step 4 was done:
+Asked on 2026-12-26, when step 4 was done. **Answered the same day: Q1 not yet, bugs are fixed first; Q2 yes** (BUGS.md and [bugs-2026-12-26.md](bugs-2026-12-26.md), with the
+lost click and the WM that starts anew). Q1 is asked again after them.
 
 - **Q1: deploy group A to the EeePC now?** The checkout at `master`, the bridge built there (WM, proxy, `xptray`, `settings`), and one Wine (U0032 to U0041) with the prefix
   additions run again, as `setup.sh` does after a new Wine. Extras' version, packages and system settings do not change. It needs the user logged off, and a new logon after it.
   - *Yes, now*: then the checks of step 5 there, and the days until the event to notice a fault.
   - *Bridge only*: A1 to A5 without the new Wine; A6 to A11 wait until after the event.
   - *Not before the event*: the EeePC stays as it is.
-  - **Not checked, as the bench cannot:** speed on the Atom (Notepad's second is measured only here, with Avahi), a real wireless network, the Power Meter's half of A4, sound that can be
+  - **Not checked, as the bench cannot:** speed on the Atom (Notepad's second is measured only here, with Avahi), a real wireless network, sound that can be
     heard (A10 only in the trace), a real printer. A9's fault was never seen here. The missed click above.
 - **Q2: put the three older faults into BUGS.md?** They are under "Found on the way" and "Two more older faults" above: the taskbar's menu on top of an icon's, a folder run again that
   stays behind, and a printer queue that does not show in programs after Printers and Faxes was open. Proposed: P2 for the first two, P3 for the third.
@@ -231,4 +231,4 @@ Take them group by group and measure each on the EeePC. Some of it we solved ano
 
 ## Next
 
-Step 5, once the [open questions](#open-questions) are answered. The merge mark comes only when B and C are done or decided, so `list` goes on showing all 110 commits until then.
+[bugs-2026-12-26.md](bugs-2026-12-26.md), then step 5 again. The merge mark comes only when B and C are done or decided, so `list` goes on showing all 110 commits until then.
