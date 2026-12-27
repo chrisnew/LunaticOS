@@ -117,6 +117,10 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   build's wineserver lists its keys when it ends; the Wine before does the same (122 and 62 lines each in two new prefixes on the
   development machine). Checked in the user's session the same night: the fixes work ([plans/bugs-2026-12-26.md](../../plans/bugs-2026-12-26.md), "Deployment").
   For that a printer `Bug9` was added with `lpadmin` and deleted again; nothing of it is left in `lpstat -v`.
+  Firefox with its own title bar (L0056 and the WM's 2982fac7), in a throwaway profile: three times dragged there and back, maximized and
+  restored with a double click; maximized it stays when dragged, and Notepad moves and sizes by exactly the drag. While it moves, Firefox stays a
+  constant distance behind the pointer. Firefox asks for the drag late when it is busy (9 px, 21 px and once a whole quick drag of 60 px in
+  0.3 s): what the pointer did before is lost, and the WM cannot know of it.
 - **Undo:** logged off: `wine-install-old` back in place of `wine-install`, `git checkout -B master ccccecb1`, `w4w/build.sh`, `bridge-wm/build.sh`,
   `prefix-steps.sh`; the registry before is in `.local/prefix-system.reg.before-98` and `prefix-user.reg.before-98`.
 - **Setup:** yes, `scripts/setup.sh` does each of these steps.
