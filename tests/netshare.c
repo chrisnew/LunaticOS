@@ -195,7 +195,7 @@ static void check_wizard(void)
         {L"\\\\.\\C:", 0, 0x2006}, {L"lpt1:", 0, 0x4010}, {L"\\DEV\\COM2", 0, 0x4020}, {L"NUL", 0, 0x2000},
         {L"", 123, 0}, {L"C:\\a\\", 123, 0}, {L"C:\\a\\\\b", 123, 0}, {L"C:\\a|b", 123, 0}, {L"C:\\a:b", 123, 0},
         {L"1:\\a", 123, 0}, {L"\\\\srv\\", 123, 0}, {L"\\\\?\\C:\\a", 123, 0}};
-    path_type get_type = (path_type)GetProcAddress(GetModuleHandleW(L"netapi32.dll"), "I_NetPathType");
+    path_type get_type = (path_type)(void *)GetProcAddress(GetModuleHandleW(L"netapi32.dll"), "I_NetPathType");
     WCHAR buffer[64], *disks = NULL;
     DWORD count = 0, total = 0, type, wrong = 0, i, r;
     SERVER_INFO_102 *info = NULL;

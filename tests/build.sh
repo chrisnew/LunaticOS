@@ -5,7 +5,19 @@ root=$(cd -- "$(dirname -- "$0")/.." && pwd)
 # x86_64 too, e.g. to check the patches from 64-bit applications.
 out=${WIN4WINE_PROBES:-$root/.local/bridge}
 mkdir -p "$out"
+# The probes do not depend on each other: JOBS (default: the number of CPUs)
+# compile at once. A failure ends the script at the next compile, or at the end;
+# with KEEP_GOING=1 it only says so, for tests/compare-wines.sh.
+jobs=${JOBS:-$(nproc)}
 compile() {
+    while (($(jobs -rp | wc -l) >= jobs)); do wait -n; done
+    { compile_one "$@" || failed "$(basename "$1")"; } &
+    started+=($!)
+}
+started=()
+failed() { echo "Not built or failed: $1" >&2; [[ ${KEEP_GOING:-} == 1 ]]; }
+trap wait EXIT  # so that a failure leaves no half-written files
+compile_one() {
     local target=$1 temporary
     shift
     temporary=$(mktemp "$target.XXXXXX")
@@ -163,7 +175,7 @@ compile "$out/print-changes-test.exe" "$root/tests/print-changes.c" -lwinspool
 compile "$out/print-list-test.exe" "$root/tests/print-list.c"
 
 # Synthetic strings exercise the source parser without reading theme assets.
-python3 "$root/tests/font_parser.py"
+python3 "$root/tests/font_parser.py" || failed font_parser.py
 
 # Self-authored activation manifest selects the public v6 Button API on XP.
 "${MINGW_WINDRES:-i686-w64-mingw32-windres}" -I "$root/tests" \
@@ -187,3 +199,5 @@ compile "$out/stretch-centres-test.exe" "$root/tests/stretch-centres.c" -lgdi32
 compile "$out/setupapi-delreg-test.exe" "$root/tests/setupapi-delreg.c" -lsetupapi -luser32 -ladvapi32
 compile "$out/registry-saved-test.exe" "$root/tests/registry-saved.c" -ladvapi32
 compile "$out/many-apartments-test.exe" "$root/tests/many-apartments.c" -lole32 -luuid
+
+for pid in "${started[@]}"; do wait "$pid"; done
