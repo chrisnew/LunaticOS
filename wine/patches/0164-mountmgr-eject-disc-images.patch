@@ -15,18 +15,42 @@ allows both to the user who set the device up, without a password. A volume
 that cannot be unmounted (files open on it) gives STATUS_DEVICE_BUSY and
 stays. The drive goes because its device does (0163 announces it). Other
 devices, real drives among them, are answered as before.
-Wine 12 hands CD requests of a drive with a device to its cdrom code; only a
-request that this patch has not answered goes there.
+Wine 12 opens the Unix device when a program opens a CD drive, and hands the
+drive's CD requests to its cdrom code. A loop device belongs to root, so the
+drive of a disc image opens without it: this patch's requests and the
+properties (0211) work, those that need the device fail.
 Evidence: on the EeePC, XP Explorer's Eject on a mounted image.
 Scope: all programs; only loop devices that are CD or DVD drives.
 Upstream: no: it runs udisksctl on loop devices, a design made for our disc
 images.
 ---
+ dlls/mountmgr.sys/cdrom.c  | 10 +++++++++-
  dlls/mountmgr.sys/device.c | 49 ++++++++++++++++++++++++++++++++++++++++++++++
- 1 file changed, 49 insertions(+)
+ 2 files changed, 58 insertions(+), 1 deletion(-)
 
+diff --git a/dlls/mountmgr.sys/cdrom.c b/dlls/mountmgr.sys/cdrom.c
+index 42a1b8d..9807c9d 100644
+--- a/dlls/mountmgr.sys/cdrom.c
++++ b/dlls/mountmgr.sys/cdrom.c
+@@ -181,7 +181,15 @@ NTSTATUS cdrom_open( void *args )
+     if ((cdrom->fd = open( params->unix_device, access | O_NONBLOCK )) < 0)
+     {
+         WARN( "failed to open %s: %s\n", params->unix_device, strerror(errno) );
+-        return errno_to_status( errno );
++        /* The device of a disc image belongs to root. Its drive can be opened
++         * all the same, for what needs no device: its properties, ejecting it.
++         * The rest fails with EBADF. */
++        if (!params->unix_device || strncmp( params->unix_device, "/dev/loop", 9 ))
++        {
++            NTSTATUS status = errno_to_status( errno );
++            free( cdrom );
++            return status;
++        }
+     }
+ 
+     params->cdrom = cdrom;
 diff --git a/dlls/mountmgr.sys/device.c b/dlls/mountmgr.sys/device.c
-index f9cb46aae..3fb49d16f 100644
+index f9cb46a..3fb49d1 100644
 --- a/dlls/mountmgr.sys/device.c
 +++ b/dlls/mountmgr.sys/device.c
 @@ -1891,6 +1891,46 @@ done:
