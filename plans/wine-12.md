@@ -150,7 +150,7 @@ release build goes there (`wine/container-build.sh --release`, `.local/wine-inst
 The release build is ready (2026-12-27, 13:12): `.local/wine-install-release`, packed as `.local/wine12-release.tar.zst` (72 MB, about 35 minutes
 on that link; SHA-256 starts with b4e341fbc15addc6). Its 371 probe runs give the same as the debug build the bench ran. Not uploaded.
 
-**Open question to the user** (asked, not answered yet): may the package go up while they work, and may the installation start once they have
+**The user said yes on 2026-12-27** (upload while they work, install once they have logged off). The question was: may the package go up while they work, and may the installation start once they have
 logged off? For that they save the Word document, log off and plug the charger in; the log off is theirs to do. The logon screen can stay.
 
 The prefix is updated by Wine 12 and cannot be taken back, so Wine 11 and the prefix are kept first. From this worktree, with the user logged off:
