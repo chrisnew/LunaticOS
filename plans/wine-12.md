@@ -188,6 +188,7 @@ Against the one before only `winex11.so` and the patch digest differ, the DLLs b
 `container-build.sh --release --deploy`, which finds the copy and only swaps it in. `prefix-steps.sh` was done at 16:21 (511 s).
 **Measured 2026-12-27, 16:24**, with the user's yes: the drag takes 44 to 47% of a CPU with 60 X windows open (76 to 90% before), 2,638 wakeups/s
 (7,742), 2 px behind; the shell is up after 13.4 s, the first logon after the update.
+**Since 21:22 the same day** it has the build of repo 1e07b46d (digest d0878675…: 0169 for left-over sticks, extras 100), sent and swapped in the same way.
 **Next:** what the user notices in daily use (sound, AoE 2, Winamp, printing, network folders, Bluetooth), then open question 1.
 
 The prefix is updated by Wine 12 and cannot be taken back, so Wine 11 and the prefix are kept first. From this worktree, with the user logged off:

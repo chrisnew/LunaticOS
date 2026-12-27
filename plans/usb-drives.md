@@ -4,7 +4,8 @@ Status (2026-11-28): phases 1 to 4 are built, **on the EeePC and confirmed worki
 still to be tried: read [As built](#as-built-2026-11-28) first, the sections after it are
 the plan as it was made. [Encrypted drives](#encrypted-drives-luks-built-first-tried-on-the-eeepc) are installed there and partly tried.
 **2026-12-27:** Eject of a stick that is unmounted, gone or held no longer fails, and the password dialog changed
-([below](#left-over-sticks-and-the-password-dialog-2026-12-27)): done on the bench, **not yet on the EeePC**.
+([below](#left-over-sticks-and-the-password-dialog-2026-12-27)): done on the bench and installed
+on the EeePC, **not yet tried there with a real stick**.
 
 Goal: plugging a USB stick (or an SD card into the card reader) into the EeePC goes the way it went on XP:
 
@@ -145,7 +146,10 @@ Checked on the bench: `tools/bench/eject-check.sh` (9 of 9), `tests/removable.py
 
 On Wine 12.0-rc3 (branch `wine-12`, 0169 ported: `unix_mount` is the volume's there, and a real CD drive's Eject stays Wine's own): the same 9 of 9 and 34 of 34, and the disc image's Eject.
 
-**Next, waits for the user's yes:** the EeePC, which runs `wine-12`: log off, `wine/container-build.sh --deploy cr-eeepc` from the `wine-12` tree, checkout, `bridge-wm/build.sh`, extras 100. To check with the real stick: a command prompt in its folder, Eject (busy), pull it out, plug it in again.
+**On the EeePC since 2026-12-27, 21:22** (branch `wine-12`, repo 1e07b46d, extras 100; [LOG.md](../tools/eeepc/LOG.md)), installed without errors, not tried in a session yet.
+
+**Next, by the user with a real stick** (an encrypted one shows the most): a command prompt in its folder, Eject (must say it is in use), pull it out, Eject again (the letter must go), plug it in again
+and unlock it; in the password dialog "Show password", and Enter as OK. If Enter still cancels: the exact steps, as it was never reproduced.
 
 ### The plan
 
