@@ -153,7 +153,7 @@ on that link; SHA-256 starts with b4e341fbc15addc6). Its 371 probe runs give the
 **The user said yes on 2026-12-27** (upload while they work, install once they have logged off). The question was: may the package go up while they work, and may the installation start once they have
 logged off? For that they save the Word document, log off and plug the charger in; the log off is theirs to do. The logon screen can stay.
 
-**Waits for a log off that lasts (2026-12-27, 13:42).** The first try began at 13:35 with the user's log off; at 13:36 a new session started while the
+**The user logged off for it again (2026-12-27, about 13:42) and stays off until told.** The first try began at 13:35 with the user's log off; at 13:36 a new session started while the
 prefix was being copied. I stopped the script during the copy: still Wine 11, `master` and the old prefix. A copy of a prefix in use is no way back.
 `/tmp/w4w-wine12.sh` there runs again: it gets Mono 11.3.0 now, waits for the log off, copies again from the start if somebody logs on meanwhile, and does
 the steps below (log: `/tmp/w4w-wine12.log`, ends with "ALL DONE"). A line with STOP or a missing end means that it stopped there: look, then
