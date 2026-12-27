@@ -142,7 +142,7 @@ The patched rc3 (container `w4w-wine12`) beside master's Wine 11 (`w4w-ref11`), 
 
 ## The EeePC
 
-The user asked for it on 2026-12-27. **Waits for the user to log off.** State of the machine at 13:01 (only read, nothing changed): a session
+The user asked for it on 2026-12-27. State of the machine at 13:01 (only read, nothing changed): a session
 runs with Word open, on battery (67%), checkout clean on master 1940b143, Wine 11.0 (debug), 177 GB free, prefix 3.1 GB, sudo without a
 password. The link is slow, about 36 KB/s: the debug build is 400 MB compressed (3 hours), a release build 72 MB (35 minutes). So the
 release build goes there (`wine/container-build.sh --release`, `.local/wine-install-release`).
@@ -152,6 +152,10 @@ on that link; SHA-256 starts with b4e341fbc15addc6). Its 371 probe runs give the
 
 **The user said yes on 2026-12-27** (upload while they work, install once they have logged off). The question was: may the package go up while they work, and may the installation start once they have
 logged off? For that they save the Word document, log off and plug the charger in; the log off is theirs to do. The logon screen can stay.
+
+**Under way (13:35):** the package is unpacked there as `.local/wine-install.incoming`, the branch `wine-12` is in its checkout (not checked out
+yet), and `/tmp/w4w-wine12.sh` waits there for the log off, then does the steps below by itself (log: `/tmp/w4w-wine12.log`, ends with "ALL DONE";
+a line with STOP or a missing end means that it stopped there: look, then `wine-trial.sh status`).
 
 The prefix is updated by Wine 12 and cannot be taken back, so Wine 11 and the prefix are kept first. From this worktree, with the user logged off:
 
