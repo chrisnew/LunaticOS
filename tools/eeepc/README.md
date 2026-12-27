@@ -176,6 +176,9 @@ On 2026-11-23, a 60 Hz drag of an xterm by its XP caption cost about 40% of a co
   a caption drag 50–51% → 45–47% (proxy, wineserver and Xorg about 1.5 points less each; over the three sessions before, the drag's numbers had
   stayed within 0.6 points). With the pointer on the path unchanged at 46–50%. On-path runs need a drag first: a pointer
   moved by XTest onto a Linux window leaves Wine's cursor where it was.
+- **Many windows, 2026-12-27** (Wine 12.0-rc3, [plans/wine-12.md](../../plans/wine-12.md)): a caption drag of an xterm is back at about 86% of one
+  CPU (proxy 37%, wineserver 34%, 7,700 wakeups/s) when more than some 35 top-level windows exist, hidden ones included: winex11 asked each of them
+  whether it is the active window, twice a step, and the property cache holds 32. Fixed in U0007; to be measured here with the next Wine.
 - **Notification area repaints:** Wine 0156 fixed the 27 `GetProp("UxSubclassInfo")` round trips per repaint
   (checked on the bench with `tests/tray-blink.c`, 2026-12-15).
 

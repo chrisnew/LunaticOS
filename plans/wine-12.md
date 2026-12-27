@@ -3,7 +3,7 @@
 Status (2026-12-27): **the whole series is ported to 12.0-rc3 and works on the bench**, on branch `wine-12` (worktree `.local/wine12`,
 not pushed): 340 patches, 7 dropped, 1 new ([The port](#the-port), [The bench](#the-bench-on-2026-12-27)). Master stays on
 Wine 11.0; the EeePC has rc3 on trial; 12.0 is not out, rc3 is the newest tag. Nothing was reported to upstream yet: the [draft](#draft-of-the-reply-to-issue-50) waits
-for the user's yes. Next: **the EeePC** (installed 2026-12-27, the session is still to be looked at: [The EeePC](#the-eeepc)), that reply, then `setup.sh` on a fresh Debian (task 4) and the rebase when 12.0 is out (task 1).
+for the user's yes. Next: **the EeePC** (rc3 runs there since 2026-12-27 and passed the checks: [The EeePC](#the-eeepc); a fix for the cost of dragging Linux windows, U0007, waits for its next Wine), that reply, then `setup.sh` on a fresh Debian (task 4) and the rebase when 12.0 is out (task 1).
 Open questions: [below](#open-questions).
 
 ## The branch
@@ -154,8 +154,33 @@ on that link; SHA-256 starts with b4e341fbc15addc6). Its 371 probe runs give the
 logged off? For that they save the Word document, log off and plug the charger in; the log off is theirs to do. The logon screen can stay.
 
 **Installed 2026-12-27, 14:10** ([LOG.md](../tools/eeepc/LOG.md)): 12.0-rc3, extras 99, Mono 11.3.0; Wine 11, the prefix before and the commit are in
-`.local/wine-trial`. A first try at 13:35 was stopped during the copy, because a session started again. **Next:** the user logs on; look at the
-session (log, a screenshot, `sample`), and ask what they notice: dragging, sound, Office, AoE 2, speed.
+`.local/wine-trial`. A first try at 13:35 was stopped during the copy, because a session started again.
+
+**The session, 2026-12-27, 15:16 to 15:53** (the user logged on and let the tests run; repo a9ee9aac):
+
+| Checked | Result |
+|---|---|
+| Welcome screen to the shell | 12.1 s, the first logon after the update (10.2 and 11.0 s in earlier warm ones) |
+| Idle, `sample 50`, the desktop only | 1.6% of one CPU, 102 wakeups/s (earlier 3 to 5%, 118 to 177; now a release build) |
+| Until the window shows | My Computer 1.4 s, Notepad 1.7 s, Word 3.0 s, xterm 2.2 s, Pinball 7.1 s, Firefox 20.4 s |
+| Notepad moved by its title bar and sized by its corner, 60 Hz | follows the pointer, no remains |
+| Typing in Notepad and Word, German layout with `(`, `@`, `\` | right |
+| Pinball | runs; its sound stream is open. Nobody listened |
+| Start menu, minimizing and restoring from the taskbar | right |
+| Dragging an xterm by its XP title bar, `dragbench.py XID 240 60` | 1 to 2 px behind, but proxy 37%, wineserver 34%, Xorg 12%, WM 3%: about twice the 45 to 47% of 2026-12-16 |
+| The log | no crash; messages about classes the prefix does not have |
+
+- **The drag is not Wine 12's.** winex11 asks for the HWND of the active X window with every window state message. For a Linux window there is none,
+  so all top-level windows were asked for their X window. The property cache of 0156 answers that with 32 entries used in turn: with more windows
+  than entries every question goes to the server, about 75 for each step. On the bench Wine 11 does the same with 71 X windows (16,823 requests in
+  a drag of 120 steps, rc3 17,462); with 42 it is 2,843. Fixed in U0007 (3,212 with 80), **not on the EeePC yet**. Master has the same code and
+  gets the fix with the move.
+- **Found, older, open:** after a right click on a taskbar button and Escape, the next click on the button does nothing, the one after it works. Wine 11
+  and rc3 do the same on the bench.
+- As on Wine 11: "Printers and Faxes" has a folder's icon in My Computer; ioquake3, Quake 2 and Half-Life Alpha have no icon of their own.
+- Not checked: sound by ear, AoE 2, Winamp, printing, network folders, Bluetooth, memory after 15 minutes.
+
+**Next:** the user says what they notice; the fixed Wine goes there when they have logged off (their yes is needed).
 
 The prefix is updated by Wine 12 and cannot be taken back, so Wine 11 and the prefix are kept first. From this worktree, with the user logged off:
 
@@ -255,7 +280,7 @@ To watch on the EeePC:
    Nothing is pushed or posted before the user's yes. The reply points to the branch, so the push comes first.
    - *Both:* `git push origin wine-12` (to `chrisnew/LunaticOS`), then the draft below as a comment. Upstream can take the 48 shared patches.
    - *Only the push:* the branch is public, and upstream hears of it later or from the user.
-   - *Neither:* the branch stays here until 12.0 is out or it has run on the EeePC.
+   - *Neither:* the branch stays here until 12.0 is out.
    - The split in the draft (they take our 48 and port their 41) is our proposal; the user may want another.
 2. **Our patch file names.** Upstream dropped its numbers (`wine-fixes/uxtheme-optional-font-dc.patch`). Ours keep their IDs unless the user
    wants otherwise: patches are matched by name either way. But `tools/upstream-sync.py` does not know the folders yet:
@@ -265,7 +290,8 @@ To watch on the EeePC:
 ### Draft of the reply to issue 50
 
 > I ported our whole series to 12.0-rc3 to see how far it gets, and it works: 340 patches, built from configure, tested with our probes and in a
-> full XP session in Docker beside the one on 11.0. It has not run on real hardware yet.
+> full XP session in Docker beside the one on 11.0. It also runs on the netbook it is
+> meant for (an EeePC, Atom N550); games and printing are not checked there yet.
 >
 > For the split, both series on rc3 (your master at 4b3b6976, ours at d477682f), as a three-way merge of one commit per patch:
 >
@@ -302,6 +328,6 @@ To watch on the EeePC:
 | 3 | Port the series ([How to port](#how-to-port)); drop what is no longer needed; each patch's header and row say so | done on rc3 2026-12-27 ([The port](#the-port)); for 12.0 only a rebase |
 | 4 | Build from configure, `wine/build.sh`, `w4w` and `scripts/setup.sh` on the new version, with its Mono | the build from configure passed on rc3 2026-12-27; the two fixes of the bench were built on top; `setup.sh` on a fresh Debian still open |
 | 5 | The bench: a whole session, the probes, the WM's steps, a fresh and an updated prefix | done on rc3 2026-12-27 ([The bench](#the-bench-on-2026-12-27)), except the areas listed there as not checked; again with 12.0 |
-| 6 | The EeePC (only with the user's yes, and with the old install kept): start time, memory, requests, typing, dragging, AoE 2, against the numbers in `tools/eeepc/README.md` | asked for by the user 2026-12-27, installed 2026-12-27, the session is still to be looked at ([The EeePC](#the-eeepc)) |
+| 6 | The EeePC (only with the user's yes, and with the old install kept): start time, memory, requests, typing, dragging, AoE 2, against the numbers in `tools/eeepc/README.md` | asked for by the user 2026-12-27, installed and checked in a session 2026-12-27 ([The EeePC](#the-eeepc)); left: AoE 2, sound by ear, memory, and the drag again with the changed U0007 |
 
 **Stop condition:** task 6 is slower or needs more memory than 11.0 and the cause is not found: stay on 11.0.

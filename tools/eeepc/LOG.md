@@ -114,7 +114,9 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   - the new Wine in place of the old one (`wine-install-old`), `tools/eeepc/prefix-steps.sh` (576 s).
 - **Why:** to see on the real machine what the bench cannot show (speed, sound, games) before Wine 12.0 comes out.
 - **Result:** `wine --version` says 12.0-rc3, `.xp-extras` says 99 and Mono 11.3.0. A first try at 13:35 was stopped during the copy of the prefix,
-  because a session started again; nothing had changed by then. The session itself: not looked at yet.
+  because a session started again; nothing had changed by then. The session was checked the same afternoon with the user's yes: it works and idles at
+  1.6% of one CPU; dragging a Linux window costs twice what it did on 2026-12-16, which is not Wine 12's doing and is fixed in U0007 (not installed
+  here yet). The numbers are in the plan, "The EeePC". The windows opened for it are closed again, nothing was saved.
 - **Undo:** logged off: `bash ~/win4wine/tools/eeepc/wine-trial.sh back`, then `w4w/build.sh` and `bridge-wm/build.sh`; what was written into the
   prefix meanwhile stays in `.local/wine-trial-tried-DATE`. `scripts/wine-mono.sh --undo` (of the branch) removes Mono 11.3.0.
 - **Setup:** yes, `scripts/setup.sh` of the branch does each of these steps; master's still gives Wine 11.0.
