@@ -146,7 +146,18 @@ Checked on the bench: `tools/bench/eject-check.sh` (9 of 9), `tests/removable.py
 
 On Wine 12.0-rc3 (branch `wine-12`, 0169 ported: `unix_mount` is the volume's there, and a real CD drive's Eject stays Wine's own): the same 9 of 9 and 34 of 34, and the disc image's Eject.
 
-**On the EeePC since 2026-12-27, 21:22** (branch `wine-12`, repo 1e07b46d, extras 100; [LOG.md](../tools/eeepc/LOG.md)), installed without errors, not tried in a session yet.
+**On the EeePC since 2026-12-27, 21:22** (branch `wine-12`, repo 1e07b46d, extras 100; [LOG.md](../tools/eeepc/LOG.md)), installed without errors. The user logged on at 21:25:
+the desktop, the taskbar and the notification area are there, `removable` and `xptray` run, no crash in the logs. No stick was plugged in by 21:30.
+
+**The first try with the encrypted stick, 21:32: the stick is dead** (confirmed by the user the same evening) (8644:800a, 1 GB, label Weltbild; read only, nothing was written by the checks):
+
+- 21:32 plugged in; it called itself "USB  7ash Disk" instead of "USB Flash Disk". The dialog came and it unlocked at 21:33, but its ext4 was damaged ("orphan file block 0: bad magic"), so it was not mounted.
+- 21:34 pulled out: UDisks2 removed `dm-0`, nothing was left over. Plugged in at 21:34 and 21:38: the kernel sees the disk but no partition, so UDisks2 knows nothing encrypted and there is no dialog.
+- 21:41, sampled: noise in all 60 places and in sector 0 (no partition table, no LUKS magic in the first 4 MB, where the table was read at 21:32); at 144 MB two reads gave different data, without an I/O error.
+- It worked at 17:59, 18:05 and 18:12, before this deploy, and was pulled out while in use that afternoon. Whether that broke it is not known.
+
+**Open:** the four checks with another stick (an encrypted one for the password dialog). What the user saw of "Show password" and Enter. **Gap found:** a stick without any readable content shows
+nothing at all in the session; to be checked on the bench whether it gets a letter (XP shows the drive and says it is not formatted).
 
 **Next, by the user with a real stick** (an encrypted one shows the most): a command prompt in its folder, Eject (must say it is in use), pull it out, Eject again (the letter must go), plug it in again
 and unlock it; in the password dialog "Show password", and Enter as OK. If Enter still cancels: the exact steps, as it was never reproduced.

@@ -113,7 +113,8 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - **Why:** Eject failed for a stick that was unmounted, pulled out or held by a program, and the password dialog could not show the password
   ([plans/usb-drives.md](../../plans/usb-drives.md), "Left-over sticks and the password dialog").
 - **Result:** all steps ended without errors at 21:22; `.xp-extras` says 100, the new digest and Mono 11.3.0; the prefix has the new `xptray.exe` and
-  help page. **Not tried in a session yet**, nor with a real stick.
+  help page. The user's session at 21:25 came up as usual, without a crash in its logs. The first real stick
+  unlocked but turned out to be dead (the plan has the readings), so the ejecting is still to be tried.
 - **Undo:** logged off: `wine-install-old` back in place of `wine-install`, the checkout on e327b7f5, the two builds and `prefix-steps.sh`. Wine 11.0 as in
   the entries below.
 - **Setup:** yes, `scripts/setup.sh` of the branch builds this Wine and the bridge and brings extras 100.
