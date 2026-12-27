@@ -7,9 +7,10 @@
 #            old=.local/wine11/wine-install-unpatched ours=../wine-install new=.local/wine-install-unpatched
 #
 # Runs in the bench's image (tools/bench/bench.sh image), each Wine with plain
-# prefixes of its own: no session, no XP files, no WIN4WINE_* settings, no
-# network. So it judges only patches without the opt-in, and a probe that needs
-# arguments, XP's files or a session says the same (usage, a failure) everywhere.
+# prefixes of its own: no session, no XP files, no network. So a probe that
+# needs arguments, XP's files or a session says the same (usage, a failure)
+# everywhere. WIN4WINE_EXTERNAL_SHELL=1 before it goes to the probes and their
+# wineserver, for the patches with the opt-in.
 #
 # OUT/results.tsv: probe, bits, and for each Wine PASS, FAIL, exit code or
 # timeout. OUT/NAME/BITS/PROBE.txt: what it printed (PROBE.exit: its exit code). A probe gets SECONDS_EACH
@@ -46,7 +47,7 @@ elif [[ ${1:-} != --inside ]]; then
         names+=("$name"); mounts+=(-v "$dir:/wines/$name:ro")
     done
     exec docker run --rm --init --network none --shm-size 1g \
-        -e WORKERS="${WORKERS:-8}" -e SECONDS_EACH="${SECONDS_EACH:-12}" -e PROBES="${PROBES:-.*}" \
+        -e WORKERS="${WORKERS:-8}" -e SECONDS_EACH="${SECONDS_EACH:-12}" -e PROBES="${PROBES:-.*}" -e WIN4WINE_EXTERNAL_SHELL \
         -v "$root:/src:ro" -v "$out:/out" "${mounts[@]}" \
         w4w-bench:trixie bash /src/tests/compare-wines.sh --inside "${names[@]}"
 fi
