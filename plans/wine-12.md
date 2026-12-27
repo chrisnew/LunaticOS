@@ -210,10 +210,12 @@ To watch on the EeePC:
 
 ## Open questions
 
-1. **How to split the work with upstream** ([issue 50](https://github.com/mikuta0407/win4wine/issues/50))? They asked what we would like to
-   take. Proposal: we port the 48 shared patches in groups and they take them from our branch, they port their 41, we our 9. Or
-   half each by area, which needs their work to be ready when ours needs it. The reply below is a draft; it is sent only
-   with the user's yes.
+1. **Push `wine-12` and send the reply to [issue 50](https://github.com/mikuta0407/win4wine/issues/50)?** Asked 2026-12-27, not answered yet.
+   Nothing is pushed or posted before the user's yes. The reply points to the branch, so the push comes first.
+   - *Both:* `git push origin wine-12` (to `chrisnew/LunaticOS`), then the draft below as a comment. Upstream can take the 48 shared patches.
+   - *Only the push:* the branch is public, and upstream hears of it later or from the user.
+   - *Neither:* the branch stays here until 12.0 is out or it has run on the EeePC.
+   - The split in the draft (they take our 48 and port their 41) is our proposal; the user may want another.
 2. **Our patch file names.** Upstream dropped its numbers (`wine-fixes/uxtheme-optional-font-dc.patch`). Ours keep their IDs unless the user
    wants otherwise: patches are matched by name either way. But `tools/upstream-sync.py` does not know the folders yet:
    `numbers` now says "-" for every patch of theirs, without an error, and `take` and `delta` look in the old place. That has to be mended on
