@@ -3,7 +3,7 @@
 Status (2026-12-27): **the whole series is ported to 12.0-rc3 and works on the bench**, on branch `wine-12` (worktree `.local/wine12`,
 not pushed): 340 patches, 7 dropped, 1 new ([The port](#the-port), [The bench](#the-bench-on-2026-12-27)). Master and the EeePC stay on
 Wine 11.0; 12.0 is not out, rc3 is the newest tag. Nothing was reported to upstream yet: the [draft](#draft-of-the-reply-to-issue-50) waits
-for the user's yes. Next: that reply, then `setup.sh` on a fresh Debian (task 4) and the rebase when 12.0 is out (task 1).
+for the user's yes. Next: **the EeePC** (asked for, waits for the user's log off: [steps](#the-eeepc)), that reply, then `setup.sh` on a fresh Debian (task 4) and the rebase when 12.0 is out (task 1).
 Open questions: [below](#open-questions).
 
 ## The branch
@@ -140,6 +140,39 @@ The patched rc3 (container `w4w-wine12`) beside master's Wine 11 (`w4w-ref11`), 
 - Not checked: `tests/wm_steps.sh` (the WM did not change, and it runs no Wine), dragging and resizing a window with the mouse, printing,
   network folders, Bluetooth, Office and games, real hardware (a CD drive, sound), speed.
 
+## The EeePC
+
+The user asked for it on 2026-12-27. **Waits for the user to log off.** State of the machine at 13:01 (only read, nothing changed): a session
+runs with Word open, on battery (67%), checkout clean on master 1940b143, Wine 11.0 (debug), 177 GB free, prefix 3.1 GB, sudo without a
+password. The link is slow, about 36 KB/s: the debug build is 400 MB compressed (3 hours), a release build about 56 MB (half an hour). So the
+release build goes there (`wine/container-build.sh --release`, `.local/wine-install-release`).
+
+**Open question to the user:** save the Word document, log off and plug the charger in; the log off is theirs to do. The logon screen can stay.
+
+The prefix is updated by Wine 12 and cannot be taken back, so Wine 11 and the prefix are kept first. From this worktree, with the user logged off:
+
+```sh
+H=cr-eeepc
+ssh $H 'pgrep -x supervisor; df -h ~ | tail -n 1; du -sh ~/win4wine/.local/prefix; cd ~/win4wine && git status --short | head'
+                                                   # expected: no supervisor, room for the prefix and 4 GB, no changes; else stop
+scp tools/eeepc/wine-trial.sh $H:/tmp/ && ssh $H 'bash /tmp/wine-trial.sh save'      # "Kept: wine-11.0, ..."
+git push ssh://$H/~/win4wine wine-12:refs/heads/wine-12                                # over ssh, so GitHub needs nothing yet
+ssh $H 'cd ~/win4wine && git checkout wine-12 && w4w/build.sh && bridge-wm/build.sh && scripts/wine-mono.sh'   # Mono asks sudo
+# slow link: the packed install is sent so that a stop can go on, and unpacked where --deploy looks for it
+tar -C .local/wine-install-release -cf - . | zstd -T8 -19 -o /tmp/wine12-release.tar.zst
+rsync --partial --append-verify /tmp/wine12-release.tar.zst $H:win4wine/.local/
+ssh $H 'cd ~/win4wine/.local && rm -rf wine-install.incoming && mkdir wine-install.incoming && zstd -d < wine12-release.tar.zst | tar -C wine-install.incoming -xf - && rm wine12-release.tar.zst'
+wine/container-build.sh --release --deploy $H                                          # finds the copy there and only swaps it in
+scp tools/eeepc/prefix-steps.sh $H:/tmp/w4w-prefix-steps.sh
+ssh $H 'nohup sh /tmp/w4w-prefix-steps.sh > /tmp/w4w-prefix-steps.log 2>&1 < /dev/null &'   # 9 to 12 minutes; ends with "prefix steps done"
+```
+
+Then the user logs on. To look at: what the bench could not show (dragging, sound, AoE 2, Office, speed) and the numbers of task 6. Going back:
+log off, `bash ~/win4wine/tools/eeepc/wine-trial.sh back`, then the two builds; Mono 10.4.1 stays installed beside 11.3.0. Whatever programs wrote
+into the prefix meanwhile goes to `.local/wine-trial-tried-DATE`. `LOG.md` gets an entry either way.
+
+`wine-trial.sh` was tested on a mock checkout here (save, a second save refused, back), not on the machine yet.
+
 ## How to port
 
 The patches are ported as commits in the trial's repository, `.local/wine12-trial` (a clone of Wine with the tags), and then
@@ -261,6 +294,6 @@ To watch on the EeePC:
 | 3 | Port the series ([How to port](#how-to-port)); drop what is no longer needed; each patch's header and row say so | done on rc3 2026-12-27 ([The port](#the-port)); for 12.0 only a rebase |
 | 4 | Build from configure, `wine/build.sh`, `w4w` and `scripts/setup.sh` on the new version, with its Mono | the build from configure passed on rc3 2026-12-27; the two fixes of the bench were built on top; `setup.sh` on a fresh Debian still open |
 | 5 | The bench: a whole session, the probes, the WM's steps, a fresh and an updated prefix | done on rc3 2026-12-27 ([The bench](#the-bench-on-2026-12-27)), except the areas listed there as not checked; again with 12.0 |
-| 6 | The EeePC (only with the user's yes, and with the old install kept): start time, memory, requests, typing, dragging, AoE 2, against the numbers in `tools/eeepc/README.md` | open |
+| 6 | The EeePC (only with the user's yes, and with the old install kept): start time, memory, requests, typing, dragging, AoE 2, against the numbers in `tools/eeepc/README.md` | asked for by the user 2026-12-27, waits for the log off ([The EeePC](#the-eeepc)) |
 
 **Stop condition:** task 6 is slower or needs more memory than 11.0 and the cause is not found: stay on 11.0.

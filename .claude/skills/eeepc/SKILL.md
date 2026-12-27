@@ -51,6 +51,7 @@ $E insession probe.sh                          # a script from here, run inside 
    | Wine | the user logs off; here `wine/container-build.sh --deploy cr-eeepc`; then there the prefix additions as `scripts/setup.sh` runs them after a Wine build: `.local/bin/w4w extras`, `.local/bridge/linux-apps`, `.local/bin/w4w pins` in `xvfb-run`, then `wineserver -k` and `-w`, then `.local/bin/w4w stage PREFIX --wine WINE` in an `xvfb-run` of its own (XP's registry profile, which would else keep the next login waiting; about 9 minutes in all): `tools/eeepc/prefix-steps.sh` does them (its head has the commands). A session needs the user's password: ask them to log on |
    | prefix additions (`w4w extras`, its `Version`) | as for Wine, without the build |
 
+   Another Wine version updates the prefix for good: `tools/eeepc/wine-trial.sh save` there first, `back` to return.
    A Wine install copied while a session runs waits in `.local/wine-install.incoming`. Run `--deploy` again after logging out.
 4. Wait for the session with a background loop on `pgrep -x supervisor` (or `status.json` saying `xp-shell`), not
    with sleeps.
