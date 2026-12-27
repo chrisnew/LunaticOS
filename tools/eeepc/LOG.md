@@ -109,8 +109,8 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   digest 3d1ebbb3…), sent as differences with `rsync` (30 s) and swapped in with `container-build.sh --release --deploy`; the checkout moved on to
   e327b7f5 (records and the patch only, no builds needed); `tools/eeepc/prefix-steps.sh`.
 - **Why:** dragging a Linux window took about 86% of a CPU with many windows open ([plans/wine-12.md](../../plans/wine-12.md), "The EeePC").
-- **Result:** the prefix steps took 511 s, without errors; `.xp-extras` names the new digest, extras 99 and Mono 11.3.0. The drag: not measured
-  again yet.
+- **Result:** the prefix steps took 511 s, without errors; `.xp-extras` names the new digest, extras 99 and Mono 11.3.0. In the user's
+  session at 16:24 the drag of an xterm took 44 to 47% of a CPU again, with 60 X windows open (76 to 90% before); the shell was up after 13.4 s.
 - **Undo:** as in the entry below; `wine-install-old` is now the rc3 before, and Wine 11.0 is only in `.local/wine-trial`.
 - **Setup:** yes, `scripts/setup.sh` of the branch builds this Wine.
 

@@ -3,7 +3,7 @@
 Status (2026-12-27): **the whole series is ported to 12.0-rc3 and works on the bench**, on branch `wine-12` (worktree `.local/wine12`,
 not pushed): 340 patches, 7 dropped, 1 new ([The port](#the-port), [The bench](#the-bench-on-2026-12-27)). Master stays on
 Wine 11.0; the EeePC has rc3 on trial; 12.0 is not out, rc3 is the newest tag. Nothing was reported to upstream yet: the [draft](#draft-of-the-reply-to-issue-50) waits
-for the user's yes. Next: **the EeePC** (rc3 runs there since 2026-12-27 and passed the checks: [The EeePC](#the-eeepc); the fix for the cost of dragging Linux windows, U0007, is installed there and to be measured), that reply, then `setup.sh` on a fresh Debian (task 4) and the rebase when 12.0 is out (task 1).
+for the user's yes. Next: **the EeePC** (rc3 runs there since 2026-12-27 and passed the checks: [The EeePC](#the-eeepc); dragging Linux windows is cheap again with the changed U0007, measured there), that reply, then `setup.sh` on a fresh Debian (task 4) and the rebase when 12.0 is out (task 1).
 Open questions: [below](#open-questions).
 
 ## The branch
@@ -173,7 +173,7 @@ logged off? For that they save the Word document, log off and plug the charger i
 - **The drag is not Wine 12's.** winex11 asks for the HWND of the active X window with every window state message. For a Linux window there is none,
   so all top-level windows were asked for their X window. The property cache of 0156 answers that with 32 entries used in turn: with more windows
   than entries every question goes to the server, about 75 for each step. On the bench Wine 11 does the same with 71 X windows (16,823 requests in
-  a drag of 120 steps, rc3 17,462); with 42 it is 2,843. Fixed in U0007 (3,212 with 80), **not on the EeePC yet**. Master has the same code and
+  a drag of 120 steps, rc3 17,462); with 42 it is 2,843. Fixed in U0007 (3,212 with 80), on the EeePC since 16:12. Master has the same code and
   gets the fix with the move.
 - **Found, older, open:** after a right click on a taskbar button and Escape, the next click on the button does nothing, the one after it works. Wine 11
   and rc3 do the same on the bench.
@@ -185,8 +185,9 @@ Against the one before only `winex11.so` and the patch digest differ, the DLLs b
 `cp -a wine-install wine-install.incoming` there, then from here
 `rsync -rlptcz --delete --no-whole-file .local/wine-install-release/ cr-eeepc:win4wine/.local/wine-install.incoming/` (0.5 MB sent), then
 `container-build.sh --release --deploy`, which finds the copy and only swaps it in. `prefix-steps.sh` was done at 16:21 (511 s).
-**Next:** the user logs on; then `dragbench.py XID 240 60` again (expected: 45 to 50% instead of 86%, with 35 windows or more), and what
-the user notices.
+**Measured 2026-12-27, 16:24**, with the user's yes: the drag takes 44 to 47% of a CPU with 60 X windows open (76 to 90% before), 2,638 wakeups/s
+(7,742), 2 px behind; the shell is up after 13.4 s, the first logon after the update.
+**Next:** what the user notices in daily use (sound, AoE 2, Winamp, printing, network folders, Bluetooth), then open question 1.
 
 The prefix is updated by Wine 12 and cannot be taken back, so Wine 11 and the prefix are kept first. From this worktree, with the user logged off:
 
@@ -334,6 +335,6 @@ To watch on the EeePC:
 | 3 | Port the series ([How to port](#how-to-port)); drop what is no longer needed; each patch's header and row say so | done on rc3 2026-12-27 ([The port](#the-port)); for 12.0 only a rebase |
 | 4 | Build from configure, `wine/build.sh`, `w4w` and `scripts/setup.sh` on the new version, with its Mono | the build from configure passed on rc3 2026-12-27; the two fixes of the bench were built on top; `setup.sh` on a fresh Debian still open |
 | 5 | The bench: a whole session, the probes, the WM's steps, a fresh and an updated prefix | done on rc3 2026-12-27 ([The bench](#the-bench-on-2026-12-27)), except the areas listed there as not checked; again with 12.0 |
-| 6 | The EeePC (only with the user's yes, and with the old install kept): start time, memory, requests, typing, dragging, AoE 2, against the numbers in `tools/eeepc/README.md` | asked for by the user 2026-12-27, installed and checked in a session 2026-12-27 ([The EeePC](#the-eeepc)); left: AoE 2, sound by ear, memory, and the drag again with the changed U0007 |
+| 6 | The EeePC (only with the user's yes, and with the old install kept): start time, memory, requests, typing, dragging, AoE 2, against the numbers in `tools/eeepc/README.md` | asked for by the user 2026-12-27, installed and checked in a session 2026-12-27 ([The EeePC](#the-eeepc)); left: AoE 2, sound by ear, memory |
 
 **Stop condition:** task 6 is slower or needs more memory than 11.0 and the cause is not found: stay on 11.0.
