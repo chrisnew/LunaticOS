@@ -153,9 +153,9 @@ on that link; SHA-256 starts with b4e341fbc15addc6). Its 371 probe runs give the
 **The user said yes on 2026-12-27** (upload while they work, install once they have logged off). The question was: may the package go up while they work, and may the installation start once they have
 logged off? For that they save the Word document, log off and plug the charger in; the log off is theirs to do. The logon screen can stay.
 
-**Under way (13:35):** the package is unpacked there as `.local/wine-install.incoming`, the branch `wine-12` is in its checkout (not checked out
-yet), and `/tmp/w4w-wine12.sh` waits there for the log off, then does the steps below by itself (log: `/tmp/w4w-wine12.log`, ends with "ALL DONE";
-a line with STOP or a missing end means that it stopped there: look, then `wine-trial.sh status`).
+**Under way since 13:35 on 2026-12-27:** the user logged off, and `/tmp/w4w-wine12.sh` there does the steps below by itself (log:
+`/tmp/w4w-wine12.log`, ends with "ALL DONE", about 14:00). A line with STOP or a missing end means that it stopped there: look, then
+`wine-trial.sh status`. Next: check the log, tell the user to log on, look at the session, and write the entry in `tools/eeepc/LOG.md`.
 
 The prefix is updated by Wine 12 and cannot be taken back, so Wine 11 and the prefix are kept first. From this worktree, with the user logged off:
 
