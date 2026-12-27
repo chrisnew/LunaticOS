@@ -144,10 +144,14 @@ The patched rc3 (container `w4w-wine12`) beside master's Wine 11 (`w4w-ref11`), 
 
 The user asked for it on 2026-12-27. **Waits for the user to log off.** State of the machine at 13:01 (only read, nothing changed): a session
 runs with Word open, on battery (67%), checkout clean on master 1940b143, Wine 11.0 (debug), 177 GB free, prefix 3.1 GB, sudo without a
-password. The link is slow, about 36 KB/s: the debug build is 400 MB compressed (3 hours), a release build about 56 MB (half an hour). So the
+password. The link is slow, about 36 KB/s: the debug build is 400 MB compressed (3 hours), a release build 72 MB (35 minutes). So the
 release build goes there (`wine/container-build.sh --release`, `.local/wine-install-release`).
 
-**Open question to the user:** save the Word document, log off and plug the charger in; the log off is theirs to do. The logon screen can stay.
+The release build is ready (2026-12-27, 13:12): `.local/wine-install-release`, packed as `.local/wine12-release.tar.zst` (72 MB, about 35 minutes
+on that link; SHA-256 starts with b4e341fbc15addc6). Its 371 probe runs give the same as the debug build the bench ran. Not uploaded.
+
+**Open question to the user** (asked, not answered yet): may the package go up while they work, and may the installation start once they have
+logged off? For that they save the Word document, log off and plug the charger in; the log off is theirs to do. The logon screen can stay.
 
 The prefix is updated by Wine 12 and cannot be taken back, so Wine 11 and the prefix are kept first. From this worktree, with the user logged off:
 
@@ -159,8 +163,8 @@ scp tools/eeepc/wine-trial.sh $H:/tmp/ && ssh $H 'bash /tmp/wine-trial.sh save' 
 git push ssh://$H/~/win4wine wine-12:refs/heads/wine-12                                # over ssh, so GitHub needs nothing yet
 ssh $H 'cd ~/win4wine && git checkout wine-12 && w4w/build.sh && bridge-wm/build.sh && scripts/wine-mono.sh'   # Mono asks sudo
 # slow link: the packed install is sent so that a stop can go on, and unpacked where --deploy looks for it
-tar -C .local/wine-install-release -cf - . | zstd -T8 -19 -o /tmp/wine12-release.tar.zst
-rsync --partial --append-verify /tmp/wine12-release.tar.zst $H:win4wine/.local/
+tar -C .local/wine-install-release -cf - . | zstd -T8 -19 -o .local/wine12-release.tar.zst   # done
+rsync --partial --append-verify .local/wine12-release.tar.zst $H:win4wine/.local/
 ssh $H 'cd ~/win4wine/.local && rm -rf wine-install.incoming && mkdir wine-install.incoming && zstd -d < wine12-release.tar.zst | tar -C wine-install.incoming -xf - && rm wine12-release.tar.zst'
 wine/container-build.sh --release --deploy $H                                          # finds the copy there and only swaps it in
 scp tools/eeepc/prefix-steps.sh $H:/tmp/w4w-prefix-steps.sh
