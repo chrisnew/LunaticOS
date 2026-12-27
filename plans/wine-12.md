@@ -1,9 +1,10 @@
 # Plan: move from Wine 11.0 to Wine 12
 
-Status (2026-12-27): **the whole series is ported to 12.0-rc3 and works on the bench**, on branch `wine-12` (worktree `.local/wine12`,
-not pushed): 340 patches, 7 dropped, 1 new ([The port](#the-port), [The bench](#the-bench-on-2026-12-27)). Master stays on
-Wine 11.0; the EeePC has rc3 on trial; 12.0 is not out, rc3 is the newest tag. Nothing was reported to upstream yet: the [draft](#draft-of-the-reply-to-issue-50) waits
-for the user's yes. Next: **the EeePC** (rc3 runs there since 2026-12-27 and passed the checks: [The EeePC](#the-eeepc); dragging Linux windows is cheap again with the changed U0007, measured there), that reply, then `setup.sh` on a fresh Debian (task 4) and the rebase when 12.0 is out (task 1).
+Status (2026-12-27): **the whole series is ported to 12.0-rc3, works on the bench and runs on the EeePC on trial**, on branch `wine-12` (worktree
+`.local/wine12`, pushed to `origin`): 340 patches, 7 dropped, 1 new ([The port](#the-port), [The bench](#the-bench-on-2026-12-27),
+[The EeePC](#the-eeepc)). Master stays on Wine 11.0; 12.0 is not out, rc3 is the newest tag. Upstream was
+[told on issue 50](#the-reply-to-issue-50-posted-2026-12-27). Next: upstream's answer, what the user notices on the EeePC, `setup.sh` on a fresh
+Debian (task 4), and the rebase when 12.0 is out (task 1).
 Open questions: [below](#open-questions).
 
 ## The branch
@@ -279,22 +280,18 @@ To watch on the EeePC:
   verdict and its evidence up to date (task 3).
 
 - 2026-12-27, the user: the work is on a branch of its own.
-- 2026-12-27, the user: **port on rc3 now, and report to upstream afterwards**: the reply to issue 50 waits for the result.
+- 2026-12-27, the user: **port on rc3 now, and report to upstream afterwards**: the reply to issue 50 was posted after the EeePC's checks, the same day.
 
 ## Open questions
 
-1. **Push `wine-12` and send the reply to [issue 50](https://github.com/mikuta0407/win4wine/issues/50)?** Asked 2026-12-27, not answered yet.
-   Nothing is pushed or posted before the user's yes. The reply points to the branch, so the push comes first.
-   - *Both:* `git push origin wine-12` (to `chrisnew/LunaticOS`), then the draft below as a comment. Upstream can take the 48 shared patches.
-   - *Only the push:* the branch is public, and upstream hears of it later or from the user.
-   - *Neither:* the branch stays here until 12.0 is out.
-   - The split in the draft (they take our 48 and port their 41) is our proposal; the user may want another.
+1. **Answered 2026-12-27: both.** `wine-12` is pushed to `chrisnew/LunaticOS` and the reply is [posted on issue 50](https://github.com/mikuta0407/win4wine/issues/50#issuecomment-8123992154).
+   Next: upstream's answer to the split (they take our 48, port their 41, we rebase on 12.0).
 2. **Our patch file names.** Upstream dropped its numbers (`wine-fixes/uxtheme-optional-font-dc.patch`). Ours keep their IDs unless the user
    wants otherwise: patches are matched by name either way. But `tools/upstream-sync.py` does not know the folders yet:
    `numbers` now says "-" for every patch of theirs, without an error, and `take` and `delta` look in the old place. That has to be mended on
    **master before the next sync**, whatever is decided here.
 
-### Draft of the reply to issue 50
+### The reply to issue 50, posted 2026-12-27
 
 > I ported our whole series to 12.0-rc3 to see how far it gets, and it works: 340 patches, built from configure, tested with our probes and in a
 > full XP session in Docker beside the one on 11.0. It also runs on the netbook it is
@@ -321,7 +318,7 @@ To watch on the EeePC:
 >
 > Wine 12 also asks for Mono 11.3.0.
 >
-> My suggestion: you take the 48 shared patches from our branch `wine-12` and port your 41. When 12.0 is out, I rebase ours on it. Does that
+> My suggestion: you take the 48 shared patches from our branch [`wine-12`](https://github.com/chrisnew/LunaticOS/tree/wine-12) and port your 41. When 12.0 is out, I rebase ours on it. Does that
 > work for you?
 
 ## Tasks
