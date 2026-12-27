@@ -718,7 +718,9 @@ files too; Wine never reads the block device. Linux and Windows are linked only 
   number. Letters are freed with their drives (0170).
 - **Eject** (0169): XP's shell locks the volume, sends it `IOCTL_STORAGE_MEDIA_REMOVAL` and `IOCTL_STORAGE_EJECT_MEDIA`;
   `mountmgr` then unmounts every partition of the drive and powers it off (`udisksctl`). A partition in use fails the
-  eject, and the others are mounted again. A drive that cannot be powered off stays, with nothing mounted.
+  eject, and the others are mounted again. With nothing mounted Eject does not fail: the letters go also when the drive cannot be powered
+  off, is gone already, or a program holds what was detached from it. It runs in a thread of its own and keeps the drive's device until the request is
+  answered: the server fails a request whose device is deleted, and XP then reported an error for a drive that was gone.
 - **A drive that appears before its mount** (for under a second) has no label yet. A folder window opened or refreshed in
   that moment keeps showing "Removable Disk" until it is refreshed again.
 - **Internal disks** are not added, as before: only drives UDisks2 reports as removable.
@@ -755,13 +757,13 @@ Hardware. Cancel leaves it locked.
 
 - **`removable.c` asks and unlocks.** For each new locked container it runs `xptray.exe --unlock NAME BYTES` (`--quiet`
   for one that was there at logon), one at a time, and waits on its output beside UDisks2's signals. They talk in
-  lines: the dialog writes `passphrase:...` for each try and reads `ok`, `wrong`, `failed` or `gone` (pulled out). Closing
+  lines: the dialog writes `passphrase:...` for each try and reads `ok`, `wrong`, `failed`, `gone` (pulled out) or `held:PROGRAM` (below). Closing
   it without a line (exit code 1) is Cancel. The dialog stays open while unlocking ("Unlocking..."), as LUKS2's key
   derivation takes seconds on a slow computer, and a wrong password costs no new Wine process.
 - **The password goes through a pipe and D-Bus only**: from the dialog's output to UDisks2's Unlock, as `keyfile_contents`,
   the bytes as they are (UTF-8, no newline). It is never in a command line (readable in `/proc`), a file or the log.
 - **The dialog** is XP's "Unlock Computer" (dialog 1950 of `msgina.dll`, loaded as data from `C:\xp\native`) without the
-  user name, domain and Options, with msgina's key icon; a wrong password gets msgina's "The password is incorrect..."
+  user name, domain and Options, with msgina's key icon and a "Show password" box of ours; a wrong password gets msgina's "The password is incorrect..."
   (string 1553) under its title "Logon Failed". Without `msgina.dll`, `xptray.rc` has a template of the same layout.
 - **Sounds**: "hardware inserted" plays as the dialog opens. The dialog tells the running `xptray.exe` (`WM_UNLOCKING`)
   that the drive about to arrive is the one just unlocked, so it makes no second sound.
@@ -770,6 +772,10 @@ Hardware. Cancel leaves it locked.
   for the user who unlocked it. When the encrypted device goes (pulled out), `mountmgr` drops the letter; UDisks2 unmounts
   and closes the mapping itself.
 - **Eject** (0169) unmounts, locks (`udisksctl lock`), then powers off: UDisks2 refuses to power off an unlocked drive.
+- **Pulled out while a program uses it** (a command prompt in one of its folders is enough), the mapping cannot be closed: `dm-N` stays, on a
+  device that is gone, and UDisks2 says nothing of it. `mountmgr` drops the letter as the encrypted device goes. When the stick is back, unlocking
+  fails with "File exists", as the mapping's name (`luks-UUID`) is taken. UDisks2 tries to close it after each failed try, so `removable.c` tries a second time;
+  if it is still there, it looks for the program in `/proc`, as for a floppy, and sends the dialog `held:PROGRAM`. The dialog names it and keeps the password for the next try.
 - **At the end of the session** the supervisor stops `removable.c` after Wine, which holds files open; it unmounts and
   locks what it unlocked, so the next visitor does not find a stick open. What another program unlocked is left alone.
 - **Only LUKS.** `udisksctl` passes a key file to LUKS only, so BitLocker To Go and VeraCrypt are left alone. So is what
@@ -787,7 +793,7 @@ follows `WM_DEVICECHANGE` and uses Windows APIs only, so it treats sticks, cards
   those `removable.c` mounts just after it.
 - **Found New Hardware**: for a stick seen the first time, XP's two balloons. Seen serial numbers are kept in
   `HKCU\Software\win4wine\Hotplug\Seen`.
-- **Safely Remove Hardware**: the icon shows while a stick or disc image is in. A click lists XP's "Safely remove USB Mass
+- **Safely Remove Hardware**: the icon shows while a stick (also one that something else unmounted) or disc image is in. A click lists XP's "Safely remove USB Mass
   Storage Device - Drive(E:)" (partitions of one stick in one entry; "SD Storage Device" for a card on an SD bus, "Disc
   Image" for an image). Choosing it sends the volume `IOCTL_STORAGE_EJECT_MEDIA`, as XP's Eject does, from a thread of its
   own. A busy drive gets XP's "Problem Ejecting" message. Before it ejects, it closes the folder windows that show the drive

@@ -133,6 +133,7 @@ class UDisks:
         self.objects, self.registered = {}, {}
         self.calls, self.secrets = [], []
         self.mount_error = None     # (D-Bus error name, message) for Mount
+        self.stale = None           # what an unlocked stick left when it was pulled out: 'held', or 'free' to be closed
         manager = Gio.DBusNodeInfo.new_for_xml(
             '<node><interface name="org.freedesktop.DBus.ObjectManager"><method name="GetManagedObjects">'
             '<arg type="a{oa{sa{sv}}}" direction="out"/></method></interface></node>').interfaces[0]
@@ -195,6 +196,15 @@ class UDisks:
                 invocation.return_dbus_error('org.freedesktop.UDisks2.Error.Failed',
                                              f'Error unlocking {self.device(path)}: Failed to activate device: '
                                              'Incorrect passphrase.')
+                return
+            if self.stale:
+                # The next try finds it closed, if nothing holds it.
+                if self.stale == 'free':
+                    self.stale = None
+                    self.remove(BLOCKS + 'dm_2d0')
+                invocation.return_dbus_error('org.freedesktop.UDisks2.Error.Failed',
+                                             f'Error unlocking {self.device(path)}: Failed to activate device: '
+                                             'File exists')
                 return
             self.add(cleartext(path.rsplit('/', 1)[1]))
             self.set(path, ENCRYPTED, CleartextDevice=v('o', BLOCKS + 'dm_2d0'))
@@ -462,6 +472,36 @@ class Removable(unittest.TestCase):
         self.assertIn('incorrect password', log)
         self.assertNotIn('secret guess', log)
         self.assertNotIn(SECRET.decode(), log)
+
+    def stale(self, number=0):
+        """What was unlocked of sdb1 before the stick was pulled out; it is sdc1 now."""
+        path, interfaces = cleartext('sdb1')
+        interfaces[BLOCK].update(PreferredDevice=v('ay', b'/dev/mapper/luks-0b6f4f0e\0'), DeviceNumber=v('t', number))
+        return path, interfaces
+
+    def test_closed_after_a_try(self):
+        self.udisks.stale = 'free'
+        self.start(self.stale(), locked('sdc1'), drive())
+        self.says(1, b'passphrase:' + SECRET + b'\n')
+        self.pump(lambda: self.heard(1) == [b'ok'], '"ok"')
+        self.assertEqual(self.udisks.secrets, [SECRET, SECRET])
+        self.pump(lambda: self.mounts() == ['/dev/dm-0'], 'the mount')
+
+    @unittest.skipUnless(os.path.isdir('/dev/mqueue'), 'needs a file system of its own that nobody uses')
+    def test_held_by_a_program(self):
+        """/dev/mqueue stands for the file system of the stick that was pulled out."""
+        user = subprocess.Popen(['sh', '-c', 'cd /dev/mqueue && exec sleep 60'])
+        self.addCleanup(user.wait)
+        self.addCleanup(user.kill)
+        self.settled(0.2)
+        self.udisks.stale = 'held'
+        self.start(self.stale(os.stat('/dev/mqueue').st_dev), locked('sdc1'), drive())
+        self.says(1, b'passphrase:' + SECRET + b'\n')
+        self.pump(lambda: self.heard(1) == [b'held:sleep'], '"held"')
+        self.assertNotIn(SECRET.decode(), self.log.read_text())
+        self.udisks.stale = 'free'
+        self.says(1, b'passphrase:' + SECRET + b'\n')
+        self.pump(lambda: self.heard(1) == [b'held:sleep', b'ok'], '"ok"')
 
     def test_line_in_parts(self):
         self.start(locked(), drive())

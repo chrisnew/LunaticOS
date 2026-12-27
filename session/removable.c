@@ -21,9 +21,11 @@
  * (xptray.exe --unlock), and unlocks it; the unlocked device is then mounted like
  * any other. The password goes from the dialog's output to UDisks2, through a
  * pipe and D-Bus, and nowhere else. The dialog answers on its output with
- * "passphrase:..." for each try, and reads "ok", "wrong", "failed" or "gone"
- * (pulled out) on its input; it exits without another line when cancelled. At
- * the end of the session (SIGTERM, SIGHUP) what was unlocked here is unmounted and
+ * "passphrase:..." for each try, and reads "ok", "wrong", "failed", "gone"
+ * (pulled out) or "held:PROGRAM" on its input; it exits without another line when
+ * cancelled. "held" is a stick that was pulled out while a program was using it: what was
+ * unlocked then is still there, on a device that is gone, and in the way until
+ * the program ends (stale_mapping). At the end of the session (SIGTERM, SIGHUP) what was unlocked here is unmounted and
  * locked again.
  *
  * A file system that cannot be mounted gets XP's "The disk in drive E: is not
@@ -68,6 +70,7 @@
 #define CLOSE_MS 10000
 #define HELD_MS 1000                    /* between two looks whether the last floppy is still in use */
 #define TELL_US (3 * G_USEC_PER_SEC)    /* before its program is named */
+#define TIDY_US 1500000                 /* UDisks2 closes what is left of a stick that was pulled out */
 
 typedef struct {
     char *path, *device, *name, *size;
@@ -622,6 +625,45 @@ static void forget(const char *path)
         end_dialog("gone");
 }
 
+/* The device number of what was unlocked of PATH before its stick was pulled out,
+ * if it is still there: UDisks2 names it after the encrypted device's UUID, and
+ * the device it was on is gone. 0 for none. */
+static dev_t stale_mapping(const char *path)
+{
+    char *uuid = text(path, BLOCK, "IdUUID"), *name = g_strconcat("/dev/mapper/luks-", uuid, NULL);
+    GPtrArray *paths = blocks();
+    dev_t found = 0;
+
+    for (guint i = 0; i < paths->len && !found; i++) {
+        char *outer = object(paths->pdata[i], BLOCK, "CryptoBackingDevice");
+        char *preferred = text(paths->pdata[i], BLOCK, "PreferredDevice");
+        if (!strcmp(preferred, name) && (!outer || !has(outer, BLOCK)))
+            found = number(paths->pdata[i], BLOCK, "DeviceNumber");
+        g_free(preferred);
+        g_free(outer);
+    }
+    g_ptr_array_unref(paths);
+    g_free(name);
+    g_free(uuid);
+    return found;
+}
+
+/* Tell the dialog which program keeps the last mapping, for another try once it has ended. */
+static void tell_held(Dialog *d)
+{
+    dev_t mapping = stale_mapping(d->path);
+    int pid = in_use(mapping);
+    char *name = pid ? program_name(pid) : g_strdup(""), *line;
+
+    say("%s: still unlocked from before it was pulled out, used by %s (%d)", d->device, *name ? name : "?", pid);
+    if (behind_a_program(name))
+        *name = 0;
+    line = g_strdelimit(g_strconcat("held:", name, NULL), "\r\n", ' ');
+    tell(d, line);
+    g_free(line);
+    g_free(name);
+}
+
 static void unlock(const char *secret, gsize length)
 {
     Dialog *d = dialog;
@@ -634,9 +676,18 @@ static void unlock(const char *secret, gsize length)
         return;
     }
     /* The bytes as they are, as udisksctl's --key-file takes them. */
-    key = g_variant_new_fixed_array(G_VARIANT_TYPE_BYTE, secret, length, 1);
+    key = g_variant_ref_sink(g_variant_new_fixed_array(G_VARIANT_TYPE_BYTE, secret, length, 1));
     result = call(d->path, ENCRYPTED, "Unlock", g_variant_new("(s@a{sv})", "", options(key)), "(o)", UNLOCK_MS,
                   &error);
+    if (!result && strstr(error, "File exists")) {
+        /* UDisks2 closes such a mapping after a try that fails, if nothing uses it any more. */
+        g_free(error);
+        error = NULL;
+        g_usleep(TIDY_US);
+        result = call(d->path, ENCRYPTED, "Unlock", g_variant_new("(s@a{sv})", "", options(key)), "(o)", UNLOCK_MS,
+                      &error);
+    }
+    g_variant_unref(key);
     if (result) {
         say("Unlocked %s (%.1f s)", d->device, since(start));
         g_variant_unref(result);
@@ -646,6 +697,8 @@ static void unlock(const char *secret, gsize length)
     } else if (strstr(error, "Incorrect passphrase")) {
         say("%s: incorrect password (%.1f s)", d->device, since(start));
         tell(d, "wrong");
+    } else if (strstr(error, "File exists")) {
+        tell_held(d);
     } else {
         say("%s could not be unlocked: %s", d->device, error);
         end_dialog("failed");
