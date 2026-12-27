@@ -324,6 +324,7 @@ L0050-vssapi-xp-ordinals.patch
 L0051-schedsvc-empty-strings.patch
 L0052-comdlg32-documents-folder.patch
 L0053-user32-icon-file-variables.patch
+L0059-win32u-class-small-icon-resource.patch
 L0054-kernelbase-console-desktop.patch
 L0055-conhost-scroll-beyond-buffer.patch
 U0032-server-save-registry-keys-created-by-full-path.patch

@@ -156,6 +156,8 @@ compile "$out/windows-folder-comctl32-test.exe" -municode \
     "$root/tests/windows-folder-comctl32.c" "$out/windows-folder-comctl32-res.o" -lcomctl32 -luser32
 
 "${MINGW_WINDRES:-i686-w64-mingw32-windres}" "$root/tests/version-index.rc" "$out/version-index-res.o"
+"${MINGW_WINDRES:-i686-w64-mingw32-windres}" "$root/tests/class-small-icon.rc" "$out/class-small-icon-res.o"
+compile "$out/class-small-icon-test.exe" -municode "$root/tests/class-small-icon.c" "$out/class-small-icon-res.o" -lgdi32 -luser32
 compile "$out/perm-layers-test.exe" -municode "$root/tests/perm-layers.c" -ladvapi32
 compile "$out/version-index-test.exe" -municode "$root/tests/version-index.c" "$out/version-index-res.o"
 compile "$out/compat-version-test.exe" -municode "$root/tests/compat-version.c" -ladvapi32
