@@ -1,9 +1,9 @@
 # Plan: move from Wine 11.0 to Wine 12
 
 Status (2026-12-27): **the whole series is ported to 12.0-rc3 and works on the bench**, on branch `wine-12` (worktree `.local/wine12`,
-not pushed): 340 patches, 7 dropped, 1 new ([The port](#the-port), [The bench](#the-bench-on-2026-12-27)). Master and the EeePC stay on
-Wine 11.0; 12.0 is not out, rc3 is the newest tag. Nothing was reported to upstream yet: the [draft](#draft-of-the-reply-to-issue-50) waits
-for the user's yes. Next: **the EeePC** (asked for, waits for the user's log off: [steps](#the-eeepc)), that reply, then `setup.sh` on a fresh Debian (task 4) and the rebase when 12.0 is out (task 1).
+not pushed): 340 patches, 7 dropped, 1 new ([The port](#the-port), [The bench](#the-bench-on-2026-12-27)). Master stays on
+Wine 11.0; the EeePC has rc3 on trial; 12.0 is not out, rc3 is the newest tag. Nothing was reported to upstream yet: the [draft](#draft-of-the-reply-to-issue-50) waits
+for the user's yes. Next: **the EeePC** (installed 2026-12-27, the session is still to be looked at: [The EeePC](#the-eeepc)), that reply, then `setup.sh` on a fresh Debian (task 4) and the rebase when 12.0 is out (task 1).
 Open questions: [below](#open-questions).
 
 ## The branch
@@ -153,12 +153,9 @@ on that link; SHA-256 starts with b4e341fbc15addc6). Its 371 probe runs give the
 **The user said yes on 2026-12-27** (upload while they work, install once they have logged off). The question was: may the package go up while they work, and may the installation start once they have
 logged off? For that they save the Word document, log off and plug the charger in; the log off is theirs to do. The logon screen can stay.
 
-**The user logged off for it again (2026-12-27, about 13:42) and stays off until told.** The first try began at 13:35 with the user's log off; at 13:36 a new session started while the
-prefix was being copied. I stopped the script during the copy: still Wine 11, `master` and the old prefix. A copy of a prefix in use is no way back.
-`/tmp/w4w-wine12.sh` there runs again: it gets Mono 11.3.0 now, waits for the log off, copies again from the start if somebody logs on meanwhile, and does
-the steps below (log: `/tmp/w4w-wine12.log`, ends with "ALL DONE"). A line with STOP or a missing end means that it stopped there: look, then
-`wine-trial.sh status`. **Asked of the user:** log off and stay off until told, 20 to 30 minutes. Next: check the log, tell the user to log on,
-look at the session, and write the entry in `tools/eeepc/LOG.md`.
+**Installed 2026-12-27, 14:10** ([LOG.md](../tools/eeepc/LOG.md)): 12.0-rc3, extras 99, Mono 11.3.0; Wine 11, the prefix before and the commit are in
+`.local/wine-trial`. A first try at 13:35 was stopped during the copy, because a session started again. **Next:** the user logs on; look at the
+session (log, a screenshot, `sample`), and ask what they notice: dragging, sound, Office, AoE 2, speed.
 
 The prefix is updated by Wine 12 and cannot be taken back, so Wine 11 and the prefix are kept first. From this worktree, with the user logged off:
 
@@ -182,7 +179,7 @@ Then the user logs on. To look at: what the bench could not show (dragging, soun
 log off, `bash ~/win4wine/tools/eeepc/wine-trial.sh back`, then the two builds; Mono 10.4.1 stays installed beside 11.3.0. Whatever programs wrote
 into the prefix meanwhile goes to `.local/wine-trial-tried-DATE`. `LOG.md` gets an entry either way.
 
-`wine-trial.sh` was tested on a mock checkout here (save, a second save refused, back), not on the machine yet.
+`wine-trial.sh save` ran on the machine; `back` was only tested on a mock checkout.
 
 ## How to port
 
@@ -305,6 +302,6 @@ To watch on the EeePC:
 | 3 | Port the series ([How to port](#how-to-port)); drop what is no longer needed; each patch's header and row say so | done on rc3 2026-12-27 ([The port](#the-port)); for 12.0 only a rebase |
 | 4 | Build from configure, `wine/build.sh`, `w4w` and `scripts/setup.sh` on the new version, with its Mono | the build from configure passed on rc3 2026-12-27; the two fixes of the bench were built on top; `setup.sh` on a fresh Debian still open |
 | 5 | The bench: a whole session, the probes, the WM's steps, a fresh and an updated prefix | done on rc3 2026-12-27 ([The bench](#the-bench-on-2026-12-27)), except the areas listed there as not checked; again with 12.0 |
-| 6 | The EeePC (only with the user's yes, and with the old install kept): start time, memory, requests, typing, dragging, AoE 2, against the numbers in `tools/eeepc/README.md` | asked for by the user 2026-12-27, waits for the log off ([The EeePC](#the-eeepc)) |
+| 6 | The EeePC (only with the user's yes, and with the old install kept): start time, memory, requests, typing, dragging, AoE 2, against the numbers in `tools/eeepc/README.md` | asked for by the user 2026-12-27, installed 2026-12-27, the session is still to be looked at ([The EeePC](#the-eeepc)) |
 
 **Stop condition:** task 6 is slower or needs more memory than 11.0 and the cause is not found: stay on 11.0.
