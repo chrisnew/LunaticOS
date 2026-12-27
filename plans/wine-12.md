@@ -3,7 +3,7 @@
 Status (2026-12-27): **the whole series is ported to 12.0-rc3 and works on the bench**, on branch `wine-12` (worktree `.local/wine12`,
 not pushed): 340 patches, 7 dropped, 1 new ([The port](#the-port), [The bench](#the-bench-on-2026-12-27)). Master stays on
 Wine 11.0; the EeePC has rc3 on trial; 12.0 is not out, rc3 is the newest tag. Nothing was reported to upstream yet: the [draft](#draft-of-the-reply-to-issue-50) waits
-for the user's yes. Next: **the EeePC** (rc3 runs there since 2026-12-27 and passed the checks: [The EeePC](#the-eeepc); a fix for the cost of dragging Linux windows, U0007, waits for its next Wine), that reply, then `setup.sh` on a fresh Debian (task 4) and the rebase when 12.0 is out (task 1).
+for the user's yes. Next: **the EeePC** (rc3 runs there since 2026-12-27 and passed the checks: [The EeePC](#the-eeepc); the fix for the cost of dragging Linux windows, U0007, is installed there and to be measured), that reply, then `setup.sh` on a fresh Debian (task 4) and the rebase when 12.0 is out (task 1).
 Open questions: [below](#open-questions).
 
 ## The branch
@@ -180,7 +180,13 @@ logged off? For that they save the Word document, log off and plug the charger i
 - As on Wine 11: "Printers and Faxes" has a folder's icon in My Computer; ioquake3, Quake 2 and Half-Life Alpha have no icon of their own.
 - Not checked: sound by ear, AoE 2, Winamp, printing, network folders, Bluetooth, memory after 15 minutes.
 
-**Next:** the user says what they notice; the fixed Wine goes there when they have logged off (their yes is needed).
+**The fixed Wine (U0007, patch digest 3d1ebbb3…) went there on 2026-12-27, 16:12**, with the user's yes, also to ending the session (nothing was open).
+Against the one before only `winex11.so` and the patch digest differ, the DLLs by their time stamps, so the upload took 30 s:
+`cp -a wine-install wine-install.incoming` there, then from here
+`rsync -rlptcz --delete --no-whole-file .local/wine-install-release/ cr-eeepc:win4wine/.local/wine-install.incoming/` (0.5 MB sent), then
+`container-build.sh --release --deploy`, which finds the copy and only swaps it in. `prefix-steps.sh` was done at 16:21 (511 s).
+**Next:** the user logs on; then `dragbench.py XID 240 60` again (expected: 45 to 50% instead of 86%, with 35 windows or more), and what
+the user notices.
 
 The prefix is updated by Wine 12 and cannot be taken back, so Wine 11 and the prefix are kept first. From this worktree, with the user logged off:
 
