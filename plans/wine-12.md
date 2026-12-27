@@ -1,8 +1,9 @@
 # Plan: move from Wine 11.0 to Wine 12
 
-Status (2026-12-27): **the whole series is ported to 12.0-rc3** on branch `wine-12` (worktree `.local/wine12`, not pushed): 339 patches, 7
-dropped ([The port](#the-port)). Master stays on Wine 11.0. 12.0 is not out; rc3 is the newest tag. Building and testing are going on (tasks 4
-and 5); nothing was reported to upstream yet.
+Status (2026-12-27): **the whole series is ported to 12.0-rc3 and works on the bench**, on branch `wine-12` (worktree `.local/wine12`,
+not pushed): 340 patches, 7 dropped, 1 new ([The port](#the-port), [The bench](#the-bench-on-2026-12-27)). Master and the EeePC stay on
+Wine 11.0; 12.0 is not out, rc3 is the newest tag. Nothing was reported to upstream yet: the [draft](#draft-of-the-reply-to-issue-50) waits
+for the user's yes. Next: that reply, then `setup.sh` on a fresh Debian (task 4) and the rebase when 12.0 is out (task 1).
 Open questions: [below](#open-questions).
 
 ## The branch
@@ -119,6 +120,26 @@ What to know of the patches that are different now:
 L0003, L0012, L0023, U0014; the size of `class_info` in 0028): names, arguments and helpers that Wine changed. So for 12.0 a full compile comes
 first. A copy of the ported commits is branch `port` of `.local/wine12-trial`.
 
+## The bench on 2026-12-27
+
+The patched rc3 (container `w4w-wine12`) beside master's Wine 11 (`w4w-ref11`), the same steps in both, the pictures compared:
+
+- **Probes:** 371 runs (32-bit and 64-bit) with and without the opt-in. None that passes on master fails. `no-redraw` passes now without the opt-in
+  as well; `d3d-renderer` 64-bit ends where it timed out. `gl-child other` passes without 0244.
+- **Session:** start, Start panel, All Programs, Turn Off screen, taskbar buttons, menus, tooltips, folder windows, twelve windows of the
+  Control Panel and the accessories, the three Hardware tabs, Volume Control, Help and Support, an xterm. Most pictures are the same to the
+  pixel.
+- **Drives:** a stick (AutoPlay, balloon, Eject, pulled out) and a disc image (mounted, opened, ejected).
+- **An updated prefix:** made by Wine 11 (extras 98, Mono 10.4.1), then the prefix additions: extras 99, Mono 11.3.0, the same tour. A .NET
+  Framework program compiles with Mono's `csc.exe` and runs.
+- **Two bugs found, both fixed:** class icons of 16 colours (Wine 12 shrinks the big icon; new patch L0059, `tests/class-small-icon.c`), and
+  Eject of a disc image did nothing (Wine 12 opens `/dev/loopN`, which belongs to root; in 0164).
+- Different, and left so: the sound device is "Speakers (PulseAudio Output)" instead of "PulseAudio Output".
+- Not a matter of this move: wineserver lists open registry keys when it ends, on master too, but not on plain Wine. One of our patches
+  leaks a key.
+- Not checked: `tests/wm_steps.sh` (the WM did not change, and it runs no Wine), dragging and resizing a window with the mouse, printing,
+  network folders, Bluetooth, Office and games, real hardware (a CD drive, sound), speed.
+
 ## How to port
 
 The patches are ported as commits in the trial's repository, `.local/wine12-trial` (a clone of Wine with the tags), and then
@@ -200,23 +221,32 @@ To watch on the EeePC:
 
 ### Draft of the reply to issue 50
 
-> I tried both series on 12.0-rc3 (your master at 4b3b6976, ours at d477682f), as a three-way merge of one commit per patch:
+> I ported our whole series to 12.0-rc3 to see how far it gets, and it works: 340 patches, built from configure, tested with our probes and in a
+> full XP session in Docker beside the one on 11.0. It has not run on real hardware yet.
+>
+> For the split, both series on rc3 (your master at 4b3b6976, ours at d477682f), as a three-way merge of one commit per patch:
 >
 > | | patches | clean | conflicts | nothing left |
 > |---|---|---|---|---|
 > | win4wine | 493 | 403 | 89 | 1 |
 > | LunaticOS | 346 | 288 | 57 | 1 |
 >
-> 48 of the conflicts are in patches we both have, 9 are only ours, and 41 are only yours. "Clean" only says that the lines fit; nothing
-> is compiled yet.
+> 48 of the conflicts are in patches we both have; those are done now. The other 41 are only yours.
 >
-> No longer needed, as far as I can see: `localspl-cups-job-title-length` (nothing left of it), `ole32-clipboard-window-thread-exit` (32bffb779)
-> and `win32u-external-expose-flush` (65a3d0cf1). Probably also `winex11-external-popup-underlay` (its probe passes on an unpatched rc3) and
-> `server-keep-window-dpi` (f50b26356), and the `dsrole` part of `dlls-win7-folder-window-modules`. Wine now gives other processes the class
-> icons' handles, but not their pixels, so `win32u-external-foreign-icons` gets smaller and stays.
+> Wine 12 does these itself, so I dropped them: `win32u-external-expose-flush` (65a3d0cf1), `ole32-clipboard-window-thread-exit` (32bffb779),
+> `localspl-cups-job-title-length` and `server-keep-window-dpi` (f50b26356), and three that you don't have. `winex11-external-popup-underlay`
+> stays, and so does `win32u-external-foreign-icons`: other processes get the class icons' handles from Wine 12, but not the pixels.
 >
-> My suggestion: I port the 48 shared ones and our 9, on a branch `wine-12` in LunaticOS, and you can take them from there. You do your 41.
-> Does that work for you?
+> Two things that compiled but broke:
+> - Wine 12 makes a class's small icon by shrinking the big one (4f6bcc0ff02c), so Calculator and Paint get 16-colour icons. New patch
+>   `win32u-class-small-icon-resource`, with a probe.
+> - mountmgr opens the Unix device when a program opens a CD drive. `/dev/loopN` belongs to root, so ejecting a disc image did nothing. Fixed in
+>   `mountmgr-eject-disc-images`.
+>
+> Wine 12 also asks for Mono 11.3.0.
+>
+> My suggestion: you take the 48 shared patches from our branch `wine-12` and port your 41. When 12.0 is out, I rebase ours on it. Does that
+> work for you?
 
 ## Tasks
 
@@ -227,8 +257,8 @@ To watch on the EeePC:
 | 1 | When 12.0 is out: `wine/series-trial.py` again with its tag, and the port rebased on it | open |
 | 2 | Build an unpatched 12.0 in Docker, beside ours, and run the probes in `tests/` on it: which of our fixes has Wine made itself, which fail differently | done on rc3 2026-12-27; again with 12.0 |
 | 3 | Port the series ([How to port](#how-to-port)); drop what is no longer needed; each patch's header and row say so | done on rc3 2026-12-27 ([The port](#the-port)); for 12.0 only a rebase |
-| 4 | Build from configure, `wine/build.sh`, `w4w` and `scripts/setup.sh` on the new version, with its Mono | in progress on rc3 |
-| 5 | The bench: a whole session, the probes, the WM's steps, a fresh and an updated prefix | open |
+| 4 | Build from configure, `wine/build.sh`, `w4w` and `scripts/setup.sh` on the new version, with its Mono | the build from configure passed on rc3 2026-12-27; the two fixes of the bench were built on top; `setup.sh` on a fresh Debian still open |
+| 5 | The bench: a whole session, the probes, the WM's steps, a fresh and an updated prefix | done on rc3 2026-12-27 ([The bench](#the-bench-on-2026-12-27)), except the areas listed there as not checked; again with 12.0 |
 | 6 | The EeePC (only with the user's yes, and with the old install kept): start time, memory, requests, typing, dragging, AoE 2, against the numbers in `tools/eeepc/README.md` | open |
 
 **Stop condition:** task 6 is slower or needs more memory than 11.0 and the cause is not found: stay on 11.0.
