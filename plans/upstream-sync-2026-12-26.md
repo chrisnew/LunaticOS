@@ -1,7 +1,7 @@
 # Taking upstream win4wine's work of 2026-12-23 to 12-27 into LunaticOS
 
 Status (2026-12-26): **group A is finished on the bench** (steps 1 to 4, `6af6a005` to `f74ce31c`, pushed); B and C come after the event (D1).
-**Not on the EeePC yet.** The bugs that the user wanted fixed first are done on the bench (2026-12-27, [bugs-2026-12-26.md](bugs-2026-12-26.md): three fixed, two not found). **Next: step 5, Q1 below, asked again on 2026-12-27.** The Status column of [group A](#a-fixes-for-what-a-visitor-or-the-user-can-run-into) and [As built](#as-built) have the details.
+**On the EeePC since 2026-12-27, not yet looked at in a session.** The bugs that the user wanted fixed first are done on the bench (2026-12-27, [bugs-2026-12-26.md](bugs-2026-12-26.md): three fixed, two not found). **Q1 answered on 2026-12-27: yes, deploy.** Installed the same day; what is left of step 5, the checks in a session, is in that plan's "Deployment". The Status column of [group A](#a-fixes-for-what-a-visitor-or-the-user-can-run-into) and [As built](#as-built) have the details.
 The merge mark is not made, so `tools/upstream-sync.py list` still shows all of it.
 
 Asked by the user on 2026-12-26 ("Can you do a sync with upstream? What's new? What's relevant for us?"). How: skill `upstream-sync`.
@@ -182,7 +182,7 @@ and that nobody may be logged on. Then skill `eeepc`, LOG.md, and there: a start
 ## Open questions
 
 Asked on 2026-12-26, when step 4 was done. **Answered the same day: Q1 not yet, bugs are fixed first; Q2 yes** (BUGS.md and [bugs-2026-12-26.md](bugs-2026-12-26.md), with the
-lost click and the WM that starts anew). Q1 is asked again after them: **asked on 2026-12-27, open.** `master` has more than group A by now, and all of it would go along: Wine L0055 to
+lost click and the WM that starts anew). Q1 was asked again after them and **answered on 2026-12-27: yes** (the log-off is asked for by itself). `master` has more than group A by now, and all of it would go along: Wine L0055 to
 L0058 and the changed U0014, extras 98 (copy and paste with xterm), and the WM of `2982fac7` (Firefox's own title bar), which needs L0056: so "Bridge only" no longer works with `master`.
 
 - **Q1: deploy group A to the EeePC now?** The checkout at `master`, the bridge built there (WM, proxy, `xptray`, `settings`), and one Wine (U0032 to U0041) with the prefix
