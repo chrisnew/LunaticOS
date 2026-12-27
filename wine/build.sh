@@ -9,10 +9,16 @@
 # 420 MB), in its own build directory, .local/wine-build-release, because make
 # does not compile again when only the flags change. The file win4wine-build in
 # the install says which one it is.
+#
+# WIN4WINE_UNPATCHED=1 builds Wine as WineHQ made it, without wine/patches/, to
+# see what a Wine version does by itself (plans/wine-12.md): everything of its
+# own, in .local/wine-{upstream,build,install}-unpatched.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
 source "$root/wine/upstream.env"
-src=${WINE_SOURCE:-$root/.local/wine-upstream}
+unpatched=
+[[ ${WIN4WINE_UNPATCHED:-} != 1 ]] || unpatched=-unpatched
+src=${WINE_SOURCE:-$root/.local/wine-upstream$unpatched}
 kind=debug flags=() install_flags=()
 if [[ ${WIN4WINE_RELEASE:-} == 1 ]]; then
     kind=release
@@ -20,25 +26,30 @@ if [[ ${WIN4WINE_RELEASE:-} == 1 ]]; then
     # Wine's own way to strip: its PE modules keep the "Wine builtin DLL" signature.
     install_flags=(INSTALL_PROGRAM_FLAGS=-s)
 fi
-build=${WINE_BUILD:-$root/.local/wine-build$([[ $kind == debug ]] || echo -release)}
-install=${WINE_INSTALL:-$root/.local/wine-install}
+build=${WINE_BUILD:-$root/.local/wine-build$([[ $kind == debug ]] || echo -release)$unpatched}
+install=${WINE_INSTALL:-$root/.local/wine-install$unpatched}
 if [[ ! -d $src/.git ]]; then
     echo '>>> Fetching Wine'
     git clone --progress --depth 1 --branch "$WINE_TAG" "$WINE_URL" "$src"
 fi
 [[ $(git -C "$src" rev-parse HEAD) == "$WINE_COMMIT" ]] || { echo 'Unexpected upstream commit' >&2; exit 1; }
-echo '>>> Patching'
-w4w=$("$root/w4w/build.sh" --path)
-patches=$("$w4w" patch-state --digest "$root/wine/patches")
-# This checkout's own source has the series it was last patched with; when
-# that differs (an update or another branch), it goes back to upstream first.
-# A source given with WINE_SOURCE keeps its edits.
-if [[ -z ${WINE_SOURCE:-} && $(cat "$src/.git/win4wine-patches" 2>/dev/null) != "$patches" ]]; then
-    git -C "$src" reset -q --hard
-    git -C "$src" clean -q -f -d
+if [[ -n $unpatched ]]; then
+    [[ -z $(git -C "$src" status --porcelain) ]] || { echo "$src has changes: not an unpatched Wine" >&2; exit 1; }
+    patches=unpatched
+else
+    echo '>>> Patching'
+    w4w=$("$root/w4w/build.sh" --path)
+    patches=$("$w4w" patch-state --digest "$root/wine/patches")
+    # This checkout's own source has the series it was last patched with; when
+    # that differs (an update or another branch), it goes back to upstream first.
+    # A source given with WINE_SOURCE keeps its edits.
+    if [[ -z ${WINE_SOURCE:-} && $(cat "$src/.git/win4wine-patches" 2>/dev/null) != "$patches" ]]; then
+        git -C "$src" reset -q --hard
+        git -C "$src" clean -q -f -d
+    fi
+    "$w4w" patch-state "$src" "$root/wine/patches" --apply
+    [[ -n ${WINE_SOURCE:-} ]] || echo "$patches" > "$src/.git/win4wine-patches"
 fi
-"$w4w" patch-state "$src" "$root/wine/patches" --apply
-[[ -n ${WINE_SOURCE:-} ]] || echo "$patches" > "$src/.git/win4wine-patches"
 mkdir -p "$build" "$install"
 cd "$build"
 # DirectX helper version copies are outside the XP desktop milestones, except the two

@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """Try the patch series on another Wine version, without touching the source and build that are in use.
 
-Usage: wine/series-trial.py DIR OLD NEW      e.g. .local/wine12-trial wine-11.0 wine-12.0-rc3
+Usage: wine/series-trial.py DIR OLD NEW [PATCHES]
+  e.g. wine/series-trial.py .local/wine12-trial wine-11.0 wine-12.0-rc3
+
+PATCHES is the folder of another series (default: wine/patches), e.g. upstream win4wine's, taken out of Git with
+  git archive upstream/master wine/patches | tar -x -C SOMEWHERE
+It needs a DIR of its own: git clone --shared --no-checkout .local/wine12-trial OTHER
 
 DIR is a Git repository of Wine that has both tags:
   git init DIR; git -C DIR remote add origin https://gitlab.winehq.org/wine/wine.git
@@ -23,21 +28,23 @@ PATCHES = os.path.join(REPO, 'wine', 'patches')
 
 
 def main():
-    if len(sys.argv) != 4:
+    if len(sys.argv) not in (4, 5):
         sys.exit(__doc__)
     top, old, new = os.path.abspath(sys.argv[1]), sys.argv[2], sys.argv[3]
+    patches = os.path.abspath(sys.argv[4]) if len(sys.argv) == 5 else PATCHES
     env = dict(os.environ, GIT_AUTHOR_NAME='trial', GIT_AUTHOR_EMAIL='trial@localhost', GIT_COMMITTER_NAME='trial',
                GIT_COMMITTER_EMAIL='trial@localhost', GIT_EDITOR='true')
 
     def git(tree, *args, check=True):
         run = subprocess.run(['git', '-c', 'commit.gpgsign=false', '-c', 'merge.conflictStyle=diff3', '-c', 'gc.auto=0',
-                              '-c', 'merge.renames=false', '-c', 'core.hooksPath=/dev/null', '-C', tree, *args],
+                              '-c', 'merge.renames=false', '-c', 'rerere.enabled=false',
+                              '-c', 'core.hooksPath=/dev/null', '-C', tree, *args],
                              env=env, capture_output=True, text=True, errors='replace')
         if check and run.returncode:
             sys.exit(f'git {" ".join(args)}\n{run.stdout}{run.stderr}')
         return run
 
-    series = [line.strip() for line in open(os.path.join(PATCHES, 'series')) if line.strip() and line[0] != '#']
+    series = [line.strip() for line in open(os.path.join(patches, 'series')) if line.strip() and line[0] != '#']
     trees = {}
     for name, tag in (('old', old), ('new', new)):
         trees[name] = os.path.join(top, name)
@@ -49,7 +56,7 @@ def main():
 
     commits = []
     for patch in series:
-        git(trees['old'], 'apply', '--index', '--whitespace=nowarn', os.path.join(PATCHES, patch))
+        git(trees['old'], 'apply', '--index', '--whitespace=nowarn', os.path.join(patches, patch))
         git(trees['old'], 'commit', '-q', '--allow-empty', '-m', patch)
         commits.append(git(trees['old'], 'rev-parse', 'HEAD').stdout.strip())
 
@@ -64,7 +71,7 @@ def main():
                 if files:
                     result = 'conflict'
                     diff = git(tree, 'diff').stdout
-                    with open(os.path.join(top, 'conflicts', patch + '.diff'), 'w') as out:
+                    with open(os.path.join(top, 'conflicts', patch.replace('/', '-') + '.diff'), 'w') as out:
                         out.write(diff)
                     marked = []
                     for name in files:

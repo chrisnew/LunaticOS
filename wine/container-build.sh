@@ -2,7 +2,7 @@
 # Build Wine for a Debian 13 machine on another computer, in a Debian 13
 # container (Docker), and optionally copy it to that machine.
 #
-#   wine/container-build.sh [--release] [--jobs N] [--deploy HOST[:CHECKOUT]]
+#   wine/container-build.sh [--release | --unpatched] [--jobs N] [--deploy HOST[:CHECKOUT]]
 #
 # The container runs wine/build.sh on this checkout, so the build, its source
 # and its install are this checkout's .local/wine-{upstream,build,install},
@@ -14,6 +14,9 @@
 #   --release      a release without debug symbols, as scripts/setup.sh builds it:
 #                  built in .local/wine-build-release and installed in
 #                  .local/wine-install-release, beside the development build
+#   --unpatched    Wine as WineHQ made it, without our patches, in
+#                  .local/wine-{upstream,build,install}-unpatched: for running
+#                  probes on a new Wine version (not with --deploy)
 #   --jobs N       parallel compile jobs (default: the number of CPUs here)
 #   --deploy HOST[:CHECKOUT]
 #                  copy the install over ssh to HOST's checkout (default
@@ -31,18 +34,25 @@ deploy=
 install=$root/.local/wine-install
 log=$root/.local/wine-build.log
 release=()
+unpatched=
 while (($#)); do
     case $1 in
         --release)
             install=$root/.local/wine-install-release
             log=$root/.local/wine-build-release.log
             release=(-e WIN4WINE_RELEASE=1 -e "WINE_INSTALL=$install"); shift ;;
+        --unpatched)
+            unpatched=-unpatched
+            install=$root/.local/wine-install-unpatched
+            log=$root/.local/wine-build-unpatched.log; shift ;;
         --jobs) jobs=${2:?--jobs needs a number}; shift 2 ;;
         --deploy) deploy=${2:?--deploy needs a host}; shift 2 ;;
         -h|--help) sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
         *) printf 'Unknown argument: %s\n' "$1" >&2; exit 2 ;;
     esac
 done
+[[ -z $unpatched || ( -z $deploy && ${#release[@]} == 0 ) ]] ||
+    { echo '--unpatched goes with neither --release nor --deploy' >&2; exit 2; }
 
 # The Wine build packages of scripts/setup.sh (Debian): keep these in step
 # with it, so that configure finds the same libraries as a build there.
@@ -77,11 +87,12 @@ mkdir -p "$root/.local"
 # (srcdir): this checkout then goes there inside, or all would compile again.
 build=$root/.local/wine-build
 ((${#release[@]})) && build+=-release
-inside=$(sed -n 's|^srcdir = \(/.*\)/\.local/wine-upstream$|\1|p' "$build/Makefile" 2>/dev/null || true)
+build+=$unpatched
+inside=$(sed -n 's|^srcdir = \(/.*\)/\.local/wine-upstream'"$unpatched"'$|\1|p' "$build/Makefile" 2>/dev/null || true)
 inside=${inside:-$root}
 ((${#release[@]})) && release=(-e WIN4WINE_RELEASE=1 -e "WINE_INSTALL=$inside/.local/wine-install-release")
 docker run --rm --init \
-    "${user[@]}" -e HOME=/tmp -e JOBS="$jobs" "${release[@]}" \
+    "${user[@]}" -e HOME=/tmp -e JOBS="$jobs" -e WIN4WINE_UNPATCHED="${unpatched:+1}" "${release[@]}" \
     -v "$root:$inside" -w "$inside" \
     "$image" wine/build.sh 2>&1 | tee "$log"
 

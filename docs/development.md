@@ -123,6 +123,15 @@ export DISPLAY=:95 WINE=/work/.local/wine-install/bin/wine
 .local/bin/w4w patch-state SOURCE wine/patches --apply   # do they all apply to an unmodified Wine 11.0?
 ```
 
+For a move to another Wine version ([plans/wine-12.md](../plans/wine-12.md)):
+
+```sh
+wine/series-trial.py DIR OLD NEW                  # which patches still go on, as commits in a repository of its own
+wine/series-export.py TREE BASE                   # the ported commits back into wine/patches/
+wine/container-build.sh --unpatched               # Wine without our patches, in .local/wine-install-unpatched
+tests/compare-wines.sh OUT NAME=INSTALL...        # the probes on several Wines, side by side
+```
+
 The labwc and wlroots patches can be checked with the same tool (`.local/bin/w4w patch-state SOURCE wayland/patches/labwc --apply`;
 for wlroots, apply `wayland/patches/wlroots` to `SOURCE/subprojects/wlroots`).
 
