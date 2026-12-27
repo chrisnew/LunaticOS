@@ -115,7 +115,8 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   compared with the one before, key by key: gone are Explorer's cache of the New menu (25 KB), the desktop name-space entry `{9D20AAE8-0625-44B0-9CA7-71889C2254D9}` and the
   screen's own entry (`HSD03E9`; Xvfb's `Default_Monitor` is there instead). `prefix-steps.sh`'s log holds 30953 lines `… Key flags=0 …` or `1`: the debug
   build's wineserver lists its keys when it ends; the Wine before does the same (122 and 62 lines each in two new prefixes on the
-  development machine). **Not yet looked at in a session.**
+  development machine). Checked in the user's session the same night: the fixes work ([plans/bugs-2026-12-26.md](../../plans/bugs-2026-12-26.md), "Deployment").
+  For that a printer `Bug9` was added with `lpadmin` and deleted again; nothing of it is left in `lpstat -v`.
 - **Undo:** logged off: `wine-install-old` back in place of `wine-install`, `git checkout -B master ccccecb1`, `w4w/build.sh`, `bridge-wm/build.sh`,
   `prefix-steps.sh`; the registry before is in `.local/prefix-system.reg.before-98` and `prefix-user.reg.before-98`.
 - **Setup:** yes, `scripts/setup.sh` does each of these steps.
