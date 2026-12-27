@@ -7,6 +7,9 @@
   tools/bench/bench.sh usb NAME plug DRIVE --floppy    a floppy drive, with no disk in it
   tools/bench/bench.sh usb NAME media DRIVE in [--label TEXT] [--dir DIR] [--fs vfat|none] [--read-only]   a disk; none: a blank one
   tools/bench/bench.sh usb NAME busy STICK on|off      make unmounting it fail
+  tools/bench/bench.sh usb NAME detach STICK           unmount it as "umount -l" does while a program uses it: locking it fails,
+                                                      and what was unlocked stays after "yank" until "release"
+  tools/bench/bench.sh usb NAME release STICK          that program has ended (the next try to unlock tidies up)
   tools/bench/bench.sh usb NAME list
 
 Options of plug: --dir DIR (its files, a folder in the container), --label TEXT, --fs vfat|exfat|ntfs|ext4|none,
@@ -123,6 +126,7 @@ class Mock:
         self.objects = {}   # path: {interface: {property: value}}
         self.exported = {}  # path: [registration IDs]
         self.sticks = {}    # name: its plug options and object paths
+        self.stale = {}     # name: {'paths': unlocked devices whose stick is gone, 'held': by a program, 'disk': 'sdb'}
         bus.register_object(ROOT, NODE.lookup_interface(OBJECT_MANAGER), self.call, None, None)
         bus.register_object(ROOT, NODE.lookup_interface(CONTROL), self.call, None, None)
         self.add(ROOT + '/Manager', {'org.freedesktop.UDisks2.Manager':
@@ -382,6 +386,13 @@ class Mock:
         if encrypted['CleartextDevice'] != '/':
             raise Failed(f'Device {device} is already unlocked')
         stick = self.stick_of(path)
+        stale = self.stale.get(stick['name'])
+        if stale:
+            # The name of the mapping is taken. UDisks2 tidies up after each try, if it can by then.
+            if not stale['held']:
+                for old in self.stale.pop(stick['name'])['paths']:
+                    self.remove(old)
+            raise Failed(f'Error unlocking {device}: Failed to activate device: File exists')
         if passphrase != stick['options']['luks'].encode():
             raise Failed(f'Error unlocking {device}: Failed to activate device: Incorrect passphrase.')
         used = [p.rsplit('/', 1)[1] for p in self.objects]
@@ -392,7 +403,8 @@ class Mock:
         filesystem, label, size, folder = stick['inside'][path]
         block = self.block(f'dm-{number}', stick, size, filesystem)
         # What UDisks2 says of a device-mapper device: no drive, and so a system device.
-        block.update(Drive='/', HintSystem=True, HintAuto=False, HintPartitionable=False, CryptoBackingDevice=path)
+        block.update(Drive='/', HintSystem=True, HintAuto=False, HintPartitionable=False, CryptoBackingDevice=path,
+                     PreferredDevice=f'/dev/mapper/luks-{outer["IdUUID"]}'.encode() + b'\0')
         interfaces = {'org.freedesktop.UDisks2.Block': block}
         if filesystem != 'none':
             block.update(IdLabel=label, IdUUID='5EC2-E700')
@@ -408,6 +420,8 @@ class Mock:
             raise Failed('Not unlocked')
         if self.objects[inner].get('org.freedesktop.UDisks2.Filesystem', {}).get('MountPoints'):
             raise Failed('Error locking: Device or resource busy', 'DeviceBusy')
+        if self.stick_of(path).get('held'):
+            raise Failed('Error locking: Failed to deactivate device: Device or resource busy')
         del self.stick_of(path)['blocks'][inner]
         self.remove(inner)
         self.change(path, 'org.freedesktop.UDisks2.Encrypted', CleartextDevice='/')
@@ -422,12 +436,23 @@ class Mock:
         name = command.pop('name')
         if verb == 'plug':
             return self.plug(name, command)
+        if verb == 'release' and name in self.stale:
+            self.stale[name]['held'] = False
+            return 'ok'
         if name not in self.sticks:
             raise Failed(f'{name} is not plugged in')
         if verb == 'yank':
             self.yank(name)
         elif verb == 'busy':
             self.sticks[name]['busy'] = command['state'] == 'on'
+        elif verb == 'detach':
+            self.sticks[name]['held'] = True
+            for path in self.sticks[name]['blocks']:
+                if self.objects[path].get('org.freedesktop.UDisks2.Filesystem', {}).get('MountPoints'):
+                    self.unlink_mount(path)
+                    self.change(path, 'org.freedesktop.UDisks2.Filesystem', MountPoints=[])
+        elif verb == 'release':
+            self.sticks[name]['held'] = False
         elif verb == 'media':
             if self.sticks[name]['options'].get('floppy'):
                 self.disk(name, command if command['state'] == 'in' else None)
@@ -437,6 +462,8 @@ class Mock:
 
     def free_disk(self):
         used = {p.rsplit('/', 1)[1][:3] for s in self.sticks.values() for p in s['blocks']}
+        # The kernel keeps the name of a disk that is gone while something is still on it.
+        used |= {s['disk'] for s in self.stale.values()}
         for node in sorted(glob.glob('/dev/sd[b-z]')):
             if node[5:] not in used:
                 return node[5:]
@@ -587,6 +614,11 @@ class Mock:
             points += self.objects.get(path, {}).get('org.freedesktop.UDisks2.Filesystem', {}).get('MountPoints', [])
             self.remove(path)
         self.remove(stick['drive'])
+        if stick.get('held') and unlocked:
+            # It cannot be closed: it stays, on a device that is gone, and nothing is said of it.
+            disk = min(p.rsplit('/', 1)[1] for p in set(stick['blocks']) - set(unlocked))[:3]
+            self.stale[name] = {'paths': unlocked, 'held': True, 'disk': disk}
+            unlocked = []
         for path in unlocked:
             mounted = self.objects[path].get('org.freedesktop.UDisks2.Filesystem', {}).get('MountPoints')
             if mounted:
@@ -625,7 +657,8 @@ def main():
     plug.add_argument('--parts', type=int)
     for flag in ('whole', 'no-power-off', 'iso9660', 'broken', 'floppy'):
         plug.add_argument('--' + flag, action='store_true')
-    verbs.add_parser('yank').add_argument('name')
+    for verb in ('yank', 'detach', 'release'):
+        verbs.add_parser(verb).add_argument('name')
     for verb, states in (('media', ('in', 'out')), ('busy', ('on', 'off'))):
         sub = verbs.add_parser(verb)
         sub.add_argument('name')
