@@ -1246,11 +1246,12 @@ static BOOL query_drive(int index, DRIVE *drive)
     return TRUE;
 }
 
-/* What Safely Remove Hardware lists: sticks and disc images with a volume, and
- * floppy drives, with a disk or without. A computer's own CD drive is not, as on XP. */
+/* What Safely Remove Hardware lists: disc images with a volume, floppy drives, with
+ * a disk or without, and sticks, also one that something else unmounted: it is still
+ * plugged in. A computer's own CD drive is not, as on XP. */
 static BOOL removable(const DRIVE *drive)
 {
-    return drive->listed && (drive->floppy || (drive->media && (drive->stick || drive->image)));
+    return drive->listed && (drive->floppy || drive->stick || (drive->media && drive->image));
 }
 
 static void hotplug_icon(void)
@@ -1715,9 +1716,9 @@ static void hotplug_menu(void)
  * msgina's template and texts (C:\xp\native\msgina.dll), without the user name
  * and the domain. session/removable.c runs "xptray.exe --unlock NAME BYTES
  * [--quiet]" for each locked drive, a process of its own: it writes
- * "passphrase:..." to its output for each try and reads "ok", "wrong", "failed"
- * or "gone" from its input. It exits with 1 when cancelled, otherwise 0. The
- * password goes nowhere else. */
+ * "passphrase:..." to its output for each try and reads "ok", "wrong", "failed",
+ * "gone" or "held:PROGRAM" from its input. It exits with 1 when cancelled, otherwise
+ * 0. The password goes nowhere else. */
 #define UNLOCK_DIALOG    1950   /* msgina's "Unlock Computer" */
 #define LOGON_FAILED     2507   /* its "Logon Failed" box, for the title */
 #define WRONG_PASSWORD   1553   /* "The password is incorrect. ..." */
@@ -1733,9 +1734,10 @@ static void hotplug_menu(void)
 #define SMALL_ICON       2406
 #define OPTIONS_BUTTON   2401
 #define LARGE_ICON       2404
+#define SHOW_PASSWORD    3000   /* ours: XP had no such box */
 #define PASSWORD_LIMIT   512
 
-enum { REPLY_OK, REPLY_WRONG, REPLY_FAILED, REPLY_GONE };
+enum { REPLY_OK, REPLY_WRONG, REPLY_FAILED, REPLY_GONE, REPLY_HELD };
 
 static struct
 {
@@ -1744,6 +1746,8 @@ static struct
     unsigned long long size;
     BOOL quiet, busy;
     WCHAR prompt[256];
+    WCHAR mask;         /* the password field's character */
+    WCHAR holder[128];  /* the program that keeps the drive from before it was pulled out */
 } unlock;
 
 /* The drive that arrives within MS is the one unlocked here: no sound for it. */
@@ -1768,20 +1772,34 @@ static void move_control(HWND dialog, int id, int right, int down)
                  SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
-/* The password takes the user name's row, the buttons and the dialog's bottom
- * move up by the two rows that go, and the buttons right by the one that goes.
- * All from the template's own places. */
+/* To the password field, as Tab goes there: the default button's frame follows. */
+static void focus_password(HWND dialog)
+{
+    SendMessageW(dialog, WM_NEXTDLGCTL, (WPARAM)GetDlgItem(dialog, PASSWORD_EDIT), TRUE);
+}
+
+/* The password takes the user name's row and "Show password" its own, the buttons
+ * and the dialog's bottom move up by the row that goes, and the buttons right by
+ * the one that goes. All from the template's own places. */
 static void unlock_layout(HWND dialog)
 {
     static const int hidden[] = { USER_LABEL, USER_EDIT, DOMAIN_LABEL, DOMAIN_LIST, SMALL_ICON, OPTIONS_BUTTON };
     RECT user = control_rect(dialog, USER_EDIT), password = control_rect(dialog, PASSWORD_EDIT);
     RECT domain = control_rect(dialog, DOMAIN_LIST), cancel = control_rect(dialog, IDCANCEL);
     RECT options = control_rect(dialog, OPTIONS_BUTTON), window_rect;
-    int up = domain.top - user.top, right = options.left - cancel.left;
+    int up = domain.top - password.top, right = options.left - cancel.left;
+    HWND show;
 
     for (unsigned i = 0; i < ARRAYSIZE(hidden); i++) ShowWindow(GetDlgItem(dialog, hidden[i]), SW_HIDE);
     move_control(dialog, PASSWORD_LABEL, 0, user.top - password.top);
     move_control(dialog, PASSWORD_EDIT, 0, user.top - password.top);
+    show = CreateWindowExW(0, L"Button", own_text(L"&Show password", L"パスワードを表示する(&S)"),
+                           WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX, password.left, password.top,
+                           password.right - password.left, password.bottom - password.top, dialog,
+                           (HMENU)SHOW_PASSWORD, NULL, NULL);
+    SendMessageW(show, WM_SETFONT, SendMessageW(dialog, WM_GETFONT, 0, 0), FALSE);
+    /* Tab goes there from the password */
+    SetWindowPos(show, GetDlgItem(dialog, PASSWORD_EDIT), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     move_control(dialog, IDOK, right, -up);
     move_control(dialog, IDCANCEL, right, -up);
     GetWindowRect(dialog, &window_rect);
@@ -1800,10 +1818,19 @@ static void unlock_busy(HWND dialog, BOOL busy)
     EnableWindow(GetDlgItem(dialog, IDOK), !busy);
     EnableWindow(GetDlgItem(dialog, IDCANCEL), !busy);
     EnableWindow(GetDlgItem(dialog, PASSWORD_EDIT), !busy);
+    EnableWindow(GetDlgItem(dialog, SHOW_PASSWORD), !busy);
     lstrcpynW(text, own_text(L"Unlocking...", L"ロックを解除しています..."), ARRAYSIZE(text));
     SetDlgItemTextW(dialog, UNLOCK_LINE2, busy ? text : unlock.prompt);
     SetCursor(LoadCursorW(NULL, busy ? IDC_WAIT : IDC_ARROW));
-    if (!busy) SetFocus(GetDlgItem(dialog, PASSWORD_EDIT));
+    if (!busy) focus_password(dialog);
+}
+
+/* The password in plain letters, or masked again. */
+static void show_password(HWND dialog)
+{
+    BOOL show = IsDlgButtonChecked(dialog, SHOW_PASSWORD) == BST_CHECKED;
+    SendDlgItemMessageW(dialog, PASSWORD_EDIT, EM_SETPASSWORDCHAR, show ? 0 : unlock.mask, 0);
+    InvalidateRect(GetDlgItem(dialog, PASSWORD_EDIT), NULL, TRUE);
 }
 
 static void send_password(HWND dialog)
@@ -1830,8 +1857,9 @@ static void send_password(HWND dialog)
 static DWORD WINAPI unlock_replies(void *dialog)
 {
     static const char *const words[] = { "ok", "wrong", "failed", "gone" };
+    static const char held[] = "held:";
     HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
-    char line[16];
+    char line[128];
     unsigned length = 0;
     char c;
     DWORD done;
@@ -1847,6 +1875,13 @@ static DWORD WINAPI unlock_replies(void *dialog)
         length = 0;
         for (unsigned i = 0; i < ARRAYSIZE(words); i++)
             if (!strcmp(line, words[i])) PostMessageW(dialog, WM_UNLOCK_REPLY, i, 0);
+        if (!strncmp(line, held, sizeof(held) - 1))
+        {
+            /* Read only after the message, and there is no other line before the next try. */
+            if (!MultiByteToWideChar(CP_UTF8, 0, line + sizeof(held) - 1, -1, unlock.holder,
+                                     ARRAYSIZE(unlock.holder))) unlock.holder[0] = 0;
+            PostMessageW(dialog, WM_UNLOCK_REPLY, REPLY_HELD, 0);
+        }
     }
     /* Nobody is listening any more. */
     ExitProcess(0);
@@ -1867,6 +1902,23 @@ static void unlock_reply(HWND dialog, WPARAM reply)
     }
     if (reply == REPLY_OK || reply == REPLY_GONE) ExitProcess(0);
 
+    if (reply == REPLY_HELD)
+    {
+        /* The password stays: it was not tried. */
+        unlock_busy(dialog, FALSE);
+        GetWindowTextW(dialog, title, ARRAYSIZE(title));
+        _snwprintf(text, ARRAYSIZE(text) - 1,
+                   own_text(L"This drive was pulled out while %.100ls was using it, and cannot be opened again yet.\n\n"
+                            L"Close that program, then try again.",
+                            L"%.100ls がこのドライブを使用しているときにドライブが取り外されたため、まだ開くことができません。\n\n"
+                            L"そのプログラムを終了してから、もう一度やり直してください。"),
+                   unlock.holder[0] ? unlock.holder : own_text(L"a program", L"プログラム"));
+        text[ARRAYSIZE(text) - 1] = 0;
+        MessageBoxW(dialog, text, title, MB_OK | MB_ICONEXCLAMATION);
+        focus_password(dialog);
+        return;
+    }
+
     /* The dialog as it was, behind the message. */
     SetDlgItemTextW(dialog, PASSWORD_EDIT, L"");
     unlock_busy(dialog, FALSE);
@@ -1884,7 +1936,7 @@ static void unlock_reply(HWND dialog, WPARAM reply)
         lstrcpynW(text, L"The password is incorrect.  Please retype your password.  Letters in passwords "
                   L"must be typed using the correct case.", ARRAYSIZE(text));
     MessageBoxW(dialog, text, title, MB_OK | MB_ICONEXCLAMATION);
-    SetFocus(GetDlgItem(dialog, PASSWORD_EDIT));
+    focus_password(dialog);
 }
 
 static INT_PTR CALLBACK unlock_proc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam)
@@ -1918,16 +1970,20 @@ static INT_PTR CALLBACK unlock_proc(HWND dialog, UINT message, WPARAM wparam, LP
             SendMessageW(dialog, WM_SETICON, ICON_SMALL,
                          (LPARAM)LoadImageW(unlock.msgina, MAKEINTRESOURCEW(KEY_ICON), IMAGE_ICON, 16, 16, 0));
         SendDlgItemMessageW(dialog, PASSWORD_EDIT, EM_SETLIMITTEXT, PASSWORD_LIMIT, 0);
+        unlock.mask = (WCHAR)SendDlgItemMessageW(dialog, PASSWORD_EDIT, EM_GETPASSWORDCHAR, 0, 0);
         unlock_layout(dialog);
+        /* msgina's template names no default button: Enter is OK, and OK looks like it. */
+        SendMessageW(dialog, DM_SETDEFID, IDOK, 0);
         if ((thread = CreateThread(NULL, 0, unlock_replies, dialog, 0, NULL))) CloseHandle(thread);
         SetForegroundWindow(dialog);
-        SetFocus(GetDlgItem(dialog, PASSWORD_EDIT));
+        focus_password(dialog);
         if (!unlock.quiet) PlaySoundW(L"DeviceConnect", NULL, SND_ALIAS | SND_ASYNC | SND_NODEFAULT);
         return FALSE;
     }
     case WM_COMMAND:
         if (unlock.busy) return TRUE;
         if (LOWORD(wparam) == IDOK) send_password(dialog);
+        else if (LOWORD(wparam) == SHOW_PASSWORD) show_password(dialog);
         else if (LOWORD(wparam) == IDCANCEL) EndDialog(dialog, 1);
         else return FALSE;
         return TRUE;

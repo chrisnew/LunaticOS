@@ -641,12 +641,17 @@ While the other computer is away the drive shows as disconnected, and opening it
 
 Plugging in a LUKS-encrypted stick asks for its password, in XP's "Unlock Computer" layout. With the right one the stick
 goes the way any other does: Removable Disk, Found New Hardware, AutoPlay ([plans/usb-drives.md](../plans/usb-drives.md)).
+**Show password** shows what was typed before it is tried, which takes half a minute on the EeePC.
 
-<img src="images/showcase/usb-unlock-drive.png" alt="XP-style Unlock Drive dialog with a key icon: This drive is protected with a password, a password field, OK and Cancel" width="417" />
+<img src="images/showcase/usb-unlock-drive.png" alt="XP-style Unlock Drive dialog with a key icon: This drive is protected with a password, a password field, a ticked Show password box, OK and Cancel" width="417" />
 
 <img src="images/showcase/usb-unlock-wrong.png" alt="XP's Logon Failed message over the dialog: The password is incorrect. Please retype your password." width="647" />
 
-*Bench with a stand-in stick (`tools/bench/udisks-mock.py --luks`), 2026-11-28.*
+A stick that was pulled out while a program was using it names it when it is back (here the stand-in stick, which has none).
+
+<img src="images/showcase/usb-unlock-held.png" alt="A message over the dialog: This drive was pulled out while a program was using it, and cannot be opened again yet. Close that program, then try again." width="509" />
+
+*Bench with a stand-in stick (`tools/bench/udisks-mock.py --luks`), 2026-12-27.*
 
 ## USB sticks and memory cards
 

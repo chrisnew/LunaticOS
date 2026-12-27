@@ -184,7 +184,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/removable.py` | Mounting sticks and cards as they come (`session/removable.c`): which file systems are mounted and when, unlocking and locking, with a stand-in UDisks2 on a private bus and a made-up `xptray.exe` |
 | `tests/floppy_format.py` | Formatting floppy disks (`session/floppy-format.c`): every drive that must be refused, labels, errors, progress and Cancel, with a stand-in UDisks2 on a private bus; nothing is erased |
 | `tests/format-probe.c` | `fmifs.dll` as XP's Format dialog calls it (`query DRIVE`, `erase DRIVE LABEL [full]`). **It erases the disk**: only in the virtual machine (`tools/floppy-vm.sh`) or the bench |
-| `tests/hotplug-probe.c` | The removable drives, `WM_DEVICECHANGE` messages and eject as a Windows program sees them; in the bench with `tools/bench/udisks-mock.py` (skill `bench`) |
+| `tests/hotplug-probe.c` | The removable drives, `WM_DEVICECHANGE` messages and eject as a Windows program sees them; in the bench with `tools/bench/udisks-mock.py` (skill `bench`). `tools/bench/eject-check.sh NAME` ejects sticks in every state with it |
 | `tests/smb_connect.py` | Mounting a network share and listing a computer's shares (`session/smb-connect.c`): requests, names, error codes, the links in the prefix, waiting for a share to answer and the list's lines, with a stand-in for gvfs |
 | `tests/netdrive_watch.py` | Taking network drives off line and back (`session/netdrive-watch.c`) with made-up servers; no Wine, no network |
 | `tests/netdrive.c` | Network drives as a Windows program sees them (Wine patch 0171 and `lunaticnp.dll`): mapping, universal names, passwords, open files, remembered drives. In the bench with `bench.sh smb` (skill `bench`) |

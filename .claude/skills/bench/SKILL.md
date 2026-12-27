@@ -161,6 +161,8 @@ $B usb w4w-usb media fd in --label DISK1         # a disk (--fs none: a blank on
 A stick's files are in `/tmp/udisks-mock/NAME` in the container (`--dir DIR` for another folder); mounting links
 `/media/tester/LABEL` to them. `start` runs the mock before the session, since mountmgr looks for UDisks2 only when it starts.
 `tests/hotplug-probe.c` shows the drives, the `WM_DEVICECHANGE` messages and ejects as a program sees them.
+After a change to mountmgr's drives or Eject run `tools/bench/eject-check.sh w4w-usb` (25 s): sticks mounted, in use, unmounted, encrypted,
+and (`usb NAME detach STICK`, `release STICK`) held by a program after they were unmounted or pulled out.
 What the real UDisks2 and the kernel do when a floppy is changed is tried in a virtual machine: `tools/floppy-vm.sh`.
 
 ## Bluetooth

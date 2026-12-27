@@ -3,6 +3,8 @@
 Status (2026-11-28): phases 1 to 4 are built, **on the EeePC and confirmed working** there with real media. Some of it is
 still to be tried: read [As built](#as-built-2026-11-28) first, the sections after it are
 the plan as it was made. [Encrypted drives](#encrypted-drives-luks-built-first-tried-on-the-eeepc) are installed there and partly tried.
+**2026-12-27:** Eject of a stick that is unmounted, gone or held no longer fails, and the password dialog changed
+([below](#left-over-sticks-and-the-password-dialog-2026-12-27)): done on the bench, **not yet on the EeePC**.
 
 Goal: plugging a USB stick (or an SD card into the card reader) into the EeePC goes the way it went on XP:
 
@@ -120,6 +122,30 @@ yet):
 that Eject switches the stick off, pulling it out unlocked (no "Safe To Remove Hardware" balloon) and with the dialog
 open, logging off while unlocked, a passphrase with umlauts on the German layout, the memory unlocking takes, and
 pictures. A Japanese session's texts are untried.
+
+#### Left-over sticks and the password dialog (2026-12-27)
+
+The user's three points: Eject of an unmounted stick that Windows still shows must not fail but remove it; a box to show the password; Enter is OK.
+
+What happened on the EeePC that afternoon (its journal, `removable.log.1`, `proxy.log.1`): `cmd.exe` was in a folder of the encrypted stick, so Eject said busy. At
+17:53:01 the mount was detached while the program held it (the kernel did not unmount the file system then), at 17:53:26 the stick was pulled out. `dm-0` stayed, and with it the letter,
+since UDisks2 sent no change for it. Eject then failed ("Error looking up object for device /dev/sdb1"). The stick, back as `sdc`, could not be unlocked ("File exists")
+until `cmd.exe` had ended and UDisks2 had closed the old mapping.
+
+As built (Wine 0169, `removable.c`, `xptray.c`; how it works: [docs/architecture.md](../docs/architecture.md#encrypted-drives-luks)):
+
+- The letter goes with the encrypted device. Eject of a drive with nothing mounted never fails; a mounted one that is in use is still refused, as on XP.
+- Found with it: XP said "An error was encountered trying to eject" of a drive that was gone, as the request's device was deleted before the answer. A normal eject could lose the same race.
+- An unmounted stick is listed under Safely Remove Hardware too.
+- Unlocking tries again after "File exists", and then names the program that is in the way. **No program is ended for it.**
+- "Show password", and OK is the default button. **Enter as Cancel was not reproduced**: on the bench, with Wine 11.0 and 12.0-rc3, Enter was OK before the change too, and the EeePC's logs of that day
+  have no cancelled dialog ("stays locked"). msgina's template names no default button, so OK did not look like one.
+
+Checked on the bench: `tools/bench/eject-check.sh` (9 of 9), `tests/removable.py` (34 of 34), Explorer's Eject, the tray menu, a disc image's Eject.
+
+On Wine 12.0-rc3 (branch `wine-12`, 0169 ported: `unix_mount` is the volume's there, and a real CD drive's Eject stays Wine's own): the same 9 of 9 and 34 of 34, and the disc image's Eject.
+
+**Next, waits for the user's yes:** the EeePC, which runs `wine-12`: log off, `wine/container-build.sh --deploy cr-eeepc` from the `wine-12` tree, checkout, `bridge-wm/build.sh`, extras 100. To check with the real stick: a command prompt in its folder, Eject (busy), pull it out, plug it in again.
 
 ### The plan
 
