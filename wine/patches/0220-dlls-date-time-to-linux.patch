@@ -24,6 +24,8 @@ is implemented the same way. The helper asks systemd-timedated, which asks
 polkit. ntdll and the wineserver notice a changed /etc/localtime. In the XP
 and ReactOS shells' sessions a zone without daylight saving time gets
 daylight bias 0 and the standard name as its daylight name.
+Wine 12 also finds the zone by the name of /etc/localtime's target; both ways
+lead to the daylight fields above.
 Scope: only processes with WIN4WINE_SETTINGS (set by the session) change
 the Linux system or reread /etc/localtime; only XP and ReactOS shell
 sessions get XP's daylight fields. Other Wine programs keep Wine's
@@ -32,17 +34,17 @@ Upstream: no: it hands the clock and time zone to our settings helper (WIN4WINE_
 ---
  dlls/kernel32/kernel32.spec     |  2 +-
  dlls/kernelbase/kernelbase.spec |  2 +-
- dlls/kernelbase/locale.c        | 91 +++++++++++++++++++++++++++++++++
- dlls/ntdll/unix/sync.c          | 15 ++++++
- dlls/ntdll/unix/system.c        | 37 ++++++++++++++
- server/fd.c                     | 29 +++++++++++
- 6 files changed, 174 insertions(+), 2 deletions(-)
+ dlls/kernelbase/locale.c        | 91 +++++++++++++++++++++++++++++++++++++++++
+ dlls/ntdll/unix/sync.c          | 15 +++++++
+ dlls/ntdll/unix/system.c        | 46 +++++++++++++++++++--
+ server/fd.c                     | 29 +++++++++++++
+ 6 files changed, 179 insertions(+), 6 deletions(-)
 
 diff --git a/dlls/kernel32/kernel32.spec b/dlls/kernel32/kernel32.spec
-index 34566639..503950f8 100644
+index ccabba654..71ade5303 100644
 --- a/dlls/kernel32/kernel32.spec
 +++ b/dlls/kernel32/kernel32.spec
-@@ -1422,7 +1422,7 @@
+@@ -1428,7 +1428,7 @@
  @ stdcall -import SetDefaultDllDirectories(long)
  @ stdcall SetDllDirectoryA(str)
  @ stdcall SetDllDirectoryW(wstr)
@@ -52,10 +54,10 @@ index 34566639..503950f8 100644
  @ stdcall -import SetEnvironmentStringsA(str)
  @ stdcall -import SetEnvironmentStringsW(wstr)
 diff --git a/dlls/kernelbase/kernelbase.spec b/dlls/kernelbase/kernelbase.spec
-index 8d0a05bb..404af0ed 100644
+index e2cdcbf34..7b2fe141f 100644
 --- a/dlls/kernelbase/kernelbase.spec
 +++ b/dlls/kernelbase/kernelbase.spec
-@@ -1469,7 +1469,7 @@
+@@ -1470,7 +1470,7 @@
  @ stdcall SetCurrentDirectoryA(str)
  @ stdcall SetCurrentDirectoryW(wstr)
  @ stdcall SetDefaultDllDirectories(long)
@@ -65,10 +67,10 @@ index 8d0a05bb..404af0ed 100644
  @ stdcall SetEnvironmentStringsA(str)
  @ stdcall SetEnvironmentStringsW(wstr)
 diff --git a/dlls/kernelbase/locale.c b/dlls/kernelbase/locale.c
-index 853cdae0..f4be8e77 100644
+index a24d26ade..41f0aaf9c 100644
 --- a/dlls/kernelbase/locale.c
 +++ b/dlls/kernelbase/locale.c
-@@ -37,6 +37,7 @@
+@@ -36,6 +36,7 @@
  #include "winternl.h"
  #include "kernelbase.h"
  #include "wine/debug.h"
@@ -76,7 +78,7 @@ index 853cdae0..f4be8e77 100644
  
  WINE_DEFAULT_DEBUG_CHANNEL(nls);
  
-@@ -5717,6 +5718,13 @@ DWORD WINAPI DECLSPEC_HOTPATCH GetDynamicTimeZoneInformation( DYNAMIC_TIME_ZONE_
+@@ -5745,6 +5746,13 @@ DWORD WINAPI DECLSPEC_HOTPATCH GetDynamicTimeZoneInformation( DYNAMIC_TIME_ZONE_
          RtlLeaveCriticalSection( &tzname_section );
      }
  
@@ -90,7 +92,7 @@ index 853cdae0..f4be8e77 100644
      NtQuerySystemTime( &now );
      return get_timezone_id( (TIME_ZONE_INFORMATION *)info, now, FALSE );
  }
-@@ -7254,11 +7262,94 @@ BOOL WINAPI DECLSPEC_HOTPATCH SetThreadPreferredUILanguages( DWORD flags, PCZZWS
+@@ -7397,11 +7405,94 @@ BOOL WINAPI DECLSPEC_HOTPATCH SetThreadPreferredUILanguages( DWORD flags, PCZZWS
  }
  
  
@@ -186,10 +188,10 @@ index 853cdae0..f4be8e77 100644
  }
  
 diff --git a/dlls/ntdll/unix/sync.c b/dlls/ntdll/unix/sync.c
-index e59f2113..de307f06 100644
+index 269990c93..1373a6592 100644
 --- a/dlls/ntdll/unix/sync.c
 +++ b/dlls/ntdll/unix/sync.c
-@@ -2523,11 +2523,26 @@ NTSTATUS WINAPI NtSetSystemTime( const LARGE_INTEGER *new, LARGE_INTEGER *old )
+@@ -2530,11 +2530,26 @@ NTSTATUS WINAPI NtSetSystemTime( const LARGE_INTEGER *new, LARGE_INTEGER *old )
  {
      LARGE_INTEGER now;
      LONGLONG diff;
@@ -217,10 +219,10 @@ index e59f2113..de307f06 100644
      return STATUS_PRIVILEGE_NOT_HELD;
  }
 diff --git a/dlls/ntdll/unix/system.c b/dlls/ntdll/unix/system.c
-index 350bcea4..b6ef18bf 100644
+index a6854ece8..f10434d4c 100644
 --- a/dlls/ntdll/unix/system.c
 +++ b/dlls/ntdll/unix/system.c
-@@ -31,6 +31,7 @@
+@@ -32,6 +32,7 @@
  #include <stdlib.h>
  #include <string.h>
  #include <sys/types.h>
@@ -228,7 +230,7 @@ index 350bcea4..b6ef18bf 100644
  #include <unistd.h>
  #include <errno.h>
  #include <sys/time.h>
-@@ -81,6 +82,7 @@
+@@ -136,6 +137,7 @@
  #include "wine/asm.h"
  #include "unix_private.h"
  #include "wine/debug.h"
@@ -236,8 +238,18 @@ index 350bcea4..b6ef18bf 100644
  
  WINE_DEFAULT_DEBUG_CHANNEL(ntdll);
  
-@@ -2892,6 +2894,34 @@ static time_t find_dst_change(time_t start, time_t end, int *is_dst)
-     return min;
+@@ -3085,7 +3087,8 @@ static BOOL get_system_config_tz_info( RTL_DYNAMIC_TIME_ZONE_INFORMATION *tzi, i
+     const char *str;
+     int len;
+ 
+-    if ((str = getenv( "TZ" )))
++    /* localtime_changed sets it to have the file read again */
++    if ((str = getenv( "TZ" )) && strcmp( str, ":/etc/localtime" ))
+     {
+         if (*str == ':') ++str;
+         return get_tz_info_from_zoneinfo_name( tzi, str, year );
+@@ -3112,6 +3115,34 @@ static LONG64 get_current_tz_bias(void)
+     return ((LONG64)high << 32) | low;
  }
  
 +
@@ -271,7 +283,7 @@ index 350bcea4..b6ef18bf 100644
  static void get_timezone_info( RTL_DYNAMIC_TIME_ZONE_INFORMATION *tzi )
  {
      static RTL_DYNAMIC_TIME_ZONE_INFORMATION cached_tzi;
-@@ -2903,6 +2933,7 @@ static void get_timezone_info( RTL_DYNAMIC_TIME_ZONE_INFORMATION *tzi )
+@@ -3124,6 +3155,7 @@ static void get_timezone_info( RTL_DYNAMIC_TIME_ZONE_INFORMATION *tzi )
  
      mutex_lock( &timezone_mutex );
  
@@ -279,10 +291,20 @@ index 350bcea4..b6ef18bf 100644
      year_start = time(NULL);
      tm = gmtime(&year_start);
      bias = (LONG)(mktime(tm) - year_start) / 60;
-@@ -3003,6 +3034,12 @@ static void get_timezone_info( RTL_DYNAMIC_TIME_ZONE_INFORMATION *tzi )
+@@ -3231,13 +3263,19 @@ static void get_timezone_info( RTL_DYNAMIC_TIME_ZONE_INFORMATION *tzi )
+     {
+         if (match_tz_info( tzi, &reg_tzi ))
+         {
+-            cached_tzi = *tzi = reg_tzi;
+-            mutex_unlock( &timezone_mutex );
+-            return;
++            *tzi = reg_tzi;
++            goto done;
+         }
+         WARN( "System config TZ info didn't match guessed parameters, falling back to search.\n" );
      }
- 
-     find_reg_tz_info(tzi, tz_name, current_year + 1900);
+     find_reg_tz_info(tzi, current_year + 1900);
++done:
 +    /* win4wine: a zone without daylight saving time has no daylight bias, as
 +     * XP returns it (the registry's TZI keeps -60). kernelbase's
 +     * GetDynamicTimeZoneInformation gives it no daylight name either. */
@@ -293,10 +315,10 @@ index 350bcea4..b6ef18bf 100644
      mutex_unlock( &timezone_mutex );
  }
 diff --git a/server/fd.c b/server/fd.c
-index 25d4182a..5ba9a20c 100644
+index 8c1d0404d..d733cb975 100644
 --- a/server/fd.c
 +++ b/server/fd.c
-@@ -379,6 +379,34 @@ static void atomic_store_long(volatile LONG *ptr, LONG value)
+@@ -312,6 +312,34 @@ static void atomic_store_long(volatile LONG *ptr, LONG value)
  #endif
  }
  
@@ -331,7 +353,7 @@ index 25d4182a..5ba9a20c 100644
  static void set_user_shared_data_time(void)
  {
      timeout_t tick_count = monotonic_time / 10000;
-@@ -389,6 +417,7 @@ static void set_user_shared_data_time(void)
+@@ -323,6 +351,7 @@ static void set_user_shared_data_time(void)
  
      if (monotonic_time - last_timezone_update > TICKS_PER_SEC)
      {

@@ -120,7 +120,7 @@ export DISPLAY=:95 WINE=/work/.local/wine-install/bin/wine
 ## Patches
 
 ```sh
-.local/bin/w4w patch-state SOURCE wine/patches --apply   # do they all apply to an unmodified Wine 11.0?
+.local/bin/w4w patch-state SOURCE wine/patches --apply   # do they all apply to an unmodified Wine 12.0-rc3?
 ```
 
 For a move to another Wine version ([plans/wine-12.md](../plans/wine-12.md)):
@@ -247,7 +247,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/direct-drawing.c` | GDI drawing in a window with OpenGL is on the screen when the program goes idle (Wine patch L0013), read by a second process: `direct-drawing-test.exe` prints PASS; 32-bit and 64-bit, with and without the opt-in |
 | `tests/dotnet-framework.cs` | A Windows Forms program for the .NET Framework, for Wine Mono (`scripts/wine-mono.sh`): a window, or with a file name PASS and the runtime's version in that file. Compiled with Wine Mono's own `csc.exe` (its head has the command) |
 | `tests/stat-lx-probe.c` | `NtQueryInformationByName` (Wine patch 0160) in the session's Wine, to compare with `stat`; 32-bit and 64-bit |
-| `tests/ole-clipboard-thread.c` | The OLE clipboard after the thread that used it first has ended (Wine patch 0161): `ole-clipboard-thread-test.exe` prints PASS; 32-bit and 64-bit |
+| `tests/ole-clipboard-thread.c` | The OLE clipboard after the thread that used it first has ended (Wine patch 0161, in Wine itself since 12): `ole-clipboard-thread-test.exe` prints PASS; 32-bit and 64-bit |
 | `tests/uniscribe-thread.c` | Threads making Uniscribe's font caches at the same time (Wine patch 0165): `uniscribe-thread-test.exe` prints PASS; 32-bit and 64-bit |
 | `tests/clip-exit.c` | The cursor clip after a program that held it was ended or exited (Wine patch 0166): `clip-exit-test.exe` prints PASS twice; 32-bit and 64-bit |
 | `tests/shreg-set-path.c` | `SHRegSetPathA` and `SHRegSetPathW` store the whole path (Wine patch 0167): `shreg-set-path-test.exe` prints PASS |

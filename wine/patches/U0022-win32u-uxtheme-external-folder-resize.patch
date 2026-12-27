@@ -6,7 +6,7 @@ slow or power-saving processor too.
 Wine before: one step of a resize made some 500 requests to the server, 1100
 stretches and 20 transfers to the X server. Each move of a child window
 fetched its shape and twice the region of its toplevel's surface, and looked
-for the window at its corner for the driver (0249 here), and BeginPaint and
+for the window at its corner for the driver (upstream's own patch; Wine 12 no longer does), and BeginPaint and
 EndPaint asked the server about the caret of windows without one (0247 here).
 XP's Explorer asks for the
 process's window station, and sets the same cursor, with many messages. Theme
@@ -18,7 +18,9 @@ Change: these requests are left out where the answer is known or not needed;
 set_window_pos tells whether the surface's region may have changed. uxtheme
 draws only what the clip box shows, and puts the nine pieces of a stretched or
 tiled part together before it draws them, once; theme images are all kept as
-bottom-up 32-bpp bitmaps for it. Expose events of one window that join to a rectangle are handled as one.
+bottom-up 32-bpp bitmaps for it. Expose events of one
+exposure that join to a rectangle are handled as one (when the first is handled:
+Wine 12 has no merging of X events left to add this to).
 Evidence: a resize step of XP's My Computer takes 32 ms instead of 53 in a
 virtual machine, a full repaint 12 instead of 24; on a laptop in power-saver
 mode 84 instead of 129 and 35 instead of 63. tests/theme-part-clip.c: 2190
@@ -36,16 +38,16 @@ Upstream: no: behind the opt-in, a tuning of our themed drawing; the process's w
  dlls/win32u/cursoricon.c       |  25 ++++
  dlls/win32u/window.c           |  10 +-
  dlls/win32u/winstation.c       |  11 +-
- dlls/winex11.drv/event.c       |  18 +++
- include/wine/server_protocol.h |   4 +-
+ dlls/winex11.drv/event.c       |  29 +++++
+ include/wine/server_protocol.h |   2 +-
  server/protocol.def            |   1 +
  server/request_handlers.h      |   1 +
  server/request_trace.h         |   1 +
  server/window.c                |   6 +-
- 11 files changed, 346 insertions(+), 21 deletions(-)
+ 11 files changed, 356 insertions(+), 20 deletions(-)
 
 diff --git a/dlls/uxtheme/draw.c b/dlls/uxtheme/draw.c
-index c49608b..d8684b7 100644
+index 5dfd52717..e7b5d55b5 100644
 --- a/dlls/uxtheme/draw.c
 +++ b/dlls/uxtheme/draw.c
 @@ -447,6 +447,33 @@ static BOOL keyed_blend_target(HDC hdc)
@@ -391,7 +393,7 @@ index c49608b..d8684b7 100644
      if(!hdcSrc) {
          hr = HRESULT_FROM_WIN32(GetLastError());
 diff --git a/dlls/uxtheme/msstyles.c b/dlls/uxtheme/msstyles.c
-index 788d649..fd210d0 100644
+index 9611f6f77..4d660583c 100644
 --- a/dlls/uxtheme/msstyles.c
 +++ b/dlls/uxtheme/msstyles.c
 @@ -1650,8 +1650,10 @@ static HBITMAP screen_format_image(HBITMAP bmp)
@@ -423,10 +425,10 @@ index 788d649..fd210d0 100644
              TRACE ("found %p %s: %p\n", img, debugstr_w (img->name), img->image);
              *hasAlpha = img->hasAlpha;
 diff --git a/dlls/win32u/cursoricon.c b/dlls/win32u/cursoricon.c
-index 7211053..e843311 100644
+index 81a927c9c..c0891b687 100644
 --- a/dlls/win32u/cursoricon.c
 +++ b/dlls/win32u/cursoricon.c
-@@ -391,6 +391,23 @@ INT WINAPI NtUserShowCursor( BOOL show )
+@@ -393,6 +393,23 @@ INT WINAPI NtUserShowCursor( BOOL show )
      return count;
  }
  
@@ -450,7 +452,7 @@ index 7211053..e843311 100644
  /***********************************************************************
   *	     NtUserSetCursor (win32u.@)
   */
-@@ -402,6 +419,14 @@ HCURSOR WINAPI NtUserSetCursor( HCURSOR cursor )
+@@ -404,6 +421,14 @@ HCURSOR WINAPI NtUserSetCursor( HCURSOR cursor )
  
      TRACE( "%p\n", cursor );
  
@@ -466,12 +468,12 @@ index 7211053..e843311 100644
      {
          req->flags = SET_CURSOR_HANDLE;
 diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
-index e1d4aed..eede719 100644
+index b04f7edb2..85e5822bd 100644
 --- a/dlls/win32u/window.c
 +++ b/dlls/win32u/window.c
-@@ -2183,7 +2183,9 @@ static struct window_surface *get_window_surface( HWND hwnd, UINT swp_flags, BOO
-     if (is_child) get_win_monitor_dpi( parent, &raw_dpi );
-     else monitor_dpi_from_rect( rects->window, get_thread_dpi(), &raw_dpi );
+@@ -2376,7 +2376,9 @@ static struct window_surface *get_window_surface( HWND hwnd, UINT swp_flags, BOO
+     if (is_child) scale = get_win_monitor_scale( parent );
+     else monitor_dpi_from_rect( rects->window, get_thread_dpi(), &scale );
  
 -    if (get_window_region( hwnd, FALSE, &shape, &dummy )) shaped = FALSE;
 +    /* win4wine: no driver window or surface depends on the shape of a child */
@@ -480,16 +482,16 @@ index e1d4aed..eede719 100644
      else if ((shaped = !!shape)) NtGdiDeleteObjectApp( shape );
  
      if (!get_present_rect( hwnd, &rects->visible, get_thread_dpi() )) rects->visible = rects->window;
-@@ -2366,7 +2368,7 @@ static BOOL apply_window_pos( HWND hwnd, HWND insert_after, UINT swp_flags, stru
-     WND *win;
+@@ -2560,7 +2562,7 @@ static BOOL apply_window_pos( HWND hwnd, HWND insert_after, UINT swp_flags, stru
      HWND owner_hint, surface_win = 0, toplevel;
-     UINT raw_dpi, monitor_dpi, dpi = get_thread_dpi();
+     struct ratio scale;
+     UINT dpi = get_thread_dpi();
 -    BOOL ret, is_layered, is_child, need_icons = FALSE;
 +    BOOL ret, is_layered, is_child, need_icons = FALSE, surface_clip = TRUE;
      struct window_rects old_rects;
      RECT extra_rects[3];
      struct window_surface *old_surface;
-@@ -2425,6 +2427,7 @@ static BOOL apply_window_pos( HWND hwnd, HWND insert_after, UINT swp_flags, stru
+@@ -2617,6 +2619,7 @@ static BOOL apply_window_pos( HWND hwnd, HWND insert_after, UINT swp_flags, stru
              win->rects        = *new_rects;
              if ((win->surface = new_surface)) window_surface_add_ref( win->surface );
              surface_win       = wine_server_ptr_handle( reply->surface_win );
@@ -497,7 +499,7 @@ index e1d4aed..eede719 100644
              if (get_window_long( win->parent, GWL_EXSTYLE ) & WS_EX_LAYOUTRTL)
              {
                  RECT client = {0};
-@@ -2443,7 +2446,8 @@ static BOOL apply_window_pos( HWND hwnd, HWND insert_after, UINT swp_flags, stru
+@@ -2635,7 +2638,8 @@ static BOOL apply_window_pos( HWND hwnd, HWND insert_after, UINT swp_flags, stru
  
      if (ret)
      {
@@ -508,10 +510,10 @@ index e1d4aed..eede719 100644
              (swp_flags & (SWP_HIDEWINDOW | SWP_SHOWWINDOW | SWP_STATECHANGED | SWP_FRAMECHANGED)))
              invalidate_dce( win, &old_rects.window );
 diff --git a/dlls/win32u/winstation.c b/dlls/win32u/winstation.c
-index eaa5f40..fc7397d 100644
+index ada0ffd90..e19ae1d17 100644
 --- a/dlls/win32u/winstation.c
 +++ b/dlls/win32u/winstation.c
-@@ -420,12 +420,18 @@ BOOL WINAPI NtUserCloseWindowStation( HWINSTA handle )
+@@ -426,12 +426,18 @@ BOOL WINAPI NtUserCloseWindowStation( HWINSTA handle )
      return ret;
  }
  
@@ -531,7 +533,7 @@ index eaa5f40..fc7397d 100644
  
      SERVER_START_REQ( get_process_winstation )
      {
-@@ -433,6 +439,8 @@ HWINSTA WINAPI NtUserGetProcessWindowStation(void)
+@@ -439,6 +445,8 @@ HWINSTA WINAPI NtUserGetProcessWindowStation(void)
              ret = wine_server_ptr_handle( reply->handle );
      }
      SERVER_END_REQ;
@@ -540,7 +542,7 @@ index eaa5f40..fc7397d 100644
      return ret;
  }
  
-@@ -449,6 +457,7 @@ BOOL WINAPI NtUserSetProcessWindowStation( HWINSTA handle )
+@@ -455,6 +463,7 @@ BOOL WINAPI NtUserSetProcessWindowStation( HWINSTA handle )
          ret = !wine_server_call_err( req );
      }
      SERVER_END_REQ;
@@ -549,39 +551,57 @@ index eaa5f40..fc7397d 100644
      reset_monitor_update_serial();
      return ret;
 diff --git a/dlls/winex11.drv/event.c b/dlls/winex11.drv/event.c
-index 0bfa238..54c7301 100644
+index a3e75d9a6..86b2f919d 100644
 --- a/dlls/winex11.drv/event.c
 +++ b/dlls/winex11.drv/event.c
-@@ -395,6 +395,24 @@ static enum event_merge_action merge_events( XEvent *prev, XEvent *next )
-             return MERGE_KEEP;
-         }
-         break;
-+    case Expose:
-+        /* win4wine: a resized window with round corners exposes its new edge in
-+         * many strips of one or two rows; each took a request to the server and
-+         * a transfer of its own. */
-+        if (next->type == Expose && prev->xany.window == next->xany.window && win4wine_external_shell())
-+        {
-+            XExposeEvent *a = &prev->xexpose, *b = &next->xexpose;
-+            int left = min( a->x, b->x ), right = max( a->x + a->width, b->x + b->width );
-+            int top = min( a->y, b->y ), bottom = max( a->y + a->height, b->y + b->height );
+@@ -871,6 +871,34 @@ static BOOL X11DRV_FocusOut( HWND hwnd, XEvent *xev )
+ /***********************************************************************
+  *           X11DRV_Expose
+  */
++/* win4wine: a resized window with round corners exposes its new edge in many
++ * strips of one or two rows; each took a request to the server and a transfer
++ * of its own.  Those of one exposure follow each other (event->count). */
++static void merge_expose_events( XExposeEvent *event )
++{
++    XEvent next;
 +
-+            if ((right - left) * (bottom - top) > a->width * a->height + b->width * b->height + 4096) break;
-+            b->x = left;
-+            b->y = top;
-+            b->width = right - left;
-+            b->height = bottom - top;
-+            return MERGE_DISCARD;
-+        }
-+        break;
-     case MotionNotify:
-         switch (next->type)
-         {
++    while (event->count > 0 && XEventsQueued( event->display, QueuedAlready ))
++    {
++        XExposeEvent *b = &next.xexpose;
++        int left, right, top, bottom;
++
++        XPeekEvent( event->display, &next );
++        if (next.type != Expose || b->window != event->window) break;
++        left = min( event->x, b->x );
++        right = max( event->x + event->width, b->x + b->width );
++        top = min( event->y, b->y );
++        bottom = max( event->y + event->height, b->y + b->height );
++        if ((right - left) * (bottom - top) > event->width * event->height + b->width * b->height + 4096) break;
++        XNextEvent( event->display, &next );
++        event->x = left;
++        event->y = top;
++        event->width = right - left;
++        event->height = bottom - top;
++        event->count = b->count;
++    }
++}
++
+ static BOOL X11DRV_Expose( HWND hwnd, XEvent *xev )
+ {
+     XExposeEvent *event = &xev->xexpose;
+@@ -879,6 +907,7 @@ static BOOL X11DRV_Expose( HWND hwnd, XEvent *xev )
+     struct x11drv_win_data *data;
+     UINT flags = RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN;
+ 
++    if (win4wine_external_shell()) merge_expose_events( event );
+     TRACE( "win %p (%lx) %d,%d %dx%d\n",
+            hwnd, event->window, event->x, event->y, event->width, event->height );
+ 
 diff --git a/include/wine/server_protocol.h b/include/wine/server_protocol.h
-index 91ac8e9..db382da 100644
+index ae0a4351b..e3d5d64b9 100644
 --- a/include/wine/server_protocol.h
 +++ b/include/wine/server_protocol.h
-@@ -3721,7 +3721,7 @@ struct set_window_pos_reply
+@@ -3818,7 +3818,7 @@ struct set_window_pos_reply
      unsigned int   new_style;
      unsigned int   new_ex_style;
      user_handle_t  surface_win;
@@ -590,19 +610,11 @@ index 91ac8e9..db382da 100644
  };
  #define SET_WINPOS_PAINT_SURFACE    0x01
  #define SET_WINPOS_PIXEL_FORMAT     0x02
-@@ -7143,6 +7143,6 @@ union generic_reply
-     struct get_shared_icon_reply get_shared_icon_reply;
- };
- 
--#define SERVER_PROTOCOL_VERSION 932
-+#define SERVER_PROTOCOL_VERSION 933
- 
- #endif /* __WINE_WINE_SERVER_PROTOCOL_H */
 diff --git a/server/protocol.def b/server/protocol.def
-index 3d763b0..6c26aea 100644
+index ca0420629..8a5a97dc5 100644
 --- a/server/protocol.def
 +++ b/server/protocol.def
-@@ -2776,6 +2776,7 @@ enum message_type
+@@ -2862,6 +2862,7 @@ enum message_type
      unsigned int   new_style;     /* new window style */
      unsigned int   new_ex_style;  /* new window extended style */
      user_handle_t  surface_win;   /* parent window that holds the surface */
@@ -611,10 +623,10 @@ index 3d763b0..6c26aea 100644
  #define SET_WINPOS_PAINT_SURFACE    0x01  /* window has a paintable surface */
  #define SET_WINPOS_PIXEL_FORMAT     0x02  /* window has a custom pixel format */
 diff --git a/server/request_handlers.h b/server/request_handlers.h
-index ca45db8..f3fc02b 100644
+index 5f74fe71e..de67febcd 100644
 --- a/server/request_handlers.h
 +++ b/server/request_handlers.h
-@@ -1579,6 +1579,7 @@ C_ASSERT( sizeof(struct set_window_pos_request) == 64 );
+@@ -1595,6 +1595,7 @@ C_ASSERT( sizeof(struct set_window_pos_request) == 56 );
  C_ASSERT( offsetof(struct set_window_pos_reply, new_style) == 8 );
  C_ASSERT( offsetof(struct set_window_pos_reply, new_ex_style) == 12 );
  C_ASSERT( offsetof(struct set_window_pos_reply, surface_win) == 16 );
@@ -623,10 +635,10 @@ index ca45db8..f3fc02b 100644
  C_ASSERT( offsetof(struct get_window_rectangles_request, handle) == 12 );
  C_ASSERT( offsetof(struct get_window_rectangles_request, relative) == 16 );
 diff --git a/server/request_trace.h b/server/request_trace.h
-index 579e256..e7a77d8 100644
+index 33454364c..b0a7bf254 100644
 --- a/server/request_trace.h
 +++ b/server/request_trace.h
-@@ -1861,6 +1861,7 @@ static void dump_set_window_pos_reply( const struct set_window_pos_reply *req )
+@@ -1887,6 +1887,7 @@ static void dump_set_window_pos_reply( const struct set_window_pos_reply *req )
      fprintf( stderr, " new_style=%08x", req->new_style );
      fprintf( stderr, ", new_ex_style=%08x", req->new_ex_style );
      fprintf( stderr, ", surface_win=%08x", req->surface_win );
@@ -635,19 +647,19 @@ index 579e256..e7a77d8 100644
  
  static void dump_get_window_rectangles_request( const struct get_window_rectangles_request *req )
 diff --git a/server/window.c b/server/window.c
-index c3e3bd1..485ef78 100644
+index bb155f40e..0367e7128 100644
 --- a/server/window.c
 +++ b/server/window.c
-@@ -2687,7 +2687,7 @@ DECL_HANDLER(set_window_pos)
+@@ -2842,7 +2842,7 @@ DECL_HANDLER(set_window_pos)
      const struct rectangle *extra_rects = get_req_data();
      struct window *previous = NULL;
      struct window *top, *win = get_window( req->handle );
--    unsigned int flags = req->swp_flags, old_style;
-+    unsigned int flags = req->swp_flags, old_style, old_paint_flags;
+-    unsigned int flags = req->swp_flags, old_visible;
++    unsigned int flags = req->swp_flags, old_visible, old_paint_flags;
  
      if (!win) return;
      if (!win->parent) flags |= SWP_NOZORDER;  /* no Z order for the desktop */
-@@ -2748,6 +2748,7 @@ DECL_HANDLER(set_window_pos)
+@@ -2903,6 +2903,7 @@ DECL_HANDLER(set_window_pos)
          mirror_rect( &win->parent->client_rect, &valid_rect );
      }
  
@@ -655,10 +667,10 @@ index c3e3bd1..485ef78 100644
      win->paint_flags = (win->paint_flags & ~PAINT_CLIENT_FLAGS) | (req->paint_flags & PAINT_CLIENT_FLAGS);
      if (win->paint_flags & PAINT_HAS_PIXEL_FORMAT) update_pixel_format_flags( win );
  
-@@ -2778,6 +2779,9 @@ DECL_HANDLER(set_window_pos)
+@@ -2930,6 +2931,9 @@ DECL_HANDLER(set_window_pos)
  
      top = get_top_clipping_window( win );
-     if (is_visible( top ) && (top->paint_flags & PAINT_HAS_SURFACE)) reply->surface_win = top->handle;
+     if (is_window_visible( top ) && (top->paint_flags & PAINT_HAS_SURFACE)) reply->surface_win = top->handle;
 +    /* win4wine: a child changes the region only where children have pixel formats */
 +    reply->surface_clip = win == top || ((old_paint_flags | top->paint_flags | win->paint_flags) &
 +                                         (PAINT_HAS_PIXEL_FORMAT | PAINT_PIXEL_FORMAT_CHILD));

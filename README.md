@@ -8,7 +8,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-LGPL--2.1--or--later-blue?style=flat" alt="License: LGPL-2.1-or-later"></a>
   <img src="https://img.shields.io/badge/based%20on-Debian%2013-A81D33?style=flat" alt="Based on Debian 13">
-  <img src="https://img.shields.io/badge/Wine-11.0-8B0000?style=flat" alt="Wine 11.0">
+  <img src="https://img.shields.io/badge/Wine-12.0--rc3-8B0000?style=flat" alt="Wine 12.0-rc3">
   <img src="https://img.shields.io/badge/status-experimental-orange?style=flat" alt="Status: experimental">
 </p>
 
@@ -43,7 +43,7 @@ a faster machine can be passed with `--wine-install DIR`). All options: [INSTALL
   through CUPS.
 - Bluetooth through Linux's stack (BlueZ): XP's Bluetooth Devices, Add Bluetooth Device Wizard and notification icon pair
   and manage speakers, headphones, keyboards and mice; a speaker plays as soon as it is added.
-- Windows programs on WoW64 Wine 11.0: installers land in the Start menu, and hung programs get XP's End Program.
+- Windows programs on WoW64 Wine 12.0-rc3: installers land in the Start menu, and hung programs get XP's End Program.
 
 Everything in pictures: [docs/showcase.md](docs/showcase.md).
 
@@ -52,7 +52,7 @@ Everything in pictures: [docs/showcase.md](docs/showcase.md).
 ```text
 LightDM ─ XP Welcome greeter (greeter/)
    └─ XP Shell session (session/supervisor.c)
-        ├─ Wine 11.0 + patches (wine/patches/)
+        ├─ Wine 12.0-rc3 + patches (wine/patches/)
         │    └─ XP's explorer.exe, shell32.dll, … (extracted from your ISO)
         ├─ bridge-wm: an X11 WM + Win32 proxy windows (bridge-wm/)
         └─ tray and notification bridges (bridge-wm/tray.c, session/notify.c)

@@ -31,6 +31,8 @@ window as on the reference machines (relay trace of Windows 7's explorer:
 no AllowSetForegroundWindow or SetForegroundWindow for the window).
 Scope: the external shell sessions; SetWindowPlacement of the caller's own
 process is unchanged.
+Upstream: no: behind the opt-in; the foreground part serves the taskbar of our
+session.
 ---
  dlls/win32u/message.c        | 19 +++++++++++++++++++
  dlls/win32u/win32u_private.h |  3 +++
@@ -39,10 +41,10 @@ process is unchanged.
  4 files changed, 38 insertions(+), 1 deletion(-)
 
 diff --git a/dlls/win32u/message.c b/dlls/win32u/message.c
-index 00cceac..d34c965 100644
+index 8d04f8f24..fb531603a 100644
 --- a/dlls/win32u/message.c
 +++ b/dlls/win32u/message.c
-@@ -648,6 +648,9 @@ static BOOL unpack_message( HWND hwnd, UINT message, WPARAM *wparam, LPARAM *lpa
+@@ -647,6 +647,9 @@ static BOOL unpack_message( HWND hwnd, UINT message, WPARAM *wparam, LPARAM *lpa
      case WM_GETMINMAXINFO:
          minsize = sizeof(MINMAXINFO);
          break;
@@ -52,7 +54,7 @@ index 00cceac..d34c965 100644
      case WM_DRAWITEM:
      {
          DRAWITEMSTRUCT dis;
-@@ -1038,6 +1041,10 @@ static size_t pack_message( HWND hwnd, UINT message, WPARAM wparam, LPARAM lpara
+@@ -1037,6 +1040,10 @@ static size_t pack_message( HWND hwnd, UINT message, WPARAM wparam, LPARAM lpara
      case WM_GETMINMAXINFO:
          push_data( data, (MINMAXINFO *)lparam, sizeof(MINMAXINFO) );
          return sizeof(MINMAXINFO);
@@ -63,7 +65,7 @@ index 00cceac..d34c965 100644
      case WM_DRAWITEM:
      {
          DRAWITEMSTRUCT *dis = (DRAWITEMSTRUCT *)lparam;
-@@ -2261,6 +2268,18 @@ static LRESULT handle_internal_message( HWND hwnd, UINT msg, WPARAM wparam, LPAR
+@@ -2286,6 +2293,18 @@ static LRESULT handle_internal_message( HWND hwnd, UINT msg, WPARAM wparam, LPAR
      case WM_WINE_REFIT_MAXIMIZED:
          refit_maximized_window( hwnd );
          return 0;
@@ -83,10 +85,10 @@ index 00cceac..d34c965 100644
          set_window_pixel_format( hwnd, wparam, lparam );
          return 0;
 diff --git a/dlls/win32u/win32u_private.h b/dlls/win32u/win32u_private.h
-index 39d9c00..01bf0c2 100644
+index 915fd67c4..556a71221 100644
 --- a/dlls/win32u/win32u_private.h
 +++ b/dlls/win32u/win32u_private.h
-@@ -297,6 +297,9 @@ extern BOOL set_window_pos( WINDOWPOS *winpos, int parent_x, int parent_y );
+@@ -345,6 +345,9 @@ extern BOOL set_window_pos( WINDOWPOS *winpos, int parent_x, int parent_y );
  extern UINT set_window_style_bits( HWND hwnd, UINT set_bits, UINT clear_bits );
  extern void update_window_state( HWND hwnd );
  extern void refit_maximized_window( HWND hwnd );
@@ -97,19 +99,19 @@ index 39d9c00..01bf0c2 100644
  extern HWND get_shell_window(void);
  extern HWND get_progman_window(void);
 diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
-index 51d5084..6a3ac3a 100644
+index a8d94a2ad..976e48bcb 100644
 --- a/dlls/win32u/window.c
 +++ b/dlls/win32u/window.c
-@@ -3008,7 +3008,7 @@ static void make_point_onscreen( POINT *pt )
-     pt->y = rect.top;
+@@ -3300,7 +3300,7 @@ void set_window_normal_placement( HWND hwnd, RECT rect )
  }
  
+ /* Coordinates in WINDOWPLACEMENT should already be in screen coordinates instead of work area coordinates */
 -static BOOL set_window_placement( HWND hwnd, const WINDOWPLACEMENT *wndpl, UINT flags )
 +BOOL set_window_placement( HWND hwnd, const WINDOWPLACEMENT *wndpl, UINT flags )
  {
      WND *win = get_win_ptr( hwnd );
      WINDOWPLACEMENT wp = *wndpl;
-@@ -3026,6 +3026,20 @@ static BOOL set_window_placement( HWND hwnd, const WINDOWPLACEMENT *wndpl, UINT
+@@ -3318,6 +3318,20 @@ static BOOL set_window_placement( HWND hwnd, const WINDOWPLACEMENT *wndpl, UINT
             wp.ptMaxPosition.x, wp.ptMaxPosition.y,
             wine_dbgstr_rect(&wp.rcNormalPosition) );
  
@@ -131,11 +133,11 @@ index 51d5084..6a3ac3a 100644
  
      if (flags & PLACE_MIN) win->min_pos = point_thread_to_win_dpi( hwnd, wp.ptMinPosition );
 diff --git a/include/ntuser.h b/include/ntuser.h
-index aed152e..825f501 100644
+index be85b2f43..672aebc70 100644
 --- a/include/ntuser.h
 +++ b/include/ntuser.h
-@@ -651,6 +651,7 @@ enum wine_internal_message
-     WM_WINE_TRACKMOUSEEVENT,
+@@ -645,6 +645,7 @@ enum wine_internal_message
+     WM_WINE_SWAPCHAIN_INVALIDATE,
      WM_WINE_SETPIXELFORMAT,
      WM_WINE_REFIT_MAXIMIZED,
 +    WM_WINE_SETWINDOWPLACEMENT,

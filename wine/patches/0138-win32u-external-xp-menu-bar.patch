@@ -33,7 +33,7 @@ Upstream: no: XP's menu bar in the XP shell session only
  5 files changed, 67 insertions(+), 8 deletions(-)
 
 diff --git a/dlls/uxtheme/menu.c b/dlls/uxtheme/menu.c
-index 3989868..bbc1556 100644
+index 398986807..bbc1556de 100644
 --- a/dlls/uxtheme/menu.c
 +++ b/dlls/uxtheme/menu.c
 @@ -52,6 +52,7 @@ BOOL WINAPI Win4WineMenuTheme(UINT op, HWND hwnd, HDC hdc, INT part, INT state,
@@ -45,10 +45,10 @@ index 3989868..bbc1556 100644
      if (!(theme = OpenThemeData(NULL, L"Menu"))) return FALSE;
      if (!IsThemePartDefined(theme, MENU_POPUPITEM, 0))
 diff --git a/dlls/win32u/defwnd.c b/dlls/win32u/defwnd.c
-index a7511e1..8c59df2 100644
+index 3c2577931..b974ccd3e 100644
 --- a/dlls/win32u/defwnd.c
 +++ b/dlls/win32u/defwnd.c
-@@ -1916,7 +1916,7 @@ static void nc_paint( HWND hwnd, HRGN clip, HDC target )
+@@ -1925,7 +1925,7 @@ static void nc_paint( HWND hwnd, HRGN clip, HDC target )
  
          menu = get_menu( hwnd );
          if (!is_menu( menu )) rect.top += get_system_metrics( SM_CYMENU );
@@ -58,10 +58,10 @@ index a7511e1..8c59df2 100644
  
      TRACE( "rect after menu %s\n", wine_dbgstr_rect( &rect ));
 diff --git a/dlls/win32u/menu.c b/dlls/win32u/menu.c
-index d71fdb9..02d2d1b 100644
+index 19ee5dd77..188f01264 100644
 --- a/dlls/win32u/menu.c
 +++ b/dlls/win32u/menu.c
-@@ -2025,6 +2025,13 @@ static BOOL xp_popup_menus(void)
+@@ -2054,6 +2054,13 @@ static BOOL xp_popup_menus(void)
  static struct menu_theme_metrics menu_theme;
  static BOOL menu_theme_active;
  
@@ -75,7 +75,7 @@ index d71fdb9..02d2d1b 100644
  /* refreshed where a menu is laid out or drawn as a whole */
  static void update_menu_theme(void)
  {
-@@ -2033,6 +2040,11 @@ static void update_menu_theme(void)
+@@ -2062,6 +2069,11 @@ static void update_menu_theme(void)
      ULONG ret_len;
  
      if (!win4wine_external_shell()) return;
@@ -87,7 +87,7 @@ index d71fdb9..02d2d1b 100644
      if (!KeUserModeCallback( NtUserMenuTheme, &params, sizeof(params), &ret_ptr, &ret_len ) &&
          ret_len == sizeof(menu_theme))
      {
-@@ -2047,6 +2059,15 @@ static BOOL themed_menus(void)
+@@ -2076,6 +2088,15 @@ static BOOL themed_menus(void)
      return menu_theme_active;
  }
  
@@ -103,25 +103,25 @@ index d71fdb9..02d2d1b 100644
  static void draw_menu_part( HWND hwnd, HDC hdc, int part, int state, const RECT *rect )
  {
      struct menu_theme_params params = { MENU_THEME_DRAW, hwnd, hdc, part, state, *rect };
-@@ -2369,7 +2390,7 @@ static void calc_menu_bar_size( HDC hdc, RECT *rect, struct menu *menu, HWND own
+@@ -2399,7 +2420,7 @@ static void calc_menu_bar_size( HDC hdc, POINT pos, UINT width, struct menu *men
         This corresponds to the difference between SM_CYMENU and SM_CYMENUSIZE.
         Themed menu bars have it at the bottom instead (see themed_menus). */
      update_menu_theme();
--    SetRect( &menu->items_rect, 0, 0, rect->right - rect->left, themed_menus() ? 0 : 1 );
-+    SetRect( &menu->items_rect, 0, 0, rect->right - rect->left, themed_menus() || xp_menu_bar() ? 0 : 1 );
+-    SetRect( &menu->items_rect, 0, 0, width, themed_menus() ? 0 : 1 );
++    SetRect( &menu->items_rect, 0, 0, width, themed_menus() || xp_menu_bar() ? 0 : 1 );
      start = 0;
      help_pos = ~0u;
      menu->textOffset = 0;
-@@ -2404,7 +2425,7 @@ static void calc_menu_bar_size( HDC hdc, RECT *rect, struct menu *menu, HWND own
-     OffsetRect( &menu->items_rect, rect->left, rect->top );
+@@ -2434,7 +2455,7 @@ static void calc_menu_bar_size( HDC hdc, POINT pos, UINT width, struct menu *men
+     OffsetRect( &menu->items_rect, pos.x, pos.y );
      menu->Width = menu->items_rect.right - menu->items_rect.left;
      menu->Height = menu->items_rect.bottom - menu->items_rect.top;
 -    if (themed_menus()) menu->Height++;
 +    if (themed_menus() || xp_menu_bar()) menu->Height++;
-     rect->bottom = menu->items_rect.top + menu->Height;
  
      /* Flush right all items between the MF_RIGHTJUSTIFY and */
-@@ -2761,6 +2782,7 @@ static void draw_menu_item( HWND hwnd, struct menu *menu, HWND owner, HDC hdc,
+     /* the last item (if several lines, only move the last line) */
+@@ -2789,6 +2810,7 @@ static void draw_menu_item( HWND hwnd, struct menu *menu, HWND owner, HDC hdc,
      UINT arrow_width = 0, arrow_height = 0;
      HRGN old_clip = NULL, clip;
      BOOL flat_menu = FALSE;
@@ -129,7 +129,7 @@ index d71fdb9..02d2d1b 100644
      RECT rect, bmprc;
      int bkgnd;
  
-@@ -2781,6 +2803,15 @@ static void draw_menu_item( HWND hwnd, struct menu *menu, HWND owner, HDC hdc,
+@@ -2809,6 +2831,15 @@ static void draw_menu_item( HWND hwnd, struct menu *menu, HWND owner, HDC hdc,
          return;
      }
  
@@ -145,7 +145,7 @@ index d71fdb9..02d2d1b 100644
      TRACE( "rect=%s\n", wine_dbgstr_rect( &item->rect ));
      rect = item->rect;
      adjust_menu_item_rect( menu, &rect );
-@@ -2889,15 +2920,28 @@ static void draw_menu_item( HWND hwnd, struct menu *menu, HWND owner, HDC hdc,
+@@ -2917,15 +2948,28 @@ static void draw_menu_item( HWND hwnd, struct menu *menu, HWND owner, HDC hdc,
          else
          {
              if (menu_bar)
@@ -174,7 +174,7 @@ index d71fdb9..02d2d1b 100644
  
      /* vertical separator */
      if (!menu_bar && (item->fType & MF_MENUBARBREAK))
-@@ -3116,10 +3160,9 @@ done:
+@@ -3144,10 +3188,9 @@ done:
      if (old_clip) NtGdiDeleteObjectApp( old_clip );
  }
  
@@ -188,7 +188,7 @@ index d71fdb9..02d2d1b 100644
  {
      BOOL flat_menu = FALSE;
      HFONT prev_font = 0;
-@@ -3143,11 +3186,16 @@ DWORD WINAPI NtUserDrawMenuBarTemp( HWND hwnd, HDC hdc, RECT *rect, HMENU handle
+@@ -3175,11 +3218,16 @@ DWORD WINAPI NtUserDrawMenuBarTemp( HWND hwnd, HDC hdc, RECT *rect, HMENU handle
  
      rect->bottom = rect->top + menu->Height;
  
@@ -206,7 +206,7 @@ index d71fdb9..02d2d1b 100644
      NtGdiSelectPen( hdc, get_sys_color_pen( COLOR_3DFACE ));
      NtGdiMoveTo( hdc, rect->left, rect->bottom, NULL );
      NtGdiLineTo( hdc, rect->right, rect->bottom );
-@@ -3168,6 +3216,14 @@ DWORD WINAPI NtUserDrawMenuBarTemp( HWND hwnd, HDC hdc, RECT *rect, HMENU handle
+@@ -3200,6 +3248,14 @@ DWORD WINAPI NtUserDrawMenuBarTemp( HWND hwnd, HDC hdc, RECT *rect, HMENU handle
      return retvalue;
  }
  
@@ -222,22 +222,22 @@ index d71fdb9..02d2d1b 100644
  {
      return menucharsize.cy + 4;
 diff --git a/dlls/win32u/win32u_private.h b/dlls/win32u/win32u_private.h
-index 15ff7b2..52a9879 100644
+index 9870a17a7..543279558 100644
 --- a/dlls/win32u/win32u_private.h
 +++ b/dlls/win32u/win32u_private.h
-@@ -122,6 +122,7 @@ extern BOOL set_window_menu( HWND hwnd, HMENU handle );
+@@ -134,6 +134,7 @@ extern BOOL set_window_menu( HWND hwnd, HMENU handle );
  extern void track_keyboard_menu_bar( HWND hwnd, UINT wparam, WCHAR ch );
  extern void track_mouse_menu_bar( HWND hwnd, INT ht, int x, int y );
  extern void track_menu_bar_hot_item( HWND hwnd, const POINT *pt );
 +extern DWORD draw_menu_bar_temp( HWND hwnd, HDC hdc, RECT *rect, HMENU handle, HFONT font, BOOL app );
  
  /* message.c */
- extern NTSTATUS send_hardware_message( HWND hwnd, UINT flags, const INPUT *input, LPARAM lparam );
+ extern NTSTATUS server_send_hardware_message( HWND hwnd, UINT flags, const INPUT *input, LPARAM lparam );
 diff --git a/include/ntuser.h b/include/ntuser.h
-index 99cc2d1..db5ed3c 100644
+index 4b17079ba..51a25c2cb 100644
 --- a/include/ntuser.h
 +++ b/include/ntuser.h
-@@ -606,6 +606,7 @@ enum menu_theme_op
+@@ -596,6 +596,7 @@ enum menu_theme_op
  {
      MENU_THEME_METRICS,
      MENU_THEME_DRAW,

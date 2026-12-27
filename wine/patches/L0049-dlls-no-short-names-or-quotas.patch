@@ -20,10 +20,10 @@ Upstream: maybe: documented functions, but the errors were not measured on a vol
  5 files changed, 57 insertions(+), 6 deletions(-)
 
 diff --git a/dlls/kernel32/file.c b/dlls/kernel32/file.c
-index fab9148..c059bc9 100644
+index 40a4d38f0..d53636216 100644
 --- a/dlls/kernel32/file.c
 +++ b/dlls/kernel32/file.c
-@@ -250,6 +250,31 @@ UINT WINAPI _lwrite( HFILE hFile, LPCSTR buffer, UINT count )
+@@ -252,6 +252,31 @@ UINT WINAPI _lwrite( HFILE hFile, LPCSTR buffer, UINT count )
  }
  
  
@@ -56,10 +56,10 @@ index fab9148..c059bc9 100644
   *           SetFileCompletionNotificationModes   (KERNEL32.@)
   */
 diff --git a/dlls/kernel32/kernel32.spec b/dlls/kernel32/kernel32.spec
-index 5aef9ff..a6df925 100644
+index 71ade5303..42393490a 100644
 --- a/dlls/kernel32/kernel32.spec
 +++ b/dlls/kernel32/kernel32.spec
-@@ -1443,8 +1443,8 @@
+@@ -1449,8 +1449,8 @@
  # @ stub SetFileIoOverlappedRange
  @ stdcall -import SetFilePointer(long long ptr long)
  @ stdcall -import SetFilePointerEx(long int64 ptr long)
@@ -71,10 +71,10 @@ index 5aef9ff..a6df925 100644
  @ stdcall -import SetFileValidData(ptr int64)
  @ stdcall SetFirmwareEnvironmentVariableA(str str ptr long)
 diff --git a/dlls/ntdll/misc.c b/dlls/ntdll/misc.c
-index 976cfc0..35588c6 100644
+index 97925e0a7..4731fcbf6 100644
 --- a/dlls/ntdll/misc.c
 +++ b/dlls/ntdll/misc.c
-@@ -535,3 +535,26 @@ ULONG WINAPIV EtwTraceMessage( TRACEHANDLE handle, ULONG flags, LPGUID guid, /*U
+@@ -534,3 +534,26 @@ ULONG WINAPIV EtwTraceMessage( TRACEHANDLE handle, ULONG flags, LPGUID guid, /*U
      va_end( valist );
      return ret;
  }
@@ -102,10 +102,10 @@ index 976cfc0..35588c6 100644
 +    return STATUS_INVALID_DEVICE_REQUEST;
 +}
 diff --git a/dlls/ntdll/ntdll.spec b/dlls/ntdll/ntdll.spec
-index 518683c..5e843c8 100644
+index 78269842c..bc374cfdc 100644
 --- a/dlls/ntdll/ntdll.spec
 +++ b/dlls/ntdll/ntdll.spec
-@@ -331,7 +331,7 @@
+@@ -341,7 +341,7 @@
  # @ stub NtQueryOpenSubKeys
  @ stdcall -syscall=0x0031 NtQueryPerformanceCounter(ptr ptr)
  # @ stub NtQueryPortInformationProcess
@@ -114,8 +114,8 @@ index 518683c..5e843c8 100644
  @ stdcall -syscall=0x0051 NtQuerySection(long long ptr long ptr)
  @ stdcall -syscall NtQuerySecurityObject(long long ptr long ptr)
  @ stdcall -syscall NtQuerySemaphore (long long ptr long ptr)
-@@ -407,7 +407,7 @@
- @ stdcall -syscall NtSetLdtEntries(long int64 long int64)
+@@ -417,7 +417,7 @@
+ @ stdcall -syscall NtSetLdtEntries(long long long long long long)
  # @ stub NtSetLowEventPair
  # @ stub NtSetLowWaitHighEventPair
 -# @ stub NtSetQuotaInformationFile
@@ -123,7 +123,7 @@ index 518683c..5e843c8 100644
  @ stdcall -syscall NtSetSecurityObject(long long ptr)
  # @ stub NtSetSystemEnvironmentValue
  # @ stub NtSetSystemEnvironmentValueEx
-@@ -1410,7 +1410,7 @@
+@@ -1430,7 +1430,7 @@
  # @ stub ZwQueryOpenSubKeys
  @ stdcall -private ZwQueryPerformanceCounter(ptr ptr) NtQueryPerformanceCounter
  # @ stub ZwQueryPortInformationProcess
@@ -132,8 +132,8 @@ index 518683c..5e843c8 100644
  @ stdcall -private ZwQuerySection(long long ptr long ptr) NtQuerySection
  @ stdcall -private ZwQuerySecurityObject(long long ptr long ptr) NtQuerySecurityObject
  @ stdcall -private ZwQuerySemaphore(long long ptr long ptr) NtQuerySemaphore
-@@ -1486,7 +1486,7 @@
- @ stdcall -private ZwSetLdtEntries(long int64 long int64) NtSetLdtEntries
+@@ -1506,7 +1506,7 @@
+ @ stdcall -private ZwSetLdtEntries(long long long long long long) NtSetLdtEntries
  # @ stub ZwSetLowEventPair
  # @ stub ZwSetLowWaitHighEventPair
 -# @ stub ZwSetQuotaInformationFile
@@ -142,10 +142,10 @@ index 518683c..5e843c8 100644
  # @ stub ZwSetSystemEnvironmentValue
  # @ stub ZwSetSystemEnvironmentValueEx
 diff --git a/include/winbase.h b/include/winbase.h
-index 0213b40..1c5e9cb 100644
+index 749e5aab9..e1d658786 100644
 --- a/include/winbase.h
 +++ b/include/winbase.h
-@@ -2381,6 +2381,9 @@ WINADVAPI  BOOL        WINAPI SetFileSecurityA(LPCSTR,SECURITY_INFORMATION,PSECU
+@@ -2440,6 +2440,9 @@ WINADVAPI  BOOL        WINAPI SetFileSecurityA(LPCSTR,SECURITY_INFORMATION,PSECU
  WINADVAPI  BOOL        WINAPI SetFileSecurityW(LPCWSTR,SECURITY_INFORMATION,PSECURITY_DESCRIPTOR);
  #define                       SetFileSecurity WINELIB_NAME_AW(SetFileSecurity)
  WINBASEAPI BOOL        WINAPI SetFileTime(HANDLE,const FILETIME*,const FILETIME*,const FILETIME*);

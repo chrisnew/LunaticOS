@@ -39,7 +39,7 @@ Upstream: maybe: undocumented functions that only XP's themeui calls, the previe
  4 files changed, 355 insertions(+), 13 deletions(-)
 
 diff --git a/dlls/uxtheme/msstyles.c b/dlls/uxtheme/msstyles.c
-index 601b3d2..1b469c2 100644
+index 82764ebcf..0ea273a7a 100644
 --- a/dlls/uxtheme/msstyles.c
 +++ b/dlls/uxtheme/msstyles.c
 @@ -1212,6 +1212,22 @@ static void parse_app_class_name(LPCWSTR name, LPWSTR app_name, LPWSTR class_nam
@@ -111,7 +111,7 @@ index 601b3d2..1b469c2 100644
          InterlockedIncrement(&cls->refcount);
          cls->dpi = dpi;
 diff --git a/dlls/uxtheme/msstyles.h b/dlls/uxtheme/msstyles.h
-index e0916bd..264014d 100644
+index e0916bd3c..264014d6e 100644
 --- a/dlls/uxtheme/msstyles.h
 +++ b/dlls/uxtheme/msstyles.h
 @@ -96,6 +96,7 @@ HRESULT MSSTYLES_OpenThemeFile(LPCWSTR lpThemeFile, LPCWSTR pszColorName, LPCWST
@@ -123,7 +123,7 @@ index e0916bd..264014d 100644
  BOOL MSSTYLES_LookupProperty(LPCWSTR pszPropertyName, int *dwPrimitive, int *dwId);
  BOOL MSSTYLES_LookupEnum(LPCWSTR pszValueName, int dwEnum, int *dwValue);
 diff --git a/dlls/uxtheme/system.c b/dlls/uxtheme/system.c
-index 8291293..27db55a 100644
+index 03274174b..da475a560 100644
 --- a/dlls/uxtheme/system.c
 +++ b/dlls/uxtheme/system.c
 @@ -896,6 +896,314 @@ HRESULT WINAPI GetThemeDocumentationProperty(LPCWSTR pszThemeName,
@@ -473,7 +473,7 @@ index 8291293..27db55a 100644
                  hr = GetThemeDocumentationProperty(szPath, L"displayname", szName, ARRAY_SIZE(szName));
                  if(SUCCEEDED(hr))
 diff --git a/dlls/uxtheme/uxtheme.spec b/dlls/uxtheme/uxtheme.spec
-index 88e1dfe..7a56efb 100644
+index daac0c5c9..faf9a93c7 100644
 --- a/dlls/uxtheme/uxtheme.spec
 +++ b/dlls/uxtheme/uxtheme.spec
 @@ -8,10 +8,10 @@
@@ -501,6 +501,6 @@ index 88e1dfe..7a56efb 100644
  62 stub -noname ServerClearStockObjects
  63 stub -noname MarkSelection
 +65 stdcall -noname SetSystemVisualStyle(wstr wstr wstr long)
- 104 stdcall -noname RefreshImmersiveColorPolicyState()
- 132 stdcall -noname ShouldAppsUseDarkMode()
- 133 stdcall -noname AllowDarkModeForWindow(ptr long)
+ 95 stdcall GetImmersiveColorFromColorSetEx(long long long long)
+ 96 stdcall -noname GetImmersiveColorTypeFromName(wstr)
+ 98 stdcall GetImmersiveUserColorSetPreference(long long)

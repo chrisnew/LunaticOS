@@ -21,18 +21,18 @@ Upstream: no: the word is our own setting's, and Wine has "renderer" for this
  1 file changed, 8 insertions(+)
 
 diff --git a/dlls/wined3d/wined3d_main.c b/dlls/wined3d/wined3d_main.c
-index 91d8dd5..f54ed24 100644
+index ba6a77d48..d60ba1b8e 100644
 --- a/dlls/wined3d/wined3d_main.c
 +++ b/dlls/wined3d/wined3d_main.c
-@@ -31,6 +31,7 @@
- #define VK_NO_PROTOTYPES
+@@ -36,6 +36,7 @@
  #include "wine/vulkan.h"
+ #define VKD3D_UTILS_NO_WIN32_TYPES
  #include <vkd3d_utils.h>
 +#include "wine/win4wine.h"
  
  WINE_DEFAULT_DEBUG_CHANNEL(d3d);
  WINE_DECLARE_DEBUG_CHANNEL(vkd3d);
-@@ -470,6 +471,13 @@ static BOOL wined3d_dll_init(HINSTANCE hInstDLL)
+@@ -494,6 +495,13 @@ static BOOL wined3d_dll_init(HINSTANCE hInstDLL)
          }
      }
  

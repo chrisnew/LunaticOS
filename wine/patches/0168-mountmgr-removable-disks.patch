@@ -37,6 +37,8 @@ no Filesystem interface, as UDisks2 offers only the partition to mount. What
 UDisks2 says of an unlocked device was read in udisks 2.10.1's source; on the
 bench with an encrypted stick of udisks-mock.py.
 Scope: all programs; only drives UDisks2 reports as removable.
+Upstream: maybe: to be split into the removable type, the storage descriptor
+and LUKS.
 ---
  dlls/mountmgr.sys/dbus.c     | 104 +++++++++++++++++++++++++++++++++++++++----
  dlls/mountmgr.sys/device.c   |  82 +++++++++++++++++++++++++++++-----
@@ -45,14 +47,13 @@ Scope: all programs; only drives UDisks2 reports as removable.
  dlls/mountmgr.sys/mountmgr.h |   5 ++-
  dlls/mountmgr.sys/unixlib.c  |  22 +++++++--
  dlls/mountmgr.sys/unixlib.h  |  14 +++++-
- include/ntddstor.h           |   5 +++
- 8 files changed, 213 insertions(+), 30 deletions(-)
+ 7 files changed, 208 insertions(+), 30 deletions(-)
 
 diff --git a/dlls/mountmgr.sys/dbus.c b/dlls/mountmgr.sys/dbus.c
-index 09501fc..50cc0ca 100644
+index 9762add8b..38e1ec7aa 100644
 --- a/dlls/mountmgr.sys/dbus.c
 +++ b/dlls/mountmgr.sys/dbus.c
-@@ -268,8 +268,8 @@ static void udisks_new_device( const char *udi )
+@@ -269,8 +269,8 @@ static void udisks_new_device( const char *udi )
  
      if (device)
      {
@@ -63,7 +64,7 @@ index 09501fc..50cc0ca 100644
      }
  
      p_dbus_message_unref( reply );
-@@ -279,7 +279,7 @@ static void udisks_new_device( const char *udi )
+@@ -280,7 +280,7 @@ static void udisks_new_device( const char *udi )
  static void udisks_removed_device( const char *udi )
  {
      TRACE( "removed %s\n", wine_dbgstr_a(udi) );
@@ -72,7 +73,7 @@ index 09501fc..50cc0ca 100644
  }
  
  /* UDisks callback for changed device */
-@@ -336,7 +336,8 @@ static const char *udisks2_string_from_array( DBusMessageIter *iter )
+@@ -337,7 +337,8 @@ static const char *udisks2_string_from_array( DBusMessageIter *iter )
  
  /* find the drive entry in the dictionary and get its parameters */
  static void udisks2_get_drive_info( const char *drive_name, DBusMessageIter *dict,
@@ -82,7 +83,7 @@ index 09501fc..50cc0ca 100644
  {
      DBusMessageIter iter, drive, variant;
      const char *name;
-@@ -356,11 +357,48 @@ static void udisks2_get_drive_info( const char *drive_name, DBusMessageIter *dic
+@@ -357,11 +358,48 @@ static void udisks2_get_drive_info( const char *drive_name, DBusMessageIter *dic
                      *drive_type = udisks_parse_media_compatibility( &variant );
                  else if (!strcmp( name, "Id" ))
                      p_dbus_message_iter_get_basic( &variant, serial );
@@ -131,7 +132,7 @@ index 09501fc..50cc0ca 100644
  static void udisks2_add_device( const char *udi, DBusMessageIter *dict, DBusMessageIter *block )
  {
      DBusMessageIter iter, variant, paths, string;
-@@ -370,15 +408,20 @@ static void udisks2_add_device( const char *udi, DBusMessageIter *dict, DBusMess
+@@ -371,15 +409,20 @@ static void udisks2_add_device( const char *udi, DBusMessageIter *dict, DBusMess
      const char *drive = NULL;
      const char *id = NULL;
      const char *label = NULL;
@@ -153,7 +154,7 @@ index 09501fc..50cc0ca 100644
              while ((name = udisks_next_dict_entry( &iter, &variant )))
              {
                  if (!strcmp( name, "MountPoints" ))
-@@ -405,8 +448,16 @@ static void udisks2_add_device( const char *udi, DBusMessageIter *dict, DBusMess
+@@ -406,8 +449,16 @@ static void udisks2_add_device( const char *udi, DBusMessageIter *dict, DBusMess
                  else if (!strcmp( name, "Drive" ))
                  {
                      p_dbus_message_iter_get_basic( &variant, &drive );
@@ -171,7 +172,7 @@ index 09501fc..50cc0ca 100644
                  else if (!strcmp( name, "IdUUID" ))
                  {
                      const char *uuid_str;
-@@ -415,15 +466,34 @@ static void udisks2_add_device( const char *udi, DBusMessageIter *dict, DBusMess
+@@ -416,15 +467,34 @@ static void udisks2_add_device( const char *udi, DBusMessageIter *dict, DBusMess
                      else
                          p_dbus_message_iter_get_basic( &variant, &uuid_str );
                      guid_ptr = parse_uuid( &guid, uuid_str );
@@ -206,7 +207,7 @@ index 09501fc..50cc0ca 100644
      if (type)
      {
          if (!strcmp( type, "iso9660" ))
-@@ -437,10 +507,28 @@ static void udisks2_add_device( const char *udi, DBusMessageIter *dict, DBusMess
+@@ -438,10 +508,28 @@ static void udisks2_add_device( const char *udi, DBusMessageIter *dict, DBusMess
              drive_type = DEVICE_DVD;
          }
      }
@@ -238,18 +239,18 @@ index 09501fc..50cc0ca 100644
  }
  
 diff --git a/dlls/mountmgr.sys/device.c b/dlls/mountmgr.sys/device.c
-index 25d36f7..c575ca2 100644
+index 3fb49d16f..474eb5638 100644
 --- a/dlls/mountmgr.sys/device.c
 +++ b/dlls/mountmgr.sys/device.c
-@@ -71,6 +71,7 @@ struct disk_device
+@@ -86,6 +86,7 @@ struct disk_device
+     STORAGE_DEVICE_NUMBER devnum;      /* device number info */
      char                 *unix_device; /* unix device path */
-     char                 *unix_mount;  /* unix mount point path */
-     char                 *serial;      /* disk serial number */
+     char                 *disk_serial; /* disk serial number */
 +    struct hotplug_info   hotplug;     /* of a stick or memory card, strings of our own */
      struct volume        *volume;      /* associated volume */
  };
  
-@@ -704,6 +705,23 @@ static NTSTATUS create_disk_device( enum device_type type, struct disk_device **
+@@ -729,6 +730,23 @@ static NTSTATUS create_disk_device( enum device_type type, struct disk_device **
      return status;
  }
  
@@ -273,15 +274,15 @@ index 25d36f7..c575ca2 100644
  /* delete the disk device for a given drive */
  static void delete_disk_device( struct disk_device *device )
  {
-@@ -716,6 +734,7 @@ static void delete_disk_device( struct disk_device *device )
+@@ -740,6 +758,7 @@ static void delete_disk_device( struct disk_device *device )
+     }
      free( device->unix_device );
-     free( device->unix_mount );
-     free( device->serial );
+     free( device->disk_serial );
 +    set_hotplug_info( device, NULL );
      RtlFreeUnicodeString( &device->name );
      IoDeleteDevice( device->dev_obj );
  }
-@@ -1247,10 +1266,28 @@ NTSTATUS remove_volume( const char *udi )
+@@ -1274,10 +1293,28 @@ NTSTATUS remove_volume( const char *udi )
  }
  
  
@@ -303,7 +304,7 @@ index 25d36f7..c575ca2 100644
 +}
 +
  /* create a new dos drive */
- NTSTATUS add_dos_device( int letter, const char *udi, const char *device,
+ NTSTATUS add_dos_device( int letter, const char *udi, const char *unix_device,
                           const char *mount_point, enum device_type type, const GUID *guid,
 -                         const char *label, const struct scsi_info *scsi_info )
 +                         const char *disk_serial, const char *label, const struct scsi_info *scsi_info,
@@ -311,12 +312,12 @@ index 25d36f7..c575ca2 100644
  {
      HKEY hkey;
      NTSTATUS status = STATUS_SUCCESS;
-@@ -1326,7 +1363,12 @@ found:
+@@ -1353,7 +1390,12 @@ found:
              flags = DBTF_MEDIA;
          }
      }
--    set_volume_info( volume, drive, device, mount_point, type, guid, label, NULL );
-+    set_volume_info( volume, drive, device, mount_point, type, guid, label, disk_serial );
+-    set_volume_info( volume, drive, unix_device, mount_point, type, guid, label, NULL );
++    set_volume_info( volume, drive, unix_device, mount_point, type, guid, label, disk_serial );
 +    if (udi)
 +    {
 +        set_hotplug_info( volume->device, hotplug );
@@ -324,8 +325,8 @@ index 25d36f7..c575ca2 100644
 +    }
  
      TRACE( "added device %c: udi %s for %s on %s type %u\n",
-            'a' + drive->drive, wine_dbgstr_a(udi), wine_dbgstr_a(device),
-@@ -1550,6 +1592,18 @@ NTSTATUS query_unix_drive( void *buff, SIZE_T insize, SIZE_T outsize, IO_STATUS_
+            'a' + drive->drive, debugstr_a(udi), debugstr_a(unix_device),
+@@ -1577,6 +1619,18 @@ NTSTATUS query_unix_drive( void *buff, SIZE_T insize, SIZE_T outsize, IO_STATUS_
      return status;
  }
  
@@ -344,7 +345,7 @@ index 25d36f7..c575ca2 100644
  static NTSTATUS query_property( struct disk_device *device, IRP *irp )
  {
      IO_STACK_LOCATION *irpsp = IoGetCurrentIrpStackLocation( irp );
-@@ -1574,7 +1628,10 @@ static NTSTATUS query_property( struct disk_device *device, IRP *irp )
+@@ -1601,7 +1655,10 @@ static NTSTATUS query_property( struct disk_device *device, IRP *irp )
      {
          STORAGE_DEVICE_DESCRIPTOR *descriptor;
          DWORD len = sizeof(*descriptor);
@@ -352,10 +353,10 @@ index 25d36f7..c575ca2 100644
  
 +        if (vendor) len += strlen( vendor ) + 1;
 +        if (product) len += strlen( product ) + 1;
-         if (device->serial) len += strlen( device->serial ) + 1;
+         if (device->disk_serial) len += strlen( device->disk_serial ) + 1;
  
          if (irpsp->Parameters.DeviceIoControl.OutputBufferLength < sizeof(STORAGE_DESCRIPTOR_HEADER))
-@@ -1589,6 +1646,8 @@ static NTSTATUS query_property( struct disk_device *device, IRP *irp )
+@@ -1616,6 +1673,8 @@ static NTSTATUS query_property( struct disk_device *device, IRP *irp )
          }
          else
          {
@@ -364,7 +365,7 @@ index 25d36f7..c575ca2 100644
              FIXME( "Faking StorageDeviceProperty data\n" );
  
              memset( irp->AssociatedIrp.SystemBuffer, 0, irpsp->Parameters.DeviceIoControl.OutputBufferLength );
-@@ -1597,19 +1656,18 @@ static NTSTATUS query_property( struct disk_device *device, IRP *irp )
+@@ -1624,19 +1683,18 @@ static NTSTATUS query_property( struct disk_device *device, IRP *irp )
              descriptor->Size = len;
              descriptor->DeviceType = FILE_DEVICE_DISK;
              descriptor->DeviceTypeModifier = 0;
@@ -380,21 +381,21 @@ index 25d36f7..c575ca2 100644
 +            else if (!strcmp( device->hotplug.bus, "sdio" )) descriptor->BusType = BusTypeSd;
 +            else descriptor->BusType = BusTypeScsi;
              descriptor->RawPropertiesLength = 0;
--            if (!device->serial) descriptor->SerialNumberOffset = 0;
+-            if (!device->disk_serial) descriptor->SerialNumberOffset = 0;
 -            else
 -            {
 -                descriptor->SerialNumberOffset = sizeof(*descriptor);
--                strcpy( (char *)descriptor + descriptor->SerialNumberOffset, device->serial );
+-                strcpy( (char *)descriptor + descriptor->SerialNumberOffset, device->disk_serial );
 -            }
 +            end = (char *)(descriptor + 1);
 +            descriptor->VendorIdOffset = add_property_string( descriptor, &end, vendor );
 +            descriptor->ProductIdOffset = add_property_string( descriptor, &end, product );
-+            descriptor->SerialNumberOffset = add_property_string( descriptor, &end, device->serial );
++            descriptor->SerialNumberOffset = add_property_string( descriptor, &end, device->disk_serial );
              irp->IoStatus.Information = len;
              status = STATUS_SUCCESS;
          }
 diff --git a/dlls/mountmgr.sys/diskarb.c b/dlls/mountmgr.sys/diskarb.c
-index 8c81d67..3ccd6ef 100644
+index 8c81d679b..3ccd6ef9a 100644
 --- a/dlls/mountmgr.sys/diskarb.c
 +++ b/dlls/mountmgr.sys/diskarb.c
 @@ -180,9 +180,9 @@ static void appeared_callback( DADiskRef disk, void *context )
@@ -419,7 +420,7 @@ index 8c81d67..3ccd6ef 100644
  done:
      CFRelease( dict );
 diff --git a/dlls/mountmgr.sys/mountmgr.c b/dlls/mountmgr.sys/mountmgr.c
-index 26dcf34..424a316 100644
+index 762fa3956..602a17d8b 100644
 --- a/dlls/mountmgr.sys/mountmgr.c
 +++ b/dlls/mountmgr.sys/mountmgr.c
 @@ -257,7 +257,7 @@ static NTSTATUS define_unix_drive( const void *in_buff, SIZE_T insize )
@@ -442,10 +443,10 @@ index 26dcf34..424a316 100644
      case ADD_VOLUME:
          add_volume( info.udi, info.device, info.mount_point, DEVICE_HARDDISK_VOL,
 diff --git a/dlls/mountmgr.sys/mountmgr.h b/dlls/mountmgr.sys/mountmgr.h
-index ae69273..0515920 100644
+index c91a3182e..a4378e260 100644
 --- a/dlls/mountmgr.sys/mountmgr.h
 +++ b/dlls/mountmgr.sys/mountmgr.h
-@@ -79,6 +79,8 @@ enum scsi_device_type
+@@ -78,6 +78,8 @@ enum scsi_device_type
      SCSI_UNKNOWN_PERIPHERAL = ~0
  };
  
@@ -454,7 +455,7 @@ index ae69273..0515920 100644
  struct scsi_info
  {
      enum scsi_device_type type;
-@@ -94,7 +96,8 @@ extern NTSTATUS add_volume( const char *udi, const char *device, const char *mou
+@@ -93,7 +95,8 @@ extern NTSTATUS add_volume( const char *udi, const char *device, const char *mou
  extern NTSTATUS remove_volume( const char *udi );
  extern NTSTATUS add_dos_device( int letter, const char *udi, const char *device,
                                  const char *mount_point, enum device_type type, const GUID *guid,
@@ -465,10 +466,10 @@ index ae69273..0515920 100644
  extern NTSTATUS query_unix_drive( void *buff, SIZE_T insize, SIZE_T outsize,
                                    IO_STATUS_BLOCK *iosb );
 diff --git a/dlls/mountmgr.sys/unixlib.c b/dlls/mountmgr.sys/unixlib.c
-index bcc3638..261b4a4 100644
+index e31aadbf1..1717a2f60 100644
 --- a/dlls/mountmgr.sys/unixlib.c
 +++ b/dlls/mountmgr.sys/unixlib.c
-@@ -133,7 +133,8 @@ static void detect_devices( const char **paths, char *names, ULONG size )
+@@ -146,7 +146,8 @@ static void detect_devices( const char **paths, char *names, ULONG size )
  
  void queue_device_op( enum device_op op, const char *udi, const char *device,
                        const char *mount_point, enum device_type type, const GUID *guid,
@@ -478,7 +479,7 @@ index bcc3638..261b4a4 100644
  {
      struct device_info *info;
      char *str, *end;
-@@ -143,17 +144,27 @@ void queue_device_op( enum device_op op, const char *udi, const char *device,
+@@ -156,17 +157,27 @@ void queue_device_op( enum device_op op, const char *udi, const char *device,
      end = info->str_buffer + sizeof(info->str_buffer);
      info->op = op;
      info->type = type;
@@ -508,7 +509,7 @@ index bcc3638..261b4a4 100644
      if (guid)
      {
          info->guid_buffer = *guid;
-@@ -190,6 +201,11 @@ static NTSTATUS dequeue_device_op( void *args )
+@@ -203,6 +214,11 @@ static NTSTATUS dequeue_device_op( void *args )
      if (dst->mount_point) dst->mount_point = (char *)dst + (src->mount_point - (char *)src);
      if (dst->serial) dst->serial = (char *)dst + (src->serial - (char *)src);
      if (dst->label) dst->label = (char *)dst + (src->label - (char *)src);
@@ -521,7 +522,7 @@ index bcc3638..261b4a4 100644
      if (dst->scsi_info) dst->scsi_info = &dst->scsi_buffer;
  
 diff --git a/dlls/mountmgr.sys/unixlib.h b/dlls/mountmgr.sys/unixlib.h
-index c17e5f7..6f9955e 100644
+index 296c2375a..0fe8e9b23 100644
 --- a/dlls/mountmgr.sys/unixlib.h
 +++ b/dlls/mountmgr.sys/unixlib.h
 @@ -28,6 +28,17 @@ enum device_op
@@ -550,7 +551,7 @@ index c17e5f7..6f9955e 100644
  
      /* buffer space for pointers */
      GUID              guid_buffer;
-@@ -181,7 +193,7 @@ enum mountmgr_funcs
+@@ -221,7 +233,7 @@ extern NTSTATUS errno_to_status( int err );
  extern void queue_device_op( enum device_op op, const char *udi, const char *device,
                               const char *mount_point, enum device_type type, const GUID *guid,
                               const char *disk_serial, const char *label,
@@ -558,20 +559,4 @@ index c17e5f7..6f9955e 100644
 +                             const struct scsi_info *info, const struct hotplug_info *hotplug );
  extern void run_dbus_loop(void);
  extern void run_diskarbitration_loop(void);
- 
-diff --git a/include/ntddstor.h b/include/ntddstor.h
-index 0cb6d01..5604e66 100644
---- a/include/ntddstor.h
-+++ b/include/ntddstor.h
-@@ -281,6 +281,11 @@ typedef enum _STORAGE_BUS_TYPE {
-     BusTypeFibre,
-     BusTypeUsb,
-     BusTypeRAID,
-+    BusTypeiScsi,
-+    BusTypeSas,
-+    BusTypeSata,
-+    BusTypeSd,
-+    BusTypeMmc,
-     BusTypeMaxReserved = 0x7F
- } STORAGE_BUS_TYPE, *PSTORAGE_BUS_TYPE;
  

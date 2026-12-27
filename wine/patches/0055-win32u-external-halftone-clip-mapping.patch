@@ -6,6 +6,8 @@ whole or in parts.
 Wine before: a clipped StretchBlt or StretchDIBits with HALFTONE recomputed
 the scale for the clipped rectangle and dropped the neighbouring source
 pixel, so a partial repaint of a Luna caption changed its colours.
+Wine 12 computes the clipped source rectangle itself, but still from the
+clipped scale.
 Change: keep the original stretch coordinates and phase, and keep the
 neighbouring source sample that bilinear interpolation needs; both
 functions use the same visibility rule.
@@ -13,16 +15,18 @@ Evidence: tests/halftone-clip.c (1408 cases of formats, stretch directions,
 mirroring, clips and viewports); Luna's caption keeps its pixels under
 partial WM_PAINT updates.
 Scope: only with WIN4WINE_EXTERNAL_SHELL.
+Upstream: no: behind the opt-in, for XP's shell pictures; without it the
+stretch code would need tests of its own.
 Old patches: 0036.
 ---
- dlls/win32u/bitblt.c            |  12 ++-
+ dlls/win32u/bitblt.c            |  12 ++--
  dlls/win32u/dib.c               |   2 +-
- dlls/win32u/dibdrv/primitives.c | 205 ++++++++++++++++++++++++----------------
+ dlls/win32u/dibdrv/primitives.c | 125 +++++++++++++++++++++++-----------------
  dlls/win32u/ntgdi_private.h     |   2 +-
- 4 files changed, 133 insertions(+), 88 deletions(-)
+ 4 files changed, 82 insertions(+), 59 deletions(-)
 
 diff --git a/dlls/win32u/bitblt.c b/dlls/win32u/bitblt.c
-index 7721d3b..95e6246 100644
+index c6021dde9..b03bbf22e 100644
 --- a/dlls/win32u/bitblt.c
 +++ b/dlls/win32u/bitblt.c
 @@ -32,6 +32,7 @@
@@ -66,10 +70,10 @@ index 7721d3b..95e6246 100644
  
  void free_heap_bits( struct gdi_image_bits *bits )
 diff --git a/dlls/win32u/dib.c b/dlls/win32u/dib.c
-index e803583..b0b58b0 100644
+index 4ace0d09f..d3744c5e0 100644
 --- a/dlls/win32u/dib.c
 +++ b/dlls/win32u/dib.c
-@@ -579,7 +579,7 @@ INT nulldrv_StretchDIBits( PHYSDEV dev, INT xDst, INT yDst, INT widthDst, INT he
+@@ -578,7 +578,7 @@ INT nulldrv_StretchDIBits( PHYSDEV dev, INT xDst, INT yDst, INT widthDst, INT he
  
      if (!clip_visrect( dc, &dst.visrect, &rect )) goto done;
  
@@ -79,7 +83,7 @@ index e803583..b0b58b0 100644
      if (clip) NtGdiOffsetRgn( clip, dst.x - src.x, dst.y - src.y );
  
 diff --git a/dlls/win32u/dibdrv/primitives.c b/dlls/win32u/dibdrv/primitives.c
-index 3633c68..250115e 100644
+index 3ed35d8eb..ab9ecdbd6 100644
 --- a/dlls/win32u/dibdrv/primitives.c
 +++ b/dlls/win32u/dibdrv/primitives.c
 @@ -28,6 +28,7 @@
@@ -90,24 +94,22 @@ index 3633c68..250115e 100644
  
  WINE_DEFAULT_DEBUG_CHANNEL(dib);
  
-@@ -7455,17 +7456,23 @@ static BYTE bilinear_interpolate( BYTE c00, BYTE c01, BYTE c10, BYTE c11, float
+@@ -7455,18 +7456,20 @@ static BYTE bilinear_interpolate( BYTE c00, BYTE c01, BYTE c10, BYTE c11, UINT32
                                 linear_interpolate( c10, c11, dx ), dy );
  }
  
--static void calc_halftone_params( const struct bitblt_coords *dst, const struct bitblt_coords *src,
-+static BOOL calc_halftone_params( const struct bitblt_coords *dst, const struct bitblt_coords *src,
-                                   RECT *dst_rect, RECT *src_rect, int *src_start_x,
--                                  int *src_start_y, float *src_inc_x, float *src_inc_y )
-+                                  int *src_start_y, float *src_inc_x, float *src_inc_y, POINT *sample_offset )
+-/* fixed_src_inc_x and fixed_src_inc_y are 32.32 fixed-point integers */
++/* fixed_src_start_* and fixed_src_inc_* are 32.32 fixed-point integers */
+ static void calc_halftone_params( const struct bitblt_coords *dst, const struct bitblt_coords *src,
+-                                  RECT *dst_rect, RECT *src_rect, int *src_start_x,
+-                                  int *src_start_y, INT64 *fixed_src_inc_x, INT64 *fixed_src_inc_y )
++                                  RECT *dst_rect, RECT *src_rect, INT64 *fixed_src_start_x,
++                                  INT64 *fixed_src_start_y, INT64 *fixed_src_inc_x, INT64 *fixed_src_inc_y )
  {
      int src_width, src_height, dst_width, dst_height;
      BOOL mirrored_x, mirrored_y;
-+    RECT full_src, full_dst, visible_dst;
-+    BOOL stable = win4wine_external_shell();
++    RECT visible_dst;
  
-+    get_bounding_rect(&full_src, src->x, src->y, src->width, src->height);
-+    get_bounding_rect(&full_dst, dst->x, dst->y, dst->width, dst->height);
-+    sample_offset->x = sample_offset->y = 0;
      get_bounding_rect( src_rect, src->x, src->y, src->width, src->height );
      get_bounding_rect( dst_rect, dst->x, dst->y, dst->width, dst->height );
      intersect_rect( src_rect, &src->visrect, src_rect );
@@ -116,376 +118,316 @@ index 3633c68..250115e 100644
      OffsetRect( dst_rect, -dst_rect->left, -dst_rect->top );
  
      src_width = src_rect->right - src_rect->left;
-@@ -7479,6 +7486,56 @@ static void calc_halftone_params( const struct bitblt_coords *dst, const struct
-     *src_start_y = mirrored_y ? src_rect->bottom - 1 : src_rect->top;
-     *src_inc_x = mirrored_x ? -(float)src_width / dst_width : (float)src_width / dst_width;
-     *src_inc_y = mirrored_y ? -(float)src_height / dst_height : (float)src_height / dst_height;
-+    if (stable)
-+    {
-+        /* Clipping limits writes, not the original stretch mapping. Use an
-+         * absolute destination sample index so partial repaints cannot reset
-+         * the interpolation phase or accumulate a different rounding error. */
-+        sample_offset->x = visible_dst.left - full_dst.left;
-+        sample_offset->y = visible_dst.top - full_dst.top;
-+        *src_start_x = mirrored_x ? full_src.right - 1 : full_src.left;
-+        *src_start_y = mirrored_y ? full_src.bottom - 1 : full_src.top;
-+        *src_inc_x = (float)src->width / dst->width;
-+        *src_inc_y = (float)src->height / dst->height;
-+    }
-+    return stable;
-+}
+@@ -7476,18 +7479,34 @@ static void calc_halftone_params( const struct bitblt_coords *dst, const struct
+ 
+     mirrored_x = (dst->width < 0) != (src->width < 0);
+     mirrored_y = (dst->height < 0) != (src->height < 0);
+-    *src_start_x = mirrored_x ? src_rect->right - 1 : src_rect->left;
+-    *src_start_y = mirrored_y ? src_rect->bottom - 1 : src_rect->top;
++    *fixed_src_start_x = (INT64)(mirrored_x ? src_rect->right - 1 : src_rect->left) << 32;
++    *fixed_src_start_y = (INT64)(mirrored_y ? src_rect->bottom - 1 : src_rect->top) << 32;
+     *fixed_src_inc_x = mirrored_x ? -((INT64)src_width << 32) / dst_width : ((INT64)src_width << 32) / dst_width;
+     *fixed_src_inc_y = mirrored_y ? -((INT64)src_height << 32) / dst_height : ((INT64)src_height << 32) / dst_height;
 +
-+/* The two source pixels along one axis for destination pixel INDEX, and the
-+ * weight of the second: as Wine steps through the source (*POS), or, STABLE,
-+ * from the index alone, so that the fractional phase does not depend on the
-+ * integer source bitmap origin, which GetImage may rebase differently for a
-+ * clipped blit. */
-+static void halftone_sample( BOOL stable, float *pos, int start, int index, int source_size, int destination_size,
-+                             int minimum, int maximum, int *lower, int *upper, float *fraction )
-+{
-+    LONGLONG numerator, position, remainder, denominator = destination_size;
++    if (win4wine_external_shell())
++    {
++        RECT full_src, full_dst;
 +
-+    if (!stable)
-+    {
-+        *pos = clampf( *pos, minimum, maximum );
-+        *lower = *pos;
-+        *upper = clamp( *lower + 1, minimum, maximum );
-+        *fraction = *pos - *lower;
-+        return;
++        /* Clipping limits what is written, not the mapping: step through the source as for the
++         * whole rectangle, from the position that the first visible pixel has there. */
++        get_bounding_rect( &full_src, src->x, src->y, src->width, src->height );
++        get_bounding_rect( &full_dst, dst->x, dst->y, dst->width, dst->height );
++        *fixed_src_inc_x = ((INT64)src->width << 32) / dst->width;
++        *fixed_src_inc_y = ((INT64)src->height << 32) / dst->height;
++        *fixed_src_start_x = ((INT64)(mirrored_x ? full_src.right - 1 : full_src.left) << 32) +
++                             (visible_dst.left - full_dst.left) * *fixed_src_inc_x;
++        *fixed_src_start_y = ((INT64)(mirrored_y ? full_src.bottom - 1 : full_src.top) << 32) +
++                             (visible_dst.top - full_dst.top) * *fixed_src_inc_y;
 +    }
-+    numerator = (LONGLONG)index * source_size;
-+    if (denominator < 0)
-+    {
-+        denominator = -denominator;
-+        numerator = -numerator;
-+    }
-+    position = numerator / denominator;
-+    remainder = numerator % denominator;
-+    if (remainder < 0)
-+    {
-+        position--;
-+        remainder += denominator;
-+    }
-+    position += start;
-+    *lower = clamp( position, minimum, maximum );
-+    *upper = min( *lower + 1, maximum );
-+    *fraction = position < minimum || position >= maximum ? 0 : (float)remainder / denominator;
  }
  
  static void halftone_888( const dib_info *dst_dib, const struct bitblt_coords *dst,
-@@ -7491,29 +7548,27 @@ static void halftone_888( const dib_info *dst_dib, const struct bitblt_coords *d
+                           const dib_info *src_dib, const struct bitblt_coords *src )
+ {
+-    int src_start_x, src_start_y, src_ptr_dy, dst_x, dst_y, x0, x1, y0, y1;
++    int src_ptr_dy, dst_x, dst_y, x0, x1, y0, y1;
+     DWORD *dst_ptr, *src_ptr, *c00_ptr, *c01_ptr, *c10_ptr, *c11_ptr;
+-    INT64 fixed_src_inc_x, fixed_src_inc_y, fixed_x, fixed_y;
++    INT64 fixed_src_start_x, fixed_src_start_y, fixed_src_inc_x, fixed_src_inc_y, fixed_x, fixed_y;
+     BYTE c00_r, c01_r, c10_r, c11_r;
      BYTE c00_g, c01_g, c10_g, c11_g;
      BYTE c00_b, c01_b, c10_b, c11_b;
-     RECT dst_rect, src_rect;
-+    POINT sample_offset;
-+    BOOL stable;
+@@ -7495,10 +7514,10 @@ static void halftone_888( const dib_info *dst_dib, const struct bitblt_coords *d
+     UINT32 dx, dy;
      BYTE r, g, b;
  
--    calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &src_inc_x,
--                          &src_inc_y );
-+    stable = calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &src_inc_x,
-+                                   &src_inc_y, &sample_offset );
+-    calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &fixed_src_inc_x,
+-                          &fixed_src_inc_y );
++    calc_halftone_params( dst, src, &dst_rect, &src_rect, &fixed_src_start_x, &fixed_src_start_y,
++                          &fixed_src_inc_x, &fixed_src_inc_y );
  
-     float_y = src_start_y;
+-    fixed_y = (INT64)src_start_y << 32;
++    fixed_y = fixed_src_start_y;
      dst_ptr = get_pixel_ptr_32( dst_dib, dst_rect.left, dst_rect.top );
      for (dst_y = 0; dst_y < dst_rect.bottom - dst_rect.top; ++dst_y)
      {
--        float_y = clampf( float_y, src_rect.top, src_rect.bottom - 1 );
--        y0 = float_y;
--        y1 = clamp( y0 + 1, src_rect.top, src_rect.bottom - 1 );
--        dy = float_y - y0;
-+        halftone_sample( stable, &float_y, src_start_y, dst_y + sample_offset.y, src->height, dst->height,
-+                         src_rect.top, src_rect.bottom - 1, &y0, &y1, &dy );
+@@ -7507,7 +7526,7 @@ static void halftone_888( const dib_info *dst_dib, const struct bitblt_coords *d
+         y1 = clamp( y0 + 1, src_rect.top, src_rect.bottom - 1 );
+         dy = fixed_y;
  
-         float_x = src_start_x;
+-        fixed_x = (INT64)src_start_x << 32;
++        fixed_x = fixed_src_start_x;
          src_ptr = get_pixel_ptr_32( src_dib, 0, y0 );
          src_ptr_dy = (y1 - y0) * src_dib->stride / 4;
          for (dst_x = 0; dst_x < dst_rect.right - dst_rect.left; ++dst_x)
-         {
--            float_x = clampf( float_x, src_rect.left, src_rect.right - 1 );
--            x0 = float_x;
--            x1 = clamp( x0 + 1, src_rect.left, src_rect.right - 1 );
--            dx = float_x - x0;
-+            halftone_sample( stable, &float_x, src_start_x, dst_x + sample_offset.x, src->width, dst->width,
-+                             src_rect.left, src_rect.right - 1, &x0, &x1, &dx );
- 
-             c00_ptr = src_ptr + x0;
-             c01_ptr = src_ptr + x1;
-@@ -7554,29 +7609,27 @@ static void halftone_32( const dib_info *dst_dib, const struct bitblt_coords *ds
+@@ -7549,9 +7568,9 @@ static void halftone_888( const dib_info *dst_dib, const struct bitblt_coords *d
+ static void halftone_32( const dib_info *dst_dib, const struct bitblt_coords *dst,
+                          const dib_info *src_dib, const struct bitblt_coords *src )
+ {
+-    int src_start_x, src_start_y, src_ptr_dy, dst_x, dst_y, x0, x1, y0, y1;
++    int src_ptr_dy, dst_x, dst_y, x0, x1, y0, y1;
+     DWORD *dst_ptr, *src_ptr, *c00_ptr, *c01_ptr, *c10_ptr, *c11_ptr;
+-    INT64 fixed_src_inc_x, fixed_src_inc_y, fixed_x, fixed_y;
++    INT64 fixed_src_start_x, fixed_src_start_y, fixed_src_inc_x, fixed_src_inc_y, fixed_x, fixed_y;
+     BYTE c00_r, c01_r, c10_r, c11_r;
      BYTE c00_g, c01_g, c10_g, c11_g;
      BYTE c00_b, c01_b, c10_b, c11_b;
-     RECT dst_rect, src_rect;
-+    POINT sample_offset;
-+    BOOL stable;
+@@ -7559,10 +7578,10 @@ static void halftone_32( const dib_info *dst_dib, const struct bitblt_coords *ds
+     UINT32 dx, dy;
      BYTE r, g, b;
  
--    calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &src_inc_x,
--                          &src_inc_y );
-+    stable = calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &src_inc_x,
-+                                   &src_inc_y, &sample_offset );
+-    calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &fixed_src_inc_x,
+-                          &fixed_src_inc_y );
++    calc_halftone_params( dst, src, &dst_rect, &src_rect, &fixed_src_start_x, &fixed_src_start_y,
++                          &fixed_src_inc_x, &fixed_src_inc_y );
  
-     float_y = src_start_y;
+-    fixed_y = (INT64)src_start_y << 32;
++    fixed_y = fixed_src_start_y;
      dst_ptr = get_pixel_ptr_32( dst_dib, dst_rect.left, dst_rect.top );
      for (dst_y = 0; dst_y < dst_rect.bottom - dst_rect.top; ++dst_y)
      {
--        float_y = clampf( float_y, src_rect.top, src_rect.bottom - 1 );
--        y0 = float_y;
--        y1 = clamp( y0 + 1, src_rect.top, src_rect.bottom - 1 );
--        dy = float_y - y0;
-+        halftone_sample( stable, &float_y, src_start_y, dst_y + sample_offset.y, src->height, dst->height,
-+                         src_rect.top, src_rect.bottom - 1, &y0, &y1, &dy );
+@@ -7571,7 +7590,7 @@ static void halftone_32( const dib_info *dst_dib, const struct bitblt_coords *ds
+         y1 = clamp( y0 + 1, src_rect.top, src_rect.bottom - 1 );
+         dy = fixed_y;
  
-         float_x = src_start_x;
+-        fixed_x = (INT64)src_start_x << 32;
++        fixed_x = fixed_src_start_x;
          src_ptr = get_pixel_ptr_32( src_dib, 0, y0 );
          src_ptr_dy = (y1 - y0) * src_dib->stride / 4;
          for (dst_x = 0; dst_x < dst_rect.right - dst_rect.left; ++dst_x)
-         {
--            float_x = clampf( float_x, src_rect.left, src_rect.right - 1 );
--            x0 = float_x;
--            x1 = clamp( x0 + 1, src_rect.left, src_rect.right - 1 );
--            dx = float_x - x0;
-+            halftone_sample( stable, &float_x, src_start_x, dst_x + sample_offset.x, src->width, dst->width,
-+                             src_rect.left, src_rect.right - 1, &x0, &x1, &dx );
- 
-             c00_ptr = src_ptr + x0;
-             c01_ptr = src_ptr + x1;
-@@ -7617,29 +7670,27 @@ static void halftone_24( const dib_info *dst_dib, const struct bitblt_coords *ds
+@@ -7613,9 +7632,9 @@ static void halftone_32( const dib_info *dst_dib, const struct bitblt_coords *ds
+ static void halftone_24( const dib_info *dst_dib, const struct bitblt_coords *dst,
+                          const dib_info *src_dib, const struct bitblt_coords *src )
+ {
+-    int src_start_x, src_start_y, src_ptr_dy, dst_x, dst_y, x0, x1, y0, y1;
++    int src_ptr_dy, dst_x, dst_y, x0, x1, y0, y1;
+     BYTE *dst_ptr, *src_ptr, *c00_ptr, *c01_ptr, *c10_ptr, *c11_ptr;
+-    INT64 fixed_src_inc_x, fixed_src_inc_y, fixed_x, fixed_y;
++    INT64 fixed_src_start_x, fixed_src_start_y, fixed_src_inc_x, fixed_src_inc_y, fixed_x, fixed_y;
+     BYTE c00_r, c01_r, c10_r, c11_r;
      BYTE c00_g, c01_g, c10_g, c11_g;
      BYTE c00_b, c01_b, c10_b, c11_b;
-     RECT dst_rect, src_rect;
-+    POINT sample_offset;
-+    BOOL stable;
+@@ -7623,10 +7642,10 @@ static void halftone_24( const dib_info *dst_dib, const struct bitblt_coords *ds
+     UINT32 dx, dy;
      BYTE r, g, b;
  
--    calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &src_inc_x,
--                          &src_inc_y );
-+    stable = calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &src_inc_x,
-+                                   &src_inc_y, &sample_offset );
+-    calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &fixed_src_inc_x,
+-                          &fixed_src_inc_y );
++    calc_halftone_params( dst, src, &dst_rect, &src_rect, &fixed_src_start_x, &fixed_src_start_y,
++                          &fixed_src_inc_x, &fixed_src_inc_y );
  
-     float_y = src_start_y;
+-    fixed_y = (INT64)src_start_y << 32;
++    fixed_y = fixed_src_start_y;
      dst_ptr = get_pixel_ptr_24( dst_dib, dst_rect.left, dst_rect.top );
      for (dst_y = 0; dst_y < dst_rect.bottom - dst_rect.top; ++dst_y)
      {
--        float_y = clampf( float_y, src_rect.top, src_rect.bottom - 1 );
--        y0 = float_y;
--        y1 = clamp( y0 + 1, src_rect.top, src_rect.bottom - 1 );
--        dy = float_y - y0;
-+        halftone_sample( stable, &float_y, src_start_y, dst_y + sample_offset.y, src->height, dst->height,
-+                         src_rect.top, src_rect.bottom - 1, &y0, &y1, &dy );
+@@ -7635,7 +7654,7 @@ static void halftone_24( const dib_info *dst_dib, const struct bitblt_coords *ds
+         y1 = clamp( y0 + 1, src_rect.top, src_rect.bottom - 1 );
+         dy = fixed_y;
  
-         float_x = src_start_x;
+-        fixed_x = (INT64)src_start_x << 32;
++        fixed_x = fixed_src_start_x;
          src_ptr = get_pixel_ptr_24( src_dib, 0, y0 );
          src_ptr_dy = (y1 - y0) * src_dib->stride;
          for (dst_x = 0; dst_x < dst_rect.right - dst_rect.left; ++dst_x)
-         {
--            float_x = clampf( float_x, src_rect.left, src_rect.right - 1 );
--            x0 = float_x;
--            x1 = clamp( x0 + 1, src_rect.left, src_rect.right - 1 );
--            dx = float_x - x0;
-+            halftone_sample( stable, &float_x, src_start_x, dst_x + sample_offset.x, src->width, dst->width,
-+                             src_rect.left, src_rect.right - 1, &x0, &x1, &dx );
- 
-             c00_ptr = src_ptr + x0 * 3;
-             c01_ptr = src_ptr + x1 * 3;
-@@ -7682,29 +7733,27 @@ static void halftone_555( const dib_info *dst_dib, const struct bitblt_coords *d
+@@ -7679,9 +7698,9 @@ static void halftone_24( const dib_info *dst_dib, const struct bitblt_coords *ds
+ static void halftone_555( const dib_info *dst_dib, const struct bitblt_coords *dst,
+                           const dib_info *src_dib, const struct bitblt_coords *src )
+ {
+-    int src_start_x, src_start_y, src_ptr_dy, dst_x, dst_y, x0, x1, y0, y1;
++    int src_ptr_dy, dst_x, dst_y, x0, x1, y0, y1;
+     WORD *dst_ptr, *src_ptr, *c00_ptr, *c01_ptr, *c10_ptr, *c11_ptr;
+-    INT64 fixed_src_inc_x, fixed_src_inc_y, fixed_x, fixed_y;
++    INT64 fixed_src_start_x, fixed_src_start_y, fixed_src_inc_x, fixed_src_inc_y, fixed_x, fixed_y;
+     BYTE c00_r, c01_r, c10_r, c11_r;
      BYTE c00_g, c01_g, c10_g, c11_g;
      BYTE c00_b, c01_b, c10_b, c11_b;
-     RECT dst_rect, src_rect;
-+    POINT sample_offset;
-+    BOOL stable;
+@@ -7689,10 +7708,10 @@ static void halftone_555( const dib_info *dst_dib, const struct bitblt_coords *d
+     UINT32 dx, dy;
      BYTE r, g, b;
  
--    calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &src_inc_x,
--                          &src_inc_y );
-+    stable = calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &src_inc_x,
-+                                   &src_inc_y, &sample_offset );
+-    calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &fixed_src_inc_x,
+-                          &fixed_src_inc_y );
++    calc_halftone_params( dst, src, &dst_rect, &src_rect, &fixed_src_start_x, &fixed_src_start_y,
++                          &fixed_src_inc_x, &fixed_src_inc_y );
  
-     float_y = src_start_y;
+-    fixed_y = (INT64)src_start_y << 32;
++    fixed_y = fixed_src_start_y;
      dst_ptr = get_pixel_ptr_16( dst_dib, dst_rect.left, dst_rect.top );
      for (dst_y = 0; dst_y < dst_rect.bottom - dst_rect.top; ++dst_y)
      {
--        float_y = clampf( float_y, src_rect.top, src_rect.bottom - 1 );
--        y0 = float_y;
--        y1 = clamp( y0 + 1, src_rect.top, src_rect.bottom - 1 );
--        dy = float_y - y0;
-+        halftone_sample( stable, &float_y, src_start_y, dst_y + sample_offset.y, src->height, dst->height,
-+                         src_rect.top, src_rect.bottom - 1, &y0, &y1, &dy );
+@@ -7701,7 +7720,7 @@ static void halftone_555( const dib_info *dst_dib, const struct bitblt_coords *d
+         y1 = clamp( y0 + 1, src_rect.top, src_rect.bottom - 1 );
+         dy = fixed_y;
  
-         float_x = src_start_x;
+-        fixed_x = (INT64)src_start_x << 32;
++        fixed_x = fixed_src_start_x;
          src_ptr = get_pixel_ptr_16( src_dib, 0, y0 );
          src_ptr_dy = (y1 - y0) * src_dib->stride / 2;
          for (dst_x = 0; dst_x < dst_rect.right - dst_rect.left; ++dst_x)
-         {
--            float_x = clampf( float_x, src_rect.left, src_rect.right - 1 );
--            x0 = float_x;
--            x1 = clamp( x0 + 1, src_rect.left, src_rect.right - 1 );
--            dx = float_x - x0;
-+            halftone_sample( stable, &float_x, src_start_x, dst_x + sample_offset.x, src->width, dst->width,
-+                             src_rect.left, src_rect.right - 1, &x0, &x1, &dx );
- 
-             c00_ptr = src_ptr + x0;
-             c01_ptr = src_ptr + x1;
-@@ -7745,29 +7794,27 @@ static void halftone_16( const dib_info *dst_dib, const struct bitblt_coords *ds
+@@ -7743,9 +7762,9 @@ static void halftone_555( const dib_info *dst_dib, const struct bitblt_coords *d
+ static void halftone_16( const dib_info *dst_dib, const struct bitblt_coords *dst,
+                          const dib_info *src_dib, const struct bitblt_coords *src )
+ {
+-    int src_start_x, src_start_y, src_ptr_dy, dst_x, dst_y, x0, x1, y0, y1;
++    int src_ptr_dy, dst_x, dst_y, x0, x1, y0, y1;
+     WORD *dst_ptr, *src_ptr, *c00_ptr, *c01_ptr, *c10_ptr, *c11_ptr;
+-    INT64 fixed_src_inc_x, fixed_src_inc_y, fixed_x, fixed_y;
++    INT64 fixed_src_start_x, fixed_src_start_y, fixed_src_inc_x, fixed_src_inc_y, fixed_x, fixed_y;
+     BYTE c00_r, c01_r, c10_r, c11_r;
      BYTE c00_g, c01_g, c10_g, c11_g;
      BYTE c00_b, c01_b, c10_b, c11_b;
-     RECT dst_rect, src_rect;
-+    POINT sample_offset;
-+    BOOL stable;
+@@ -7753,10 +7772,10 @@ static void halftone_16( const dib_info *dst_dib, const struct bitblt_coords *ds
+     UINT32 dx, dy;
      BYTE r, g, b;
  
--    calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &src_inc_x,
--                          &src_inc_y );
-+    stable = calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &src_inc_x,
-+                                   &src_inc_y, &sample_offset );
+-    calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &fixed_src_inc_x,
+-                          &fixed_src_inc_y );
++    calc_halftone_params( dst, src, &dst_rect, &src_rect, &fixed_src_start_x, &fixed_src_start_y,
++                          &fixed_src_inc_x, &fixed_src_inc_y );
  
-     float_y = src_start_y;
+-    fixed_y = (INT64)src_start_y << 32;
++    fixed_y = fixed_src_start_y;
      dst_ptr = get_pixel_ptr_16( dst_dib, dst_rect.left, dst_rect.top );
      for (dst_y = 0; dst_y < dst_rect.bottom - dst_rect.top; ++dst_y)
      {
--        float_y = clampf( float_y, src_rect.top, src_rect.bottom - 1 );
--        y0 = float_y;
--        y1 = clamp( y0 + 1, src_rect.top, src_rect.bottom - 1 );
--        dy = float_y - y0;
-+        halftone_sample( stable, &float_y, src_start_y, dst_y + sample_offset.y, src->height, dst->height,
-+                         src_rect.top, src_rect.bottom - 1, &y0, &y1, &dy );
+@@ -7765,7 +7784,7 @@ static void halftone_16( const dib_info *dst_dib, const struct bitblt_coords *ds
+         y1 = clamp( y0 + 1, src_rect.top, src_rect.bottom - 1 );
+         dy = fixed_y;
  
-         float_x = src_start_x;
+-        fixed_x = (INT64)src_start_x << 32;
++        fixed_x = fixed_src_start_x;
          src_ptr = get_pixel_ptr_16( src_dib, 0, y0 );
          src_ptr_dy = (y1 - y0) * src_dib->stride / 2;
          for (dst_x = 0; dst_x < dst_rect.right - dst_rect.left; ++dst_x)
-         {
--            float_x = clampf( float_x, src_rect.left, src_rect.right - 1 );
--            x0 = float_x;
--            x1 = clamp( x0 + 1, src_rect.left, src_rect.right - 1 );
--            dx = float_x - x0;
-+            halftone_sample( stable, &float_x, src_start_x, dst_x + sample_offset.x, src->width, dst->width,
-+                             src_rect.left, src_rect.right - 1, &x0, &x1, &dx );
- 
-             c00_ptr = src_ptr + x0;
-             c01_ptr = src_ptr + x1;
-@@ -7807,30 +7854,28 @@ static void halftone_8( const dib_info *dst_dib, const struct bitblt_coords *dst
-     float src_inc_x, src_inc_y, float_x, float_y, dx, dy;
+@@ -7807,19 +7826,19 @@ static void halftone_16( const dib_info *dst_dib, const struct bitblt_coords *ds
+ static void halftone_8( const dib_info *dst_dib, const struct bitblt_coords *dst,
+                         const dib_info *src_dib, const struct bitblt_coords *src )
+ {
+-    int src_start_x, src_start_y, src_ptr_dy, dst_x, dst_y, x0, x1, y0, y1;
++    int src_ptr_dy, dst_x, dst_y, x0, x1, y0, y1;
+     BYTE *dst_ptr, *src_ptr, *c00_ptr, *c01_ptr, *c10_ptr, *c11_ptr;
+     RGBQUAD c00_rgb, c01_rgb, c10_rgb, c11_rgb, zero_rgb = {0};
+-    INT64 fixed_src_inc_x, fixed_src_inc_y, fixed_x, fixed_y;
++    INT64 fixed_src_start_x, fixed_src_start_y, fixed_src_inc_x, fixed_src_inc_y, fixed_x, fixed_y;
      const RGBQUAD *src_clr_table;
      RECT dst_rect, src_rect;
-+    POINT sample_offset;
-+    BOOL stable;
+     UINT32 dx, dy;
      BYTE r, g, b;
  
--    calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &src_inc_x,
--                          &src_inc_y );
-+    stable = calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &src_inc_x,
-+                                   &src_inc_y, &sample_offset );
+-    calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &fixed_src_inc_x,
+-                          &fixed_src_inc_y );
++    calc_halftone_params( dst, src, &dst_rect, &src_rect, &fixed_src_start_x, &fixed_src_start_y,
++                          &fixed_src_inc_x, &fixed_src_inc_y );
  
-     float_y = src_start_y;
+-    fixed_y = (INT64)src_start_y << 32;
++    fixed_y = fixed_src_start_y;
      src_clr_table = get_dib_color_table( src_dib );
      dst_ptr = get_pixel_ptr_8( dst_dib, dst_rect.left, dst_rect.top );
      for (dst_y = 0; dst_y < dst_rect.bottom - dst_rect.top; ++dst_y)
-     {
--        float_y = clampf( float_y, src_rect.top, src_rect.bottom - 1 );
--        y0 = float_y;
--        y1 = clamp( y0 + 1, src_rect.top, src_rect.bottom - 1 );
--        dy = float_y - y0;
-+        halftone_sample( stable, &float_y, src_start_y, dst_y + sample_offset.y, src->height, dst->height,
-+                         src_rect.top, src_rect.bottom - 1, &y0, &y1, &dy );
+@@ -7829,7 +7848,7 @@ static void halftone_8( const dib_info *dst_dib, const struct bitblt_coords *dst
+         y1 = clamp( y0 + 1, src_rect.top, src_rect.bottom - 1 );
+         dy = fixed_y;
  
-         float_x = src_start_x;
+-        fixed_x = (INT64)src_start_x << 32;
++        fixed_x = fixed_src_start_x;
          src_ptr = get_pixel_ptr_8( src_dib, 0, y0 );
          src_ptr_dy = (y1 - y0) * src_dib->stride;
          for (dst_x = 0; dst_x < dst_rect.right - dst_rect.left; ++dst_x)
-         {
--            float_x = clampf( float_x, src_rect.left, src_rect.right - 1 );
--            x0 = float_x;
--            x1 = clamp( x0 + 1, src_rect.left, src_rect.right - 1 );
--            dx = float_x - x0;
-+            halftone_sample( stable, &float_x, src_start_x, dst_x + sample_offset.x, src->width, dst->width,
-+                             src_rect.left, src_rect.right - 1, &x0, &x1, &dx );
- 
-             c00_ptr = src_ptr + x0;
-             c01_ptr = src_ptr + x1;
-@@ -7872,29 +7917,27 @@ static void halftone_4( const dib_info *dst_dib, const struct bitblt_coords *dst
+@@ -7873,18 +7892,18 @@ static void halftone_4( const dib_info *dst_dib, const struct bitblt_coords *dst
+                         const dib_info *src_dib, const struct bitblt_coords *src )
+ {
+     BYTE *dst_col_ptr, *dst_ptr, *src_ptr, *c00_ptr, *c01_ptr, *c10_ptr, *c11_ptr;
+-    int src_start_x, src_start_y, src_ptr_dy, dst_x, dst_y, x0, x1, y0, y1;
++    int src_ptr_dy, dst_x, dst_y, x0, x1, y0, y1;
+     RGBQUAD c00_rgb, c01_rgb, c10_rgb, c11_rgb, zero_rgb = {0};
+-    INT64 fixed_src_inc_x, fixed_src_inc_y, fixed_x, fixed_y;
++    INT64 fixed_src_start_x, fixed_src_start_y, fixed_src_inc_x, fixed_src_inc_y, fixed_x, fixed_y;
      BYTE r, g, b, val, c00, c01, c10, c11;
      const RGBQUAD *src_clr_table;
      RECT dst_rect, src_rect;
-+    POINT sample_offset;
-+    BOOL stable;
+     UINT32 dx, dy;
  
--    calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &src_inc_x,
--                          &src_inc_y );
-+    stable = calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &src_inc_x,
-+                                   &src_inc_y, &sample_offset );
+-    calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &fixed_src_inc_x,
+-                          &fixed_src_inc_y );
++    calc_halftone_params( dst, src, &dst_rect, &src_rect, &fixed_src_start_x, &fixed_src_start_y,
++                          &fixed_src_inc_x, &fixed_src_inc_y );
  
-     float_y = src_start_y;
+-    fixed_y = (INT64)src_start_y << 32;
++    fixed_y = fixed_src_start_y;
      src_clr_table = get_dib_color_table( src_dib );
      dst_col_ptr = (BYTE *)dst_dib->bits.ptr + (dst_dib->rect.top + dst_rect.top) * dst_dib->stride;
      for (dst_y = 0; dst_y < dst_rect.bottom - dst_rect.top; ++dst_y)
-     {
--        float_y = clampf( float_y, src_rect.top, src_rect.bottom - 1 );
--        y0 = float_y;
--        y1 = clamp( y0 + 1, src_rect.top, src_rect.bottom - 1 );
--        dy = float_y - y0;
-+        halftone_sample( stable, &float_y, src_start_y, dst_y + sample_offset.y, src->height, dst->height,
-+                         src_rect.top, src_rect.bottom - 1, &y0, &y1, &dy );
+@@ -7894,7 +7913,7 @@ static void halftone_4( const dib_info *dst_dib, const struct bitblt_coords *dst
+         y1 = clamp( y0 + 1, src_rect.top, src_rect.bottom - 1 );
+         dy = fixed_y;
  
-         float_x = src_start_x;
+-        fixed_x = (INT64)src_start_x << 32;
++        fixed_x = fixed_src_start_x;
          src_ptr = (BYTE *)src_dib->bits.ptr + (src_dib->rect.top + y0) * src_dib->stride;
          src_ptr_dy = (y1 - y0) * src_dib->stride;
          for (dst_x = dst_rect.left; dst_x < dst_rect.right; ++dst_x)
-         {
--            float_x = clampf( float_x, src_rect.left, src_rect.right - 1 );
--            x0 = float_x;
--            x1 = clamp( x0 + 1, src_rect.left, src_rect.right - 1 );
--            dx = float_x - x0;
-+            halftone_sample( stable, &float_x, src_start_x, dst_x + sample_offset.x, src->width, dst->width,
-+                             src_rect.left, src_rect.right - 1, &x0, &x1, &dx );
- 
-             c00_ptr = src_ptr + (src_dib->rect.left + x0) / 2;
-             c01_ptr = src_ptr + (src_dib->rect.left + x1) / 2;
-@@ -7963,11 +8006,13 @@ static void halftone_1( const dib_info *dst_dib, const struct bitblt_coords *dst
+@@ -7964,10 +7983,10 @@ static void halftone_4( const dib_info *dst_dib, const struct bitblt_coords *dst
+ static void halftone_1( const dib_info *dst_dib, const struct bitblt_coords *dst,
+                         const dib_info *src_dib, const struct bitblt_coords *src )
+ {
+-    int src_start_x, src_start_y, src_ptr_dy, dst_x, dst_y, x0, x1, y0, y1, bit_pos;
++    int src_ptr_dy, dst_x, dst_y, x0, x1, y0, y1, bit_pos;
+     BYTE *dst_col_ptr, *dst_ptr, *src_ptr, *c00_ptr, *c01_ptr, *c10_ptr, *c11_ptr;
+     RGBQUAD c00_rgb, c01_rgb, c10_rgb, c11_rgb, zero_rgb = {0};
+-    INT64 fixed_src_inc_x, fixed_src_inc_y, fixed_x, fixed_y;
++    INT64 fixed_src_start_x, fixed_src_start_y, fixed_src_inc_x, fixed_src_inc_y, fixed_x, fixed_y;
      BYTE r, g, b, val, c00, c01, c10, c11;
      const RGBQUAD *src_clr_table;
      RECT dst_rect, src_rect;
-+    POINT sample_offset;
-+    BOOL stable;
-     RGBQUAD bg_entry;
+@@ -7975,10 +7994,10 @@ static void halftone_1( const dib_info *dst_dib, const struct bitblt_coords *dst
      DWORD bg_pixel;
+     UINT32 dx, dy;
  
--    calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &src_inc_x,
--                          &src_inc_y );
-+    stable = calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &src_inc_x,
-+                                   &src_inc_y, &sample_offset );
+-    calc_halftone_params( dst, src, &dst_rect, &src_rect, &src_start_x, &src_start_y, &fixed_src_inc_x,
+-                          &fixed_src_inc_y );
++    calc_halftone_params( dst, src, &dst_rect, &src_rect, &fixed_src_start_x, &fixed_src_start_y,
++                          &fixed_src_inc_x, &fixed_src_inc_y );
  
-     float_y = src_start_y;
+-    fixed_y = (INT64)src_start_y << 32;
++    fixed_y = fixed_src_start_y;
      bg_entry = *get_dib_color_table( dst_dib );
-@@ -7975,20 +8020,16 @@ static void halftone_1( const dib_info *dst_dib, const struct bitblt_coords *dst
+     src_clr_table = get_dib_color_table( src_dib );
      dst_col_ptr = (BYTE *)dst_dib->bits.ptr + (dst_dib->rect.top + dst_rect.top) * dst_dib->stride;
-     for (dst_y = dst_rect.top; dst_y < dst_rect.bottom; ++dst_y)
-     {
--        float_y = clampf( float_y, src_rect.top, src_rect.bottom - 1 );
--        y0 = float_y;
--        y1 = clamp( y0 + 1, src_rect.top, src_rect.bottom - 1 );
--        dy = float_y - y0;
-+        halftone_sample( stable, &float_y, src_start_y, dst_y + sample_offset.y, src->height, dst->height,
-+                         src_rect.top, src_rect.bottom - 1, &y0, &y1, &dy );
+@@ -7989,7 +8008,7 @@ static void halftone_1( const dib_info *dst_dib, const struct bitblt_coords *dst
+         y1 = clamp( y0 + 1, src_rect.top, src_rect.bottom - 1 );
+         dy = fixed_y;
  
-         float_x = src_start_x;
+-        fixed_x = (INT64)src_start_x << 32;
++        fixed_x = fixed_src_start_x;
          src_ptr = (BYTE *)src_dib->bits.ptr + (src_dib->rect.top + y0) * src_dib->stride;
          src_ptr_dy = (y1 - y0) * src_dib->stride;
          for (dst_x = dst_rect.left; dst_x < dst_rect.right; ++dst_x)
-         {
--            float_x = clampf( float_x, src_rect.left, src_rect.right - 1 );
--            x0 = float_x;
--            x1 = clamp( x0 + 1, src_rect.left, src_rect.right - 1 );
--            dx = float_x - x0;
-+            halftone_sample( stable, &float_x, src_start_x, dst_x + sample_offset.x, src->width, dst->width,
-+                             src_rect.left, src_rect.right - 1, &x0, &x1, &dx );
- 
-             c00_ptr = src_ptr + (src_dib->rect.left + x0) / 8;
-             c01_ptr = src_ptr + (src_dib->rect.left + x1) / 8;
 diff --git a/dlls/win32u/ntgdi_private.h b/dlls/win32u/ntgdi_private.h
-index fcfbce5..8354e49 100644
+index 10ccb6e14..770f21d6b 100644
 --- a/dlls/win32u/ntgdi_private.h
 +++ b/dlls/win32u/ntgdi_private.h
-@@ -149,7 +149,7 @@ static inline BOOL is_bitmapobj_dib( const BITMAPOBJ *bmp )
+@@ -152,7 +152,7 @@ static inline BOOL is_bitmapobj_dib( const BITMAPOBJ *bmp )
  /* bitblt.c */
  extern DWORD convert_bits( const BITMAPINFO *src_info, struct bitblt_coords *src,
                             BITMAPINFO *dst_info, struct gdi_image_bits *bits );

@@ -4,34 +4,55 @@ Subject: [PATCH] setupapi: report no Windows dock station to the XP taskbar
 Purpose: avoid a stub exception while the XP taskbar starts.
 XP behavior: the taskbar queries docking hardware (CM_Is_Dock_Station_Present)
 before offering "Eject PC".
-Change: implement the export: CR_SUCCESS with FALSE, as this desktop
+Change: implement the export in cfgmgr32, to which setupapi forwards since
+Wine 12: CR_SUCCESS with FALSE, as this desktop
 exposes no Windows docking devices, or CR_INVALID_POINTER for a NULL
 result pointer.
 Evidence: the public Configuration Manager API contract and execution
 logs. No driver support or Microsoft code is added.
 Scope: every Wine application (the function was a stub).
+Upstream: no: written for the XP taskbar; Windows asks its dock hardware, and
+this only ever says that there is none.
 Old patches: 0006.
 ---
+ dlls/cfgmgr32/cfgmgr32.c    | 10 ++++++++++
  dlls/cfgmgr32/cfgmgr32.spec |  2 +-
  dlls/setupapi/setupapi.spec |  2 +-
- dlls/setupapi/stubs.c       | 10 ++++++++++
  3 files changed, 12 insertions(+), 2 deletions(-)
 
+diff --git a/dlls/cfgmgr32/cfgmgr32.c b/dlls/cfgmgr32/cfgmgr32.c
+index 88b53b216..d9f3dbf29 100644
+--- a/dlls/cfgmgr32/cfgmgr32.c
++++ b/dlls/cfgmgr32/cfgmgr32.c
+@@ -2201,3 +2201,13 @@ WORD WINAPI CM_Get_Version( void )
+     TRACE( "\n" );
+     return 0x0400;
+ }
++
++/***********************************************************************
++ *           CM_Is_Dock_Station_Present (cfgmgr32.@)
++ */
++CONFIGRET WINAPI CM_Is_Dock_Station_Present( BOOL *present )
++{
++    if (!present) return CR_INVALID_POINTER;
++    *present = FALSE;
++    return CR_SUCCESS;
++}
 diff --git a/dlls/cfgmgr32/cfgmgr32.spec b/dlls/cfgmgr32/cfgmgr32.spec
-index 9fd5363..6a36446 100644
+index 7a0063f23..b010dbd03 100644
 --- a/dlls/cfgmgr32/cfgmgr32.spec
 +++ b/dlls/cfgmgr32/cfgmgr32.spec
-@@ -122,7 +122,7 @@
- @ stub CM_Get_Version_Ex
+@@ -160,7 +160,7 @@
+ @ stub CM_Install_DevNode_ExW
  @ stub CM_Intersect_Range_List
  @ stub CM_Invert_Range_List
 -@ stub CM_Is_Dock_Station_Present
-+@ stdcall CM_Is_Dock_Station_Present(ptr) setupapi.CM_Is_Dock_Station_Present
- @ stdcall CM_Locate_DevNodeA(ptr str long) setupapi.CM_Locate_DevNodeA
- @ stdcall CM_Locate_DevNodeW(ptr wstr long) setupapi.CM_Locate_DevNodeW
- @ stdcall CM_Locate_DevNode_ExA(ptr str long long) setupapi.CM_Locate_DevNode_ExA
++@ stdcall CM_Is_Dock_Station_Present(ptr)
+ @ stub CM_Is_Dock_Station_Present_Ex
+ @ stub CM_Is_Version_Available
+ @ stub CM_Is_Version_Available_Ex
 diff --git a/dlls/setupapi/setupapi.spec b/dlls/setupapi/setupapi.spec
-index 9ac1c6c..e6720fc 100644
+index bb0bdb349..c2dd05bd1 100644
 --- a/dlls/setupapi/setupapi.spec
 +++ b/dlls/setupapi/setupapi.spec
 @@ -131,7 +131,7 @@
@@ -39,25 +60,7 @@ index 9ac1c6c..e6720fc 100644
  @ stub CM_Intersect_Range_List
  @ stub CM_Invert_Range_List
 -@ stub CM_Is_Dock_Station_Present
-+@ stdcall CM_Is_Dock_Station_Present(ptr)
- @ stdcall CM_Locate_DevNodeA(ptr str long)
- @ stdcall CM_Locate_DevNodeW(ptr wstr long)
- @ stdcall CM_Locate_DevNode_ExA(ptr str long long)
-diff --git a/dlls/setupapi/stubs.c b/dlls/setupapi/stubs.c
-index 44c81a1..50f87ae 100644
---- a/dlls/setupapi/stubs.c
-+++ b/dlls/setupapi/stubs.c
-@@ -551,3 +551,13 @@ BOOL WINAPI SetupDiGetClassRegistryPropertyW(const GUID *class, DWORD prop, DWOR
-     SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
-     return FALSE;
- }
-+
-+/***********************************************************************
-+ *      CM_Is_Dock_Station_Present (SETUPAPI.@)
-+ */
-+CONFIGRET WINAPI CM_Is_Dock_Station_Present(PBOOL present)
-+{
-+    if (!present) return CR_INVALID_POINTER;
-+    *present = FALSE;
-+    return CR_SUCCESS;
-+}
++@ stdcall CM_Is_Dock_Station_Present(ptr) cfgmgr32.CM_Is_Dock_Station_Present
+ @ stdcall CM_Locate_DevNodeA(ptr str long) cfgmgr32.CM_Locate_DevNodeA
+ @ stdcall CM_Locate_DevNodeW(ptr wstr long) cfgmgr32.CM_Locate_DevNodeW
+ @ stdcall CM_Locate_DevNode_ExA(ptr str long long) cfgmgr32.CM_Locate_DevNode_ExA

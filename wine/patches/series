@@ -50,7 +50,6 @@ U0009-win32u-external-xp-start-menu-win-key-closes.patch
 0034-shell32-external-notify-icon.patch
 0035-winex11-external-xim-spot.patch
 0036-imm32-external-stale-ime-ui-window.patch
-0037-win32u-external-expose-flush.patch
 0038-win32u-external-window-snap.patch
 0039-winex11-external-gc-flush.patch
 0040-winex11-external-click-outside-capture.patch
@@ -111,7 +110,6 @@ U0005-win32u-external-activation-dated-at-change.patch
 L0057-server-external-last-press-foreground.patch
 U0006-server-external-hotkey-user-input.patch
 U0007-winex11-external-foreign-active-window.patch
-U0010-win32u-external-same-thread-deactivation.patch
 0090-explorer-external-folder-shell.patch
 0091-uxtheme-negative-theme-margins.patch
 0092-user32-external-switch-to-this-window.patch
@@ -192,7 +190,6 @@ U0014-winex11-external-pointer-leave.patch
 0158-winex11-external-xp-screen-saver-setting.patch
 0159-user32-lock-work-station-request.patch
 0160-ntdll-query-information-by-name.patch
-0161-ole32-clipboard-window-thread-exit.patch
 0162-mountmgr-udisks2-signals-only.patch
 0163-mountmgr-drive-change-notifications.patch
 0164-mountmgr-eject-disc-images.patch
@@ -242,7 +239,6 @@ L0047-server-owner-from-groups.patch
 0206-ntdll-gsbase-restored.patch
 0207-winmm-drivers32-midi.patch
 0208-ntdll-external-xp-no-stream-files.patch
-0209-localspl-cups-job-title-length.patch
 0210-control-external-shell-folders.patch
 0211-mountmgr-disc-image-bus-type.patch
 L0026-mountmgr-floppy-drives.patch
@@ -285,12 +281,10 @@ L0002-move-loop-keeps-zorder.patch
 0241-user32-pointer-scheme.patch
 0242-setupapi-input-devices.patch
 0243-quartz-run-past-cant-cue.patch
-0244-winex11-gl-child-of-other-process.patch
 0245-oleacc-std-accessible-proxy.patch
 0246-win32u-banded-region-copy.patch
 0247-win32u-caret-elsewhere-no-request.patch
 0248-win32u-region-reply-buffer.patch
-0249-win32u-no-owner-hint-for-children.patch
 0250-server-shown-window-cursor.patch
 L0003-server-moved-window-cursor.patch
 L0004-win32u-nonclient-font-metrics-cache.patch
@@ -337,7 +331,6 @@ U0033-combase-one-endpoint-per-process.patch
 U0034-winspool-no-network-look-at-start.patch
 U0035-winspool-load-printers-outside-dllmain.patch
 L0058-winspool-changed-queues-at-start.patch
-U0036-server-keep-window-dpi.patch
 U0037-winmm-mmio-open-unicode-name.patch
 U0038-winmm-playsound-current-first.patch
 U0039-win32u-external-activate-below-topmost.patch

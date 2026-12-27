@@ -15,17 +15,21 @@ allows both to the user who set the device up, without a password. A volume
 that cannot be unmounted (files open on it) gives STATUS_DEVICE_BUSY and
 stays. The drive goes because its device does (0163 announces it). Other
 devices, real drives among them, are answered as before.
+Wine 12 hands CD requests of a drive with a device to its cdrom code; only a
+request that this patch has not answered goes there.
 Evidence: on the EeePC, XP Explorer's Eject on a mounted image.
 Scope: all programs; only loop devices that are CD or DVD drives.
+Upstream: no: it runs udisksctl on loop devices, a design made for our disc
+images.
 ---
  dlls/mountmgr.sys/device.c | 49 ++++++++++++++++++++++++++++++++++++++++++++++
  1 file changed, 49 insertions(+)
 
 diff --git a/dlls/mountmgr.sys/device.c b/dlls/mountmgr.sys/device.c
-index 938c895..25d36f7 100644
+index f9cb46aae..3fb49d16f 100644
 --- a/dlls/mountmgr.sys/device.c
 +++ b/dlls/mountmgr.sys/device.c
-@@ -1805,6 +1805,46 @@ done:
+@@ -1891,6 +1891,46 @@ done:
      return status;
  }
  
@@ -47,7 +51,7 @@ index 938c895..25d36f7 100644
 +        !strncmp( dev->unix_device, "/dev/loop", 9 ))
 +    {
 +        device = strdup( dev->unix_device );
-+        mounted = dev->unix_mount != NULL;
++        mounted = dev->volume && dev->volume->unix_mount;
 +    }
 +    LeaveCriticalSection( &device_section );
 +    if (!device) return status;
@@ -69,17 +73,17 @@ index 938c895..25d36f7 100644
 +    return status;
 +}
 +
- /* handler for ioctls on the harddisk device */
- static NTSTATUS WINAPI harddisk_ioctl( DEVICE_OBJECT *device, IRP *irp )
+ static NTSTATUS WINAPI disk_ioctl( DEVICE_OBJECT *device, IRP *irp )
  {
-@@ -1817,6 +1857,15 @@ static NTSTATUS WINAPI harddisk_ioctl( DEVICE_OBJECT *device, IRP *irp )
+     IO_STACK_LOCATION *irpsp = IoGetCurrentIrpStackLocation( irp );
+@@ -1902,6 +1942,15 @@ static NTSTATUS WINAPI disk_ioctl( DEVICE_OBJECT *device, IRP *irp )
             irpsp->Parameters.DeviceIoControl.InputBufferLength,
             irpsp->Parameters.DeviceIoControl.OutputBufferLength );
  
-+    if (irpsp->Parameters.DeviceIoControl.IoControlCode == IOCTL_DISK_EJECT_MEDIA ||
-+        irpsp->Parameters.DeviceIoControl.IoControlCode == IOCTL_STORAGE_EJECT_MEDIA)
++    if ((irpsp->Parameters.DeviceIoControl.IoControlCode == IOCTL_DISK_EJECT_MEDIA ||
++         irpsp->Parameters.DeviceIoControl.IoControlCode == IOCTL_STORAGE_EJECT_MEDIA) &&
++        (status = eject_disc_image( dev )) != STATUS_NOT_SUPPORTED)
 +    {
-+        status = eject_disc_image( dev );
 +        irp->IoStatus.Status = status;
 +        IoCompleteRequest( irp, IO_NO_INCREMENT );
 +        return status;

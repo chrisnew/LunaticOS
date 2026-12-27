@@ -15,16 +15,18 @@ Evidence: in the XP session on the bench, with the Samba server of a mapped
 drive paused ("docker pause"), "cmd /c exit" took 0.06 s; tests/netdrive.c
 still passes.
 Scope: all programs.
+Upstream: good: an unreachable network drive holds up only paths on it; right
+for every program.
 ---
  dlls/mountmgr.sys/unixlib.c | 15 +++++++--
  dlls/ntdll/unix/file.c      | 76 +++++++++++++++++++++++++++++++++++++++------
  2 files changed, 80 insertions(+), 11 deletions(-)
 
 diff --git a/dlls/mountmgr.sys/unixlib.c b/dlls/mountmgr.sys/unixlib.c
-index 359366c..e66ae33 100644
+index 15b64ca80..2f30b7ae0 100644
 --- a/dlls/mountmgr.sys/unixlib.c
 +++ b/dlls/mountmgr.sys/unixlib.c
-@@ -100,6 +100,15 @@ static char *get_dosdevices_path( const char *dev )
+@@ -113,6 +113,15 @@ static char *get_dosdevices_path( const char *dev )
      return path;
  }
  
@@ -40,7 +42,7 @@ index 359366c..e66ae33 100644
  static BOOL is_valid_device( struct stat *st )
  {
  #if defined(linux) || defined(__sun__)
-@@ -257,7 +266,8 @@ static NTSTATUS add_drive( void *args )
+@@ -270,7 +279,8 @@ static NTSTATUS add_drive( void *args )
          {
              if (in_use[drive]) continue;  /* already checked */
              *p = 'a' + drive;
@@ -50,7 +52,7 @@ index 359366c..e66ae33 100644
              {
                  if (lstat( path, &drive_st ) == -1 && errno == ENOENT)  /* this is a candidate */
                  {
-@@ -424,7 +434,8 @@ static NTSTATUS get_volume_dos_devices( void *args )
+@@ -476,7 +486,8 @@ static NTSTATUS get_volume_dos_devices( void *args )
      for (i = 0; i < 26; i++)
      {
          path[strlen(path) - 2] = 'a' + i;
@@ -61,11 +63,11 @@ index 359366c..e66ae33 100644
      free( path );
      return STATUS_SUCCESS;
 diff --git a/dlls/ntdll/unix/file.c b/dlls/ntdll/unix/file.c
-index 5374250..7b5b141 100644
+index b805e62ad..5735a2d9e 100644
 --- a/dlls/ntdll/unix/file.c
 +++ b/dlls/ntdll/unix/file.c
-@@ -2335,14 +2335,50 @@ static unsigned int server_open_file_object( HANDLE *handle, ACCESS_MASK access,
- }
+@@ -2049,14 +2049,50 @@ static unsigned int server_open_file_object( HANDLE *ret_handle, ACCESS_MASK acc
+                                              ULONG sharing, ULONG options );
  
  
 -/* retrieve device/inode number for all the drives */
@@ -119,7 +121,7 @@ index 5374250..7b5b141 100644
      time_t now = time(NULL);
  
      mutex_lock( &cache_mutex );
-@@ -2350,16 +2386,21 @@ static unsigned int get_drives_info( struct file_identity info[MAX_DOS_DRIVES] )
+@@ -2064,16 +2100,21 @@ static unsigned int get_drives_info( struct file_identity info[MAX_DOS_DRIVES] )
      {
          char *buffer, *p;
          struct stat st;
@@ -144,7 +146,7 @@ index 5374250..7b5b141 100644
                  {
                      cache[i].dev = st.st_dev;
                      cache[i].ino = st.st_ino;
-@@ -2377,7 +2418,24 @@ static unsigned int get_drives_info( struct file_identity info[MAX_DOS_DRIVES] )
+@@ -2091,7 +2132,24 @@ static unsigned int get_drives_info( struct file_identity info[MAX_DOS_DRIVES] )
      }
      memcpy( info, cache, sizeof(cache) );
      ret = nb_drives;
@@ -169,7 +171,7 @@ index 5374250..7b5b141 100644
      return ret;
  }
  
-@@ -2393,7 +2451,7 @@ static int find_dos_device( const char *path )
+@@ -2107,7 +2165,7 @@ static int find_dos_device( const char *path )
      struct file_identity info[MAX_DOS_DRIVES];
      dev_t dev_id;
  
@@ -178,7 +180,7 @@ index 5374250..7b5b141 100644
  
      if (stat( path, &st ) < 0) return -1;
      dev_id = st.st_dev;
-@@ -4246,7 +4304,7 @@ static NTSTATUS find_drive_nt_root( char *unix_name, unsigned int len,
+@@ -3976,7 +4034,7 @@ static NTSTATUS find_drive_nt_root( char *unix_name, unsigned int len,
      *nt_name = NULL;
  
      /* get device and inode of all drives */

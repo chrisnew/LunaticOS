@@ -21,14 +21,14 @@ Upstream: good: documented source type, a one-line fix, and the probe can become
  1 file changed, 1 insertion(+)
 
 diff --git a/dlls/msxml3/domdoc.c b/dlls/msxml3/domdoc.c
-index f35daff..bd95f74 100644
+index cb89b79f9..1218768fd 100644
 --- a/dlls/msxml3/domdoc.c
 +++ b/dlls/msxml3/domdoc.c
-@@ -2264,6 +2264,7 @@ static HRESULT WINAPI domdoc_load(
+@@ -1290,6 +1290,7 @@ static HRESULT WINAPI domdoc_load(IXMLDOMDocument3 *iface, VARIANT source, VARIA
              }
          }
          break;
 +    case VT_DISPATCH: /* a DOMDocument passed as an object */
      case VT_UNKNOWN:
-     {
-         ISequentialStream *stream = NULL;
+ 
+         if (!V_UNKNOWN(&source)) return E_INVALIDARG;

@@ -32,16 +32,18 @@ tried six times each from a Wine window and from a native one (bridge-wm
 passes those keys through the proxy with SendInput); Win+R from the
 desktop gave an active Run dialog 8 times in 8.
 Scope: only with WIN4WINE_EXTERNAL_SHELL, in the process that gets the key.
+Upstream: no: behind the opt-in; it posts to the windows that our session marks
+as the shell.
 ---
  dlls/win32u/message.c | 119 ++++++++++++++++++++++++++++++++++++++++++++++++++
  1 file changed, 119 insertions(+)
 
 diff --git a/dlls/win32u/message.c b/dlls/win32u/message.c
-index 4cc7dd2..53a9794 100644
+index 9036b1369..46ee2d205 100644
 --- a/dlls/win32u/message.c
 +++ b/dlls/win32u/message.c
-@@ -2474,6 +2474,119 @@ static BOOL process_pointer_message( MSG *msg, UINT hw_id, const struct hardware
-     return TRUE;
+@@ -2496,6 +2496,119 @@ static void send_parent_notify( HWND hwnd, WORD event, WORD idChild, POINT pt )
+     }
  }
  
 +/* XP opens the task list, its Start menu, for Ctrl+Esc and for a Windows key
@@ -160,7 +162,7 @@ index 4cc7dd2..53a9794 100644
  /***********************************************************************
   *          process_keyboard_message
   *
-@@ -2512,6 +2625,12 @@ static BOOL process_keyboard_message( MSG *msg, UINT hw_id, HWND hwnd_filter,
+@@ -2534,6 +2647,12 @@ static BOOL process_keyboard_message( MSG *msg, UINT hw_id, HWND hwnd_filter,
      if (msg->message < first || msg->message > last) return FALSE;
      if (!check_hwnd_filter( msg, hwnd_filter )) return FALSE;
  

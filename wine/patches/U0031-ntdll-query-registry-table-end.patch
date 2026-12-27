@@ -20,9 +20,10 @@ Upstream: good: measured on Windows XP, with a conformance test
  2 files changed, 8 insertions(+), 2 deletions(-)
 
 diff --git a/dlls/ntdll/reg.c b/dlls/ntdll/reg.c
+index cd1a9aa00..0729b7e1c 100644
 --- a/dlls/ntdll/reg.c
 +++ b/dlls/ntdll/reg.c
-@@ -522,8 +522,9 @@
+@@ -502,8 +502,9 @@ NTSTATUS WINAPI RtlQueryRegistryValues(IN ULONG RelativeTo, IN PCWSTR Path,
          handle = topkey;
      }
  
@@ -35,17 +36,18 @@ diff --git a/dlls/ntdll/reg.c b/dlls/ntdll/reg.c
          if (QueryTable->Flags &
              (RTL_QUERY_REGISTRY_SUBKEY | RTL_QUERY_REGISTRY_TOPKEY))
 diff --git a/dlls/ntdll/tests/reg.c b/dlls/ntdll/tests/reg.c
+index 386e3249f..982f850db 100644
 --- a/dlls/ntdll/tests/reg.c
 +++ b/dlls/ntdll/tests/reg.c
-@@ -2720,6 +2720,11 @@
+@@ -2717,6 +2717,11 @@ static struct query_reg_values_test query_reg_values_tests[] =
+         {{ NULL, 0, (WCHAR*)L"WindowsDrive" }},
          STATUS_SUCCESS, 0
      },
-     {
++    {
 +        /* the table ends without a routine, whatever the name is */
 +        {{ NULL, 0, (WCHAR*)L"WindowsDrive" }, { query_routine, 0, (WCHAR*)L"WindowsDrive" }},
 +        STATUS_SUCCESS, 0
 +    },
-+    {
+     {
          {{ NULL, 0, (WCHAR*)L"I don't exist", NULL, REG_SZ, (WCHAR*)L"Some default" }},
          STATUS_SUCCESS, 0
-     },

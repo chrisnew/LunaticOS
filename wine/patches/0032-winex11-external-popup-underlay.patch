@@ -14,18 +14,20 @@ mapping. Layered windows and ordinary painting are unchanged.
 Evidence: tests/no-redraw.c (underlay, owner drawing, return to normal
 painting, screen edges, layered exclusion).
 Scope: only with WIN4WINE_EXTERNAL_SHELL.
+Upstream: no: behind the opt-in, a workaround for popups that do not paint what
+is under them.
 Old patches: 0042, 0055.
 ---
  dlls/winex11.drv/bitblt.c | 32 ++++++++++++++++++++++++++++++++
- dlls/winex11.drv/window.c | 13 ++++++++++++-
+ dlls/winex11.drv/window.c | 11 +++++++++++
  dlls/winex11.drv/x11drv.h |  2 ++
- 3 files changed, 46 insertions(+), 1 deletion(-)
+ 3 files changed, 45 insertions(+)
 
 diff --git a/dlls/winex11.drv/bitblt.c b/dlls/winex11.drv/bitblt.c
-index b6e08ea..3823d04 100644
+index 1f9104008..b57adc9ff 100644
 --- a/dlls/winex11.drv/bitblt.c
 +++ b/dlls/winex11.drv/bitblt.c
-@@ -1906,6 +1906,38 @@ static struct window_surface *create_surface( HWND hwnd, Window window, const XV
+@@ -1907,6 +1907,38 @@ static struct window_surface *create_surface( HWND hwnd, Window window, const XV
  
      if (!(image = x11drv_image_create( info, vis ))) return NULL;
  
@@ -65,27 +67,26 @@ index b6e08ea..3823d04 100644
      if ((byteswap = image_needs_byteswap( image->ximage, is_r8g8b8( vis ), info->bmiHeader.biBitCount )) ||
          info->bmiHeader.biBitCount <= 8 || !(d3d_format = get_dib_d3dddifmt( info )))
 diff --git a/dlls/winex11.drv/window.c b/dlls/winex11.drv/window.c
-index c6a6fe9..6eb70e8 100644
+index fa950354d..66bfbd8d6 100644
 --- a/dlls/winex11.drv/window.c
 +++ b/dlls/winex11.drv/window.c
-@@ -528,13 +528,15 @@ static int get_window_attributes( struct x11drv_win_data *data, XSetWindowAttrib
+@@ -526,6 +526,7 @@ static int get_window_attributes( struct x11drv_win_data *data, XSetWindowAttrib
+     attr->bit_gravity       = NorthWestGravity;
      attr->backing_store     = NotUseful;
      attr->border_pixel      = 0;
-     attr->background_pixel  = 0;
 +    if (data->preserve_no_redraw) attr->background_pixmap = None;
      attr->event_mask        = (ExposureMask | KeyPressMask | KeyReleaseMask |
                                 FocusChangeMask | KeymapStateMask | StructureNotifyMask | PropertyChangeMask);
      /* for transparent windows, exclude mouse events to allow mouse pass-through */
-     if (!(ex_style & WS_EX_TRANSPARENT)) attr->event_mask |= (PointerMotionMask | ButtonPressMask |
+@@ -533,6 +534,7 @@ static int get_window_attributes( struct x11drv_win_data *data, XSetWindowAttrib
                                                                ButtonReleaseMask | EnterWindowMask);
  
--    return (CWSaveUnder | CWColormap | CWBorderPixel | CWBackPixel |
-+    return (CWSaveUnder | CWColormap | CWBorderPixel |
-+            (data->preserve_no_redraw ? CWBackPixmap : CWBackPixel) |
+     return (CWSaveUnder | CWColormap | CWBorderPixel |
++            (data->preserve_no_redraw ? CWBackPixmap : 0) |
              CWEventMask | CWBitGravity | CWBackingStore);
  }
  
-@@ -3196,6 +3198,15 @@ BOOL X11DRV_WindowPosChanging( HWND hwnd, UINT swp_flags, BOOL shaped, const str
+@@ -3240,6 +3242,15 @@ BOOL X11DRV_WindowPosChanging( HWND hwnd, UINT swp_flags, BOOL shaped, const str
  
      if (!data && !(data = X11DRV_create_win_data( hwnd, rects ))) return FALSE; /* use default surface */
      data->shaped = shaped;
@@ -102,13 +103,13 @@ index c6a6fe9..6eb70e8 100644
      ret = !!data->whole_window; /* use default surface if we don't have a window */
      release_win_data( data );
 diff --git a/dlls/winex11.drv/x11drv.h b/dlls/winex11.drv/x11drv.h
-index 9232988..b6cb5d7 100644
+index b1d058f6c..dab47bfc6 100644
 --- a/dlls/winex11.drv/x11drv.h
 +++ b/dlls/winex11.drv/x11drv.h
-@@ -694,6 +694,8 @@ struct x11drv_win_data
-     unsigned long wm_normal_hints_serial;/* serial of last pending WM_NORMAL_HINTS request */
+@@ -713,6 +713,8 @@ struct x11drv_win_data
      unsigned long configure_serial;    /* serial of last pending configure request */
      unsigned long net_wm_icon_serial;  /* serial of last pending _NET_WM_ICON request */
+     unsigned long state_locks;         /* X11 state requests lock while updating win32 state */
 +    BOOL preserve_no_redraw;          /* opt-in popup shown without redrawing */
 +    RECT no_redraw_rect;              /* pending raw visible rectangle */
  };

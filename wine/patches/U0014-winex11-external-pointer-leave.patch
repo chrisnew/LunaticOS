@@ -12,7 +12,7 @@ another client's window, and winex11 ignored LeaveNotify, so Wine kept
 the cursor where it had last seen it, on the window left.
 Change: in external shell sessions Wine's windows select LeaveWindowMask,
 and a LeaveNotify (NotifyNormal, not to a child, not from a grab, not
-older than the last motion) becomes an absolute mouse move to the
+older than the last motion, not while a window captures the mouse) becomes an absolute mouse move to the
 pointer's position, sent to no window: the server finds the one there. A move
 to where the cursor is already, but by another window than the one it is in, is
 still a move (server/queue.c).
@@ -27,14 +27,14 @@ Scope: external shell sessions.
 Upstream: no: behind the opt-in; for Linux windows beside Wine's in the shell session (plain Wine with a desktop WM would want it too, but that needs its own case and test)
 ---
  dlls/winex11.drv/event.c  |  2 +-
- dlls/winex11.drv/mouse.c  | 40 ++++++++++++++++++++++++++++++++++++++++
+ dlls/winex11.drv/mouse.c  | 38 ++++++++++++++++++++++++++++++++++++++
  dlls/winex11.drv/window.c |  3 +++
  dlls/winex11.drv/x11drv.h |  1 +
  server/queue.c            |  5 ++++-
- 5 files changed, 49 insertions(+), 2 deletions(-)
+ 5 files changed, 47 insertions(+), 2 deletions(-)
 
 diff --git a/dlls/winex11.drv/event.c b/dlls/winex11.drv/event.c
-index daa43b3..7cc6579 100644
+index 019d050fe..f0b5a9c40 100644
 --- a/dlls/winex11.drv/event.c
 +++ b/dlls/winex11.drv/event.c
 @@ -104,7 +104,7 @@ static x11drv_event_handler handlers[MAX_EVENT_HANDLERS] =
@@ -47,10 +47,10 @@ index daa43b3..7cc6579 100644
      X11DRV_FocusOut,          /* 10 FocusOut */
      X11DRV_KeymapNotify,      /* 11 KeymapNotify */
 diff --git a/dlls/winex11.drv/mouse.c b/dlls/winex11.drv/mouse.c
-index 1ddd302..c28cf4d 100644
+index 1b98569f8..d4a71e36c 100644
 --- a/dlls/winex11.drv/mouse.c
 +++ b/dlls/winex11.drv/mouse.c
-@@ -53,6 +53,7 @@ MAKE_FUNCPTR(XcursorLibraryLoadCursor);
+@@ -62,6 +62,7 @@ MAKE_FUNCPTR(XcursorLibraryLoadCursor);
  #include "x11drv.h"
  #include "winreg.h"
  #include "wine/server.h"
@@ -58,7 +58,7 @@ index 1ddd302..c28cf4d 100644
  #include "wine/debug.h"
  
  WINE_DEFAULT_DEBUG_CHANNEL(cursor);
-@@ -1647,6 +1648,45 @@ BOOL X11DRV_EnterNotify( HWND hwnd, XEvent *xev )
+@@ -1663,6 +1664,43 @@ BOOL X11DRV_EnterNotify( HWND hwnd, XEvent *xev )
      return TRUE;
  }
  
@@ -74,25 +74,23 @@ index 1ddd302..c28cf4d 100644
 +BOOL X11DRV_LeaveNotify( HWND hwnd, XEvent *xev )
 +{
 +    XCrossingEvent *event = &xev->xcrossing;
-+    INPUT input;
++    POINT pt = { event->x, event->y }, root = { event->x_root, event->y_root };
++    INPUT input = { .type = INPUT_MOUSE };
 +
 +    if (win4wine_shell() == WIN4WINE_SHELL_NONE) return FALSE;
 +
-+    TRACE( "hwnd %p/%lx pos %d,%d mode %d detail %d\n", hwnd, event->window,
-+           event->x, event->y, event->mode, event->detail );
++    TRACE( "hwnd %p/%lx pos %s mode %d detail %d\n", hwnd, event->window,
++           wine_dbgstr_point( &pt ), event->mode, event->detail );
 +
 +    if (event->mode != NotifyNormal || event->detail == NotifyInferior) return FALSE;
-+    if (hwnd == x11drv_thread_data()->grab_hwnd) return FALSE;
++    if (hwnd == NtUserGetAncestor( get_capture_window(), GA_ROOT )) return FALSE;
 +    if (is_old_motion_event( event->serial )) return FALSE;
 +
-+    input.mi.dx          = event->x;
-+    input.mi.dy          = event->y;
-+    input.mi.mouseData   = 0;
-+    input.mi.dwFlags     = MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE;
-+    input.mi.time        = EVENT_x11_time_to_win32_time( event->time );
-+    input.mi.dwExtraInfo = 0;
-+
-+    map_event_coords( hwnd, event->window, event->root, event->x_root, event->y_root, &input );
++    pt = map_event_coords( hwnd, event->window, event->root, root, pt );
++    input.mi.dx      = pt.x;
++    input.mi.dy      = pt.y;
++    input.mi.dwFlags = MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE;
++    input.mi.time    = EVENT_x11_time_to_win32_time( event->time );
 +    /* To no window: the server finds the one the cursor is over now. Sent to
 +     * the window left, it took the move from another Wine window entered at the
 +     * same place, whose own was then no change any more (a notification icon
@@ -105,10 +103,10 @@ index 1ddd302..c28cf4d 100644
  
  /***********************************************************************
 diff --git a/dlls/winex11.drv/window.c b/dlls/winex11.drv/window.c
-index 1e21d1f..bab34d4 100644
+index 89c7fe37b..834bbe4ff 100644
 --- a/dlls/winex11.drv/window.c
 +++ b/dlls/winex11.drv/window.c
-@@ -553,6 +553,9 @@ static int get_window_attributes( struct x11drv_win_data *data, XSetWindowAttrib
+@@ -551,6 +551,9 @@ static int get_window_attributes( struct x11drv_win_data *data, XSetWindowAttrib
      /* for transparent windows, exclude mouse events to allow mouse pass-through */
      if (!(ex_style & WS_EX_TRANSPARENT)) attr->event_mask |= (PointerMotionMask | ButtonPressMask |
                                                                ButtonReleaseMask | EnterWindowMask);
@@ -117,12 +115,12 @@ index 1e21d1f..bab34d4 100644
 +        attr->event_mask |= LeaveWindowMask;
  
      return (CWSaveUnder | CWColormap | CWBorderPixel |
-             (data->preserve_no_redraw || data->show_through ? CWBackPixmap : CWBackPixel) |
+             (data->preserve_no_redraw || data->show_through ? CWBackPixmap : 0) |
 diff --git a/dlls/winex11.drv/x11drv.h b/dlls/winex11.drv/x11drv.h
-index 7e3bf6a..f5519fb 100644
+index 021e5ac74..8b553ea74 100644
 --- a/dlls/winex11.drv/x11drv.h
 +++ b/dlls/winex11.drv/x11drv.h
-@@ -593,6 +593,7 @@ extern BOOL X11DRV_ButtonPress( HWND hwnd, XEvent *event );
+@@ -610,6 +610,7 @@ extern BOOL X11DRV_ButtonPress( HWND hwnd, XEvent *event );
  extern BOOL X11DRV_ButtonRelease( HWND hwnd, XEvent *event );
  extern BOOL X11DRV_MotionNotify( HWND hwnd, XEvent *event );
  extern BOOL X11DRV_EnterNotify( HWND hwnd, XEvent *event );
@@ -131,10 +129,10 @@ index 7e3bf6a..f5519fb 100644
  extern BOOL X11DRV_KeymapNotify( HWND hwnd, XEvent *event );
  extern BOOL X11DRV_DestroyNotify( HWND hwnd, XEvent *event );
 diff --git a/server/queue.c b/server/queue.c
-index 4f797fc..6cd67a4 100644
+index 46c873cae..a671562ed 100644
 --- a/server/queue.c
 +++ b/server/queue.c
-@@ -2309,7 +2309,10 @@ static int queue_mouse_message( struct desktop *desktop, user_handle_t win, cons
+@@ -2296,7 +2296,10 @@ static int queue_mouse_message( struct desktop *desktop, user_handle_t win, cons
              x = desktop_shm->cursor.x + input->mouse.x;
              y = desktop_shm->cursor.y + input->mouse.y;
          }

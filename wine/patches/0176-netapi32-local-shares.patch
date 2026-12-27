@@ -23,16 +23,17 @@ Evidence: tests/netshare.c in the XP session on the bench, and XP's Sharing tab
 there against a second computer.
 Scope: the share functions opt-in (WIN4WINE_EXTERNAL_SHELL) and only with a
 provider registered; I_NetNameValidate for all programs.
+Upstream: no: behind the opt-in, with a provider DLL of ours.
 ---
  dlls/netapi32/netapi32.c    | 97 +++++++++++++++++++++++++++++++++++++++++++++
  dlls/netapi32/netapi32.spec |  4 +-
  2 files changed, 99 insertions(+), 2 deletions(-)
 
 diff --git a/dlls/netapi32/netapi32.c b/dlls/netapi32/netapi32.c
-index a93607c..9a29b9c 100644
+index f58647b34..9bb767d96 100644
 --- a/dlls/netapi32/netapi32.c
 +++ b/dlls/netapi32/netapi32.c
-@@ -46,8 +46,10 @@
+@@ -45,8 +45,10 @@
  #include "dsrole.h"
  #include "dsgetdc.h"
  #include "davclnt.h"
@@ -43,7 +44,7 @@ index a93607c..9a29b9c 100644
  #include "initguid.h"
  
  #include "unixlib.h"
-@@ -71,6 +73,26 @@ static BOOL samba_init(void)
+@@ -70,6 +72,26 @@ static BOOL samba_init(void)
      return __wine_unixlib_handle && InitOnceExecuteOnce( &init_once, load_samba, NULL, NULL );
  }
  
@@ -70,7 +71,7 @@ index a93607c..9a29b9c 100644
  /************************************************************
   *                NETAPI_IsLocalComputer
   *
-@@ -404,6 +426,15 @@ NET_API_STATUS WINAPI NetSessionEnum(LMSTR servername, LMSTR UncClientName,
+@@ -388,6 +410,15 @@ NET_API_STATUS WINAPI NetSessionEnum(LMSTR servername, LMSTR UncClientName,
  NET_API_STATUS WINAPI NetShareEnum( LMSTR servername, DWORD level, LPBYTE* bufptr,
      DWORD prefmaxlen, LPDWORD entriesread, LPDWORD totalentries, LPDWORD resume_handle)
  {
@@ -86,7 +87,7 @@ index a93607c..9a29b9c 100644
      FIXME("Stub (%s %ld %p %ld %p %p %p)\n", debugstr_w(servername), level, bufptr,
          prefmaxlen, entriesread, totalentries, resume_handle);
  
-@@ -416,9 +447,13 @@ NET_API_STATUS WINAPI NetShareEnum( LMSTR servername, DWORD level, LPBYTE* bufpt
+@@ -400,9 +431,13 @@ NET_API_STATUS WINAPI NetShareEnum( LMSTR servername, DWORD level, LPBYTE* bufpt
  NET_API_STATUS WINAPI NetShareDel(LMSTR servername, LMSTR netname, DWORD reserved)
  {
      BOOL local = NETAPI_IsLocalComputer( servername );
@@ -100,7 +101,7 @@ index a93607c..9a29b9c 100644
      if (!local)
      {
          if (samba_init())
-@@ -440,8 +475,14 @@ NET_API_STATUS WINAPI NetShareGetInfo(LMSTR servername, LMSTR netname,
+@@ -424,8 +459,14 @@ NET_API_STATUS WINAPI NetShareGetInfo(LMSTR servername, LMSTR netname,
      DWORD level, LPBYTE *bufptr)
  {
      BOOL local = NETAPI_IsLocalComputer( servername );
@@ -115,7 +116,7 @@ index a93607c..9a29b9c 100644
      if (!local && samba_init())
      {
          ULONG size = 1024;
-@@ -471,9 +512,13 @@ NET_API_STATUS WINAPI NetShareAdd(LMSTR servername,
+@@ -455,9 +496,13 @@ NET_API_STATUS WINAPI NetShareAdd(LMSTR servername,
      DWORD level, LPBYTE buf, LPDWORD parm_err)
  {
      BOOL local = NETAPI_IsLocalComputer( servername );
@@ -129,7 +130,7 @@ index a93607c..9a29b9c 100644
      if (!local)
      {
          if (samba_init())
-@@ -488,6 +533,44 @@ NET_API_STATUS WINAPI NetShareAdd(LMSTR servername,
+@@ -472,6 +517,44 @@ NET_API_STATUS WINAPI NetShareAdd(LMSTR servername,
      return ERROR_NOT_SUPPORTED;
  }
  
@@ -174,7 +175,7 @@ index a93607c..9a29b9c 100644
  /************************************************************
   *                NetFileEnum  (NETAPI32.@)
   */
-@@ -919,9 +1002,23 @@ NET_API_STATUS WINAPI I_NetNameCompare(LPVOID p1, LPWSTR wkgrp, LPWSTR comp,
+@@ -903,9 +986,23 @@ NET_API_STATUS WINAPI I_NetNameCompare(LPVOID p1, LPWSTR wkgrp, LPWSTR comp,
      return ERROR_INVALID_PARAMETER;
  }
  
@@ -199,7 +200,7 @@ index a93607c..9a29b9c 100644
      return ERROR_INVALID_PARAMETER;
  }
 diff --git a/dlls/netapi32/netapi32.spec b/dlls/netapi32/netapi32.spec
-index ece7cee..88184a1 100644
+index 14cf6a3a5..70b9431e3 100644
 --- a/dlls/netapi32/netapi32.spec
 +++ b/dlls/netapi32/netapi32.spec
 @@ -78,7 +78,7 @@
@@ -218,5 +219,5 @@ index ece7cee..88184a1 100644
 -@ stub NetShareSetInfo
 +@ stdcall NetShareSetInfo(wstr wstr long ptr ptr)
  @ stdcall NetStatisticsGet(wstr wstr long long ptr)
- @ stdcall NetUseAdd(wstr long ptr ptr)
- @ stdcall NetUseDel(wstr wstr long)
+ @ stdcall NetUseAdd(wstr long ptr ptr) wkscli.NetUseAdd
+ @ stdcall NetUseDel(wstr wstr long) wkscli.NetUseDel

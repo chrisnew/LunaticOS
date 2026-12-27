@@ -48,6 +48,7 @@ C17: a list of 200 entries is stored and read back whole, with 5 or 6
 inherited entries added, because the list is not kept protected (W2, task
 7): 205 to 206 entries, not 202. C20: the mark is stored, and the list does
 not start with D:P for the same reason. Both wait for task 7.
+Upstream: no: behind the opt-in; the list is kept in an attribute of our own.
 ---
  server/change.c | 12 ++++++++-
  server/fd.c     | 80 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -56,10 +57,10 @@ not start with D:P for the same reason. Both wait for task 7.
  4 files changed, 107 insertions(+), 2 deletions(-)
 
 diff --git a/server/change.c b/server/change.c
-index 5bcd067..2e522e4 100644
+index a81a39dba..30bf6cba6 100644
 --- a/server/change.c
 +++ b/server/change.c
-@@ -335,7 +335,7 @@ static struct security_descriptor *dir_get_sd( struct object *obj )
+@@ -320,7 +320,7 @@ static struct security_descriptor *dir_get_sd( struct object *obj )
      struct dir *dir = (struct dir *)obj;
      int unix_fd;
      struct stat st;
@@ -68,7 +69,7 @@ index 5bcd067..2e522e4 100644
      assert( obj->ops == &dir_ops );
  
      unix_fd = get_dir_unix_fd( dir );
-@@ -353,6 +353,11 @@ static struct security_descriptor *dir_get_sd( struct object *obj )
+@@ -338,6 +338,11 @@ static struct security_descriptor *dir_get_sd( struct object *obj )
                       security_unix_uid_to_sid( st.st_uid ),
                       token_get_primary_group( current->process->token ));
      if (!sd) return obj->sd;
@@ -80,7 +81,7 @@ index 5bcd067..2e522e4 100644
  
      dir->mode = st.st_mode;
      dir->uid = st.st_uid;
-@@ -405,6 +410,11 @@ static int dir_set_sd( struct object *obj, const struct security_descriptor *sd,
+@@ -390,6 +395,11 @@ static int dir_set_sd( struct object *obj, const struct security_descriptor *sd,
              file_set_error();
              return 0;
          }
@@ -93,10 +94,10 @@ index 5bcd067..2e522e4 100644
      return 1;
  }
 diff --git a/server/fd.c b/server/fd.c
-index f70bec3..06bb4c9 100644
+index f87de4af6..56850eae5 100644
 --- a/server/fd.c
 +++ b/server/fd.c
-@@ -101,9 +101,11 @@
+@@ -100,9 +100,11 @@
  #include "handle.h"
  #include "process.h"
  #include "request.h"
@@ -108,7 +109,7 @@ index f70bec3..06bb4c9 100644
  #include "ddk/ntifs.h"
  #include "ddk/wdm.h"
  
-@@ -2464,6 +2466,84 @@ static int xattr_fremove( int filedes, const char *name )
+@@ -2425,6 +2427,84 @@ static int xattr_fremove( int filedes, const char *name )
  #endif
  }
  
@@ -194,20 +195,20 @@ index f70bec3..06bb4c9 100644
  {
      char *reparse_name;
 diff --git a/server/file.c b/server/file.c
-index cc5acc2..ec21973 100644
+index 6748ddf89..327d8fc2d 100644
 --- a/server/file.c
 +++ b/server/file.c
-@@ -270,6 +270,9 @@ static struct object *create_file( struct fd *root, const char *nameptr, data_si
-     fd = open_fd( root, name, nt_name, flags | O_NONBLOCK, &mode, access, sharing, options );
+@@ -238,6 +238,9 @@ static struct object *create_file( struct fd *root, const char *nameptr, data_si
+     fd = open_fd( root, name, nt_name, &mode, access, sharing, disposition, options );
      if (!fd) goto done;
  
-+    if (sd && (create == FILE_CREATE || create == FILE_SUPERSEDE || create == FILE_OVERWRITE_IF))
++    if (sd && (disposition == FILE_CREATE || disposition == FILE_SUPERSEDE || disposition == FILE_OVERWRITE_IF))
 +        store_dacl( get_unix_fd( fd ), sd );
 +
      if (S_ISDIR(mode))
          obj = create_dir_obj( fd, access, mode );
      else if (S_ISCHR(mode) && is_serial_fd( fd ))
-@@ -390,7 +393,7 @@ static struct security_descriptor *file_get_sd( struct object *obj )
+@@ -358,7 +361,7 @@ static struct security_descriptor *file_get_sd( struct object *obj )
      struct file *file = (struct file *)obj;
      struct stat st;
      int unix_fd;
@@ -216,7 +217,7 @@ index cc5acc2..ec21973 100644
  
      assert( obj->ops == &file_ops );
  
-@@ -408,6 +411,11 @@ static struct security_descriptor *file_get_sd( struct object *obj )
+@@ -376,6 +379,11 @@ static struct security_descriptor *file_get_sd( struct object *obj )
                       security_unix_uid_to_sid( st.st_uid ),
                       token_get_primary_group( current->process->token ));
      if (!sd) return obj->sd;
@@ -228,7 +229,7 @@ index cc5acc2..ec21973 100644
  
      file->mode = st.st_mode;
      file->uid = st.st_uid;
-@@ -541,6 +549,11 @@ static int file_set_sd( struct object *obj, const struct security_descriptor *sd
+@@ -509,6 +517,11 @@ static int file_set_sd( struct object *obj, const struct security_descriptor *sd
              file_set_error();
              return 0;
          }
@@ -241,10 +242,10 @@ index cc5acc2..ec21973 100644
      return 1;
  }
 diff --git a/server/file.h b/server/file.h
-index e1485e4..81fd4a6 100644
+index d6d30376e..e635c0fde 100644
 --- a/server/file.h
 +++ b/server/file.h
-@@ -170,6 +170,8 @@ extern struct file *create_file_for_fd_obj( struct fd *fd, unsigned int access,
+@@ -167,6 +167,8 @@ extern struct file *create_file_for_fd_obj( struct fd *fd, unsigned int access,
  extern void file_set_error(void);
  extern struct security_descriptor *mode_to_sd( mode_t mode, const struct sid *user, const struct sid *group );
  extern mode_t sd_to_mode( const struct security_descriptor *sd, const struct sid *owner );

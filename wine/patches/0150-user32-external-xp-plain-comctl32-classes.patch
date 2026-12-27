@@ -24,11 +24,11 @@ Upstream: no: it serves XP's comctl32 beside a program of the XP session
  1 file changed, 45 insertions(+)
 
 diff --git a/dlls/user32/class.c b/dlls/user32/class.c
-index 910fb33..8273df6 100644
+index 549ccecb2..83633eade 100644
 --- a/dlls/user32/class.c
 +++ b/dlls/user32/class.c
-@@ -189,6 +189,48 @@ static ULONG_PTR set_menu_nameA( HWND hwnd, INT offset, ULONG_PTR newval )
-     return 0;
+@@ -207,6 +207,48 @@ static ULONG_PTR get_menu_nameA( HWND hwnd )
+     return (ULONG_PTR)menu_nameA( menu_name );
  }
  
 +/* XP's comctl32 loaded from beside the program (Wine patch 0149) registers its
@@ -76,7 +76,7 @@ index 910fb33..8273df6 100644
  void get_class_version( UNICODE_STRING *name, UNICODE_STRING *version, BOOL load )
  {
      ACTCTX_SECTION_KEYED_DATA data = {.cbSize = sizeof(data)};
-@@ -198,6 +240,9 @@ void get_class_version( UNICODE_STRING *name, UNICODE_STRING *version, BOOL load
+@@ -216,6 +258,9 @@ void get_class_version( UNICODE_STRING *name, UNICODE_STRING *version, BOOL load
      memset( version, 0, sizeof(*version) );
  
      if (IS_INTRESOURCE( name->Buffer ) || is_builtin_class( name->Buffer )) return;

@@ -31,6 +31,7 @@ Under a tray balloon the shadow follows the body and the tail (the bench,
 the Start panel, which has a region, differ by at most one level. XP's own
 shadow under a balloon has not been measured.
 Scope: only with WIN4WINE_EXTERNAL_SHELL.
+Upstream: no: behind the opt-in; XP's look, drawn with X windows of our own.
 Old patches: 0072.
 ---
  dlls/winex11.drv/window.c | 330 ++++++++++++++++++++++++++++++++++++++++++++++
@@ -38,10 +39,10 @@ Old patches: 0072.
  2 files changed, 332 insertions(+)
 
 diff --git a/dlls/winex11.drv/window.c b/dlls/winex11.drv/window.c
-index 6eb70e8..7e85853 100644
+index 66bfbd8d6..d34dd59d4 100644
 --- a/dlls/winex11.drv/window.c
 +++ b/dlls/winex11.drv/window.c
-@@ -1400,6 +1400,328 @@ static void window_set_net_wm_state( struct x11drv_win_data *data, UINT new_stat
+@@ -1427,6 +1427,328 @@ void window_clear_padding( struct x11drv_win_data *data )
      }
  }
  
@@ -369,9 +370,9 @@ index 6eb70e8..7e85853 100644
 +
  static void window_set_config( struct x11drv_win_data *data, RECT rect, BOOL above )
  {
-     UINT style = NtUserGetWindowLongW( data->hwnd, GWL_STYLE ), mask = 0;
-@@ -1425,6 +1747,8 @@ static void window_set_config( struct x11drv_win_data *data, RECT rect, BOOL abo
-     data->desired_state.above = above;
+     const RECT *old_rect = &data->pending_state.rect;
+@@ -1446,6 +1768,8 @@ static void window_set_config( struct x11drv_win_data *data, RECT rect, BOOL abo
+     if (data->state_locks) return; /* win32 state is being updated, delay the change */
      if (!data->whole_window) return; /* no window, nothing to update */
      if (EqualRect( old_rect, new_rect ) && (old_above || !above || data->managed)) return; /* rects are the same, no need to be raised, nothing to update */
 +    /* a shadow copies what was under the window where it was shown */
@@ -379,7 +380,7 @@ index 6eb70e8..7e85853 100644
      if (window_needs_config_change_delay( data ))
      {
          TRACE( "window %p/%lx is updating _NET_WM_STATE/_MOTIF_WM_HINTS, delaying request\n", data->hwnd, data->whole_window );
-@@ -1630,11 +1954,13 @@ static void window_set_wm_state( struct x11drv_win_data *data, UINT new_state, B
+@@ -1658,11 +1982,13 @@ static void window_set_wm_state( struct x11drv_win_data *data, UINT new_state, B
      case MAKELONG(WithdrawnState, IconicState):
      case MAKELONG(WithdrawnState, NormalState):
      case MAKELONG(IconicState, NormalState):
@@ -393,7 +394,7 @@ index 6eb70e8..7e85853 100644
          if (data->embedded) set_xembed_flags( data, 0 );
          else if (!data->managed) XUnmapWindow( data->display, data->whole_window );
          else XWithdrawWindow( data->display, data->whole_window, data->vis.screen );
-@@ -2645,6 +2971,7 @@ void X11DRV_DestroyWindow( HWND hwnd )
+@@ -2683,6 +3009,7 @@ void X11DRV_DestroyWindow( HWND hwnd )
  
      if (!(data = get_win_data( hwnd ))) return;
  
@@ -401,9 +402,9 @@ index 6eb70e8..7e85853 100644
      destroy_whole_window( data, FALSE );
      if (thread_data->last_focus == hwnd) thread_data->last_focus = 0;
      if (thread_data->last_xic_hwnd == hwnd) thread_data->last_xic_hwnd = 0;
-@@ -3356,6 +3683,9 @@ void X11DRV_WindowPosChanged( HWND hwnd, HWND insert_after, HWND owner_hint, UIN
-         update_net_wm_states( data );
+@@ -3401,6 +3728,9 @@ void X11DRV_WindowPosChanged( HWND hwnd, HWND insert_after, HWND owner_hint, UIN
      }
+     if (fullscreen) window_clear_padding( data );
  
 +    if (data->shadow_pending && (new_style & WS_VISIBLE) && data->whole_window)
 +        create_drop_shadow( data, data->whole_window );
@@ -412,12 +413,12 @@ index 6eb70e8..7e85853 100644
      was_fullscreen &= data->desired_state.wm_state != NormalState;
  
 diff --git a/dlls/winex11.drv/x11drv.h b/dlls/winex11.drv/x11drv.h
-index b6cb5d7..7fda210 100644
+index dab47bfc6..7fc7d9acb 100644
 --- a/dlls/winex11.drv/x11drv.h
 +++ b/dlls/winex11.drv/x11drv.h
-@@ -695,6 +695,8 @@ struct x11drv_win_data
-     unsigned long configure_serial;    /* serial of last pending configure request */
+@@ -714,6 +714,8 @@ struct x11drv_win_data
      unsigned long net_wm_icon_serial;  /* serial of last pending _NET_WM_ICON request */
+     unsigned long state_locks;         /* X11 state requests lock while updating win32 state */
      BOOL preserve_no_redraw;          /* opt-in popup shown without redrawing */
 +    Window shadows[2];                /* opt-in drop shadow windows: right and bottom, or one for a region */
 +    BOOL shadow_pending;              /* mapped before its class asked for the shadow */

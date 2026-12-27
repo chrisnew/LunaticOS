@@ -21,19 +21,45 @@ refill the background with the WM_CTLCOLORBTN brush after
 DrawThemeParentBackground. Keep logical clip rectangles logical in
 translated MM_TEXT print DCs. The Start image list is drawn with
 ILD_DPISCALE and counted at its scaled size.
+The clip rectangle's part is in dlls/comctl32/commctrl.c, which both modules
+share since Wine 12.
 Evidence: tests/start-button.c, tests/start-sizing.c,
 tests/classic-start-sizing.c; the taskbar's pixels equal the reference XP
 machine's.
 Scope: only with WIN4WINE_EXTERNAL_SHELL and the Start button class.
+Upstream: no: behind the opt-in, for XP's Start button alone.
 Old patches: 0013, 0033, 0037, 0044.
 ---
- dlls/comctl32_v6/button.c         | 140 ++++++++++++++++++++++++++++++---
+ dlls/comctl32/commctrl.c          |   4 +-
+ dlls/comctl32_v6/button.c         | 137 ++++++++++++++++++++++++++++++++++----
  dlls/comctl32_v6/comctl32_v6.spec |   1 +
  dlls/user32/win.c                 |  18 +++++
- 3 files changed, 146 insertions(+), 13 deletions(-)
+ 4 files changed, 147 insertions(+), 13 deletions(-)
 
+diff --git a/dlls/comctl32/commctrl.c b/dlls/comctl32/commctrl.c
+index 3ddc3452f..4a314978d 100644
+--- a/dlls/comctl32/commctrl.c
++++ b/dlls/comctl32/commctrl.c
+@@ -69,6 +69,7 @@
+ #include "winreg.h"
+ #include "comctl32.h"
+ #include "wine/debug.h"
++#include "wine/win4wine.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(commctrl);
+ 
+@@ -3210,7 +3211,8 @@ HRGN set_control_clipping( HDC hdc, const RECT *rect )
+         DeleteObject( hrgn );
+         hrgn = 0;
+     }
+-    DPtoLP( hdc, (POINT *)&rc, 2 );
++    if (!win4wine_external_shell() || GetMapMode( hdc ) != MM_TEXT)
++        DPtoLP( hdc, (POINT *)&rc, 2 );
+     if (GetLayout( hdc ) & LAYOUT_RTL)  /* compensate for the shifting done by IntersectClipRect */
+     {
+         rc.left++;
 diff --git a/dlls/comctl32_v6/button.c b/dlls/comctl32_v6/button.c
-index 9128e52..f570783 100644
+index efeb7310a..78246374b 100644
 --- a/dlls/comctl32_v6/button.c
 +++ b/dlls/comctl32_v6/button.c
 @@ -55,6 +55,7 @@
@@ -60,17 +86,7 @@ index 9128e52..f570783 100644
  static BOOL PB_GetIdealSize(BUTTON_INFO *infoPtr, SIZE *size);
  static BOOL CB_GetIdealSize(BUTTON_INFO *infoPtr, SIZE *size);
  static BOOL GB_GetIdealSize(BUTTON_INFO *infoPtr, SIZE *size);
-@@ -319,7 +322,8 @@ HRGN set_control_clipping( HDC hdc, const RECT *rect )
-         DeleteObject( hrgn );
-         hrgn = 0;
-     }
--    DPtoLP( hdc, (POINT *)&rc, 2 );
-+    if (!win4wine_external_shell() || GetMapMode(hdc) != MM_TEXT)
-+        DPtoLP( hdc, (POINT *)&rc, 2 );
-     if (GetLayout( hdc ) & LAYOUT_RTL)  /* compensate for the shifting done by IntersectClipRect */
-     {
-         rc.left++;
-@@ -506,6 +510,12 @@ static LRESULT CALLBACK BUTTON_WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
+@@ -486,6 +489,12 @@ static LRESULT CALLBACK BUTTON_WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
          infoPtr->hwnd = hWnd;
          infoPtr->parent = cs->hwndParent;
          infoPtr->style = cs->style;
@@ -83,7 +99,7 @@ index 9128e52..f570783 100644
          infoPtr->split_style = BCSS_STRETCH;
          infoPtr->glyph = (HIMAGELIST)0x36;  /* Marlett down arrow char code */
          infoPtr->glyph_size.cx = get_default_glyph_size(infoPtr);
-@@ -1079,7 +1089,21 @@ static LRESULT CALLBACK BUTTON_WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
+@@ -1059,7 +1068,21 @@ static LRESULT CALLBACK BUTTON_WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
  
          if (!size) return FALSE;
  
@@ -106,7 +122,7 @@ index 9128e52..f570783 100644
      }
  
      case WM_NCHITTEST:
-@@ -1092,18 +1116,42 @@ static LRESULT CALLBACK BUTTON_WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
+@@ -1072,18 +1095,42 @@ static LRESULT CALLBACK BUTTON_WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
  }
  
  /* If maxWidth is zero, rectangle width is unlimited */
@@ -150,7 +166,7 @@ index 9128e52..f570783 100644
      if (hPrevFont) SelectObject(hdc, hPrevFont);
  
      return rect;
-@@ -1240,6 +1288,13 @@ static UINT BUTTON_ILStoBS(UINT align)
+@@ -1220,6 +1267,13 @@ static UINT BUTTON_ILStoBS(UINT align)
      }
  }
  
@@ -164,7 +180,7 @@ index 9128e52..f570783 100644
  static SIZE BUTTON_GetImageSize(const BUTTON_INFO *infoPtr)
  {
      ICONINFO iconInfo;
-@@ -1249,10 +1304,22 @@ static SIZE BUTTON_GetImageSize(const BUTTON_INFO *infoPtr)
+@@ -1229,10 +1283,22 @@ static SIZE BUTTON_GetImageSize(const BUTTON_INFO *infoPtr)
      /* ImageList has priority over image */
      if (infoPtr->imagelist.himl)
      {
@@ -189,7 +205,7 @@ index 9128e52..f570783 100644
      }
      else if (infoPtr->u.image)
      {
-@@ -1426,6 +1493,17 @@ static BOOL PB_GetIdealSize(BUTTON_INFO *infoPtr, SIZE *size)
+@@ -1406,6 +1472,17 @@ static BOOL PB_GetIdealSize(BUTTON_INFO *infoPtr, SIZE *size)
  
          size->cx = labelSize.cx;
          size->cy = labelSize.cy;
@@ -207,7 +223,7 @@ index 9128e52..f570783 100644
      }
      return TRUE;
  }
-@@ -1737,9 +1815,27 @@ static void BUTTON_DrawImage(const BUTTON_INFO *infoPtr, HDC hdc, HBRUSH hbr, UI
+@@ -1717,9 +1794,27 @@ static void BUTTON_DrawImage(const BUTTON_INFO *infoPtr, HDC hdc, HBRUSH hbr, UI
  {
      if (infoPtr->imagelist.himl)
      {
@@ -238,7 +254,7 @@ index 9128e52..f570783 100644
      }
      else
      {
-@@ -2771,9 +2867,14 @@ static void PB_ThemedPaint(HTHEME theme, const BUTTON_INFO *infoPtr, HDC hDC, in
+@@ -2751,9 +2846,14 @@ static void PB_ThemedPaint(HTHEME theme, const BUTTON_INFO *infoPtr, HDC hDC, in
      {
          DrawThemeParentBackground(infoPtr->hwnd, hDC, NULL);
          /* Tests show that the brush from WM_CTLCOLORBTN is used for filling background after a
@@ -256,7 +272,7 @@ index 9128e52..f570783 100644
      }
      DrawThemeBackground(theme, hDC, BP_PUSHBUTTON, state, &bgRect, NULL);
  
-@@ -3225,7 +3326,7 @@ static void CL_ThemedPaint(HTHEME theme, const BUTTON_INFO *infoPtr, HDC hDC, in
+@@ -3205,7 +3305,7 @@ static void CL_ThemedPaint(HTHEME theme, const BUTTON_INFO *infoPtr, HDC hDC, in
      }
  }
  
@@ -265,7 +281,7 @@ index 9128e52..f570783 100644
  {
      WNDCLASSW wndClass;
  
-@@ -3236,6 +3337,19 @@ void BUTTON_Register(void)
+@@ -3216,6 +3316,19 @@ void BUTTON_Register(void)
      wndClass.cbWndExtra = sizeof(BUTTON_INFO *);
      wndClass.hCursor = LoadCursorW(0, (LPWSTR)IDC_ARROW);
      wndClass.hbrBackground = NULL;
@@ -287,7 +303,7 @@ index 9128e52..f570783 100644
 +    return GetClassInfoW(COMCTL32_hModule, L"Win4WineStartButton", &wc);
 +}
 diff --git a/dlls/comctl32_v6/comctl32_v6.spec b/dlls/comctl32_v6/comctl32_v6.spec
-index 73f2590..74ecd1f 100644
+index 73f259062..74ecd1fb1 100644
 --- a/dlls/comctl32_v6/comctl32_v6.spec
 +++ b/dlls/comctl32_v6/comctl32_v6.spec
 @@ -198,3 +198,4 @@
@@ -296,10 +312,10 @@ index 73f2590..74ecd1f 100644
  @ stdcall _TrackMouseEvent(ptr)
 +@ stdcall Win4WineRegisterStartButton()
 diff --git a/dlls/user32/win.c b/dlls/user32/win.c
-index fa43b4e..86b0fff 100644
+index b066c0cc3..734650444 100644
 --- a/dlls/user32/win.c
 +++ b/dlls/user32/win.c
-@@ -292,6 +292,24 @@ HWND WIN_CreateWindowEx( CREATESTRUCTW *cs, LPCWSTR className, HINSTANCE module,
+@@ -270,6 +270,24 @@ HWND WIN_CreateWindowEx( CREATESTRUCTW *cs, LPCWSTR className, HINSTANCE module,
      WCHAR name_buf[8];
      HMENU menu;
  

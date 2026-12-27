@@ -11,29 +11,17 @@ ended (the shell's Run box opening H:\plain.txt ended the shell).
 Change: implement it with the policy's list, else Windows' default list.
 Evidence: Windows 7's Run box opens H:\plain.txt in Notepad.
 Scope: a new export.
+Upstream: good: a documented function with the default list of Windows; needs a
+test.
 ---
- dlls/advapi32/advapi32.spec |  2 +-
- dlls/advapi32/security.c    | 28 ++++++++++++++++++++++++++++
- 2 files changed, 29 insertions(+), 1 deletion(-)
+ dlls/advapi32/security.c | 37 ++++++++++++++++++++++++++++---------
+ 1 file changed, 28 insertions(+), 9 deletions(-)
 
-diff --git a/dlls/advapi32/advapi32.spec b/dlls/advapi32/advapi32.spec
-index 4a9db82..d8b67d6 100644
---- a/dlls/advapi32/advapi32.spec
-+++ b/dlls/advapi32/advapi32.spec
-@@ -726,7 +726,7 @@
- # @ stub SaferiChangeRegistryScope
- # @ stub SaferiCompareTokenLevels
- # @ stub SaferiIsDllAllowed
--# @ stub SaferiIsExecutableFileType
-+@ stdcall SaferiIsExecutableFileType(wstr long)
- # @ stub SaferiPopulateDefaultsInRegistry
- # @ stub SaferiRecordEventLogEntry
- # @ stub SaferiReplaceProcessThreadTokens
 diff --git a/dlls/advapi32/security.c b/dlls/advapi32/security.c
-index d9a8b68..b6dca4b 100644
+index b6f91af85..e0a6dd439 100644
 --- a/dlls/advapi32/security.c
 +++ b/dlls/advapi32/security.c
-@@ -3120,6 +3120,34 @@ BOOL WINAPI SaferComputeTokenFromLevel(SAFER_LEVEL_HANDLE handle, HANDLE token,
+@@ -3131,6 +3131,34 @@ BOOL WINAPI SaferComputeTokenFromLevel(SAFER_LEVEL_HANDLE handle, HANDLE token,
      return TRUE;
  }
  
@@ -67,4 +55,20 @@ index d9a8b68..b6dca4b 100644
 +
  /******************************************************************************
   * SaferCloseLevel   [ADVAPI32.@]
+  */
+@@ -3200,15 +3228,6 @@ BOOL WINAPI SaferSetLevelInformation(SAFER_LEVEL_HANDLE handle, SAFER_OBJECT_INF
+     return FALSE;
+ }
+ 
+-/******************************************************************************
+- * SaferiIsExecutableFileType   [ADVAPI32.@]
+- */
+-BOOL WINAPI SaferiIsExecutableFileType(const WCHAR *path, BOOLEAN shell_execute)
+-{
+-    FIXME("(%s, %u) stub\n", debugstr_w(path), shell_execute);
+-    return FALSE;
+-}
+-
+ /******************************************************************************
+  * LookupSecurityDescriptorPartsA   [ADVAPI32.@]
   */

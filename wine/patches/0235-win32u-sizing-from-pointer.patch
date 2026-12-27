@@ -34,12 +34,12 @@ Upstream: maybe: measured on XP with probes and for every window, but it changes
  1 file changed, 18 insertions(+), 1 deletion(-)
 
 diff --git a/dlls/win32u/defwnd.c b/dlls/win32u/defwnd.c
-index 2e017b0..c37b452 100644
+index b111b9b33..17cbc9fba 100644
 --- a/dlls/win32u/defwnd.c
 +++ b/dlls/win32u/defwnd.c
-@@ -750,7 +750,9 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
+@@ -746,7 +746,9 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
  {
-     DWORD msg_pos = NtUserGetThreadInfo()->message_pos;
+     DWORD msg_pos = NtUserGetMessagePos();
      BOOL thickframe, drag_full_windows = TRUE, moved = FALSE, snap, zoomed;
 -    RECT sizing_rect, mouse_rect, orig_rect;
 +    RECT sizing_rect, mouse_rect, orig_rect, pointer_rect, rect;
@@ -48,7 +48,7 @@ index 2e017b0..c37b452 100644
      UINT hittest = wparam & 0x0f;
      UINT syscommand = wparam & 0xfff0;
      UINT style = get_window_long( hwnd, GWL_STYLE );
-@@ -812,7 +814,13 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
+@@ -808,7 +810,13 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
      {
          parent = 0;
          mouse_rect = get_virtual_screen_rect( get_thread_dpi(), MDT_DEFAULT );
@@ -62,7 +62,7 @@ index 2e017b0..c37b452 100644
  
      if (on_left_border( hittest ))
      {
-@@ -918,6 +926,7 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
+@@ -914,6 +922,7 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
  
              SetRect( &rect, pt.x, pt.y, pt.x, pt.y );
              info = monitor_info_from_rect( rect, get_thread_dpi() );
@@ -70,7 +70,7 @@ index 2e017b0..c37b452 100644
              pt.x = max( pt.x, info.rcWork.left );
              pt.x = min( pt.x, info.rcWork.right - 1 );
              pt.y = max( pt.y, info.rcWork.top );
-@@ -933,6 +942,7 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
+@@ -929,6 +938,7 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
              if (abs( dx ) <= get_system_metrics( SM_CXDRAG ) && abs( dy ) <= get_system_metrics( SM_CYDRAG ))
                  continue;
              if (!restore_moving_window( hwnd, &sizing_rect, capture_point )) continue;
@@ -78,7 +78,7 @@ index 2e017b0..c37b452 100644
              zoomed = FALSE;
          }
  
-@@ -942,7 +952,10 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
+@@ -938,7 +948,10 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
              {
                  moved = TRUE;
                  if (snap && hittest == HTCAPTION && msg.message == WM_MOUSEMOVE)
@@ -89,7 +89,7 @@ index 2e017b0..c37b452 100644
                  if (!drag_full_windows)
                      draw_moving_frame( parent, hdc, &sizing_rect, thickframe );
              }
-@@ -951,12 +964,16 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
+@@ -947,12 +960,16 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
              else
              {
                  if (!drag_full_windows) draw_moving_frame( parent, hdc, &sizing_rect, thickframe );

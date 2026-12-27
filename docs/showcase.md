@@ -320,7 +320,7 @@ files works again in the older pane too ([plan](../plans/search-companion.md)).
 ## 3D screen savers in the preview
 
 Display Properties » **Screen Saver** shows XP's OpenGL screen savers (3D Pipes, 3D Flying Objects, 3D Text) running in its
-little monitor. Wine is now built with XComposite, taken from upstream win4wine, and Wine 0244 puts the picture on the
+little monitor. Wine is now built with XComposite, taken from upstream win4wine, and Wine 0244 (in Wine itself since 12) puts the picture on the
 preview, which the screen saver's own process draws into
 ([plans/upstream-followup-2026-12-13.md](../plans/upstream-followup-2026-12-13.md)).
 

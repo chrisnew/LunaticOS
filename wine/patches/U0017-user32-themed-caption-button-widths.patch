@@ -71,10 +71,10 @@ Upstream: no: behind the opt-in and the shell kind, through Win4Wine registry va
  7 files changed, 269 insertions(+), 53 deletions(-)
 
 diff --git a/dlls/user32/sysparams.c b/dlls/user32/sysparams.c
-index 62efc1d..d536555 100644
+index 09973d3f1..9fb2290a5 100644
 --- a/dlls/user32/sysparams.c
 +++ b/dlls/user32/sysparams.c
-@@ -24,6 +24,7 @@
+@@ -23,6 +23,7 @@
  #include "controls.h"
  #include "wine/asm.h"
  #include "wine/debug.h"
@@ -82,7 +82,7 @@ index 62efc1d..d536555 100644
  
  WINE_DEFAULT_DEBUG_CHANNEL(system);
  
-@@ -246,6 +247,63 @@ BOOL WINAPI SystemParametersInfoForDpi( UINT action, UINT val, PVOID ptr, UINT w
+@@ -245,6 +246,63 @@ BOOL WINAPI SystemParametersInfoForDpi( UINT action, UINT val, PVOID ptr, UINT w
  /***********************************************************************
   *		SystemParametersInfoW (USER32.@)
   */
@@ -146,7 +146,7 @@ index 62efc1d..d536555 100644
  /* win4wine: the mouse and keyboard settings that the Linux system applies too
   * (Mouse and Keyboard Properties), passed to the session's settings helper
   * (WIN4WINE_SETTINGS, session/settings.c), which sets the X server's or the
-@@ -289,6 +347,11 @@ static void linux_input_settings( UINT action )
+@@ -288,6 +346,11 @@ static void linux_input_settings( UINT action )
  BOOL WINAPI SystemParametersInfoW( UINT action, UINT val, void *ptr, UINT winini )
  {
      BOOL ret = NtUserSystemParametersInfo( action, val, ptr, winini );
@@ -158,7 +158,7 @@ index 62efc1d..d536555 100644
      if (ret && (action == SPI_SETDESKWALLPAPER || action == SPI_SETDESKPATTERN))
          ret = update_desktop_wallpaper();
      if (ret) linux_input_settings( action );
-@@ -440,6 +503,12 @@ BOOL WINAPI SystemParametersInfoA( UINT uiAction, UINT uiParam,
+@@ -439,6 +502,12 @@ BOOL WINAPI SystemParametersInfoA( UINT uiAction, UINT uiParam,
   */
  INT WINAPI GetSystemMetrics( INT index )
  {
@@ -172,7 +172,7 @@ index 62efc1d..d536555 100644
  }
  
 diff --git a/dlls/uxtheme/Makefile.in b/dlls/uxtheme/Makefile.in
-index b78a482..341b341 100644
+index c46d650d6..04ffc8b55 100644
 --- a/dlls/uxtheme/Makefile.in
 +++ b/dlls/uxtheme/Makefile.in
 @@ -1,7 +1,7 @@
@@ -183,9 +183,9 @@ index b78a482..341b341 100644
 +IMPORTS   = user32 gdi32 advapi32 win32u
  DELAYIMPORTS = msimg32 windowscodecs
  
- SOURCES = \
+ VER_FILEDESCRIPTION_STR = "Wine uxtheme"
 diff --git a/dlls/uxtheme/font-profile.c b/dlls/uxtheme/font-profile.c
-index 8b0d896..68b773d 100644
+index 8b0d8969d..68b773d7c 100644
 --- a/dlls/uxtheme/font-profile.c
 +++ b/dlls/uxtheme/font-profile.c
 @@ -17,6 +17,7 @@
@@ -206,7 +206,7 @@ index 8b0d896..68b773d 100644
          dirty |= read_font(key, L"CaptionFont", 96, &metrics.lfCaptionFont);
          dirty |= read_font(key, L"SmallCaptionFont", 96, &metrics.lfSmCaptionFont);
 diff --git a/dlls/uxtheme/msstyles.c b/dlls/uxtheme/msstyles.c
-index 40dbd3c..788d649 100644
+index fcc34dac9..9611f6f77 100644
 --- a/dlls/uxtheme/msstyles.c
 +++ b/dlls/uxtheme/msstyles.c
 @@ -38,6 +38,7 @@
@@ -286,7 +286,7 @@ index 40dbd3c..788d649 100644
          }
          SystemParametersInfoW (SPI_SETICONTITLELOGFONT, sizeof (state->iconTitleFont),
 diff --git a/dlls/uxtheme/system.c b/dlls/uxtheme/system.c
-index 0b736a3..bd1b278 100644
+index 5c63a75e1..c2779aff5 100644
 --- a/dlls/uxtheme/system.c
 +++ b/dlls/uxtheme/system.c
 @@ -35,6 +35,7 @@
@@ -433,7 +433,7 @@ index 0b736a3..bd1b278 100644
      {
          if (SUCCEEDED(hr)) UXTHEME_ApplyExternalFonts(tf);
 diff --git a/dlls/uxtheme/uxtheme.spec b/dlls/uxtheme/uxtheme.spec
-index a81b232..77dc726 100644
+index f52a719f2..61b90d53d 100644
 --- a/dlls/uxtheme/uxtheme.spec
 +++ b/dlls/uxtheme/uxtheme.spec
 @@ -32,9 +32,9 @@
@@ -450,7 +450,7 @@ index a81b232..77dc726 100644
  47 stdcall DrawThemeBackgroundEx(ptr ptr long long ptr ptr)
  48 stdcall -noname GetThemeParseErrorInfo(ptr)
 diff --git a/dlls/uxtheme/window.c b/dlls/uxtheme/window.c
-index d2a0f6a..3ecef3e 100644
+index d2a0f6ab2..3ecef3ebc 100644
 --- a/dlls/uxtheme/window.c
 +++ b/dlls/uxtheme/window.c
 @@ -30,6 +30,7 @@

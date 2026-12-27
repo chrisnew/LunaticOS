@@ -32,6 +32,7 @@ writes Japanese, full-width and half-width text with WriteConsoleW gives
 the same pixels on the reference XP and in Wine (8x18 cells, text and
 cursor); GetConsoleFontSize and GetTextMetrics were measured on both.
 Scope: only with WIN4WINE_EXTERNAL_SHELL in the console's environment.
+Upstream: no: behind the opt-in; XP's double-byte console cells.
 ---
  programs/conhost/conhost.c |  67 +++++++++++++++++----
  programs/conhost/conhost.h |   7 ++-
@@ -39,18 +40,18 @@ Scope: only with WIN4WINE_EXTERNAL_SHELL in the console's environment.
  3 files changed, 182 insertions(+), 38 deletions(-)
 
 diff --git a/programs/conhost/conhost.c b/programs/conhost/conhost.c
-index 8298743..348b6a8 100644
+index d5cd1d785..332b90d4c 100644
 --- a/programs/conhost/conhost.c
 +++ b/programs/conhost/conhost.c
-@@ -26,6 +26,7 @@
+@@ -25,6 +25,7 @@
+ #include "conhost.h"
  
- #include "wine/server.h"
  #include "wine/debug.h"
 +#include "wine/win4wine.h"
+ #include "mmsystem.h"
  
  WINE_DEFAULT_DEBUG_CHANNEL(console);
- 
-@@ -434,8 +435,43 @@ static void new_line( struct screen_buffer *screen_buffer, RECT *update_rect )
+@@ -439,8 +440,43 @@ static void new_line( struct screen_buffer *screen_buffer, RECT *update_rect )
      }
  }
  
@@ -94,7 +95,7 @@ index 8298743..348b6a8 100644
      if (screen_buffer->cursor_x == screen_buffer->width)
      {
          screen_buffer->cursor_x = 0;
-@@ -451,13 +487,20 @@ static void write_char( struct screen_buffer *screen_buffer, WCHAR ch, RECT *upd
+@@ -456,13 +492,20 @@ static void write_char( struct screen_buffer *screen_buffer, WCHAR ch, RECT *upd
          new_line( screen_buffer, update_rect );
      }
  
@@ -119,7 +120,7 @@ index 8298743..348b6a8 100644
  }
  
  static NTSTATUS read_complete( struct console *console, NTSTATUS status, const void *buf, size_t size, int signal )
-@@ -1211,10 +1254,10 @@ static const struct edit_line_key_map win32_key_map[] =
+@@ -1227,10 +1270,10 @@ static const struct edit_line_key_map win32_key_map[] =
  };
  #undef CTRL
  
@@ -132,7 +133,7 @@ index 8298743..348b6a8 100644
      return offset;
  }
  
-@@ -1234,7 +1277,7 @@ static void update_read_output( struct console *console, BOOL newline )
+@@ -1250,7 +1293,7 @@ static void update_read_output( struct console *console, BOOL newline )
  
          hide_tty_cursor( screen_buffer->console );
  
@@ -141,7 +142,7 @@ index 8298743..348b6a8 100644
          screen_buffer->cursor_x = (ctx->home_x + offset) % screen_buffer->width;
          screen_buffer->cursor_y = ctx->home_y + (ctx->home_x + offset) / screen_buffer->width;
          for (j = ctx->update_begin; j <= ctx->update_end; j++)
-@@ -1250,7 +1293,7 @@ static void update_read_output( struct console *console, BOOL newline )
+@@ -1266,7 +1309,7 @@ static void update_read_output( struct console *console, BOOL newline )
              else
              {
                  write_char( screen_buffer, ctx->buf[j], &update_rect, &ctx->home_y );
@@ -150,7 +151,7 @@ index 8298743..348b6a8 100644
              }
          }
          end_offset = ctx->end_offset;
-@@ -1268,7 +1311,7 @@ static void update_read_output( struct console *console, BOOL newline )
+@@ -1284,7 +1327,7 @@ static void update_read_output( struct console *console, BOOL newline )
  
      if (newline)
      {
@@ -159,7 +160,7 @@ index 8298743..348b6a8 100644
          screen_buffer->cursor_x = 0;
          screen_buffer->cursor_y = ctx->home_y + (ctx->home_x + offset) / screen_buffer->width;
          if (++screen_buffer->cursor_y >= screen_buffer->height)
-@@ -1276,7 +1319,7 @@ static void update_read_output( struct console *console, BOOL newline )
+@@ -1292,7 +1335,7 @@ static void update_read_output( struct console *console, BOOL newline )
      }
      else
      {
@@ -168,7 +169,7 @@ index 8298743..348b6a8 100644
          screen_buffer->cursor_y = ctx->home_y + (ctx->home_x + offset) / screen_buffer->width;
          if (screen_buffer->cursor_y < screen_buffer->height)
          {
-@@ -1482,7 +1525,7 @@ static NTSTATUS read_console( struct console *console, unsigned int ioctl, size_
+@@ -1498,7 +1541,7 @@ static NTSTATUS read_console( struct console *console, unsigned int ioctl, size_
      ctx->status = STATUS_PENDING;
      if (initial_len && edit_line_grow( console, initial_len + 1 ))
      {
@@ -177,7 +178,7 @@ index 8298743..348b6a8 100644
          if (offset > ctx->home_x)
          {
              int deltay;
-@@ -2092,7 +2135,7 @@ static NTSTATUS set_output_info( struct screen_buffer *screen_buffer,
+@@ -2108,7 +2151,7 @@ static NTSTATUS set_output_info( struct screen_buffer *screen_buffer,
          if (!height) height = 12;
          if (info->font_weight >= FW_SEMIBOLD) weight = FW_BOLD;
  
@@ -187,7 +188,7 @@ index 8298743..348b6a8 100644
  
      if (is_active( screen_buffer ))
 diff --git a/programs/conhost/conhost.h b/programs/conhost/conhost.h
-index d348515..55cd99c 100644
+index a0b8b7241..1cbb4d592 100644
 --- a/programs/conhost/conhost.h
 +++ b/programs/conhost/conhost.h
 @@ -144,7 +144,7 @@ NTSTATUS change_screen_buffer_size( struct screen_buffer *screen_buffer, int new
@@ -212,7 +213,7 @@ index d348515..55cd99c 100644
  
  /* strings */
 diff --git a/programs/conhost/window.c b/programs/conhost/window.c
-index f8fc701..c52b706 100644
+index f8fc7016a..c52b7069e 100644
 --- a/programs/conhost/window.c
 +++ b/programs/conhost/window.c
 @@ -25,6 +25,7 @@

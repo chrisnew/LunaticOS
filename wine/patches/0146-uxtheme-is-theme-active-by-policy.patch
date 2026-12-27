@@ -12,16 +12,18 @@ never changed the style.
 Change: ordinal 73 is IsThemeActiveByPolicy, TRUE only when the SetVisualStyle
 policy value is set (HKLM or HKCU ...\Policies\System).
 Scope: callers of uxtheme ordinal 73; BufferedPaintClear keeps its name.
+Upstream: maybe: XP's ordinal 73, undocumented; later Windows may number it
+otherwise.
 ---
  dlls/uxtheme/system.c     | 23 +++++++++++++++++++++++
  dlls/uxtheme/uxtheme.spec |  1 +
  2 files changed, 24 insertions(+)
 
 diff --git a/dlls/uxtheme/system.c b/dlls/uxtheme/system.c
-index 2fafbe4..1f5501d 100644
+index 188916e2d..5c63a75e1 100644
 --- a/dlls/uxtheme/system.c
 +++ b/dlls/uxtheme/system.c
-@@ -1271,6 +1271,29 @@ HRESULT WINAPI DrawNCPreview(HDC hdc, DWORD flags, RECT *preview, LPCWSTR file,
+@@ -1344,6 +1344,29 @@ HRESULT WINAPI DrawNCPreview(HDC hdc, DWORD flags, RECT *preview, LPCWSTR file,
      return S_OK;
  }
  
@@ -52,7 +54,7 @@ index 2fafbe4..1f5501d 100644
   *      QueryThemeServices                                 (UXTHEME.1)
   *
 diff --git a/dlls/uxtheme/uxtheme.spec b/dlls/uxtheme/uxtheme.spec
-index 4ba8ac9..9eed477 100644
+index 68873ee97..8301bb304 100644
 --- a/dlls/uxtheme/uxtheme.spec
 +++ b/dlls/uxtheme/uxtheme.spec
 @@ -44,6 +44,7 @@
@@ -60,6 +62,6 @@ index 4ba8ac9..9eed477 100644
  63 stub -noname MarkSelection
  65 stdcall -noname SetSystemVisualStyle(wstr wstr wstr long)
 +73 stdcall -noname IsThemeActiveByPolicy()
- 104 stdcall -noname RefreshImmersiveColorPolicyState()
- 132 stdcall -noname ShouldAppsUseDarkMode()
- 133 stdcall -noname AllowDarkModeForWindow(ptr long)
+ 95 stdcall GetImmersiveColorFromColorSetEx(long long long long)
+ 96 stdcall -noname GetImmersiveColorTypeFromName(wstr)
+ 98 stdcall GetImmersiveUserColorSetPreference(long long)

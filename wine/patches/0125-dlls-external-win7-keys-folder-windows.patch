@@ -48,6 +48,8 @@ a 201,216,234 border).
 Scope: the marshaler change only with WIN4WINE_SHELL=win7, the
 composition only in w7-explorer.exe with it; the other changes are new
 64-bit exports.
+Upstream: no: mostly behind WIN4WINE_SHELL=win7, with answers made for that
+shell.
 ---
  dlls/combase/marshal.c    | 25 +++++++++++++++++++++++-
  dlls/dwmapi/dwmapi.spec   |  6 ++++--
@@ -56,7 +58,7 @@ composition only in w7-explorer.exe with it; the other changes are new
  4 files changed, 102 insertions(+), 3 deletions(-)
 
 diff --git a/dlls/combase/marshal.c b/dlls/combase/marshal.c
-index f638604..c5c63c2 100644
+index 6e3d35ce5..04ed26c34 100644
 --- a/dlls/combase/marshal.c
 +++ b/dlls/combase/marshal.c
 @@ -28,6 +28,7 @@
@@ -67,7 +69,7 @@ index f638604..c5c63c2 100644
  
  WINE_DEFAULT_DEBUG_CHANNEL(ole);
  
-@@ -299,6 +300,9 @@ static HRESULT WINAPI ftmarshaler_GetMarshalSizeMax(IMarshal *iface, REFIID riid
+@@ -291,6 +292,9 @@ static HRESULT WINAPI ftmarshaler_GetMarshalSizeMax(IMarshal *iface, REFIID riid
      return hr;
  }
  
@@ -77,7 +79,7 @@ index f638604..c5c63c2 100644
  static HRESULT WINAPI ftmarshaler_MarshalInterface(IMarshal *iface, IStream *stream, REFIID riid,
          void *pv, DWORD dest_context, void *pvDestContext, DWORD mshlflags)
  {
-@@ -317,6 +321,17 @@ static HRESULT WINAPI ftmarshaler_MarshalInterface(IMarshal *iface, IStream *str
+@@ -309,6 +313,17 @@ static HRESULT WINAPI ftmarshaler_MarshalInterface(IMarshal *iface, IStream *str
  
          data.value = 0;
          hr = IUnknown_QueryInterface((IUnknown *)pv, riid, (void **)&data.object);
@@ -95,7 +97,7 @@ index f638604..c5c63c2 100644
          if (FAILED(hr))
              return hr;
  
-@@ -361,7 +376,15 @@ static HRESULT WINAPI ftmarshaler_UnmarshalInterface(IMarshal *iface, IStream *s
+@@ -353,7 +368,15 @@ static HRESULT WINAPI ftmarshaler_UnmarshalInterface(IMarshal *iface, IStream *s
      hr = IStream_Read(stream, &unknown_guid, sizeof(unknown_guid), NULL);
      if (hr != S_OK) return STG_E_READFAULT;
  
@@ -113,7 +115,7 @@ index f638604..c5c63c2 100644
          IUnknown_Release(data.object);
  
 diff --git a/dlls/dwmapi/dwmapi.spec b/dlls/dwmapi/dwmapi.spec
-index d899a7a..a6e82ef 100644
+index e69c3e3e8..dc0199d52 100644
 --- a/dlls/dwmapi/dwmapi.spec
 +++ b/dlls/dwmapi/dwmapi.spec
 @@ -10,14 +10,16 @@
@@ -136,7 +138,7 @@ index d899a7a..a6e82ef 100644
  126 stub DwmpDxUnbindSwapChain
  127 stdcall -noname DwmpGetColorizationParameters(ptr)
 diff --git a/dlls/dwmapi/dwmapi_main.c b/dlls/dwmapi/dwmapi_main.c
-index 4b881b4..bf3a5df 100644
+index 49e05cd20..778fcf683 100644
 --- a/dlls/dwmapi/dwmapi_main.c
 +++ b/dlls/dwmapi/dwmapi_main.c
 @@ -29,9 +29,28 @@
@@ -177,9 +179,9 @@ index 4b881b4..bf3a5df 100644
      version.dwOSVersionInfoSize = sizeof(version);
      if (!RtlGetVersion(&version))
          *enabled = (version.dwMajorVersion > 6 || (version.dwMajorVersion == 6 && version.dwMinorVersion >= 3));
-@@ -376,3 +397,32 @@ HRESULT WINAPI DwmpGetColorizationParameters(void *params)
-     FIXME("(%p) stub\n", params);
-     return E_NOTIMPL;
+@@ -385,3 +406,32 @@ HRESULT WINAPI DwmShowContact(DWORD pointer_id, enum DWM_SHOWCONTACT showcontact
+     FIXME("pointer_id %#lx, showcontact %#x stub\n", pointer_id, showcontact);
+     return S_OK;
  }
 +
 +/**********************************************************************
@@ -211,10 +213,10 @@ index 4b881b4..bf3a5df 100644
 +    return E_NOTIMPL;
 +}
 diff --git a/dlls/ole32/ole32.spec b/dlls/ole32/ole32.spec
-index c600bc3..1359493 100644
+index 1db014183..376130548 100644
 --- a/dlls/ole32/ole32.spec
 +++ b/dlls/ole32/ole32.spec
-@@ -126,13 +126,21 @@
+@@ -127,13 +127,21 @@
  @ stub GetHookInterface
  @ stdcall GetRunningObjectTable(long ptr)
  @ stdcall HACCEL_UserFree(ptr ptr) combase.HACCEL_UserFree
@@ -236,7 +238,7 @@ index c600bc3..1359493 100644
  @ stdcall HBRUSH_UserFree(ptr ptr) combase.HBRUSH_UserFree
  @ stdcall HBRUSH_UserMarshal(ptr ptr ptr) combase.HBRUSH_UserMarshal
  @ stdcall HBRUSH_UserSize(ptr long ptr) combase.HBRUSH_UserSize
-@@ -146,17 +154,29 @@
+@@ -147,17 +155,29 @@
  @ stdcall HENHMETAFILE_UserSize(ptr long ptr)
  @ stdcall HENHMETAFILE_UserUnmarshal(ptr ptr ptr)
  @ stdcall HGLOBAL_UserFree(ptr ptr) combase.HGLOBAL_UserFree
@@ -266,7 +268,7 @@ index c600bc3..1359493 100644
  @ stdcall HMETAFILEPICT_UserFree(ptr ptr)
  @ stdcall HMETAFILEPICT_UserMarshal(ptr ptr ptr)
  @ stdcall HMETAFILEPICT_UserSize(ptr long ptr)
-@@ -170,9 +190,13 @@
+@@ -171,9 +191,13 @@
  @ stdcall HPALETTE_UserSize(ptr long ptr) combase.HPALETTE_UserSize
  @ stdcall HPALETTE_UserUnmarshal(ptr ptr ptr) combase.HPALETTE_UserUnmarshal
  @ stdcall HWND_UserFree(ptr ptr) combase.HWND_UserFree

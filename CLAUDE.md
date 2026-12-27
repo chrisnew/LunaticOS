@@ -1,6 +1,6 @@
 # LunaticOS
 
-A Windows XP desktop for old netbooks, built on Debian: XP's own explorer.exe running on a patched Wine 11.0, with a WM and a
+A Windows XP desktop for old netbooks, built on Debian: XP's own explorer.exe running on a patched Wine 12.0-rc3, with a WM and a
 proxy that give Linux windows real XP frames and taskbar buttons. It is a personal fork of
 [mikuta0407/win4wine](https://github.com/mikuta0407/win4wine), and it now goes its own way under its own name, LunaticOS.
 **Nothing is sent upstream any more**, so there is no need to keep changes small for review or in upstream's shape.

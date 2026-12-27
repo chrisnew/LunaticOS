@@ -1,11 +1,8 @@
 # Plan: move from Wine 11.0 to Wine 12
 
-Status (2026-12-27): **prepared on branch `wine-12`** (worktree `.local/wine12`, not pushed); master stays on Wine 11.0. 12.0 is not
-out: 12.0-rc3 is still the newest tag, so the branch builds that (`wine/upstream.env`) until then. Today's series on rc3: 288 of 346
-patches clean, 57 conflicts, 1 empty. The tools for porting are made and tried ([How to port](#how-to-port)); **no patch is ported yet**,
-so `wine/build.sh` without `--unpatched` stops on this branch at the first conflict. An unpatched rc3 is built and compared with our
-Wine by the probes ([below](#the-probes-on-unpatched-120-rc3)): of the fixes they can judge, Wine made one itself (0161) and probably 0032.
-Next: task 3, once the first open question is answered.
+Status (2026-12-27): **the whole series is ported to 12.0-rc3** on branch `wine-12` (worktree `.local/wine12`, not pushed): 339 patches, 7
+dropped ([The port](#the-port)). Master stays on Wine 11.0. 12.0 is not out; rc3 is the newest tag. Building and testing are going on (tasks 4
+and 5); nothing was reported to upstream yet.
 Open questions: [below](#open-questions).
 
 ## The branch
@@ -96,6 +93,32 @@ rc3 builds in our container as it is (the packages of `wine/container-build.sh` 
   They are for task 5.
 - Results, not in Git: `.local/wine12/.local/probes/` and `probes-optin/`. The control, unpatched 11.0, is in `.local/wine11`.
 
+## The port
+
+2026-12-27, on rc3. 91 patch files changed, the other 248 fit as they were. Dropped (table in [docs/patches.md](../docs/patches.md#dropped-with-wine-12)):
+0037, 0161, 0209, 0244, 0249, U0010, U0036. **0032 stays** after all: Wine's own change passes the probe, but the patch does more, and XP's
+shut down screen was not looked at without it.
+
+What to know of the patches that are different now:
+
+- **0242, 0013** (device tree, Hardware tabs): cfgmgr32 is the real module now, and setupapi forwards to it. Our device tree, status, log
+  configuration and profile functions are in cfgmgr32.c; Wine's own parent property goes before our root.
+- **0225, 0097:** the workgroup and DsRole code is in Wine 12's `wkscli` and `dsrole`.
+- **0163, 0164, 0168, 0169, 0170** (mountmgr): the mount point is the volume's now. Our eject answers first; what it leaves goes to Wine 12's new
+  `cdrom.c`, so real CD drives eject through that. **To check on real hardware:** eject of a disc image and of a stick.
+- **0028:** Wine shares the class icons' handles; ours adds the small icon made from the large one, and the pixels.
+- **U0003, U0039:** Wine 12 has `get_next_active_window`; our order (programs before the taskbar) is in it, so its own minimize uses it too.
+- **U0022:** Wine 12 merges no X events any more. Expose strips are joined in the Expose handler, by the event's `count`.
+- **U0014:** the leave handler is written again on `map_event_coords`; it does nothing while a window has the mouse captured.
+- **U0032:** two lines, in `key_init` and the `create_key` handler. Still needed.
+- **0156:** the property serial lies in `window_shm_t`. **L0023:** a desktop's monitors are set in `desktop_init`.
+- **0220:** Wine finds the zone by name first, ours by `/etc/localtime`'s change.
+- **0066:** `set_control_clipping` is in `dlls/comctl32/commctrl.c`, which both comctl32 modules share.
+
+**A patch that went on cleanly and did not compile, or compiled to something wrong**, happened a dozen times (0060, 0067, 0098, 0103, 0120, 0223, 0250,
+L0003, L0012, L0023, U0014; the size of `class_info` in 0028): names, arguments and helpers that Wine changed. So for 12.0 a full compile comes
+first. A copy of the ported commits is branch `port` of `.local/wine12-trial`.
+
 ## How to port
 
 The patches are ported as commits in the trial's repository, `.local/wine12-trial` (a clone of Wine with the tags), and then
@@ -162,16 +185,15 @@ To watch on the EeePC:
   verdict and its evidence up to date (task 3).
 
 - 2026-12-27, the user: the work is on a branch of its own.
+- 2026-12-27, the user: **port on rc3 now, and report to upstream afterwards**: the reply to issue 50 waits for the result.
 
 ## Open questions
 
-1. **Port now on rc3, or wait for 12.0?** Now (recommended): only fixes come between rc3 and 12.0, so a port on rc3 stays valid and a
-   rebase carries it over. Waiting saves that rebase, but starts everything after the event.
-2. **How to split the work with upstream** ([issue 50](https://github.com/mikuta0407/win4wine/issues/50))? They asked what we would like to
+1. **How to split the work with upstream** ([issue 50](https://github.com/mikuta0407/win4wine/issues/50))? They asked what we would like to
    take. Proposal: we port the 48 shared patches in groups and they take them from our branch, they port their 41, we our 9. Or
    half each by area, which needs their work to be ready when ours needs it. The reply below is a draft; it is sent only
    with the user's yes.
-3. **Our patch file names.** Upstream dropped its numbers (`wine-fixes/uxtheme-optional-font-dc.patch`). Ours keep their IDs unless the user
+2. **Our patch file names.** Upstream dropped its numbers (`wine-fixes/uxtheme-optional-font-dc.patch`). Ours keep their IDs unless the user
    wants otherwise: patches are matched by name either way. But `tools/upstream-sync.py` does not know the folders yet:
    `numbers` now says "-" for every patch of theirs, without an error, and `take` and `delta` look in the old place. That has to be mended on
    **master before the next sync**, whatever is decided here.
@@ -204,8 +226,8 @@ To watch on the EeePC:
 | 0b | The branch, its worktree, and the tools: porting as commits, the way back into patches, an unpatched build, the probes on several Wines | done 2026-12-27 |
 | 1 | When 12.0 is out: `wine/series-trial.py` again with its tag, and the port rebased on it | open |
 | 2 | Build an unpatched 12.0 in Docker, beside ours, and run the probes in `tests/` on it: which of our fixes has Wine made itself, which fail differently | done on rc3 2026-12-27; again with 12.0 |
-| 3 | Port the series ([How to port](#how-to-port)); drop what is no longer needed; each patch's header and row say so | open |
-| 4 | Build from configure, `wine/build.sh`, `w4w` and `scripts/setup.sh` on the new version, with its Mono | open |
+| 3 | Port the series ([How to port](#how-to-port)); drop what is no longer needed; each patch's header and row say so | done on rc3 2026-12-27 ([The port](#the-port)); for 12.0 only a rebase |
+| 4 | Build from configure, `wine/build.sh`, `w4w` and `scripts/setup.sh` on the new version, with its Mono | in progress on rc3 |
 | 5 | The bench: a whole session, the probes, the WM's steps, a fresh and an updated prefix | open |
 | 6 | The EeePC (only with the user's yes, and with the old install kept): start time, memory, requests, typing, dragging, AoE 2, against the numbers in `tools/eeepc/README.md` | open |
 

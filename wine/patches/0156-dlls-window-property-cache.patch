@@ -32,13 +32,13 @@ Scope: all programs; only GetProp's server requests change.
 Upstream: maybe: a cache, whose invalidation must be exact, and a protocol change
 ---
  dlls/win32u/window.c           | 97 +++++++++++++++++++++++++++++++++++++++++-
- include/wine/server_protocol.h |  3 +-
- server/protocol.def            |  1 +
+ include/wine/server_protocol.h |  4 +-
+ server/protocol.def            |  2 +
  server/window.c                | 14 ++++++
- 4 files changed, 112 insertions(+), 3 deletions(-)
+ 4 files changed, 114 insertions(+), 3 deletions(-)
 
 diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
-index 1cdaeca..da953ad 100644
+index 233ad2865..0481fc8a5 100644
 --- a/dlls/win32u/window.c
 +++ b/dlls/win32u/window.c
 @@ -24,6 +24,7 @@
@@ -48,8 +48,8 @@ index 1cdaeca..da953ad 100644
 +#include <pthread.h>
  
  #include "ntstatus.h"
- #define WIN32_NO_STATUS
-@@ -1626,6 +1627,47 @@ int get_window_pixel_format( HWND hwnd )
+ #include "ntgdi_private.h"
+@@ -1812,6 +1813,47 @@ int get_window_pixel_format( HWND hwnd )
      return ret;
  }
  
@@ -97,7 +97,7 @@ index 1cdaeca..da953ad 100644
  /***********************************************************************
   *           NtUserGetProp   (win32u.@)
   *
-@@ -1635,15 +1677,66 @@ int get_window_pixel_format( HWND hwnd )
+@@ -1821,15 +1863,66 @@ int get_window_pixel_format( HWND hwnd )
  HANDLE WINAPI NtUserGetProp( HWND hwnd, const WCHAR *str )
  {
      ULONG_PTR ret = 0;
@@ -167,42 +167,44 @@ index 1cdaeca..da953ad 100644
  }
  
 diff --git a/include/wine/server_protocol.h b/include/wine/server_protocol.h
-index 380d0ac..91ac8e9 100644
+index 26194d92d..ae0a4351b 100644
 --- a/include/wine/server_protocol.h
 +++ b/include/wine/server_protocol.h
-@@ -1055,6 +1055,7 @@ typedef volatile struct
- {
-     struct obj_locator   class;
-     unsigned int         dpi_context;
+@@ -1112,6 +1112,8 @@ typedef volatile struct
+     struct ratio         scale;
+     data_size_t          private_size;
+     data_size_t          extra_size;
 +    unsigned int         prop_serial;
++    int                  __pad;
+     struct window_info   info;
+     char                 extra[];
  } window_shm_t;
- 
- typedef volatile union
-@@ -7142,6 +7143,6 @@ union generic_reply
+@@ -7258,6 +7260,6 @@ union generic_reply
      struct get_shared_icon_reply get_shared_icon_reply;
  };
  
--#define SERVER_PROTOCOL_VERSION 931
-+#define SERVER_PROTOCOL_VERSION 932
+-#define SERVER_PROTOCOL_VERSION 994
++#define SERVER_PROTOCOL_VERSION 995
  
  #endif /* __WINE_WINE_SERVER_PROTOCOL_H */
 diff --git a/server/protocol.def b/server/protocol.def
-index 72a8766..3d763b0 100644
+index 2f4079434..ca0420629 100644
 --- a/server/protocol.def
 +++ b/server/protocol.def
-@@ -1071,6 +1071,7 @@ typedef volatile struct
- {
-     struct obj_locator   class;            /* object locator for the window class shared object */
-     unsigned int         dpi_context;      /* DPI awareness context */
+@@ -1128,6 +1128,8 @@ typedef volatile struct
+     struct ratio         scale;            /* scale ratio of the window monitor */
+     data_size_t          private_size;     /* length of private extra bytes range */
+     data_size_t          extra_size;       /* size of the extra info */
 +    unsigned int         prop_serial;      /* changed with every set or removed window property */
++    int                  __pad;
+     struct window_info   info;             /* window info (GWLP_*) */
+     char                 extra[];          /* extra bytes storage */
  } window_shm_t;
- 
- typedef volatile union
 diff --git a/server/window.c b/server/window.c
-index d58f643..0ebf501 100644
+index 9d06496a5..e853a8d61 100644
 --- a/server/window.c
 +++ b/server/window.c
-@@ -469,6 +469,16 @@ static int add_handle_to_array( struct user_handle_array *array, user_handle_t h
+@@ -556,6 +556,16 @@ static int add_handle_to_array( struct user_handle_array *array, user_handle_t h
      return 1;
  }
  
@@ -219,7 +221,7 @@ index d58f643..0ebf501 100644
  /* set a window property */
  static void set_property( struct window *win, atom_t atom, lparam_t data, enum property_type type )
  {
-@@ -488,6 +498,7 @@ static void set_property( struct window *win, atom_t atom, lparam_t data, enum p
+@@ -575,6 +585,7 @@ static void set_property( struct window *win, atom_t atom, lparam_t data, enum p
          {
              win->properties[i].type = type;
              win->properties[i].data = data;
@@ -227,7 +229,7 @@ index d58f643..0ebf501 100644
              return;
          }
      }
-@@ -515,6 +526,7 @@ static void set_property( struct window *win, atom_t atom, lparam_t data, enum p
+@@ -602,6 +613,7 @@ static void set_property( struct window *win, atom_t atom, lparam_t data, enum p
      win->properties[free].atom = atom;
      win->properties[free].type = type;
      win->properties[free].data = data;
@@ -235,19 +237,19 @@ index d58f643..0ebf501 100644
  }
  
  /* remove a window property */
-@@ -530,6 +542,7 @@ static lparam_t remove_property( struct window *win, atom_t atom )
+@@ -618,6 +630,7 @@ static lparam_t remove_property( struct window *win, atom_t atom )
          {
-             release_atom( table, atom );
-             win->properties[i].type = PROP_TYPE_FREE;
+             if (prop->type == PROP_TYPE_STRING) release_atom( table, atom );
+             prop->type = PROP_TYPE_FREE;
 +            properties_changed( win );
-             return win->properties[i].data;
+             return prop->data;
          }
      }
-@@ -688,6 +701,7 @@ static struct window *create_window( struct window *parent, struct window *owner
-     {
-         shared->class       = class_locator;
-         shared->dpi_context = NTUSER_DPI_PER_MONITOR_AWARE;
-+        shared->prop_serial = 0;
+@@ -776,6 +789,7 @@ static struct window *create_window( struct window *parent, struct window *owner
+         shared->dpi             = dpi;
+         shared->scale           = scale;
+         shared->extra_size      = extra_size;
++        shared->prop_serial     = 0;
+         memset( (void *)shared->extra, 0, extra_size );
      }
      SHARED_WRITE_END;
- 

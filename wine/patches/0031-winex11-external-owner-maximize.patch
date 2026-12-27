@@ -3,24 +3,28 @@ Subject: [PATCH] winex11: let the external shell's window owner compute maximize
 
 Purpose: maximize windows to the rectangle that the window and
 WM_GETMINMAXINFO choose.
-Wine before: a managed window's maximized size came from the WM; the
+Wine before: up to Wine 11 a managed window's maximized size came from the WM; the
 companion WM acknowledges EWMH maximize state but leaves the rectangle to
 the owner, and asynchronous WM resizes could spoil a rapidly restored
 normal rectangle.
-Change: accept the owner's position and size for maximized windows.
+Change: accept the owner's position and size for maximized windows. Wine 12
+sends them to the WM itself; left is that a maximized window's new rectangle
+also goes to the WM when the window's state does not change.
 Minimizing keeps the existing policy.
 Evidence: tests/wine-maximize.c, including a custom WM_GETMINMAXINFO limit.
 Scope: only with WIN4WINE_EXTERNAL_SHELL.
+Upstream: no: behind the opt-in; how our window manager and XP's shell share
+the maximized geometry.
 Old patches: 0041.
 ---
- dlls/winex11.drv/window.c | 13 +++++++++----
- 1 file changed, 9 insertions(+), 4 deletions(-)
+ dlls/winex11.drv/window.c | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
 
 diff --git a/dlls/winex11.drv/window.c b/dlls/winex11.drv/window.c
-index 308a76b..c6a6fe9 100644
+index a5b94556c..fa950354d 100644
 --- a/dlls/winex11.drv/window.c
 +++ b/dlls/winex11.drv/window.c
-@@ -53,6 +53,7 @@
+@@ -52,6 +52,7 @@
  
  #include "wine/debug.h"
  #include "wine/server.h"
@@ -28,19 +32,7 @@ index 308a76b..c6a6fe9 100644
  
  WINE_DEFAULT_DEBUG_CHANNEL(x11drv);
  WINE_DECLARE_DEBUG_CHANNEL(systray);
-@@ -1405,8 +1406,9 @@ static void window_set_config( struct x11drv_win_data *data, RECT rect, BOOL abo
-     XWindowChanges changes;
-     RECT *new_rect = &rect;
- 
--    /* resizing a managed maximized window is not allowed */
--    if ((style & WS_MAXIMIZE) && data->managed)
-+    /* The companion WM delegates maximized geometry to the Wine owner thread.
-+     * Other WMs retain the usual managed-window resize policy. */
-+    if ((style & WS_MAXIMIZE) && data->managed && !win4wine_external_shell())
-     {
-         new_rect->right = new_rect->left + old_rect->right - old_rect->left;
-         new_rect->bottom = new_rect->top + old_rect->bottom - old_rect->top;
-@@ -3313,8 +3315,11 @@ void X11DRV_WindowPosChanged( HWND hwnd, HWND insert_after, HWND owner_hint, UIN
+@@ -3358,8 +3359,11 @@ void X11DRV_WindowPosChanged( HWND hwnd, HWND insert_after, HWND owner_hint, UIN
          return;
      }
  

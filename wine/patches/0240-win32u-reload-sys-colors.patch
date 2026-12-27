@@ -31,10 +31,10 @@ Upstream: maybe: one set of system colors for every process is how Windows works
  4 files changed, 39 insertions(+)
 
 diff --git a/dlls/win32u/message.c b/dlls/win32u/message.c
-index 1a6e749..49fe322 100644
+index cbb4b8c47..5b60e2da5 100644
 --- a/dlls/win32u/message.c
 +++ b/dlls/win32u/message.c
-@@ -2293,6 +2293,9 @@ static LRESULT handle_internal_message( HWND hwnd, UINT msg, WPARAM wparam, LPAR
+@@ -2318,6 +2318,9 @@ static LRESULT handle_internal_message( HWND hwnd, UINT msg, WPARAM wparam, LPAR
      case WM_WINE_DESKWALLPAPER:
          reload_desk_wallpaper( hwnd );
          return 0;
@@ -45,10 +45,10 @@ index 1a6e749..49fe322 100644
          set_window_pixel_format( hwnd, wparam, lparam );
          return 0;
 diff --git a/dlls/win32u/sysparams.c b/dlls/win32u/sysparams.c
-index b28b76e..ea93998 100644
+index b66603a9f..7678e62b2 100644
 --- a/dlls/win32u/sysparams.c
 +++ b/dlls/win32u/sysparams.c
-@@ -7429,6 +7429,21 @@ BOOL WINAPI NtUserSetSysColors( INT count, const INT *colors, const COLORREF *va
+@@ -7689,6 +7689,21 @@ BOOL WINAPI NtUserSetSysColors( INT count, const INT *colors, const COLORREF *va
          if (colors[i] >= 0 && colors[i] < ARRAY_SIZE( system_colors ))
              set_entry( &system_colors[colors[i]], values[i], 0, 0 );
  
@@ -70,7 +70,7 @@ index b28b76e..ea93998 100644
      /* Send WM_SYSCOLORCHANGE message to all windows */
      send_message_timeout( HWND_BROADCAST, WM_SYSCOLORCHANGE, 0, 0,
                            SMTO_ABORTIFHUNG, 2000, FALSE );
-@@ -7437,6 +7452,25 @@ BOOL WINAPI NtUserSetSysColors( INT count, const INT *colors, const COLORREF *va
+@@ -7697,6 +7712,25 @@ BOOL WINAPI NtUserSetSysColors( INT count, const INT *colors, const COLORREF *va
      return TRUE;
  }
  
@@ -97,22 +97,22 @@ index b28b76e..ea93998 100644
   *	     NtUserSetProcessDpiAwarenessContext    (win32u.@)
   */
 diff --git a/dlls/win32u/win32u_private.h b/dlls/win32u/win32u_private.h
-index 39560f2..ea8951d 100644
+index 7824f2857..0a77e177d 100644
 --- a/dlls/win32u/win32u_private.h
 +++ b/dlls/win32u/win32u_private.h
-@@ -163,6 +163,7 @@ extern INT get_display_depth( UNICODE_STRING *name );
- extern RECT get_display_rect( const WCHAR *display );
- extern UINT get_win_monitor_dpi( HWND hwnd, UINT *raw_dpi );
+@@ -180,6 +180,7 @@ extern RECT get_display_rect( const WCHAR *display );
+ extern UINT get_win_monitor_dpi( HWND hwnd );
+ extern struct ratio get_win_monitor_scale( HWND hwnd );
  extern RECT get_primary_monitor_rect( UINT dpi );
 +extern void reload_sys_colors(void);
  extern DWORD get_process_layout(void);
  extern COLORREF get_sys_color( int index );
  extern HBRUSH get_sys_color_brush( unsigned int index );
 diff --git a/include/ntuser.h b/include/ntuser.h
-index f34cb37..d7acc56 100644
+index 47686cf21..25708de97 100644
 --- a/include/ntuser.h
 +++ b/include/ntuser.h
-@@ -693,6 +693,7 @@ enum wine_internal_message
+@@ -688,6 +688,7 @@ enum wine_internal_message
      WM_WINE_REFIT_MAXIMIZED,
      WM_WINE_SETWINDOWPLACEMENT,
      WM_WINE_DESKWALLPAPER,

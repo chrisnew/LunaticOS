@@ -85,11 +85,11 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "98"
+const Version = "99"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
-const monoVersion = "10.4.1"
+const monoVersion = "11.3.0"
 
 // monoState is what the marker says once Wine Mono is registered.
 const monoState = " mono-" + monoVersion

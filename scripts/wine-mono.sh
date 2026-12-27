@@ -12,9 +12,10 @@
 set -euo pipefail
 umask 022
 # The version that Wine's mscoree and appwiz.cpl ask for (WINE_MONO_VERSION), also
-# in w4w/internal/extras. Its files are those of the .msi whose hash Wine 11.0 pins.
-version=10.4.1
-sha256=a16606ef0724202e6a6848ece6e0cbba64d11e2f11aefe744af1d93c6d9f99bb
+# in w4w/internal/extras. It is WineHQ's archive for shared
+# installs, of the release whose .msi Wine 12.0-rc3 pins.
+version=11.3.0
+sha256=54a1b0111c3fe4b785eae688af94d27e64995707ad648b6fee8000381b80d298
 file=wine-mono-$version-x86.tar.xz
 url=https://dl.winehq.org/wine/wine-mono/$version/$file
 dir=${WINE_MONO_DIR:-/usr/share/wine/mono}

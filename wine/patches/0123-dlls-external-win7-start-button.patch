@@ -53,6 +53,7 @@ Scope: only with WIN4WINE_SHELL=win7 and WIN4WINE_EXTERNAL_SHELL, and only
 for layered windows that the taskbar or the Start menu owns (the window
 manager change only for the taskbar's). XP's Start button is a child
 of the taskbar and is not layered.
+Upstream: no: only for Windows 7's Start button in our session.
 ---
  dlls/comctl32_v6/button.c    |  21 +++-
  dlls/win32u/dce.c            |   4 +
@@ -63,7 +64,7 @@ of the taskbar and is not layered.
  6 files changed, 311 insertions(+), 5 deletions(-)
 
 diff --git a/dlls/comctl32_v6/button.c b/dlls/comctl32_v6/button.c
-index aa166bf..1fa5535 100644
+index e9812e0ef..8c773295b 100644
 --- a/dlls/comctl32_v6/button.c
 +++ b/dlls/comctl32_v6/button.c
 @@ -240,9 +240,18 @@ static inline BOOL button_centers_text( LONG window_style )
@@ -85,7 +86,7 @@ index aa166bf..1fa5535 100644
      if (btnPaintFunc[style] && IsWindowVisible(infoPtr->hwnd))
      {
          HDC hdc = GetDC( infoPtr->hwnd );
-@@ -562,6 +571,7 @@ static LRESULT CALLBACK BUTTON_WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
+@@ -541,6 +550,7 @@ static LRESULT CALLBACK BUTTON_WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
          return COMCTL32_ThemeChanged( hWnd, WC_BUTTONW, TRUE, TRUE );
  
      case WM_ERASEBKGND:
@@ -93,7 +94,7 @@ index aa166bf..1fa5535 100644
          if (btn_type == BS_OWNERDRAW)
          {
              HDC hdc = (HDC)wParam;
-@@ -584,6 +594,15 @@ static LRESULT CALLBACK BUTTON_WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
+@@ -563,6 +573,15 @@ static LRESULT CALLBACK BUTTON_WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
          PAINTSTRUCT ps;
          HDC hdc;
  
@@ -109,7 +110,7 @@ index aa166bf..1fa5535 100644
          theme = GetWindowTheme( hWnd );
          hdc = wParam ? (HDC)wParam : BeginPaint( hWnd, &ps );
  
-@@ -736,7 +755,7 @@ static LRESULT CALLBACK BUTTON_WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
+@@ -715,7 +734,7 @@ static LRESULT CALLBACK BUTTON_WindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
      case WM_SETTEXT:
      {
          /* Clear an old text here as Windows does */
@@ -119,10 +120,10 @@ index aa166bf..1fa5535 100644
              HDC hdc = GetDC(hWnd);
              HBRUSH hbrush;
 diff --git a/dlls/win32u/dce.c b/dlls/win32u/dce.c
-index 38fe9dd..9d34962 100644
+index 32f6ac147..55af4beac 100644
 --- a/dlls/win32u/dce.c
 +++ b/dlls/win32u/dce.c
-@@ -616,6 +616,7 @@ W32KAPI void window_surface_flush( struct window_surface *surface )
+@@ -622,6 +622,7 @@ void window_surface_flush( struct window_surface *surface )
      BITMAPINFO *color_info = (BITMAPINFO *)color_buf;
      BITMAPINFO *shape_info = (BITMAPINFO *)shape_buf;
      RECT dirty = surface->rect, bounds;
@@ -130,7 +131,7 @@ index 38fe9dd..9d34962 100644
      void *color_bits;
  
      window_surface_lock( surface );
-@@ -639,9 +640,12 @@ W32KAPI void window_surface_flush( struct window_surface *surface )
+@@ -645,9 +646,12 @@ void window_surface_flush( struct window_surface *surface )
          if (surface->funcs->flush( surface, &surface->rect, &dirty, color_info, color_bits,
                                     shape_changed, shape_info, shape_bits ))
              reset_bounds( &surface->bounds );
@@ -142,14 +143,14 @@ index 38fe9dd..9d34962 100644
 +    if (flushed && have_shell_overlays()) blend_shell_overlays( surface );
  }
  
- W32KAPI void window_surface_set_layered( struct window_surface *surface, COLORREF color_key, UINT alpha_bits, UINT alpha_mask )
+ void window_surface_set_layered( struct window_surface *surface, COLORREF color_key, UINT alpha_bits, UINT alpha_mask )
 diff --git a/dlls/win32u/win32u_private.h b/dlls/win32u/win32u_private.h
-index f68c0ce..99474bc 100644
+index a3c5b2a79..9870a17a7 100644
 --- a/dlls/win32u/win32u_private.h
 +++ b/dlls/win32u/win32u_private.h
-@@ -267,6 +267,8 @@ extern HWND get_hwnd_message_parent(void);
- extern UINT get_window_dpi_awareness_context( HWND hwnd );
+@@ -315,6 +315,8 @@ extern UINT get_window_dpi_awareness_context( HWND hwnd );
  extern MINMAXINFO get_min_max_info( HWND hwnd );
+ extern HWND get_next_active_window( HWND hwnd, BOOL popups );
  extern HWND get_window_relative( HWND hwnd, UINT rel );
 +extern BOOL have_shell_overlays(void);
 +extern void blend_shell_overlays( struct window_surface *owner );
@@ -157,10 +158,10 @@ index f68c0ce..99474bc 100644
  extern HWND is_current_process_window( HWND hwnd );
  extern HWND is_current_thread_window( HWND hwnd );
 diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
-index 64f57d6..b7710ba 100644
+index c2bf8af49..b0ad1b2a7 100644
 --- a/dlls/win32u/window.c
 +++ b/dlls/win32u/window.c
-@@ -2646,6 +2646,226 @@ BOOL WINAPI NtUserSetLayeredWindowAttributes( HWND hwnd, COLORREF key, BYTE alph
+@@ -2847,6 +2847,226 @@ BOOL WINAPI NtUserSetLayeredWindowAttributes( HWND hwnd, COLORREF key, BYTE alph
      return ret;
  }
  
@@ -387,7 +388,7 @@ index 64f57d6..b7710ba 100644
  /*****************************************************************************
   *           UpdateLayeredWindow (win32u.@)
   */
-@@ -2659,6 +2879,8 @@ BOOL WINAPI NtUserUpdateLayeredWindow( HWND hwnd, HDC hdc_dst, const POINT *pts_
+@@ -2860,6 +3080,8 @@ BOOL WINAPI NtUserUpdateLayeredWindow( HWND hwnd, HDC hdc_dst, const POINT *pts_
      struct window_surface *surface;
      RECT surface_rect;
      SIZE offset;
@@ -395,8 +396,8 @@ index 64f57d6..b7710ba 100644
 +    HWND tray = 0;
      BOOL ret = FALSE;
  
-     if (flags & ~(ULW_COLORKEY | ULW_ALPHA | ULW_OPAQUE | ULW_EX_NORESIZE) ||
-@@ -2706,7 +2928,12 @@ BOOL WINAPI NtUserUpdateLayeredWindow( HWND hwnd, HDC hdc_dst, const POINT *pts_
+     TRACE( "hwnd %p hdc_dst %p pts_dst %s size %s hdc_src %p pts_src %s key %#x blend %p flags %#x dirty %s\n", hwnd,
+@@ -2911,7 +3133,12 @@ BOOL WINAPI NtUserUpdateLayeredWindow( HWND hwnd, HDC hdc_dst, const POINT *pts_
      TRACE( "window %p new_rects %s\n", hwnd, debugstr_window_rects( &new_rects ) );
  
      surface = get_window_surface( hwnd, swp_flags, TRUE, &new_rects, &surface_rect );
@@ -409,8 +410,8 @@ index 64f57d6..b7710ba 100644
 +        apply_window_pos( hwnd, 0, swp_flags, surface, &new_rects, NULL );
      if (!surface) return FALSE;
  
-     if (!hdc_src || surface == &dummy_surface)
-@@ -2718,16 +2945,26 @@ BOOL WINAPI NtUserUpdateLayeredWindow( HWND hwnd, HDC hdc_dst, const POINT *pts_
+     if (!hdc_src || surface == &dummy_surface || NtUserWindowFromDC( hdc_src ) == hwnd)
+@@ -2923,16 +3150,26 @@ BOOL WINAPI NtUserUpdateLayeredWindow( HWND hwnd, HDC hdc_dst, const POINT *pts_
      {
          BLENDFUNCTION src_blend = { AC_SRC_OVER, 0, 255, 0 };
          RECT rect = new_rects.window, src_rect;
@@ -439,7 +440,7 @@ index 64f57d6..b7710ba 100644
          NtGdiPatBlt( hdc, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, BLACKNESS );
  
          src_rect = rect;
-@@ -2737,10 +2974,30 @@ BOOL WINAPI NtUserUpdateLayeredWindow( HWND hwnd, HDC hdc_dst, const POINT *pts_
+@@ -2942,10 +3179,30 @@ BOOL WINAPI NtUserUpdateLayeredWindow( HWND hwnd, HDC hdc_dst, const POINT *pts_
          ret = NtGdiAlphaBlend( hdc, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top,
                                 hdc_src, src_rect.left, src_rect.top, src_rect.right - src_rect.left, src_rect.bottom - src_rect.top,
                                 *(DWORD *)&src_blend, 0 );
@@ -472,10 +473,10 @@ index 64f57d6..b7710ba 100644
          if (!(flags & ULW_COLORKEY)) key = CLR_INVALID;
          window_surface_set_layered( surface, key, -1, 0xff000000 );
 diff --git a/dlls/winex11.drv/window.c b/dlls/winex11.drv/window.c
-index 9ad98c8..ea966e6 100644
+index 09cb3b82f..25e325fb5 100644
 --- a/dlls/winex11.drv/window.c
 +++ b/dlls/winex11.drv/window.c
-@@ -432,6 +432,24 @@ static struct x11drv_win_data *alloc_win_data( Display *display, HWND hwnd )
+@@ -431,6 +431,24 @@ static struct x11drv_win_data *alloc_win_data( Display *display, HWND hwnd )
  }
  
  
@@ -500,7 +501,7 @@ index 9ad98c8..ea966e6 100644
  /***********************************************************************
   *		is_window_managed
   *
-@@ -446,6 +464,7 @@ static BOOL is_window_managed( HWND hwnd, UINT swp_flags, BOOL fullscreen )
+@@ -445,6 +463,7 @@ static BOOL is_window_managed( HWND hwnd, UINT swp_flags, BOOL fullscreen )
      /* child windows are not managed */
      style = NtUserGetWindowLongW( hwnd, GWL_STYLE );
      if ((style & (WS_CHILD|WS_POPUP)) == WS_CHILD) return FALSE;
@@ -508,10 +509,10 @@ index 9ad98c8..ea966e6 100644
      /* activated windows are managed */
      if (!(swp_flags & (SWP_NOACTIVATE|SWP_HIDEWINDOW))) return TRUE;
      if (hwnd == get_active_window()) return TRUE;
-@@ -1660,6 +1679,10 @@ static void window_set_config( struct x11drv_win_data *data, RECT rect, BOOL abo
-     TRACE( "window %p/%lx, requesting config %s mask %#x above %u, serial %lu\n", data->hwnd, data->whole_window,
-            wine_dbgstr_rect(new_rect), mask, above, data->configure_serial );
+@@ -1819,6 +1838,10 @@ static void window_set_config( struct x11drv_win_data *data, RECT rect, BOOL abo
      XReconfigureWMWindow( data->display, data->whole_window, data->vis.screen, mask, &changes );
+ 
+     if (mask & (CWWidth | CWHeight)) window_clear_padding( data );
 +    /* The new image of Windows 7's Start button goes through gdi_display: let the
 +     * server apply the new geometry first, so that the image is not drawn in the old
 +     * one and the new part does not stay black. */
@@ -520,10 +521,10 @@ index 9ad98c8..ea966e6 100644
  
  /***********************************************************************
 diff --git a/dlls/winex11.drv/x11drv.h b/dlls/winex11.drv/x11drv.h
-index 2440dfe..590b0f7 100644
+index 429812221..fd3d55c0b 100644
 --- a/dlls/winex11.drv/x11drv.h
 +++ b/dlls/winex11.drv/x11drv.h
-@@ -716,6 +716,7 @@ extern void window_net_wm_state_notify( struct x11drv_win_data *data, unsigned l
+@@ -735,6 +735,7 @@ extern void window_net_wm_state_notify( struct x11drv_win_data *data, unsigned l
  extern void window_wm_hints_notify( struct x11drv_win_data *data, unsigned long serial, const XWMHints *hints );
  extern void window_mwm_hints_notify( struct x11drv_win_data *data, unsigned long serial, const MwmHints *hints );
  extern void window_wm_normal_hints_notify( struct x11drv_win_data *data, unsigned long serial, const XSizeHints *hints );
