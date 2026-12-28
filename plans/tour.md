@@ -42,7 +42,7 @@ State there on 2026-12-28: branch `wine-12` at 1e07b46d, extras 100, English XP 
 3. **Done 2026-12-28, 12:16** (133 files, 22 MB; nothing missing after; 58 s). There, also while somebody is logged on: `TMPDIR=~/win4wine/.local/tmp .local/bin/w4w extract --only tour` with the ISO and
    `.local/assets`, as `scripts/setup.sh` does. Expected: "Extracted 133 files (tour)"; `extract --missing .local/assets` prints nothing.
 4. **Goes with the next deployment** ([NEXT.md](../tools/eeepc/NEXT.md); the user, 2026-12-28: more things are lining up). The log-off itself still
-   needs the user's yes. It ends every open program and takes 9 to 12
+   needs the user's yes. Checked again 2026-12-28, 13:16: nothing changed there, and the user was working on it (Notepad, Event Viewer open). It ends every open program and takes 9 to 12
    minutes, then the user logs on again. Without it the tour stays out of the Start menu until the next time the prefix steps run.
    The script is already in `/tmp/w4w-prefix-steps.sh` there. Logged off: `tools/eeepc/prefix-steps.sh` (its head has the commands, 9 to 12 minutes). `.xp-extras` then says the new version.
 5. An entry in `tools/eeepc/LOG.md`, and its "Prefix" row.

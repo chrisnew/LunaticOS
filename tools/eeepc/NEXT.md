@@ -16,7 +16,8 @@ it leaves this file and gets its entry in [LOG.md](LOG.md).
 
 | What | Waits for |
 |---|---|
-| Burning CDs (`plans/disc-burning.md` on `master`) | its tasks 3 to 6. Wine L0061 is done on `master` (352a3d38), but shows nothing by itself; merged into `wine-12` before the next Wine build, it saves a build later |
+| Scanners, TWAIN (`plans/twain.md` on branch `twain`, not pushed; extras 102, Wine L0070 to L0074, a Wine built with SANE, packages `libsane-dev sane-airscan libsane-hpaio`) | the merge into `wine-12` (looked at on 2026-12-28: conflicts in `series`, `extras.go`, `docs/patches.md`, `docs/showcase.md`, `help/home.htm`; `Version` 104 or more); `setup.sh` in the virtual machine, twice; the user's answer whether it comes before the event (D1), and a scanner (D2). It needs a new Wine as well, so it saves a build and a log-off if it goes together with the webcams |
+| Burning CDs (`plans/disc-burning.md` on `master`) | its tasks 3 to 6 (3 is being worked on, 2026-12-28). Wine L0061 is done on `master` (352a3d38), but shows nothing by itself; merged into `wine-12` before the next Wine build, it saves a build later |
 
 ## To add
 
@@ -30,4 +31,5 @@ Things the user has lined up: one row each in the tables above.
 3. **Ask for the log-off.** Then the checkout, `--deploy` again to swap Wine in, and `scripts/setup.sh`, which brings the packages, `w4w`, the bridge,
    the missing CD files and the prefix steps. If only the tour goes, [prefix-steps.sh](prefix-steps.sh) alone is enough (9 to 12 minutes).
 4. The user logs on (their password). **Ask before driving the session**, then do the checks above.
+   ssh to the EeePC: give the first connection 30 s, the first packets are lost while the way there comes up (2026-12-28).
 5. Entries in `LOG.md`, the plans' tables, and this file.
