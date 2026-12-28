@@ -1,0 +1,159 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] shell32: SHLimitInputEdit and SHLimitInputCombo keep characters out
+
+Purpose: XP's Scanner and Camera Wizard asks for a name for the pictures.
+Wine before: SHLimitInputEdit (747) was a stub and ordinal 748 was missing, so
+the wizard ended with an unimplemented function.
+Change: both subclass the edit control: a typed character that the folder's
+IItemNameLimits calls invalid is refused with a beep, and pasted text loses such
+characters. A folder without that interface gets the characters no file name has.
+Evidence: tests/wia-needs.c, "limit", typed and pasted, fails before and passes
+after; three todo_wine of Wine's own shlfolder test go (its limit test alone,
+built with MinGW: 21 tests, no failure).
+Scope: every program that calls them. A folder that names its valid characters
+instead gets a FIXME, and no tooltip says why a character is refused.
+Upstream: maybe: SHLimitInputEdit is documented and tested there, but 748 is only
+an ordinal, and the tooltip and the valid characters are missing.
+---
+ dlls/shell32/shell32.spec      |  1 +
+ dlls/shell32/shlfolder.c       | 81 ++++++++++++++++++++++++++++++++++++++++--
+ dlls/shell32/tests/shlfolder.c |  3 --
+ 3 files changed, 80 insertions(+), 5 deletions(-)
+
+diff --git a/dlls/shell32/shell32.spec b/dlls/shell32/shell32.spec
+index 8c2646b..6e81199 100644
+--- a/dlls/shell32/shell32.spec
++++ b/dlls/shell32/shell32.spec
+@@ -268,6 +268,7 @@
+  730 stdcall -noname RestartDialogEx(long wstr long long)
+  743 stdcall SHCreateFileExtractIconW(wstr long ptr ptr)
+  747 stdcall SHLimitInputEdit(ptr ptr)
++ 748 stdcall -noname SHLimitInputCombo(ptr ptr)
+ 
+ 1217 stub FOOBAR1217   # no joke! This is the real name!!
+ 
+diff --git a/dlls/shell32/shlfolder.c b/dlls/shell32/shlfolder.c
+index 88eb0ea..8bf71ea 100644
+--- a/dlls/shell32/shlfolder.c
++++ b/dlls/shell32/shlfolder.c
+@@ -40,6 +40,7 @@
+ #include "pidl.h"
+ #include "shell32_main.h"
+ #include "shlwapi.h"
++#include "commctrl.h"
+ #include "wine/debug.h"
+ #include "shfldr.h"
+ 
+@@ -814,11 +815,87 @@ HRESULT WINAPI SHGetSetFolderCustomSettings( LPSHFOLDERCUSTOMSETTINGS fcs, PCWST
+     return hr;
+ }
+ 
++static LRESULT CALLBACK limit_input_proc( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam, UINT_PTR id,
++                                          DWORD_PTR data )
++{
++    WCHAR *invalid = (WCHAR *)data;
++
++    switch (msg)
++    {
++    case WM_CHAR:
++        if (wparam < ' ' || !wcschr( invalid, wparam )) break;
++        MessageBeep( MB_OK );
++        return 0;
++
++    case WM_PASTE:
++    {
++        const WCHAR *text;
++        WCHAR *valid, *ptr;
++        HANDLE handle;
++
++        if (!OpenClipboard( hwnd )) break;
++        if ((handle = GetClipboardData( CF_UNICODETEXT )) && (text = GlobalLock( handle )))
++        {
++            if ((valid = ptr = malloc( (wcslen( text ) + 1) * sizeof(WCHAR) )))
++            {
++                do if (!*text || !wcschr( invalid, *text )) *ptr++ = *text; while (*text++);
++                SendMessageW( hwnd, EM_REPLACESEL, TRUE, (LPARAM)valid );
++                free( valid );
++            }
++            GlobalUnlock( handle );
++        }
++        CloseClipboard();
++        return 0;
++    }
++
++    case WM_NCDESTROY:
++        RemoveWindowSubclass( hwnd, limit_input_proc, id );
++        CoTaskMemFree( invalid );
++        break;
++    }
++    return DefSubclassProc( hwnd, msg, wparam, lparam );
++}
++
+ /***********************************************************************
+  * SHLimitInputEdit (SHELL32.747)
+  */
+ HRESULT WINAPI SHLimitInputEdit( HWND textbox, IShellFolder *folder )
+ {
+-    FIXME("%p %p: stub\n", textbox, folder);
+-    return E_NOTIMPL;
++    WCHAR *valid = NULL, *invalid = NULL;
++    IItemNameLimits *limits;
++    DWORD_PTR previous;
++
++    TRACE( "%p %p\n", textbox, folder );
++
++    if (!IsWindow( textbox )) return E_FAIL;
++    if (folder && SUCCEEDED(IShellFolder_QueryInterface( folder, &IID_IItemNameLimits, (void **)&limits )))
++    {
++        if (FAILED(IItemNameLimits_GetValidCharacters( limits, &valid, &invalid ))) valid = invalid = NULL;
++        if (valid) FIXME( "valid characters %s not supported\n", debugstr_w(valid) );
++        CoTaskMemFree( valid );
++        IItemNameLimits_Release( limits );
++    }
++    if (!invalid && FAILED(SHStrDupW( L"\\/:*?\"<>|", &invalid ))) return E_OUTOFMEMORY; /* a file's name */
++
++    if (!GetWindowSubclass( textbox, limit_input_proc, 0, &previous )) previous = 0;
++    if (!SetWindowSubclass( textbox, limit_input_proc, 0, (DWORD_PTR)invalid ))
++    {
++        CoTaskMemFree( invalid );
++        return E_FAIL;
++    }
++    CoTaskMemFree( (void *)previous );
++    return S_OK;
++}
++
++/***********************************************************************
++ * SHLimitInputCombo (SHELL32.748)
++ */
++HRESULT WINAPI SHLimitInputCombo( HWND combo, IShellFolder *folder )
++{
++    COMBOBOXINFO info = {.cbSize = sizeof(info)};
++
++    TRACE( "%p %p\n", combo, folder );
++
++    if (!GetComboBoxInfo( combo, &info )) return E_FAIL;
++    return SHLimitInputEdit( info.hwndItem, folder );
+ }
+diff --git a/dlls/shell32/tests/shlfolder.c b/dlls/shell32/tests/shlfolder.c
+index 8a44053..228ba76 100644
+--- a/dlls/shell32/tests/shlfolder.c
++++ b/dlls/shell32/tests/shlfolder.c
+@@ -5891,18 +5891,15 @@ static void test_SHLimitInputEdit(void)
+     ok(hr == S_OK, "Failed to get desktop folder, hr %#lx.\n", hr);
+ 
+     hr = SHLimitInputEdit(NULL, desktop);
+-    todo_wine
+     ok(hr == E_FAIL, "Unexpected hr %#lx.\n", hr);
+ 
+     hwnd = CreateWindowA("EDIT", NULL, WS_VISIBLE, 0, 0, 100, 30, NULL, NULL, NULL, NULL);
+     ok(hwnd != NULL, "Failed to create Edit control.\n");
+ 
+     hr = SHLimitInputEdit(hwnd, desktop);
+-    todo_wine
+     ok(hr == S_OK, "Failed to set input limits, hr %#lx.\n", hr);
+ 
+     hr = SHLimitInputEdit(hwnd, desktop);
+-    todo_wine
+     ok(hr == S_OK, "Failed to set input limits, hr %#lx.\n", hr);
+ 
+     DestroyWindow(hwnd);
