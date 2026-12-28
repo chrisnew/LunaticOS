@@ -5,8 +5,8 @@ plugged in, with XP's own folder and wizard. The EeePC was not touched.
 `setup.sh` passed in a virtual machine on 2026-12-28: a fresh Debian 13 (with the Wine build), and once more on the finished install (44 s, nothing rebuilt).
 There, with the kernel's own pretend camera (`vivid`), a camera appeared in My Computer, took a picture, was pulled out while it filmed (the window went back to
 My Computer) and was plugged in again.
-**Next:** task 4 on the EeePC. **Open question to the user:** may `wine-12` with this be installed there (a new Wine, setup, one log-off), and is the USB
-camera plugged in? Without the yes nothing happens there. With it: skill `eeepc`, then task 4's measurements and the user's look at the picture.
+**Next:** task 4 on the EeePC. The user said yes to the install on 2026-12-28, together with the tour ([tools/eeepc/NEXT.md](../tools/eeepc/NEXT.md) has the state);
+the log-off is still asked for. After it: task 4's measurements and the user's look at the picture, which need their USB camera plugged in (none was, 13:16).
 
 Goal, in this order:
 
