@@ -85,7 +85,9 @@ helper polkit-agent session/polkit-agent.c gio-unix-2.0
 # USB sticks and memory cards, mounted with UDisks2.
 helper removable session/removable.c gio-unix-2.0
 # XP's Format dialog: fmifs.dll (below) runs it from C:\xp\bin.
-helper floppy-format session/floppy-format.c gio-2.0 -I"$root/session" "$root/session/request.c"
+helper floppy-format session/floppy-format.c gio-2.0 -I"$root/session" "$root/session/request.c" "$root/session/udisks.c"
+# XP's CD Writing Wizard: our IMAPI server runs it from C:\xp\bin. plans/disc-burning.md
+helper disc-burn session/disc-burn.c gio-2.0 -I"$root/session" "$root/session/request.c" "$root/session/udisks.c"
 # My Network Places: mDNS and SSDP, and network-shortcuts on a change.
 helper network-places session/network-places.c gio-unix-2.0
 # The helpers of the network provider and the share provider (linuxnp.dll,

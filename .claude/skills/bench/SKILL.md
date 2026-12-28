@@ -164,6 +164,8 @@ A stick's files are in `/tmp/udisks-mock/NAME` in the container (`--dir DIR` for
 After a change to mountmgr's drives or Eject run `tools/bench/eject-check.sh w4w-usb` (25 s): sticks mounted, in use, unmounted, encrypted,
 and (`usb NAME detach STICK`, `release STICK`) held by a program after they were unmounted or pulled out.
 What the real UDisks2 and the kernel do when a floppy is changed is tried in a virtual machine: `tools/floppy-vm.sh`.
+A CD burner: `$B usb w4w-usb plug burner --optical`, then `media burner in` (a blank CD-R; `--disc cd-rw|dvd+r`, `--used --label TEXT`
+for one with files) and `media burner out`. A burner that `xorriso` can write to, emulated by CDEmu: `tools/burn-vm.sh`.
 
 ## Bluetooth
 

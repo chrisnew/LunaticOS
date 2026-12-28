@@ -24,20 +24,12 @@
  * For tests, WIN4WINE_SYS_BLOCK stands for /sys/block.
  * bridge-wm/build.sh builds it into .local/bridge/floppy-format. */
 #define _GNU_SOURCE
-#include "request.h"
+#include "udisks.h"
 
-#include <gio/gio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/statvfs.h>
 #include <unistd.h>
-
-#define UDISKS "org.freedesktop.UDisks2"
-#define ROOT "/org/freedesktop/UDisks2"
-#define BLOCK UDISKS ".Block"
-#define DRIVE UDISKS ".Drive"
-#define FILESYSTEM UDISKS ".Filesystem"
-#define JOB UDISKS ".Job"
 
 /* 2.88 MB, in sectors of 512 bytes. */
 #define LARGEST 5760
@@ -47,41 +39,13 @@
 #define ERROR_ACCESS_DENIED 5
 #define ERROR_WRITE_PROTECT 19
 #define ERROR_NOT_READY 21
-#define ERROR_GEN_FAILURE 31
 #define ERROR_DRIVE_LOCKED 108
 #define ERROR_LABEL_TOO_LONG 154
 #define ERROR_CANCELLED 1223
 
-static GDBusObjectManager *manager;
-
-static GVariant *property(const char *path, const char *interface, const char *name, const char *type)
-{
-    GDBusInterface *proxy = g_dbus_object_manager_get_interface(manager, path, interface);
-    GVariant *value = proxy ? g_dbus_proxy_get_cached_property(G_DBUS_PROXY(proxy), name) : NULL;
-
-    if (proxy)
-        g_object_unref(proxy);
-    if (value && !g_variant_is_of_type(value, G_VARIANT_TYPE(type))) {
-        g_variant_unref(value);
-        value = NULL;
-    }
-    return value;
-}
-
-/* A flag; UNKNOWN when UDisks2 does not say. */
-static bool flag(const char *path, const char *interface, const char *name, bool unknown)
-{
-    GVariant *value = property(path, interface, name, "b");
-    bool out = value ? g_variant_get_boolean(value) : unknown;
-
-    if (value)
-        g_variant_unref(value);
-    return out;
-}
-
 static bool floppy_drive(const char *drive)
 {
-    GVariant *value = property(drive, DRIVE, "MediaCompatibility", "as");
+    GVariant *value = udisks_property(drive, DRIVE, "MediaCompatibility", "as");
     bool out = false;
 
     if (value) {
@@ -101,46 +65,21 @@ static char *in_sys(const char *name, const char *what)
     return g_strdup_printf("%s/%s/%s", base ? base : "/sys/block", name, what);
 }
 
-static bool connect_udisks(Refusal *why)
-{
-    GError *error = NULL;
-
-    manager = g_dbus_object_manager_client_new_for_bus_sync(G_BUS_TYPE_SYSTEM, G_DBUS_OBJECT_MANAGER_CLIENT_FLAGS_NONE,
-                                                            UDISKS, ROOT, NULL, NULL, NULL, NULL, &error);
-    if (manager)
-        return true;
-    refuse(why, ERROR_GEN_FAILURE, "UDisks2 does not answer: %s", error->message);
-    g_error_free(error);
-    return false;
-}
-
 /* The object path of DEVICE if it is a floppy drive, with the size of the disk
  * in it in *SECTORS; else NULL with WHY. */
 static char *floppy(const char *device, guint64 *sectors, Refusal *why)
 {
-    const char *name = device && g_str_has_prefix(device, "/dev/") ? device + 5 : "";
-    char *path = NULL, *drive = NULL, *file, *text = NULL;
-    GVariant *value;
-    bool good = *name && strspn(name, "abcdefghijklmnopqrstuvwxyz0123456789") == strlen(name);
+    char *drive, *path, *file, *text = NULL;
+    bool good;
 
-    if (good && g_str_has_prefix(name, "loop")) {
+    if (device && g_str_has_prefix(device, "/dev/loop")) {
         refuse(why, ERROR_WRITE_PROTECT, "%s is a disk image, which is open for reading only", device);
         return NULL;
     }
-    if (good) {
-        path = g_strdup_printf(ROOT "/block_devices/%s", name);
-        value = property(path, BLOCK, "Device", "ay");
-        good = value && !g_strcmp0(g_variant_get_bytestring(value), device);
-        if (value)
-            g_variant_unref(value);
-    }
-    if (good && (value = property(path, BLOCK, "Drive", "o"))) {
-        drive = g_variant_dup_string(value, NULL);
-        g_variant_unref(value);
-    }
-    good = good && drive && floppy_drive(drive) && flag(drive, DRIVE, "Removable", false) &&
-        !flag(path, BLOCK, "HintSystem", true) && !flag(path, BLOCK, "HintIgnore", true) &&
-        !property(path, UDISKS ".Partition", "Number", "u");
+    path = udisks_block(device, &drive);
+    good = path && drive && floppy_drive(drive) && udisks_flag(drive, DRIVE, "Removable", false) &&
+        !udisks_flag(path, BLOCK, "HintSystem", true) && !udisks_flag(path, BLOCK, "HintIgnore", true) &&
+        !udisks_property(path, UDISKS ".Partition", "Number", "u");
     g_free(drive);
     if (!good) {
         g_free(path);
@@ -148,7 +87,7 @@ static char *floppy(const char *device, guint64 *sectors, Refusal *why)
         return NULL;
     }
 
-    file = in_sys(name, "size");
+    file = in_sys(device + strlen("/dev/"), "size");
     *sectors = g_file_get_contents(file, &text, NULL, NULL) ? g_ascii_strtoull(text, NULL, 10) : G_MAXUINT64;
     g_free(file);
     g_free(text);
@@ -185,7 +124,7 @@ static void returned(GObject *source, GAsyncResult *result, gpointer data)
 /* Whether the job at PATH is one on the disk BLOCK. */
 static bool job_on(const char *path, const char *block)
 {
-    GVariant *value = property(path, JOB, "Objects", "ao");
+    GVariant *value = udisks_property(path, JOB, "Objects", "ao");
     bool out = false;
 
     if (value) {
@@ -233,15 +172,14 @@ static gboolean look_for_stop(gpointer data)
 
     if (call->stopped || access(call->stop, F_OK))
         return G_SOURCE_CONTINUE;
-    GList *objects = g_dbus_object_manager_get_objects(manager);
+    GList *objects = g_dbus_object_manager_get_objects(udisks);
     for (GList *l = objects; l; l = l->next) {
         const char *path = g_dbus_object_get_object_path(l->data);
         if (!job_on(path, call->block))
             continue;
         call->stopped = true;
-        g_dbus_connection_call(g_dbus_object_manager_client_get_connection(G_DBUS_OBJECT_MANAGER_CLIENT(manager)), UDISKS,
-                               path, JOB, "Cancel", g_variant_new_parsed("(@a{sv} {},)"), NULL, G_DBUS_CALL_FLAGS_NONE,
-                               -1, NULL, NULL, NULL);
+        g_dbus_connection_call(udisks_bus(), UDISKS, path, JOB, "Cancel", g_variant_new_parsed("(@a{sv} {},)"), NULL,
+                               G_DBUS_CALL_FLAGS_NONE, -1, NULL, NULL, NULL);
     }
     g_list_free_full(objects, g_object_unref);
     return G_SOURCE_CONTINUE;
@@ -260,9 +198,8 @@ static bool call(Call *c, const char *interface, const char *method, GVariant *a
         timer = g_timeout_add(200, look_for_stop, c);
     if (c->progress)
         teller = g_timeout_add(500, tell_progress, c);
-    g_dbus_connection_call(g_dbus_object_manager_client_get_connection(G_DBUS_OBJECT_MANAGER_CLIENT(manager)), UDISKS,
-                           c->block, interface, method, arguments, NULL, G_DBUS_CALL_FLAGS_NONE, G_MAXINT, NULL, returned,
-                           c);
+    g_dbus_connection_call(udisks_bus(), UDISKS, c->block, interface, method, arguments, NULL, G_DBUS_CALL_FLAGS_NONE,
+                           G_MAXINT, NULL, returned, c);
     g_main_loop_run(c->loop);
     if (timer)
         g_source_remove(timer);
@@ -274,49 +211,14 @@ static bool call(Call *c, const char *interface, const char *method, GVariant *a
     return c->result != NULL;
 }
 
-/* Nobody is asked for a password: the session's user may format a removable disk. */
-static GVariantBuilder *options(void)
-{
-    GVariantBuilder *out = g_variant_builder_new(G_VARIANT_TYPE_VARDICT);
-
-    g_variant_builder_add(out, "{sv}", "auth.no_user_interaction", g_variant_new_boolean(TRUE));
-    return out;
-}
-
-static GVariant *only(GVariantBuilder *built)
-{
-    GVariant *out = g_variant_new("(a{sv})", built);
-
-    g_variant_builder_unref(built);
-    return out;
-}
-
 /* Mount the disk again; the session (removable.c) may have done it already. */
 static void mount(const char *path)
 {
     Call c = {.block = path};
 
-    if (call(&c, FILESYSTEM, "Mount", only(options())))
+    if (call(&c, FILESYSTEM, "Mount", udisks_only(udisks_options())))
         g_variant_unref(c.result);
     g_clear_error(&c.error);
-}
-
-static char *mount_point(const char *path)
-{
-    GVariant *value;
-    char *out = NULL;
-
-    while (g_main_context_iteration(NULL, FALSE)) {
-    }
-    if ((value = property(path, FILESYSTEM, "MountPoints", "aay"))) {
-        if (g_variant_n_children(value)) {
-            GVariant *first = g_variant_get_child_value(value, 0);
-            out = g_strdup(g_variant_get_bytestring(first));
-            g_variant_unref(first);
-        }
-        g_variant_unref(value);
-    }
-    return out;
 }
 
 /* ---- the requests --------------------------------------------------------- */
@@ -361,13 +263,13 @@ static bool format(const char *path, guint64 sectors, GHashTable *request, char 
 
     if (!good_label(label))
         return refuse(why, ERROR_LABEL_TOO_LONG, "FAT has no label %s", label);
-    if (flag(path, BLOCK, "ReadOnly", false))
+    if (udisks_flag(path, BLOCK, "ReadOnly", false))
         return refuse(why, ERROR_WRITE_PROTECT, "The disk is write-protected");
 
-    bool was_mounted = (point = mount_point(path)) != NULL;
+    bool was_mounted = (point = udisks_mount_point(path)) != NULL;
     g_free(point);
     if (was_mounted) {
-        if (!call(&c, FILESYSTEM, "Unmount", only(options()))) {
+        if (!call(&c, FILESYSTEM, "Unmount", udisks_only(udisks_options()))) {
             refuse(why, error_code(c.error), "%s", c.error->message);
             g_error_free(c.error);
             return false;
@@ -375,7 +277,7 @@ static bool format(const char *path, guint64 sectors, GHashTable *request, char 
         g_variant_unref(c.result);
     }
 
-    GVariantBuilder *how = options();
+    GVariantBuilder *how = udisks_options();
     if (*label)
         g_variant_builder_add(how, "{sv}", "label", g_variant_new_string(label));
     if (!strcmp(request_text(request, "full"), "1")) {
@@ -399,7 +301,7 @@ static bool format(const char *path, guint64 sectors, GHashTable *request, char 
     g_variant_unref(c.result);
 
     mount(path);
-    for (int tries = 0; !(point = mount_point(path)) && tries < 20; tries++)
+    for (int tries = 0; !(point = udisks_mount_point(path)) && tries < 20; tries++)
         g_usleep(100000);
     if (point && !statvfs(point, &space))
         *reply = g_strdup_printf("%" G_GUINT64_FORMAT "\n%" G_GUINT64_FORMAT "\n",
@@ -416,7 +318,7 @@ static bool answer(GHashTable *request, char **reply, Refusal *why)
     char *path;
     bool good = true;
 
-    if (!connect_udisks(why) || !(path = floppy(request_get(request, "device"), &sectors, why)))
+    if (!udisks_connect(why) || !(path = floppy(request_get(request, "device"), &sectors, why)))
         return false;
     if (!strcmp(op, "query"))
         *reply = g_strdup_printf("%" G_GUINT64_FORMAT "\n", sectors);
