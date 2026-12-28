@@ -1,8 +1,10 @@
 # Plan: the Windows XP Tour
 
 Status (2026-12-28): **built, checked on the bench and installed on the EeePC** (extras 103, 14:06, without errors); not yet tried there in a session.
-**Next:** the user logs on, then step 6 of [task 4](#task-4-the-eeepc). **Open question to the user:** may the session be driven for it (about ten
-minutes, hands off meanwhile), and does the tour's sound come out well?
+The user logged on
+at 14:12; the session came up without a crash in its logs. **Next:** step 6 of [task 4](#task-4-the-eeepc). **Open question to the user** (asked twice, 14:08 and
+14:17; they were using the machine): may the session be driven for it (about ten minutes, hands off meanwhile), or do they try the tour themselves, with the
+CPU use sampled from here? And does its sound come out well?
 
 The user asked for "the Welcome to Windows application". Goal: XP's own one, the Windows XP Tour with its start window "Welcome to the
 Windows XP Tour!", is in Start » All Programs » Accessories » **Tour Windows XP**, as on XP, and plays.
@@ -22,7 +24,7 @@ Windows XP Tour!", is in Start » All Programs » Accessories » **Tour Windows 
 | 1 | `w4w extract` takes the tour from the CD (group `tour`) | done 2026-12-28 | bench, Go test |
 | 2 | `w4w extras` (101) installs it with its Start menu item | done 2026-12-28 | bench (`w4w-welcome`), Go tests |
 | 3 | Pictures, docs | done 2026-12-28; the pictures are the bench's until task 4 | bench |
-| 4 | On the EeePC: both tours, sound, CPU use on the Atom | steps 1 to 5 done 2026-12-28; step 6 needs a logon and a yes to driving the session | |
+| 4 | On the EeePC: both tours, sound, CPU use on the Atom | steps 1 to 5 done 2026-12-28; step 6 needs a yes to driving the session | |
 
 ## Task 4: the EeePC
 

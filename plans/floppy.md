@@ -2,7 +2,7 @@
 
 Status (2026-12-25): **tasks 1 to 5 are done**; the EeePC has them (Wine up to L0027, extras 81). New: task 8, floppy images as A:, asked for by the user.
 **Task 8 (floppy images) is done and installed on the EeePC** (Wine L0028, extras 82); the user has not tried it there yet.
-**Task 7 (Format) is built and checked** on the bench and in the virtual machine, another way than planned: see its "As built". It is installed on the EeePC too (extras 83), not yet tried there. **Next: task 6**, which waits for a real drive. The findings below were tried on 2026-12-25 with the real UDisks2 in a virtual
+**Task 7 (Format) is built and checked** on the bench and in the virtual machine, another way than planned: see its "As built". It is installed on the EeePC too (extras 83), not yet tried there. **Next: task 6: a real drive is there** (first seen on the EeePC on 2026-12-28; the first readings are in task 6). The findings below were tried on 2026-12-25 with the real UDisks2 in a virtual
 machine and with XP's Explorer on the bench, **not with a real floppy drive**: there is none yet, the user has asked whether
 someone can bring one. D1 and D2 are answered ([Decisions](#decisions)): Format is wanted before the event, and disks may be written to.
 
@@ -27,7 +27,7 @@ The event is in the week after 2026-12-29, and the drive may first be seen there
 | 3 | Wine: A: without a disk, "no disk" error, FAT instead of NTFS, the drive's name and serial | before the event | done 2026-12-25 | bench | Wine L0026, L0027 |
 | 4 | `xptray.c`: sound, Found New Hardware and Safely Remove for A: and B: | before the event | done 2026-12-25 | bench | this file's commit |
 | 5 | On the EeePC (ask first), docs and pictures | before the event | done 2026-12-25 | EeePC (no drive there) | 05b715d7, this file's commit |
-| 6 | With a real drive: the checklist | when there is one | waits for a drive | | |
+| 6 | With a real drive: the checklist | when there is one | the drive is there since 2026-12-28; first readings only | EeePC | |
 | 7 | XP's Format dialog | before the event (D1) | done 2026-12-25 | bench, virtual machine; installed on the EeePC, not yet tried there | 76e82016 |
 | 8 | Floppy images (`.img`, `.ima`) opened as A: | before task 7 (D4) | done 2026-12-25 | bench, virtual machine; installed on the EeePC, not yet tried there | 9a12082d, 9d79139e |
 
@@ -292,6 +292,10 @@ Note the drive's maker and model here.
 | pull the drive's plug with a disk in | A: goes, the sound plays | |
 
 **Only use disks nobody needs until this table has passed.**
+
+**First readings (EeePC, 2026-12-28, 14:16; only looked at, nothing tried):** a TEAC FD-05PU, plugged in by the user at 13:21 (Wine d0878675…) and still
+there after the new Wine and a logon. `ID_DRIVE_FLOPPY=1`. A write-protected 720 KB disk (`DISK4`, FAT12) is mounted read-only at `/media/cr/DISK4`; `a:` in the
+prefix points there and `a::` to `/dev/sdb`. No kernel errors. Not yet looked at: A: in My Computer, and every other row of the table.
 
 ## Task 7: Format
 

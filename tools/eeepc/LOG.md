@@ -115,7 +115,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
     GitHub yet. So `fork/wine-12` is behind the checkout here.
 - **Why:** [plans/tour.md](../../plans/tour.md) task 4 and [plans/webcam.md](../../plans/webcam.md) task 4.
 - **Result:** no errors; `w4w extras --check` passes, `.xp-extras` says 103, the new digest and Mono 11.3.0; the tour, its Start menu item, the camera files and
-  the new `xptray.exe` are in the prefix. Not tried in a session yet.
+  the new `xptray.exe` are in the prefix. The user's session came up at 14:12 without a crash in its logs; the tour and a camera are not tried yet.
 - **Undo:** logged off: `wine-install-old` (d0878675…) back in place of `wine-install`, the two saved registry files back, the checkout on 863fd0aa,
   `bridge-wm/build.sh`, `prefix-steps.sh`. `wine-install-3d1ebbb3` is the Wine before that one; it can go once this one has proven itself.
 - **Setup:** yes, all of it is what `scripts/setup.sh` of the branch does.
