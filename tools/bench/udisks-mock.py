@@ -6,6 +6,9 @@
   tools/bench/bench.sh usb NAME media STICK out|in     take the card out of its reader, or put it back
   tools/bench/bench.sh usb NAME plug DRIVE --floppy    a floppy drive, with no disk in it
   tools/bench/bench.sh usb NAME media DRIVE in [--label TEXT] [--dir DIR] [--fs vfat|none] [--read-only]   a disk; none: a blank one
+  tools/bench/bench.sh usb NAME plug DRIVE --optical   a CD and DVD burner, with no disc in it
+  tools/bench/bench.sh usb NAME media DRIVE in [--disc cd-r|cd-rw|dvd+r|cd|dvd] [--used [--label TEXT] [--dir DIR]]   a disc: blank, or
+                                                      with files. media DRIVE out, or the drive's Eject: the disc comes out
   tools/bench/bench.sh usb NAME busy STICK on|off      make unmounting it fail
   tools/bench/bench.sh usb NAME detach STICK           unmount it as "umount -l" does while a program uses it: locking it fails,
                                                       and what was unlocked stays after "yank" until "release"
@@ -18,7 +21,8 @@ Options of plug: --dir DIR (its files, a folder in the container), --label TEXT,
 stick), --luks PASSWORD (each partition encrypted: unlocking it shows the file system on /dev/dm-0 or dm-1).
 Disc images are mounted as on the EeePC (udisksctl loop-setup, "Mount" on .iso and .img): their files are
 unpacked with 7z, FAT and ISO 9660 are told by their first bytes, and /dev/loopN is a link to a free node.
-Unlocking, locking, and the order in which a pulled stick's devices go, are as udisks 2.10 does them.
+Unlocking, locking, the order in which a pulled stick's devices go, and what is said when a disc goes in or comes out, are as
+udisks 2.10 does them (discs: recorded with tools/burn-vm.sh). UDisks2 does not say whether more can be written to a used disc.
 
 bench.sh runs "udisks-mock.py serve" as root on the container's system bus, where it owns
 org.freedesktop.UDisks2: Wine's mountmgr.sys, session/removable.c and udisksctl talk to it as to the real
@@ -104,6 +108,11 @@ def interface_xml(name, properties, methods):
     return ''.join(parts)
 
 
+# What a slim USB burner takes, and the medium that each --disc is.
+BURNER = ['optical_cd', 'optical_cd_r', 'optical_cd_rw', 'optical_dvd', 'optical_dvd_plus_r', 'optical_dvd_plus_rw',
+          'optical_dvd_r', 'optical_dvd_rw']
+DISCS = {'cd-r': 'optical_cd_r', 'cd-rw': 'optical_cd_rw', 'dvd+r': 'optical_dvd_plus_r', 'cd': 'optical_cd', 'dvd': 'optical_dvd'}
+
 NODE = Gio.DBusNodeInfo.new_for_xml(
     '<node>' + ''.join(interface_xml(n, *i) for n, i in INTERFACES.items()) +
     f'<interface name="{OBJECT_MANAGER}">'
@@ -124,7 +133,7 @@ class Mock:
     def __init__(self, bus):
         self.bus = bus
         self.objects = {}   # path: {interface: {property: value}}
-        self.exported = {}  # path: [registration IDs]
+        self.exported = {}  # path: {interface: registration ID}
         self.sticks = {}    # name: its plug options and object paths
         self.stale = {}     # name: {'paths': unlocked devices whose stick is gone, 'held': by a program, 'disk': 'sdb'}
         bus.register_object(ROOT, NODE.lookup_interface(OBJECT_MANAGER), self.call, None, None)
@@ -140,9 +149,9 @@ class Mock:
 
     def add(self, path, interfaces):
         self.objects[path] = interfaces
-        self.exported[path] = [
-            self.bus.register_object(path, NODE.lookup_interface(name), self.call, self.get, None)
-            for name in interfaces]
+        self.exported[path] = {
+            name: self.bus.register_object(path, NODE.lookup_interface(name), self.call, self.get, None)
+            for name in interfaces}
         self.emit(ROOT, OBJECT_MANAGER, 'InterfacesAdded', GLib.Variant(
             '(oa{sa{sv}})', (path, {n: self.variants(n, v) for n, v in interfaces.items()})))
 
@@ -150,9 +159,21 @@ class Mock:
         if path not in self.objects:
             return
         interfaces = list(self.objects.pop(path))
-        for registration in self.exported.pop(path):
+        for registration in self.exported.pop(path).values():
             self.bus.unregister_object(registration)
         self.emit(ROOT, OBJECT_MANAGER, 'InterfacesRemoved', GLib.Variant('(oas)', (path, interfaces)))
+
+    def add_interface(self, path, name, values):
+        """One more interface on an object that stays, as when a disc with files goes in."""
+        self.objects[path][name] = values
+        self.exported[path][name] = self.bus.register_object(path, NODE.lookup_interface(name), self.call, self.get, None)
+        self.emit(ROOT, OBJECT_MANAGER, 'InterfacesAdded',
+                  GLib.Variant('(oa{sa{sv}})', (path, {name: self.variants(name, values)})))
+
+    def remove_interface(self, path, name):
+        del self.objects[path][name]
+        self.bus.unregister_object(self.exported[path].pop(name))
+        self.emit(ROOT, OBJECT_MANAGER, 'InterfacesRemoved', GLib.Variant('(oas)', (path, [name])))
 
     def change(self, path, interface, **values):
         self.objects[path][interface].update(values)
@@ -198,6 +219,9 @@ class Mock:
                 result = None
             elif method == 'Format':
                 self.format(path, *parameters.unpack())
+                result = None
+            elif method == 'Eject':
+                self.eject(path)
                 result = None
             elif method == 'PowerOff':
                 self.power_off(path)
@@ -456,6 +480,8 @@ class Mock:
         elif verb == 'media':
             if self.sticks[name]['options'].get('floppy'):
                 self.disk(name, command if command['state'] == 'in' else None)
+            elif self.sticks[name]['options'].get('optical'):
+                self.disc(name, command if command['state'] == 'in' else None)
             else:
                 self.media(name, command['state'] == 'in')
         return 'ok'
@@ -474,7 +500,8 @@ class Mock:
             raise Failed(f'{name} is plugged in already')
         disk = self.free_disk()
         bus = options.get('bus') or 'usb'
-        vendor, model = options.get('vendor') or 'Generic', options.get('model') or 'Flash Disk'
+        maker = ('HL-DT-ST', 'DVDRAM GP08') if options.get('optical') else ('Generic', 'Flash Disk')
+        vendor, model = options.get('vendor') or maker[0], options.get('model') or maker[1]
         serial = options.get('serial') or f'{abs(hash(name)) % 10 ** 8:08d}'
         drive = DRIVES + ''.join(c if c.isalnum() else '_' for c in f'{vendor}_{model}_{serial}')
         stick = {'name': name, 'drive': drive, 'blocks': {}, 'options': options, 'inside': {},
@@ -495,6 +522,15 @@ class Mock:
                             'org.freedesktop.UDisks2.Filesystem': {'MountPoints': [], 'Size': 0}})
             self.write_stat(disk, 0, 0)
             return f'{name} is /dev/{disk}, with no disk in it'
+        if options.get('optical'):
+            # As UDisks2 has it: a block device of size 0 without a Filesystem; only MediaCompatibility says what it is.
+            self.change(drive, 'org.freedesktop.UDisks2.Drive', MediaCompatibility=BURNER, MediaAvailable=False, Size=0)
+            path = BLOCKS + disk
+            stick['blocks'][path] = None
+            block = self.block(disk, stick, 0, '')
+            block['ReadOnly'] = True
+            self.add(path, {'org.freedesktop.UDisks2.Block': block})
+            return f'{name} is /dev/{disk}, a burner with no disc in it'
         try:
             self.media(name, True, disk)
         except Failed:
@@ -527,6 +563,44 @@ class Mock:
         if self.objects[path]['org.freedesktop.UDisks2.Filesystem']['MountPoints']:
             self.unlink_mount(path)
             self.change(path, 'org.freedesktop.UDisks2.Filesystem', MountPoints=[])
+
+    def disc(self, name, options):
+        """A disc going into its burner (OPTIONS: --disc, --used, --label, --dir), or out (None)."""
+        stick = self.sticks[name]
+        path, = stick['blocks']
+        filesystem = 'org.freedesktop.UDisks2.Filesystem'
+        if options and self.objects[stick['drive']]['org.freedesktop.UDisks2.Drive']['MediaAvailable']:
+            raise Failed(f'There is a disc in {name} already')
+        self.unlink_mount(path)
+        used = bool(options and (options.get('used') or options.get('disc') in ('cd', 'dvd')))
+        # A blank disc is one block long.
+        size = 0 if not options else 20 << 20 if used else 2048
+        block = {'IdUsage': '', 'IdType': '', 'IdLabel': '', 'IdUUID': '', 'Size': size}
+        stick['blocks'][path] = None
+        if used:
+            label = options.get('label') or 'DISC1'
+            folder = options.get('dir') or f'/tmp/udisks-mock/{name}-{label}'
+            os.makedirs(folder, exist_ok=True)
+            stick['blocks'][path] = folder
+            block.update(IdUsage='filesystem', IdType='iso9660', IdLabel=label, IdUUID='2026-12-28-02-02-28-00')
+        self.change(stick['drive'], 'org.freedesktop.UDisks2.Drive', Optical=bool(options), OpticalBlank=bool(options and not used),
+                    OpticalNumSessions=int(bool(options)), OpticalNumTracks=int(bool(options)), OpticalNumDataTracks=int(used),
+                    Media=DISCS[options.get('disc') or 'cd-r'] if options else '', MediaAvailable=bool(options), Size=size)
+        self.change(path, 'org.freedesktop.UDisks2.Block', **block)
+        if used:
+            self.add_interface(path, filesystem, {'MountPoints': [], 'Size': 0})
+        elif filesystem in self.objects[path]:
+            self.remove_interface(path, filesystem)
+        self.write_mounts()
+
+    def eject(self, path):
+        stick = self.stick_of(path)
+        if not stick['options'].get('optical'):
+            raise Failed('The mock ejects discs only', 'NotSupported')
+        block, = stick['blocks']
+        if self.objects[block].get('org.freedesktop.UDisks2.Filesystem', {}).get('MountPoints'):
+            raise Failed(f'Error ejecting {path}: Device or resource busy', 'DeviceBusy')
+        self.disc(stick['name'], None)
 
     def media(self, name, present, disk=None):
         """The block devices of a stick's medium: appearing, or going."""
@@ -655,7 +729,7 @@ def main():
     for option in ('dir', 'label', 'fs', 'bus', 'vendor', 'model', 'serial', 'luks'):
         plug.add_argument('--' + option)
     plug.add_argument('--parts', type=int)
-    for flag in ('whole', 'no-power-off', 'iso9660', 'broken', 'floppy'):
+    for flag in ('whole', 'no-power-off', 'iso9660', 'broken', 'floppy', 'optical'):
         plug.add_argument('--' + flag, action='store_true')
     for verb in ('yank', 'detach', 'release'):
         verbs.add_parser(verb).add_argument('name')
@@ -666,6 +740,8 @@ def main():
         if verb == 'media':
             for option in ('label', 'dir', 'fs'):
                 sub.add_argument('--' + option)
+            sub.add_argument('--disc', choices=DISCS, help='what kind of disc goes into a burner')
+            sub.add_argument('--used', action='store_true', help='a disc with files')
             sub.add_argument('--read-only', action='store_true', help='a write-protected floppy disk')
     args = parser.parse_args()
     if args.verb == 'serve':
