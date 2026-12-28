@@ -85,7 +85,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "100"
+const Version = "101"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -296,6 +296,7 @@ var (
 		".log", ".otf", ".pnf", ".reg", ".scr", ".sys", ".ttc", ".ttf", ".txt", ".wav"}
 	fileTypeIcons  = map[string]string{"ttffile": trueTypeIcon, "ttcfile": trueTypeIcon, "otffile": trueTypeIcon, "scrfile": "%1"}
 	perceivedTypes = []string{"audio", "video", "text"}
+	webPageIcon    = `%ProgramFiles%\Internet Explorer\iexplore.exe,1`
 	shellZones     = [][3]int{{0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {1, 1, 0}, {3, 1, 0}}
 	// urlmon.dll's names of the security zones 0 to 4 (its REGINST's strings).
 	zoneNames = []string{"local", "intranet", "trusted", "internet", "untrusted"}
@@ -1263,6 +1264,17 @@ func fileTypesText(hivecls, shell32, presentText string) string {
 	text := `SystemFileAssociations\text\DefaultIcon`
 	if line, ok := lookup(regValues(xpreg.HiveEntries(hivecls, "HKCR", []string{text}, xpreg.Options{})), root+text, noneName); ok && line != "" {
 		add(text, noneName, line)
+	}
+	// Web pages: IE's setup gives them their class on XP, and Wine's mshtml, which
+	// does it here, is off in this prefix. Without it nothing opens them, the
+	// tour's pages included. The class opens the Linux browser.
+	for _, extension := range []string{".htm", ".html"} {
+		if d := defaultOf(present, extension); d == "" || d == "htmlfile" {
+			add(extension, noneName, `@="htmlfile"`)
+			add(extension, "Content Type", `"Content Type"="text/html"`)
+			add("htmlfile", noneName, `@="HTML Document"`)
+			add(`htmlfile\DefaultIcon`, noneName, "@=hex(2):"+winerun.HexBytes(textenc.UTF16LEBytes(webPageIcon+"\x00")))
+		}
 	}
 	lines := []string{"Windows Registry Editor Version 5.00", ""}
 	for key, values := range added.All() {
