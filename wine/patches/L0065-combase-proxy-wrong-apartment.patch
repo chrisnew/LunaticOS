@@ -1,0 +1,161 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] combase: a proxy refuses QueryInterface from another apartment
+
+Purpose: XP's camera folder keeps its pictures after one was taken, and
+Explorer does not crash.
+XP behavior: QueryInterface on a proxy from another apartment than its own
+fails with RPC_E_WRONG_THREAD, also for an interface that the proxy already
+has. Wine's own tests record it (dlls/ole32/tests/marshal.c, bad_thread_proc).
+Wine before: the proxy answered in every apartment, also after its own had
+ended. XP's wiashext.dll keeps the camera's item from one enumeration thread
+to the next and asks it for its own interface first. Wine said yes to a dead
+proxy, and the folder came up empty. A question for a new interface called
+through a NULL IRemUnknown (proxy_manager_get_remunknown answers S_FALSE) and
+crashed.
+Change: QueryMultipleInterfaces compares the caller's apartment with the
+proxy's and fails with RPC_E_WRONG_THREAD for every interface. S_FALSE from
+proxy_manager_get_remunknown is an error, too.
+Evidence: seven todo_wine of Wine's marshal.c go; its other results are the
+same before and after. tests/wia-needs.c, "stale", fails before and passes
+after. In XP's camera folder "Take a new picture" emptied the list for good
+before, and adds the picture after (bench, 2026-12-28). That Windows also
+refuses once the proxy's apartment has ended is inferred from the rule, not
+measured.
+Scope: every program that uses a proxy in the wrong apartment; its calls
+already failed there.
+Upstream: good: Wine's own tests ask for it, and a crash goes.
+---
+ dlls/combase/marshal.c     | 37 +++++++++++++++++++++++++++++++++++--
+ dlls/ole32/tests/marshal.c | 14 +++++++-------
+ 2 files changed, 42 insertions(+), 9 deletions(-)
+
+diff --git a/dlls/combase/marshal.c b/dlls/combase/marshal.c
+index 6941ce2..8761dc4 100644
+--- a/dlls/combase/marshal.c
++++ b/dlls/combase/marshal.c
+@@ -1010,6 +1010,21 @@ static ULONG WINAPI ClientIdentity_Release(IMultiQI *iface)
+     return refs;
+ }
+ 
++static BOOL proxy_manager_is_correct_apartment(struct proxy_manager *This)
++{
++    struct apartment *apt = apartment_get_current_or_mta();
++    BOOL ret;
++
++    if (!apt) return FALSE;
++
++    EnterCriticalSection(&This->cs);
++    ret = This->parent && This->parent->oxid == apt->oxid;
++    LeaveCriticalSection(&This->cs);
++
++    apartment_release(apt);
++    return ret;
++}
++
+ static HRESULT WINAPI ClientIdentity_QueryMultipleInterfaces(IMultiQI *iface, ULONG cMQIs, MULTI_QI *pMQIs)
+ {
+     struct proxy_manager *This = impl_from_IMultiQI(iface);
+@@ -1017,12 +1032,28 @@ static HRESULT WINAPI ClientIdentity_QueryMultipleInterfaces(IMultiQI *iface, UL
+     ULONG nonlocal_mqis = 0;
+     ULONG i;
+     ULONG successful_mqis = 0;
+-    IID *iids = malloc(cMQIs * sizeof(*iids));
++    IID *iids;
+     /* mapping of RemQueryInterface index to QueryMultipleInterfaces index */
+-    ULONG *mapping = malloc(cMQIs * sizeof(*mapping));
++    ULONG *mapping;
+ 
+     TRACE("cMQIs: %ld\n", cMQIs);
+ 
++    /* a proxy answers only in its own apartment, even for an interface it
++     * already has: callers use this to tell that a kept proxy is stale */
++    if (!proxy_manager_is_correct_apartment(This))
++    {
++        WARN("%p called from the wrong apartment\n", This);
++        for (i = 0; i < cMQIs; i++)
++        {
++            pMQIs[i].pItf = NULL;
++            pMQIs[i].hr = RPC_E_WRONG_THREAD;
++        }
++        return RPC_E_WRONG_THREAD;
++    }
++
++    iids = malloc(cMQIs * sizeof(*iids));
++    mapping = malloc(cMQIs * sizeof(*mapping));
++
+     /* try to get a local interface - this includes already active proxy
+      * interfaces and also interfaces exposed by the proxy manager */
+     for (i = 0; i < cMQIs; i++)
+@@ -1056,6 +1087,8 @@ static HRESULT WINAPI ClientIdentity_QueryMultipleInterfaces(IMultiQI *iface, UL
+ 
+         /* get IRemUnknown proxy so we can communicate with the remote object */
+         hr = proxy_manager_get_remunknown(This, &remunk);
++        /* S_FALSE: the proxy is disconnected, and there is no IRemUnknown */
++        if (hr == S_FALSE) hr = RPC_E_DISCONNECTED;
+ 
+         if (SUCCEEDED(hr))
+         {
+diff --git a/dlls/ole32/tests/marshal.c b/dlls/ole32/tests/marshal.c
+index fe02caf..53a8806 100644
+--- a/dlls/ole32/tests/marshal.c
++++ b/dlls/ole32/tests/marshal.c
+@@ -2697,12 +2697,12 @@ static DWORD CALLBACK bad_thread_proc(LPVOID p)
+     todo_wine ok(hr == CO_E_NOTINITIALIZED, "Got hr %#lx.\n", hr);
+ 
+     hr = IClassFactory_QueryInterface(cf, &IID_IMultiQI, (LPVOID *)&proxy);
+-    todo_wine ok(hr == RPC_E_WRONG_THREAD, "Got hr %#lx.\n", hr);
++    ok(hr == RPC_E_WRONG_THREAD, "Got hr %#lx.\n", hr);
+     if (SUCCEEDED(hr))
+         IUnknown_Release(proxy);
+ 
+     hr = IClassFactory_QueryInterface(cf, &IID_IStream, (LPVOID *)&proxy);
+-    todo_wine ok(hr == RPC_E_WRONG_THREAD, "Got hr %#lx.\n", hr);
++    ok(hr == RPC_E_WRONG_THREAD, "Got hr %#lx.\n", hr);
+     if (SUCCEEDED(hr))
+         IUnknown_Release(proxy);
+ 
+@@ -2725,7 +2725,7 @@ static DWORD CALLBACK bad_thread_proc(LPVOID p)
+             hr);
+ 
+         hr = IClassFactory_QueryInterface(cf, &IID_IStream, (LPVOID *)&proxy);
+-        todo_wine ok(hr == RPC_E_WRONG_THREAD, "Got hr %#lx.\n", hr);
++        ok(hr == RPC_E_WRONG_THREAD, "Got hr %#lx.\n", hr);
+ 
+         hr = pCoDecrementMTAUsage(cookie);
+         ok_ole_success(hr, CoDecrementMTAUsage);
+@@ -2748,7 +2748,7 @@ static DWORD CALLBACK bad_thread_proc(LPVOID p)
+         hr);
+ 
+     hr = IClassFactory_QueryInterface(cf, &IID_IStream, (LPVOID *)&proxy);
+-    todo_wine ok(hr == RPC_E_WRONG_THREAD, "Got hr %#lx.\n", hr);
++    ok(hr == RPC_E_WRONG_THREAD, "Got hr %#lx.\n", hr);
+ 
+     CoUninitialize();
+ 
+@@ -2770,7 +2770,7 @@ static DWORD CALLBACK bad_thread_proc(LPVOID p)
+         hr);
+ 
+     hr = IClassFactory_QueryInterface(cf, &IID_IStream, (LPVOID *)&proxy);
+-    todo_wine ok(hr == RPC_E_WRONG_THREAD, "Got hr %#lx.\n", hr);
++    ok(hr == RPC_E_WRONG_THREAD, "Got hr %#lx.\n", hr);
+ 
+     /* now be really bad and release the proxy from the wrong apartment */
+     IClassFactory_Release(cf);
+@@ -2807,7 +2807,7 @@ static DWORD CALLBACK bad_thread_proc_sta(LPVOID p)
+         hr);
+ 
+     hr = IClassFactory_QueryInterface(cf, &IID_IStream, (LPVOID *)&proxy);
+-    todo_wine ok(hr == RPC_E_WRONG_THREAD, "Got hr %#lx.\n", hr);
++    ok(hr == RPC_E_WRONG_THREAD, "Got hr %#lx.\n", hr);
+ 
+     if (pCoIncrementMTAUsage)
+     {
+@@ -2828,7 +2828,7 @@ static DWORD CALLBACK bad_thread_proc_sta(LPVOID p)
+             hr);
+ 
+         hr = IClassFactory_QueryInterface(cf, &IID_IStream, (LPVOID *)&proxy);
+-        todo_wine ok(hr == RPC_E_WRONG_THREAD, "Got hr %#lx.\n", hr);
++        ok(hr == RPC_E_WRONG_THREAD, "Got hr %#lx.\n", hr);
+ 
+         hr = pCoDecrementMTAUsage(cookie);
+         ok_ole_success(hr, CoDecrementMTAUsage);

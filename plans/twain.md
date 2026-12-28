@@ -1,8 +1,12 @@
 # Plan: scanners (TWAIN)
 
 Status (2026-12-28): **tasks 0 to 4 done on the bench**, with SANE's pretend scanner; no real one was tried yet. On branch `twain` (worktree
-`.local/twain`, made from `wine-12`), not pushed. Next: merge into `wine-12`, run `setup.sh` in the virtual machine (skill `vm`), then task 5, which
-needs a scanner (D2) and the user's yes (D1).
+`.local/twain`), not pushed. It holds `wine-12` up to b869f62d (L0067), and the scans were checked again on that Wine. **Next, in this order:**
+
+1. Merge `twain` into `wine-12` when the webcam session there pauses. Conflicts to expect: `wine/patches/series` and the lists in `docs/patches.md` (keep both sides).
+   **Git joins the patch count in its first line wrongly without a conflict**: count the lines of `series`. Extras' `Version` must be higher than both sides'.
+2. Run `setup.sh` in the virtual machine (skill `vm`), on a fresh system and once more on the finished install. It has not run with the new packages yet.
+3. Task 5, which needs a scanner (D2) and the user's yes (D1).
 
 Goal: with a scanner plugged in that Linux supports, a Windows program's "Select Source" lists it, "Acquire" opens the
 scanner's dialog, and the scanned picture arrives in the program.
@@ -147,6 +151,8 @@ and `scan` takes the mode, the resolution and how often. Results:
   Turned upside down or with red and blue swapped, a picture fails the same comparison, so the check can fail.
 - An empty `dll.conf`: no source, no crash. An unknown name: a clean error. Cancel ends cleanly.
 - A prefix made with the Wine from before (both folders empty) has `sane.ds` in both after `bench.sh prefix`, and lists both devices. `w4w` needed no change.
+- After the merge with `wine-12` (352 patches): both devices, three modes, 32 and 64 bits at 50 dpi, all without a differing pixel again. Name the resolution
+  when comparing: without it the scanner uses the one chosen last in its window.
 - No patch was expected, but five faults showed up, each fixed in one of its own: L0070 (Select Source without an owner), L0071 (always the document feeder),
   L0072 (the picture without its resolution), L0073 (the scanner's window cut off and in the wrong font), L0074 (names that change with the USB port).
 

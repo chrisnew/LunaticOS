@@ -283,6 +283,11 @@ L0002-move-loop-keeps-zorder.patch
 0243-quartz-run-past-cant-cue.patch
 L0060-qcap-media-type-punk.patch
 L0062-qcap-wait-for-frame.patch
+L0063-server-thread-default-dacl.patch
+L0064-combase-proxy-blanket.patch
+L0065-combase-proxy-wrong-apartment.patch
+L0066-propsys-property-set-proxies.patch
+L0067-ole32-propset-vectors.patch
 L0070-twaindsm-parent-window.patch
 L0071-sane-ds-keep-scan-source.patch
 L0072-sane-ds-picture-resolution.patch

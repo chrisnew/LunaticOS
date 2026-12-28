@@ -1,0 +1,347 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] ole32: write vectors, more types and NULL strings to a property set
+
+Purpose: XP's camera service saves the properties of the pictures it takes.
+Wine before: a property set could be read with vectors but not written:
+VT_VECTOR, VT_R4, VT_ERROR, VT_CY and VT_DATE failed with
+STG_E_INVALIDPARAMETER, and a NULL string was a crash. For a BSTR in a
+multibyte code page the ending NUL was not written but left to chance.
+Change: writing a value is a function of its own, which also writes the
+elements of a vector, padded to four bytes where the reader expects it. A NULL
+string is written as an empty one.
+Evidence: tests/wia-needs.c, "propset", writes vectors of numbers, strings and
+variants, a float and a NULL string and reads them back; it crashed before and
+passes after. Wine's dlls/ole32/tests/stg_prop.c: 258 tests, no failure,
+before and after. XP's service saves its streams (bench, 2026-12-28).
+Scope: every program that writes property sets, such as a document's summary.
+Upstream: good: the format is documented in [MS-OLEPS], and the reader has it
+already; that Windows takes a NULL string is seen from XP's service, and the
+probe can become a test.
+---
+ dlls/ole32/stg_prop.c | 187 ++++++++++++++++++++++++++++++++++++--------------
+ 1 file changed, 134 insertions(+), 53 deletions(-)
+
+diff --git a/dlls/ole32/stg_prop.c b/dlls/ole32/stg_prop.c
+index c5b4b40..ef59223 100644
+--- a/dlls/ole32/stg_prop.c
++++ b/dlls/ole32/stg_prop.c
+@@ -2204,53 +2204,28 @@ end:
+     return hr;
+ }
+ 
+-static HRESULT PropertyStorage_WritePropertyToStream(PropertyStorage_impl *This,
+- DWORD propNum, DWORD propid, const PROPVARIANT *var, DWORD *sectionOffset)
++/* Writes the value of a scalar, without its type, at the stream's position. */
++static HRESULT PropertyStorage_WriteScalarToStream(PropertyStorage_impl *This, const PROPVARIANT *var,
++        DWORD *written)
+ {
+-    DWORD len, dwType, dwTemp, bytesWritten;
+-    HRESULT hr;
+-    LARGE_INTEGER seek;
+-    PROPERTYIDOFFSET propIdOffset;
++    DWORD len, dwTemp;
+     ULARGE_INTEGER ularge;
+     ULONG count;
++    HRESULT hr = S_OK;
+ 
+-    assert(var);
+-    assert(sectionOffset);
+-
+-    TRACE("%p, %ld, %#lx, %d, %ld.\n", This, propNum, propid, var->vt,
+-     *sectionOffset);
+-
+-    seek.QuadPart = SECTIONHEADER_OFFSET + sizeof(PROPERTYSECTIONHEADER) +
+-     propNum * sizeof(PROPERTYIDOFFSET);
+-    hr = IStream_Seek(This->stm, seek, STREAM_SEEK_SET, NULL);
+-    if (FAILED(hr))
+-        goto end;
+-    PropertyStorage_MakePropertyIdOffset(propid, *sectionOffset, &propIdOffset);
+-    hr = IStream_Write(This->stm, &propIdOffset, sizeof(propIdOffset), &count);
+-    if (FAILED(hr))
+-        goto end;
+-
+-    seek.QuadPart = SECTIONHEADER_OFFSET + *sectionOffset;
+-    hr = IStream_Seek(This->stm, seek, STREAM_SEEK_SET, NULL);
+-    if (FAILED(hr))
+-        goto end;
+-    StorageUtl_WriteDWord(&dwType, 0, var->vt);
+-    hr = IStream_Write(This->stm, &dwType, sizeof(dwType), &count);
+-    if (FAILED(hr))
+-        goto end;
+-    *sectionOffset += sizeof(dwType);
++    *written = 0;
+ 
+     switch (var->vt)
+     {
+     case VT_EMPTY:
+     case VT_NULL:
+-        bytesWritten = 0;
++        *written = 0;
+         break;
+     case VT_I1:
+     case VT_UI1:
+         hr = IStream_Write(This->stm, &var->cVal, sizeof(var->cVal),
+          &count);
+-        bytesWritten = count;
++        *written = count;
+         break;
+     case VT_I2:
+     case VT_UI2:
+@@ -2259,42 +2234,49 @@ static HRESULT PropertyStorage_WritePropertyToStream(PropertyStorage_impl *This,
+ 
+         StorageUtl_WriteWord(&wTemp, 0, var->iVal);
+         hr = IStream_Write(This->stm, &wTemp, sizeof(wTemp), &count);
+-        bytesWritten = count;
++        *written = count;
+         break;
+     }
+     case VT_I4:
+     case VT_UI4:
++    case VT_R4:
++    case VT_ERROR:
+     {
+         StorageUtl_WriteDWord(&dwTemp, 0, var->lVal);
+         hr = IStream_Write(This->stm, &dwTemp, sizeof(dwTemp), &count);
+-        bytesWritten = count;
++        *written = count;
+         break;
+     }
+     case VT_I8:
+     case VT_UI8:
++    case VT_CY:
++    case VT_DATE:
+     {
+         StorageUtl_WriteULargeInteger(&ularge, 0, &var->uhVal);
+-        hr = IStream_Write(This->stm, &ularge, sizeof(ularge), &bytesWritten);
++        hr = IStream_Write(This->stm, &ularge, sizeof(ularge), written);
+         break;
+     }
+     case VT_R8:
+     {
+         hr = IStream_Write(This->stm, &var->dblVal, sizeof(var->dblVal), &count);
+-        bytesWritten = count;
++        *written = count;
+         break;
+     }
+     case VT_LPSTR:
+     {
++        /* a NULL string is stored as an empty one */
++        const char *str = var->pszVal ? var->pszVal : (const char *)L"";
++
+         if (This->codePage == CP_UNICODE)
+-            len = (lstrlenW(var->pwszVal) + 1) * sizeof(WCHAR);
++            len = (lstrlenW((const WCHAR *)str) + 1) * sizeof(WCHAR);
+         else
+-            len = lstrlenA(var->pszVal) + 1;
++            len = lstrlenA(str) + 1;
+         StorageUtl_WriteDWord(&dwTemp, 0, len);
+         hr = IStream_Write(This->stm, &dwTemp, sizeof(dwTemp), &count);
+         if (FAILED(hr))
+             goto end;
+-        hr = IStream_Write(This->stm, var->pszVal, len, &count);
+-        bytesWritten = count + sizeof(DWORD);
++        hr = IStream_Write(This->stm, str, len, &count);
++        *written = count + sizeof(DWORD);
+         break;
+     }
+     case VT_BSTR:
+@@ -2305,13 +2287,14 @@ static HRESULT PropertyStorage_WritePropertyToStream(PropertyStorage_impl *This,
+             StorageUtl_WriteDWord(&dwTemp, 0, len);
+             hr = IStream_Write(This->stm, &dwTemp, sizeof(dwTemp), &count);
+             if (SUCCEEDED(hr))
+-                hr = IStream_Write(This->stm, var->bstrVal, len, &count);
++                hr = IStream_Write(This->stm, var->bstrVal ? var->bstrVal : L"", len, &count);
+         }
+         else
+         {
++            const WCHAR *bstr = var->bstrVal ? var->bstrVal : L"";
+             char *str;
+ 
+-            len = WideCharToMultiByte(This->codePage, 0, var->bstrVal, SysStringLen(var->bstrVal) + 1,
++            len = WideCharToMultiByte(This->codePage, 0, bstr, SysStringLen(var->bstrVal) + 1,
+                     NULL, 0, NULL, NULL);
+ 
+             str = malloc(len);
+@@ -2321,7 +2304,7 @@ static HRESULT PropertyStorage_WritePropertyToStream(PropertyStorage_impl *This,
+                 goto end;
+             }
+ 
+-            WideCharToMultiByte(This->codePage, 0, var->bstrVal, SysStringLen(var->bstrVal),
++            WideCharToMultiByte(This->codePage, 0, bstr, SysStringLen(var->bstrVal) + 1,
+                     str, len, NULL, NULL);
+             StorageUtl_WriteDWord(&dwTemp, 0, len);
+             hr = IStream_Write(This->stm, &dwTemp, sizeof(dwTemp), &count);
+@@ -2330,27 +2313,29 @@ static HRESULT PropertyStorage_WritePropertyToStream(PropertyStorage_impl *This,
+             free(str);
+         }
+ 
+-        bytesWritten = count + sizeof(DWORD);
++        *written = count + sizeof(DWORD);
+         break;
+     }
+     case VT_LPWSTR:
+     {
+-        len = lstrlenW(var->pwszVal) + 1;
++        const WCHAR *str = var->pwszVal ? var->pwszVal : L"";
++
++        len = lstrlenW(str) + 1;
+ 
+         StorageUtl_WriteDWord(&dwTemp, 0, len);
+         hr = IStream_Write(This->stm, &dwTemp, sizeof(dwTemp), &count);
+         if (FAILED(hr))
+             goto end;
+-        hr = IStream_Write(This->stm, var->pwszVal, len * sizeof(WCHAR),
++        hr = IStream_Write(This->stm, str, len * sizeof(WCHAR),
+          &count);
+-        bytesWritten = count + sizeof(DWORD);
++        *written = count + sizeof(DWORD);
+         break;
+     }
+     case VT_BOOL:
+     {
+         hr = IStream_Write(This->stm, &var->boolVal, sizeof(var->boolVal),
+          &count);
+-        bytesWritten = count;
++        *written = count;
+         break;
+     }
+     case VT_FILETIME:
+@@ -2359,7 +2344,7 @@ static HRESULT PropertyStorage_WritePropertyToStream(PropertyStorage_impl *This,
+ 
+         StorageUtl_WriteULargeInteger(&temp, 0, (const ULARGE_INTEGER *)&var->filetime);
+         hr = IStream_Write(This->stm, &temp, sizeof(temp), &count);
+-        bytesWritten = count;
++        *written = count;
+         break;
+     }
+     case VT_CF:
+@@ -2376,7 +2361,7 @@ static HRESULT PropertyStorage_WritePropertyToStream(PropertyStorage_impl *This,
+                            len - sizeof(var->pclipdata->ulClipFmt), &count);
+         if (FAILED(hr))
+             goto end;
+-        bytesWritten = count + sizeof cf_hdr;
++        *written = count + sizeof cf_hdr;
+         break;
+     }
+     case VT_CLSID:
+@@ -2385,7 +2370,7 @@ static HRESULT PropertyStorage_WritePropertyToStream(PropertyStorage_impl *This,
+ 
+         StorageUtl_WriteGUID(&temp, 0, var->puuid);
+         hr = IStream_Write(This->stm, &temp, sizeof(temp), &count);
+-        bytesWritten = count;
++        *written = count;
+         break;
+     }
+     case VT_BLOB:
+@@ -2395,7 +2380,7 @@ static HRESULT PropertyStorage_WritePropertyToStream(PropertyStorage_impl *This,
+         if (FAILED(hr))
+             goto end;
+         hr = IStream_Write(This->stm, var->blob.pBlobData, var->blob.cbSize, &count);
+-        bytesWritten = count + sizeof(DWORD);
++        *written = count + sizeof(DWORD);
+         break;
+     }
+     default:
+@@ -2403,6 +2388,102 @@ static HRESULT PropertyStorage_WritePropertyToStream(PropertyStorage_impl *This,
+         return STG_E_INVALIDPARAMETER;
+     }
+ 
++end:
++    return hr;
++}
++
++/* Writes the count and the elements of a vector; propertystorage_read_scalar() expects the
++ * elements of variable size to be padded to a multiple of four bytes. */
++static HRESULT PropertyStorage_WriteVectorToStream(PropertyStorage_impl *This, const PROPVARIANT *var,
++        DWORD *written)
++{
++    static const BYTE zeros[sizeof(DWORD)];
++    size_t elemsize = propertystorage_get_elemsize(var);
++    DWORD i, temp, size;
++    PROPVARIANT elem;
++    HRESULT hr;
++
++    *written = 0;
++    if (!elemsize) return STG_E_INVALIDPARAMETER;
++
++    StorageUtl_WriteDWord(&temp, 0, var->cac.cElems);
++    if (FAILED(hr = IStream_Write(This->stm, &temp, sizeof(temp), NULL))) return hr;
++    *written += sizeof(temp);
++
++    for (i = 0; i < var->cac.cElems; i++)
++    {
++        const char *data = var->cac.pElems + i * elemsize;
++
++        if (var->vt == (VT_VECTOR | VT_VARIANT))
++        {
++            elem = *(const PROPVARIANT *)data;
++            if (elem.vt & (VT_VECTOR | VT_ARRAY | VT_BYREF)) return STG_E_INVALIDPARAMETER;
++            StorageUtl_WriteDWord(&temp, 0, elem.vt);
++            if (FAILED(hr = IStream_Write(This->stm, &temp, sizeof(temp), NULL))) return hr;
++            *written += sizeof(temp);
++        }
++        else
++        {
++            elem.vt = var->vt & ~VT_VECTOR;
++            if (elem.vt == VT_CLSID) elem.puuid = (CLSID *)data;
++            else if (elem.vt == VT_CF) elem.pclipdata = (CLIPDATA *)data;
++            else memcpy(&elem.cVal, data, elemsize);
++        }
++
++        if (FAILED(hr = PropertyStorage_WriteScalarToStream(This, &elem, &size))) return hr;
++        *written += size;
++
++        if ((var->vt == (VT_VECTOR | VT_VARIANT) || elem.vt == VT_BSTR || elem.vt == VT_LPSTR
++             || elem.vt == VT_LPWSTR || elem.vt == VT_CF) && size % sizeof(DWORD))
++        {
++            size = sizeof(DWORD) - size % sizeof(DWORD);
++            if (FAILED(hr = IStream_Write(This->stm, zeros, size, NULL))) return hr;
++            *written += size;
++        }
++    }
++    return S_OK;
++}
++
++static HRESULT PropertyStorage_WritePropertyToStream(PropertyStorage_impl *This,
++ DWORD propNum, DWORD propid, const PROPVARIANT *var, DWORD *sectionOffset)
++{
++    DWORD dwType, bytesWritten;
++    HRESULT hr;
++    LARGE_INTEGER seek;
++    PROPERTYIDOFFSET propIdOffset;
++    ULONG count;
++
++    assert(var);
++    assert(sectionOffset);
++
++    TRACE("%p, %ld, %#lx, %d, %ld.\n", This, propNum, propid, var->vt,
++     *sectionOffset);
++
++    seek.QuadPart = SECTIONHEADER_OFFSET + sizeof(PROPERTYSECTIONHEADER) +
++     propNum * sizeof(PROPERTYIDOFFSET);
++    hr = IStream_Seek(This->stm, seek, STREAM_SEEK_SET, NULL);
++    if (FAILED(hr))
++        goto end;
++    PropertyStorage_MakePropertyIdOffset(propid, *sectionOffset, &propIdOffset);
++    hr = IStream_Write(This->stm, &propIdOffset, sizeof(propIdOffset), &count);
++    if (FAILED(hr))
++        goto end;
++
++    seek.QuadPart = SECTIONHEADER_OFFSET + *sectionOffset;
++    hr = IStream_Seek(This->stm, seek, STREAM_SEEK_SET, NULL);
++    if (FAILED(hr))
++        goto end;
++    StorageUtl_WriteDWord(&dwType, 0, var->vt);
++    hr = IStream_Write(This->stm, &dwType, sizeof(dwType), &count);
++    if (FAILED(hr))
++        goto end;
++    *sectionOffset += sizeof(dwType);
++
++    if (var->vt & VT_VECTOR)
++        hr = PropertyStorage_WriteVectorToStream(This, var, &bytesWritten);
++    else
++        hr = PropertyStorage_WriteScalarToStream(This, var, &bytesWritten);
++
+     if (SUCCEEDED(hr))
+     {
+         *sectionOffset += bytesWritten;

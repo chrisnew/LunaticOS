@@ -65,6 +65,7 @@ compile "$out/scheduled-tasks-test.exe" "$root/tests/scheduled-tasks.c" -lole32 
 compile "$out/directplay-test.exe" "$root/tests/directplay.c" -lole32 -luser32
 compile "$out/camera-test.exe" "$root/tests/camera.c" -lole32 -loleaut32 -lstrmiids
 compile "$out/wia-test.exe" "$root/tests/wia.c" -lole32 -loleaut32 -luuid -luser32
+compile "$out/wia-needs-test.exe" "$root/tests/wia-needs.c" -lole32 -loleaut32 -luuid -ladvapi32
 compile "$out/bluetooth-radio-test.exe" "$root/tests/bluetooth-radio.c" -lbthprops
 compile "$out/bluetooth-service-test.exe" "$root/tests/bluetooth-service.c" -lbthprops
 compile "$out/bluetooth-services-test.exe" "$root/tests/bluetooth-services.c" -lbthprops
