@@ -35,7 +35,7 @@ Tasks 1 to 6 need neither a burner nor the EeePC. Only 1 needs a Wine build.
 ## Where it stands
 
 - Done: the research, this plan, and the user's answers to D1 to D4 (2026-12-28).
-- Done: task 1, Wine L0061. It is in `.local/wine-install` on master, not yet merged into `wine-12`, not on the EeePC.
+- Done: task 1, Wine L0061. On `master`, `wine-12` and `next` since 2026-12-28, not on the EeePC.
 - Done: task 2, the test tools.
 - Done: task 3, `session/disc-burn.c`. Next is task 4; read "For task 4" under task 3 first.
 - Nothing has been changed on the EeePC.
@@ -82,7 +82,8 @@ task 7).
 - Next free numbers on 2026-12-28 after task 1: Wine patch L0062, extras 102 (101 is the Tour). L0059 and L0060 (the webcam) are
   on `wine-12`. `patch-edit.py new` counts only its own branch, so look in `.local/wine12/wine/patches` too
   and rename. Other sessions are working too: check again.
-- Changes are made on master, then master is merged into `wine-12` ([wine-12.md](wine-12.md)).
+- **From task 4 on the work is on `next`** (worktree `.local/wine12`; CLAUDE.md, "Git"), not on master. Tasks 1 to 3 were made on master
+  and are merged into `wine-12` and `next`. Next free there: Wine patch L0077, extras 105.
 
 ## Findings (2026-12-28)
 
