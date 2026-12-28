@@ -18,6 +18,8 @@
 # The burner is /dev/sr0 there. User tester has sudo without a password. What CDEmu 3.2.7 cannot do: CD-RW; a second
 # session (its next writable address is always the first one's); reading a CD-R again in the same go (its daemon crashes on the
 # first read after the write, and "completed successfully" is xorriso's last good word: use "check"). DVD+R reads again.
+# It also crashes at times when a second CD-R is written: take a new daemon first (pkill -x cdemu-daemon there).
+# "cdemu tr-emulation 0 1" there slows the drive down, for trying Cancel. session/disc-burn.c is copied there and built with gcc.
 set -euo pipefail
 self=$(realpath "$0")
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
@@ -54,7 +56,7 @@ if [ ! -f ready ]; then
         touch reboot; exit
     fi
     sudo apt-get update -qq
-    sudo -E apt-get install -y -qq "linux-headers-$(uname -r)" dkms gcc pkg-config libglib2.0-dev udisks2 xorriso >>apt.log 2>&1
+    sudo -E apt-get install -y -qq "linux-headers-$(uname -r)" dkms gcc pkg-config libglib2.0-dev udisks2 xorriso python3-gi >>apt.log 2>&1
     # dkms builds for every kernel that has its headers, and one failure fails the package
     sudo apt-get purge -y -qq 'linux-headers-7*' linux-headers-amd64 >>apt.log 2>&1 || true
     sudo -E apt-get install -y -qq vhba-dkms cdemu-daemon cdemu-client >>apt.log 2>&1
@@ -63,6 +65,13 @@ if [ ! -f ready ]; then
     sudo usermod -aG cdrom tester
     mkdir -p discs; touch ready
 fi
+# Over ssh the user is not at the machine's screen, where polkit lets UDisks2 unmount and eject.
+sudo tee /etc/polkit-1/rules.d/50-test.rules >/dev/null <<'RULE'
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("org.freedesktop.udisks2.") == 0 && subject.user == "tester") return polkit.Result.YES;
+});
+RULE
+[ -d /usr/lib/python3/dist-packages/gi ] || sudo apt-get install -y -qq python3-gi >>apt.log 2>&1
 THERE
         }
         prepare

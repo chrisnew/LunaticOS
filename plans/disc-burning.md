@@ -1,6 +1,6 @@
 # Plan: burning CDs and DVDs with XP's own CD Writing Wizard
 
-Status (2026-12-28): **tasks 1 (Wine L0061) and 2 (test tools) are done; task 3 is next. D1 to D4 are answered** ([Decisions](#decisions)). The way is proven on the bench: XP's
+Status (2026-12-28): **tasks 1 (Wine L0061), 2 (test tools) and 3 (the Linux helper) are done; task 4, the IMAPI server, is next. D1 to D4 are answered** ([Decisions](#decisions)). The way is proven on the bench: XP's
 own CD folder and CD Writing Wizard ran a whole burn there against a stand-in of ours that writes to no disc
 ([Findings](#findings-2026-12-28)). No real burner has been used, and no real disc written.
 
@@ -21,7 +21,7 @@ Debian's `xorriso`. The whole user interface is XP's.
 |---|---|---|---|
 | 1 | Wine: a volume's name from its device path (small patch) | done 2026-12-28 (Wine L0061) | bench |
 | 2 | Test tools: an optical drive in the fake UDisks2; a virtual machine with an emulated burner | done 2026-12-28; no second session, no CD-RW there | bench, virtual machine |
-| 3 | `session/disc-burn.c`: the Linux helper that looks at, writes, erases and ejects a disc | open | virtual machine |
+| 3 | `session/disc-burn.c`: the Linux helper that looks at, writes, erases and ejects a disc | done 2026-12-28; further sessions and erasing only tried with files | virtual machine |
 | 4 | `imapi.exe` and `imapips.dll`: our IMAPI server | open | bench |
 | 5 | The shell knows the recorder and the disc in it, also after plugging in | open | bench |
 | 6 | Setup, Help and Support, docs, pictures | open | bench, virtual machine |
@@ -36,7 +36,8 @@ Tasks 1 to 6 need neither a burner nor the EeePC. Only 1 needs a Wine build.
 
 - Done: the research, this plan, and the user's answers to D1 to D4 (2026-12-28).
 - Done: task 1, Wine L0061. It is in `.local/wine-install` on master, not yet merged into `wine-12`, not on the EeePC.
-- Done: task 2, the test tools. Next is task 3; read "What the virtual machine showed" under task 2 first.
+- Done: task 2, the test tools.
+- Done: task 3, `session/disc-burn.c`. Next is task 4; read "For task 4" under task 3 first.
 - Nothing has been changed on the EeePC.
 - The experiment's files are in `.local/burn-research/`.
 - The bench container `w4w-burn` is stopped and kept. Its prefix holds values set by hand, the stand-in server and its proxy DLL,
@@ -239,6 +240,42 @@ Built like `session/floppy-format.c` (requests as in `session/request.h`, `C:\xp
 100 MB written and compared, a second session (only with `stdio:` files: CDEmu has none), a full disc refused before writing, a
 cancel, and a loop device, a hard disk and a USB stick refused.
 
+**As built (2026-12-28):** `session/disc-burn.c`; its head describes the requests and answers. What it shares with
+`floppy-format.c` is now in `session/udisks.c`. `tests/disc_burn.py`: 33 tests, 3 of them with the real `xorriso` writing to a file.
+
+Checked in the virtual machine, through the real UDisks2, kernel and `xorriso`:
+
+| What | Result |
+|---|---|
+| 100 MB to a DVD+R | written, read again, ejected; put in again: the same files |
+| 100 MB to a CD-R | written, the same files. The helper says error 23, "cannot be read again", as CDEmu's daemon crashes on the first read (segfault in the kernel's log) |
+| 700 MB for a disc of 650 MB | error 112, the disc is still blank |
+| Cancel at 59 % of a CD-R | error 1223, the drive at rest 2.2 s later. The disc is "closed" afterwards, and adding to it is refused |
+| the drive gone while writing (CDEmu crashed) | error 29 |
+| a loop device, the hard disk, a removable disk (`scsi_debug`, not a real stick) | `query`, `record`, `erase` and `eject` all refused, error 5 |
+| a mounted disc | `query` works; `eject` unmounts it; with a file open in it, error 108 |
+
+Only with `stdio:` files: a second session (one file replaced, one added, the others still there) and erasing. Task 7 has to show both.
+
+**For task 4:**
+
+- Different from the plan: `op=list` names the drives that can write (UDisks2's maker, model, revision, kinds of discs), and `erase` and
+  `record` answer `ejected=0` or `1`. `speed` is a multiple of a CD's speed, for DVDs too, as are the `speeds` of `query`.
+- `query` gives `state` (`none`, `blank`, `open`, `closed`), `media`, `rewritable`, `sessions`, `start`, `next`, `free`, `used`, `label`,
+  `speeds`. **"closed" is also an open disc that must not be added to**: something else than files on it (audio), or its last
+  writing broken off. Such a disc still says "appendable", and lists files whose contents are missing.
+- While a disc is written, everything else for that drive gets error 170 at once (`query`) or after 10 s.
+- The progress file: `prepare 0 0`, `write DONE TOTAL` (blocks of 2 KB), `close`, `check`, `erase PERCENT 100`.
+- **Use `eject=1` for `record`.** With `eject=0` the disc is fine, but the kernel and UDisks2 go on calling it blank; UDisks2's
+  `Rescan`, which the helper asks for, does not help. For `erase` before writing `eject=0` is right, as the helper asks `xorriso`.
+- The errors and what they mean are at the top of `disc-burn.c`.
+
+Open, small:
+
+- A file whose name differs only in upper and lower case from one on the disc is added beside it instead of replacing it.
+- Nothing keeps the computer from going to sleep, or a closed lid from suspending it, while a disc is written. Either would
+  spoil the disc. Look at it with task 5 (logind's inhibitor) at the latest.
+
 ## Task 4: the server
 
 `xp-explorer/helpers/imapi.c` (`imapi.exe`) and `imapips.dll`, both 32-bit, starting from the stand-in. `bridge-wm/build.sh`
@@ -284,7 +321,7 @@ Properties opens and its speed setting arrives in `SetRecorderProperties`; a sti
 
 ## Task 6: setup, help, docs
 
-- `xorriso` in `packages` in `scripts/setup.sh` with a comment, and in `tools/bench/Dockerfile`. The two programs and the classes
+- `xorriso` in `packages` in `scripts/setup.sh` with a comment, and in `tools/bench/Dockerfile`. The two programs, `disc-burn` and the classes
   through `w4w extras`, with `Version` raised. Run setup in the virtual machine (skill `vm`: `tools/vm.sh setup --here`), on a
   fresh system and once more on the finished install.
 - Help: `drives.htm`, a section "Writing files to a CD": how to add files and write them, that the disc can take more files later,
