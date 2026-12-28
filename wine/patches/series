@@ -288,6 +288,7 @@ L0064-combase-proxy-blanket.patch
 L0065-combase-proxy-wrong-apartment.patch
 L0066-propsys-property-set-proxies.patch
 L0067-ole32-propset-vectors.patch
+L0068-setupapi-camera-devices.patch
 0245-oleacc-std-accessible-proxy.patch
 0246-win32u-banded-region-copy.patch
 0247-win32u-caret-elsewhere-no-request.patch

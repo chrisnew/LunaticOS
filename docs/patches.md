@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 347 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 348 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -23,6 +23,8 @@ Changes for the XP shell only take effect in processes that have the environment
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
 - 0220 and the patches after it that hand a setting to Linux only do so with `WIN4WINE_SETTINGS`, which the session sets to
   `.local/bridge/settings` (`session/settings.c`; `session/shells.c`).
+- L0068 acts where XP's camera driver is registered in the prefix (`wiavusd.dll`): XP's camera service asks too, and it has no
+  session environment.
 - 0090 additionally needs `WIN4WINE_FOLDER_SHELL`, which the XP session sets to XP's explorer (`session/shells.c`), and 0210 builds on it.
 - `WIN4WINE_SHELL=reactos` (upstream's ReactOS shell session; nothing sets it here) makes 0067 leave out the parts meant for XP.
 - What is marked "XP session" only takes effect with `WIN4WINE_EXTERNAL_SHELL` set and `WIN4WINE_SHELL` unset (the XP shell session, the
@@ -463,6 +465,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | L0065 | combase: a proxy refuses `QueryInterface` from another apartment with `RPC_E_WRONG_THREAD`, as on Windows; Wine answered, also when the proxy's own apartment had ended. XP's camera folder keeps its item between threads and tells by this that it is stale: after "Take a new picture" its list stayed empty. A question to a disconnected proxy crashed Explorer (`tests/wia-needs.c`, and seven of Wine's own tests; [plan](../plans/webcam.md)) | no | good |
 | L0066 | propsys: `IPropertyStorage`, `IPropertySetStorage` and their enumerators go from one apartment or process to another; Wine had no proxies for them, and XP's camera folder showed no live picture. An existing prefix gets them with the update that a new Wine brings (`tests/wia-needs.c`; [plan](../plans/webcam.md)) | no | maybe |
 | L0067 | ole32: a property set takes vectors, `VT_R4`, `VT_ERROR`, `VT_CY`, `VT_DATE` and NULL strings, which could be read but not written; a NULL string crashed XP's camera service (`tests/wia-needs.c`; [plan](../plans/webcam.md)) | no | good |
+| L0068 | setupapi: listing XP's Image class writes a device for each Linux camera and removes those that are gone, so that XP's camera service finds them: the camera is in My Computer, with XP's camera folder ([plan](../plans/webcam.md)) | yes (XP's camera driver) | no |
 | 0245 | oleacc: `CreateStdAccessibleProxyA` and `W` give the accessible object of the class named, for a superclassed control (as documented); they were stubs. XP's Search Companion calls it for each of its controls (`SA_Button`, a superclassed Button) inside their creation, where the stub's exception was swallowed and its expand buttons were missing (`tests/std-accessible-proxy.c`). It belongs with 0001–0011 | no | good |
 | 0246 | win32u: `ExtCreateRegion` copies a rectangle list that is already banded (sorted, as the wineserver's visible and window regions and `GetRegionData` give them) in one pass, merging touching bands with the same spans, instead of a union per rectangle, which was quadratic; the region is the same rectangle for rectangle (`tests/region-create.c`). Microsoft Agent's Rover animates through a window region of ~90 rectangles ten times a second, and each frame built about ten such regions: a frame of `tests/agent-frame.c` took 590 µs, now 365 µs, on the bench. It belongs with 0001–0011 | no | good |
 | 0247 | win32u: `HideCaret` and `ShowCaret` on a window that has not the caret fail with `ERROR_ACCESS_DENIED` from the shared input state (`input_shm_t`'s caret window) without a request, as the server would answer. `BeginPaint` and `EndPaint` call them for every window painted, and most have no caret: two round trips per paint (`tests/caret-owner.c`, the same answers before and after). It belongs with 0001–0011 | no | good |
@@ -732,6 +735,6 @@ The sorting so far:
   waits), 0015 and 0016 (XP's Display Properties), 0019 (the opt-in itself), 0024, 0025, 0026, 0159 and L0031 (the session, the WM
   and the proxy), 0107 (prefixes that hold Windows 7's shell registrations), 0144 (allows every program: a workaround), 0145 (XP's
   ordinals), 0157 (a batching hack for the Atom), 0177 (greys the sharing tab's firewall answer), 0164 and 0169 and 0170 and L0028
-  (LunaticOS's UDisks path), 0171, 0175 (the network provider is ours), 0179 and 0181 (they call LunaticOS's accounts provider,
+  (LunaticOS's UDisks path), L0068 (devices for XP's own imaging service), 0171, 0175 (the network provider is ours), 0179 and 0181 (they call LunaticOS's accounts provider,
   found through a registry value), L0047 (part of 0187's translation to POSIX ACLs), L0034, L0035 and L0042 (the shares', the event logs' and the firewall's providers, found the same way), 0180 (two undocumented functions with a XOR that is not XP's method; upstream would want the
   real algorithm or nothing), 0198, 0220 (hands the clock and zone to our settings helper), 0223 (the system volume behind WIN4WINE_SETTINGS and an XP-session mixer; the ONEBYID fix could be split off), 0224 (records modes through our settings helper; the work-area rule has the opt-in), 0226 (a new DLL and service that stand for Linux's NTP client through our settings helper), 0227 (reacts to our settings helper's exit status), L0018, L0019, L0021, L0022 and L0025 (a registry key and layer names of LunaticOS; L0021 also changes a program's code in memory), and everything else with the opt-in, the dormant Windows 7 patches (0117, 0121–0127, 0129–0137) among them.

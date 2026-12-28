@@ -1,0 +1,297 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] setupapi: list the Linux system's cameras as XP's imaging devices
+
+Purpose: XP's camera folder finds the computer's cameras.
+XP behavior: XP's camera service (WIA) lists the devices of the Image class.
+For a video camera, XP's setup writes one from sti.inf when it is plugged in;
+the class key's DShowDeviceId is the camera's DirectShow path (both files are
+readable text).
+Wine before: no such devices. A camera was there for DirectShow (devenum) and
+Video for Windows only.
+Change: listing the Image class writes a device for each camera that avicap32
+names, and removes the devices whose camera is gone. The numbers are those of
+devenum's DevicePath. A global mutex keeps two processes from writing at once.
+Evidence: on the bench (2026-12-28) the camera is in My Computer and its
+folder shows the live picture, with nothing written by hand. A second one
+appears there within three seconds of being plugged in and goes again (with
+xptray.exe, which tells the service).
+Scope: only the Image class, and only when XP's camera driver (wiavusd.dll) is
+registered in the prefix. The service has no session environment, so
+win4wine_shell() cannot decide.
+Upstream: no: XP's own imaging service needs it; Wine would need drivers for
+its cameras.
+---
+ dlls/setupapi/Makefile.in        |   1 +
+ dlls/setupapi/cameradevs.c       | 225 +++++++++++++++++++++++++++++++++++++++
+ dlls/setupapi/devinst.c          |   1 +
+ dlls/setupapi/setupapi_private.h |   2 +
+ 4 files changed, 229 insertions(+)
+
+diff --git a/dlls/setupapi/Makefile.in b/dlls/setupapi/Makefile.in
+index 8f736d7..782047e 100644
+--- a/dlls/setupapi/Makefile.in
++++ b/dlls/setupapi/Makefile.in
+@@ -5,6 +5,7 @@ IMPORTS   = cfgmgr32 uuid advapi32 rpcrt4 kernelbase
+ DELAYIMPORTS = cabinet shell32 wintrust ole32 comdlg32 user32 comctl32
+ 
+ SOURCES = \
++	cameradevs.c \
+ 	devinst.c \
+ 	dialog.c \
+ 	dirid.c \
+diff --git a/dlls/setupapi/cameradevs.c b/dlls/setupapi/cameradevs.c
+new file mode 100644
+index 0000000..d87c091
+--- /dev/null
++++ b/dlls/setupapi/cameradevs.c
+@@ -0,0 +1,225 @@
++/*
++ * win4wine: the Linux system's cameras as devices of XP's Image class
++ *
++ * XP's Windows Image Acquisition service finds a video camera by its device of
++ * the Image class, which XP's setup writes from sti.inf and usbvideo.inf (its
++ * [STI.WIAVideo.Registration]) when one is plugged in. XP's sti.dll asks
++ * DirectShow for the camera with the class key's DShowDeviceId.
++ *
++ * Wine has no such devices. With XP's driver in the prefix, enumerating the Image
++ * class writes one for each camera that avicap32 names (the same numbers as
++ * devenum's DevicePath), and removes those whose camera is gone. The service
++ * lists the class at its start and when it is told to, which xptray.exe does
++ * when a camera comes or goes (xp-explorer/helpers).
++ *
++ * Copyright 2026 the LunaticOS authors
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++#include <stdarg.h>
++#include <stdio.h>
++#include <string.h>
++
++#include "windef.h"
++#include "winbase.h"
++#include "winnls.h"
++#include "winreg.h"
++#include "wingdi.h"
++#include "winuser.h"
++#include "setupapi.h"
++#include "wine/debug.h"
++
++#include "setupapi_private.h"
++
++WINE_DEFAULT_DEBUG_CHANNEL(setupapi);
++
++#define IMAGE_CLASS L"{6bdd1fc6-810f-11d0-bec7-08002be2092f}"
++#define CAMERA_DRIVER L"{0527d1d0-88c2-11d2-82c7-00c04f8ec183}" /* wiavusd.dll */
++#define ENUM_KEY    L"System\\CurrentControlSet\\Enum\\USB\\CLASS_0E" /* USB's video class */
++#define CLASS_KEY   L"System\\CurrentControlSet\\Control\\Class\\" IMAGE_CLASS
++/* the device keys' mark: written by this file, with the camera's name */
++#define MARK        L"Win4WineCamera"
++
++#define MAX_CAMERAS 10 /* as avicap32 and devenum */
++
++static const GUID image_class = {0x6bdd1fc6, 0x810f, 0x11d0, {0xbe, 0xc7, 0x08, 0x00, 0x2b, 0xe2, 0x09, 0x2f}};
++
++static CRITICAL_SECTION section;
++static CRITICAL_SECTION_DEBUG section_debug =
++{
++    0, 0, &section,
++    { &section_debug.ProcessLocksList, &section_debug.ProcessLocksList },
++      0, 0, { (DWORD_PTR)(__FILE__ ": section") }
++};
++static CRITICAL_SECTION section = { &section_debug, -1, 0, 0, 0, 0 };
++
++/* The cameras' names by their number; UVC's "Name: Name" (cut to 31 characters) becomes "Name". */
++static void read_cameras( WCHAR names[MAX_CAMERAS][80] )
++{
++    BOOL (WINAPI *get_description)( WORD, WCHAR *, int, WCHAR *, int );
++    HMODULE avicap = LoadLibraryW( L"avicap32.dll" );
++    WCHAR version[80], *colon;
++    unsigned int i;
++
++    memset( names, 0, MAX_CAMERAS * sizeof(names[0]) );
++    if (!avicap) return;
++    if ((get_description = (void *)GetProcAddress( avicap, "capGetDriverDescriptionW" )))
++    {
++        for (i = 0; i < MAX_CAMERAS; i++)
++        {
++            if (!get_description( i, names[i], ARRAY_SIZE(names[i]), version, ARRAY_SIZE(version) ))
++            {
++                names[i][0] = 0;
++                continue;
++            }
++            if ((colon = wcsstr( names[i], L": " )) && !wcsncmp( names[i], colon + 2, wcslen( colon + 2 ) )) *colon = 0;
++            if (!names[i][0]) wcscpy( names[i], L"USB Video Device" );
++        }
++    }
++    FreeLibrary( avicap );
++}
++
++static void set_string( HKEY key, const WCHAR *name, const WCHAR *value )
++{
++    RegSetValueExW( key, name, 0, REG_SZ, (const BYTE *)value, (wcslen( value ) + 1) * sizeof(WCHAR) );
++}
++
++static void set_dword( HKEY key, const WCHAR *name, DWORD value )
++{
++    RegSetValueExW( key, name, 0, REG_DWORD, (const BYTE *)&value, sizeof(value) );
++}
++
++/* The names and values are those of sti.inf and usbvideo.inf; XP's class installer (sti_ci.dll) adds
++ * DeviceID, by which the service knows the device, and the link to DirectShow. */
++static BOOL write_camera( unsigned int index, const WCHAR *name )
++{
++    static const WCHAR ids[] = L"USB\\Class_0E\0";
++    WCHAR path[160], driver[64], value[80];
++    HKEY device, class, data;
++    unsigned int i;
++
++    /* The lowest free number: the service keeps the pictures of number N in a folder N. */
++    for (i = 0; ; i++)
++    {
++        if (i == 10000) return FALSE;
++        swprintf( path, ARRAY_SIZE(path), L"%s\\%04u", CLASS_KEY, i );
++        if (RegOpenKeyExW( HKEY_LOCAL_MACHINE, path, 0, KEY_READ, &class )) break;
++        RegCloseKey( class );
++    }
++    swprintf( driver, ARRAY_SIZE(driver), L"%s\\%04u", IMAGE_CLASS, i );
++    if (RegCreateKeyExW( HKEY_LOCAL_MACHINE, path, 0, NULL, 0, KEY_ALL_ACCESS, NULL, &class, NULL )) return FALSE;
++    set_string( class, L"DriverDesc", L"USB Video Device" );
++    set_string( class, L"ProviderName", L"Microsoft" );
++    set_string( class, L"Vendor", L"Microsoft" );
++    set_string( class, L"FriendlyName", name );
++    set_string( class, L"DeviceID", driver );
++    set_string( class, L"USDClass", CAMERA_DRIVER );
++    set_string( class, L"SubClass", L"StillImage" );
++    set_dword( class, L"DeviceType", 3 );       /* StiDeviceTypeStreamingVideo */
++    set_dword( class, L"DeviceSubType", 1 );
++    set_dword( class, L"Capabilities", 0x31 );  /* WIA, async events */
++    set_dword( class, L"HardwareConfig", 1 );
++    set_dword( class, L"IsPnP", 1 );
++    swprintf( value, ARRAY_SIZE(value), L"\\\\?\\video%u", index );
++    set_string( class, L"CreateFileName", value );
++    if (!RegCreateKeyExW( class, L"DeviceData", 0, NULL, 0, KEY_ALL_ACCESS, NULL, &data, NULL ))
++    {
++        set_string( data, L"Server", L"local" );
++        set_string( data, L"UI DLL", L"sti.dll" );
++        set_string( data, L"UI Class ID", L"{5d8ef5a3-ac13-11d2-a093-00c04f72dc3c}" );
++        swprintf( value, ARRAY_SIZE(value), L"dummy_video%u", index ); /* devenum's DevicePath */
++        set_string( data, L"DShowDeviceId", value );
++        RegCloseKey( data );
++    }
++    RegCloseKey( class );
++
++    swprintf( path, ARRAY_SIZE(path), L"%s\\%u", ENUM_KEY, index );
++    if (RegCreateKeyExW( HKEY_LOCAL_MACHINE, path, 0, NULL, 0, KEY_ALL_ACCESS, NULL, &device, NULL )) return FALSE;
++    RegSetValueExW( device, L"HardwareID", 0, REG_MULTI_SZ, (const BYTE *)ids, sizeof(ids) );
++    set_string( device, L"ClassGUID", IMAGE_CLASS );
++    set_string( device, L"Class", L"Image" );
++    set_string( device, L"DeviceDesc", L"USB Video Device" );
++    set_string( device, L"FriendlyName", name );
++    set_string( device, L"Mfg", L"Microsoft" );
++    set_string( device, L"Service", L"usbvideo" );
++    set_string( device, L"Driver", driver );
++    set_dword( device, L"ConfigFlags", 0 );
++    set_dword( device, L"Capabilities", 0x84 );
++    set_string( device, MARK, name );
++    RegCloseKey( device );
++    return TRUE;
++}
++
++static void remove_camera( unsigned int index, HKEY device )
++{
++    WCHAR path[160], driver[64];
++    const WCHAR *number;
++    DWORD size = sizeof(driver);
++
++    if (!RegQueryValueExW( device, L"Driver", NULL, NULL, (BYTE *)driver, &size ) && (number = wcsrchr( driver, '\\' )) && number[1])
++    {
++        swprintf( path, ARRAY_SIZE(path), L"%s%s", CLASS_KEY, number );
++        RegDeleteTreeW( HKEY_LOCAL_MACHINE, path );
++    }
++    swprintf( path, ARRAY_SIZE(path), L"%s\\%u", ENUM_KEY, index );
++    RegDeleteTreeW( HKEY_LOCAL_MACHINE, path );
++}
++
++void win4wine_camera_devices( const GUID *class_guid )
++{
++    WCHAR names[MAX_CAMERAS][80], path[160], mark[80];
++    unsigned int i;
++    HANDLE mutex;
++    HKEY key;
++
++    /* Only when a program asks for cameras: looking opens each of them. */
++    if (!class_guid || !IsEqualGUID( class_guid, &image_class )) return;
++    /* And only with XP's camera driver. Not win4wine_shell(): the service asks too, and it need not have
++     * the session's environment. */
++    if (RegOpenKeyExW( HKEY_LOCAL_MACHINE, L"Software\\Classes\\CLSID\\" CAMERA_DRIVER, 0, KEY_READ | KEY_WOW64_32KEY, &key ))
++        return;
++    RegCloseKey( key );
++
++    EnterCriticalSection( &section );
++    /* Explorer and the service may both ask. */
++    if ((mutex = CreateMutexW( NULL, FALSE, L"Global\\__win4wine_camera_devices" ))) WaitForSingleObject( mutex, 10000 );
++    read_cameras( names );
++    for (i = 0; i < MAX_CAMERAS; i++)
++    {
++        DWORD size = sizeof(mark);
++
++        swprintf( path, ARRAY_SIZE(path), L"%s\\%u", ENUM_KEY, i );
++        if (!RegOpenKeyExW( HKEY_LOCAL_MACHINE, path, 0, KEY_ALL_ACCESS, &key ))
++        {
++            if (RegQueryValueExW( key, MARK, NULL, NULL, (BYTE *)mark, &size )) mark[0] = 0;
++            if (mark[0] && !wcscmp( mark, names[i] ))
++            {
++                RegCloseKey( key );  /* as it was written */
++                continue;
++            }
++            TRACE( "camera %u is gone\n", i );
++            remove_camera( i, key );
++            RegCloseKey( key );
++        }
++        if (names[i][0] && write_camera( i, names[i] )) TRACE( "camera %u: %s\n", i, debugstr_w(names[i]) );
++    }
++    if (mutex)
++    {
++        ReleaseMutex( mutex );
++        CloseHandle( mutex );
++    }
++    LeaveCriticalSection( &section );
++}
+diff --git a/dlls/setupapi/devinst.c b/dlls/setupapi/devinst.c
+index aa5bb60..347d39d 100644
+--- a/dlls/setupapi/devinst.c
++++ b/dlls/setupapi/devinst.c
+@@ -2175,6 +2175,7 @@ HDEVINFO WINAPI SetupDiGetClassDevsExW(const GUID *class, PCWSTR enumstr, HWND p
+         else
+         {
+             win4wine_input_devices(class);
++            win4wine_camera_devices(class);
+             SETUPDI_EnumerateDevices(set, class, enumstr, flags);
+         }
+     }
+diff --git a/dlls/setupapi/setupapi_private.h b/dlls/setupapi/setupapi_private.h
+index 77bff61..af557da 100644
+--- a/dlls/setupapi/setupapi_private.h
++++ b/dlls/setupapi/setupapi_private.h
+@@ -103,6 +103,8 @@ extern OSVERSIONINFOW OsVersionInfo;
+ 
+ /* win4wine: the Linux mice and keyboards as mouse and keyboard devices (inputdevs.c) */
+ extern void win4wine_input_devices( const GUID *class_guid );
++/* win4wine: the Linux system's cameras as devices of the Image class (cameradevs.c) */
++extern void win4wine_camera_devices( const GUID *class_guid );
+ 
+ extern BOOL create_fake_dll( const WCHAR *name, const WCHAR *source );
+ extern void cleanup_fake_dlls(void);
