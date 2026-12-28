@@ -5,7 +5,8 @@
 # media players run and `parec -d null.monitor` records them. fusermount3 (gvfs's mounts of
 # network shares) is moved: an AppArmor profile of the Docker host's for that
 # path (Ubuntu's) would apply in here too, and refuse gvfs's folder.
-FROM win4wine-wine-build:trixie
+ARG BUILD_IMAGE=win4wine-wine-build:trixie
+FROM $BUILD_IMAGE
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         xvfb xauth xdotool x11-utils x11-apps x11-xserver-utils x11-xkb-utils xinput xterm \
         python3-xlib python3-gi python3-gi-cairo python3-cairo \
@@ -15,7 +16,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
         cabextract p7zip-full locales dbus procps libgl1-mesa-dri mesa-utils udisks2 \
         libglib2.0-bin gvfs gvfs-backends gvfs-fuse smbclient samba gnome-keyring libsecret-tools iproute2 \
         avahi-daemon avahi-utils cups cups-client printer-driver-cups-pdf network-manager-gnome \
-        imagemagick gstreamer1.0-plugins-base gstreamer1.0-plugins-good pulseaudio pulseaudio-utils xdg-user-dirs bluez ufw timeshift openssh-server unattended-upgrades \
+        imagemagick gstreamer1.0-plugins-base gstreamer1.0-plugins-good pulseaudio pulseaudio-utils xdg-user-dirs bluez sane-utils ufw timeshift openssh-server unattended-upgrades \
     && sed -i 's/^# *\(en_US.UTF-8 UTF-8\)/\1/; s/^# *\(ja_JP.UTF-8 UTF-8\)/\1/' /etc/locale.gen && locale-gen \
     && useradd -m -s /bin/bash tester && echo 'tester:Secret ^1' | chpasswd \
     && mv /usr/bin/fusermount3 /usr/local/bin/ && ln -s /usr/local/bin/fusermount3 /usr/bin/fusermount3 \

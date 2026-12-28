@@ -5,7 +5,9 @@
 # EeePC; it is not a measure of speed (this CPU is many times the Atom's).
 #
 #   tools/bench/bench.sh image              build the image (once; needs the image
-#                                           of wine/container-build.sh)
+#                                           of wine/container-build.sh). A worktree with
+#                                           other packages names both images by itself:
+#                                           W4W_BENCH_IMAGE and WIN4WINE_BUILD_IMAGE
 #   tools/bench/bench.sh up NAME            a container with a copy of this checkout,
 #                                           the bridge built and a new prefix (5-10 min).
 #                                           W4W_BENCH_WINE=DIR takes another Wine
@@ -35,6 +37,9 @@
 #   tools/bench/bench.sh bt NAME ARGS...    a fake Bluetooth radio and devices around it
 #                                           (tools/bench/bluez-mock.py); there is no radio
 #                                           until "bt NAME radio add"
+#   tools/bench/bench.sh scanner NAME on|off two pretend scanners (SANE's test device, a
+#                                           colour pattern), or none at all; for programs
+#                                           started afterwards
 #   tools/bench/bench.sh smb NAME [stop]    another computer, "laptop", with Samba
 #                                           shares (tools/bench/smb-peer.sh), on a
 #                                           network with NAME; before "start", so
@@ -45,7 +50,8 @@
 # /home/tester/win4wine, display :5, logs in ~/.local/state/win4wine/.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/../.." && pwd)
-image=w4w-bench:trixie
+image=${W4W_BENCH_IMAGE:-w4w-bench:trixie}
+build_image=${WIN4WINE_BUILD_IMAGE:-win4wine-wine-build:trixie}
 home=/home/tester
 checkout=$home/win4wine
 # Where logind puts it, as on the EeePC (tester is user 1000): xptray.exe and
@@ -173,9 +179,9 @@ copy_checkout() {
 
 case $cmd in
 image)
-    docker image inspect win4wine-wine-build:trixie >/dev/null 2>&1 ||
-        { echo 'No image win4wine-wine-build:trixie: run wine/container-build.sh once' >&2; exit 1; }
-    docker build -q -t "$image" "$root/tools/bench" >/dev/null
+    docker image inspect "$build_image" >/dev/null 2>&1 ||
+        { echo "No image $build_image: run wine/container-build.sh once" >&2; exit 1; }
+    docker build -q -t "$image" --build-arg "BUILD_IMAGE=$build_image" "$root/tools/bench" >/dev/null
     echo "built $image"
     ;;
 up)
@@ -325,6 +331,15 @@ bt)
     docker exec "$name" test -f /usr/share/dbus-1/system.d/bluetooth.conf ||
         { echo "This container's image has no bluez: build the image again ('image')" >&2; exit 1; }
     docker exec "$name" python3 -I "$checkout/tools/bench/bluez-mock.py" "$@"
+    ;;
+scanner)
+    # SANE's own drivers are left out, so that nothing searches this computer's network.
+    docker exec "$name" sh -ec 'test -f /etc/sane.d/test.conf
+        case $1 in on) echo test ;; off) ;; *) exit 2 ;; esac > /etc/sane.d/dll.conf
+        rm -f /etc/sane.d/dll.d/*
+        sed -i "s/^test-picture .*/test-picture \"Color pattern\"/" /etc/sane.d/test.conf' _ "${1:-}" ||
+        { echo "scanner NAME on|off, in a container whose image has sane-utils" >&2; exit 1; }
+    docker exec -u tester "$name" scanimage -L
     ;;
 smb)
     peer=$name-laptop network=$name-net

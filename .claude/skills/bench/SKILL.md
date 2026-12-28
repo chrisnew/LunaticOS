@@ -165,6 +165,14 @@ After a change to mountmgr's drives or Eject run `tools/bench/eject-check.sh w4w
 and (`usb NAME detach STICK`, `release STICK`) held by a program after they were unmounted or pulled out.
 What the real UDisks2 and the kernel do when a floppy is changed is tried in a virtual machine: `tools/floppy-vm.sh`.
 
+## Scanners
+
+`bench.sh scanner NAME on` gives programs started afterwards two pretend scanners, SANE's test device with a colour pattern; `off` gives none (a
+program that already looked for scanners keeps its list). `tests/twain-probe.c` lists them and scans, headless too
+(`twain-probe.exe scan - 'Z:\tmp\out.bmp' color`). Compare the picture with SANE's own: `scanimage -d test:0 --mode Color > ref.pnm`, then
+`compare -metric AE out.bmp ref.pnm null:` prints 0. A container needs `sane-utils` (images made before 2026-12-28 lack it).
+A worktree whose build needs other packages than the other checkouts sets `WIN4WINE_BUILD_IMAGE` and `W4W_BENCH_IMAGE` to names of its own.
+
 ## Bluetooth
 
 `tools/bench/bluez-mock.py` stands in for bluetoothd on the system bus: Wine's `winebth.sys` and the real `bluetoothctl`
