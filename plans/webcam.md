@@ -1,6 +1,6 @@
 # Plan: webcams
 
-Status (2026-12-28): **tasks 1, 2, 3, 5 and 7 are done on the bench and committed on `wine-12`** (not pushed). A camera appears in My Computer when it is
+Status (2026-12-28): **tasks 1, 2, 3, 5 and 7 are done on the bench and committed on `next`** (not pushed). A camera appears in My Computer when it is
 plugged in, with XP's own folder and wizard.
 `setup.sh` passed in a virtual machine on 2026-12-28: a fresh Debian 13 (with the Wine build), and once more on the finished install (44 s, nothing rebuilt).
 There, with the kernel's own pretend camera (`vivid`), a camera appeared in My Computer, took a picture, was pulled out while it filmed (the window went back to
@@ -16,8 +16,8 @@ Goal, in this order:
 
 Linux programs such as Firefox use the kernel's camera driver themselves and need nothing from this plan.
 
-**This work is on branch `wine-12`** (worktree `.local/wine12`), as the user asked on 2026-12-28. It is an exception to the rule in
-[wine-12.md](wine-12.md) that only the move goes on that branch, so master gets it when the branch is merged.
+**This work is on branch `next`** (worktree `.local/wine12`). It was made on `wine-12`; on 2026-12-28 the user wanted that branch to hold
+only the move to Wine 12, so it went back to 863fd0aa and everything after that commit is on `next` (CLAUDE.md, "Git").
 
 ## Tasks
 
@@ -134,7 +134,7 @@ Taken without asking: Movie Maker, NetMeeting and scanners are not part of this.
 ## How to work (read first)
 
 - Read CLAUDE.md. Skills: `bench` (1 to 3, 5 to 7), `wine-patch` (3, 6), `eeepc` (4), `screenshots` (5).
-- Work in `.local/wine12` and commit to `wine-12`. Its builds are its own; the build image's tag `win4wine-wine-build:trixie` is
+- Work in `.local/wine12` and commit to `next`. Its builds are its own; the build image's tag `win4wine-wine-build:trixie` is
   shared with master. That does no harm: each checkout's `container-build.sh` makes the image it needs.
 - Use a bench container of your own, `w4w-webcam`. The others belong to other work.
 - **Never take a picture with a real camera without the user's yes, and never commit one.** Asking for formats is fine.
