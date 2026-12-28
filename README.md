@@ -16,23 +16,6 @@ LunaticOS runs XP's own `explorer.exe` on a patched Wine as the **desktop shell 
 and folder windows are XP's real ones, and Linux applications get XP frames and taskbar buttons beside the Windows programs.
 It is tuned on an Asus EeePC 1015PEM (Atom N550, 2 GB RAM, 1024x600).
 
-No Microsoft files are included: you bring your own Windows XP ISO, and setup extracts what it needs from it, locally.
-
-> [!IMPORTANT]
-> A personal, experimental project. It is only tested on a freshly installed Debian 13 with English XP Professional SP3 (x86).
-
-## Install
-
-On a freshly installed Debian 13, as the user who will log in:
-
-```sh
-git clone https://github.com/chrisnew/LunaticOS.git ~/lunaticos
-cd ~/lunaticos
-scripts/setup.sh --media /path/to/WindowsXPSP3.iso --greeter
-```
-
-Then reboot into XP's Welcome screen. Setup builds Wine (about 90 minutes on 4 cores, far longer on a netbook; a build from
-a faster machine can be passed with `--wine-install DIR`). All options: [INSTALL.md](INSTALL.md).
 
 ## What it does
 
@@ -46,6 +29,24 @@ a faster machine can be passed with `--wine-install DIR`). All options: [INSTALL
 - Windows programs on WoW64 Wine 12.0-rc3: installers land in the Start menu, and hung programs get XP's End Program.
 
 Everything in pictures: [docs/showcase.md](docs/showcase.md).
+
+## Install
+
+No Microsoft files are included: you bring your own Windows XP ISO, and setup extracts what it needs from it, locally.
+
+> [!IMPORTANT]
+> A personal, experimental project. It is only tested on a freshly installed Debian 13 with English XP Professional SP3 (x86).
+
+On a freshly installed Debian 13, as the user who will log in:
+
+```sh
+git clone https://github.com/chrisnew/LunaticOS.git ~/lunaticos
+cd ~/lunaticos
+scripts/setup.sh --media /path/to/WindowsXPSP3.iso --greeter
+```
+
+Then reboot into XP's Welcome screen. Setup builds Wine (about 90 minutes on 4 cores, far longer on a netbook; a build from
+a faster machine can be passed with `--wine-install DIR`). All options: [INSTALL.md](INSTALL.md).
 
 ## How it works
 
