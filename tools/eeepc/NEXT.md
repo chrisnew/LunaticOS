@@ -3,7 +3,7 @@
 What goes to the EeePC the next time the user is logged off there, so that one log-off covers all of it. When something is deployed,
 it leaves this file and gets its entry in [LOG.md](LOG.md).
 
-**On the EeePC now** (2026-12-28, 18:01): 320dbe67, branch `next`, Wine 12.0-rc3 with digest b66db7e4… (SANE, up to L0076), prefix at extras 105. The checks
+**On the EeePC now** (2026-12-28, 18:50): bd92022b, branch `next`, Wine 12.0-rc3 with digest 2da30117… (SANE, up to L0077), prefix at extras 106. The checks
 in a session are still open for the scanners ([plan](../../plans/twain.md), task 5), the tour ([plan](../../plans/tour.md), task 4 step 6) and the webcams ([plan](../../plans/webcam.md), task 4).
 
 **Since 2026-12-28 the EeePC gets branch `next`**; `wine-12` holds only the move to Wine 12 (CLAUDE.md, "Git"). `next` is **not pushed to
@@ -12,9 +12,10 @@ what is installed.
 
 ## Ready
 
-| What | How |
-|---|---|
-| Photo Editor scans: Wine L0077, extras 106 (`next` from 46e749f0). The four files are there by hand already, so nothing is missing until then | the release build (a full one: every DLL was linked again), then `scripts/setup.sh`, which takes the group `scan` from the CD. **Send Wine before the checkout moves**, or setup builds it there. On a slow network: `rsync --checksum --copy-dest=../wine-install` into a new folder (LOG.md, "scanners") |
+Nothing at the moment.
+
+**On a slow network** send the release build with `rsync -az --checksum --copy-dest=../wine-install .local/wine-install-release/ cr-eeepc:win4wine/.local/wine-install.rsync/` (1 MB in a minute; the full copy of
+`--deploy` ran at 90 kB/s at the event), check it with `rsync -anc --delete`, and rename it to `wine-install.incoming`. Always **before the checkout moves**, or setup builds Wine there.
 
 ## Not ready
 

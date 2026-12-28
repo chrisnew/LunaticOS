@@ -6,7 +6,7 @@ the work goes on there (worktree `.local/wine12`), and branch `twain` is finishe
 1. **On the EeePC since 2026-12-28 18:01** (320dbe67, extras 105; [LOG.md](../tools/eeepc/LOG.md)); the user decided it at the event, as visitors asked for scanning (D1). Without a scanner, in the user's session
    (18:05): the first search of a 32-bit program takes 7.3 s and the next 3.9 s; `scanimage -L`, called after them, 2.6 s with the session's settings and 10.8 s with Debian's. So D4 saves about 8 s there. It is still
    above task 5's 3 seconds: what the rest is (reading 77 drivers from the disk at first, then the searches of airscan and hpaio) is not looked into.
-   Photo Editor scans there since 18:22, with the pretend scanner (task 3); its four files were put there by hand and come through setup at the next log-off (NEXT.md).
+   Photo Editor scans there since 18:22, with the pretend scanner (task 3); its four files were put there by hand first, and come from setup since the full update at 18:50 (extras 106).
 2. Task 5 with a real scanner, perhaps the same evening (D2).
 
 Goal: with a scanner plugged in that Linux supports, a Windows program's "Select Source" lists it, "Acquire" opens the
