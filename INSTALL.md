@@ -11,7 +11,8 @@
 - A **Debian 13 (trixie) amd64** machine (real or virtual). No desktop environment is needed, and no other distribution is
   supported. The checkout path must not contain spaces.
 - A **Windows XP Professional SP3 (x86) ISO** (or an XP Windows directory), **Japanese or English**; which one is
-  detected from the ISO.
+  detected from the ISO. **It must have Service Pack 3**: setup reads the version of the ISO's `explorer.exe` and
+  `shell32.dll`, and stops when they are from SP2 or older.
 - Network access (packages and the Wine source) and **about 40 GB of free space** (Wine's source and build).
 - A user who can use sudo.
 - **Recommended: an ext4 file system with the `ea_inode` feature** for the home folder (where the user's files and the
@@ -45,7 +46,7 @@ scripts/setup.sh --media /path/to/WindowsXPSP3.iso --greeter
 | `--wayland` | also install the Wayland session "XP Shell (Wine, Wayland)" (builds labwc and wlroots): a scale per monitor, scales such as 125% or 150%, XP frames for Wayland applications; with `--greeter` it becomes the Welcome screen's default session. **Even more experimental than the X11 session** (tested less, with known limits; [docs/wayland.md](docs/wayland.md)) |
 | `--wine-install DIR` | use a Wine built on another Debian 13 machine (a copy of its `.local/wine-install`) instead of building it here |
 | `--jobs N` | parallel jobs for the Wine build (default: the number of CPUs) |
-| `--no-mono` | do not download and install Wine Mono (step 3 of "2. What the script does") |
+| `--no-mono` | do not download and install Wine Mono (step 5 of "2. What the script does") |
 | `--ipx` | IPX for network games of the 1990s against real Windows 9x machines, over a network cable ([docs/ipx.md](docs/ipx.md)): installs `dkms`, `tcpdump` and the kernel's headers, and builds a kernel module. Later runs keep it |
 | `--ipx-frame F` | with `--ipx`, the frame type, the same as on the other machines: `802.2` (default), `802.3`, `EtherII` or `SNAP` |
 | `--ipx-device D` | with `--ipx`, only this network card, or a layer 2 VPN's (`tap0`); `auto` (default) takes the wired card with a cable |
@@ -75,22 +76,24 @@ once. Setup rewrites the session and replaces a Python Welcome screen with the C
    deleting, choosing the default, cancelling anyone's documents) then needs **no password**.
    **Printers are added with Print Settings**, in the Start menu under All Programs → Settings → Print Settings (Linux): Add,
    and XP's Printers and Faxes shows the new printer by itself. XP's own Add Printer wizard is not there.
-2. Fetches Wine 12.0-rc3, applies the patches and builds it (`.local/wine-install`; about 90 minutes on 4 cores; log in `.local/wine-build.log`).
+2. Extracts only the needed files from the ISO (`.local/assets`), and finds out the XP's language (Japanese or English).
+   With XP before SP3, or another Windows, setup stops here. If an earlier setup used such an ISO, it says which
+   folders to move away first.
+3. Generates the locale of that language (`ja_JP.UTF-8` or `en_US.UTF-8`).
+4. Fetches Wine 12.0-rc3, applies the patches and builds it (`.local/wine-install`; about 90 minutes on 4 cores; log in `.local/wine-build.log`).
    It builds a release: optimised, without debug symbols (about 420 MB installed, in `.local/wine-build-release`). An
    install whose patches are up to date is kept as it is, also a development build with debug symbols; to replace that with
    a release, delete `.local/wine-install` and run the script again.
    While it builds, only the step, the number and share of files compiled, an estimate of the time left and the last few lines of output are shown.
-3. Installs **Wine Mono** (`scripts/wine-mono.sh`), the open source stand-in for the .NET Framework 1.x to 4.x that many programs
+5. Installs **Wine Mono** (`scripts/wine-mono.sh`), the open source stand-in for the .NET Framework 1.x to 4.x that many programs
    of XP's time need: 38 MB from dl.winehq.org, checked against a fixed hash, and 232 MB in `/usr/share/wine/mono`. `--no-mono`
    leaves it out, `scripts/wine-mono.sh --undo` removes it. Without a connection to WineHQ setup warns and goes on.
    Programs for .NET 5 and later bring their own runtime and do not need it.
-4. Builds the bridge (the WM, the tray and notification brokers and the proxy windows). The WM (`bridge-wm/wm.c`) and the
+6. Builds the bridge (the WM, the tray and notification brokers and the proxy windows). The WM (`bridge-wm/wm.c`) and the
    tray and notification brokers (`bridge-wm/tray.c`, `session/notify.c`) need gcc and the headers of libxcb, GLib and GdkPixbuf, which setup installs; when they do not
    build, setup stops there. The helpers that run for the whole session (USB sticks, My Network Places, network drives,
    Linux applications, the polkit agent, logind, the lock screen) are in C too and are built with it: upstream measured
    about 120 MB less memory than the Python ones together.
-5. Extracts only the needed files from the ISO (`.local/assets`), and finds out the XP's language (Japanese or English).
-6. Generates the locale of that language (`ja_JP.UTF-8` or `en_US.UTF-8`).
 7. Creates the XP prefix (`.local/prefix`), with that XP's fonts and settings (see "English XP" below).
    **XP's desktop, My Pictures, My Music, My Videos and Downloads are your Linux folders** (`~/Desktop`, `~/Pictures`, …,
    the XDG user folders of `xdg-user-dirs`): from the first logon, and on an existing install from the next one, the
