@@ -291,6 +291,7 @@ L0067-ole32-propset-vectors.patch
 L0068-setupapi-camera-devices.patch
 L0069-shell32-limit-input.patch
 L0075-ole32-stgmedium-file.patch
+L0076-combase-call-context.patch
 0245-oleacc-std-accessible-proxy.patch
 0246-win32u-banded-region-copy.patch
 0247-win32u-caret-elsewhere-no-request.patch

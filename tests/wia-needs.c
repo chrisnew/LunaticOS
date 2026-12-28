@@ -7,6 +7,11 @@
  * enum      IEnumSTATPROPSTG goes from one apartment to another
  * stale     a proxy refuses another apartment's QueryInterface, also after its own apartment has ended
  * propset   vectors, floats and NULL strings survive a property set
+ * context   an object that serves a call from another apartment can take on the caller's rights (CoImpersonateClient),
+ *           and no longer after the call (the wizard could not copy a picture)
+ * medium    a file name in a STGMEDIUM leaves room for what follows it, and the file outlives the call's copy (the same)
+ * limit     shell32's SHLimitInputCombo (748) keeps the characters no file name has out of a combo box
+ *           (XP's Scanner and Camera Wizard; Wine ended the program); typed and pasted
  */
 #define COBJMACROS
 #include <windows.h>
@@ -195,6 +200,135 @@ static void check_propset(void)
     if (storage) IStorage_Release(storage);
 }
 
+static void check_limit(void)
+{
+    static const WCHAR pasted[] = L"a:b|c";
+    HRESULT (WINAPI *limit)(HWND, void *) = (void *)GetProcAddress(LoadLibraryW(L"shell32.dll"), (char *)748);
+    HWND combo = CreateWindowW(L"COMBOBOX", NULL, WS_POPUP | CBS_DROPDOWN, 0, 0, 100, 100, NULL, NULL, NULL, NULL);
+    HWND edit = GetWindow(combo, GW_CHILD);
+    HGLOBAL text = GlobalAlloc(GMEM_MOVEABLE, sizeof(pasted));
+    WCHAR result[32];
+    HRESULT hr;
+
+    /* Wine gives a stub's address for an ordinal that is missing only to programs that import it. */
+    if (!limit) { check("limit", FALSE, HRESULT_FROM_WIN32(GetLastError())); return; }
+    hr = limit(combo, NULL);
+    for (const WCHAR *c = L"x\\y/?z*\"<>"; *c; c++) SendMessageW(edit, WM_CHAR, *c, 0);
+    memcpy(GlobalLock(text), pasted, sizeof(pasted));
+    GlobalUnlock(text);
+    if (OpenClipboard(combo)) { EmptyClipboard(); SetClipboardData(CF_UNICODETEXT, text); CloseClipboard(); }
+    SendMessageW(edit, WM_PASTE, 0, 0);
+    GetWindowTextW(edit, result, ARRAYSIZE(result));
+    if (wcscmp(result, L"xyzabc")) printf("limit    \"%ls\"\n", result);
+    check("limit", hr == S_OK && limit(combo, NULL) == S_OK && !wcscmp(result, L"xyzabc") && limit(NULL, NULL) == E_FAIL, hr);
+    DestroyWindow(combo);
+}
+
+/* A class factory whose CreateInstance looks at the call it serves */
+static HRESULT in_call[4];
+static DWORD in_token;
+static IServerSecurity *kept;
+
+static HRESULT WINAPI fac_QueryInterface(IClassFactory *iface, REFIID iid, void **out)
+{
+    *out = IsEqualIID(iid, &IID_IUnknown) || IsEqualIID(iid, &IID_IClassFactory) ? iface : NULL;
+    return *out ? S_OK : E_NOINTERFACE;
+}
+static ULONG WINAPI fac_AddRef(IClassFactory *iface) { return 2; }
+static ULONG WINAPI fac_Release(IClassFactory *iface) { return 1; }
+static HRESULT WINAPI fac_CreateInstance(IClassFactory *iface, IUnknown *outer, REFIID iid, void **out)
+{
+    HANDLE token = NULL;
+
+    in_call[0] = CoImpersonateClient();
+    in_token = OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, TRUE, &token) ? 0 : GetLastError();
+    if (token) CloseHandle(token);
+    in_call[1] = CoRevertToSelf();
+    in_call[2] = OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, TRUE, &token) ? S_OK : HRESULT_FROM_WIN32(GetLastError());
+    in_call[3] = CoGetCallContext(&IID_IServerSecurity, (void **)&kept);
+    CoImpersonateClient(); /* the end of the call takes this back */
+    return E_NOTIMPL;
+}
+static HRESULT WINAPI fac_LockServer(IClassFactory *iface, BOOL lock) { return S_OK; }
+static IClassFactoryVtbl fac_vtbl = { fac_QueryInterface, fac_AddRef, fac_Release, fac_CreateInstance, fac_LockServer };
+static IClassFactory factory = { &fac_vtbl };
+
+struct served { DWORD model; IStream *stream; HANDLE ready, done; HRESULT hr, after, late; DWORD left; };
+
+static DWORD CALLBACK serve_thread(void *arg)
+{
+    struct served *served = arg;
+    HANDLE token;
+    MSG msg;
+
+    CoInitializeEx(NULL, served->model);
+    served->hr = CoMarshalInterThreadInterfaceInStream(&IID_IClassFactory, (IUnknown *)&factory, &served->stream);
+    SetEvent(served->ready);
+    while (MsgWaitForMultipleObjects(1, &served->done, FALSE, INFINITE, QS_ALLINPUT) == WAIT_OBJECT_0 + 1)
+        while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) DispatchMessageW(&msg);
+    served->after = CoImpersonateClient();
+    served->left = OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, TRUE, &token) ? 0 : GetLastError();
+    served->late = kept ? IServerSecurity_ImpersonateClient(kept) : E_FAIL;
+    CoUninitialize();
+    return 0;
+}
+
+static void check_context(DWORD model)
+{
+    struct served served = { model };
+    IClassFactory *proxy = NULL;
+    IUnknown *none = NULL;
+    HANDLE thread;
+    HRESULT hr;
+
+    kept = NULL;
+    in_call[0] = in_call[1] = in_call[2] = in_call[3] = E_UNEXPECTED;
+    served.ready = CreateEventW(NULL, FALSE, FALSE, NULL);
+    served.done = CreateEventW(NULL, FALSE, FALSE, NULL);
+    thread = CreateThread(NULL, 0, serve_thread, &served, 0, NULL);
+    WaitForSingleObject(served.ready, INFINITE);
+    hr = served.hr;
+    if (SUCCEEDED(hr)) hr = CoGetInterfaceAndReleaseStream(served.stream, &IID_IClassFactory, (void **)&proxy);
+    if (SUCCEEDED(hr)) hr = IClassFactory_CreateInstance(proxy, NULL, &IID_IUnknown, (void **)&none);
+    if (proxy) IClassFactory_Release(proxy);
+    SetEvent(served.done);
+    WaitForSingleObject(thread, INFINITE);
+    if (kept) IServerSecurity_Release(kept);
+    check("context", hr == E_NOTIMPL && in_call[0] == S_OK && !in_token && in_call[1] == S_OK
+            && in_call[2] == HRESULT_FROM_WIN32(ERROR_NO_TOKEN) && in_call[3] == S_OK
+            && served.after == RPC_E_CALL_COMPLETE && served.left == ERROR_NO_TOKEN && served.late == RPC_E_CALL_COMPLETE,
+            FAILED(in_call[0]) ? in_call[0] : hr);
+}
+
+/* As the RPC runtime does it for IWiaDataTransfer::idtGetData. The real functions want a USER_MARSHAL_CB, of which
+ * only the flags are looked at for a file name. */
+ULONG __stdcall STGMEDIUM_UserSize(ULONG *, ULONG, STGMEDIUM *);
+unsigned char * __stdcall STGMEDIUM_UserMarshal(ULONG *, unsigned char *, STGMEDIUM *);
+unsigned char * __stdcall STGMEDIUM_UserUnmarshal(ULONG *, unsigned char *, STGMEDIUM *);
+void __stdcall STGMEDIUM_UserFree(ULONG *, STGMEDIUM *);
+
+static void check_medium(void)
+{
+    ULONG flags[64] = { MAKELONG(MSHCTX_LOCAL, NDR_LOCAL_DATA_REPRESENTATION) };
+    unsigned char buffer[1024];
+    WCHAR dir[MAX_PATH], name[MAX_PATH];
+    STGMEDIUM medium = { TYMED_FILE }, back = { TYMED_NULL };
+    ULONG size, written, read;
+    BOOL same;
+
+    GetTempPathW(MAX_PATH, dir);
+    GetTempFileNameW(dir, L"wia", 0, name);
+    medium.lpszFileName = name;
+    size = STGMEDIUM_UserSize(flags, 0, &medium);
+    written = STGMEDIUM_UserMarshal(flags, buffer, &medium) - buffer;
+    read = STGMEDIUM_UserUnmarshal(flags, buffer, &back) - buffer;
+    same = back.lpszFileName && !wcscmp(back.lpszFileName, name);
+    check("medium", size == written && read == written && same, written);
+    STGMEDIUM_UserFree(flags, &back);
+    check("medium", GetFileAttributesW(name) != INVALID_FILE_ATTRIBUTES, HRESULT_FROM_WIN32(GetLastError()));
+    DeleteFileW(name);
+}
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -202,6 +336,10 @@ int main(void)
     check_thread();
     check_proxies();
     check_propset();
+    check_context(COINIT_APARTMENTTHREADED);
+    check_context(COINIT_MULTITHREADED);
+    check_medium();
+    check_limit();
     CoUninitialize();
     return failed;
 }

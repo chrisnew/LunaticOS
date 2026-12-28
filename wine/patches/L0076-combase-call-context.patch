@@ -1,0 +1,203 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] combase: a call from another apartment has a context (IServerSecurity)
+
+Purpose: XP's Scanner and Camera Wizard copies a picture from the camera.
+XP behavior: XP's camera service writes the file with the caller's rights: it
+calls CoImpersonateClient, and gives up when that fails.
+Wine before: nothing set a call context, so CoGetCallContext,
+CoImpersonateClient, CoRevertToSelf and CoQueryClientBlanket always failed with
+RPC_E_CALL_COMPLETE.
+Change: while an object serves a call, CoGetCallContext gives an IServerSecurity.
+It impersonates through the RPC runtime (through ImpersonateSelf for a call inside
+the process), names the blanket that a proxy does (L0064), without the client's
+name (a FIXME), and no longer works after the call. A program's own impersonation
+ends with the call, and the context from before comes back.
+Evidence: tests/wia-needs.c, "context", for an object in a single-threaded and
+in the multithreaded apartment, fails before and passes after; the wizard copies
+the pictures (bench, 2026-12-28). Wine's own marshal and compobj tests, built
+with MinGW, give the same results before and after.
+Scope: every COM call to another apartment gets one small allocation. The
+wineserver impersonates the server's own user for the client (its FIXME), which is
+the same user here.
+Upstream: maybe: the functions are documented and never worked, but the client's
+name is missing and it has no test in Wine's own suite yet.
+---
+ dlls/combase/rpc.c | 150 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 150 insertions(+)
+
+diff --git a/dlls/combase/rpc.c b/dlls/combase/rpc.c
+index 5a970fe..acd5278 100644
+--- a/dlls/combase/rpc.c
++++ b/dlls/combase/rpc.c
+@@ -1876,6 +1876,149 @@ static HRESULT unmarshal_ORPCTHAT(RPC_MESSAGE *msg, ORPCTHAT *orpcthat,
+     return S_OK;
+ }
+ 
++/* What CoGetCallContext gives an object while it serves a call from another apartment. */
++struct server_security
++{
++    IServerSecurity IServerSecurity_iface;
++    LONG refcount;
++    RPC_BINDING_HANDLE binding; /* NULL when the call does not go through the RPC runtime */
++    BOOL active; /* the call is still being served */
++    BOOL impersonating;
++};
++
++static struct server_security *impl_from_IServerSecurity(IServerSecurity *iface)
++{
++    return CONTAINING_RECORD(iface, struct server_security, IServerSecurity_iface);
++}
++
++static HRESULT WINAPI server_security_QueryInterface(IServerSecurity *iface, REFIID riid, void **obj)
++{
++    if (IsEqualIID(riid, &IID_IUnknown) || IsEqualIID(riid, &IID_IServerSecurity))
++    {
++        *obj = iface;
++        IServerSecurity_AddRef(iface);
++        return S_OK;
++    }
++
++    WARN("%s not supported.\n", debugstr_guid(riid));
++    *obj = NULL;
++    return E_NOINTERFACE;
++}
++
++static ULONG WINAPI server_security_AddRef(IServerSecurity *iface)
++{
++    return InterlockedIncrement(&impl_from_IServerSecurity(iface)->refcount);
++}
++
++static ULONG WINAPI server_security_Release(IServerSecurity *iface)
++{
++    struct server_security *security = impl_from_IServerSecurity(iface);
++    ULONG refcount = InterlockedDecrement(&security->refcount);
++
++    if (!refcount) free(security);
++    return refcount;
++}
++
++static HRESULT WINAPI server_security_QueryBlanket(IServerSecurity *iface, DWORD *authn_service, DWORD *authz_service,
++        OLECHAR **servername, DWORD *authn_level, DWORD *imp_level, void **privs, DWORD *capabilities)
++{
++    TRACE("%p, %p, %p, %p, %p, %p, %p, %p.\n", iface, authn_service, authz_service, servername, authn_level,
++            imp_level, privs, capabilities);
++
++    /* the same as a proxy's blanket: calls only come from this computer */
++    if (authn_service) *authn_service = RPC_C_AUTHN_WINNT;
++    if (authz_service) *authz_service = RPC_C_AUTHZ_NONE;
++    if (servername) *servername = NULL;
++    if (authn_level) *authn_level = RPC_C_AUTHN_LEVEL_PKT_PRIVACY;
++    if (imp_level) *imp_level = RPC_C_IMP_LEVEL_IMPERSONATE;
++    if (privs)
++    {
++        FIXME("the name of the client is not given\n");
++        *privs = NULL;
++    }
++    if (capabilities) *capabilities = EOAC_NONE;
++
++    return S_OK;
++}
++
++static HRESULT WINAPI server_security_ImpersonateClient(IServerSecurity *iface)
++{
++    struct server_security *security = impl_from_IServerSecurity(iface);
++    RPC_STATUS status;
++
++    TRACE("%p.\n", iface);
++
++    if (!security->active) return RPC_E_CALL_COMPLETE;
++
++    if (security->binding)
++        status = RpcImpersonateClient(security->binding);
++    else /* the client is in this process */
++        status = ImpersonateSelf(SecurityImpersonation) ? RPC_S_OK : GetLastError();
++
++    if (status != RPC_S_OK) return HRESULT_FROM_WIN32(status);
++    security->impersonating = TRUE;
++    return S_OK;
++}
++
++static HRESULT WINAPI server_security_RevertToSelf(IServerSecurity *iface)
++{
++    struct server_security *security = impl_from_IServerSecurity(iface);
++    RPC_STATUS status;
++
++    TRACE("%p.\n", iface);
++
++    if (!security->active) return RPC_E_CALL_COMPLETE;
++    if (!security->impersonating) return S_OK;
++
++    if (security->binding)
++        status = RpcRevertToSelfEx(security->binding);
++    else
++        status = RevertToSelf() ? RPC_S_OK : GetLastError();
++
++    if (status != RPC_S_OK) return HRESULT_FROM_WIN32(status);
++    security->impersonating = FALSE;
++    return S_OK;
++}
++
++static BOOL WINAPI server_security_IsImpersonating(IServerSecurity *iface)
++{
++    TRACE("%p.\n", iface);
++
++    return impl_from_IServerSecurity(iface)->impersonating;
++}
++
++static const IServerSecurityVtbl server_security_vtbl =
++{
++    server_security_QueryInterface,
++    server_security_AddRef,
++    server_security_Release,
++    server_security_QueryBlanket,
++    server_security_ImpersonateClient,
++    server_security_RevertToSelf,
++    server_security_IsImpersonating,
++};
++
++static struct server_security *server_security_create(RPC_BINDING_HANDLE binding)
++{
++    struct server_security *security;
++
++    if (!(security = malloc(sizeof(*security)))) return NULL;
++    security->IServerSecurity_iface.lpVtbl = &server_security_vtbl;
++    security->refcount = 1;
++    security->binding = binding;
++    security->active = TRUE;
++    security->impersonating = FALSE;
++    return security;
++}
++
++/* The call is over: an object that kept the context can no longer use it. */
++static void server_security_end_call(struct server_security *security)
++{
++    IServerSecurity_RevertToSelf(&security->IServerSecurity_iface);
++    security->active = FALSE;
++    IServerSecurity_Release(&security->IServerSecurity_iface);
++}
++
+ void rpc_execute_call(struct dispatch_params *params)
+ {
+     struct message_state *message_state = NULL;
+@@ -1884,6 +2027,8 @@ void rpc_execute_call(struct dispatch_params *params)
+     ORPCTHIS orpcthis;
+     ORPC_EXTENT_ARRAY orpc_ext_array;
+     WIRE_ORPC_EXTENT *first_wire_orpc_extent;
++    struct server_security *security;
++    IUnknown *old_call_state;
+     GUID old_causality_id;
+     struct tlsdata *tlsdata;
+     struct apartment *apt;
+@@ -1980,7 +2125,12 @@ void rpc_execute_call(struct dispatch_params *params)
+     old_causality_id = tlsdata->causality_id;
+     tlsdata->causality_id = orpcthis.cid;
+     tlsdata->pending_call_count_server++;
++    old_call_state = tlsdata->call_state;
++    security = server_security_create(message_state->bypass_rpcrt ? NULL : message_state->binding_handle);
++    tlsdata->call_state = (IUnknown *)security;
+     params->hr = IRpcStubBuffer_Invoke(params->stub, params->msg, params->chan);
++    tlsdata->call_state = old_call_state;
++    if (security) server_security_end_call(security);
+     tlsdata->pending_call_count_server--;
+     tlsdata->causality_id = old_causality_id;
+ 
