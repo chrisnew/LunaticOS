@@ -60,7 +60,7 @@ Tasks 0 to 4 need neither a scanner nor the EeePC.
 ## How to work
 
 - Read CLAUDE.md. Skills: `bench` (2, 3), `wine-patch` (only if Wine needs a fix), `screenshots` (4), `eeepc` (5).
-- **The work was on branch `twain`, in the worktree `.local/twain`**, until it was merged into `next` on 2026-12-28; not on master as first planned: on 2026-12-28 other sessions worked in
+- **The work was on branch `twain`, in the worktree `.local/twain`**, until it was merged into `next` on 2026-12-28 and removed; not on master as first planned: on 2026-12-28 other sessions worked in
   the master checkout and in `.local/wine12` (with unfinished edits in its Wine source, which a build there could undo). It has its own Wine source,
   build and install.
 - This file's copy in the master checkout (`plans/twain.md`, not in Git) only points here. **Delete it before master gets the branch**, or the merge stops.
