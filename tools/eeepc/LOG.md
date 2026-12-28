@@ -109,7 +109,9 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   with `rsync` (53 s) and checked with a second pass; 18:30:19 to 18:50:02: `system.reg` and `user.reg` saved as `.local/prefix-*.reg.before-106`; Wine swapped in; the checkout from b4ee67d6 to
   bd92022b; `scripts/setup.sh --media ~/Images/en_windows_xp_professional_….iso`, which took the group `scan` from the CD and ran the prefix steps.
 - **Why:** it replaces the four files put there by hand (next entry) with what setup brings.
-- **Result:** no errors; `w4w extras --check` passes, `.xp-extras` says 106 and the new digest; the four TWAIN files in `C:\windows` are setup's. No session since, no real scanner yet.
+- **Result:** no errors; `w4w extras --check` passes, `.xp-extras` says 106 and the new digest; the four TWAIN files in `C:\windows` are setup's. The user's session came up at 19:01 without a crash in its logs;
+  no real scanner yet. **Open:** the desktop icons, which the user had sorted at 18:22, were back in rows. None of the registry copies of this day (`before-103`, `-105`, `-106`, each taken after a
+  `loginctl terminate-session`) has positions for the desktop (no `ItemPos…` in `Shell\Bags\1\Desktop`), so they were not saved. Not known: whether Log Off in the Start menu saves them.
 - **Undo:** logged off: `wine-install-old` (b66db7e4…, with the two DLLs put there by hand) back in place of `wine-install`, the two saved registry files back, the checkout on b4ee67d6, `bridge-wm/build.sh`,
   `prefix-steps.sh`. The Wine from before the scanners (0919371f…) is gone: build it from f49503b8 if it is needed.
 - **Setup:** yes, all of it is what `scripts/setup.sh` of the branch does.
