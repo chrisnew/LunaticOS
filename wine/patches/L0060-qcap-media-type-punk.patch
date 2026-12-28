@@ -1,0 +1,30 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] qcap: a 32-bit program's media type has no garbage in pUnk
+
+Purpose: 32-bit programs can use a webcam through DirectShow.
+Windows behavior: AM_MEDIA_TYPE.pUnk is documented as not used; it is NULL.
+Wine before: on a WoW64 build the camera's media type is copied into the
+32-bit structure without pUnk, which kept what the memory held. CopyMediaType
+then called AddRef on that: a page fault in the first
+IGraphBuilder::Connect (plans/webcam.md). The 64-bit side sets it to NULL.
+Change: put_media_type writes NULL.
+Evidence: tests/camera.c, 32-bit, with a v4l2loopback camera: a page fault at
+CopyMediaType+0x7c before, 15 frames per second after.
+Scope: 32-bit programs with a camera, on a WoW64 build.
+Upstream: good: an uninitialized field, fixed in one line.
+---
+ dlls/qcap/v4l.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/dlls/qcap/v4l.c b/dlls/qcap/v4l.c
+index a963372..4806c08 100644
+--- a/dlls/qcap/v4l.c
++++ b/dlls/qcap/v4l.c
+@@ -698,6 +698,7 @@ static void put_media_type( const AM_MEDIA_TYPE *mt, struct am_media_type32 *mt3
+     mt32->bTemporalCompression = mt->bTemporalCompression;
+     mt32->lSampleSize          = mt->lSampleSize;
+     mt32->formattype           = mt->formattype;
++    mt32->pUnk                 = 0;
+ }
+ 
+ static NTSTATUS wow64_v4l_device_create( void *args )
