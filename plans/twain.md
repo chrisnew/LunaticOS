@@ -1,7 +1,8 @@
 # Plan: scanners (TWAIN)
 
-Status (2026-12-28): **tasks 0 and 1 done, 2 being built**, on branch `twain` (worktree `.local/twain`, made from `wine-12`).
-Next: the probe on the bench (task 2), then a real program (3). The user is looking for a scanner (D2).
+Status (2026-12-28): **tasks 0 to 4 done on the bench**, with SANE's pretend scanner; no real one was tried yet. On branch `twain` (worktree
+`.local/twain`, made from `wine-12`), not pushed. Next: merge into `wine-12`, run `setup.sh` in the virtual machine (skill `vm`), then task 5, which
+needs a scanner (D2) and the user's yes (D1).
 
 Goal: with a scanner plugged in that Linux supports, a Windows program's "Select Source" lists it, "Acquire" opens the
 scanner's dialog, and the scanned picture arrives in the program.
@@ -15,9 +16,9 @@ Not in this plan: XP's own Scanner and Camera Wizard. It uses WIA, not TWAIN, an
 |---|---|---|---|
 | 0 | Check SANE's test device in a throwaway container | **done 2026-12-28** | throwaway container |
 | 1 | Build Wine with the SANE source; setup brings it to new and existing installs | **done 2026-12-28**; `setup.sh` as a whole not yet run with it | build container |
-| 2 | A TWAIN probe, and the test device on the bench | open | |
-| 3 | A real Windows program on the bench | open | |
-| 4 | Help and Support, docs, a picture | open | |
+| 2 | A TWAIN probe, and the test device on the bench | **done 2026-12-28**, with five Wine patches (L0070 to L0074) | bench |
+| 3 | A real Windows program on the bench | **done 2026-12-28** (IrfanView 4.76) | bench |
+| 4 | Help and Support, docs, a picture | **done 2026-12-28** (extras 102; the number may change in the merge) | bench |
 | 5 | The EeePC, with a real scanner | needs D2 and the user's yes | |
 
 Tasks 0 to 4 need neither a scanner nor the EeePC.
@@ -139,11 +140,30 @@ with Wine's process, and the scanning would have to move into a program of its o
 
 Commit: `tests: a probe for TWAIN sources`.
 
+**As built (2026-12-28):** `tools/bench/bench.sh scanner NAME on|off` sets the pretend scanner up. The probe also has `select` (the Select Source window),
+and `scan` takes the mode, the resolution and how often. Results:
+
+- 32 and 64 bits: both devices listed; colour, gray and black and white from both are, pixel for pixel, what `scanimage` gets; 300 dpi three times in a row works.
+  Turned upside down or with red and blue swapped, a picture fails the same comparison, so the check can fail.
+- An empty `dll.conf`: no source, no crash. An unknown name: a clean error. Cancel ends cleanly.
+- A prefix made with the Wine from before (both folders empty) has `sane.ds` in both after `bench.sh prefix`, and lists both devices. `w4w` needed no change.
+- No patch was expected, but five faults showed up, each fixed in one of its own: L0070 (Select Source without an owner), L0071 (always the document feeder),
+  L0072 (the picture without its resolution), L0073 (the scanner's window cut off and in the wrong font), L0074 (names that change with the USB port).
+
 ## Task 3: a real program
 
 Ask the user which program they want to show. Office XP's Photo Editor is on the EeePC's Office CD, and IrfanView can be downloaded
 for free. In it: select the source, acquire once with the dialog, save the picture, acquire again without restarting the program.
 Then the same with the dialog cancelled. Look at the dialog's frame and taskbar button too.
+
+**As built (2026-12-28):** done with IrfanView 4.76 (32-bit, unpacked from its ZIP into the bench's prefix only). All of the steps work. The picture has its true size (50 dpi,
+7.98 x 9.96 cm), and the mode chosen last is there again after a restart of the program. Limits seen:
+
+- 16 bits per colour fails with an error of the program, and scanning the three colours one after the other ends without a picture. Neither crashes.
+- Settings that only another one makes available (after a change of the mode, say) appear when the window is opened again.
+- Unplugging could not be tried: `scanner off` does not reach a program that already runs. That is step 4 of task 5.
+
+**Open: which program to show.** Office XP's Photo Editor would be the one of the time; whether it is installed on the EeePC is not known (it did not answer on 2026-12-28).
 
 ## Task 4: help, docs, picture
 
@@ -152,6 +172,9 @@ Then the same with the dialog cancelled. Look at the dialog's frame and taskbar 
   Scanner and Camera Wizard finds no scanners. Raise extras' `Version`, and look at the pages on the bench.
 - `docs/architecture.md`: a short section on how a program reaches SANE. `docs/development.md`: the new build package, if it lists them.
 - `docs/showcase.md`: a picture of a program with the scanner's dialog (skill `screenshots`), replaced by one from the EeePC in task 5.
+
+**As built (2026-12-28):** the help is on the page about printing, now "Printing and scanning" (`printing.htm`), not on one of its own. `problems.htm` needs no line: the prefix has
+no Scanner and Camera Wizard (`wiaacmgr.exe`) that could fail. Pictures: [showcase](../docs/showcase.md#scanners).
 
 ## Task 5: the EeePC with a real scanner
 
