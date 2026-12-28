@@ -1,12 +1,12 @@
 # Plan: webcams
 
 Status (2026-12-28): **tasks 1, 2, 3, 5 and 7 are done on the bench and committed on `wine-12`** (not pushed). A camera appears in My Computer when it is
-plugged in, with XP's own folder and wizard. The EeePC was not touched.
+plugged in, with XP's own folder and wizard.
 `setup.sh` passed in a virtual machine on 2026-12-28: a fresh Debian 13 (with the Wine build), and once more on the finished install (44 s, nothing rebuilt).
 There, with the kernel's own pretend camera (`vivid`), a camera appeared in My Computer, took a picture, was pulled out while it filmed (the window went back to
 My Computer) and was plugged in again.
-**Next:** task 4 on the EeePC. The user said yes to the install on 2026-12-28, together with the tour ([tools/eeepc/NEXT.md](../tools/eeepc/NEXT.md) has the state);
-the log-off is still asked for. After it: task 4's measurements and the user's look at the picture, which need their USB camera plugged in (none was, 13:16).
+**Installed on the EeePC on 2026-12-28, 14:06** (extras 103, Wine up to L0076; [LOG.md](../tools/eeepc/LOG.md)), not yet tried there in a session.
+**Next:** the rest of task 4, its measurements and the user's look at the picture. It needs the user's USB camera plugged in (none was, 13:16).
 
 Goal, in this order:
 
@@ -27,7 +27,7 @@ Linux programs such as Firefox use the kernel's camera driver themselves and nee
 | 1 | A test camera for the bench, and a probe | small | before the event | **done 2026-12-28** | bench | `bench: a pretend camera …` |
 | 2 | Wine built with libv4l2, and setup brings it | small | before the event | **done 2026-12-28**, with Wine L0060, which it needed | bench, virtual machine | `wine: built with libv4l2 …`, `Wine L0060` |
 | 3 | Wine: wait for the next frame instead of asking for it without a pause | small | before the event | **done 2026-12-28** (Wine L0062) | bench | `Wine L0062` |
-| 4 | On the EeePC: install, measure | small | before the event | needs the user's USB camera plugged in, and a yes for the install | | |
+| 4 | On the EeePC: install, measure | small | before the event | installed 2026-12-28; the measurements need the user's USB camera plugged in | | |
 | 5 | XP's own camera folder for every install (D1: it opened) | medium | before the event | **done 2026-12-28** ([as built](#task-5-as-built)) | bench, virtual machine | `Wine L0063` to `L0069`, `L0075`, `L0076`, `xptray, w4w: cameras in My Computer` |
 | 6 | Wine: Video for Windows capture (`avicap32`) | medium | after the event | open | | |
 | 7 | Probe: XP's own camera folder and wizard (WIA) | small | before task 5 | **done 2026-12-28: it works** (pretend camera; the wizard works since task 5) | bench | |
