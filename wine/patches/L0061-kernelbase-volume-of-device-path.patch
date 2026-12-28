@@ -1,0 +1,103 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] kernelbase: a volume's name from its device path
+
+Purpose: XP's shell finds out which drive a CD recorder is by asking for the volume of the
+device that the recorder names. Without an answer it ignores the recorder.
+XP behavior: XP's shell32 calls GetVolumeNameForVolumeMountPointW() with
+\\?\GLOBALROOT\Device\CdRom0\ for a recorder whose path is \Device\CdRom0 (seen on the bench
+with a recorder of ours; the function was not measured on a real XP).
+Wine before: every path longer than a drive's root was taken for a mounted folder and refused
+with ERROR_NOT_A_REPARSE_POINT.
+Change: for a path below \\?\GLOBALROOT\Device\ the mount manager is asked with that device's
+name, as it already is with the device behind a drive letter. A device without a volume gives
+ERROR_FILE_NOT_FOUND. Mounted folders are refused as before.
+Evidence: tests/volume-name.c, 32 and 64 bits: each drive's device gives the volume of its
+letter, C: and a CD drive among them; before, none did.
+Scope: every program.
+Upstream: maybe: right for every program, but Microsoft documents only drive letters, volume
+names and folders for it, and the errors were not measured on Windows
+---
+ dlls/kernelbase/volume.c | 47 +++++++++++++++++++++++++++++++----------------
+ 1 file changed, 31 insertions(+), 16 deletions(-)
+
+diff --git a/dlls/kernelbase/volume.c b/dlls/kernelbase/volume.c
+index 5439296..b7a4087 100644
+--- a/dlls/kernelbase/volume.c
++++ b/dlls/kernelbase/volume.c
+@@ -236,6 +236,7 @@ BOOL WINAPI GetVolumeNameForVolumeMountPointW( LPCWSTR path, LPWSTR volume, DWOR
+ {
+     MOUNTMGR_MOUNT_POINT *input = NULL, *o1;
+     MOUNTMGR_MOUNT_POINTS *output = NULL;
++    const WCHAR *device = NULL;
+     WCHAR *p;
+     char *r;
+     DWORD i, i_size = 1024, o_size = 1024;
+@@ -258,8 +259,14 @@ BOOL WINAPI GetVolumeNameForVolumeMountPointW( LPCWSTR path, LPWSTR volume, DWOR
+         SetLastError( ERROR_FILENAME_EXCED_RANGE );
+         return FALSE;
+     }
+-    /* if length of input is > 3 then it must be a mounted folder */
+-    if (lstrlenW(path) > 3)
++    /* a volume given by its device, as in \\?\GLOBALROOT\Device\CdRom0\ */
++    if (!wcsnicmp( path, L"\\\\?\\GLOBALROOT\\Device\\", wcslen(L"\\\\?\\GLOBALROOT\\Device\\") ))
++    {
++        device = path + wcslen( L"\\\\?\\GLOBALROOT" );
++        i_size = max( i_size, sizeof(*input) + (lstrlenW(device) + 1) * sizeof(WCHAR) );
++    }
++    /* otherwise if length of input is > 3 then it must be a mounted folder */
++    else if (lstrlenW(path) > 3)
+     {
+         FIXME("Mounted Folders are not yet supported\n");
+         SetLastError( ERROR_NOT_A_REPARSE_POINT );
+@@ -282,21 +289,29 @@ BOOL WINAPI GetVolumeNameForVolumeMountPointW( LPCWSTR path, LPWSTR volume, DWOR
+         goto err_ret;
+     }
+ 
+-    /* construct the symlink name as "\DosDevices\C:" */
+-    lstrcpyW( symlink_name, L"\\DosDevices\\" );
+-    lstrcatW( symlink_name, path );
+-    symlink_name[lstrlenW(symlink_name)-1] = 0;
+-
+-    /* Take the mount point and get the "nonpersistent name" */
+-    /* We will then take that and get the volume name        */
+     nonpersist_name = (WCHAR *)(input + 1);
+-    status = read_nt_symlink( symlink_name, nonpersist_name, (i_size - sizeof(*input)) / sizeof(WCHAR) );
+-    TRACE("read_nt_symlink got stat=%lx, for %s, got <%s>\n", status,
+-            debugstr_w(symlink_name), debugstr_w(nonpersist_name));
+-    if (status != STATUS_SUCCESS)
++    if (device)
+     {
+-        SetLastError( ERROR_FILE_NOT_FOUND );
+-        goto err_ret;
++        lstrcpyW( nonpersist_name, device );
++        nonpersist_name[lstrlenW(nonpersist_name)-1] = 0;
++    }
++    else
++    {
++        /* construct the symlink name as "\DosDevices\C:" */
++        lstrcpyW( symlink_name, L"\\DosDevices\\" );
++        lstrcatW( symlink_name, path );
++        symlink_name[lstrlenW(symlink_name)-1] = 0;
++
++        /* Take the mount point and get the "nonpersistent name" */
++        /* We will then take that and get the volume name        */
++        status = read_nt_symlink( symlink_name, nonpersist_name, (i_size - sizeof(*input)) / sizeof(WCHAR) );
++        TRACE("read_nt_symlink got stat=%lx, for %s, got <%s>\n", status,
++                debugstr_w(symlink_name), debugstr_w(nonpersist_name));
++        if (status != STATUS_SUCCESS)
++        {
++            SetLastError( ERROR_FILE_NOT_FOUND );
++            goto err_ret;
++        }
+     }
+ 
+     /* Now take the "nonpersistent name" and ask the mountmgr  */
+@@ -318,7 +333,7 @@ BOOL WINAPI GetVolumeNameForVolumeMountPointW( LPCWSTR path, LPWSTR volume, DWOR
+     TRACE("found %ld matching mount points\n", output->NumberOfMountPoints);
+     if (output->NumberOfMountPoints < 1)
+     {
+-        SetLastError( ERROR_NO_VOLUME_ID );
++        SetLastError( device ? ERROR_FILE_NOT_FOUND : ERROR_NO_VOLUME_ID );
+         goto err_ret;
+     }
+     o1 = &output->MountPoints[0];
