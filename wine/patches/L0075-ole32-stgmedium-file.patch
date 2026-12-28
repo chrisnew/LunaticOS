@@ -1,0 +1,50 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] ole32: a file name in an STGMEDIUM survives a call to another apartment
+
+Purpose: XP's Scanner and Camera Wizard copies a picture from the camera.
+XP behavior: the wizard gives XP's camera service an STGMEDIUM with the name of a
+temporary file, and finds the picture in that file after the call.
+Wine before: STGMEDIUM_UserMarshal did not count the file name in what it wrote,
+so the next argument went over the name (the service saw a file "D") and the
+caller's reply was cut short (RPC_X_BAD_STUB_DATA). STGMEDIUM_UserFree went
+through ReleaseStgMedium, which deletes the file: the service deleted the
+picture it had just written.
+Change: the pointer moves past the name, and freeing the call's copy frees the
+name and leaves the file.
+Evidence: tests/wia-needs.c, "medium" (two checks), fails before and passes
+after; the wizard copies the pictures (bench, 2026-12-28). Wine's own usrmarshal
+test, built with MinGW, gives the same result before and after.
+Scope: every program that passes TYMED_FILE through a proxy.
+Upstream: good: the first is a plain error and the second loses data. The probe
+can become a test.
+---
+ dlls/ole32/usrmarshal.c | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/ole32/usrmarshal.c b/dlls/ole32/usrmarshal.c
+index 5744270..35fdea3 100644
+--- a/dlls/ole32/usrmarshal.c
++++ b/dlls/ole32/usrmarshal.c
+@@ -854,6 +854,7 @@ unsigned char * __RPC_USER STGMEDIUM_UserMarshal(ULONG *pFlags, unsigned char *p
+ 
+             TRACE("file name is %s\n", debugstr_w(pStgMedium->lpszFileName));
+             memcpy(pBuffer, pStgMedium->lpszFileName, (len + 1) * sizeof(WCHAR));
++            pBuffer += (len + 1) * sizeof(WCHAR);
+         }
+         break;
+     case TYMED_ISTREAM:
+@@ -1068,8 +1069,13 @@ void __RPC_USER STGMEDIUM_UserFree(ULONG *flags, STGMEDIUM *med)
+ 
+     switch (med->tymed)
+     {
+-    case TYMED_NULL:
+     case TYMED_FILE:
++        /* only the copy of the name goes: the file is the caller's */
++        CoTaskMemFree(med->lpszFileName);
++        med->lpszFileName = NULL;
++        med->tymed = TYMED_NULL;
++        /* fall through */
++    case TYMED_NULL:
+     case TYMED_ISTREAM:
+     case TYMED_ISTORAGE:
+         ReleaseStgMedium(med);

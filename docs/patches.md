@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 349 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 350 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023, L0044) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, L0058, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, L0058, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -467,6 +467,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | L0067 | ole32: a property set takes vectors, `VT_R4`, `VT_ERROR`, `VT_CY`, `VT_DATE` and NULL strings, which could be read but not written; a NULL string crashed XP's camera service (`tests/wia-needs.c`; [plan](../plans/webcam.md)) | no | good |
 | L0068 | setupapi: listing XP's Image class writes a device for each Linux camera and removes those that are gone, so that XP's camera service finds them: the camera is in My Computer, with XP's camera folder ([plan](../plans/webcam.md)) | yes (XP's camera driver) | no |
 | L0069 | shell32: `SHLimitInputEdit` and `SHLimitInputCombo` (ordinal 748) keep the characters no file name has out of a text field, typed or pasted; one was a stub, the other was missing, and XP's Scanner and Camera Wizard ended on it (`tests/wia-needs.c`; [plan](../plans/webcam.md)) | no | maybe |
+| L0075 | ole32: a file name in an `STGMEDIUM` arrives whole in another apartment or process, and the file stays when the call's copy is freed. What followed went over the name, and Wine deleted the file, so XP's Scanner and Camera Wizard could not copy a picture (`tests/wia-needs.c`; [plan](../plans/webcam.md)) | no | good |
 | 0245 | oleacc: `CreateStdAccessibleProxyA` and `W` give the accessible object of the class named, for a superclassed control (as documented); they were stubs. XP's Search Companion calls it for each of its controls (`SA_Button`, a superclassed Button) inside their creation, where the stub's exception was swallowed and its expand buttons were missing (`tests/std-accessible-proxy.c`). It belongs with 0001–0011 | no | good |
 | 0246 | win32u: `ExtCreateRegion` copies a rectangle list that is already banded (sorted, as the wineserver's visible and window regions and `GetRegionData` give them) in one pass, merging touching bands with the same spans, instead of a union per rectangle, which was quadratic; the region is the same rectangle for rectangle (`tests/region-create.c`). Microsoft Agent's Rover animates through a window region of ~90 rectangles ten times a second, and each frame built about ten such regions: a frame of `tests/agent-frame.c` took 590 µs, now 365 µs, on the bench. It belongs with 0001–0011 | no | good |
 | 0247 | win32u: `HideCaret` and `ShowCaret` on a window that has not the caret fail with `ERROR_ACCESS_DENIED` from the shared input state (`input_shm_t`'s caret window) without a request, as the server would answer. `BeginPaint` and `EndPaint` call them for every window painted, and most have no caret: two round trips per paint (`tests/caret-owner.c`, the same answers before and after). It belongs with 0001–0011 | no | good |
@@ -658,6 +659,7 @@ The sorting so far:
     L0063 (a thread's default descriptor, as documented; the probe can become a test),
     L0065 (a proxy refuses the wrong apartment; seven todo_wine of Wine's own tests go),
     L0067 (vectors and more types written to a property set, in the format the reader has; the probe can become a test),
+    L0075 (a file name in a marshalled STGMEDIUM was overwritten, and its file deleted; the probe can become a test),
     U0032 (a registry key created by its full path is saved; the probe can become a test),
     U0033 (one RPC endpoint for each process; the probe can become a test),
     U0037 (mmioOpenW opens the Unicode name, as documented; needs a test),
