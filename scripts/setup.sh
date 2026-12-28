@@ -347,6 +347,39 @@ if ! "$w4w" xattr-probe "$HOME"; then
     printf '         the ea_inode feature for the long access lists of shared folders: see INSTALL.md.\n' >&2
 fi
 
+# Before Wine, whose build takes hours: a medium that is not XP with SP3 ends the setup here.
+step 'XP files'
+assets=$local/assets
+if [[ -f $assets/manifest.json ]]; then
+    # An earlier setup took files from any medium. They would be used again, whatever --media is now.
+    "$w4w" media --check "$assets" || {
+        printf 'These files are from an earlier setup. Move them and the prefix away, and run this again with the right --media:\n' >&2
+        printf '    mv %s %s-old\n' "$assets" "$assets" >&2
+        [[ ! -e $local/prefix ]] || printf '    mv %s %s-old\n' "$local/prefix" "$local/prefix" >&2
+        exit 1
+    }
+    printf 'Extracted already: %s\n' "$assets"
+else
+    # 7z needs room for the whole medium; keep it out of a small /tmp.
+    mkdir -p "$local/tmp"
+    TMPDIR=$local/tmp "$w4w" extract "$media" "$assets"
+fi
+# Files that XP Explorer's additions brought, for an extraction made before them.
+read -r -a added <<< "$("$w4w" extract --missing "$assets")"
+if ((${#added[@]})); then
+    printf 'Adding %s to the extraction\n' "${added[*]}"
+    mkdir -p "$local/tmp"
+    TMPDIR=$local/tmp "$w4w" extract "${added[@]/#/--only=}" "$media" "$assets"
+fi
+lang=$("$w4w" media --warn "$assets")
+case $lang in
+    ja) locale=ja_JP.UTF-8; name=Japanese ;;
+    de) locale=de_DE.UTF-8; name=German ;;
+    *) locale=en_US.UTF-8; name=English ;;
+esac
+printf 'Windows XP in %s\n' "$name"
+make_locale
+
 step 'Wine'
 wine=$local/wine-install/bin/wine
 # The patches of this checkout; a build records those it was made with.
@@ -448,34 +481,14 @@ if [[ $wayland == yes ]]; then
     fi
 fi
 
-step 'XP files'
-assets=$local/assets
-if [[ -f $assets/manifest.json ]]; then
-    printf 'Extracted already: %s\n' "$assets"
-else
-    # 7z needs room for the whole medium; keep it out of a small /tmp.
-    mkdir -p "$local/tmp"
-    TMPDIR=$local/tmp "$w4w" extract "$media" "$assets"
-fi
-# Files that XP Explorer's additions brought, for an extraction made before them.
-read -r -a added <<< "$("$w4w" extract --missing "$assets")"
-if ((${#added[@]})); then
-    printf 'Adding %s to the extraction\n' "${added[*]}"
-    mkdir -p "$local/tmp"
-    TMPDIR=$local/tmp "$w4w" extract "${added[@]/#/--only=}" "$media" "$assets"
-fi
-lang=$("$w4w" media --warn "$assets")
-case $lang in
-    ja) locale=ja_JP.UTF-8; name=Japanese ;;
-    de) locale=de_DE.UTF-8; name=German ;;
-    *) locale=en_US.UTF-8; name=English ;;
-esac
-printf 'Windows XP in %s\n' "$name"
-make_locale
-
 step 'XP prefix'
 prefix=$local/prefix
 if [[ -f $prefix/xp-shell.json ]]; then
+    # Made from other files than those extracted now, such as SP2's
+    "$w4w" media --check "$prefix" || {
+        printf 'This prefix is from an earlier setup. Move it away and run this again:\n    mv %s %s-old\n' "$prefix" "$prefix" >&2
+        exit 1
+    }
     printf 'Created already: %s\n' "$prefix"
 else
     [[ ! -e $prefix ]] || { printf '%s exists but is incomplete; move it away and run again\n' "$prefix" >&2; exit 1; }
