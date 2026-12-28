@@ -9,7 +9,9 @@
 #   tools/bench/bench.sh up NAME            a container with a copy of this checkout,
 #                                           the bridge built and a new prefix (5-10 min).
 #                                           W4W_BENCH_WINE=DIR takes another Wine
-#                                           install than .local/wine-install
+#                                           install than .local/wine-install;
+#                                           W4W_BENCH_CAMERA=/dev/video9 gives it the
+#                                           pretend camera of tools/bench/camera.sh
 #   tools/bench/bench.sh sync NAME          copy the checkout's files again and rebuild
 #                                           the bridge (the session must be stopped;
 #                                           prefix additions: "prefix NAME")
@@ -185,6 +187,7 @@ up)
     # FUSE for gvfs, which mounts network shares: fusermount3 needs the capability
     # (in a rootless container, only over the container's own namespace).
     [[ -e /dev/fuse ]] && device+=(--device /dev/fuse --cap-add SYS_ADMIN --security-opt apparmor=unconfined)
+    [[ -z ${W4W_BENCH_CAMERA:-} ]] || device+=(--device "$W4W_BENCH_CAMERA")
     # Block device nodes for udisks-mock.py's sticks (dm-N: what its encrypted
     # ones unlock to): loop devices of this computer bound under their names. A rootless container can see them,
     # not open them.

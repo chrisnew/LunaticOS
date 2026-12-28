@@ -202,6 +202,17 @@ remove` the rest), or it reports "not found".
 
 `tools/bench/pe_resources.py` lists the icons, strings and dialog templates of an XP file.
 
+## Camera
+
+`tools/bench/camera.sh start` films a moving test pattern into a pretend camera of this computer's kernel, `/dev/video9`; its
+head has the two `sudo` commands that make the device, which **the user** runs after each boot. A container gets it only when it
+is made: `W4W_BENCH_CAMERA=/dev/video9 tools/bench/bench.sh up w4w-webcam` (without the device that container does not start again).
+
+`tests/camera.c` (`camera-test.exe [N SECONDS [WIDTHxHEIGHT] [OUT.bmp]]`) lists the cameras a program sees through DirectShow, or runs one and
+prints its frames, its CPU time and how long Stop took. `camera.sh stop` in the middle of a run is a camera that went silent.
+`tests/wia.c` asks XP's image service instead ([plans/webcam.md](../../../plans/webcam.md)). Never film with this computer's real
+camera without the user's yes.
+
 ## Network shares
 
 `bench.sh smb NAME` starts a second computer, `laptop`, with Samba on a network with NAME (`tools/bench/smb-peer.sh`):
