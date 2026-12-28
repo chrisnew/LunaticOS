@@ -297,6 +297,7 @@ L0071-sane-ds-keep-scan-source.patch
 L0072-sane-ds-picture-resolution.patch
 L0073-sane-ds-window-layout.patch
 L0074-sane-ds-model-name.patch
+L0077-twain-32-version.patch
 0245-oleacc-std-accessible-proxy.patch
 0246-win32u-banded-region-copy.patch
 0247-win32u-caret-elsewhere-no-request.patch
