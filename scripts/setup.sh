@@ -150,8 +150,9 @@ packages=(
     # (Wine reads webcams through libv4l2, which turns their pictures into the kind Wine takes)
     libv4l-dev
     # (scanners: SANE for Wine's sane.ds, through which programs scan (TWAIN); sane-airscan adds
-    # those that need no driver of their own, over the network; libsane-hpaio HP's printers with a scanner)
-    libsane-dev sane-airscan libsane-hpaio
+    # those that need no driver of their own, over the network; libsane-hpaio HP's printers with a scanner;
+    # sane-utils: "scanimage -L" shows whether Linux itself sees a scanner that programs do not list)
+    libsane-dev sane-airscan libsane-hpaio sane-utils
     # (GStreamer: winegstreamer, where Wine's DirectShow has its WAVE, AVI and MPEG
     # readers and decoders; without it Windows Media Player 9 plays no .wav, .mp3 or .avi)
     libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev

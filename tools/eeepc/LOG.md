@@ -114,10 +114,13 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
     (`libsane1`, `libsane-common`, `libsnmp40t64`, `libsnmp-base`, `libhpmud0`, `libieee1284-3t64`, `libpoppler-glib8t64`), built the bridge and ran the prefix steps.
   - The commits came straight from the development machine again (`git push cr-eeepc:win4wine next:refs/remotes/dev/next`): `next` is not on GitHub.
 - **Why:** visitors asked for scanning, and a scanner may turn up the same evening ([plans/twain.md](../../plans/twain.md), task 5).
-- **Result:** no errors; `w4w extras --check` passes, `.xp-extras` says 105 and the new digest; `sane.ds` is in `twain_32` and `twain_64`. Not tried yet: a session, a scanner, and how long the
-  search takes on the Atom.
+- **Result:** no errors; `w4w extras --check` passes, `.xp-extras` says 105 and the new digest; `sane.ds` is in `twain_32` and `twain_64`. The user's session came up at 18:04. Without a scanner a
+  32-bit program (`twain-probe list`) needs 7.3 s for its first search and 3.9 s for the next; `scanimage -L` 2.6 s with the session's settings and 10.8 s with Debian's.
+  A real scanner is not tried yet.
+- **Later the same evening (18:03):** `sane-utils` (with `update-inetd`) installed by `apt-get`, at the user's word, for `scanimage -L`; its `saned.socket` stays off. Setup brings it from the commit
+  of this line on.
 - **Undo:** logged off: `wine-install-old` (0919371f…) back in place of `wine-install`, the two saved registry files back, the checkout on f49503b8, `bridge-wm/build.sh`, `prefix-steps.sh`;
-  `sudo apt-get remove libsane1` and `apt-get autoremove`.
+  `sudo apt-get remove sane-utils libsane1` and `apt-get autoremove`.
 - **Setup:** yes, all of it is what `scripts/setup.sh` of the branch does.
 
 ### 2026-12-28: the Windows XP Tour and webcams (extras 103, branch `wine-12`, repo f49503b8)

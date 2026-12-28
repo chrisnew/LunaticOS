@@ -3,8 +3,9 @@
 Status (2026-12-28): **tasks 0 to 4 done on the bench, and `setup.sh` passed in the virtual machine**, with SANE's pretend scanner; no real one was tried yet. **Merged into `next` on 2026-12-28** (357 patches; extras 105 since D4);
 the work goes on there (worktree `.local/wine12`), and branch `twain` is finished. **Next, in this order:**
 
-1. **On the EeePC since 2026-12-28 18:01** (320dbe67, extras 105; [LOG.md](../tools/eeepc/LOG.md)); the user decided it at the event, as visitors asked for scanning (D1). Next there, once the user is logged on:
-   the time the search takes without a scanner (task 5, step 3).
+1. **On the EeePC since 2026-12-28 18:01** (320dbe67, extras 105; [LOG.md](../tools/eeepc/LOG.md)); the user decided it at the event, as visitors asked for scanning (D1). Without a scanner, in the user's session
+   (18:05): the first search of a 32-bit program takes 7.3 s and the next 3.9 s; `scanimage -L`, called after them, 2.6 s with the session's settings and 10.8 s with Debian's. So D4 saves about 8 s there. It is still
+   above task 5's 3 seconds: what the rest is (reading 77 drivers from the disk at first, then the searches of airscan and hpaio) is not looked into.
 2. Task 5 with a real scanner, perhaps the same evening (D2).
 
 Goal: with a scanner plugged in that Linux supports, a Windows program's "Select Source" lists it, "Acquire" opens the
@@ -137,7 +138,7 @@ Done 2026-12-28 with commit 182512ed (skill `vm`), all passed:
 - **After a restart, in the session** from the Welcome screen: without a scanner an empty list and no crash, but after 8.4 s (D4). With the pretend scanner both devices, and colour, gray and
   black and white from 32 and 64 bits at 50 dpi without a pixel that differs from `scanimage`'s. A wrong picture fails the same comparison.
 
-`scanimage` is in `sane-utils`, which setup does not install: task 5 needs it on the EeePC (a tool for the work, so it goes into LOG.md, not into setup).
+`scanimage` is in `sane-utils`, which setup installs too since the evening of 2026-12-28 (the user's wish), to tell a scanner that Linux does not see from one that only programs miss.
 The machine was deleted after the test of D4.
 `tools/vm.sh` is not on `next` yet; the master checkout has it.
 
