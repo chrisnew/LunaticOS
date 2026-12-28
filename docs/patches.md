@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 343 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 344 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023, L0044) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, L0058, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, L0058, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -459,6 +459,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | L0060 | qcap: a 32-bit program's camera connects. `pUnk` of the camera's media type was left out when it was copied for a 32-bit program, so that `CopyMediaType` called whatever the memory held (`tests/camera.c`; [plan](../plans/webcam.md)) | no | good |
 | L0062 | qcap: the next frame of a camera is waited for with `poll()`; Wine asked for it without a pause, which took a whole CPU (1001 ms per second before, 20 ms after, on the bench), and a camera that sent nothing hung the program's Stop (`tests/camera.c`; [plan](../plans/webcam.md)) | no | good |
 | L0063 | server: a thread created without a security descriptor has a default DACL, as a process has. XP's camera service (WIA) reads its own thread's at its start and crashed on NULL (`tests/wia-needs.c`; [plan](../plans/webcam.md)) | no | good |
+| L0064 | combase: `CoQueryProxyBlanket`, `CoSetProxyBlanket` and `CoCopyProxy` succeed for a proxy; they were stubs that failed, and XP's camera service could not open a camera. A blanket that is set changes nothing (`tests/wia-needs.c`, and four of Wine's own tests; [plan](../plans/webcam.md)) | no | maybe |
 | 0245 | oleacc: `CreateStdAccessibleProxyA` and `W` give the accessible object of the class named, for a superclassed control (as documented); they were stubs. XP's Search Companion calls it for each of its controls (`SA_Button`, a superclassed Button) inside their creation, where the stub's exception was swallowed and its expand buttons were missing (`tests/std-accessible-proxy.c`). It belongs with 0001–0011 | no | good |
 | 0246 | win32u: `ExtCreateRegion` copies a rectangle list that is already banded (sorted, as the wineserver's visible and window regions and `GetRegionData` give them) in one pass, merging touching bands with the same spans, instead of a union per rectangle, which was quadratic; the region is the same rectangle for rectangle (`tests/region-create.c`). Microsoft Agent's Rover animates through a window region of ~90 rectangles ten times a second, and each frame built about ten such regions: a frame of `tests/agent-frame.c` took 590 µs, now 365 µs, on the bench. It belongs with 0001–0011 | no | good |
 | 0247 | win32u: `HideCaret` and `ShowCaret` on a window that has not the caret fail with `ERROR_ACCESS_DENIED` from the shared input state (`input_shm_t`'s caret window) without a request, as the server would answer. `BeginPaint` and `EndPaint` call them for every window painted, and most have no caret: two round trips per paint (`tests/caret-owner.c`, the same answers before and after). It belongs with 0001–0011 | no | good |
@@ -716,6 +717,8 @@ The sorting so far:
     where Windows goes by its drivers; the Alias-over-Name rule is a choice; the UTF-8 fix for names would go on its own), U0024 (WM_DISPLAYCHANGE for every
     window after an outside change, right for every program, but a program's own change would come twice), U0025 (windows
     move off a monitor that is gone, as on Windows; it would go without the shell check and our frames' class name),
+    L0064 (a proxy's blanket is accepted, as Wine's own tests want, but not kept, and a copied proxy is the same one; upstream
+    may want both done properly),
     U0034 (no look at the network at a program's start is right for every program, but it rests on 0193–0197's import and on an exact hash),
     U0035 (DllMain must not wait for a server; built on 0193–0197 and U0034), L0058 (changed queues seen at a program's start; built on the same).
 - **Not for upstream:** what exists for XP's shell or for LunaticOS's own mechanisms: 0012, 0013, 0014 (XP's explorer and its
