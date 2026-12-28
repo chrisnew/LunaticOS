@@ -18,7 +18,7 @@ Nothing at the moment.
 
 | What | Waits for |
 |---|---|
-| Scanners, TWAIN (`plans/twain.md`, in `next` since 2026-12-28; extras 104, Wine L0070 to L0074, a Wine built with SANE, packages `libsane-dev sane-airscan libsane-hpaio`) | The user's answers whether it comes before the event (D1) and what to do about the 8 seconds that the search takes (D4), and a scanner (D2). `setup.sh` passed in the virtual machine on 2026-12-28. It needs a new Wine as well, so it goes together with whatever else changes Wine. **It is in `next` now, so a deployment of `next` brings it** |
+| Scanners, TWAIN (`plans/twain.md`, in `next` since 2026-12-28; extras 105, Wine L0070 to L0074, a Wine built with SANE, packages `libsane-dev sane-airscan libsane-hpaio`) | The user's answer whether it comes before the event (D1), and a scanner (D2). `setup.sh` passed in the virtual machine on 2026-12-28. It needs a new Wine as well, so it goes together with whatever else changes Wine. **It is in `next` now, so a deployment of `next` brings it** |
 | Burning CDs (`plans/disc-burning.md`, tasks 1 to 3 in `next` since 2026-12-28 with Wine L0061) | its tasks 4 to 6; what is there shows nothing by itself |
 
 ## To add

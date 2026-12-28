@@ -1,6 +1,8 @@
 /* The shells a session can start, and the environment its Wine programs run in (session/shells.h). */
 #include "shells.h"
 
+#include "scanners.h"
+
 #include <string.h>
 
 const Shell SHELLS[] = {
@@ -88,5 +90,7 @@ char **shell_environment(char **env, const Shell *shell, const char *wine, const
         env = g_environ_setenv(env, "LANG", locale, TRUE);
         env = g_environ_setenv(env, "LC_ALL", locale, TRUE);
     }
+    /* Looking for scanners takes 2 seconds instead of 8. */
+    env = scanner_environment(env);
     return session_variables(env);
 }

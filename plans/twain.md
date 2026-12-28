@@ -1,10 +1,9 @@
 # Plan: scanners (TWAIN)
 
-Status (2026-12-28): **tasks 0 to 4 done on the bench, and `setup.sh` passed in the virtual machine**, with SANE's pretend scanner; no real one was tried yet. **Merged into `next` on 2026-12-28** (357 patches, extras 104);
+Status (2026-12-28): **tasks 0 to 4 done on the bench, and `setup.sh` passed in the virtual machine**, with SANE's pretend scanner; no real one was tried yet. **Merged into `next` on 2026-12-28** (357 patches; extras 105 since D4);
 the work goes on there (worktree `.local/wine12`), and branch `twain` is finished. **Next, in this order:**
 
-1. **The user's answer to D4** (the search for scanners takes 8 seconds), then the change in setup, if there is one.
-2. Task 5, which needs a scanner (D2) and the user's yes (D1).
+1. The user's answer to D1 (before or after the event) and a scanner (D2). Then task 5, on the EeePC.
 
 Goal: with a scanner plugged in that Linux supports, a Windows program's "Select Source" lists it, "Acquire" opens the
 scanner's dialog, and the scanned picture arrives in the program.
@@ -36,7 +35,7 @@ Tasks 0 to 4 need neither a scanner nor the EeePC.
     all-in-ones (`libsane-hpaio`; some models, mostly LaserJets, also need a closed plugin that HP's own tool downloads: avoid these).
   - Avoid Brother, and newer Epson ones that need the maker's own driver: Debian does not have it.
   - Not possible: parallel port (the EeePC has none). SCSI needs a USB adapter that Linux knows.
-- **D4 (open since 2026-12-28): a program stands still for 8.4 seconds when it looks for scanners and there is none** ("Select Source"; measured in the virtual
+- **D4 (answered 2026-12-28: A, done the same day): a program stood still for 8.4 seconds when it looks for scanners and there is none** ("Select Source"; measured in the virtual
   machine on the fast computer, so it is waiting, not computing; the Atom can only be slower). SANE asks its 79 drivers one after the other, and nine of them search the network, for 0.3 to 1.6 s
   each: kodakaio, magicolor, airscan, epson2, epsonds, escl, hpaio, pixma, dell1600n_net.
   - *A (recommended), 2.1 s*: the old makers' drivers (all but airscan and hpaio) no longer search the network. Driverless network scanners and HP's are still found,
@@ -44,9 +43,11 @@ Tasks 0 to 4 need neither a scanner nor the EeePC.
   - *B, 1.1 s*: airscan does not search either. Network scanners are then found only through HP's driver.
   - *C, 8.4 s*: leave it as it is.
 
-  How, for A: a folder of our own with changed copies of `kodakaio.conf`, `magicolor.conf`, `epson2.conf` and `epsonds.conf` (`net autodiscovery` commented out), `pixma.conf`
-  (`networking=no`) and `dll.conf` (without `escl` and `dell1600n_net`), and `SANE_CONFIG_DIR=FOLDER:` in the session's environment. The colon at the end adds SANE's own folders, so `/etc/sane.d`
-  stays as Debian made it. Setup makes the folder. This was tried by hand in the virtual machine; that USB scanners are still found is from the files (their `usb` lines stay), not tried.
+  **As built (2026-12-28):** `session/scanners.c`, called for the session and for `win4wine-wine`, copies the six files concerned from `/etc/sane.d` to `$XDG_RUNTIME_DIR/win4wine-sane`, changed, at
+  every start of the session; `SANE_CONFIG_DIR` names it, and SANE's own folder after it. Not a folder that setup makes, as first planned: that would hide later changes in `/etc/sane.d`. A driver whose
+  address somebody entered is left on. No setup step of its own: setup builds the session. Test: `tests/scanners.py`. Help: a line in `printing.htm` (extras 105).
+  Checked in the virtual machine: setup on the existing install and once more; from the desktop's Run window 2.2 s for 32 and 64 bits (8.4 s without it); an address in `epson2.conf` stays; the
+  pretend scanner's pictures are still the same as SANE's. **Not checked: that a USB scanner is still found** (its lines are untouched), and the time on the Atom; both are part of task 5.
 - **D3 (open, can wait): cameras too (`gphoto2.ds`)?**
   - *No (recommended)*: gvfs already uses libgphoto2 for cameras, and only one program can hold the camera at a time.
   - *Yes*: `libgphoto2-dev` in task 1, and a test with a real camera.
@@ -135,7 +136,7 @@ Done 2026-12-28 with commit 182512ed (skill `vm`), all passed:
   black and white from 32 and 64 bits at 50 dpi without a pixel that differs from `scanimage`'s. A wrong picture fails the same comparison.
 
 `scanimage` is in `sane-utils`, which setup does not install: task 5 needs it on the EeePC (a tool for the work, so it goes into LOG.md, not into setup).
-The machine is kept, shut down, for D4: `.local/wine12/.local/vm-test` (`VM_NAME=test VM_PORT=2239`, about 10 GB); delete it afterwards.
+The machine was deleted after the test of D4.
 `tools/vm.sh` is not on `next` yet; the master checkout has it.
 
 ## Task 2: the probe and the bench
@@ -214,7 +215,7 @@ no Scanner and Camera Wizard (`wiaacmgr.exe`) that could fail. Pictures: [showca
 1. `scanimage -L` as the user, without `sudo`. If only `sudo` finds the scanner, its access rights are missing: fix that in setup.
    If neither does, SANE does not support it or needs a firmware file: stop and ask.
 2. A scan with `scanimage`, then in the program from task 3, at 150 and 300 dpi in colour.
-3. Measure how long "Select Source" takes to open, with the scanner and without. More than about 3 seconds: look at which
+3. Measure how long "Select Source" takes to open, with the scanner and without (2.2 s without one in the virtual machine, D4). More than about 3 seconds: look at which
    SANE drivers are loaded and whether the network search can be left out, and ask the user before changing it.
 4. Unplug the scanner and try again: a message or an empty list, no hang.
 5. If it is a printer-scanner: print a page afterwards.

@@ -336,8 +336,8 @@ scanner)
     # SANE's own drivers are left out, so that nothing searches this computer's network.
     docker exec "$name" sh -ec 'test -f /etc/sane.d/test.conf
         case $1 in on) echo test ;; off) ;; *) exit 2 ;; esac > /etc/sane.d/dll.conf
-        rm -f /etc/sane.d/dll.d/*
-        sed -i "s/^test-picture .*/test-picture \"Color pattern\"/" /etc/sane.d/test.conf' _ "${1:-}" ||
+        rm -f /etc/sane.d/dll.d/* "$2/win4wine-sane/dll.conf"  # (the session has a copy: session/scanners.c)
+        sed -i "s/^test-picture .*/test-picture \"Color pattern\"/" /etc/sane.d/test.conf' _ "${1:-}" "$runtime" ||
         { echo "scanner NAME on|off, in a container whose image has sane-utils" >&2; exit 1; }
     docker exec -u tester "$name" scanimage -L
     ;;

@@ -1310,6 +1310,10 @@ There is no service between them, and nothing runs while no program scans.
 
 - **SANE loads all its drivers and searches** when the program first asks for the scanners. The list is then kept until the
   program ends, so a scanner that is plugged in later shows after the program is started again.
+- **Nine drivers would search the network**, one after the other, and hold the program up for 8.4 seconds. `session/scanners.c` leaves two of them,
+  airscan (driverless scanners) and HP's: about 2 seconds. At the start of the session (and in `win4wine-wine`) it copies the settings concerned from `/etc/sane.d`, changed, to
+  `$XDG_RUNTIME_DIR/win4wine-sane`, and `SANE_CONFIG_DIR` names that directory before SANE's own. `/etc/sane.d` is not touched, and an address
+  entered there (`net 192.168.1.5` in `epson2.conf`, say) counts from the next logon. A `SANE_CONFIG_DIR` that is set already is left alone.
 - **The build** needs `libsane-dev`; `wine/build.sh` stops without it, and `scripts/setup.sh` builds a Wine again that has no `sane.so`. Setup also
   installs `sane-airscan` (driverless scanners on the network) and `libsane-hpaio` (HP's printers with a scanner).
 - **The scanner's window** is built from the options its SANE driver has, a tab for each group (Wine L0073). What is chosen there is kept in
