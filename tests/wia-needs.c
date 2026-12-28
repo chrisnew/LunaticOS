@@ -13,6 +13,9 @@
  * limit     shell32's SHLimitInputCombo (748) keeps the characters no file name has out of a combo box
  *           (XP's Scanner and Camera Wizard; Wine ended the program); typed and pasted
  */
+/* The interfaces here do not use all their arguments; tests/build.sh compiles with -Wextra -Werror. */
+#pragma GCC diagnostic ignored "-Wunused-parameter"
+#pragma GCC diagnostic ignored "-Wmissing-field-initializers"
 #define COBJMACROS
 #include <windows.h>
 #include <objbase.h>
