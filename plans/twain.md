@@ -3,7 +3,9 @@
 Status (2026-12-28): **tasks 0 to 4 done on the bench, and `setup.sh` passed in the virtual machine**, with SANE's pretend scanner; no real one was tried yet. **Merged into `next` on 2026-12-28** (357 patches; extras 105 since D4);
 the work goes on there (worktree `.local/wine12`), and branch `twain` is finished. **Next, in this order:**
 
-1. The user's answer to D1 (before or after the event) and a scanner (D2). Then task 5, on the EeePC.
+1. **On the EeePC since 2026-12-28 18:01** (320dbe67, extras 105; [LOG.md](../tools/eeepc/LOG.md)); the user decided it at the event, as visitors asked for scanning (D1). Next there, once the user is logged on:
+   the time the search takes without a scanner (task 5, step 3).
+2. Task 5 with a real scanner, perhaps the same evening (D2).
 
 Goal: with a scanner plugged in that Linux supports, a Windows program's "Select Source" lists it, "Acquire" opens the
 scanner's dialog, and the scanned picture arrives in the program.
@@ -20,7 +22,7 @@ Not in this plan: XP's own Scanner and Camera Wizard. It uses WIA, not TWAIN, an
 | 2 | A TWAIN probe, and the test device on the bench | **done 2026-12-28**, with five Wine patches (L0070 to L0074) | bench |
 | 3 | A real Windows program on the bench | **done 2026-12-28** (IrfanView 4.76) | bench |
 | 4 | Help and Support, docs, a picture | **done 2026-12-28** (extras 102; the number may change in the merge) | bench |
-| 5 | The EeePC, with a real scanner | needs D2 and the user's yes | |
+| 5 | The EeePC, with a real scanner | installed 2026-12-28; needs a scanner (D2) | EeePC |
 
 Tasks 0 to 4 need neither a scanner nor the EeePC.
 

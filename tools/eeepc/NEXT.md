@@ -3,8 +3,8 @@
 What goes to the EeePC the next time the user is logged off there, so that one log-off covers all of it. When something is deployed,
 it leaves this file and gets its entry in [LOG.md](LOG.md).
 
-**On the EeePC now** (2026-12-28, 14:06): f49503b8, which is on `next` now (its checkout still calls the branch `wine-12`), Wine 12.0-rc3 with digest 0919371f… (up to L0076), prefix at extras 103. The checks
-in a session are still open for the tour ([plan](../../plans/tour.md), task 4 step 6) and the webcams ([plan](../../plans/webcam.md), task 4).
+**On the EeePC now** (2026-12-28, 18:01): 320dbe67, branch `next`, Wine 12.0-rc3 with digest b66db7e4… (SANE, up to L0076), prefix at extras 105. The checks
+in a session are still open for the scanners ([plan](../../plans/twain.md), task 5), the tour ([plan](../../plans/tour.md), task 4 step 6) and the webcams ([plan](../../plans/webcam.md), task 4).
 
 **Since 2026-12-28 the EeePC gets branch `next`**; `wine-12` holds only the move to Wine 12 (CLAUDE.md, "Git"). `next` is **not pushed to
 GitHub**, as the user wished on 2026-12-28. **Do not check out `fork/wine-12` there any more:** it has no webcams, so it would be a step back from
@@ -18,7 +18,6 @@ Nothing at the moment.
 
 | What | Waits for |
 |---|---|
-| Scanners, TWAIN (`plans/twain.md`, in `next` since 2026-12-28; extras 105, Wine L0070 to L0074, a Wine built with SANE, packages `libsane-dev sane-airscan libsane-hpaio`) | The user's answer whether it comes before the event (D1), and a scanner (D2). `setup.sh` passed in the virtual machine on 2026-12-28. It needs a new Wine as well, so it goes together with whatever else changes Wine. **It is in `next` now, so a deployment of `next` brings it** |
 | Burning CDs (`plans/disc-burning.md`, tasks 1 to 3 in `next` since 2026-12-28 with Wine L0061) | its tasks 4 to 6; what is there shows nothing by itself |
 
 ## To add
