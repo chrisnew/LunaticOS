@@ -103,6 +103,16 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-28: Photo Editor scans (four TWAIN files, by hand)
+
+- **What:** at 18:22, with the user logged on and their yes to drive the session: `twain_32.dll` and `twain.dll` with Wine L0077, and `twunk_16.exe` and `twunk_32.exe` from the XP CD, copied to
+  `C:\windows` of the prefix; the first two (as `twain.dll16`) also into `.local/wine-install/lib/wine/i386-windows`. Not the whole Wine: that needs a log-off, and its patch digest stays
+  b66db7e4…. The checkout stays on b4ee67d6 for the same reason: with a later one `setup.sh` would build Wine there.
+- **Why:** Office XP's Photo Editor said "TWAIN Version Not Supported" instead of scanning ([plans/twain.md](../../plans/twain.md), task 3).
+- **Result:** in the session, Select Scanner Source lists SANE's pretend scanners (given to this one program through `SANE_CONFIG_DIR`), and a scan arrives as a picture. No real scanner yet.
+- **Undo:** the old files are in `.local/twain-before-L0077` (`prefix-*` and `install-*`); delete the two `twunk` files.
+- **Setup:** yes: L0077, and `w4w extract` (group `scan`) with extras 106, commits f2428b8e and 46e749f0. The EeePC gets them that way at the next log-off ([NEXT.md](NEXT.md)).
+
 ### 2026-12-28: scanners (extras 105, branch `next`, repo 320dbe67)
 
 - **What:** with the user's yes to the deployment and the log-off, at the event (a terminal, xclock and xeyes were open):

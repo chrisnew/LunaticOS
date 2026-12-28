@@ -12,7 +12,9 @@ what is installed.
 
 ## Ready
 
-Nothing at the moment.
+| What | How |
+|---|---|
+| Photo Editor scans: Wine L0077, extras 106 (`next` from 46e749f0). The four files are there by hand already, so nothing is missing until then | the release build (a full one: every DLL was linked again), then `scripts/setup.sh`, which takes the group `scan` from the CD. **Send Wine before the checkout moves**, or setup builds it there. On a slow network: `rsync --checksum --copy-dest=../wine-install` into a new folder (LOG.md, "scanners") |
 
 ## Not ready
 
