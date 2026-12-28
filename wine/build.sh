@@ -79,6 +79,9 @@ grep -q '^GSTREAMER_LIBS = .*-lgstreamer' Makefile ||
 # savers in Display Properties' preview) never reach the screen.
 grep -q '^#define SONAME_LIBXCOMPOSITE' include/config.h ||
     { echo 'Wine would not show 3D drawn into child windows: install libxcomposite-dev' >&2; exit 1; }
+# Without it Wine reads only cameras that deliver plain BGR pictures by themselves: no USB webcam.
+grep -q '^#define SONAME_LIBV4L2' include/config.h ||
+    { echo 'Wine would have no webcams: install libv4l-dev' >&2; exit 1; }
 if [[ -n ${WIN4WINE_PROGRESS:-} ]]; then
     # For w4w progress: the compiler runs that make has left to do
     echo '>>> Counting the files to compile'
