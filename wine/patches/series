@@ -285,6 +285,7 @@ L0060-qcap-media-type-punk.patch
 L0062-qcap-wait-for-frame.patch
 L0063-server-thread-default-dacl.patch
 L0064-combase-proxy-blanket.patch
+L0065-combase-proxy-wrong-apartment.patch
 0245-oleacc-std-accessible-proxy.patch
 0246-win32u-banded-region-copy.patch
 0247-win32u-caret-elsewhere-no-request.patch
