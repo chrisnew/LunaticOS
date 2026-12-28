@@ -1,6 +1,6 @@
 # Plan: burning CDs and DVDs with XP's own CD Writing Wizard
 
-Status (2026-12-28): **task 1 is done on the bench (Wine L0061); task 2 is next. D1 to D4 are answered** ([Decisions](#decisions)). The way is proven on the bench: XP's
+Status (2026-12-28): **tasks 1 (Wine L0061) and 2 (test tools) are done; task 3 is next. D1 to D4 are answered** ([Decisions](#decisions)). The way is proven on the bench: XP's
 own CD folder and CD Writing Wizard ran a whole burn there against a stand-in of ours that writes to no disc
 ([Findings](#findings-2026-12-28)). No real burner has been used, and no real disc written.
 
@@ -20,7 +20,7 @@ Debian's `xorriso`. The whole user interface is XP's.
 | # | Task | Status | Where checked |
 |---|---|---|---|
 | 1 | Wine: a volume's name from its device path (small patch) | done 2026-12-28 (Wine L0061) | bench |
-| 2 | Test tools: an optical drive in the fake UDisks2; a virtual machine with an emulated burner | open | bench, virtual machine |
+| 2 | Test tools: an optical drive in the fake UDisks2; a virtual machine with an emulated burner | done 2026-12-28; no second session, no CD-RW there | bench, virtual machine |
 | 3 | `session/disc-burn.c`: the Linux helper that looks at, writes, erases and ejects a disc | open | virtual machine |
 | 4 | `imapi.exe` and `imapips.dll`: our IMAPI server | open | bench |
 | 5 | The shell knows the recorder and the disc in it, also after plugging in | open | bench |
@@ -36,10 +36,12 @@ Tasks 1 to 6 need neither a burner nor the EeePC. Only 1 needs a Wine build.
 
 - Done: the research, this plan, and the user's answers to D1 to D4 (2026-12-28).
 - Done: task 1, Wine L0061. It is in `.local/wine-install` on master, not yet merged into `wine-12`, not on the EeePC.
+- Done: task 2, the test tools. Next is task 3; read "What the virtual machine showed" under task 2 first.
 - Nothing has been changed on the EeePC.
 - The experiment's files are in `.local/burn-research/`.
 - The bench container `w4w-burn` is stopped and kept. Its prefix holds values set by hand, the stand-in server and its proxy DLL,
   so it shows the experiment, not a clean install. `docker start w4w-burn`, then `tools/bench/bench.sh start w4w-burn`.
+- `w4w-disc` is a clean bench container with Wine L0061 and the new fake UDisks2, for finished work.
 
 ## Decisions
 
@@ -63,8 +65,7 @@ task 7).
 - Read CLAUDE.md. Skills: `wine-patch` (1), `bench` (2, 4, 5), `screenshots` and `vm` (6), `eeepc` (7).
 - **Never give `xorriso` a device by hand on the development machine**, and nothing but `stdio:FILE` or the virtual machine's
   drive in tests.
-- The bench container is `w4w-burn` (stopped, with the experiment's prefix). `rm` it and `up` a new one before checking finished
-  work.
+- Two bench containers, both stopped: `w4w-burn` with the experiment's prefix, `w4w-disc` with a clean one for finished work.
 - The experiment's files are in `.local/burn-research/` (not in Git, only on the development machine):
 
   | File | What |
@@ -172,6 +173,46 @@ and a second session can be added. **If CDEmu does not work after a fair try, st
 files, and the real drive's part waits for task 7. Say so in this file. Write down what UDisks2 says of a blank, an open and a
 closed disc: tasks 3 and 5 rest on it.
 
+**As built (2026-12-28):**
+
+- `tools/bench/udisks-mock.py`: `plug NAME --optical` is a burner without a disc; `media NAME in [--disc cd-r|cd-rw|dvd+r|cd|dvd]
+  [--used [--label TEXT] [--dir DIR]]` and `media NAME out`; the drive's `Eject` works. It says what the real UDisks2 says, in the
+  same order. `udisks-mock-optical.py` in `.local/burn-research/` is no longer needed.
+- `tools/burn-vm.sh` (its head has the usage): `up`, `blank cdr80`, `ssh`, `check DIR`, `state`, `down`. It runs Debian 13's own
+  kernel 6.12, as `vhba-dkms` does not build on the backports kernel (7.3) that the base image starts.
+
+**What works in the virtual machine:** 20 MB written by `xorriso` to a blank CD-R and to a blank DVD+R, put in again and
+compared: the same files, long names with umlauts too.
+
+**What does not (CDEmu 3.2.7), so task 7 has to show it with a real drive:**
+
+- **A second session.** Its next writable address is always the first session's ("FIXME: multisession!" in its source), and
+  a DVD+R is closed after one session. Task 3 checks further sessions with `stdio:` files only.
+- CD-RW, so erasing too.
+- Reading a CD-R again right after writing: its daemon crashes (it uses a session object that it has freed), and `xorriso` ends
+  with "Lost connection to drive" after "completed successfully". `burn-vm.sh check` puts the disc in again and compares. A
+  DVD+R reads again at once, so task 3's step 5 (`-toc` afterwards) can be tried with that.
+
+**What the virtual machine showed (tasks 3 and 5 rest on it):**
+
+| Disc | UDisks2's drive | UDisks2's block device | `xorriso -toc`, "Media status" |
+|---|---|---|---|
+| none | `MediaAvailable` false, `Optical` false, `Media` empty | size 0, no `Filesystem` | "is not present" |
+| blank | `Optical`, `OpticalBlank`, `Media` `optical_cd_r` or `optical_dvd_plus_r` | **size 2048, not 0**, no `Filesystem` | "is blank" |
+| used, closed | `OpticalBlank` false, 1 session | `iso9660`, label, its size, `Filesystem` | "is written , is closed" |
+| used, open | not seen (CDEmu cannot do it) | | not seen; probably "is written , is appendable" |
+
+- Without a disc only `MediaCompatibility` says that it is an optical drive: `Optical` is about the disc.
+- UDisks2 does not say whether a used disc is open. udev may (`ID_CDROM_MEDIA_STATE`), `xorriso` does.
+- `/sys/block/sr0/size` is 2097151 without a disc: not to be used.
+- **After writing, the kernel and UDisks2 go on saying "blank"** until the disc is ejected or loaded again. So the helper ejects
+  (or reloads) after every burn, and asks `xorriso`, never UDisks2, for the disc's state.
+- The kernel notices a disc going in or out within 2 s.
+- **A bug of Wine's for task 5:** when a used disc comes out, UDisks2 removes only the `Filesystem` interface
+  (`InterfacesRemoved`), and mountmgr takes that for the whole device: D: is gone while the drive is still plugged in. With a blank
+  disc D: stays. Seen on the bench. In the virtual machine UDisks2 sent one more change afterwards, which might bring D: back; do
+  not count on it. `udisks_filter` in `dlls/mountmgr.sys/dbus.c` should look at which interfaces went.
+
 ## Task 3: `session/disc-burn.c`
 
 Built like `session/floppy-format.c` (requests as in `session/request.h`, `C:\xp\bin\disc-burn`):
@@ -195,8 +236,8 @@ Built like `session/floppy-format.c` (requests as in `session/request.h`, `C:\xp
    use, writing failed.
 
 **Done when** `tests/disc_burn.py` passes (a stand-in for `xorriso`, and the refusals), and in the virtual machine: files up to
-100 MB written and compared, a second session, a full disc refused before writing, a cancel, and a loop device, a hard disk and a
-USB stick refused.
+100 MB written and compared, a second session (only with `stdio:` files: CDEmu has none), a full disc refused before writing, a
+cancel, and a loop device, a hard disk and a USB stick refused.
 
 ## Task 4: the server
 
@@ -227,6 +268,7 @@ Needed: the shell knows the drive as a recorder at logon and after plugging it i
    started.
 2. **Try first with task 1's Wine and nothing else.** The shell ignored our recorder in the experiment, so it may fill in `Current
    Media` by itself once it recognises it.
+   Also fix mountmgr's lost letter when a used disc comes out (task 2, "A bug of Wine's"): a patch of its own.
 3. What is still missing after that, in this order:
    - *the device interface* `{1186654D-...}` for drives that can write, so that the shell finds the recorder by itself. Trace what
      it asks after finding one. It would be a mountmgr patch.
