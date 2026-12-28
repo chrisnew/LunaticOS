@@ -26,9 +26,12 @@
 #                  install the copy waits in .local/wine-install.incoming; run
 #                  --deploy again after logging out there to swap it in. With
 #                  --release it copies the release, to the same place.
+#
+# WIN4WINE_BUILD_IMAGE=NAME names the build image (default win4wine-wine-build:trixie):
+# for a worktree that needs other packages than the checkouts that build beside it.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
-image=win4wine-wine-build:trixie
+image=${WIN4WINE_BUILD_IMAGE:-win4wine-wine-build:trixie}
 jobs=$(nproc)
 deploy=
 install=$root/.local/wine-install
@@ -67,7 +70,7 @@ RUN echo 'deb http://deb.debian.org/debian trixie-backports main' > /etc/apt/sou
     && apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         build-essential flex bison pkg-config git ca-certificates gettext \
         libx11-dev libxext-dev libxrender-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libxcomposite-dev \
-        libfreetype-dev libfontconfig-dev libgnutls28-dev libgl-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev libcups2-dev libv4l-dev \
+        libfreetype-dev libfontconfig-dev libgnutls28-dev libgl-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev libcups2-dev libv4l-dev libsane-dev \
         libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
         gcc-mingw-w64-i686 gcc-mingw-w64-x86-64 \
         golang-go \

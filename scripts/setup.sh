@@ -149,6 +149,9 @@ packages=(
     libfreetype-dev libfontconfig-dev libgnutls28-dev libgl-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev libcups2-dev
     # (Wine reads webcams through libv4l2, which turns their pictures into the kind Wine takes)
     libv4l-dev
+    # (scanners: SANE for Wine's sane.ds, through which programs scan (TWAIN); sane-airscan adds
+    # those that need no driver of their own, over the network; libsane-hpaio HP's printers with a scanner)
+    libsane-dev sane-airscan libsane-hpaio
     # (GStreamer: winegstreamer, where Wine's DirectShow has its WAVE, AVI and MPEG
     # readers and decoders; without it Windows Media Player 9 plays no .wav, .mp3 or .avi)
     libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
@@ -361,6 +364,7 @@ if [[ -n $prebuilt ]]; then
     [[ $(cat "$prebuilt/win4wine-patches" 2>/dev/null) == "$patches" ]] ||
         printf 'Warning: %s was not built with the patches of this checkout\n' "$prebuilt" >&2
 elif [[ -x $wine && -f $local/wine-install/lib/wine/x86_64-windows/win4wine-controls.dll &&
+        -f $local/wine-install/lib/wine/x86_64-unix/sane.so && # built before setup had libsane-dev: no scanners
         $(cat "$local/wine-install/win4wine-patches" 2>/dev/null) == "$patches" ]]; then
     # Kept whatever its kind: a rebuild takes hours on a slow machine.
     kind=$(cat "$local/wine-install/win4wine-build" 2>/dev/null || echo debug)
@@ -369,7 +373,7 @@ elif [[ -x $wine && -f $local/wine-install/lib/wine/x86_64-windows/win4wine-cont
         printf 'For a release, smaller and faster to start, delete .local/wine-install and run this again\n'
 else
     if [[ -x $wine ]]; then
-        printf 'The patches changed since the last build; rebuilding what they touch\n'
+        printf 'The patches or the libraries Wine is built with changed; rebuilding what they touch\n'
     fi
     printf 'Building Wine with %s jobs (log: .local/wine-build.log); this takes a long time\n' "$jobs"
     # Optimised, without debug symbols (wine/build.sh)

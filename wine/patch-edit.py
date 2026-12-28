@@ -161,7 +161,7 @@ elif command == 'make':
     inside = inside[1] if inside else root
     sys.exit(subprocess.run(['docker', 'run', '--rm', '--init', *user, '-e', 'HOME=/tmp', '-v', f'{root}:{inside}',
                              '-w', f'{inside}/{build.relative_to(root)}',
-                             'win4wine-wine-build:trixie', 'make', f'-j{os.cpu_count()}', *args]).returncode)
+                             os.environ.get('WIN4WINE_BUILD_IMAGE', 'win4wine-wine-build:trixie'), 'make', f'-j{os.cpu_count()}', *args]).returncode)
 elif command == 'fold':
     name = find(args[0] if args else sys.exit('fold into which patch? ID, e.g. L0001'))
     order = series()

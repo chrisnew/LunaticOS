@@ -1,0 +1,508 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] sane.ds: the scanner window is laid out in the font of its pages
+
+Purpose: the scanner's window looks like one of XP's, and all of its settings
+can be read and reached.
+Wine before: the pages had no font, so they were drawn in the big bold System
+font, while the property sheet measured them in its own: a long page was cut
+off below. Widths were pixels in some places and dialog units in others, and a
+list was as wide as the value it had at the moment: the arrow of "Scan source"
+lay outside the window. Numbers had six decimals, and a group without active
+options got an empty page.
+Change: the pages use MS Shell Dlg, 8 points, and everything is measured with
+it. The labels and the settings are two columns, a list fits its longest
+entry, numbers are written without trailing zeros, and a page without settings
+is left out. A click beside a slider's thumb moves it by a tenth of its range
+instead of one step, of which a resolution can have 1200.
+Evidence: SANE's test device on the bench at 1024x600 (2026-12-28), pictured in
+docs/showcase.md.
+Scope: every program that opens the scanner's own window.
+Upstream: maybe: it only changes the look and the layout, but large parts of
+the code that builds the pages.
+---
+ dlls/sane.ds/ui.c | 226 +++++++++++++++++++++++++++++++++---------------------
+ 1 file changed, 137 insertions(+), 89 deletions(-)
+
+diff --git a/dlls/sane.ds/ui.c b/dlls/sane.ds/ui.c
+index 0a2b891..ecab13f 100644
+--- a/dlls/sane.ds/ui.c
++++ b/dlls/sane.ds/ui.c
+@@ -57,22 +57,64 @@ static char reg_path[MAX_PATH];
+ static INT_PTR CALLBACK DialogProc (HWND , UINT , WPARAM , LPARAM );
+ static INT CALLBACK PropSheetProc(HWND, UINT,LPARAM);
+ 
+-static int create_leading_static(HDC hdc, const WCHAR *text,
++/* The pages use the font of the property sheet around them. Sizes are in its dialog units. */
++#define FONT_SIZE     8
++#define ROW_HEIGHT    16
++#define MAX_LIST_CX   170
++static const WCHAR font_name[] = L"MS Shell Dlg";
++/* the first control follows and has to be aligned */
++C_ASSERT( (sizeof(DLGTEMPLATE) + 4*sizeof(WORD) + sizeof(font_name)) % sizeof(DWORD) == 0 );
++
++struct page_layout
++{
++    HDC hdc;       /* with the pages' font */
++    int base_x;    /* average character width, in pixels */
++    int label_cx;  /* the widest label of the page */
++};
++
++static int text_cx( const struct page_layout *layout, const WCHAR *text )
++{
++    SIZE size;
++
++    GetTextExtentPoint32W( layout->hdc, text, lstrlenW(text), &size );
++    return MulDiv( size.cx, 4, layout->base_x ) + 1;
++}
++
++/* the width of a drop-down list that shows its longest entry */
++static int list_cx( const struct page_layout *layout, const struct option_descriptor *opt )
++{
++    int i, cx = 24;
++    WCHAR buffer[16];
++    const WCHAR *p;
++
++    if (opt->constraint_type == CONSTRAINT_STRING_LIST)
++        for (p = opt->constraint.strings; *p; p += lstrlenW(p) + 1) cx = max( cx, text_cx( layout, p ));
++    else if (opt->constraint_type == CONSTRAINT_WORD_LIST)
++        for (i = 1; i <= opt->constraint.word_list[0]; i++)
++        {
++            swprintf( buffer, ARRAY_SIZE(buffer), L"%i", opt->constraint.word_list[i] );
++            cx = max( cx, text_cx( layout, buffer ));
++        }
++    return min( cx + 20, MAX_LIST_CX );  /* the arrow and the borders */
++}
++
++static BOOL has_label( const struct option_descriptor *opt )
++{
++    return opt->type == TYPE_INT || opt->type == TYPE_FIXED || opt->type == TYPE_STRING;
++}
++
++static int create_leading_static(const struct page_layout *layout, const WCHAR *text,
+         LPDLGITEMTEMPLATEW* template_out, int y, int id)
+ {
+     LPDLGITEMTEMPLATEW tpl =  NULL;
+     INT len;
+-    SIZE size;
+     WORD *ptr;
+-    LONG base;
+ 
+     *template_out = NULL;
+ 
+     if (!text)
+         return 0;
+ 
+-    base = GetDialogBaseUnits();
+-
+     len = lstrlenW(text) * sizeof(WCHAR);
+     len += sizeof(DLGITEMTEMPLATE);
+     len += 4*sizeof(WORD);
+@@ -81,13 +123,11 @@ static int create_leading_static(HDC hdc, const WCHAR *text,
+     tpl->style=WS_VISIBLE;
+     tpl->dwExtendedStyle = 0;
+     tpl->x = 4;
+-    tpl->y = y;
++    tpl->y = y + 3;
+     tpl->id = ID_BASE;
+ 
+-    GetTextExtentPoint32W(hdc,text,lstrlenW(text),&size);
+-
+-    tpl->cx =  MulDiv(size.cx,4,LOWORD(base));
+-    tpl->cy =  MulDiv(size.cy,8,HIWORD(base)) * 2;
++    tpl->cx = layout->label_cx;
++    tpl->cy = 8;
+     ptr = (WORD *)(tpl + 1);
+     *ptr++ = 0xffff;
+     *ptr++ = 0x0082;
+@@ -99,18 +139,11 @@ static int create_leading_static(HDC hdc, const WCHAR *text,
+     return len;
+ }
+ 
+-static int create_trailing_edit(HDC hdc, LPDLGITEMTEMPLATEW* template_out, int id,
+-        int y, const WCHAR *text,BOOL is_int)
++static int create_trailing_edit(LPDLGITEMTEMPLATEW* template_out, int id, int y, const WCHAR *text)
+ {
+     LPDLGITEMTEMPLATEW tpl =  NULL;
+     INT len;
+     WORD *ptr;
+-    SIZE size;
+-    LONG base;
+-    static const char int_base[] = "0000 xxx";
+-    static const char float_base[] = "0000.0000 xxx";
+-
+-    base = GetDialogBaseUnits();
+ 
+     len = lstrlenW(text) * sizeof(WCHAR);
+     len += sizeof(DLGITEMTEMPLATE);
+@@ -120,16 +153,10 @@ static int create_trailing_edit(HDC hdc, LPDLGITEMTEMPLATEW* template_out, int i
+     tpl->style=WS_VISIBLE|ES_READONLY|WS_BORDER;
+     tpl->dwExtendedStyle = 0;
+     tpl->x = 1;
+-    tpl->y = y;
++    tpl->y = y + 1;
+     tpl->id = id;
+-
+-    if (is_int)
+-        GetTextExtentPoint32A(hdc,int_base,lstrlenA(int_base),&size);
+-    else
+-        GetTextExtentPoint32A(hdc,float_base,lstrlenA(float_base),&size);
+-
+-    tpl->cx =  MulDiv(size.cx*2,4,LOWORD(base));
+-    tpl->cy =  MulDiv(size.cy,8,HIWORD(base)) * 2;
++    tpl->cx = 60;
++    tpl->cy = 12;
+ 
+     ptr = (WORD *)(tpl + 1);
+     *ptr++ = 0xffff;
+@@ -143,7 +170,7 @@ static int create_trailing_edit(HDC hdc, LPDLGITEMTEMPLATEW* template_out, int i
+ }
+ 
+ 
+-static int create_item(HDC hdc, const struct option_descriptor *opt,
++static int create_item(const struct page_layout *layout, const struct option_descriptor *opt,
+         INT id, LPDLGITEMTEMPLATEW *template_out, int y, int *cx, int* count)
+ {
+     LPDLGITEMTEMPLATEW tpl = NULL,rc = NULL;
+@@ -159,14 +186,7 @@ static int create_item(HDC hdc, const struct option_descriptor *opt,
+     WCHAR buffer[255];
+     int padding = 0;
+     int padding2 = 0;
+-    int base_x = 0;
+-    LONG base;
+-    int ctl_cx = 0;
+-    SIZE size;
+-
+-    GetTextExtentPoint32A(hdc,"X",1,&size);
+-    base = GetDialogBaseUnits();
+-    base_x = MulDiv(size.cx,4,LOWORD(base));
++    int ctl_cx = 60, ctl_cy = 12, ctl_y = y + 1;
+ 
+     switch (opt->type)
+     {
+@@ -174,6 +194,9 @@ static int create_item(HDC hdc, const struct option_descriptor *opt,
+         class = 0x0080; /* Button */
+         styles |= BS_AUTOCHECKBOX;
+         title = opt->title;
++        ctl_cx = text_cx( layout, title ) + 14;
++        ctl_cy = 10;
++        ctl_y = y + 2;
+         break;
+     case TYPE_INT:
+     {
+@@ -185,22 +208,20 @@ static int create_item(HDC hdc, const struct option_descriptor *opt,
+         {
+         case CONSTRAINT_NONE:
+             class = 0x0081; /* Edit*/
+-            styles |= ES_NUMBER;
++            styles |= ES_NUMBER | WS_BORDER;
+             title = buffer;
+             break;
+         case CONSTRAINT_RANGE:
+             class = 0x0084; /* scroll */
+-            ctl_cx = 10 * base_x;
+-            trail_len += create_trailing_edit(hdc, &trail_edit, id +
+-                    ID_EDIT_BASE, y,buffer,TRUE);
++            trail_len += create_trailing_edit(&trail_edit, id + ID_EDIT_BASE, y, buffer);
+             break;
+         default:
+             class= 0x0085; /* Combo */
+-            ctl_cx = 10 * base_x;
+-            styles |= CBS_DROPDOWNLIST;
++            ctl_cx = list_cx( layout, opt );
++            styles |= CBS_DROPDOWNLIST | WS_VSCROLL;
+             break;
+         }
+-        leading_len += create_leading_static(hdc, opt->title, &lead_static, y, id+ID_STATIC_BASE);
++        leading_len += create_leading_static(layout, opt->title, &lead_static, y, id+ID_STATIC_BASE);
+         break;
+     }
+     case TYPE_FIXED:
+@@ -209,27 +230,26 @@ static int create_item(HDC hdc, const struct option_descriptor *opt,
+ 
+         sane_option_get_value( id - ID_BASE, i );
+ 
+-        swprintf(buffer, ARRAY_SIZE(buffer), L"%f", *i / 65536.0);
++        swprintf(buffer, ARRAY_SIZE(buffer), L"%g", *i / 65536.0);
+         free( i );
+ 
+         switch (opt->constraint_type)
+         {
+         case CONSTRAINT_NONE:
+             class = 0x0081; /* Edit */
++            styles |= WS_BORDER;
+             title = buffer;
+             break;
+         case CONSTRAINT_RANGE:
+             class= 0x0084; /* scroll */
+-            ctl_cx = 10 * base_x;
+-            trail_len += create_trailing_edit(hdc, &trail_edit, id + ID_EDIT_BASE, y,buffer,FALSE);
++            trail_len += create_trailing_edit(&trail_edit, id + ID_EDIT_BASE, y, buffer);
+             break;
+         default:
+             class= 0x0085; /* Combo */
+-            ctl_cx = 10 * base_x;
+-            styles |= CBS_DROPDOWNLIST;
++            styles |= CBS_DROPDOWNLIST | WS_VSCROLL;
+             break;
+         }
+-        leading_len += create_leading_static(hdc, opt->title, &lead_static, y, id+ID_STATIC_BASE);
++        leading_len += create_leading_static(layout, opt->title, &lead_static, y, id+ID_STATIC_BASE);
+         break;
+     }
+     case TYPE_STRING:
+@@ -239,14 +259,16 @@ static int create_item(HDC hdc, const struct option_descriptor *opt,
+         {
+         case CONSTRAINT_NONE:
+             class = 0x0081; /* Edit*/
++            styles |= WS_BORDER | ES_AUTOHSCROLL;
++            ctl_cx = 100;
+             break;
+         default:
+             class= 0x0085; /* Combo */
+-            ctl_cx = opt->size * base_x;
+-            styles |= CBS_DROPDOWNLIST;
++            ctl_cx = list_cx( layout, opt );
++            styles |= CBS_DROPDOWNLIST | WS_VSCROLL;
+             break;
+         }
+-        leading_len += create_leading_static(hdc, opt->title, &lead_static, y, id+ID_STATIC_BASE);
++        leading_len += create_leading_static(layout, opt->title, &lead_static, y, id+ID_STATIC_BASE);
+         sane_option_get_value( id - ID_BASE, str );
+         MultiByteToWideChar( CP_UNIXCP, 0, str, -1, buffer, ARRAY_SIZE(buffer) );
+         title = buffer;
+@@ -255,11 +277,16 @@ static int create_item(HDC hdc, const struct option_descriptor *opt,
+     case TYPE_BUTTON:
+         class = 0x0080; /* Button */
+         title = opt->title;
++        ctl_cx = text_cx( layout, title ) + 12;
++        ctl_cy = 14;
++        ctl_y = y;
+         break;
+     case TYPE_GROUP:
+         class = 0x0080; /* Button */
+         styles |= BS_GROUPBOX;
+         title = opt->title;
++        ctl_cx = text_cx( layout, title ) + 12;
++        ctl_y = y;
+         break;
+     }
+ 
+@@ -273,35 +300,18 @@ static int create_item(HDC hdc, const struct option_descriptor *opt,
+     tpl->style=styles;
+     tpl->dwExtendedStyle = 0;
+     if (lead_static)
+-        tpl->x = rc->x + rc->cx + 1;
++        tpl->x = rc->x + rc->cx + 4;
+     else if (opt->type == TYPE_GROUP)
+         tpl->x = 2;
+     else
+         tpl->x = 4;
+-    tpl->y = y;
++    tpl->y = ctl_y;
+     tpl->id = id;
+-
+-    if (title)
+-    {
+-        GetTextExtentPoint32W(hdc,title,lstrlenW(title),&size);
+-        tpl->cx = size.cx;
+-        tpl->cy = size.cy;
+-    }
+-    else
+-    {
+-        if (lead_static)
+-            tpl->cy = rc->cy;
+-        else
+-            tpl->cy = 15;
+-
+-        if (!ctl_cx)
+-            ctl_cx = 15;
+-
+-        tpl->cx = ctl_cx;
+-    }
+-    if (class == 0x0085 && (styles & CBS_DROPDOWNLIST))
+-    {   /* Drop-Down ComboBox */
+-        tpl->cy *= 10;
++    tpl->cx = ctl_cx;
++    tpl->cy = ctl_cy;
++    if (class == 0x0085)
++    {   /* Drop-Down ComboBox: with the height of its list */
++        tpl->cy = 120;
+     }
+     ptr = (WORD *)(tpl + 1);
+     *ptr++ = 0xffff;
+@@ -343,7 +353,7 @@ static int create_item(HDC hdc, const struct option_descriptor *opt,
+ }
+ 
+ 
+-static LPDLGTEMPLATEW create_options_page(HDC hdc, int *from_index,
++static LPDLGTEMPLATEW create_options_page(struct page_layout *layout, int *from_index,
+                                           int optcount, BOOL split_tabs)
+ {
+     int i;
+@@ -357,6 +367,18 @@ static LPDLGTEMPLATEW create_options_page(HDC hdc, int *from_index,
+     int group_offset = -1;
+     INT control_count = 0;
+ 
++    layout->label_cx = 0;
++    for (i = *from_index; i < optcount; i++)
++    {
++        struct option_descriptor opt;
++
++        opt.optno = i;
++        if (SANE_CALL( option_get_descriptor, &opt )) continue;
++        if (opt.type == TYPE_GROUP && split_tabs) break;
++        if (opt.is_active && has_label( &opt ))
++            layout->label_cx = max( layout->label_cx, text_cx( layout, opt.title ));
++    }
++
+     for (i = *from_index; i < optcount; i++)
+     {
+         LPDLGITEMTEMPLATEW item_tpl = NULL;
+@@ -386,7 +408,7 @@ static LPDLGTEMPLATEW create_options_page(HDC hdc, int *from_index,
+             (opt.type==TYPE_INT && opt.size!=sizeof(int)))
+             continue;
+ 
+-        len = create_item(hdc, &opt, ID_BASE + i, &item_tpl, y, &x, &count);
++        len = create_item(layout, &opt, ID_BASE + i, &item_tpl, y, &x, &count);
+ 
+         control_count += count;
+ 
+@@ -396,7 +418,7 @@ static LPDLGTEMPLATEW create_options_page(HDC hdc, int *from_index,
+         }
+ 
+         hold_for_group = y;
+-        y+= item_tpl->cy + 1;
++        y += ROW_HEIGHT;
+         max_cx = max(max_cx, x + 2);
+         group_max_cx = max(group_max_cx, x );
+ 
+@@ -460,11 +482,12 @@ static LPDLGTEMPLATEW create_options_page(HDC hdc, int *from_index,
+     }
+ 
+     *from_index = i-1;
++    if (!control_len) return NULL;  /* a group whose options are all inactive */
+ exit:
+ 
+-    tpl = malloc(sizeof(DLGTEMPLATE) + 3*sizeof(WORD) + control_len);
++    tpl = malloc(sizeof(DLGTEMPLATE) + 4*sizeof(WORD) + sizeof(font_name) + control_len);
+ 
+-    tpl->style = WS_VISIBLE | WS_OVERLAPPEDWINDOW;
++    tpl->style = WS_VISIBLE | WS_OVERLAPPEDWINDOW | DS_SETFONT;
+     tpl->dwExtendedStyle = 0;
+     tpl->cdit = control_count;
+     tpl->x = 0;
+@@ -478,6 +501,10 @@ exit:
+     ptr+=sizeof(WORD);
+     *(LPWORD)ptr = 0x0000;
+     ptr+=sizeof(WORD);
++    *(LPWORD)ptr = FONT_SIZE;
++    ptr+=sizeof(WORD);
++    memcpy(ptr, font_name, sizeof(font_name));
++    ptr+=sizeof(font_name);
+     memcpy(ptr,all_controls,control_len);
+ 
+     free(all_controls);
+@@ -500,7 +527,10 @@ struct SUiData
+ 
+ BOOL DoScannerUI(void)
+ {
+-    HDC hdc;
++    static const WCHAR alphabet[] = L"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
++    struct page_layout layout;
++    HFONT font, old_font;
++    SIZE size;
+     PROPSHEETPAGEW *psp;
+     int page_count= 0;
+     PROPSHEETHEADERW psh;
+@@ -523,19 +553,26 @@ BOOL DoScannerUI(void)
+         return FALSE;
+     }
+ 
+-    hdc = CreateCompatibleDC(0);
++    layout.hdc = CreateCompatibleDC(0);
++    font = CreateFontW( -MulDiv( FONT_SIZE, GetDeviceCaps( layout.hdc, LOGPIXELSY ), 72 ), 0, 0, 0, FW_NORMAL,
++                        FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, 0, 0, font_name );
++    old_font = SelectObject( layout.hdc, font );
++    /* as dialogs calculate their base unit */
++    GetTextExtentPoint32W( layout.hdc, alphabet, 52, &size );
++    layout.base_x = max( 1, (size.cx / 26 + 1) / 2 );
+ 
+-    while (index < optcount)
++    while (index < optcount && page_count < ARRAY_SIZE(activeDS.ui_data->psp))
+     {
+         struct option_descriptor opt;
+ 
+-        psp[page_count].pResource = create_options_page(hdc, &index,
++        psp[page_count].pResource = create_options_page(&layout, &index,
+                 optcount, TRUE);
+         opt.optno = index;
+         SANE_CALL( option_get_descriptor, &opt );
+ 
+         if (opt.type == TYPE_GROUP)
+         {
++            free( (void *)psp[page_count].pszTitle );  /* of a group without a page */
+             psp[page_count].pszTitle = wcsdup( opt.title );
+         }
+ 
+@@ -580,7 +617,9 @@ BOOL DoScannerUI(void)
+     }
+     free(szCaption);
+ 
+-    DeleteDC(hdc);
++    SelectObject( layout.hdc, old_font );
++    DeleteObject( font );
++    DeleteDC( layout.hdc );
+ 
+     return activeDS.ui_data != NULL;
+ }
+@@ -787,7 +826,7 @@ static void UpdateRelevantEdit(HWND hwnd, const struct option_descriptor *opt, i
+         else
+             dd = position * 0.01;
+ 
+-        len = swprintf( buffer, ARRAY_SIZE(buffer), L"%f", dd );
++        len = swprintf( buffer, ARRAY_SIZE(buffer), L"%g", dd );
+         break;
+     }
+     default:
+@@ -975,6 +1014,7 @@ static INT_PTR ProcessScroll(HWND hwnd, WPARAM wParam, LPARAM lParam)
+     struct option_descriptor opt;
+     WORD scroll;
+     DWORD position;
++    int min, max, page;
+ 
+     opt.optno = GetDlgCtrlID((HWND)lParam)- ID_BASE;
+     if (opt.optno < 0)
+@@ -983,6 +1023,8 @@ static INT_PTR ProcessScroll(HWND hwnd, WPARAM wParam, LPARAM lParam)
+     if (SANE_CALL( option_get_descriptor, &opt )) return FALSE;
+ 
+     scroll = LOWORD(wParam);
++    SendMessageW((HWND)lParam, SBM_GETRANGE, (WPARAM)&min, (LPARAM)&max);
++    page = max(1, (max - min) / 10);
+ 
+     switch (scroll)
+     {
+@@ -998,16 +1040,22 @@ static INT_PTR ProcessScroll(HWND hwnd, WPARAM wParam, LPARAM lParam)
+             break;
+         case SB_LEFT:
+         case SB_LINELEFT:
+-        case SB_PAGELEFT:
+             position = SendMessageW((HWND)lParam,SBM_GETPOS,0,0);
+             position--;
+             break;
++        case SB_PAGELEFT:
++            position = SendMessageW((HWND)lParam,SBM_GETPOS,0,0);
++            position -= page;
++            break;
+         case SB_RIGHT:
+         case SB_LINERIGHT:
+-        case SB_PAGERIGHT:
+             position = SendMessageW((HWND)lParam,SBM_GETPOS,0,0);
+             position++;
+             break;
++        case SB_PAGERIGHT:
++            position = SendMessageW((HWND)lParam,SBM_GETPOS,0,0);
++            position += page;
++            break;
+         default:
+             position = SendMessageW((HWND)lParam,SBM_GETPOS,0,0);
+     }

@@ -167,6 +167,14 @@ What the real UDisks2 and the kernel do when a floppy is changed is tried in a v
 A CD burner: `$B usb w4w-usb plug burner --optical`, then `media burner in` (a blank CD-R; `--disc cd-rw|dvd+r`, `--used --label TEXT`
 for one with files) and `media burner out`. A burner that `xorriso` can write to, emulated by CDEmu: `tools/burn-vm.sh`.
 
+## Scanners
+
+`bench.sh scanner NAME on` gives programs started afterwards two pretend scanners, SANE's test device with a colour pattern; `off` gives none (a
+program that already looked for scanners keeps its list). `tests/twain-probe.c` lists them and scans, headless too
+(`twain-probe.exe scan - 'Z:\tmp\out.bmp' color`). Compare the picture with SANE's own: `scanimage -d test:0 --mode Color > ref.pnm`, then
+`compare -metric AE out.bmp ref.pnm null:` prints 0. A container needs `sane-utils` (images made before 2026-12-28 lack it).
+A worktree whose build needs other packages than the other checkouts sets `WIN4WINE_BUILD_IMAGE` and `W4W_BENCH_IMAGE` to names of its own.
+
 ## Bluetooth
 
 `tools/bench/bluez-mock.py` stands in for bluetoothd on the system bus: Wine's `winebth.sys` and the real `bluetoothctl`

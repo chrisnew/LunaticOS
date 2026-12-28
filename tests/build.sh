@@ -37,6 +37,7 @@ for name in shellhook title-change wine-restore exit-windows shell-activation sh
 done
 compile "$out/size-move-snap-test.exe" "$root/tests/size-move-snap.c" -luser32
 compile "$out/file-acl-test.exe" -municode "$root/tests/file-acl.c" -ladvapi32
+compile "$out/twain-probe.exe" -municode "$root/tests/twain-probe.c" -luser32
 compile "$out/accounts-test.exe" -municode "$root/tests/accounts.c" -ladvapi32 -lnetapi32
 compile "$out/accounts-provider-test.exe" -municode "$root/tests/accounts-provider.c" -ladvapi32 -lnetapi32
 compile "$out/service-manager-test.exe" "$root/tests/service-manager.c" -ladvapi32

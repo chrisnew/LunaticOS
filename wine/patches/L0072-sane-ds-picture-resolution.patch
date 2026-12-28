@@ -1,0 +1,45 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] sane.ds: a scanned picture says its resolution
+
+Purpose: a scan has its real size in the program: on paper, in a document and
+in the file it is saved to.
+Windows behavior: the picture of a native transfer has its resolution in
+biXPelsPerMeter and biYPelsPerMeter (TWAIN specification, DAT_IMAGENATIVEXFER).
+Wine before: both were 0, so programs took the screen's resolution, and a page
+scanned at 300 dpi became three times too large.
+Change: the resolution of the scan, which DAT_IMAGEINFO reports already.
+Evidence: tests/twain-probe.c scan: 1969 dots per metre at 50 dpi (bench,
+2026-12-28).
+Scope: every program that uses TWAIN with native transfers.
+Upstream: good: documented fields that were left empty.
+---
+ dlls/sane.ds/ds_image.c | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/dlls/sane.ds/ds_image.c b/dlls/sane.ds/ds_image.c
+index b0288bd..b7e4567 100644
+--- a/dlls/sane.ds/ds_image.c
++++ b/dlls/sane.ds/ds_image.c
+@@ -450,6 +450,11 @@ TW_UINT16 SANE_ImageMemXferGet (pTW_IDENTITY pOrigin,
+     return twRC;
+ }
+ 
++static LONG pixels_per_meter( TW_FIX32 dpi )
++{
++    return MulDiv( dpi.Whole * 65536 + dpi.Frac, 10000, 254 * 65536 );
++}
++
+ /* DG_IMAGE/DAT_IMAGENATIVEXFER/MSG_GET */
+ TW_UINT16 SANE_ImageNativeXferGet (pTW_IDENTITY pOrigin, 
+                                     TW_MEMREF pData)
+@@ -555,8 +560,8 @@ TW_UINT16 SANE_ImageNativeXferGet (pTW_IDENTITY pOrigin,
+         case FMT_OTHER:
+             break;
+         }
+-        header->biXPelsPerMeter = 0;
+-        header->biYPelsPerMeter = 0;
++        header->biXPelsPerMeter = pixels_per_meter( activeDS.XResolution );
++        header->biYPelsPerMeter = pixels_per_meter( activeDS.YResolution );
+         header->biClrUsed = 0;
+         header->biClrImportant = 0;
+ 

@@ -1301,6 +1301,22 @@ Printing Preferences and test page work, and so do the queue window and its paus
   queue in CUPS (one that is already gone counts), then the registry part. The import deletes only the registry part, for
   queues that CUPS no longer has, so it never sends a request of its own.
 
+## Scanners
+
+A program that scans (TWAIN) reaches Linux's scanner drivers, SANE, inside its own process ([plans/twain.md](../plans/twain.md)):
+the program calls the TWAIN manager (Wine's `twaindsm.dll`, for 32-bit programs through `twain_32.dll`), which loads every source
+`*.ds` in `C:\windows\twain_32` (64-bit: `twain_64`). The only one is Wine's `sane.ds`, whose Unix half `sane.so` calls `libsane`.
+There is no service between them, and nothing runs while no program scans.
+
+- **SANE loads all its drivers and searches** when the program first asks for the scanners. The list is then kept until the
+  program ends, so a scanner that is plugged in later shows after the program is started again.
+- **The build** needs `libsane-dev`; `wine/build.sh` stops without it, and `scripts/setup.sh` builds a Wine again that has no `sane.so`. Setup also
+  installs `sane-airscan` (driverless scanners on the network) and `libsane-hpaio` (HP's printers with a scanner).
+- **The scanner's window** is built from the options its SANE driver has, a tab for each group (Wine L0073). What is chosen there is kept in
+  `HKCU\Software\ScannersSettings`, under the scanner's model (L0074).
+- **Not supported:** 16 bits per colour, scanners that read the three colours one after the other, and WIA, through which XP's own Scanner and
+  Camera Wizard scans.
+
 ## Bluetooth
 
 [plans/bluetooth.md](../plans/bluetooth.md). BlueZ (`bluez`) is the stack; Wine's own `winebth.sys` talks to it over

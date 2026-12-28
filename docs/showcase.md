@@ -23,6 +23,16 @@ A webcam appears in My Computer as soon as it is plugged in. Its folder is XP's 
 
 *Bench, 2026-12-28.*
 
+## Scanners
+
+A Windows program scans through Linux's scanner drivers (SANE): **Select Source** lists the scanners by their model, and **Acquire** opens the
+scanner's window with its resolution, colours and area. Here IrfanView has scanned a page and is about to scan another
+([plan](../plans/twain.md), [how it works](architecture.md#scanners)).
+
+<img src="images/showcase/scanner-irfanview.png" alt="IrfanView with a scanned pattern of coloured squares, and over it the scanner's window with tabs, lists and sliders in the XP look" width="776" />
+
+*Bench, 2026-12-28, with the pretend scanner that SANE has for tests: "Noname frontend-tester" is its model, and the pattern is what it scans.*
+
 ## The Windows XP Tour
 
 Start » All Programs » Accessories » **Tour Windows XP** opens XP's own tour, unmodified from the user's CD: the animated one, a set of

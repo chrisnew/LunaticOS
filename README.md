@@ -40,7 +40,7 @@ a faster machine can be passed with `--wine-install DIR`). All options: [INSTALL
 - Linux windows in XP frames, Linux programs in All Programs, Linux tray icons beside XP's network, battery and volume flyouts, Linux notifications as XP's balloons.
 - Linux permissions and owners in XP's folder windows, Recycle Bin, private folders and XP's administrator prompt.
 - ISO images, USB sticks (also encrypted ones) and network drives as XP drives; folder sharing through Samba; printers
-  through CUPS.
+  through CUPS, and scanners through SANE.
 - Bluetooth through Linux's stack (BlueZ): XP's Bluetooth Devices, Add Bluetooth Device Wizard and notification icon pair
   and manage speakers, headphones, keyboards and mice; a speaker plays as soon as it is added.
 - Windows programs on WoW64 Wine 12.0-rc3: installers land in the Start menu, and hung programs get XP's End Program.
