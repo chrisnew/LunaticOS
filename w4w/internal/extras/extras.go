@@ -85,7 +85,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "105"
+const Version = "106"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -1959,6 +1959,12 @@ func copyFiles(assets, prefix string) {
 	}
 	if hasCamera(assets) {
 		must(pyshutil.CopyTree(filepath.Join(assets, "camera"), filepath.Join(xp, "camera"), true))
+	}
+	// Nothing runs them here; programs only look at their version before they scan
+	for _, name := range []string{"twunk_16.exe", "twunk_32.exe"} {
+		if file := filepath.Join(assets, "scan", name); pyshutil.IsFile(file) {
+			copyIf(file, filepath.Join(prefix, "drive_c/windows", name))
+		}
 	}
 	if hasBackup(assets) {
 		must(os.MkdirAll(filepath.Join(xp, "backup"), 0o777))

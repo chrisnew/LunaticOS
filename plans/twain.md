@@ -197,7 +197,10 @@ Then the same with the dialog cancelled. Look at the dialog's frame and taskbar 
 - Settings that only another one makes available (after a change of the mode, say) appear when the window is opened again.
 - Unplugging could not be tried: `scanner off` does not reach a program that already runs. That is step 4 of task 5.
 
-**Open: which program to show.** Office XP's Photo Editor would be the one of the time; whether it is installed on the EeePC is not known (it did not answer on 2026-12-28).
+**Which program to show: Office XP's Photo Editor** (found on the EeePC on 2026-12-28; start it with `"C:\Program Files (x86)\Common Files\Microsoft Shared\PhotoEd\PHOTOED.EXE"`).
+It refused to scan at first ("TWAIN Version Not Supported"), as it checks the versions of `twain_32.dll`, `twain.dll`, `twunk_16.exe` and `twunk_32.exe` in `C:\windows`: the DLLs have XP's versions since
+L0077, and the two programs come from the XP CD (`w4w extract`, group `scan`, extras 106). Checked on the bench: Select Scanner Source lists the pretend scanners, and a colour scan arrives.
+Microsoft Office Document Scanning (`MSPSCAN.EXE`), which is there too, was not tried.
 
 ## Task 4: help, docs, picture
 

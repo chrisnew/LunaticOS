@@ -214,6 +214,9 @@ var files = concat(
 	// My Computer (`w4w extras`, plans/webcam.md).
 	fromKeys(keys("sti.dll", "wiaservc.dll", "wiavusd.dll", "wiavideo.dll", "wiadefui.dll", "wiashext.dll", "wiaacmgr.exe",
 		"camocx.dll", "wiasf.ax"), "camera"),
+	// TWAIN's helper programs: Office XP's Photo Editor scans only where they are
+	// (`w4w extras`, plans/twain.md).
+	fromKeys(keys("twunk_16.exe", "twunk_32.exe"), "scan"),
 	// The Windows XP Tour's start window; its movies and pages are tourFiles.
 	fromKeys(keys("tourstrt.exe"), "tour"),
 	// XP's Security Center window, which our wscui.cpl opens and answers
@@ -254,7 +257,7 @@ var languageFiles = map[string][]file{
 // them to an earlier extraction (--only).
 var AddedGroups = []string{"cpl", "tray", "ie", "wmp", "inf", "shell", "media", "duser", "intl", "themes",
 	"screensavers", "com", "network", "credui", "print", "data", "accessories", "midi", "settings", "fonts", "search", "agent",
-	"directplay", "mmc", "tasks", "security", "backup", "restore", "tour", "camera"}
+	"directplay", "mmc", "tasks", "security", "backup", "restore", "tour", "camera", "scan"}
 
 // mediaFiles are XP's sounds: what LAYOUT.INF installs into %windir%\Media
 // (directory 26).
@@ -395,6 +398,7 @@ func missingGroups(output string) []string {
 		"backup":   {"backup/ntbackup.exe", "backup/ntmsapi.dll", "mmc/mfc42u.dll"},
 		"restore":  {"restore/rstrui.exe"},
 		"camera":   {"camera/wiaservc.dll", "camera/wiashext.dll", "camera/wiasf.ax"},
+		"scan":     {"scan/twunk_16.exe", "scan/twunk_32.exe"},
 		"tour":     {"tour/tourstart.exe", "tour/mmTour/tour.exe", "tour/mmTour/intro.swf", "tour/htmlTour/default.htm"},
 	}
 	var out []string

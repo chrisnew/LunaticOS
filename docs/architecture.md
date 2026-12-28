@@ -1318,6 +1318,8 @@ There is no service between them, and nothing runs while no program scans.
   installs `sane-airscan` (driverless scanners on the network), `libsane-hpaio` (HP's printers with a scanner) and `sane-utils` (`scanimage -L` lists what SANE finds, without Wine).
 - **The scanner's window** is built from the options its SANE driver has, a tab for each group (Wine L0073). What is chosen there is kept in
   `HKCU\Software\ScannersSettings`, under the scanner's model (L0074).
+- **Programs check TWAIN's version.** Office XP's Photo Editor looks at `twain_32.dll` and `twain.dll` (Wine L0077) and at `twunk_16.exe` and `twunk_32.exe`, XP's
+  helpers for the other kind of program, which nothing runs here: they come from the XP CD (`w4w extract`, group `scan`).
 - **Not supported:** 16 bits per colour, scanners that read the three colours one after the other, and WIA, through which XP's own Scanner and
   Camera Wizard scans.
 
