@@ -145,8 +145,19 @@ it ends), and the next one, often a smaller model, knows only what the plan says
 
 ## Git
 
-- Work on branch `master`, the main branch (until 2026-11-27 it was `eeepc`), one commit per fix, and push it to `origin`
-  (the fork, `chrisnew/LunaticOS`). `upstream` is only a remote to read from (skill `upstream-sync`); never push or open PRs there.
+- Three branches since 2026-12-28, each built on the one before it. Changes go only down this list, by merging:
+
+  | Branch | Holds | Commit here |
+  |---|---|---|
+  | `master` | LunaticOS on Wine 11.0, the main branch | fixes that Wine 11.0 needs too |
+  | `wine-12` | `master` and the move to Wine 12 ([plans/wine-12.md](plans/wine-12.md)), nothing else | the port itself, and merges from `master` |
+  | `next` | `wine-12` and the new features; what the EeePC gets | every new feature |
+
+  Never merge `next` into the other two, and `wine-12` into `master` only when the move is finished. A bigger feature can have a branch
+  of its own, made from `next` and merged back into it. `next` is checked out in the worktree `.local/wine12` (the folder kept its name, as
+  its Wine builds are there).
+- One commit per fix. `origin` is the fork, `chrisnew/LunaticOS`; push `master` and `wine-12` there, but `next` only when the user says
+  so (it is not on GitHub, their wish of 2026-12-28). `upstream` is only a remote to read from (skill `upstream-sync`); never push or open PRs there.
 - Commit messages in English: `area: what changes now` as the subject (`wm:`, `proxy:`, `xptray:`, `supervisor:` …, or
   `Wine L0003: …` for a new or changed patch, docs/patches.md "Patch IDs"), then a body that explains the cause, the fix and, where there is one, the measurement.
 - When a bug in [BUGS.md](BUGS.md) is fixed, update its status in the same commit.
@@ -160,7 +171,7 @@ it ends), and the next one, often a smaller model, knows only what the plan says
     is edited, compiled and turned into a patch with `wine/patch-edit.py` (skill `wine-patch`).
   - The whole XP session runs on Xvfb at 1024x600 with `tools/bench/bench.sh` (skill `bench`): try a change there, and take
     its screenshots, before it goes to the EeePC. Speed is measured only on the EeePC.
-- The EeePC runs the real session, from a checkout of branch `master`. Its hostname is `cr-eeepc` (`ssh cr-eeepc`);
+- The EeePC runs the real session, from a checkout of branch `next`. Its hostname is `cr-eeepc` (`ssh cr-eeepc`);
   use that, not an IP address. More is in `CLAUDE.local.md`.
   **It is the user's live machine: ask before changing anything on it**, and before killing processes there.
 - Every change made on the EeePC outside the checkout (packages, the kernel, `/etc`, services, the prefix, a new Wine install)
@@ -168,7 +179,8 @@ it ends), and the next one, often a smaller model, knows only what the plan says
 - On the EeePC: logs are in `~/.local/state/win4wine/`, the IPC directory is `/run/user/1000/win4wine-1000-*`, and
   `tools/eeepc/eee.sh` drives it, takes screenshots (with the taskbar and menus, which `xwd -root` misses) and samples CPU
   from here (skill `eeepc`).
-- Deploying a commit: push to `origin`, then on the EeePC `git fetch fork && git checkout -B master fork/master`.
+- Deploying a commit of `next`, which is not on GitHub: here `git push cr-eeepc:win4wine next:refs/remotes/dev/next`, then on the EeePC
+  `git checkout -B next dev/next`. `master` or `wine-12` there would be a step back from the Wine and the prefix it has.
   - Changes to the supervisor (`session/supervisor.c`, built by `bridge-wm/build.sh`) and the session scripts only take effect
     after logging out and in. The session runs the C WM
     (`bridge-wm/wm.c`, built by `bridge-wm/build.sh` as `.local/bridge/wm`); since 2026-12-06 the supervisor starts a WM that
