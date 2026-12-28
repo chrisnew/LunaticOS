@@ -2,7 +2,11 @@
 
 Status (2026-12-28): **tasks 1, 2, 3, 5 and 7 are done on the bench and committed on `wine-12`** (not pushed). A camera appears in My Computer when it is
 plugged in, with XP's own folder and wizard. The EeePC was not touched.
-**Next:** setup in the virtual machine (fresh, and once more), then task 4 on the EeePC, which needs the user's camera and a yes for the install.
+`setup.sh` passed in a virtual machine on 2026-12-28: a fresh Debian 13 (with the Wine build), and once more on the finished install (44 s, nothing rebuilt).
+There, with the kernel's own pretend camera (`vivid`), a camera appeared in My Computer, took a picture, was pulled out while it filmed (the window went back to
+My Computer) and was plugged in again.
+**Next:** task 4 on the EeePC. **Open question to the user:** may `wine-12` with this be installed there (a new Wine, setup, one log-off), and is the USB
+camera plugged in? Without the yes nothing happens there. With it: skill `eeepc`, then task 4's measurements and the user's look at the picture.
 
 Goal, in this order:
 
@@ -21,10 +25,10 @@ Linux programs such as Firefox use the kernel's camera driver themselves and nee
 |---|---|---|---|---|---|---|
 | 0 | The EeePC's own camera: find out whether it can be switched on | small, the user | before the event | open | | |
 | 1 | A test camera for the bench, and a probe | small | before the event | **done 2026-12-28** | bench | `bench: a pretend camera …` |
-| 2 | Wine built with libv4l2, and setup brings it | small | before the event | **done 2026-12-28**, with Wine L0060, which it needed; setup.sh's package not yet run on a fresh system | bench | `wine: built with libv4l2 …`, `Wine L0060` |
+| 2 | Wine built with libv4l2, and setup brings it | small | before the event | **done 2026-12-28**, with Wine L0060, which it needed | bench, virtual machine | `wine: built with libv4l2 …`, `Wine L0060` |
 | 3 | Wine: wait for the next frame instead of asking for it without a pause | small | before the event | **done 2026-12-28** (Wine L0062) | bench | `Wine L0062` |
 | 4 | On the EeePC: install, measure | small | before the event | needs the user's USB camera plugged in, and a yes for the install | | |
-| 5 | XP's own camera folder for every install (D1: it opened) | medium | before the event | **done 2026-12-28** ([as built](#task-5-as-built)); setup.sh not yet run in the virtual machine | bench | `Wine L0063` to `L0069`, `L0075`, `L0076`, `xptray, w4w: cameras in My Computer` |
+| 5 | XP's own camera folder for every install (D1: it opened) | medium | before the event | **done 2026-12-28** ([as built](#task-5-as-built)) | bench, virtual machine | `Wine L0063` to `L0069`, `L0075`, `L0076`, `xptray, w4w: cameras in My Computer` |
 | 6 | Wine: Video for Windows capture (`avicap32`) | medium | after the event | open | | |
 | 7 | Probe: XP's own camera folder and wizard (WIA) | small | before task 5 | **done 2026-12-28: it works** (pretend camera; the wizard works since task 5) | bench | |
 
@@ -46,7 +50,7 @@ alone show nothing to a visitor, because LunaticOS has no Windows program that u
   | CPU per second | 1001 ms | 20 ms (32-bit and 64-bit) |
   | Stop, after the camera went silent | did not return within 20 s | 0.4 s |
 
-- Not checked: a real USB camera (MJPG; task 4), and `setup.sh` with `libv4l-dev` on a fresh system (skill `vm`).
+- Not checked: a real USB camera (MJPG; task 4).
 
 **The bench:** container `w4w-webcam`; `/dev/video9` is there until this computer's next reboot (then task 1's two commands, by the user).
 `tools/bench/camera.sh start` films into it. Probes: `WIN4WINE_PROBES=/tmp/probes tests/build.sh` in `bench.sh sh`.
@@ -112,7 +116,7 @@ its question about a picture that was copied before; a second camera (a link `/d
 in use gives XP's "Video Preview Failure"; ejecting sticks still works (`eject-check.sh`, 9 of 9). Each line of `tests/wia-needs.c` failed before its patch. Wine's own
 `marshal`, `usrmarshal` and `compobj` tests, built with MinGW, give the same results before and after L0075 and L0076.
 
-Not checked: a real USB camera (MJPG, and pulling it out while it films), `setup.sh` in the virtual machine, memory and CPU of the service on the EeePC.
+Not checked: a real USB camera (MJPG), memory and CPU of the service on the EeePC.
 
 ## Decisions
 
