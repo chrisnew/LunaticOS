@@ -1,9 +1,9 @@
 # Plan: scanners (TWAIN)
 
-Status (2026-12-28): **tasks 0 to 4 done on the bench**, with SANE's pretend scanner; no real one was tried yet. **Merged into `next` on 2026-12-28** (357 patches, extras 104);
+Status (2026-12-28): **tasks 0 to 4 done on the bench, and `setup.sh` passed in the virtual machine**, with SANE's pretend scanner; no real one was tried yet. **Merged into `next` on 2026-12-28** (357 patches, extras 104);
 the work goes on there (worktree `.local/wine12`), and branch `twain` is finished. **Next, in this order:**
 
-1. Run `setup.sh` in the virtual machine (skill `vm`), on a fresh system and once more on the finished install. It has not run with the new packages yet.
+1. **The user's answer to D4** (the search for scanners takes 8 seconds), then the change in setup, if there is one.
 2. Task 5, which needs a scanner (D2) and the user's yes (D1).
 
 Goal: with a scanner plugged in that Linux supports, a Windows program's "Select Source" lists it, "Acquire" opens the
@@ -17,7 +17,7 @@ Not in this plan: XP's own Scanner and Camera Wizard. It uses WIA, not TWAIN, an
 | # | Task | Status | Where checked |
 |---|---|---|---|
 | 0 | Check SANE's test device in a throwaway container | **done 2026-12-28** | throwaway container |
-| 1 | Build Wine with the SANE source; setup brings it to new and existing installs | **done 2026-12-28**; `setup.sh` as a whole not yet run with it | build container |
+| 1 | Build Wine with the SANE source; setup brings it to new and existing installs | **done 2026-12-28** | build container, virtual machine |
 | 2 | A TWAIN probe, and the test device on the bench | **done 2026-12-28**, with five Wine patches (L0070 to L0074) | bench |
 | 3 | A real Windows program on the bench | **done 2026-12-28** (IrfanView 4.76) | bench |
 | 4 | Help and Support, docs, a picture | **done 2026-12-28** (extras 102; the number may change in the merge) | bench |
@@ -36,6 +36,17 @@ Tasks 0 to 4 need neither a scanner nor the EeePC.
     all-in-ones (`libsane-hpaio`; some models, mostly LaserJets, also need a closed plugin that HP's own tool downloads: avoid these).
   - Avoid Brother, and newer Epson ones that need the maker's own driver: Debian does not have it.
   - Not possible: parallel port (the EeePC has none). SCSI needs a USB adapter that Linux knows.
+- **D4 (open since 2026-12-28): a program stands still for 8.4 seconds when it looks for scanners and there is none** ("Select Source"; measured in the virtual
+  machine on the fast computer, so it is waiting, not computing; the Atom can only be slower). SANE asks its 79 drivers one after the other, and nine of them search the network, for 0.3 to 1.6 s
+  each: kodakaio, magicolor, airscan, epson2, epsonds, escl, hpaio, pixma, dell1600n_net.
+  - *A (recommended), 2.1 s*: the old makers' drivers (all but airscan and hpaio) no longer search the network. Driverless network scanners and HP's are still found,
+    and nothing changes for USB. An older Epson, Canon, Kodak, Magicolor or Dell scanner **on the network** would need its address in SANE's settings.
+  - *B, 1.1 s*: airscan does not search either. Network scanners are then found only through HP's driver.
+  - *C, 8.4 s*: leave it as it is.
+
+  How, for A: a folder of our own with changed copies of `kodakaio.conf`, `magicolor.conf`, `epson2.conf` and `epsonds.conf` (`net autodiscovery` commented out), `pixma.conf`
+  (`networking=no`) and `dll.conf` (without `escl` and `dell1600n_net`), and `SANE_CONFIG_DIR=FOLDER:` in the session's environment. The colon at the end adds SANE's own folders, so `/etc/sane.d`
+  stays as Debian made it. Setup makes the folder. This was tried by hand in the virtual machine; that USB scanners are still found is from the files (their `usb` lines stay), not tried.
 - **D3 (open, can wait): cameras too (`gphoto2.ds`)?**
   - *No (recommended)*: gvfs already uses libgphoto2 for cameras, and only one program can hold the camera at a time.
   - *Yes*: `libgphoto2-dev` in task 1, and a test with a real camera.
@@ -108,9 +119,24 @@ Done when the install has `sane.ds` in `i386-windows` and `x86_64-windows` and `
 step 3 stops a build without `libsane-dev` (try it once with the old image).
 **As built (2026-12-28):** `libsane-hpaio` (2 MB, HP's printers with a scanner) went into setup too. Without `libsane-dev` the build stops with "Wine would have no
 scanners" (tried with the old image). Setup's condition was tried on made-up installs: with `sane.so` and the same patches it keeps the install, without either it
-builds. `setup.sh` as a whole has not run with it yet (skill `vm`).
+builds. `setup.sh` as a whole: "In the virtual machine", below.
 
 Commit: `wine, setup: Wine is built with its scanner source (SANE)`.
+
+### In the virtual machine
+
+Done 2026-12-28 with commit 182512ed (skill `vm`), all passed:
+
+- **Fresh Debian 13:** exit 0, no warning. The three packages, `sane.so`, `sane.ds` for both kinds of programs, and `sane.ds` in `twain_32` and `twain_64` are there. Wine's source was copied in
+  (the pinned commit) and Wine Mono was fetched by its script during the build, as the connection was slow: setup's own `git clone` of Wine did not run.
+- **Once more on the finished install:** exit 0 after 39 s. Wine, the XP files, the prefix and the extras are kept.
+- **An install without `sane.so`** (moved away by hand): setup says that Wine's libraries changed, compiles one file, installs (26 s), and scanning works again.
+- **After a restart, in the session** from the Welcome screen: without a scanner an empty list and no crash, but after 8.4 s (D4). With the pretend scanner both devices, and colour, gray and
+  black and white from 32 and 64 bits at 50 dpi without a pixel that differs from `scanimage`'s. A wrong picture fails the same comparison.
+
+`scanimage` is in `sane-utils`, which setup does not install: task 5 needs it on the EeePC (a tool for the work, so it goes into LOG.md, not into setup).
+The machine is kept, shut down, for D4: `.local/wine12/.local/vm-test` (`VM_NAME=test VM_PORT=2239`, about 10 GB); delete it afterwards.
+`tools/vm.sh` is not on `next` yet; the master checkout has it.
 
 ## Task 2: the probe and the bench
 
