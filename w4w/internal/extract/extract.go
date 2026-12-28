@@ -210,6 +210,8 @@ var files = concat(
 	// The icon of System Restore, which our rstrui.exe gets (`w4w extras`,
 	// xp-explorer/helpers/restore.c).
 	fromKeys(keys("rstrui.exe"), "restore"),
+	// The Windows XP Tour's start window; its movies and pages are tourFiles.
+	fromKeys(keys("tourstrt.exe"), "tour"),
 	// XP's Security Center window, which our wscui.cpl opens and answers
 	// (xp-explorer/helpers/lunaticwsc.c), and Automatic Updates, whose page our wuaucpl.cpl
 	// shows (lunaticwu.c).
@@ -248,11 +250,40 @@ var languageFiles = map[string][]file{
 // them to an earlier extraction (--only).
 var AddedGroups = []string{"cpl", "tray", "ie", "wmp", "inf", "shell", "media", "duser", "intl", "themes",
 	"screensavers", "com", "network", "credui", "print", "data", "accessories", "midi", "settings", "fonts", "search", "agent",
-	"directplay", "mmc", "tasks", "security", "backup", "restore"}
+	"directplay", "mmc", "tasks", "security", "backup", "restore", "tour"}
 
 // mediaFiles are XP's sounds: what LAYOUT.INF installs into %windir%\Media
-// (directory 26), with the names setup gives them, in LAYOUT.INF's order.
+// (directory 26).
 func mediaFiles(paths []string) *omap.Map[string, string] {
+	return layoutFiles(paths, func(name, directory string) bool {
+		return directory == "26" && strings.HasSuffix(name, ".wav")
+	})
+}
+
+// tourFolders are LAYOUT.INF's directories of the Windows XP Tour, and their
+// names in %windir%\Help\Tours: the animated tour and the one of pages.
+var tourFolders = []struct{ directory, name string }{{"91", "mmTour"}, {"92", "htmlTour"}}
+
+// tourFiles are the Windows XP Tour's movies and pages, which the CD has under
+// other names: {name on the CD: folder/name}. Of two files with one name, the
+// later one stays, as when setup copies both.
+func tourFiles(paths []string) *omap.Map[string, string] {
+	targets := omap.New[string, string]() // {folder/name: name on the CD}
+	for _, f := range tourFolders {
+		for name, installed := range layoutFiles(paths, func(_, directory string) bool { return directory == f.directory }).All() {
+			targets.Set(f.name+"/"+installed, name)
+		}
+	}
+	files := omap.New[string, string]()
+	for target, name := range targets.All() {
+		files.Set(name, target)
+	}
+	return files
+}
+
+// layoutFiles are the files of LAYOUT.INF that WANTED(name, directory ID)
+// takes: {name on the CD: the name setup gives it}, in LAYOUT.INF's order.
+func layoutFiles(paths []string, wanted func(name, directory string) bool) *omap.Map[string, string] {
 	renamed := omap.New[string, string]()
 	var layout string
 	for _, p := range paths {
@@ -283,7 +314,7 @@ func mediaFiles(paths []string) *omap.Map[string, string] {
 			for i := range fields {
 				fields[i] = pystr.Strip(fields[i])
 			}
-			if strings.HasSuffix(pystr.Lower(name), ".wav") && len(fields) > 7 && fields[7] == "26" {
+			if len(fields) > 7 && wanted(pystr.Lower(name), fields[7]) {
 				v := ""
 				if len(fields) > 10 {
 					v = fields[10]
@@ -359,6 +390,7 @@ func missingGroups(output string) []string {
 		"security": {"security/wscui.cpl", "security/wuaucpl.cpl"},
 		"backup":   {"backup/ntbackup.exe", "backup/ntmsapi.dll", "mmc/mfc42u.dll"},
 		"restore":  {"restore/rstrui.exe"},
+		"tour":     {"tour/tourstart.exe", "tour/mmTour/tour.exe", "tour/mmTour/intro.swf", "tour/htmlTour/default.htm"},
 	}
 	var out []string
 	for _, g := range AddedGroups {
@@ -493,6 +525,7 @@ func run(source, output string, only []string) {
 	x := &extractor{root: root, output: output, renamed: omap.New[string, string]()}
 	// RENAMED: files that XP's setup installs under another name (LAYOUT.INF).
 	x.renamed.Set("classic.the", "Windows Classic.theme")
+	x.renamed.Set("tourstrt.exe", "tourstart.exe")
 	if IsFile(source) {
 		x.media = filepath.Join(root, "media")
 		ExtractISO(x.media, source, "i386")
@@ -515,6 +548,10 @@ func run(source, output string, only []string) {
 	for k, v := range sounds.All() {
 		x.renamed.Set(k, v)
 	}
+	tour := tourFiles(x.paths)
+	for k, v := range tour.All() {
+		x.renamed.Set(k, v)
+	}
 	if len(only) > 0 {
 		// Add groups of files to assets extracted before they existed.
 		groups := map[string]bool{}
@@ -533,6 +570,11 @@ func run(source, output string, only []string) {
 		if groups["media"] {
 			for name := range sounds.All() {
 				groupFiles.Set(name, "media")
+			}
+		}
+		if groups["tour"] {
+			for name := range tour.All() {
+				groupFiles.Set(name, "tour")
 			}
 		}
 		if groups["fonts"] {
@@ -575,6 +617,9 @@ func run(source, output string, only []string) {
 	x.copyAccessories()
 	for name := range sounds.All() {
 		x.copyOne(name, "media")
+	}
+	for name := range tour.All() {
+		x.copyOne(name, "tour")
 	}
 	for i, original := range x.paths {
 		if x.lower[i] != "shellstyle.dll" {

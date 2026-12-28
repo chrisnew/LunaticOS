@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"win4wine/w4w/internal/omap"
 )
 
 // sorted() of Paths compares their parts: "a/b" before "a-b", which a
@@ -134,5 +135,40 @@ func TestExtractISOFromUDFUpperCase(t *testing.T) {
 	}
 	if FindPath(dest, "sources/boot.wim") != "" {
 		t.Error("missing path found")
+	}
+}
+
+// The sounds and the tour are found by their directories in LAYOUT.INF, with
+// the names that setup gives them; of two files with one name the later stays.
+func TestLayoutFiles(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "LAYOUT.INF")
+	text := "[SourceDisksFiles]\r\n" +
+		"chimes.wav = 1,,55776,,,,,26,0,0\r\n" +
+		"xpstart.wav = 1,,424644,,,,,26,0,0,%start%\r\n" +
+		"other.wav = 1,,10,,,,,2,0,0\r\n" +
+		"pro_intr.swf = 1,,757717,,,,,91,0,0,intro.swf\r\n" +
+		"tourW.exe  = 1,,3374640,,,,,91,0,0,tour.exe\r\n" +
+		"xptht44D.gif = 1,,1221,,,,,92,0,0,nav_best.gif\r\n" +
+		"xptht21W.gif = 1,,1221,,,,,92,0,0,nav_best.gif\r\n" +
+		"[Strings]\r\nstart = \"Windows XP Startup.wav\"\r\n"
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	list := func(m *omap.Map[string, string]) string {
+		var out []string
+		for name, target := range m.All() {
+			out = append(out, name+"="+target)
+		}
+		return strings.Join(out, " ")
+	}
+	if got, want := list(mediaFiles([]string{path})), "chimes.wav=chimes.wav xpstart.wav=Windows XP Startup.wav"; got != want {
+		t.Errorf("mediaFiles: %q, want %q", got, want)
+	}
+	if got, want := list(tourFiles([]string{path})),
+		"pro_intr.swf=mmTour/intro.swf tourw.exe=mmTour/tour.exe xptht21w.gif=htmlTour/nav_best.gif"; got != want {
+		t.Errorf("tourFiles: %q, want %q", got, want)
+	}
+	if got := list(tourFiles(nil)); got != "" {
+		t.Errorf("tourFiles without LAYOUT.INF: %q", got)
 	}
 }

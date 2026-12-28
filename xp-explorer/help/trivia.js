@@ -16,7 +16,10 @@ var trivia = [
   'Windows XP came out in 2001. On this desktop, programs made with .NET 11, from 2026, can run too. ' +
   '<a href="compat.htm">Programs made for another Windows</a>',
 
-  'The balloons next to the clock are not only for Windows programs: messages from Linux programs appear in them as well.'
+  'The balloons next to the clock are not only for Windows programs: messages from Linux programs appear in them as well.',
+
+  'Tour Windows XP, in Accessories, brings its own player: the animated tour is a set of Flash movies from 2001 inside ' +
+  'Macromedia Flash Player 5.'
 ];
 
 // Starts with any of them; "Next" goes through the rest.

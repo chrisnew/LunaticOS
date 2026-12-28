@@ -64,9 +64,19 @@ type SyssetupSection struct {
 
 // SyssetupItems are SYSSETUP.INF's Start menu sections and the programs taken from each.
 var SyssetupItems = []SyssetupSection{
-	{"Accessories", []string{"cmd.exe", "notepad.exe"}},
+	{"Accessories", []string{"cmd.exe", "notepad.exe", tourStart}},
 	{"Accessibility", []string{"magnify.exe", "osk.exe"}},
 }
+
+// The Windows XP Tour: its start window, "Tour Windows XP" in Accessories, and
+// its movies and pages (assets/tour, `w4w extract`), in their folders of
+// %windir%\Help\Tours, where it looks for them.
+const (
+	tourStart = "tourstart.exe"
+	tour      = "tour"
+)
+
+var tourFolders = []string{"mmTour", "htmlTour"}
 
 // SystemFile is a file that XP's setup copies as part of the system, which
 // these programs need, and its directory IDs.
@@ -540,6 +550,18 @@ func Plan(assets, prefix, user string) ([]CopyPlan, map[string]*Inf, []*Item, er
 		}
 		copies = append(copies, CopyPlan{gm, targets})
 	}
+	hasTour := isFile(pypath.Join(assets, tour, tourStart))
+	if hasTour {
+		copies = append(copies, CopyPlan{pypath.Join(assets, tour, tourStart), []string{
+			pypath.Join(prefix, "drive_c/windows/syswow64", tourStart), pypath.Join(prefix, "drive_c/windows/system32", tourStart)}})
+		for _, folder := range tourFolders {
+			entries, _ := os.ReadDir(pypath.Join(assets, tour, folder))
+			for _, e := range entries {
+				copies = append(copies, CopyPlan{pypath.Join(assets, tour, folder, e.Name()),
+					[]string{pypath.Join(dirs["18"].Paths[0], "Tours", folder, e.Name())}})
+			}
+		}
+	}
 	var items []*Item
 	for _, c := range Components {
 		inf, ok := infs[c.INF]
@@ -551,7 +573,11 @@ func Plan(assets, prefix, user string) ([]CopyPlan, map[string]*Inf, []*Item, er
 		}
 	}
 	if inf, ok := infs[Syssetup]; ok {
-		items = append(items, SyssetupItemsOf(inf)...)
+		for _, item := range SyssetupItemsOf(inf) {
+			if item.File != tourStart || hasTour {
+				items = append(items, item)
+			}
+		}
 	}
 	windows := func(directory, subfolder string) string {
 		base := `C:\windows\system32`

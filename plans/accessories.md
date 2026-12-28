@@ -72,7 +72,7 @@ Decided 2026-12-02: **B**. A stays the fallback if B's sound or latency fall sho
   is missing" rule as `file_types`, and `zipfldr.dll` registered (Compressed (zipped) Folder).
 - Left out, unless the user asks: what XP's CD installs but that has no use here or needs XP's system (Backup, Disk
   Defragmenter, System Restore, Files and Settings Transfer, Remote Desktop, NetMeeting, Movie Maker, MSN Explorer,
-  the Tour, Internet Games).
+  the Tour (added on 2026-12-28, [tour.md](tour.md)), Internet Games).
 
 ## The components (task 1)
 
