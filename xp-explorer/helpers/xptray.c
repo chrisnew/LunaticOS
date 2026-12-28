@@ -10,7 +10,7 @@
  *            show the icon; its menu runs our bthprops.cpl
  *   security Security Center's red shield and its balloon, for what someone
  *            ticked in "Change the way Security Center alerts me"
- * and shows XP's own icons, flyouts and the Network Connections panel, from
+ * (and it tells XP's imaging service of cameras that come and go) and shows XP's own icons, flyouts and the Network Connections panel, from
  * the user's ISO extracted into C:\xp\tray.
  *
  * The icons are sent to XP's Shell_TrayWnd in XP's own WM_COPYDATA format,
@@ -1581,11 +1581,8 @@ static void scan_drives(void)
         }
 }
 
-/* Closes the shell's folder windows that show a folder on one of the drives
- * in LETTERS (bit 0 is A:), as XP's do when their drive is removed. Their
- * change notifications hold the folder open, and the drive could not be
- * unmounted while one was there. */
-static void close_folder_windows(DWORD letters)
+/* Calls ACT for each of the shell's folder windows. */
+static void each_folder_window(void (*act)(IWebBrowser2 *browser, const WCHAR *url, DWORD data), DWORD data)
 {
     IShellWindows *windows;
     long count = 0;
@@ -1606,20 +1603,104 @@ static void close_folder_windows(DWORD letters)
         if (FAILED(IShellWindows_Item(windows, item, &dispatch)) || !dispatch) continue;
         if (SUCCEEDED(IDispatch_QueryInterface(dispatch, &IID_IWebBrowser2, (void **)&browser)))
         {
-            /* file:///E:/... */
-            if (SUCCEEDED(IWebBrowser2_get_LocationURL(browser, &url)) && url && wcslen(url) >= 10 &&
-                !_wcsnicmp(url, L"file:///", 8) && url[9] == L':')
-            {
-                WCHAR letter = towupper(url[8]);
-                if (letter >= L'A' && letter <= L'Z' && (letters & (1u << (letter - L'A'))))
-                    IWebBrowser2_Quit(browser);
-            }
+            if (SUCCEEDED(IWebBrowser2_get_LocationURL(browser, &url))) act(browser, url ? url : L"", data);
             SysFreeString(url);
             IWebBrowser2_Release(browser);
         }
         IDispatch_Release(dispatch);
     }
     IShellWindows_Release(windows);
+}
+
+static void close_if_on_drive(IWebBrowser2 *browser, const WCHAR *url, DWORD letters)
+{
+    WCHAR letter;
+    /* file:///E:/... */
+    if (wcslen(url) < 10 || _wcsnicmp(url, L"file:///", 8) || url[9] != L':') return;
+    letter = towupper(url[8]);
+    if (letter >= L'A' && letter <= L'Z' && (letters & (1u << (letter - L'A')))) IWebBrowser2_Quit(browser);
+}
+
+/* Closes the shell's folder windows that show a folder on one of the drives
+ * in LETTERS (bit 0 is A:), as XP's do when their drive is removed. Their
+ * change notifications hold the folder open, and the drive could not be
+ * unmounted while one was there. */
+static void close_folder_windows(DWORD letters)
+{
+    each_folder_window(close_if_on_drive, letters);
+}
+
+/* A camera that is plugged in or out while the session runs. Wine's setupapi gives the Linux system's
+ * cameras (/dev/videoN) to a program that lists XP's imaging devices. XP's imaging service does so at its
+ * start, and again on the control that tells it of a newly installed device. */
+#define STI_REFRESH 128
+static DWORD video_devices(void)
+{
+    WIN32_FIND_DATAW node;      /* GetFileAttributesW refuses a device */
+    HANDLE find = FindFirstFileW(L"\\\\?\\unix\\dev\\video*", &node);
+    DWORD found = 0;
+    if (find == INVALID_HANDLE_VALUE) return 0;
+    do if (iswdigit(node.cFileName[5])) found |= 1u << (_wtoi(node.cFileName + 5) & 31);
+    while (FindNextFileW(find, &node));
+    FindClose(find);
+    return found;
+}
+
+static void refresh_my_computer(IWebBrowser2 *browser, const WCHAR *url, DWORD unused)
+{
+    WCHAR computer[64];
+    BSTR name = NULL;
+    (void)unused;
+    if (*url || FAILED(IWebBrowser2_get_LocationName(browser, &name)) || !name) return;     /* it has no URL */
+    xp_string(L"C:\\xp\\native\\shell32.dll", 9216, L"My Computer", computer, ARRAYSIZE(computer));
+    if (!wcscmp(name, computer)) IWebBrowser2_Refresh(browser);
+    SysFreeString(name);
+}
+
+static void cameras_changed(void)
+{
+    SC_HANDLE manager = OpenSCManagerW(NULL, NULL, SC_MANAGER_CONNECT), service = NULL;
+    SERVICE_STATUS status;
+    BOOL told;
+    if (manager) service = OpenServiceW(manager, L"StiSvc", SERVICE_USER_DEFINED_CONTROL);
+    told = service && ControlService(service, STI_REFRESH, &status);
+    if (service) CloseServiceHandle(service);
+    if (manager) CloseServiceHandle(manager);
+    if (!told) return;      /* not running: it will look when it starts */
+    Sleep(1000);            /* its list is made by a thread of its own */
+    /* Wine's SHChangeNotify does not reach another process. */
+    if (FAILED(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED))) return;
+    each_folder_window(refresh_my_computer, 0);
+    CoUninitialize();
+}
+
+static DWORD WINAPI cameras_thread(void *unused)
+{
+    HANDLE change = FindFirstChangeNotificationW(L"\\\\?\\unix\\dev", FALSE, FILE_NOTIFY_CHANGE_FILE_NAME);
+    DWORD known = video_devices(), now;
+    (void)unused;
+    if (change == INVALID_HANDLE_VALUE) return 0;
+    while (!WaitForSingleObject(change, INFINITE))
+    {
+        /* A camera brings several nodes, and udev gives the user access to them a moment later. */
+        do if (!FindNextChangeNotification(change)) return 0;
+        while (!WaitForSingleObject(change, 1000));
+        if ((now = video_devices()) == known) continue;
+        known = now;
+        cameras_changed();
+    }
+    return 0;
+}
+
+static void watch_cameras(void)
+{
+    HANDLE thread;
+    HKEY key;
+    /* XP's camera driver (wiavusd.dll), if the prefix has it. */
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"Software\\Classes\\CLSID\\{0527d1d0-88c2-11d2-82c7-00c04f8ec183}", 0,
+                      KEY_READ, &key)) return;
+    RegCloseKey(key);
+    if ((thread = CreateThread(NULL, 0, cameras_thread, NULL, 0, NULL))) CloseHandle(thread);
 }
 
 /* Ejects a drive as XP's Eject does. In a thread of its own: unmounting writes
@@ -4205,6 +4286,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, WCHAR *command_line,
     }
     scan_drives();
     reconnect_network_drives();
+    watch_cameras();
     if (open_connections) PostMessageW(window, WM_OPEN_CONNECTIONS, 0, 0);
     if (open_wireless) PostMessageW(window, WM_OPEN_WIRELESS, 0, 0);
     SetTimer(window, TIMER_FIND, 500, NULL);

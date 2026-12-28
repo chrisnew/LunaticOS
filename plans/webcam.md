@@ -1,9 +1,8 @@
 # Plan: webcams
 
-Status (2026-12-28): **tasks 1, 2, 3 and 7 are done on the bench and committed on `wine-12`** (not pushed). XP's own camera folder opens from My
-Computer with the live picture; taking, opening and deleting pictures work, so by D1 it is what task 5 uses. Its Wine changes are the patches
-L0063 to L0067. The EeePC was not touched.
-**Next:** task 5: setup brings XP's files, the registration and an entry for each camera ([What the trial needed](#what-the-trial-needed)).
+Status (2026-12-28): **tasks 1, 2, 3, 5 and 7 are done on the bench and committed on `wine-12`** (not pushed). A camera appears in My Computer when it is
+plugged in, with XP's own folder and wizard. The EeePC was not touched.
+**Next:** setup in the virtual machine (fresh, and once more), then task 4 on the EeePC, which needs the user's camera and a yes for the install.
 
 Goal, in this order:
 
@@ -25,9 +24,9 @@ Linux programs such as Firefox use the kernel's camera driver themselves and nee
 | 2 | Wine built with libv4l2, and setup brings it | small | before the event | **done 2026-12-28**, with Wine L0060, which it needed; setup.sh's package not yet run on a fresh system | bench | `wine: built with libv4l2 …`, `Wine L0060` |
 | 3 | Wine: wait for the next frame instead of asking for it without a pause | small | before the event | **done 2026-12-28** (Wine L0062) | bench | `Wine L0062` |
 | 4 | On the EeePC: install, measure | small | before the event | needs the user's USB camera plugged in, and a yes for the install | | |
-| 5 | XP's own camera folder for every install (D1: it opened) | medium | before the event | **in progress**: the Wine patches are done (L0063 to L0067); next extract, extras, the device entry of each camera, help, showcase | bench | `Wine L0063` to `L0067` |
+| 5 | XP's own camera folder for every install (D1: it opened) | medium | before the event | **done 2026-12-28** ([as built](#task-5-as-built)); setup.sh not yet run in the virtual machine | bench | `Wine L0063` to `L0069`, `L0075`, `L0076`, `xptray, w4w: cameras in My Computer` |
 | 6 | Wine: Video for Windows capture (`avicap32`) | medium | after the event | open | | |
-| 7 | Probe: XP's own camera folder and wizard (WIA) | small | before task 5 | **done 2026-12-28: it works** (pretend camera; the wizard not tried) | bench | |
+| 7 | Probe: XP's own camera folder and wizard (WIA) | small | before task 5 | **done 2026-12-28: it works** (pretend camera; the wizard works since task 5) | bench | |
 
 The event is in the week after 2026-12-29. **If time runs out, stop after any task**: each one leaves something that works. Tasks 2 to 4
 alone show nothing to a visitor, because LunaticOS has no Windows program that uses a camera; that is what task 5 is for.
@@ -93,6 +92,28 @@ In the prefix (by `.local/webcam/wia-setup.sh` and by hand):
   number, else "no devices") and `DeviceData\DShowDeviceId` (`dummy_video9`, devenum's `DevicePath`).
 - `Explorer\MyComputer\NameSpace\DelegateFolders\{E211B736-43FD-11D1-9EFB-0000F8757FCD}`, without which My Computer does not show it.
 
+### Task 5, as built
+
+Setup brings it: `w4w extract` group `camera` (existing extractions get it through `--missing`), extras 103 (`installCamera`), the Wine patches. How it
+works is in [architecture.md](../docs/architecture.md#cameras); pictures are in [showcase.md](../docs/showcase.md#cameras-in-my-computer); help is
+`camera.htm`, and a line in `problems.htm`. Where it differs from the plan and the trial:
+
+- **The device entries are made by Wine** (L0068): when a program lists the Image class and XP's camera driver is registered, `setupapi` writes one for each Linux
+  camera and removes those that are gone.
+- **Plugging in and out is `xptray.c`'s work** (`watch_cameras`): it watches `/dev`, sends the service control 128 (`STI_REFRESH`) and refreshes My Computer.
+  Plug and Play events, a device interface and service notifications in Wine were tried and reached the service, but were not
+  needed, because it keeps its device list from its start. That was dropped.
+- **The wizard needed three more patches**: L0069 (its name field ended it), L0075 (the file name in its request was overwritten, and the finished picture
+  deleted) and L0076 (the service writes with the caller's rights). L0070 to L0074 belong to branch `twain`.
+- `wiascr.dll` and `sti_ci.dll` are not needed. There is no Start menu link: nothing in XP's setup files names one.
+
+Checked on the bench: a fresh prefix and an updated one show the camera; take, open, save in My Pictures, delete; Properties; the wizard to its last page, also
+its question about a picture that was copied before; a second camera (a link `/dev/video3`) comes and goes within about 4 s, also while its folder is open; a camera
+in use gives XP's "Video Preview Failure"; ejecting sticks still works (`eject-check.sh`, 9 of 9). Each line of `tests/wia-needs.c` failed before its patch. Wine's own
+`marshal`, `usrmarshal` and `compobj` tests, built with MinGW, give the same results before and after L0075 and L0076.
+
+Not checked: a real USB camera (MJPG, and pulling it out while it films), `setup.sh` in the virtual machine, memory and CPU of the service on the EeePC.
+
 ## Decisions
 
 Answered by the user on 2026-12-28:
@@ -114,7 +135,7 @@ Taken without asking: Movie Maker, NetMeeting and scanners are not part of this.
 - Use a bench container of your own, `w4w-webcam`. The others belong to other work.
 - **Never take a picture with a real camera without the user's yes, and never commit one.** Asking for formats is fine.
 - The EeePC is the user's live machine. Installing, logging off and rebooting there each need a yes.
-- Next free numbers on 2026-12-28: Wine patch L0068, extras 101. Look again before using them (`ls wine/patches`, `const Version` in
+- Next free numbers on 2026-12-28: Wine patch L0077, extras 104 (102 is branch `twain`'s). Look again before using them (`ls wine/patches`, `const Version` in
   `w4w/internal/extras/extras.go`), on master too.
 - See each check fail before the fix.
 - In `bench.sh sh`, `export WINEPREFIX=$P` before `$W`: without it Wine works in another prefix (`~/.wine`), and nothing says so.

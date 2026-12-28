@@ -9,6 +9,20 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Cameras in My Computer
+
+A webcam appears in My Computer as soon as it is plugged in. Its folder is XP's own, with the live picture and **Take a new picture**, and
+**Get pictures** opens XP's Scanner and Camera Wizard, all unmodified from the user's CD; the picture comes from Linux
+([plan](../plans/webcam.md), [how it works](architecture.md#cameras)). The camera in these pictures is a pretend one that films a test pattern.
+
+<img src="images/showcase/camera-my-computer.png" alt="My Computer with a group Scanners and Cameras and XP's video camera icon named Test Camera, selected; Details says 2 pictures taken" width="798" />
+
+<img src="images/showcase/camera-folder.png" alt="The camera's folder: a live test pattern, two pictures taken below it, and Camera Tasks with Take a new picture and Delete all pictures on camera" width="798" />
+
+<img src="images/showcase/camera-wizard.png" alt="Scanner and Camera Wizard, Take and Select Pictures to Copy, with the live preview on the left and three pictures with check marks on the right" width="564" />
+
+*Bench, 2026-12-28.*
+
 ## The Windows XP Tour
 
 Start » All Programs » Accessories » **Tour Windows XP** opens XP's own tour, unmodified from the user's CD: the animated one, a set of

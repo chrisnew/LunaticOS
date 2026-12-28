@@ -1025,6 +1025,25 @@ Services       ─► filemgmt.dll ─► Wine's own service manager (L0032, L00
 - **Services shows Wine's services**, not Linux's. Those that everything rests on, `RpcSs` among them, accept no stop (L0033),
   as on Windows. A service's Properties lack XP's Dependencies tab (cause unknown), and Log On lists no hardware profiles.
 
+## Cameras
+
+The camera in My Computer, its folder with the live picture and the Scanner and Camera Wizard are XP's own (Windows Image Acquisition),
+unmodified (`w4w extract`, group `camera`; `w4w extras`, [plan](../plans/webcam.md)). The picture comes from Linux: Wine's DirectShow reads
+`/dev/video*` through libv4l2 (L0060, L0062).
+
+- XP's service `StiSvc` runs in a 32-bit `svchost.exe` in place of Wine's of that name, since XP's files are 32-bit. It starts when My Computer is
+  opened. A prefix update sets Wine's path back; extras, which run again after one, set XP's.
+- The service looks for devices of the Image class, which XP's setup writes when a camera is plugged in. Wine's `setupapi` writes one for
+  each Linux camera when that class is listed (L0068).
+- The service reads its list of devices only at its start. `xptray.exe` watches `/dev`, and when a camera comes or goes it sends the service
+  the documented control `STI_REFRESH` (128) and refreshes the open My Computer windows, through `ShellWindows`.
+- COM, threads and property sets needed fixes that hold for every program: L0063 to L0067, L0069, L0075 and L0076. `tests/wia-needs.c` checks them
+  without a camera.
+- The pictures lie in `C:\ProgramData\Microsoft\WIA` until they are deleted in the camera's folder.
+
+**Limits:** a camera that another program has open shows XP's "Video Preview Failure". Video for Windows (`avicap32`) only names
+the cameras.
+
 ## Scheduled Tasks
 
 Control Panel's Scheduled Tasks and its wizard are XP's own `mstask.dll`, unmodified (`w4w extract`, group `tasks`; `w4w extras`).

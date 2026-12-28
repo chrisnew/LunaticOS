@@ -226,6 +226,21 @@ func TestTasks(t *testing.T) {
 	}
 }
 
+// XP's camera service in place of Wine's of that name, in a 32-bit host, and its folder in
+// My Computer (plans/webcam.md).
+func TestCamera(t *testing.T) {
+	text := cameraRegistry().Text()
+	for _, want := range []string{
+		`"ImagePath"="C:\\windows\\syswow64\\svchost.exe -k imgsvc"`,
+		`Services\StiSvc\Parameters]` + "\r\n" + `"ServiceDll"="C:\\windows\\syswow64\\wiaservc.dll"`,
+		`"imgsvc"=hex(7):`, `DelegateFolders\` + camerasFolder + `]`,
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+}
+
 // Backup: what it needs beside it, where the shell finds it, and what it never backs up.
 func TestBackup(t *testing.T) {
 	t.Setenv("HOME", root())

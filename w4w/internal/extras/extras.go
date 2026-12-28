@@ -85,7 +85,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "101"
+const Version = "103"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -913,6 +913,81 @@ func installTasks(assets, prefix, wine string) {
 	xpprefix.SaveShortcut(wine, prefix, env(prefix), xpprefix.AccessoryLink(assets, prefix, "system", "Scheduled Tasks.lnk"),
 		`C:\xp\xp-explorer.exe`, `::{20D04FE0-3AEA-1069-A2D8-08002B30309D}\::{21EC2020-3AEA-1069-A2DD-08002B30309D}\::`+tasksFolder,
 		"", tasksDLL+"|-100", "Schedules programs to run at a time you choose")
+}
+
+// Windows Image Acquisition: XP's service for cameras, its folder in My Computer
+// and its wizard (plans/webcam.md). Wine's setupapi names the Linux cameras to it
+// (Wine patch L0068), and xptray.exe tells it when one comes or goes.
+const camerasFolder = "{E211B736-43FD-11D1-9EFB-0000F8757FCD}"
+
+// cameraFiles go to the 32-bit system directory: the service and the folder load
+// each other by name, and the service's DLLs are where XP's sti.dll looks.
+var cameraFiles = []string{"sti.dll", "wiaservc.dll", "wiavusd.dll", "wiavideo.dll", "wiadefui.dll", "wiashext.dll",
+	"camocx.dll", "wiasf.ax", "wiaacmgr.exe"}
+
+func hasCamera(assets string) bool {
+	for _, name := range cameraFiles {
+		if !pyshutil.IsFile(filepath.Join(assets, "camera", name)) {
+			return false
+		}
+	}
+	return true
+}
+
+// cameraRegistry is what the CD's STI.INF writes. The service is Wine's of the
+// same name, with XP's DLL in a 32-bit host; a new Wine sets it back, and extras,
+// which run again then, give it back to XP's.
+func cameraRegistry() *xpprefix.Reg {
+	r := xpprefix.NewReg()
+	service := `HKLM\System\CurrentControlSet\Services\StiSvc`
+	r.Add(service, "DisplayName", "Windows Image Acquisition (WIA)")
+	r.Add(service, "Description", "Provides image acquisition services for scanners and cameras.")
+	r.Add(service, "ImagePath", `C:\windows\syswow64\svchost.exe -k imgsvc`)
+	r.Add(service, "ObjectName", "LocalSystem")
+	r.Add(service, "Type", "32", "REG_DWORD") // SERVICE_WIN32_SHARE_PROCESS
+	r.Add(service, "Start", "3", "REG_DWORD") // when My Computer is opened
+	r.Add(service, "ErrorControl", "1", "REG_DWORD")
+	r.Add(service+`\Parameters`, "ServiceDll", `C:\windows\syswow64\wiaservc.dll`)
+	r.AddMulti(`HKLM\Software\Microsoft\Windows NT\CurrentVersion\SvcHost`, "imgsvc", []string{"StiSvc"})
+	for _, event := range [][2]string{{"Connected", "{A28BBADE-64B6-11D2-A231-00C04FA31809}"},
+		{"Disconnected", "{143E4E83-6497-11D2-A231-00C04FA31809}"}, {"STIProxyEvent", "{D711F81F-1F0D-422D-8641-927D1B93E5E5}"}} {
+		key := `HKLM\System\CurrentControlSet\Control\StillImage\Events\` + event[0]
+		r.Add(key, "GUID", event[1])
+		r.Add(key, "LaunchApplications", "*")
+	}
+	class := `HKLM\System\CurrentControlSet\Control\Class\{6BDD1FC6-810F-11D0-BEC7-08002BE2092F}`
+	r.Add(class, def, "Imaging devices")
+	r.Add(class, "Class", "Image")
+	r.Add(`HKLM\Software\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\DelegateFolders\`+camerasFolder, def,
+		"Scanners & Cameras")
+	return r
+}
+
+func stageCamera(prefix string) {
+	system := filepath.Join(prefix, "drive_c/windows/syswow64")
+	for _, name := range cameraFiles {
+		source, target := filepath.Join(prefix, "drive_c/xp/camera", name), filepath.Join(system, name)
+		if pyshutil.IsFile(source) && !samefile.Same(source, target) {
+			temporary := filepath.Join(system, "."+name+".xp")
+			must(pyshutil.CopyFile(source, temporary))
+			must(os.Rename(temporary, target))
+		}
+	}
+}
+
+// installCamera has XP's files register themselves, as XP's setup does.
+func installCamera(prefix, wine string) {
+	regedit(wine, prefix, cameraRegistry().Text())
+	e := env(prefix, "WINEDLLOVERRIDES=mscoree,mshtml=")
+	for _, name := range cameraFiles {
+		command := []string{wine, `C:\windows\syswow64\regsvr32.exe`, "/s", `C:\windows\syswow64\` + name}
+		if strings.HasSuffix(name, ".exe") {
+			command = []string{wine, `C:\windows\syswow64\` + name, "/RegServer"}
+		}
+		if code := xputil.Run(e, false, 0, command...); code != 0 {
+			fmt.Printf("* %s did not register (%d)\n", name, code)
+		}
+	}
 }
 
 // XP's Backup, in C:\xp\backup.
@@ -1882,6 +1957,9 @@ func copyFiles(assets, prefix string) {
 	if hasTasks(assets) {
 		copyIf(filepath.Join(assets, "tasks/mstask.dll"), filepath.Join(xp, "mstask.dll"))
 	}
+	if hasCamera(assets) {
+		must(pyshutil.CopyTree(filepath.Join(assets, "camera"), filepath.Join(xp, "camera"), true))
+	}
 	if hasBackup(assets) {
 		must(os.MkdirAll(filepath.Join(xp, "backup"), 0o777))
 		for _, name := range []string{"ntbackup.exe", "ntmsapi.dll", "ntbackup.hlp"} {
@@ -2011,6 +2089,7 @@ func Stage(prefix string) {
 		}
 	}
 	stageData(prefix)
+	stageCamera(prefix)
 }
 
 // State is the applied version and Wine build ("" none).
@@ -2209,6 +2288,14 @@ func apply(prefix, wine string) error {
 		stop(wine, prefix)
 	} else {
 		fmt.Println("* Left out: XP's Scheduled Tasks, which was not extracted")
+	}
+	if hasCamera(assets) {
+		fmt.Println("* XP's folder for cameras (Windows Image Acquisition)")
+		Stage(prefix)
+		installCamera(prefix, wine)
+		stop(wine, prefix)
+	} else {
+		fmt.Println("* Left out: XP's folder for cameras, which was not extracted")
 	}
 	if hasBackup(assets) {
 		fmt.Println("* XP's Backup")
