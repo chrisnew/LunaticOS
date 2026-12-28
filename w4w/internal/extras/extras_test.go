@@ -257,3 +257,21 @@ func TestRemote(t *testing.T) {
 		}
 	}
 }
+
+// Web pages get their class where the prefix has none, and keep another program's.
+func TestFileTypesWebPages(t *testing.T) {
+	const head = "Windows Registry Editor Version 5.00\r\n\r\n"
+	got := fileTypesText("", "", head+"[HKEY_CLASSES_ROOT\\.htm]\r\n\"PerceivedType\"=\"text\"\r\n\r\n"+
+		"[HKEY_CLASSES_ROOT\\.html]\r\n@=\"FooHTML\"\r\n\r\n[HKEY_CLASSES_ROOT\\htmlfile]\r\n@=\"HTML Document\"\r\n\r\n")
+	for _, want := range []string{"[HKEY_CLASSES_ROOT\\.htm]\r\n@=\"htmlfile\"\r\n\"Content Type\"=\"text/html\"\r\n",
+		"[HKEY_CLASSES_ROOT\\htmlfile\\DefaultIcon]\r\n@=hex(2):"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in %q", want, got)
+		}
+	}
+	for _, not := range []string{`\.html]`, `\htmlfile]`} {
+		if strings.Contains(got, not) {
+			t.Errorf("%q in %q", not, got)
+		}
+	}
+}

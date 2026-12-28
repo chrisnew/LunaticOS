@@ -9,6 +9,19 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## The Windows XP Tour
+
+Start » All Programs » Accessories » **Tour Windows XP** opens XP's own tour, unmodified from the user's CD: the animated one, a set of
+Flash movies with music and a narrator that fills the screen, or the one of pages, in the web browser ([plan](../plans/tour.md)).
+
+<img src="images/showcase/tour-start-menu.png" alt="Start, All Programs, Accessories, with Tour Windows XP between Paint and WordPad" width="405" />
+
+<img src="images/showcase/tour-start.png" alt="Windows XP Tour, Welcome to the Windows XP Tour!, with the choice between the animated and the non-animated tour" width="482" />
+
+<img src="images/showcase/tour-animated.png" alt="The animated tour over the whole screen: the Windows XP logo and five coloured buttons, from Best for Business to Windows XP Basics, with To begin the Tour, click a button" width="800" />
+
+*Bench, 2026-12-28.*
+
 ## The Whistler look
 
 The Professional visual style ("Watercolor") of Windows Whistler build 2296, a beta of XP from 2000, on XP's own shell and on
