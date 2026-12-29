@@ -1,0 +1,139 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] user32, comctl32: typing in an edit control redraws its scroll bars only when they change
+
+Purpose: a key typed in a multi-line edit control no longer paints its
+scroll bar when the bar stays the same.
+Windows behavior: not measured.
+Wine before: EDIT_UpdateScrollInfo runs on every key and calls
+SetScrollInfo with redraw, which always repaints the bar (deliberately,
+since "Always repaint scroll bar if requested", 2003). A themed bar is
+drawn through uxtheme with new DCs and bitmaps each time.
+Change: the edit controls of user32 and comctl32 6 set the values without
+redraw and ask for it only when the range, page or position are others
+than before. SetScrollInfo without redraw still shows, hides, enables or
+disables the bar and paints its arrows when that changes, so a bar that a
+program changed meanwhile is put right as before. SetScrollInfo itself is
+unchanged. EVENT_OBJECT_VALUECHANGE, which Wine sends with each redraw,
+comes only with a change too.
+Evidence: tests/edit-scrollbar.c, 32-bit and 64-bit, both controls: 300
+keys that start 6 new lines redraw the bar 6 times, 300 before; 5 keys on
+the last of 60 lines 0 times, 5 before; after each of 14 steps (typing,
+scrolling, sizing, values or state set by the program, changes while
+hidden or without redraw) the bars have the pixels of a full repaint. A
+key took 429 and 452 us before, 156 and 182 us after (32-bit, no theme).
+On the EeePC (Atom N550, themed) one such redraw takes 1.4 ms, about 12% of
+Notepad's CPU time while typing (plans/performance-handover.md).
+Scope: all of Wine, no opt-in: multi-line edit controls with scroll bars.
+Upstream: maybe: the same pixels for less work, but how often Windows
+redraws the bar and sends its value change event was not measured.
+---
+ dlls/comctl32_v6/edit.c | 28 ++++++++++++++++++++++++++--
+ dlls/user32/edit.c      | 28 ++++++++++++++++++++++++++--
+ 2 files changed, 52 insertions(+), 4 deletions(-)
+
+diff --git a/dlls/comctl32_v6/edit.c b/dlls/comctl32_v6/edit.c
+index 89ad9a3..95da990 100644
+--- a/dlls/comctl32_v6/edit.c
++++ b/dlls/comctl32_v6/edit.c
+@@ -1533,6 +1533,30 @@ static BOOL EDIT_EM_SetSel(EDITSTATE *es, UINT start, UINT end, BOOL after_wrap)
+ }
+ 
+ 
++/*********************************************************************
++ *
++ *	EDIT_SetScrollInfo
++ *
++ *	Set a scroll bar's values, and redraw it only when that changed them:
++ *	this runs on every key typed.
++ *
++ */
++static void EDIT_SetScrollInfo(HWND hwnd, INT bar, const SCROLLINFO *si)
++{
++    SCROLLINFO old = { .cbSize = sizeof(old), .fMask = SIF_PAGE | SIF_POS | SIF_RANGE };
++    SCROLLINFO new = old;
++
++    if (GetScrollInfo(hwnd, bar, &old))
++    {
++	/* Without redraw this still shows, hides, enables or disables the bar. */
++	SetScrollInfo(hwnd, bar, si, FALSE);
++	if (GetScrollInfo(hwnd, bar, &new) && new.nMin == old.nMin && new.nMax == old.nMax &&
++	    new.nPage == old.nPage && new.nPos == old.nPos) return;
++    }
++    SetScrollInfo(hwnd, bar, si, TRUE);
++}
++
++
+ /*********************************************************************
+  *
+  *	EDIT_UpdateScrollInfo
+@@ -1551,7 +1575,7 @@ static void EDIT_UpdateScrollInfo(EDITSTATE *es)
+ 	si.nPos		= es->y_offset;
+ 	TRACE("SB_VERT, nMin=%d, nMax=%d, nPage=%d, nPos=%d\n",
+ 		si.nMin, si.nMax, si.nPage, si.nPos);
+-	SetScrollInfo(es->hwndSelf, SB_VERT, &si, TRUE);
++	EDIT_SetScrollInfo(es->hwndSelf, SB_VERT, &si);
+     }
+ 
+     if ((es->style & WS_HSCROLL) && !(es->flags & EF_HSCROLL_TRACK))
+@@ -1565,7 +1589,7 @@ static void EDIT_UpdateScrollInfo(EDITSTATE *es)
+ 	si.nPos		= es->x_offset;
+ 	TRACE("SB_HORZ, nMin=%d, nMax=%d, nPage=%d, nPos=%d\n",
+ 		si.nMin, si.nMax, si.nPage, si.nPos);
+-	SetScrollInfo(es->hwndSelf, SB_HORZ, &si, TRUE);
++	EDIT_SetScrollInfo(es->hwndSelf, SB_HORZ, &si);
+     }
+ }
+ 
+diff --git a/dlls/user32/edit.c b/dlls/user32/edit.c
+index 5edbcd8..3ea1d38 100644
+--- a/dlls/user32/edit.c
++++ b/dlls/user32/edit.c
+@@ -1626,6 +1626,30 @@ static void EDIT_EM_SetSel(EDITSTATE *es, UINT start, UINT end, BOOL after_wrap)
+ }
+ 
+ 
++/*********************************************************************
++ *
++ *	EDIT_SetScrollInfo
++ *
++ *	Set a scroll bar's values, and redraw it only when that changed them:
++ *	this runs on every key typed.
++ *
++ */
++static void EDIT_SetScrollInfo(HWND hwnd, INT bar, const SCROLLINFO *si)
++{
++    SCROLLINFO old = { .cbSize = sizeof(old), .fMask = SIF_PAGE | SIF_POS | SIF_RANGE };
++    SCROLLINFO new = old;
++
++    if (GetScrollInfo(hwnd, bar, &old))
++    {
++	/* Without redraw this still shows, hides, enables or disables the bar. */
++	NtUserSetScrollInfo(hwnd, bar, si, FALSE);
++	if (GetScrollInfo(hwnd, bar, &new) && new.nMin == old.nMin && new.nMax == old.nMax &&
++	    new.nPage == old.nPage && new.nPos == old.nPos) return;
++    }
++    NtUserSetScrollInfo(hwnd, bar, si, TRUE);
++}
++
++
+ /*********************************************************************
+  *
+  *	EDIT_UpdateScrollInfo
+@@ -1644,7 +1668,7 @@ static void EDIT_UpdateScrollInfo(EDITSTATE *es)
+ 	si.nPos		= es->y_offset;
+ 	TRACE("SB_VERT, nMin=%d, nMax=%d, nPage=%d, nPos=%d\n",
+ 		si.nMin, si.nMax, si.nPage, si.nPos);
+-	NtUserSetScrollInfo(es->hwndSelf, SB_VERT, &si, TRUE);
++	EDIT_SetScrollInfo(es->hwndSelf, SB_VERT, &si);
+     }
+ 
+     if ((es->style & WS_HSCROLL) && !(es->flags & EF_HSCROLL_TRACK))
+@@ -1658,7 +1682,7 @@ static void EDIT_UpdateScrollInfo(EDITSTATE *es)
+ 	si.nPos		= es->x_offset;
+ 	TRACE("SB_HORZ, nMin=%d, nMax=%d, nPage=%d, nPos=%d\n",
+ 		si.nMin, si.nMax, si.nPage, si.nPos);
+-	NtUserSetScrollInfo(es->hwndSelf, SB_HORZ, &si, TRUE);
++	EDIT_SetScrollInfo(es->hwndSelf, SB_HORZ, &si);
+     }
+ }
+ 

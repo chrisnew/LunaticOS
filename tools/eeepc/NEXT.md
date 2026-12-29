@@ -12,7 +12,9 @@ what is installed.
 
 ## Ready
 
-Nothing at the moment.
+| What | Needs |
+|---|---|
+| Typing in Notepad without redrawing its scroll bar (Wine L0078, [plan](../../plans/performance-handover.md), task 6) | a new Wine; then Notepad's CPU while typing again |
 
 **On a slow network** send the release build with `rsync -az --checksum --copy-dest=../wine-install .local/wine-install-release/ cr-eeepc:win4wine/.local/wine-install.rsync/` (1 MB in a minute; the full copy of
 `--deploy` ran at 90 kB/s at the event), check it with `rsync -anc --delete`, and rename it to `wine-install.incoming`. Always **before the checkout moves**, or setup builds Wine there.
