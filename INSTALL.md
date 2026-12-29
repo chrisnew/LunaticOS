@@ -18,14 +18,13 @@
 - **Recommended: an ext4 file system with the `ea_inode` feature** for the home folder (where the user's files and the
   shares are). Windows' access lists of a folder can be longer than an extended attribute holds without it (about 4 KB),
   and then the lists that the Sharing tab's "private" and the shares' rights need are not kept. `scripts/setup.sh` warns when
-  the feature is missing. **Only for a file system without `/boot` on it**: Debian 13's GRUB (2.12) cannot read one that has the feature, and
-  a computer whose `/boot` is a folder of `/` does not start any more. `findmnt /boot` must name a partition of its own (without the feature), as
-  Debian's installer makes it only when asked to. A separate `/home` is fine too. Check the feature with `sudo dumpe2fs -h /dev/DEVICE | grep ea_inode` (the device of `findmnt -T ~`). Make
+  the feature is missing. Check it with `sudo dumpe2fs -h /dev/DEVICE | grep ea_inode` (the device of `findmnt -T ~`). Make
   the file system with `mkfs.ext4 -O ea_inode`, or add it to an existing one with `sudo tune2fs -O ea_inode /dev/DEVICE`,
-  then run `sudo e2fsck -f /dev/DEVICE`, both with the file system unmounted (the root file system from a live system), and
-  after a backup. If it is the root file system, run `sudo update-grub` afterwards, before the next start: the boot menu takes its font from there until
-  then. Without the feature everything else still
-  works, with shorter lists.
+  then run `sudo e2fsck -f /dev/DEVICE`, both with the file system unmounted and after a backup. **Never do this to the file
+  system that holds `/boot`**: GRUB cannot read one with `ea_inode`, and the machine does not start any more ("unknown
+  filesystem"). So it is for a `/home` on a partition of its own, or a root file system beside a separate `/boot`; then
+  run `sudo update-grub` before the next start, because the boot menu took its font from the root file system. Without `ea_inode`
+  everything else still works, with shorter lists.
 
 ## 1. Set everything up
 

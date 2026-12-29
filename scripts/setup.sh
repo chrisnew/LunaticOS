@@ -362,8 +362,8 @@ w4w=$local/bin/w4w
 # on another file system works, with shorter lists. Checked without root, with a temporary file.
 if ! "$w4w" xattr-probe "$HOME"; then
     printf 'Warning: the file system of %s cannot keep extended attributes of 8 KB. Ext4 needs\n' "$HOME" >&2
-    printf '         the ea_inode feature for the long access lists of shared folders: see INSTALL.md first,\n' >&2
-    printf '         as GRUB cannot start a computer whose /boot is on a file system with it.\n' >&2
+    printf '         the ea_inode feature for the long access lists of shared folders. Read INSTALL.md first:\n' >&2
+    printf '         GRUB cannot start from a file system that has it.\n' >&2
 fi
 
 # Before Wine, whose build takes hours: a medium that is not XP with SP3 ends the setup here.
