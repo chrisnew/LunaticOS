@@ -1,7 +1,7 @@
 # Plan: ACPI on the EeePC, and its hotkey driver
 
 Status (2026-12-29): **the fixed driver is built and `setup.sh --eeepc` installs it; all checks in a virtual machine passed**, with Debian 13's 6.12 and the
-backports' 7.3. D1 was answered: A, a DKMS module. **On the EeePC since 2026-12-29, through a suspend and a boot; task 2 is done. Task 4, the keys that the session handles, is built and passed on the bench and in the virtual machine; it is not on the EeePC yet.**
+backports' 7.3. D1 was answered: A, a DKMS module. **On the EeePC since 2026-12-29, through a suspend and a boot; task 2 is done. Task 4, the keys that the session handles, is done and on the EeePC too.**
 
 **The user said yes on 2026-12-29 (13:00) to task 1 and task 2 with one log-off**, together with Wine L0078 ([performance-handover.md](performance-handover.md)); a reboot
 still needs its own yes. **Task 1 is done** (13:05 and 13:07, [result](#task-1-the-fn-keys)). **Installed on 2026-12-29, 15:29 to 15:50**
@@ -10,8 +10,7 @@ still needs its own yes. **Task 1 is done** (13:05 and 13:07, [result](#task-1-t
 switch too (16:00, with the user's okay: it cuts the USB module's power, which confirms the guess above; `hci0` was back and powered within 12 s, without the 0x1009 timeout). **The suspend** with Fn+F1 (16:03, S3)
 passed: switches, brightness, clock source, CPU limit, IPX and the network cable as before, the session went on, Bluetooth powered and no 0x1009 timeout (the suspend at 13:05 without the driver had one; one try
 each proves nothing). **Next:** Fn+F12 worked after it (the user). **The reboot** (16:05, the user's yes) passed: `eeepc_wmi` loaded by itself 8 s into the boot, all else as before (50 s in all; the two
-`do_clear_cpu_cap` warnings were there in the three boots before it too, without the driver). **Now: task 4** ([design](#task-4-the-keys-the-session-handles), [as built](#task-4-as-built)), done here on 2026-12-29. **On the EeePC since 2026-12-29, 17:32** ([LOG.md](../tools/eeepc/LOG.md)): setup passed, driver 20261230 loaded, and the user has logged on again. **Open: the user presses the keys**
-([steps](#task-4-as-built)): Fn+F2 twice, F3 twice, F7 and a key, F7 twice, F8, F9. In the same pause `/` got `ea_inode` (the user's request; the log has the risk with GRUB): the next restart is the first with it. GRUB's menu waits 10 s there since 15:52 (the user's request, for the reboot);
+`do_clear_cpu_cap` warnings were there in the three boots before it too, without the driver). **Now: task 4** ([design](#task-4-the-keys-the-session-handles), [as built](#task-4-as-built)), done here on 2026-12-29. **On the EeePC since 2026-12-29, 17:32** ([LOG.md](../tools/eeepc/LOG.md)): setup passed, driver 20261230 loaded, and the user has logged on again. **The user's key test passed on 2026-12-29: all keys work** (Fn+F2, F3, F7, F8 without a monitor, F9). **The plan's tasks are done.** Left: Fn+F8 with a VGA monitor, when one is at hand, and the showcase picture from the EeePC in place of the bench's (needs the user's okay to drive the session). In the same pause `/` got `ea_inode` (the user's request; the log has the risk with GRUB): the next restart is the first with it. GRUB's menu waits 10 s there since 15:52 (the user's request, for the reboot);
 it stays at 10 s, the user's answer of 2026-12-29, 16:12 ([LOG.md](../tools/eeepc/LOG.md)). Before: rfkill lists only `hci0` and `phy0`, both on; ssh runs over the network cable, so the Wi-Fi switch does not cut it.
 
 ## Tasks
@@ -22,7 +21,7 @@ it stays at 10 s, the user's answer of 2026-12-29, 16:12 ([LOG.md](../tools/eeep
 | 1 | Which Fn keys do something today, without the driver ([steps](#task-1-the-fn-keys)) | done 2026-12-29 | EeePC |
 | 2 | The module on the EeePC, through setup ([steps](#task-2-the-eeepc)) | done 2026-12-29 (suspend and reboot too) | EeePC |
 | 3 | `setup.sh` brings it as an option, like `--ipx` (DKMS), tried in the virtual machine first ([as built](#task-3-as-built)) | done 2026-12-29 | VM |
-| 4 | The keys the session should handle (display switch, touchpad ...), `keys.htm` in the help | built and checked on the bench and in the VM 2026-12-29 ([as built](#task-4-as-built)); on the EeePC 17:32, the user's key test open | bench, VM, EeePC |
+| 4 | The keys the session should handle (display switch, touchpad ...), `keys.htm` in the help | built and checked on the bench and in the VM 2026-12-29 ([as built](#task-4-as-built)); on the EeePC 17:32, all keys work (the user) | bench, VM, EeePC |
 
 ## The bug
 
@@ -184,7 +183,7 @@ The user's yes of 2026-12-29 (16:20) to this list; Fn+F4 (resolution) and Fn+Spa
 | Display key: all four states and round again; monitor pulled out with "other one only" and with "same picture"; plugged in again | VM, two outputs | pass |
 | Driver 20261229 replaced by 20261230: built for 6.12.122 and 7.3.8, loaded on 6.12.122, `KEY_DISPLAY_OFF` and `KEY_F21` in its key map; the firmware's 0xCC switches the screen | VM | pass |
 
-**Not tried until the EeePC:** 0xe9 and 0x6b from the firmware (the made-up table sends only 0xCC), a real touchpad, the intel driver's DPMS, and Fn+F2 against the real switch. Fn+F8 with a monitor needs a VGA monitor, which is not at hand.
+**On the EeePC** (2026-12-29, the user) all five keys work, so what the VM could not show does too: 0xe9 and 0x6b from the firmware (the made-up table sends only 0xCC), a real touchpad, the intel driver's DPMS, and Fn+F2 against the real switch. Still open: Fn+F8 with a monitor needs a VGA monitor, which is not at hand.
 The VM check can be repeated: `tools/eeepc-vm.sh create`, `tools/eeepc-vm.sh bench NAME`.
 
 **On the EeePC (needs a log-off, ask first):** push `next`, checkout, `scripts/setup.sh` with the options used before and `--eeepc`; then `sudo modprobe -r eeepc_wmi && sudo modprobe eeepc-wmi` while nobody is logged on. After the

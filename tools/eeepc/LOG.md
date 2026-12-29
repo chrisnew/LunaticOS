@@ -122,7 +122,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - **What:** the user's yes. Logged off at 17:14 (Solitaire was open); `/tmp/w4w-deploy.sh`, 17:14:19 to 17:32:45 (1106 s): the checkout from cb62ee77 to e02d65bd, `scripts/setup.sh --eeepc --media ...`, `eeepc_wmi` unloaded and loaded again. Wine
   unchanged. `system.reg` and `user.reg` from before are `.local/prefix-*.reg.before-extras107`.
 - **Why:** with the driver loaded, Fn+F7 no longer turned the screen off, and Fn+F3, F8 and F9 did nothing ([plan](../../plans/acpi.md#task-4-as-built)).
-- **Result:** setup exit 0; `eeepc-setup`, `ipx-setup` and `w4w extras --check` pass; DKMS has `lunaticos-eeepc-wmi/20261230` for 7.3.4 in place of 20261229, loaded, with both new codes in its key map. **The user's key test is open.**
+- **Result:** setup exit 0; `eeepc-setup`, `ipx-setup` and `w4w extras --check` pass; DKMS has `lunaticos-eeepc-wmi/20261230` for 7.3.4 in place of 20261229, loaded, with both new codes in its key map. **All keys work** (the user, the same evening; Fn+F8 without a monitor).
 - **Undo:** logged off: the checkout on cb62ee77 and `scripts/setup.sh --eeepc` again; the saved registry files back.
 - **Setup:** yes, `setup.sh --eeepc` (the driver), `bridge-wm/build.sh` and extras 107.
 
