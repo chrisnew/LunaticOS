@@ -66,6 +66,12 @@ through `.local/bridge/win4wine-wine` (`tree` adds the child windows).
   white arrow or a black one: `docker exec -u tester -e DISPLAY=:5 w4w-bench python3 /home/tester/win4wine/tools/cursor-image.py`
   (`--watch S` prints each change). Move the pointer there first with `drive ... move X Y`. On the EeePC: `eee.sh x`.
 
+**Hand longer scenarios to the `bench-driver` agent** (Sonnet, in its own small context): from about five look-and-click steps
+on, when the steps and the expected result are known. Every step done in the main conversation re-reads all of it, and its
+screenshots stay there. Build and `start` first, then give the agent the container, the steps, what should be seen and a
+scratchpad folder for the pictures, and leave that container alone until it reports. Read the picture that proves the result
+yourself. Keep short checks, and bugs whose cause is not known yet, in the main conversation. The agent is for the bench only.
+
 ## Win32 probes
 
 The image has MinGW. To build the probes and run one in the session:
