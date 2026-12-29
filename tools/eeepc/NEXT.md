@@ -11,6 +11,9 @@ What was deployed on 2026-12-29 is checked there ([LOG.md](LOG.md)).
 pushed to GitHub since 2026-12-29. **Do not check out `fork/wine-12` there any more:** it has no webcams, so it would be a step back from
 what is installed.
 
+**Do not deploy, restart or change anything there until the drive swap is done** (2026-12-29: the system is being copied to an SSD by the session "EeePC drive swap"; its entry in
+LOG.md ends this).
+
 ## Ready
 
 Nothing at the moment.

@@ -19,7 +19,7 @@ Linux programs from the Command Prompt, which is enough for those with a window 
 | 4 | `lx -t PROGRAM`: in a Linux terminal, for programs that fill the screen (`top`, `nano`); `lx -b PROGRAM`: do not wait, for programs with a window | open | |
 | 5 | **Help and Support** (the user, 2026-12-29: must be documented there): a section "Linux programs in the Command Prompt" in `linux.htm`, `keys.htm` for Ctrl+C, Ctrl+Z and Ctrl+Break; what does not work in `problems.htm`. Not done without it | the section is there since 2026-12-29 and looked at; to be brought up to date with tasks 3 and 4 | bench |
 | 6 | docs/architecture.md, a picture in docs/showcase.md, perhaps an item in `trivia.js` | the first two done 2026-12-29, with a picture from the EeePC | bench, EeePC |
-| 7 | The EeePC: how long `lx` takes to start on the Atom, AltGr on the German keyboard | **done 2026-12-29**: 0.43 to 0.50 s per start, ten in a row; `@{}[]\|\\~` arrive; `more` pages `lx`'s output. Umlauts look wrong, but in `cmd.exe` without `lx` too | EeePC |
+| 7 | The EeePC: how long `lx` takes to start on the Atom, AltGr on the German keyboard | **done 2026-12-29**: 0.43 to 0.50 s per start, ten in a row, with a copy of the whole disk running; `@{}[]\|\\~` arrive; `more` pages `lx`'s output. Umlauts look wrong, but in `cmd.exe` without `lx` too | EeePC |
 
 ## Decisions
 
