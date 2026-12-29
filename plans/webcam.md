@@ -6,7 +6,11 @@ plugged in, with XP's own folder and wizard.
 There, with the kernel's own pretend camera (`vivid`), a camera appeared in My Computer, took a picture, was pulled out while it filmed (the window went back to
 My Computer) and was plugged in again.
 **Installed on the EeePC on 2026-12-28, 14:06** (extras 103, Wine up to L0076; [LOG.md](../tools/eeepc/LOG.md)), not yet tried there in a session.
-**Next:** the rest of task 4, its measurements and the user's look at the picture. It needs the user's USB camera plugged in (none was, 13:16).
+**Next:** the rest of task 4, its measurements and the user's look at the picture. It needs a camera: the EeePC's own (task 0, looked into on
+2026-12-28, 23:40) or the user's USB camera (none was plugged in).
+**Task 0, open question to the user:** the built-in camera does not connect, and it looks like a bad contact ([findings](#the-built-in-camera-2026-12-28-2340)). Opening the
+shutter and moving the lid did not help. Left: a full power-off (charger and battery out) with a look for the camera in the BIOS setup, then opening the machine to check the cable; or
+they plug in the USB camera and task 4 goes on with that (recommended before the event).
 
 Goal, in this order:
 
@@ -23,7 +27,7 @@ only the move to Wine 12, so it went back to 863fd0aa and everything after that 
 
 | # | Task | Size | When | Status | Where checked | Commit |
 |---|---|---|---|---|---|---|
-| 0 | The EeePC's own camera: find out whether it can be switched on | small, the user | before the event | open | | |
+| 0 | The EeePC's own camera: find out whether it can be switched on | small, the user | before the event | in work: no switch in software; probably a bad contact ([findings](#the-built-in-camera-2026-12-28-2340)) | EeePC | |
 | 1 | A test camera for the bench, and a probe | small | before the event | **done 2026-12-28** | bench | `bench: a pretend camera …` |
 | 2 | Wine built with libv4l2, and setup brings it | small | before the event | **done 2026-12-28**, with Wine L0060, which it needed | bench, virtual machine | `wine: built with libv4l2 …`, `Wine L0060` |
 | 3 | Wine: wait for the next frame instead of asking for it without a pause | small | before the event | **done 2026-12-28** (Wine L0062) | bench | `Wine L0062` |
@@ -191,6 +195,24 @@ Taken without asking: Movie Maker, NetMeeting and scanners are not part of this.
 - `asus_wmi` is loaded, `eeepc_wmi` is not. The firmware has the event ID that `eeepc_wmi` looks for (`ABBC0F72-8EA1-11D1-00A0-C90629100000`), and
   that driver can offer a switch for the camera (`/sys/devices/platform/eeepc-wmi/camera`). Whether it does on this model is not known.
 - libv4l2 is installed there already, and the user is in the group `video`.
+
+### The built-in camera (2026-12-28, 23:40)
+
+Looked at over ssh; nothing was changed. The user opened the camera's shutter at about 23:41: no `/dev/video*`, no kernel message.
+
+- **No driver and no hotkey can switch it on.** In the firmware (its DSDT, disassembled here with `iasl`), `DEVS`, the method behind `eeepc_wmi`, knows Wi-Fi,
+  Bluetooth, 3G, the display and USB charging, but not the camera (0x00060013); `DSTS` reports 0 for it. No hotkey handler touches a camera either. So step 2 of
+  task 0 cannot help, and `eeepc_wmi` was not loaded.
+- **Something is wired to the internal USB port 6** (`usb1-port6`, as USB 1.1 `usb4-port2`), and it does not connect properly. 7 is Bluetooth, 8 belongs to the
+  3G slot, the card reader is on 5, so 6 is most likely the camera (not proven: it never gave its name).
+- The kernel log (from 2026-11-22) has errors on that port on 2026-12-28 only: 02:11, 02:47 to 02:51, 08:58, 09:00, 09:28, 11:33 and 12:03, "Cannot enable. Maybe the USB
+  cable is bad?", `port 6 reset error -110` and `error -71`. A few times it showed up as a *low-speed* device, which a camera never is; one of the two data
+  lines missing would look like that. That it comes and goes without a reboot speaks for a bad contact (the cable through the lid's hinge, or its plug), not for the BIOS.
+- The errors do not come from the floppy drive or another device: nothing was plugged in or out at those times (the drive came at 13:21, after the last of them),
+  no `sudo` command ran, and no port reported over-current. The user does not remember what happened then.
+- At 23:41 the port was quiet: powered, nothing connected.
+- The user then moved the lid a few times while the port was watched (until 23:47): no reaction, still nothing connected.
+- Watch it: `ssh cr-eeepc 'sudo -n journalctl -kf -n0 | grep --line-buffered -E "usb1-port6|usb4-port2|usb (1-6|4-2)[: ]|port 6 reset|uvcvideo"'`
 
 ### The bench
 
