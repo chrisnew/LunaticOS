@@ -31,7 +31,8 @@ Menu Internet Applications registered under Software\Clients\StartMenuInternet
 and Software\Clients\Mail (https://learn.microsoft.com/windows/win32/shell/start-menu-reg).
 They are registered here as the Linux desktop's web browser (xdg-settings) and
 mailto handler (xdg-mime), started through linux-launch.exe with their own
-icons. Below them, as on XP, come the most used programs, XP's own list: a
+icons. A Windows mail program (Outlook) stays registered, and stays "E-mail"
+if it was. Below them, as on XP, come the most used programs, XP's own list: a
 new user's starts with a few KDE essentials, recorded as used once in XP's
 usage data. To pin programs of your own, list desktop file IDs in pins.txt
 (one per line, at the project root). The Start menu keeps the height of its
@@ -194,7 +195,12 @@ func registerClients(base []string, prefix, wine string, links *pyjson.Object) (
 	lines := []string{"Windows Registry Editor Version 5.00", ""}
 	clients := `HKEY_LOCAL_MACHINE\Software\Clients`
 	// Start over: earlier registrations (Wine's winebrowser.exe among them).
-	lines = append(lines, "[-"+clients+`\StartMenuInternet]`, "", "[-"+clients+`\Mail]`, "")
+	lines = append(lines, "[-"+clients+`\StartMenuInternet]`, "")
+	mail := readMail(base, prefix, wine)
+	for _, key := range mail.stale {
+		lines = append(lines, "[-"+clients+`\Mail\`+key+"]", "")
+	}
+	lines = append(lines, mail.repair...)
 	if browser != "" {
 		// XP's explorer realigns the Internet item with the program that opens
 		// http links; both are our stand-in (also named iexplore.exe), which
@@ -209,7 +215,6 @@ func registerClients(base []string, prefix, wine string, links *pyjson.Object) (
 	}
 	if mailer != "" {
 		key := strings.TrimSuffix(mailer, ".desktop")
-		lines = append(lines, "["+clients+`\Mail]`, `@="`+key+`"`, "")
 		// A mail client opens its inbox; a browser handling mailto opens a new message.
 		// Through the mailer's own launcher, so that it is not also counted as
 		// a most used program.
@@ -226,18 +231,27 @@ func registerClients(base []string, prefix, wine string, links *pyjson.Object) (
 		}
 		lines = append(lines, clientKeys(clients+`\Mail`, key, e, mailer, command)...)
 	}
+	standard := mail.standard(strings.TrimSuffix(mailer, ".desktop"))
+	if standard != "" {
+		lines = append(lines, "["+clients+`\Mail]`, `@="`+regString(standard)+`"`, "")
+	} else {
+		lines = append(lines, "["+clients+`\Mail]`, `@=-`, "")
+	}
 	// XP's full right column. StartMenuInit: XP's first logon would clear the
 	// usage data and the pins.
 	advanced := `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced`
 	lines = append(lines, "["+advanced+"]", `"Start_ShowNetPlaces"=dword:00000001`,
 		`"StartMenuInit"=dword:00000002`, "")
-	// The user's choice wins over the machine's on XP: leave none behind.
-	lines = append(lines, `[-HKEY_CURRENT_USER\Software\Clients\StartMenuInternet]`, "",
-		`[-HKEY_CURRENT_USER\Software\Clients\Mail]`, "")
+	// The user's choice wins over the machine's on XP: leave none behind, unless
+	// it is a Windows mail program that is still there.
+	lines = append(lines, `[-HKEY_CURRENT_USER\Software\Clients\StartMenuInternet]`, "")
+	if !mail.keepUser {
+		lines = append(lines, `[-HKEY_CURRENT_USER\Software\Clients\Mail]`, "")
+	}
 	env := winerun.Env(base, "WINEPREFIX="+prefix, "WINEDEBUG=-all")
 	// The 32-bit view, which XP Explorer reads.
 	xputil.Regedit(wine, env, "clients.reg", nil, strings.Join(lines, "\r\n")+"\r\n")
-	return browser, mailer
+	return browser, standard
 }
 
 func truthy(v any) bool {
