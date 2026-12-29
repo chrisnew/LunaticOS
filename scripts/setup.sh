@@ -51,6 +51,11 @@
 #                  default), 802.3, EtherII or SNAP
 #   --ipx-device D only this network card (or a layer 2 VPN's, such as tap0); "auto" for
 #                  the wired card that has a cable (the default)
+#   --eeepc        on an ASUS Eee PC whose special keys do nothing because Linux's driver
+#                  for them refuses to load (plans/acpi.md; seen on the 1015PEM): that
+#                  driver with a fix, built with DKMS. The keys and the switches for
+#                  Wi-Fi and Bluetooth are there after a restart. Kept in later runs;
+#                  --no-eeepc takes it back
 #   --no-shadowfb  on a virtual machine whose graphics card X draws into directly
 #                  (QEMU's standard VGA, Hyper-V, VirtualBox's VBoxVGA/VBoxSVGA),
 #                  do not make X draw in memory first (see "Virtual machines" below)
@@ -79,6 +84,7 @@ shadowfb=yes
 mono=yes
 ipx=
 ipx_options=()
+eeepc=
 while (($#)); do
     case $1 in
         --media) media=${2:?--media needs a path}; shift 2 ;;
@@ -95,6 +101,8 @@ while (($#)); do
         --no-mono) mono=no; shift ;;
         --ipx) ipx=yes; shift ;;
         --no-ipx) ipx=no; shift ;;
+        --eeepc) eeepc=yes; shift ;;
+        --no-eeepc) eeepc=no; shift ;;
         --ipx-frame) ipx_options+=(--frame "${2:?--ipx-frame needs 802.2, 802.3, EtherII or SNAP}"); shift 2 ;;
         --ipx-device) ipx_options+=(--device "${2:?--ipx-device needs a network card or auto}"); shift 2 ;;
         --wine-install) prebuilt=$(realpath -e -- "${2:?--wine-install needs a directory}"); shift 2 ;;
@@ -112,6 +120,8 @@ done
     { printf -- '--wpf-rendering is hardware or software\n' >&2; exit 2; }
 # IPX once set up stays (session/ipx-setup.c keeps its frame type and card too)
 [[ -n $ipx || ! -e /etc/systemd/system/win4wine-ipx.service ]] || ipx=yes
+# So does the Eee PC's driver (session/eeepc-setup.c)
+[[ -n $eeepc ]] || ! compgen -G '/usr/src/lunaticos-eeepc-wmi-*' >/dev/null || eeepc=yes
 [[ ${#ipx_options[@]} -eq 0 || $ipx == yes ]] || { printf -- '--ipx-frame and --ipx-device need --ipx\n' >&2; exit 2; }
 [[ -z $media ]] || media=$(realpath -e -- "$media")
 [[ $EUID -ne 0 ]] || { printf 'Run this as the user who will log in, not as root\n' >&2; exit 2; }
@@ -238,10 +248,12 @@ if command -v pulseaudio >/dev/null && ! command -v pipewire-pulse >/dev/null; t
 else
     packages+=(libspa-0.2-bluetooth)
 fi
-if [[ $ipx == yes ]]; then
-    # The IPX module is built for this kernel and for later ones (DKMS); tcpdump shows
-    # which frame type the other computers use (docs/ipx.md), also where there is no internet
-    packages+=(dkms tcpdump)
+# tcpdump shows which frame type the other computers use (docs/ipx.md), also where there
+# is no internet
+[[ $ipx != yes ]] || packages+=(tcpdump)
+if [[ $ipx == yes || $eeepc == yes ]]; then
+    # The modules are built for this kernel and for later ones (DKMS)
+    packages+=(dkms)
     [[ -e /lib/modules/$(uname -r)/build ]] || sudo apt-get update
     # Their headers, in the version of the installed kernel: the meta package of the
     # kernel's own suite (backports), which then follows its upgrades
@@ -463,6 +475,18 @@ if [[ $ipx == yes ]]; then
     fi
 elif [[ $ipx == no ]]; then
     sudo "$local/bridge/ipx-setup" --undo
+fi
+# The Eee PC's special keys (--eeepc; session/eeepc-setup.c, "--undo" takes it back).
+# The session does not need it either.
+if [[ $eeepc == yes ]]; then
+    if ! sudo "$local/bridge/eeepc-setup" --check; then
+        sudo "$local/bridge/eeepc-setup" ||
+            printf "The Eee PC's driver is not complete (see above); the setup goes on without it\n" >&2
+    fi
+elif [[ $eeepc == no ]]; then
+    sudo "$local/bridge/eeepc-setup" --undo
+elif "$local/bridge/eeepc-setup" --wanted; then
+    printf "Linux's driver for this Eee PC's special keys does not load: setup.sh --eeepc installs one that does\n"
 fi
 # polkit 126 and later (Arch Linux) have no setuid helper; the permission prompt
 # (greeter/permission.c) asks the helper through polkit's socket instead. The

@@ -76,7 +76,8 @@ LunaticOS is a fork of [win4wine](https://github.com/mikuta0407/win4wine) and ke
 ## License and trademarks
 
 [LGPL-2.1-or-later](LICENSE), as Wine, for the code and patches in this repository, except `wayland/patches/labwc/`
-(GPL-2.0-only), `wayland/patches/wlroots/` (MIT) and `third_party/ipx/` (GPL-2.0, Linux's former IPX code). Use at your own risk.
+(GPL-2.0-only), `wayland/patches/wlroots/` (MIT), `third_party/ipx/` (GPL-2.0, Linux's former IPX code) and
+`third_party/eeepc-wmi/` (GPL-2.0 or later, a Linux driver with a fix). Use at your own risk.
 
 LunaticOS is unofficial and not affiliated with or endorsed by Microsoft, the Debian Project or the Wine project. Windows and
 Windows XP are trademarks of Microsoft Corporation; Debian is a registered trademark of Software in the Public Interest, Inc.

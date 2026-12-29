@@ -150,6 +150,8 @@ helper bluetooth-setup session/bluetooth-setup.c glib-2.0
 # service's program (root; only the C library) and its set-up. plans/ipx.md
 root_helper win4wine-ipx-bind session/ipx-bind.c
 helper ipx-setup session/ipx-setup.c glib-2.0
+# The Eee PC's hotkey driver (scripts/setup.sh --eeepc): its set-up. plans/acpi.md
+helper eeepc-setup session/eeepc-setup.c glib-2.0
 # Its shortcuts in My Network Places, written after each change.
 helper network-shortcuts session/network-shortcuts.c gio-2.0 -I"$root/session" "$root/session/w4w.c" -lm
 # XP's lock screen, its Welcome screen (greeter/welcome.c).

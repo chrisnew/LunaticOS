@@ -51,6 +51,8 @@ scripts/setup.sh --media /path/to/WindowsXPSP3.iso --greeter
 | `--ipx-frame F` | with `--ipx`, the frame type, the same as on the other machines: `802.2` (default), `802.3`, `EtherII` or `SNAP` |
 | `--ipx-device D` | with `--ipx`, only this network card, or a layer 2 VPN's (`tap0`); `auto` (default) takes the wired card with a cable |
 | `--no-ipx` | take IPX back |
+| `--eeepc` | on an ASUS Eee PC whose special keys do nothing because Linux's driver for them refuses to load (seen on the 1015PEM; setup says so when it finds one): installs `dkms`, the kernel headers and that driver with a fix. It is loaded after a restart. Only for Debian 13's kernels 6.12 and 7.3; others keep their own. Kept in later runs |
+| `--no-eeepc` | take that driver back |
 | `--no-shadowfb` | on a virtual machine, leave the way X draws as it is (step 9 of "2. What the script does") |
 
 If it fails, just run it again: finished steps are skipped. Everything it builds stays in `.local/` of this checkout.
@@ -234,6 +236,7 @@ sudo rm /usr/share/xsessions/xp-shell.desktop /usr/local/bin/xp-shell-session   
 sudo rm /usr/share/wayland-sessions/xp-shell-wayland.desktop /usr/local/bin/xp-shell-wayland-session   # and the Wayland one
 .local/bridge/linux-apps .local/prefix --wine .local/wine-install/bin/wine --remove   # remove the Start menu entries it made
 sudo .local/bridge/ipx-setup --undo   # remove IPX, its kernel module and its service (setup.sh --ipx)
+sudo .local/bridge/eeepc-setup --undo # remove the Eee PC's driver (setup.sh --eeepc); Linux's own from the next start on
 sudo rm -f /etc/X11/xorg.conf.d/20-win4wine-shadowfb.conf   # remove the virtual machine's X setting (from the next start of X)
 sudo .local/bridge/samba-setup --undo            # Samba's smb.conf as it was, without the polkit rule
 .local/bridge/smb-share --clear                   # the entries on the folders above shares (as the user)

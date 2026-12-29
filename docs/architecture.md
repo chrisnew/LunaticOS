@@ -1373,6 +1373,17 @@ For network games of the 1990s against real Windows 9x machines ([plans/ipx.md](
 - **DirectPlay**: Wine's cannot create a session and has no IPX, so `w4w extras` puts XP's (`dplayx.dll`, `dpwsockx.dll`,
   `dplaysvr.exe` and the modem and serial connections) into `syswow64`, native for every 32-bit program.
 
+## The Eee PC's special keys
+
+Only with `scripts/setup.sh --eeepc` ([plans/acpi.md](../plans/acpi.md)). Linux's `eeepc-wmi` driver, which reports the Eee PC's Fn keys and has the
+switches (rfkill) for Wi-Fi and Bluetooth, refuses to load on the 1015PEM: it takes the firmware's old interface for active although
+the firmware has turned it off. `third_party/eeepc-wmi` is that driver with the check corrected.
+`session/eeepc-setup.c` (`.local/bridge/eeepc-setup`, run as root) installs its source for DKMS, whose module comes before the kernel's own.
+
+It shares structures with the kernel's `asus-wmi` module, so `dkms.conf` limits it to the kernel series that were compared
+([ORIGIN.md](../third_party/eeepc-wmi/ORIGIN.md)); on any other the kernel's own driver stays. What both this and IPX need for DKMS is in
+`session/dkms-setup.h`.
+
 ## The Recycle Bin
 
 XP's own shell32 does all of it: a deleted file moves to `RECYCLER\<user SID>` on its drive under a new name (`D`, the drive's
