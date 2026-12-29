@@ -19,7 +19,7 @@ one there makes Linux programs trust it too, and deleting one ends that, after t
 | 3 | Wine passes changes of the machine's root store on to the helper (Wine L0082) | done 2026-12-29 | bench |
 | 4 | Chromium, through the hook of `update-ca-certificates` | done 2026-12-29 | container with Debian's Chromium 156 |
 | 5 | Help and Support (`certs.htm`), showcase, docs | done 2026-12-29; the picture is from the EeePC | bench |
-| 6 | The EeePC, with the collected deployment ([NEXT.md](../tools/eeepc/NEXT.md)) | **done 2026-12-29**: with the real prompt, a made-up authority is trusted 17.5 s after the password (also by the running Chromium) and gone 9.6 s after the one for deleting it; the console opens in about 25 s | EeePC |
+| 6 | The EeePC, with the collected deployment ([NEXT.md](../tools/eeepc/NEXT.md)) | **done 2026-12-29**: with the real prompt, a made-up authority is trusted 17.5 s after the password (also by the running Chromium) and gone 9.6 s after the one for deleting it; the console opens in about 25 s (all with a copy of the whole disk running) | EeePC |
 
 ## Decisions
 

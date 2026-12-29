@@ -114,8 +114,8 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   `.local/backup-2026-12-29-collected/`; the waiting Wine renamed to `wine-install` (the former `wine-install-old`, cd0afdcf…, is gone, as with `--deploy`); the checkout from 020d561c to 4239ab03; then
   `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (log `~/setup-2026-12-29-collected.log`).
 - **Why:** what [NEXT.md](NEXT.md) had collected; its list and what is left to check are there.
-- **Result:** setup ended without an error after **667 s**: 79 s for the files from the CD (groups `accessories` and `mmc`), 540 s for the prefix (290 s on the same day with extras 108; the cause was not
-  looked into), and it "Took the bridge from .local/prebuilt" (6 s instead of 9 minutes). No packages were installed. New in the system, by `account-setup`: `/usr/local/libexec/win4wine-certificates`
+- **Result:** setup ended without an error after **667 s**: 79 s for the files from the CD (groups `accessories` and `mmc`), 540 s for the prefix (290 s on the same day with extras 108). **All times in this
+  entry were taken while an rsync of the whole disk to an SSD ran** (since 22:30:49, for the drive swap), which probably explains it; without it they should be shorter, and it "Took the bridge from .local/prebuilt" (6 s instead of 9 minutes). No packages were installed. New in the system, by `account-setup`: `/usr/local/libexec/win4wine-certificates`
   and `/etc/ca-certificates/update.d/lunaticos-chromium`. Checked over ssh, logged off: `w4w extras --check`, `account-setup`, `samba-setup`, `bluetooth-setup` and `eeepc-setup --check` pass; no CD files are missing; `HKLM\Software\Clients\Mail` is
   "Microsoft Outlook" and `StartMenuInternet` is Chromium; the 32-bit web engine is XP's `mshtml.dll`. 
   Logged on at 22:44 and checked in the session, with the user's yes: "8 xterm" in the taskbar beside xclock and xeyes; `lx` starts in 0.43 to 0.50 s (ten in a row), with AltGr characters, exit codes and Ctrl+C;

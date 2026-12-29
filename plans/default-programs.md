@@ -48,4 +48,7 @@ arrive, and the list in XP had nothing to choose from.
 
 ## Left out
 
+- Not tried: while nobody has set a default in Linux (no line for `mailto` in `mimeapps.list`), GLib takes an installed program by itself, and
+  installing another one may change which. `linux-apps` cannot tell that from a change made by the user, so it could take "E-mail" away from
+  Outlook. It needs two Linux mail programs; choosing Outlook again in Customize Start Menu puts it back.
 - Linux handing `mailto` links to Outlook when Outlook is chosen in XP: Linux programs keep using a Linux mail program.
