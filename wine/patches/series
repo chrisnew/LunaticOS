@@ -296,6 +296,7 @@ L0076-combase-call-context.patch
 L0079-rpcrt4-embedded-interface-size.patch
 L0085-shlwapi-xp-extension-ordinals.patch
 L0086-urlmon-xp-mshtml-controls.patch
+L0087-ieframe-host-services.patch
 L0070-twaindsm-parent-window.patch
 L0071-sane-ds-keep-scan-source.patch
 L0072-sane-ds-picture-resolution.patch

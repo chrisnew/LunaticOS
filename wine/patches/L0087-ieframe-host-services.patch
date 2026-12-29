@@ -1,0 +1,95 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] ieframe: Pass on a page's request for a service to the program around the control
+
+Purpose: Outlook XP's own pages may fill their controls with data (the
+PARAMs of Outlook Today's three lists: calendar, tasks, messages).
+Windows behavior: a program that hosts the WebBrowser control can offer
+services through its client site's IServiceProvider, among them a security
+manager for its pages (documented: IInternetSecurityManager, "Implementing a
+Custom Security Manager").
+Wine before: the control's site refused every service that it does not have
+itself. mshtml then went by the zone's policy, under which a control that is not
+marked as safe gets no parameters, so all three lists were the calendar's.
+Change: the control keeps the IServiceProvider of its client site while it has
+that site, and asks it for the services that it does not have itself.
+Evidence: tests/browser-host.c hosts the control and waits for the page to ask
+for IInternetSecurityManager; it never did before. Outlook Today shows the
+messages in Inbox, Drafts and Outbox, today's appointments and the tasks.
+Scope: every program that hosts the control and has services.
+Upstream: good: documented hosting behaviour, and small; the probe can become a test in ieframe's webbrowser.c
+---
+ dlls/ieframe/client.c    | 6 ++++++
+ dlls/ieframe/dochost.c   | 5 +++++
+ dlls/ieframe/ieframe.h   | 1 +
+ dlls/ieframe/oleobject.c | 6 ++++++
+ 4 files changed, 18 insertions(+)
+
+diff --git a/dlls/ieframe/client.c b/dlls/ieframe/client.c
+index a09fa53..df8177e 100644
+--- a/dlls/ieframe/client.c
++++ b/dlls/ieframe/client.c
+@@ -697,6 +697,12 @@ static HRESULT WINAPI ClServiceProvider_QueryService(IServiceProvider *iface, RE
+         return INewWindowManager_QueryInterface(&This->nwm.INewWindowManager_iface, riid, ppv);
+     }
+ 
++    /* A program that hosts the control may serve the page itself, for instance with a security manager of its own. */
++    if(This->host_services) {
++        TRACE("(%p)->(%s %s %p) asking the host\n", This, debugstr_guid(guidService), debugstr_guid(riid), ppv);
++        return IServiceProvider_QueryService(This->host_services, guidService, riid, ppv);
++    }
++
+     FIXME("(%p)->(%s %s %p)\n", This, debugstr_guid(guidService), debugstr_guid(riid), ppv);
+ 
+     return E_NOINTERFACE;
+diff --git a/dlls/ieframe/dochost.c b/dlls/ieframe/dochost.c
+index ee1d2ff..214591c 100644
+--- a/dlls/ieframe/dochost.c
++++ b/dlls/ieframe/dochost.c
+@@ -672,6 +672,11 @@ void release_dochost_client(DocHost *This)
+         This->hostui = NULL;
+     }
+ 
++    if(This->host_services) {
++        IServiceProvider_Release(This->host_services);
++        This->host_services = NULL;
++    }
++
+     if(This->client_disp) {
+         IDispatch_Release(This->client_disp);
+         This->client_disp = NULL;
+diff --git a/dlls/ieframe/ieframe.h b/dlls/ieframe/ieframe.h
+index 602bb1c..4891e7c 100644
+--- a/dlls/ieframe/ieframe.h
++++ b/dlls/ieframe/ieframe.h
+@@ -127,6 +127,7 @@ struct DocHost {
+ 
+     IDispatch *client_disp;
+     IDocHostUIHandler *hostui;
++    IServiceProvider *host_services;
+     IOleInPlaceFrame *frame;
+     IOleCommandTarget *olecmd;
+ 
+diff --git a/dlls/ieframe/oleobject.c b/dlls/ieframe/oleobject.c
+index 7c4c211..d1f1f09 100644
+--- a/dlls/ieframe/oleobject.c
++++ b/dlls/ieframe/oleobject.c
+@@ -460,6 +460,7 @@ static HRESULT WINAPI OleObject_SetClientSite(IOleObject *iface, LPOLECLIENTSITE
+ {
+     WebBrowser *This = impl_from_IOleObject(iface);
+     IDocHostUIHandler *hostui;
++    IServiceProvider *host_services;
+     IOleCommandTarget *olecmd;
+     BOOL get_olecmd = TRUE;
+     IOleContainer *container;
+@@ -507,6 +508,11 @@ static HRESULT WINAPI OleObject_SetClientSite(IOleObject *iface, LPOLECLIENTSITE
+     if(SUCCEEDED(hres))
+         This->doc_host.hostui = hostui;
+ 
++    hres = IOleClientSite_QueryInterface(This->client, &IID_IServiceProvider,
++            (void**)&host_services);
++    if(SUCCEEDED(hres))
++        This->doc_host.host_services = host_services;
++
+     if(get_olecmd) {
+         hres = IOleClientSite_GetContainer(This->client, &container);
+         if(SUCCEEDED(hres)) {
