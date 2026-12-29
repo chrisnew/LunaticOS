@@ -15,6 +15,7 @@ what is installed.
 | What | Needs |
 |---|---|
 | The bridge and `w4w` built here (7e8e4574, no change for the user) | the checkout on that commit or a later one, then `scripts/setup.sh`, or `w4w/build.sh` and `bridge-wm/build.sh`. Copied to `.local/prebuilt` there on 2026-12-29; the first time it is used: note whether it says "Took the bridge from .local/prebuilt", and the time |
+| `lx`: Linux programs in the Command Prompt ([plan](../../plans/lx.md), tasks 1 and 2; 6f6ce57c, bench 2026-12-29) | the bridge (`lx.exe`, `lx-run`) and extras 109, so the prefix steps; no new Wine. Then check (task 7): how long `lx` takes to start on the Atom, AltGr on the German keyboard; the picture |
 | The taskbar groups Linux windows by program, no longer as "3 proxy" (9bb53578, Wine L0080, WM and proxy; bench 2026-12-29) | a new Wine **and** the bridge, both (with only one of them it stays "proxy"), so a log-off; extras' `Version` is unchanged. Then check: xterm, xclock and xeyes have a button each; with many terminals open they become "N xterm" with xterm's icon. Take the picture there for [showcase.md](../../docs/showcase.md) (`taskbar-linux-groups.png` is from the bench) |
 
 **On a slow network** send the release build with `rsync -az --checksum --copy-dest=../wine-install .local/wine-install-release/ cr-eeepc:win4wine/.local/wine-install.rsync/` (1 MB in a minute; the full copy of
