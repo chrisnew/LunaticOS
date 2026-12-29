@@ -8,6 +8,7 @@ desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
 dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv ''
 owners.tsv ''
+programs.tsv ''
 geometry.tsv ''
 shellkeys.tsv None
 hung.tsv None
@@ -24,6 +25,7 @@ dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
 native-a viewable (0, 0, 500, 300, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t1\t1\tTab here é ÿ�(\n'
 owners.tsv ''
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 0 0 500 300 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -43,6 +45,7 @@ native-a viewable (0, 0, 500, 300, 0) WM_STATE [1, 0] state [] extents []
 native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tTab here é ÿ�(\nnative-b\t0\t1\t1\tLatin é name\n'
 owners.tsv ''
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 0 0 500 300 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -65,6 +68,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 0 0 500 300 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -88,6 +92,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 0 0 500 300 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -111,6 +116,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 26 59 500 300 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -134,6 +140,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 44 80 500 300 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -157,6 +164,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 44 80 592 366 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -180,6 +188,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -203,6 +212,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t1\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 1 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -226,6 +236,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t1\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 0 26 1024 544 1 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -249,6 +260,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t1\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -272,6 +284,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state ['_NET_WM_STATE_
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t1\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -295,6 +308,7 @@ native-b unmapped (100, 100, 300, 200, 0) WM_STATE [3, 0] state ['_NET_WM_STATE_
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t1\t1\tTab here é ÿ�(\nnative-b\t1\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -318,6 +332,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tTab here é ÿ�(\nnative-b\t0\t1\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -341,6 +356,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t1\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 1 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -364,6 +380,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t1\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -387,6 +404,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c unmapped (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t1\t0\t1\tTab here é ÿ�(\nnative-b\t0\t1\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -410,6 +428,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c unmapped (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t1\t0\t1\tTab here é ÿ�(\nnative-b\t0\t1\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -433,6 +452,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tTab here é ÿ�(\nnative-b\t0\t1\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -456,6 +476,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t1\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -479,6 +500,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t1\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -502,6 +524,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t1\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -525,6 +548,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t1\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -548,6 +572,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t1\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -571,6 +596,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t1\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -594,6 +620,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t1\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 0 26 1024 544 1 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -617,6 +644,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t1\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 0 26 1024 544 1 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -640,6 +668,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t1\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -663,6 +692,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tTab here é ÿ�(\nnative-b\t0\t1\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -686,6 +716,7 @@ native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t1\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -710,6 +741,7 @@ native-f viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state ['_NET_WM_STATE_FUL
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\nnative-f\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\nnative-f 50 50 320 200 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -735,6 +767,7 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 wine-f viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state ['_NET_WM_STATE_FULLSCREEN'] extents []
 windows.tsv 'native-a\t0\t0\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\nnative-f\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\nnative-f 50 50 320 200 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -760,6 +793,7 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 wine-f gone
 windows.tsv 'native-a\t0\t0\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -785,6 +819,7 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 show-desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state ['_NET_WM_STATE_FULLSCREEN'] extents []
 windows.tsv 'native-a\t0\t0\t1\tTab here é ÿ�(\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -810,6 +845,7 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 show-desktop gone
 windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 570\nnative-b 100 100 300 200 0 0 0 1024 570\nowned-c 0 0 900 570 0 0 0 1024 570\n'
 shellkeys.tsv None
 hung.tsv None
@@ -835,6 +871,7 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 show-desktop gone
 windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 560\nnative-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv None
 hung.tsv None
@@ -860,6 +897,7 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 560\nnative-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv None
 hung.tsv None
@@ -886,6 +924,7 @@ popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 560\nnative-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv None
 hung.tsv None
@@ -913,6 +952,7 @@ popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t1\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 560\nnative-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv None
 hung.tsv None
@@ -941,6 +981,7 @@ popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t1\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 560\nnative-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv None
 hung.tsv None
@@ -970,6 +1011,7 @@ popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t1\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 560\nnative-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv None
 hung.tsv None
@@ -999,6 +1041,7 @@ popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t1\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 560\nnative-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv None
 hung.tsv None
@@ -1028,6 +1071,7 @@ popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 560\nnative-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv None
 hung.tsv None
@@ -1058,6 +1102,7 @@ saver viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state ['_NET_WM_STATE_ABOVE'
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 560\nnative-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv None
 hung.tsv None
@@ -1088,6 +1133,7 @@ saver viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state ['_NET_WM_STATE_ABOVE'
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 560\nnative-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv None
 hung.tsv None
@@ -1120,6 +1166,7 @@ saver-logo viewable (60, 300, 200, 60, 0) WM_STATE [1, 0] state ['_NET_WM_STATE_
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\nsaver-logo\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\nsaver-logo\ttest.scr\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 560\nnative-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\nsaver-logo 60 300 200 60 0 0 0 1024 560\n'
 shellkeys.tsv None
 hung.tsv 'saver\t60\t0\t0\n'
@@ -1151,6 +1198,7 @@ saver-logo viewable (60, 300, 200, 60, 0) WM_STATE [1, 0] state ['_NET_WM_STATE_
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t1\t1\tLatin é name\nowned-c\t0\t0\t1\t\nsaver-logo\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\nsaver-logo\ttest.scr\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 560\nnative-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\nsaver-logo 60 300 200 60 0 0 0 1024 560\n'
 shellkeys.tsv None
 hung.tsv 'saver\t60\t0\t0\n'
@@ -1183,6 +1231,7 @@ saver-logo gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t1\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 560\nnative-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv None
 hung.tsv ''
@@ -1214,6 +1263,7 @@ saver-small viewable (40, 40, 300, 200, 0) WM_STATE [1, 0] state [] extents []
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\nsaver-small\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\nsaver-small\ttest.scr\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 560\nnative-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\nsaver-small 40 40 300 200 0 0 0 1024 560\n'
 shellkeys.tsv None
 hung.tsv ''
@@ -1245,6 +1295,7 @@ saver-small viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\nsaver-small\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\nsaver-small\ttest.scr\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 560\nnative-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\nsaver-small 0 0 1024 600 0 0 0 1024 560\n'
 shellkeys.tsv None
 hung.tsv ''
@@ -1276,6 +1327,7 @@ saver-small gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 560\nnative-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv None
 hung.tsv ''
@@ -1307,6 +1359,7 @@ saver-small gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 windows.tsv 'native-a\t0\t1\t1\tNew title\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 560\nnative-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv None
 hung.tsv ''
@@ -1348,6 +1401,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t1\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
 geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 560\nnative-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -1379,6 +1433,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-b\t0\t1\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'native-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -1408,6 +1463,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -1438,6 +1494,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\nhung\t80\t0\t0\n'
@@ -1468,6 +1525,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\nhung\t80\t1\t0\n'
@@ -1499,6 +1557,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\nhung\t80\t1\t1\n'
@@ -1530,6 +1589,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\nhung\t80\t1\t1\n'
@@ -1561,6 +1621,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\nghost\t90\t0\t0\n'
@@ -1592,6 +1653,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -1623,6 +1685,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -1658,6 +1721,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nowner-g\t0\t0\t1\t\ndialog-h\t0\t0\t1\t\ndialog-i\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\ndialog-h\towner-g\ndialog-i\tdialog-h\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nowner-g 48 88 400 300 0 0 0 1024 560\ndialog-h 250 150 200 120 0 0 0 1024 560\ndialog-i 290 170 120 80 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -1693,6 +1757,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nowner-g\t1\t0\t1\t\ndialog-h\t0\t0\t1\t\ndialog-i\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\ndialog-h\towner-g\ndialog-i\tdialog-h\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nowner-g 48 88 400 300 0 0 0 1024 560\ndialog-h 250 150 200 120 0 0 0 1024 560\ndialog-i 290 170 120 80 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -1728,6 +1793,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nowner-g\t0\t1\t1\t\ndialog-h\t0\t0\t1\t\ndialog-i\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\ndialog-h\towner-g\ndialog-i\tdialog-h\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nowner-g 48 88 400 300 0 0 0 1024 560\ndialog-h 250 150 200 120 0 0 0 1024 560\ndialog-i 290 170 120 80 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -1763,6 +1829,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nowner-g\t1\t0\t1\t\ndialog-h\t0\t0\t1\t\ndialog-i\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\ndialog-h\towner-g\ndialog-i\tdialog-h\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nowner-g 48 88 400 300 0 0 0 1024 560\ndialog-h 250 150 200 120 0 0 0 1024 560\ndialog-i 290 170 120 80 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -1798,6 +1865,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nowner-g\t0\t0\t1\t\ndialog-h\t0\t1\t1\t\ndialog-i\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\ndialog-h\towner-g\ndialog-i\tdialog-h\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nowner-g 48 88 400 300 0 0 0 1024 560\ndialog-h 250 150 200 120 0 0 0 1024 560\ndialog-i 290 170 120 80 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -1833,6 +1901,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nowner-g\t1\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nowner-g 48 88 400 300 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -1868,6 +1937,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nowner-g\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nowner-g 48 88 400 300 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -1905,6 +1975,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t1\t1\t\nnative-q\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -1943,6 +2014,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t1\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 0 0 300 200 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -1982,6 +2054,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -2022,6 +2095,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -2063,6 +2137,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t1\t1\t\nnative-m\t1\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -2104,6 +2179,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -2146,6 +2222,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\nnative-s 0 0 200 100 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -2191,6 +2268,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nfocus-closing\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\nnative-s 0 0 200 100 0 0 0 1024 560\nfocus-older 40 60 200 120 0 0 0 1024 560\nfocus-newer 260 60 200 120 0 0 0 1024 560\nfocus-closing 480 60 200 120 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -2236,6 +2314,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t1\t1\t\nfocus-newer\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\nnative-s 0 0 200 100 0 0 0 1024 560\nfocus-older 40 60 200 120 0 0 0 1024 560\nfocus-newer 260 60 200 120 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -2281,6 +2360,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t1\t0\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\nnative-s 0 0 200 100 0 0 0 1024 560\nfocus-older 40 60 200 120 0 0 0 1024 560\nfocus-newer 260 60 200 120 0 0 0 1024 560\nno-decorations 40 200 240 140 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -2326,6 +2406,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\nnative-s 0 0 200 100 0 0 0 1024 560\nfocus-older 40 60 200 120 0 0 0 1024 560\nfocus-newer 260 60 200 120 0 0 0 1024 560\nno-decorations 40 200 240 140 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -2373,6 +2454,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\nnative-s 0 0 200 100 0 0 0 1024 560\nfocus-older 40 60 200 120 0 0 0 1024 560\nfocus-newer 260 60 200 120 0 0 0 1024 560\nno-decorations 40 200 240 140 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -2420,6 +2502,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\nnative-s 0 0 200 100 0 0 0 1024 560\nfocus-older 40 60 200 120 0 0 0 1024 560\nfocus-newer 260 60 200 120 0 0 0 1024 560\nno-decorations 40 200 240 140 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -2470,6 +2553,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\nnative-s 0 0 200 100 0 0 0 1024 560\nfocus-older 40 60 200 120 0 0 0 1024 560\nfocus-newer 260 60 200 120 0 0 0 1024 560\nno-decorations 40 200 240 140 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -2520,6 +2604,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\nnative-s 0 0 200 100 0 0 0 1024 560\nfocus-older 40 60 200 120 0 0 0 1024 560\nfocus-newer 260 60 200 120 0 0 0 1024 560\nno-decorations 40 200 240 140 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\n'
@@ -2570,6 +2655,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\nnative-s 0 0 200 100 0 0 0 1024 560\nfocus-older 40 60 200 120 0 0 0 1024 560\nfocus-newer 260 60 200 120 0 0 0 1024 560\nno-decorations 40 200 240 140 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\nbehind-box\t51\t0\t0\nbeside-box\t53\t0\t0\n'
@@ -2620,6 +2706,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\nnative-s 0 0 200 100 0 0 0 1024 560\nfocus-older 40 60 200 120 0 0 0 1024 560\nfocus-newer 260 60 200 120 0 0 0 1024 560\nno-decorations 40 200 240 140 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\nbehind-box\t51\t0\t0\nbeside-box\t53\t0\t0\n'
@@ -2673,6 +2760,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\nlinux-owner\t0\t0\t1\t\nlinux-dialog\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\nlinux-dialog\tlinux-owner\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\nnative-s 0 0 200 100 0 0 0 1024 560\nfocus-older 40 60 200 120 0 0 0 1024 560\nfocus-newer 260 60 200 120 0 0 0 1024 560\nno-decorations 40 200 240 140 0 0 0 1024 560\nlinux-owner 60 60 260 180 0 0 0 1024 560\nlinux-dialog 110 110 160 80 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\nbehind-box\t51\t0\t0\nbeside-box\t53\t0\t0\n'
@@ -2726,6 +2814,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\nlinux-owner\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\nnative-s 0 0 200 100 0 0 0 1024 560\nfocus-older 40 60 200 120 0 0 0 1024 560\nfocus-newer 260 60 200 120 0 0 0 1024 560\nno-decorations 40 200 240 140 0 0 0 1024 560\nlinux-owner 60 60 260 180 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\nbehind-box\t51\t0\t0\nbeside-box\t53\t0\t0\n'
@@ -2780,6 +2869,7 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\nlinux-owner\t0\t0\t1\t\nown-title-bar\t0\t1\t0\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\nnative-s 0 0 200 100 0 0 0 1024 560\nfocus-older 40 60 200 120 0 0 0 1024 560\nfocus-newer 260 60 200 120 0 0 0 1024 560\nno-decorations 40 200 240 140 0 0 0 1024 560\nlinux-owner 60 60 260 180 0 0 0 1024 560\nown-title-bar 200 150 300 200 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\nbehind-box\t51\t0\t0\nbeside-box\t53\t0\t0\nbetween\t54\t0\t0\n'
@@ -2869,9 +2959,71 @@ start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\nlinux-owner\t0\t0\t1\t\nown-title-bar\t0\t1\t0\t\n'
 owners.tsv 'owned-c\tnative-a\n'
+programs.tsv ''
 geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\nnative-s 0 0 200 100 0 0 0 1024 560\nfocus-older 40 60 200 120 0 0 0 1024 560\nfocus-newer 260 60 200 120 0 0 0 1024 560\nno-decorations 40 200 240 140 0 0 0 1024 560\nlinux-owner 60 60 260 180 0 0 0 1024 560\nown-title-bar 200 150 300 200 0 0 0 1024 560\n'
 shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\nbehind-box\t51\t0\t0\nbeside-box\t53\t0\t0\nbetween\t54\t0\t0\n'
 commands left []
 received [('own-title-bar', 230, 170, 300, 200), ('own-title-bar', 240, 200, 300, 200), ('own-title-bar', 200, 150, 300, 200), ('own-title-bar', 210, 160, 300, 200), ('own-title-bar', 240, 180, 300, 200), ('own-title-bar', 200, 150, 300, 200), ('own-title-bar', 200, 549, 300, 200), ('own-title-bar', -50, -10, 300, 200), ('own-title-bar', 200, 150, 300, 200), ('own-title-bar', 190, 140, 310, 210), ('own-title-bar', 0, -50, 500, 400), ('own-title-bar', 380, 270, 120, 80), ('own-title-bar', 200, 150, 300, 200), ('own-title-bar', 200, 140, 300, 210), ('own-title-bar', 200, -50, 300, 400), ('own-title-bar', 200, 270, 300, 80), ('own-title-bar', 200, 150, 300, 200), ('own-title-bar', 200, 140, 290, 210), ('own-title-bar', 200, -50, 120, 400), ('own-title-bar', 200, 270, 500, 80), ('own-title-bar', 200, 150, 300, 200), ('own-title-bar', 200, 150, 290, 200), ('own-title-bar', 200, 150, 120, 200), ('own-title-bar', 200, 150, 500, 200), ('own-title-bar', 200, 150, 300, 200), ('own-title-bar', 200, 150, 290, 190), ('own-title-bar', 200, 150, 120, 80), ('own-title-bar', 200, 150, 500, 400), ('own-title-bar', 200, 150, 300, 200), ('own-title-bar', 200, 150, 300, 190), ('own-title-bar', 200, 150, 300, 80), ('own-title-bar', 200, 150, 300, 400), ('own-title-bar', 200, 150, 300, 200), ('own-title-bar', 190, 150, 310, 190), ('own-title-bar', 0, 150, 500, 80), ('own-title-bar', 380, 150, 120, 400), ('own-title-bar', 200, 150, 300, 200), ('own-title-bar', 190, 150, 310, 200), ('own-title-bar', 0, 150, 500, 200), ('own-title-bar', 380, 150, 120, 200), ('own-title-bar', 200, 150, 300, 200), ('own-title-bar', 200, 140, 300, 210), ('own-title-bar', 200, 150, 300, 200), ('own-title-bar', 210, 160, 300, 200), ('own-title-bar', 200, 150, 300, 200), ('own-title-bar', 0, 0, 1024, 560), ('own-title-bar', 200, 150, 300, 200)]
 pointer free
+== programs of new windows
+root active ['program-class'] workarea [0, 0, 1024, 560]
+root clients ['desktop', 'dock', 'owned-c', 'popup', 'wine-window', 'native-p', 'native-q', 'native-n', 'native-o', 'native-m', 'native-s', 'focus-older', 'focus-newer', 'no-decorations', 'balloon', 'behind-box', 'beside-box', 'linux-owner', 'between', 'own-title-bar', 'program-pid', 'program-here', 'program-remote', 'program-gone', 'program-root', 'program-class']
+root stacking ['desktop', 'owned-c', 'wine-window', 'native-q', 'native-p', 'native-n', 'native-o', 'native-m', 'native-s', 'focus-newer', 'focus-older', 'no-decorations', 'beside-box', 'behind-box', 'between', 'linux-owner', 'own-title-bar', 'program-pid', 'program-here', 'program-remote', 'program-gone', 'program-root', 'program-class', 'dock', 'popup', 'balloon']
+stack ['desktop', 'frame-a', 'owned-c', 'native-b', 'frame-h', 'dialog-h', 'wine-window', 'native-q', 'frame-g', 'native-p', 'frame-n', 'native-n', 'native-o', 'native-m', 'native-s', 'focus-newer', 'focus-older', 'no-decorations', 'beside-box', 'behind-box', 'between', 'linux-owner', 'own-title-bar', 'program-pid', 'program-here', 'program-remote', 'program-gone', 'program-root', 'program-class', 'dock', 'popup', 'balloon', 'start-button', 'menu', 'balloon-shadow']
+focus program-class
+balloon viewable (220, 260, 120, 30, 0) WM_STATE [1, 0] state ['_NET_WM_STATE_ABOVE'] extents []
+balloon-shadow viewable (220, 260, 125, 35, 0) WM_STATE [] state [] extents []
+behind-box viewable (300, 40, 260, 180, 0) WM_STATE [1, 0] state [] extents []
+beside-box viewable (320, 60, 200, 140, 0) WM_STATE [1, 0] state [] extents []
+between viewable (80, 80, 200, 140, 0) WM_STATE [1, 0] state [] extents []
+box gone
+desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
+dialog-h unmapped (250, 150, 200, 120, 0) WM_STATE [] state [] extents [4, 4, 30, 4]
+dialog-i gone
+dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
+focus-newer viewable (260, 60, 200, 120, 0) WM_STATE [1, 0] state [] extents []
+focus-older viewable (40, 60, 200, 120, 0) WM_STATE [1, 0] state [] extents []
+frame-a unmapped (30, 40, 600, 400, 0) WM_STATE [1, 0] state [] extents []
+frame-g unmapped (0, 0, 408, 334, 0) WM_STATE [1, 0] state [] extents []
+frame-h unmapped (0, 0, 208, 154, 0) WM_STATE [1, 0] state [] extents []
+frame-n viewable (66, 87, 308, 234, 0) WM_STATE [1, 0] state [] extents []
+hung gone
+hung-dialog gone
+hung-menu gone
+linux-dialog gone
+linux-owner viewable (60, 60, 260, 180, 0) WM_STATE [1, 0] state [] extents []
+lock gone
+menu viewable (10, 300, 100, 200, 0) WM_STATE [] state [] extents []
+menu-over-lock gone
+native-a gone
+native-b unmapped (100, 100, 300, 200, 0) WM_STATE [] state [] extents []
+native-f gone
+native-m viewable (60, 60, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-n viewable (70, 117, 300, 200, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
+native-o viewable (40, 40, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-p viewable (500, 60, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-q viewable (520, 80, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-s viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state ['_NET_WM_STATE_FULLSCREEN'] extents []
+no-decorations viewable (40, 200, 240, 140, 0) WM_STATE [1, 0] state [] extents []
+own-title-bar viewable (200, 150, 300, 200, 0) WM_STATE [1, 0] state [] extents []
+owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
+owner-g gone
+popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
+program-class viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+program-gone viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+program-here viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+program-pid viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+program-remote viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+program-root viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+saver gone
+start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
+windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\nlinux-owner\t0\t0\t1\t\nown-title-bar\t0\t0\t0\t\nprogram-pid\t0\t0\t1\t\nprogram-here\t0\t0\t1\t\nprogram-remote\t0\t0\t1\t\nprogram-gone\t0\t0\t1\t\nprogram-root\t0\t0\t1\t\nprogram-class\t0\t1\t1\t\n'
+owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'program-pid\ta-program-with-a-long-name\nprogram-here\ta-program-with-a-long-name\nprogram-remote\tinstance\nprogram-gone\tinstance\nprogram-root\tinstance\nprogram-class\tinstance\n'
+geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\nnative-s 0 0 200 100 0 0 0 1024 560\nfocus-older 40 60 200 120 0 0 0 1024 560\nfocus-newer 260 60 200 120 0 0 0 1024 560\nno-decorations 40 200 240 140 0 0 0 1024 560\nlinux-owner 60 60 260 180 0 0 0 1024 560\nown-title-bar 200 150 300 200 0 0 0 1024 560\nprogram-pid 100 100 200 100 0 0 0 1024 560\nprogram-here 100 100 200 100 0 0 0 1024 560\nprogram-remote 100 100 200 100 0 0 0 1024 560\nprogram-gone 100 100 200 100 0 0 0 1024 560\nprogram-root 100 100 200 100 0 0 0 1024 560\nprogram-class 100 100 200 100 0 0 0 1024 560\n'
+shellkeys.tsv '5 ctrl-alt-del\n'
+hung.tsv 'wine-window\t70\t0\t0\nbehind-box\t51\t0\t0\nbeside-box\t53\t0\t0\nbetween\t54\t0\t0\n'
+commands left []
+received []

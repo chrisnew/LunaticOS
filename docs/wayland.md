@@ -103,7 +103,8 @@ Only active when `WIN4WINE_IPC` is set.
   the taskbar and made what had just been shown inactive (the jump list stayed black, XP's Start menu closed at once). With Wine's 0089 the
   notification is ignored if, after it was sent, that thread brought one of its own windows to the foreground.
 - A Linux window's app (Wayland's app_id, X11's `WM_CLASS`) is written into `classes.tsv`. Upstream's Windows 7 taskbar grouped
-  windows by it; LunaticOS no longer reads it (the X11 WM no longer writes it), and it goes with the next change to the labwc patch.
+  windows by it; LunaticOS no longer reads it (the X11 WM no longer writes it), and it goes with the next change to the labwc patch. XP's taskbar
+  groups Linux windows by `programs.tsv`, which labwc does not write: there they are all "proxy".
 - Shapes are remembered only for shown windows (shape changes of hidden or destroyed windows are not tracked; they are read again when
   shown).
 - A newly shown X window is revealed once the client has drawn it (at the next commit after mapping, or after 100 ms). The first contents

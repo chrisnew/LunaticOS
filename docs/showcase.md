@@ -9,6 +9,16 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Linux windows grouped by program
+
+When the taskbar groups its buttons, the windows of one Linux program get a group of their own, with the program's name and icon, as Windows
+programs do. Before, all Linux windows shared one group called "proxy"
+([how it works](architecture.md#the-taskbars-groups-of-linux-windows)).
+
+<img src="images/showcase/taskbar-linux-groups.png" alt="Three terminal windows and a clock on the XP desktop: the taskbar has a button for xclock and a group &quot;3 xterm&quot; with the terminal's icon, whose open menu lists the three windows" width="800" />
+
+*Bench, 2026-12-29.*
+
 ## Microsoft Outlook XP and Outlook Express
 
 Outlook from Office XP starts, with its mail folders, calendar and contacts, and sends and receives mail. It needs Outlook Express, which now comes
