@@ -1415,6 +1415,24 @@ the shell switches the desktop icon between.
 - A copy of the prefix or the home folder without extended attributes (`cp` without `--xattrs`) loses the access list. XP then
   asks once to empty that bin, and Yes makes it again.
 
+## Outlook Express and Microsoft Outlook XP
+
+Outlook from Office XP starts only where Outlook Express is installed, and reads mail with its `inetcomm.dll`, whose Wine counterpart is
+mostly stubs. `w4w extract` therefore takes Outlook Express and the Address Book from the XP CD, and `w4w extras` (`installMail`) installs
+them the way their `MSOE50.INF` and `WAB50.INF` say, as 32-bit programs (`X86` in `w4w/internal/xpcomponents`: no `RunOnce`, no
+`StubPath`, so nothing runs at a logon). [plans/outlook.md](../plans/outlook.md) has the background.
+
+- `inetcomm` and `msident` are XP's for every program. For `outlook.exe` and `msimn.exe` alone XP's HTML engine is on, which is off
+  elsewhere (`"mshtml"=""`); `outlook.exe` also gets Office's own `riched20`. **Not XP's `wininet`:** `OUTLCM.DLL` does not load with it.
+- `msimn.exe` gets XP's shell32 and the DLLs around it (its menu bar is a shell32 class) and XP's common controls 6 beside it (Wine 0022;
+  with Wine's the toolbar stays empty in the Inbox).
+- `MIME\Database\Content Type\text/html` names the HTML engine. Without it the browser in Outlook Today passes `outlook:today` to the
+  shell, which starts Outlook, which opens the page: a new window every tenth of a second.
+- Outlook Express's defaults for a new user (`Default Settings`) are ours in three points: it opens the Inbox (its start page stays white here), it does
+  not ask to be the default mail program (mail links go to Linux's), and its window starts high enough for the account wizard on 600 lines.
+- Outlook writes mail in its own editor: `EditorPreference` is set where the user has not chosen one, as it cannot reach Word.
+- Wine L0079 is a fix in `rpcrt4` for the crash at Send/Receive.
+
 ## MIDI (`xp-explorer/helpers/lunaticsynth.c`, Wine 0207)
 
 XP plays MIDI (Media Player, Pinball's music, the MCI sequencer, games of the time) through its "Microsoft GS Wavetable SW

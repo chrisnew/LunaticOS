@@ -69,7 +69,8 @@ and Language Options, whose input languages the session's keyboard layout follow
 for programs with an Access database (plans/jet.md); XP's accessories and games
 (Paint, Calculator, WordPad, Solitaire, Pinball ...) from the INFs of XP's
 optional components, and the New menu's items (w4w xp-components,
-plans/accessories.md); XP's Management Console with our Linux Services
+plans/accessories.md), with Outlook Express and the Address Book, which Outlook
+needs too (plans/outlook.md); XP's Management Console with our Linux Services
 (lunaticsvc.dll, linux-services, plans/mmc.md) and XP's Services, Shared Folders and Event
 Viewer (lunaticevents.dll, linux-events); XP's Scheduled Tasks and Backup;
 our Windows Firewall (firewall.cpl, firewall) and XP's Security Center and
@@ -90,7 +91,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "107"
+const Version = "108"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -1650,6 +1651,141 @@ func installComponents(assets, prefix, wine string) {
 		"\\Windows\\CurrentVersion\\Explorer\\Discardable\\PostSetup\\ShellNew]\r\n\r\n")
 }
 
+// Outlook Express and the Address Book (plans/outlook.md): Outlook XP does not start
+// without them. xpcomponents.Install copies and links them; here are their registry
+// and what Outlook needs of XP's HTML engine.
+const (
+	mailFolder = `C:\Program Files (x86)\Outlook Express`
+	mailCommon = `C:\Program Files (x86)\Common Files\System`
+)
+
+var (
+	// What MSOE50.INF and WAB50.INF have XP's setup register.
+	mailRegister = []string{`C:\windows\system32\inetcomm.dll`, `C:\windows\system32\msoeacct.dll`,
+		`C:\windows\system32\msident.dll`, mailCommon + `\directdb.dll`, mailCommon + `\wab32.dll`,
+		mailFolder + `\oeimport.dll`, mailFolder + `\oemiglib.dll`, mailFolder + `\msoe.dll`,
+		mailFolder + `\wabimp.dll`, mailFolder + `\wabfind.dll`}
+	// Those that Wine has too, most of their functions as stubs.
+	mailOverrides = []string{"inetcomm", "msident"}
+	// XP's engine for their HTML messages, which is off for other programs. Not all of
+	// xpprefix.IENative: with XP's wininet Outlook's OUTLCM.DLL does not load.
+	mailEngine = []string{"mshtml", "mshtmled", "msls31", "jscript", "vbscript", "imgutil", "pngfilt", "iepeers",
+		"msrating", "shdocvw", "shdoclc"}
+	// Outlook Express's menu bar is XP's shell32's, its start page uses the picture filters.
+	mailShell = []string{"shell32", "shlwapi", "comctl32", "browseui", "linkinfo", "dxtrans", "dxtmsft"}
+	// What Outlook Express offers first as stationery (Machine.Add.Reg).
+	mailStationery = []string{"Clear Day", "Nature", "Maize", "Sunflower", "Citrus Punch", "Blank", "Leaves"}
+)
+
+// hasMail is whether Outlook Express was extracted.
+func hasMail(assets string) bool {
+	for _, name := range []string{xpcomponents.OutlookExpress, "msimn.exe", "inetcomm.dll", "msoeacct.dll", "msident.dll", "wab32.dll"} {
+		if !pyshutil.IsFile(filepath.Join(assets, "accessories", name)) {
+			return false
+		}
+	}
+	return true
+}
+
+// mailRegistry is what the INFs' AddReg says, without the setup programs that it runs at a
+// logon, in the 32-bit view. VERSION is Outlook Express's, as MSOE50.INF has it.
+func mailRegistry(version string) *xpprefix.Reg {
+	r := xpprefix.NewReg()
+	for _, dll := range mailOverrides {
+		r.Add(`HKCU\Software\Wine\DllOverrides`, dll, "native,builtin")
+	}
+	for _, program := range []string{"outlook.exe", "msimn.exe"} {
+		for _, dll := range mailEngine {
+			r.Add(`HKCU\Software\Wine\AppDefaults\`+program+`\DllOverrides`, dll, "native,builtin")
+		}
+	}
+	for _, dll := range mailShell {
+		r.Add(`HKCU\Software\Wine\AppDefaults\msimn.exe\DllOverrides`, dll, "native,builtin")
+	}
+	// Office's own, beside its programs: with Wine's the Rules Wizard crashes.
+	r.Add(`HKCU\Software\Wine\AppDefaults\outlook.exe\DllOverrides`, "riched20", "native,builtin")
+	// XP's HTML engine registers its type with its setup, which nothing here runs. Without it the
+	// browser in Outlook Today hands outlook:today to the shell, which starts Outlook, and so on:
+	// a new window every tenth of a second.
+	html := `HKCR\MIME\Database\Content Type\text/html`
+	r.Add(html, "CLSID", "{25336920-03F9-11cf-8FD0-00AA00686F13}")
+	r.Add(html, "Extension", ".htm")
+	r.Add(html, "Encoding", "08000000", "REG_BINARY")
+	const microsoft = `HKLM\Software\Wow6432Node\Microsoft`
+	// Outlook looks here for Outlook Express at every start.
+	component := microsoft + `\Active Setup\Installed Components\{44BBA840-CC51-11CF-AAFA-00AA00B6015C}`
+	r.Add(component, def, "Microsoft Outlook Express 6")
+	r.Add(component, "ComponentID", "MailNews")
+	r.Add(component, "IsInstalled", "1", "REG_DWORD")
+	r.Add(component, "Version", version)
+	r.Add(microsoft+`\Outlook Express`, "MediaVer", version)
+	r.Add(microsoft+`\Outlook Express`, "InstallRoot", mailFolder)
+	r.Add(microsoft+`\Outlook Express\Inetcomm`, "DllPath", `C:\windows\system32\inetcomm.dll`)
+	stationery := `C:\Program Files (x86)\Common Files\Microsoft Shared\Stationery`
+	r.Add(microsoft+`\Shared Tools\Stationery`, "Stationery Folder", stationery)
+	r.Add(microsoft+`\Shared Tools\Stationery`, "Backgrounds Folder", stationery)
+	required := microsoft + `\Outlook Express\5.0\Required Settings`
+	r.Add(required, "VerStamp", "03000000", "REG_BINARY")
+	r.Add(required, "SpellDontIgnoreDBCS", "01000000", "REG_BINARY")
+	r.Add(required+`\Mail`, "Welcome Message", "01000000", "REG_BINARY")
+	r.Add(required+`\Mail`, "Accounts Checked", "00000000", "REG_BINARY")
+	r.Add(required+`\News`, "Accounts Checked", "00000000", "REG_BINARY")
+	// What a new user of Outlook Express starts with; the first is XP's, the others are ours.
+	// Its start page stays white here, so it opens the Inbox (Tools, Options, General). Mail
+	// links go to Linux's mail program, so it does not ask to be the default one. And its window
+	// starts far enough up for the account wizard, placed from it, to fit into 600 lines.
+	defaults := microsoft + `\Outlook Express\5.0\Default Settings`
+	for i, name := range mailStationery {
+		r.Add(defaults+`\Recent Stationery List`, fmt.Sprintf("File%d", i), name+".htm")
+	}
+	r.Add(defaults, "Launch Inbox", "1", "REG_DWORD")
+	r.Add(defaults+`\Mail`, "No Check Default", "1", "REG_DWORD")
+	// A WINDOWPLACEMENT: normal, (40,20)-(808,408).
+	r.Add(defaults, "BrowserPos", "2c0000000000000001000000"+strings.Repeat("ff", 16)+"28000000140000002803000098010000", "REG_BINARY")
+	r.Add(microsoft+`\WAB\DLLPath`, def, mailCommon+`\wab32.dll`)
+	// wab32.dll does not register without its program's; both are for Start, Run too.
+	for _, program := range []string{"wab.exe", "msimn.exe"} {
+		for _, view := range []string{microsoft, `HKLM\Software\Microsoft`} {
+			r.Add(view+`\Windows\CurrentVersion\App Paths\`+program, def, mailFolder+`\`+program)
+			r.Add(view+`\Windows\CurrentVersion\App Paths\`+program, "Path", mailFolder)
+		}
+	}
+	return r
+}
+
+var editorPreference = regexp.MustCompile(`(?m)^\[Software\\\\Microsoft\\\\Office\\\\10\.0\\\\Outlook\\\\Options\\\\Mail\][^\[]*?^"EditorPreference"=`)
+
+// outlookEditor has Outlook XP write mail in its own editor (HTML), not in Word, which it starts
+// but cannot reach (plans/outlook.md). USERREG is the text of user.reg: a choice made in
+// Outlook's options stays ("" then).
+func outlookEditor(userReg string) string {
+	if editorPreference.MatchString(userReg) {
+		return ""
+	}
+	r := xpprefix.NewReg()
+	r.Add(`HKCU\Software\Microsoft\Office\10.0\Outlook\Options\Mail`, "EditorPreference", "131072", "REG_DWORD")
+	return r.Text()
+}
+
+// installMail registers Outlook Express and the Address Book, whose files are in place.
+func installMail(assets, prefix, wine string) {
+	inf, err := xpcomponents.Read(filepath.Join(assets, "accessories", xpcomponents.OutlookExpress))
+	must(err)
+	userReg, err := xputil.ReadTextReplace(filepath.Join(prefix, "user.reg"))
+	must(err)
+	// XP's common controls 6 beside the programs, as for iexplore.exe (Wine patch 0022): with
+	// Wine's, Outlook Express's toolbar stays empty in the Inbox.
+	if controls := filepath.Join(prefix, "drive_c/xp/comctl32.dll"); pyshutil.IsFile(controls) {
+		must(pyshutil.CopyFile(controls, filepath.Join(prefix, "drive_c/Program Files (x86)/Outlook Express/comctl32.dll")))
+	}
+	texts := []string{mailRegistry(inf.Strings["version_oe"]).Text()}
+	if editor := outlookEditor(userReg); editor != "" {
+		texts = append(texts, editor)
+	}
+	regedits(wine, prefix, texts...)
+	xputil.RegisterDLLs(env(prefix), wine, notRegistered, mailRegister...)
+}
+
 // user is the user's profile folder name in the prefix.
 func user(prefix string) string {
 	entries, err := pyshutil.ScanDir(filepath.Join(prefix, "drive_c/users"))
@@ -2355,6 +2491,12 @@ func apply(prefix, wine string) error {
 		installComponents(assets, prefix, wine)
 	} else {
 		fmt.Println("* Left out: XP's accessories and games, which were not extracted")
+	}
+	if hasMail(assets) {
+		fmt.Println("* Outlook Express and the Address Book")
+		installMail(assets, prefix, wine)
+	} else {
+		fmt.Println("* Left out: Outlook Express and the Address Book, which were not extracted; Outlook does not start without them")
 	}
 	if pyshutil.IsFile(filepath.Join(assets, "cpl/remotepg.dll")) {
 		fmt.Println("* System Properties' Remote tab")

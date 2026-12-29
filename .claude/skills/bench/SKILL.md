@@ -173,6 +173,11 @@ What the real UDisks2 and the kernel do when a floppy is changed is tried in a v
 A CD burner: `$B usb w4w-usb plug burner --optical`, then `media burner in` (a blank CD-R; `--disc cd-rw|dvd+r`, `--used --label TEXT`
 for one with files) and `media burner out`. A burner that `xorriso` can write to, emulated by CDEmu: `tools/burn-vm.sh`.
 
+## Mail
+
+`tools/bench/mail-server.py` is a POP3 and SMTP server inside the container (its head has the start command): any user name and password, two
+messages to fetch, and what a program sends is in `/tmp/sent-N.eml`. Both servers are `127.0.0.1` in the account wizard.
+
 ## Scanners
 
 `bench.sh scanner NAME on` gives programs started afterwards two pretend scanners, SANE's test device with a colour pattern; `off` gives none (a

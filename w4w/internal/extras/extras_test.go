@@ -316,3 +316,17 @@ func TestMarkerLines(t *testing.T) {
 		t.Errorf("pagesState = %q", state)
 	}
 }
+
+// Word is switched off as Outlook's editor, unless Outlook's options say something already.
+func TestOutlookEditor(t *testing.T) {
+	const options = "[Software\\\\Microsoft\\\\Office\\\\10.0\\\\Outlook\\\\Options\\\\"
+	for name, userReg := range map[string]string{"no Outlook": "", "no choice": options + "Mail] 1\n#time=1\n\"Other\"=dword:00000001\n\n",
+		"another key's": options + "Mail] 1\n\n" + options + "Other] 1\n\"EditorPreference\"=dword:00020001\n"} {
+		if text := outlookEditor(userReg); !strings.Contains(text, `"EditorPreference"=dword:00020000`) {
+			t.Errorf("%s: %q", name, text)
+		}
+	}
+	if text := outlookEditor(options + "Mail] 1\n#time=1\n\"EditorPreference\"=dword:00020001\n"); text != "" {
+		t.Errorf("Word was chosen: %q", text)
+	}
+}
