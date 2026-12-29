@@ -1,7 +1,7 @@
 # Plan: the Start menu's Internet and E-mail follow Linux
 
-Status (2026-12-29): **built and checked on the bench** (task 1). Installed on the EeePC on 2026-12-29, 22:41; next: the rest of task 2,
-the check in a session there ([tools/eeepc/NEXT.md](../tools/eeepc/NEXT.md)). Nothing is left to decide.
+Status (2026-12-29): **built and checked on the bench** (task 1). On the EeePC since 2026-12-29 and checked there (task 2),
+except for a change of the default browser: only Chromium is installed there. Nothing is left to decide.
 
 Goal (the user, 2026-12-29): "Internet" and "E-mail" at the top of the Start menu, and the lists under Customize Start Menu, are the
 same as Linux's default web browser (the handler of `https`) and mail program (the handler of `mailto`).
@@ -44,7 +44,7 @@ arrive, and the list in XP had nothing to choose from.
 | # | Task | Status |
 |---|---|---|
 | 1 | Both directions, setup (`w4w pins`, extras 113), test (`tests/linux_apps.py`), help, picture | **done 2026-12-29** (bench) |
-| 2 | On the EeePC: "Internet" is Chromium and "E-mail" Outlook; a change with `xdg-settings set default-web-browser` arrives within seconds; picture from there | installed 2026-12-29; the check in a session open |
+| 2 | On the EeePC: "Internet" is Chromium and "E-mail" Outlook; a change with `xdg-settings set default-web-browser` arrives within seconds; picture from there | **done 2026-12-29**: both items open the right program; the change was not tried (no second browser). The user has both items turned off and Chromium and Outlook pinned |
 
 ## Left out
 

@@ -2,7 +2,7 @@
 
 Status (2026-12-29): **finished on the bench and in `next`** (tasks 0 to 5): a certificate imported or deleted in XP's console is
 trusted, or no longer, by Linux and by Chromium, and one added in a terminal shows up in the console. **On the EeePC since 2026-12-29, 22:41** (4239ab03, by setup);
-what is left of task 6 is the check in a session there ([tools/eeepc/NEXT.md](../tools/eeepc/NEXT.md)), with the user's yes. No open question.
+checked there in the session the same evening. **The plan is finished.**
 
 Goal: Administrative Tools has "Certificates". Its Trusted Root Certification Authorities are those of the whole Linux system: importing
 one there makes Linux programs trust it too, and deleting one ends that, after the password prompt.
@@ -18,8 +18,8 @@ one there makes Linux programs trust it too, and deleting one ends that, after t
 | 2 | The Linux side: root helper, polkit action, setup step | done 2026-12-29; the real polkit with task 6 | bench, `tests/certificates_root.sh` (46 PASS), `tests/account_setup.py` |
 | 3 | Wine passes changes of the machine's root store on to the helper (Wine L0082) | done 2026-12-29 | bench |
 | 4 | Chromium, through the hook of `update-ca-certificates` | done 2026-12-29 | container with Debian's Chromium 156 |
-| 5 | Help and Support (`certs.htm`), showcase, docs | done 2026-12-29; the picture is from the bench | bench |
-| 6 | The EeePC, with the collected deployment ([NEXT.md](../tools/eeepc/NEXT.md)) | installed 2026-12-29; the check in a session open | EeePC |
+| 5 | Help and Support (`certs.htm`), showcase, docs | done 2026-12-29; the picture is from the EeePC | bench |
+| 6 | The EeePC, with the collected deployment ([NEXT.md](../tools/eeepc/NEXT.md)) | **done 2026-12-29**: with the real prompt, a made-up authority is trusted 17.5 s after the password (also by the running Chromium) and gone 9.6 s after the one for deleting it; the console opens in about 25 s | EeePC |
 
 ## Decisions
 

@@ -117,7 +117,11 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - **Result:** setup ended without an error after **667 s**: 79 s for the files from the CD (groups `accessories` and `mmc`), 540 s for the prefix (290 s on the same day with extras 108; the cause was not
   looked into), and it "Took the bridge from .local/prebuilt" (6 s instead of 9 minutes). No packages were installed. New in the system, by `account-setup`: `/usr/local/libexec/win4wine-certificates`
   and `/etc/ca-certificates/update.d/lunaticos-chromium`. Checked over ssh, logged off: `w4w extras --check`, `account-setup`, `samba-setup`, `bluetooth-setup` and `eeepc-setup --check` pass; no CD files are missing; `HKLM\Software\Clients\Mail` is
-  "Microsoft Outlook" and `StartMenuInternet` is Chromium; the 32-bit web engine is XP's `mshtml.dll`. **Not checked: anything in a session**, since nobody has logged on yet.
+  "Microsoft Outlook" and `StartMenuInternet` is Chromium; the 32-bit web engine is XP's `mshtml.dll`. 
+  Logged on at 22:44 and checked in the session, with the user's yes: "8 xterm" in the taskbar beside xclock and xeyes; `lx` starts in 0.43 to 0.50 s (ten in a row), with AltGr characters, exit codes and Ctrl+C;
+  `more` pages; Outlook Today is filled; "Internet" and "E-mail" open Chromium (30 s cold) and Outlook's Inbox. Certificates: the console opens in about 25 s; a made-up authority was trusted by `openssl` and `curl`
+  17.5 s after the password, and by the Chromium that was running; deleted, it was gone after 9.6 s, Chromium refused its page, and the bundle had 148 certificates as before. The authority's copy in
+  `/var/lib/lunaticos/removed-certificates` was removed. Not checked: a change of the default browser in Linux (only Chromium is installed).
 - **Undo:** logged off: `.local/wine-install-old` back as `wine-install`, the checkout on 020d561c, the `*.reg` files from the backup back into the prefix, then `scripts/setup.sh --media ISO`. The certificate helper:
   `sudo .local/bridge/account-setup --undo` takes all of account-setup's parts away, setup then brings back those of the older commit.
 - **Setup:** yes, all of it was done by setup.

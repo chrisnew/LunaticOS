@@ -4,8 +4,8 @@ Status (2026-12-29): **finished: Outlook XP runs on the EeePC**, brought there b
 Mail itself was sent and received only on the bench: on the EeePC Outlook has no account yet. What does not work is under "Open points"; none of it is
 planned.
 Since then (2026-12-29, evening): [toolbars that stayed white](#after-the-plan-toolbars-that-stayed-white) are fixed in Wine U0021, on the EeePC since 21:35 and checked there by the user.
-[Outlook stays the mail program](#after-the-plan-outlook-stays-the-mail-program): done on the bench; on the EeePC since 2026-12-29, 22:41, not yet checked in a session there.
-[Outlook Today is filled](#after-the-plan-outlook-today-is-filled): Wine L0085 to L0087, done on the bench; on the EeePC since 2026-12-29, 22:41, not yet checked in a session there.
+[Outlook stays the mail program](#after-the-plan-outlook-stays-the-mail-program): done on the bench; on the EeePC since 2026-12-29, 22:41, and checked there.
+[Outlook Today is filled](#after-the-plan-outlook-today-is-filled): Wine L0085 to L0087, done on the bench; on the EeePC since 2026-12-29, 22:41, and checked there.
 
 Goal: Outlook from Office XP starts and works as a mail program on the EeePC, and on every other install through `setup.sh`.
 

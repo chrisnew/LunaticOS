@@ -15,11 +15,11 @@ Microsoft.
 Customize Start Menu lists every one that is installed (right click Start, Properties, Customize), and what is chosen there becomes Linux's default
 ([plan](../plans/default-programs.md)).
 
-<img src="images/showcase/default-programs-start.png" alt="The top of the Start menu: Internet is Google Chrome (Linux), E-mail is Thunderbird Mail (Linux), each with its own icon" width="380" />
+<img src="images/showcase/default-programs-start.png" alt="The top of the Start menu: Internet is Chromium Web Browser (Linux), E-mail is Microsoft Outlook, each with its own icon" width="190" />
 
 <img src="images/showcase/default-programs-customize.png" alt="Customize Start Menu: under Show on Start menu, the open list beside Internet offers Firefox (Linux) and Google Chrome (Linux)" width="404" />
 
-*Bench, 2026-12-29, with the menu entries of these programs only.*
+*EeePC, 2026-12-29 (repo 4239ab03); the list on the bench, 2026-12-29, with the menu entries of these programs only.*
 
 ## Linux windows grouped by program
 
@@ -27,9 +27,9 @@ When the taskbar groups its buttons, the windows of one Linux program get a grou
 programs do. Before, all Linux windows shared one group called "proxy"
 ([how it works](architecture.md#the-taskbars-groups-of-linux-windows)).
 
-<img src="images/showcase/taskbar-linux-groups.png" alt="Three terminal windows and a clock on the XP desktop: the taskbar has a button for xclock and a group &quot;3 xterm&quot; with the terminal's icon, whose open menu lists the three windows" width="800" />
+<img src="images/showcase/taskbar-linux-groups.png" alt="Terminal windows and xeyes on the XP desktop: the taskbar has buttons for xeyes and xclock and a group &quot;6 xterm&quot; with the terminal's icon, whose open menu lists the six windows" width="640" />
 
-*Bench, 2026-12-29.*
+*EeePC, 2026-12-29 (repo 4239ab03).*
 
 ## Microsoft Outlook XP and Outlook Express
 
@@ -199,9 +199,9 @@ Certificates, also in Administrative Tools, is XP's own console for the certific
 ([plan](../plans/certificates.md)). An authority imported into Trusted Root Certification Authorities is trusted by Linux programs and by
 Chromium, which takes it over while it is running. Deleting one ends that, for Debian's own too. An authority added in a terminal shows up in the console.
 
-<img src="images/showcase/certificates-console.png" alt="XP's Certificates console for the local computer: Trusted Root Certification Authorities with Debian's certificates and, selected, Home Server Authority, which was imported there" width="800" />
+<img src="images/showcase/certificates-console.png" alt="XP's Certificates console for the local computer: Trusted Root Certification Authorities with Debian's certificates and, selected, LunaticOS Test Authority, which was imported there" width="800" />
 
-*Bench, 2026-12-29.*
+*EeePC, 2026-12-29 (repo 4239ab03).*
 
 ## Linux Services in XP's Management Console
 
@@ -477,9 +477,9 @@ banner and `ver`. Taken from upstream win4wine ([plans/accessories.md](../plans/
 `lx` before its name runs a Linux program in XP's Command Prompt as if it belonged there: `cmd.exe` pipes to and from it, waits for it
 and gets its exit code, and what is typed reaches it, with Ctrl+C and Ctrl+Z ([plans/lx.md](../plans/lx.md)).
 
-<img src="images/showcase/lx.png" alt="Command Prompt window: ver says Microsoft Windows XP [Version 5.1.2600], lx grep PRETTY /etc/os-release says Debian GNU/Linux 13 (trixie), dir /b | lx sort -r lists C:\ backwards, and lx bc -q works out 2^100" width="662" />
+<img src="images/showcase/lx.png" alt="Command Prompt window: ver says Microsoft Windows XP [Version 5.1.2600], lx grep PRETTY /etc/os-release says Debian GNU/Linux 13 (trixie), lx uname -r the kernel 7.3.4, lx grep finds the Intel Atom N550 in /proc/cpuinfo, and dir /b | lx sort -r lists a folder backwards" width="664" />
 
-*Bench, 2026-12-29.*
+*EeePC, 2026-12-29 (repo 4239ab03).*
 
 ## XP's settings applets set up Linux
 

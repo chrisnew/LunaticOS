@@ -4,26 +4,12 @@ What goes to the EeePC the next time the user is logged off there, so that one l
 it leaves this file and gets its entry in [LOG.md](LOG.md).
 
 **On the EeePC now** (2026-12-29, 22:41): 4239ab03, branch `next`, Wine 12.0-rc3 with digest 5a670110… (up to L0089), prefix at extras 114. The checks
-in a session are still open for the scanners ([plan](../../plans/twain.md), task 5), the tour ([plan](../../plans/tour.md), task 4 step 6), the webcams ([plan](../../plans/webcam.md), task 4)
-and everything under "Installed, checks open".
+in a session are still open for the scanners ([plan](../../plans/twain.md), task 5), the tour ([plan](../../plans/tour.md), task 4 step 6) and the webcams ([plan](../../plans/webcam.md), task 4).
+What was deployed on 2026-12-29 is checked there ([LOG.md](LOG.md)).
 
 **Since 2026-12-28 the EeePC gets branch `next`**; `wine-12` holds only the move to Wine 12 (CLAUDE.md, "Git"). `next` is
 pushed to GitHub since 2026-12-29. **Do not check out `fork/wine-12` there any more:** it has no webcams, so it would be a step back from
 what is installed.
-
-## Installed, checks open
-
-Deployed on 2026-12-29 in one go ([LOG.md](LOG.md)). Nobody has logged on since; **driving the session needs the user's yes**.
-
-| What | Check |
-|---|---|
-| `lx` ([plan](../../plans/lx.md), task 7) | how long `lx` takes to start on the Atom, AltGr on the German keyboard; the picture |
-| XP's `more` ([plan](../../plans/lx.md), Findings) | `type FILE \| more` in the Command Prompt |
-| Outlook stays the mail program ([plan](../../plans/outlook.md#after-the-plan-outlook-stays-the-mail-program)) | Customize Start Menu offers "Microsoft Outlook" for "E-mail"; turned on, the item opens Outlook. In the registry it is the mail program |
-| Outlook Today ([plan](../../plans/outlook.md#after-the-plan-outlook-today-is-filled)) | it shows the message counts, and an appointment made for today appears |
-| The Start menu's Internet and E-mail ([plan](../../plans/default-programs.md), task 2) | "Internet" is Chromium with its icon and opens it; `linux-apps.log` names XP's standard browser and mail program; the picture |
-| The taskbar's Linux groups (9bb53578, Wine L0080) | xterm, xclock and xeyes have a button each; many terminals become "N xterm" with xterm's icon; the picture for [showcase.md](../../docs/showcase.md) (`taskbar-linux-groups.png` is from the bench) |
-| Certificates ([plan](../../plans/certificates.md), task 6) | with a made-up authority: import it (the real password prompt), how long that takes on the Atom, whether the running Chromium and `openssl` trust it; then delete it and see that the bundle has as many certificates as before; the picture |
 
 ## Ready
 
