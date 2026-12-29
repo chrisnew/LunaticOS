@@ -434,8 +434,8 @@ One commit for each row. For the demo the first, third and fifth are enough.
 
 ### Task 13: Windows Server 2003
 
-After the proof of concept with Samba. **Work on an overlay of its disk** (`qemu-img create -f qcow2 -b DISK -F qcow2`), never on the disk itself: it belongs to [another idea](../IDEAS.md).
-The virtual machine's script and notes are in the Exchange plan's worktree (`plans/exchange.md`, `tools/exchange-vm.sh`; not in this branch on 2026-12-29).
+After the proof of concept with Samba. **Work on an overlay of its disk** (`qemu-img create -f qcow2 -b DISK -F qcow2`), never on the disk itself: it belongs to the parked Exchange idea.
+The virtual machine's script and notes are [exchange.md](exchange.md) and `tools/exchange-vm.sh`.
 
 Nothing of this has been tried. What is likely to be in the way, in this order:
 
