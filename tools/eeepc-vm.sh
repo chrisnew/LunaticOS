@@ -6,8 +6,12 @@
 #   tools/eeepc-vm.sh create       a new Debian as installed, started (its old disk goes)
 #   tools/eeepc-vm.sh up           start it
 #   tools/eeepc-vm.sh ssh [CMD]    run CMD there (or a shell); standard input goes to it
+#   tools/eeepc-vm.sh bench NAME   the XP session of tools/bench/bench.sh's container NAME (synced, stopped), on a real X server
+#                                  there: DPMS, two screens, the special keys (tools/eeepc-vm-bench.sh)
 #   tools/eeepc-vm.sh down         shut down
 #
+# It has two screens for an X server: Virtual-1, and Virtual-2, which is plugged in and pulled out with
+# "echo on" (or "off") "| sudo tee /sys/class/drm/card0-Virtual-2/status" and a look at xrandr.
 # This checkout's .local is the 9p share "local" there, read-only
 # (sudo mount -t 9p -o trans=virtio,version=9p2000.L,ro local /mnt).
 # The image is debian-13-generic-amd64.qcow2 from cloud.debian.org/images/cloud/trixie/latest, put into
@@ -28,7 +32,7 @@ up() {
             < "$root/tests/eeepc-acpi.asl" > firmware.new 2> iasl.log || { tail -20 iasl.log >&2; exit 1; }
     [[ ! -s firmware.new ]] || mv firmware.new firmware.aml
     qemu-system-x86_64 -enable-kvm -cpu host -m 4096 -smp 6 -display none -daemonize -pidfile pid -serial file:console \
-        -acpitable file=firmware.aml -drive "file=$dir/disk.qcow2,if=virtio,discard=unmap" -drive file=seed.iso,media=cdrom,readonly=on \
+        -vga none -device virtio-vga,max_outputs=2 -acpitable file=firmware.aml -drive "file=$dir/disk.qcow2,if=virtio,discard=unmap" -drive file=seed.iso,media=cdrom,readonly=on \
         -nic "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:$port-:22" \
         -virtfs "local,path=$root/.local,mount_tag=local,security_model=none,readonly=on"
     for _ in $(seq 60); do on true 2>/dev/null && { echo "it is up"; return; }; sleep 1; done
@@ -57,6 +61,13 @@ case $action in
         up ;;
     up) up ;;
     ssh) on "$@" ;;
+    bench)
+        # (the image has no input driver for X, as Xvfb needs none)
+        docker exec -u root "$1" sh -c 'test -e /usr/lib/xorg/modules/input/libinput_drv.so || { apt-get update -qq &&
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends xserver-xorg-core xserver-xorg-input-libinput; } >&2'
+        on 'sudo systemctl stop bench-session bench-x 2>/dev/null; sudo mkdir -p /b'
+        docker export "$1" | on 'sudo tar -C /b -xpf - --exclude=proc --exclude=sys --exclude=dev'
+        on 'cat > vm-bench.sh; sudo bash vm-bench.sh' < "$root/tools/eeepc-vm-bench.sh" ;;
     down) down ;;
-    *) sed -n '2,16s/^# \{0,1\}//p' "$self"; exit 2 ;;
+    *) sed -n '2,20s/^# \{0,1\}//p' "$self"; exit 2 ;;
 esac

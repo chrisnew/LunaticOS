@@ -47,6 +47,11 @@ list-props)
         printf '\\tlibinput Accel Speed (259):\\t0.000000\\n'
         printf '\\tlibinput Accel Profile Enabled (262):\\t1, 0, 0\\n'
     fi
+    if [ "$2" = 9 ] && [ -e "$d/pad" ]; then
+        printf '\\tlibinput Tapping Enabled (288):\\t1\\n'
+        printf '\\tlibinput Send Events Modes Available (257):\\t1, 1\\n'
+        printf '\\tlibinput Send Events Mode Enabled (258):\\t%s\\n' "$(cat "$d/pad")"
+    fi
     printf '\\tlibinput Left Handed Enabled (270):\\t0\\n' ;;
 set-prop) shift; echo "xinput $*" >> "$d/calls" ;;
 esac
@@ -307,6 +312,65 @@ HDMI-1 connected 1280x800+0+0 (normal left inverted right x axis y axis) 520mm x
         (self.dir / 'calls').unlink()
         self.assertEqual(self.run_settings('display-restore').returncode, 0)
         self.assertEqual([c for c in self.calls() if '1080' in c], [])
+
+    def test_display_unplugged_only(self):
+        """The display key left only the monitor on, and it is pulled out: the panel comes on, as recorded."""
+        rest = ' (normal left inverted right x axis y axis) 300mm x 190mm\n'
+        gone = ('LVDS1 connected' + rest + '   1024x600      60.00 +\n   800x600       60.32\n' +
+                'VGA1 disconnected primary 1280x1024+0+0' + rest)
+        self.assertEqual(self.hotplug(gone), ['xrandr --output LVDS1 --auto --pos 0x0 --primary --output VGA1 --off'])
+        path = self.dir / 'state/win4wine/displays.json'
+        path.write_text(json.dumps({'LVDS1': {'mode': '800x600', 'rate': '60.32', 'position': '0,0', 'primary': True}}))
+        self.assertEqual(self.hotplug(gone),
+                         ['xrandr --output LVDS1 --mode 800x600 --pos 0x0 --primary --output VGA1 --off'])
+        path.unlink()
+        # The same picture was on both, in a mode that the monitor had too: the panel goes back to its own.
+        same = ('LVDS1 connected primary 800x600+0+0' + rest + '   1024x600      60.00 +\n   800x600       60.32*\n' +
+                'VGA1 disconnected 800x600+0+0' + rest)
+        self.assertEqual(self.hotplug(same), ['xrandr --output LVDS1 --auto --pos 0x0 --primary --output VGA1 --off'])
+
+    def display_next(self, screen):
+        (self.dir / 'screen').write_text(screen)
+        (self.dir / 'calls').unlink(missing_ok=True)
+        done = self.run_settings('display-next')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        calls = self.calls()
+        self.assertEqual(calls.pop(0), 'xrandr')  # a probe first
+        return done.stdout.strip(), calls
+
+    def test_display_next(self):
+        rest = ' (normal left inverted right x axis y axis) 300mm x 190mm\n'
+        def panel(place=''):
+            return 'LVDS1 connected' + place + rest + '   1024x600      60.00%s+\n   800x600       60.32\n   640x480       59.94\n' % (
+                '*' if place else ' ')
+        def monitor(place=''):
+            return 'VGA1 connected' + place + rest + '   1280x1024     60.02%s+\n   800x600       60.32\n   640x480       59.94\n' % (
+                '*' if place else ' ')
+        alone = panel(' primary 1024x600+0+0')
+        self.assertEqual(self.display_next(alone + 'VGA1 disconnected' + rest), ('single', []))
+        self.assertEqual(self.display_next(alone + monitor()), ('duplicate', [
+            'xrandr --output LVDS1 --mode 800x600 --pos 0x0 --primary --output VGA1 --mode 800x600 --pos 0x0']))
+        self.assertEqual(self.display_next(panel(' primary 800x600+0+0') + monitor(' 800x600+0+0')), ('extend', [
+            'xrandr --output LVDS1 --auto --pos 0x0 --primary --output VGA1 --auto --right-of LVDS1']))
+        self.assertEqual(self.display_next(alone + monitor(' 1280x1024+1024+0')), ('external', [
+            'xrandr --output LVDS1 --off --output VGA1 --auto --pos 0x0 --primary']))
+        self.assertEqual(self.display_next(panel() + monitor(' primary 1280x1024+0+0')), ('internal', [
+            'xrandr --output LVDS1 --auto --pos 0x0 --primary --output VGA1 --off']))
+        # Nothing in common: no "same picture".
+        odd = 'VGA1 connected' + rest + '   1280x1024     60.02 +\n'
+        self.assertEqual(self.display_next(alone + odd)[0], 'extend')
+        # The panel was the last one lit and is off, and nothing else is there.
+        self.assertEqual(self.display_next(panel()), ('single', ['xrandr --output LVDS1 --auto --pos 0x0 --primary']))
+
+    def test_touchpad(self):
+        done = self.run_settings('touchpad')
+        self.assertEqual((done.returncode, done.stdout, self.calls()), (1, 'none\n', []))
+        for now, word, value in (('0, 0', 'off', '1 0'), ('1, 0', 'on', '0 0'), ('0, 1', 'off', '1 0')):
+            (self.dir / 'pad').write_text(now)
+            (self.dir / 'calls').unlink(missing_ok=True)
+            done = self.run_settings('touchpad')
+            self.assertEqual((done.returncode, done.stdout), (0, word + '\n'), done.stderr)
+            self.assertEqual(self.calls(), [f'xinput 9 libinput Send Events Mode Enabled {value}'])
 
     def test_display_rotation(self):
         # HDMI-1 turned to portrait: its mode keeps its name, the place shows it turned.

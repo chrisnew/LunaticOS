@@ -9,6 +9,16 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## A laptop's special keys
+
+The keys that turn off the touchpad, the screen or the wireless network, switch to another monitor and open Task Manager work as on XP with
+the maker's own program, and answer with XP's balloons and icons. On the Eee PC they are Fn+F2, F3, F7, F8 and F9
+([plan](../plans/acpi.md), [how it works](architecture.md#keyboard)).
+
+<img src="images/showcase/keys-touchpad-off.png" alt="A balloon at a mouse icon next to the clock: Touchpad turned off. To turn it on again, press the same key." width="460" />
+
+*Bench, 2026-12-29. The touchpad there is a pretend one.*
+
 ## Cameras in My Computer
 
 A webcam appears in My Computer as soon as it is plugged in. Its folder is XP's own, with the live picture and **Take a new picture**, and

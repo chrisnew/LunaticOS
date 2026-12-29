@@ -104,6 +104,14 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-29: the printer test's logging is off again
+
+- **What:** the user's yes. `"debug": "+timestamp,+winspool"` removed from `~/.config/win4wine/session.json` (16:21), a copy is in `session.json.before-debug`. From the next logon.
+- **Why:** a leftover of the printer test of 2026-12-02: every Windows program wrote its winspool calls to the session's logs.
+- **Result:** not measured; the setting was found while looking at the session's settings for something else.
+- **Undo:** `cp ~/.config/win4wine/session.json.before-debug ~/.config/win4wine/session.json`.
+- **Setup:** no: setup never set it.
+
 ### 2026-12-29: GRUB's menu waits 10 seconds
 
 - **What:** the user's request. `sudo cp -p /etc/default/grub /etc/default/grub.before-timeout10`, `GRUB_TIMEOUT=1` to `10` in `/etc/default/grub`, `sudo update-grub` (15:52).

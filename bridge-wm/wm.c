@@ -104,6 +104,17 @@ static const struct { uint32_t keysym; const char *script; } volume_keys[] = {
                  "else pactl set-sink-mute @DEFAULT_SINK@ toggle; fi"},
 };
 
+/* A laptop's own keys that the program "hotkey" beside this one acts on
+ * (session/hotkey.c), and its Task Manager key (the Eee PC's Fn+F9), which is
+ * Ctrl+Alt+Del. The kernel switches the wireless network by itself. */
+static const struct { uint32_t keysym; const char *action; } hotkeys[] = {
+    {0x100810f5, "screen-off"}, /* XF86DisplayOff */
+    {0x1008ffa9, "touchpad"},   /* XF86TouchpadToggle */
+    {0x1008ff59, "display"},    /* XF86Display */
+    {0x1008ff95, "wlan"},       /* XF86WLAN */
+    {0x1008ff41, NULL},         /* XF86Launch1 */
+};
+
 enum kind { KIND_NORMAL, KIND_POPUP, KIND_PROXY, KIND_DESKTOP, KIND_DOCK };
 
 #define FOLLOWED 32
@@ -252,6 +263,8 @@ static int print_count;
 static xcb_keycode_t alt_codes[32], super_codes[2];
 static int alt_count, super_count;
 static struct { xcb_keycode_t code; const char *script; } volume_codes[ARRAY_SIZE(volume_keys)];
+static struct { xcb_keycode_t code; const char *action; } hotkey_codes[ARRAY_SIZE(hotkeys)];
+static int hotkey_count;
 static int volume_count;
 
 static int shell_keys;
@@ -661,6 +674,13 @@ static const char *volume_script(xcb_keycode_t code)
     for (int i = 0; i < volume_count; i++)
         if (volume_codes[i].code == code) return volume_codes[i].script;
     return NULL;
+}
+
+static int hotkey_index(xcb_keycode_t code)
+{
+    for (int i = 0; i < hotkey_count; i++)
+        if (hotkey_codes[i].code == code) return i;
+    return -1;
 }
 
 static void grab_key(xcb_keycode_t key, uint16_t modifiers, uint8_t keyboard_mode)
@@ -3103,6 +3123,35 @@ static void volume_key(const char *script)
     }
 }
 
+/* The path of the program NAME beside this one, in PATH (PATH_MAX bytes). */
+static int program_beside(const char *name, char *path)
+{
+    ssize_t n = readlink("/proc/self/exe", path, PATH_MAX - 32);
+    char *slash = n > 0 ? memrchr(path, '/', n) : NULL;
+    if (slash) strcpy(slash + 1, name);
+    else path[0] = 0;
+    return slash != NULL;
+}
+
+/* A laptop's own key (hotkeys above). */
+static void press_hotkey(const char *action)
+{
+    static char program[PATH_MAX];
+    pid_t pid;
+    if (!action)
+    {
+        write_shell_keys("ctrl-alt-del", NULL, 0);
+        return;
+    }
+    if (!program[0] && !program_beside("hotkey", program)) return;
+    pid = fork();
+    if (pid) return;
+    signal(SIGCHLD, SIG_DFL);
+    setsid();
+    execl(program, program, action, (char *)NULL);
+    _exit(127);
+}
+
 /* Print Screen copies the screen to the clipboard, and Alt+Print Screen the
  * active window (a Linux window with its frame), as Windows does: the program
  * "screenshot" beside this one (session/screenshot.c) takes the picture and
@@ -3111,13 +3160,7 @@ static void print_screen(int window)
 {
     static char program[PATH_MAX];
     char id[32] = "";
-    if (!program[0])
-    {
-        ssize_t n = readlink("/proc/self/exe", program, sizeof(program) - 32);
-        char *slash = n > 0 ? memrchr(program, '/', n) : NULL;
-        if (!slash) return;
-        strcpy(slash + 1, "screenshot");
-    }
+    if (!program[0] && !program_beside("screenshot", program)) return;
     if (window && active)
     {
         xcb_window_t target = active;
@@ -4576,7 +4619,12 @@ static void handle_event(xcb_generic_event_t *ev)
         xcb_key_press_event_t *e = (void *)ev;
         const char *script = type == XCB_KEY_PRESS ? volume_script(e->detail) : NULL;
         if (type == XCB_KEY_PRESS) left_shell.until = 0;
+        int hotkey = hotkey_index(e->detail);
         if (script) volume_key(script);
+        else if (hotkey >= 0)
+        {
+            if (type == XCB_KEY_PRESS) press_hotkey(hotkey_codes[hotkey].action);
+        }
         else if (type == XCB_KEY_PRESS && is_print(e->detail) && !shell_combo_active)
         {
             print_screen(e->state & XCB_MOD_MASK_1);
@@ -4907,6 +4955,14 @@ static void setup_wm(void)
         if (!code) continue;
         volume_codes[volume_count].code = code;
         volume_codes[volume_count++].script = volume_keys[i].script;
+        grab_key(code, XCB_MOD_MASK_ANY, XCB_GRAB_MODE_ASYNC);
+    }
+    for (size_t i = 0; i < ARRAY_SIZE(hotkeys); i++)
+    {
+        xcb_keycode_t code = keysym_to_keycode(hotkeys[i].keysym);
+        if (!code) continue;
+        hotkey_codes[hotkey_count].code = code;
+        hotkey_codes[hotkey_count++].action = hotkeys[i].action;
         grab_key(code, XCB_MOD_MASK_ANY, XCB_GRAB_MODE_ASYNC);
     }
     /* The work area before any client asks for it */

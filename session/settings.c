@@ -7,6 +7,9 @@
  *   settings sleep ACTION        suspend or hibernate the system now
  *   settings display             record the outputs' modes, as Windows keeps them
  *   settings display-restore     probe the outputs, set the recorded modes again (at logon)
+ *   settings display-next        show the picture on this screen, on both, or on the other monitor
+ *                                (a laptop's display key); prints what is so now
+ *   settings touchpad            turn the touchpads off or on again; prints "off" or "on"
  *   settings display-logoff      record the outputs' rotations (at log off)
  *   settings hostname NAME       rename the computer
  *   settings description TEXT    describe it (its "pretty" host name)
@@ -56,6 +59,10 @@
  * Wine sets as the CRTC's rotation) is recorded with the mode; one made from
  * Linux is recorded at the log off ("display-logoff"). Monitors plugged in or
  * out during the session are set as Windows does ("display-hotplug").
+ *
+ * The keys of a laptop (session/hotkey.c) for the display and the touchpad
+ * change the running session only: nothing is recorded, so the next logon
+ * starts with the recorded modes and with a touchpad that works.
  *
  * System Properties' Computer Name (SetComputerNameEx; Wine patch 0218) renames
  * the Linux system through systemd-hostnamed, its static host name, which a
@@ -962,6 +969,62 @@ static Input prefix_input(const char *prefix)
     return v;
 }
 
+/* Turn the touchpads off, or on again when all of them are off. A touchpad is what libinput can tap on. */
+static int touchpad(void)
+{
+    static const char PROPERTY[] = "libinput Send Events Mode Enabled";
+    char *out;
+    if (capture_v(&out, NULL, "xinput", "list", "--id-only", NULL) < 0)
+        return 1;
+    char **devices = g_strsplit_set(g_strstrip(out ? out : g_strdup("")), " \t\n", -1), **pads = g_new0(char *, 1);
+    g_free(out);
+    bool on = false, ok = true;
+    for (char **d = devices; *d; d++) {
+        if (!**d)
+            continue;
+        char *props;
+        capture_v(&props, NULL, "xinput", "list-props", *d, NULL);
+        char **lines = g_strsplit(props ? props : "", "\n", -1);
+        bool taps = false, events = false, off = false;
+        for (char **l = lines; *l; l++) {
+            char *name, **values;
+            if (!libinput_property(*l, &name, &values))
+                continue;
+            taps |= !strcmp(name, "libinput Tapping Enabled");
+            if (!strcmp(name, PROPERTY)) {
+                events = true;
+                off = values[0] && !strcmp(values[0], "1"); /* disabled, disabled with another mouse */
+            }
+            g_free(name);
+            g_strfreev(values);
+        }
+        g_strfreev(lines);
+        g_free(props);
+        if (taps && events) {
+            strv_append(&pads, *d);
+            on |= !off;
+        }
+    }
+    g_strfreev(devices);
+    if (!pads[0]) {
+        g_strfreev(pads);
+        puts("none");
+        return 1;
+    }
+    for (char **p = pads; *p; p++) {
+        char **argv = strv_new("xinput", "set-prop", *p, PROPERTY, on ? "1" : "0", "0", NULL), *problem;
+        if (capture(argv, NULL, &problem)) {
+            log_("touchpad: %s", problem ? g_strstrip(problem) : "");
+            ok = false;
+        }
+        g_free(problem);
+        g_strfreev(argv);
+    }
+    g_strfreev(pads);
+    puts(!ok ? "failed" : on ? "off" : "on");
+    return ok ? 0 : 1;
+}
+
 /* Display ---------------------------------------------------------------------- */
 
 static char *displays_file(void)
@@ -1535,6 +1598,135 @@ static GPtrArray *unplugged_outputs(void)
     return gone;
 }
 
+/* This computer's own screen among OUTPUTS, by its connector; -1: none (a desktop computer). */
+static int built_in(const GPtrArray *outputs)
+{
+    for (guint i = 0; i < outputs->len; i++) {
+        const char *name = ((Output *)outputs->pdata[i])->name;
+        if (g_str_has_prefix(name, "LVDS") || g_str_has_prefix(name, "eDP") || g_str_has_prefix(name, "DSI"))
+            return i;
+    }
+    return -1;
+}
+
+/* xrandr's options for output O as the first and primary one, in its recorded mode or its best. */
+static void add_own(char ***command, const Output *o, const Json *records)
+{
+    Json *mode = records ? json_get(records, o->name) : NULL;
+    strv_append(command, "--output");
+    strv_append(command, o->name);
+    if (usable(o, mode)) {
+        strv_append(command, "--mode");
+        strv_append(command, json_get(mode, "mode")->string);
+    } else
+        strv_append(command, "--auto");
+    strv_append(command, "--pos");
+    strv_append(command, "0x0");
+    strv_append(command, "--primary");
+}
+
+/* The largest mode that all OUTPUTS have, or NULL. */
+static const char *common_mode(const GPtrArray *outputs)
+{
+    const char *best = NULL;
+    long most = 0;
+    GHashTableIter modes;
+    void *key;
+    g_hash_table_iter_init(&modes, ((Output *)outputs->pdata[0])->modes);
+    while (g_hash_table_iter_next(&modes, &key, NULL)) {
+        int width, height;
+        bool all = !g_str_has_suffix(key, "i") && sscanf(key, "%dx%d", &width, &height) == 2;
+        for (guint i = 1; i < outputs->len && all; i++)
+            all = g_hash_table_contains(((Output *)outputs->pdata[i])->modes, key);
+        if (all && ((long)width * height > most || ((long)width * height == most && strcmp(key, best) > 0))) {
+            best = key;
+            most = (long)width * height;
+        }
+    }
+    return best;
+}
+
+/* A laptop's display key: this computer's screen only, the same picture on it
+ * and the other monitors, the desktop over all of them, the others only, and
+ * from the start again. Prints which it is now ("single": there is no other
+ * monitor). The outputs are probed: not every one says that it was plugged in. */
+static int next_display(void)
+{
+    enum { OWN, SAME, OVER, OTHERS };
+    static const char *const names[] = { "internal", "duplicate", "extend", "external" };
+    char *path = displays_file();
+    char *directory = g_path_get_dirname(path);
+    g_mkdir_with_parents(directory, 0755);
+    char *lock_path = g_build_filename(directory, "displays.lock", NULL);
+    int lock = open(lock_path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644);
+    g_free(lock_path);
+    g_free(directory);
+    if (lock >= 0)
+        flock(lock, LOCK_EX);
+    GPtrArray *outputs = x_outputs(true);
+    bool missing, ok = false;
+    Json *records = read_records(path, "display-next", &missing);
+    const char *result = "failed";
+    if (outputs && outputs->len) {
+        int own = MAX(built_in(outputs), 0);
+        Output *first = outputs->pdata[own], *other = NULL;
+        bool same = true;
+        for (guint i = 0; i < outputs->len; i++) {
+            Output *o = outputs->pdata[i];
+            if (o == first || !o->active)
+                continue;
+            other = o;
+            same = same && first->active && !strcmp(o->position, first->position);
+        }
+        int next = !other ? SAME : !first->active ? OWN : same ? OVER : OTHERS;
+        const char *mode = next == SAME && outputs->len > 1 ? common_mode(outputs) : NULL;
+        if (next == SAME && !mode)
+            next = OVER;
+        char **command = strv_new("xrandr", NULL);
+        if (outputs->len == 1) {
+            if (!first->active)
+                add_own(&command, first, records);
+        } else if (next == OWN || next == OVER)
+            add_own(&command, first, records);
+        else if (next == OTHERS) {
+            strv_append(&command, "--output");
+            strv_append(&command, first->name);
+            strv_append(&command, "--off");
+        }
+        const char *left = next == OVER ? first->name : NULL;
+        for (guint i = 0; i < outputs->len && outputs->len > 1; i++) {
+            Output *o = outputs->pdata[i];
+            if (o == first && next != SAME)
+                continue;
+            strv_append(&command, "--output");
+            strv_append(&command, o->name);
+            if (next == OWN) {
+                strv_append(&command, "--off");
+                continue;
+            }
+            strv_append(&command, next == SAME ? "--mode" : "--auto");
+            if (next == SAME)
+                strv_append(&command, mode);
+            strv_append(&command, left ? "--right-of" : "--pos");
+            strv_append(&command, left ? left : "0x0");
+            if (next == SAME ? o == first : !left)
+                strv_append(&command, "--primary");
+            if (next != SAME)
+                left = o->name;
+        }
+        ok = run_xrandr(command, "display-next");
+        result = !ok ? "failed" : outputs->len == 1 ? "single" : names[next];
+    }
+    json_free(records);
+    if (outputs)
+        g_ptr_array_free(outputs, TRUE);
+    g_free(path);
+    if (lock >= 0)
+        close(lock);
+    puts(result);
+    return ok ? 0 : 1;
+}
+
 /* A monitor was plugged in or out (X; the supervisor names the outputs just
  * connected). X only notes it: a new monitor stayed dark, and one that is
  * gone kept its part of the desktop, with the windows on it. As on Windows, a
@@ -1583,6 +1775,27 @@ static bool hotplug_display(const char *layout, char *const *plugged)
         outputs = x_outputs(false);
     }
     GPtrArray *gone = unplugged_outputs(), *shown = g_ptr_array_new();
+    /* What the display key ("display-next") leaves when the monitor is gone: this computer's own screen dark, or in the mode
+     * that it shared with the monitor. It alone shows the picture now, in its own mode. */
+    int own = outputs ? built_in(outputs) : -1;
+    bool alone = gone->len && own >= 0;
+    for (guint i = 0; alone && i < outputs->len; i++)
+        alone = (int)i == own || !((Output *)outputs->pdata[i])->active;
+    const Output *panel = alone ? outputs->pdata[own] : NULL;
+    for (guint i = 0; alone && panel->active && i < gone->len; i++)
+        alone = !g_strcmp0(((Output *)gone->pdata[i])->position, panel->position);
+    if (alone) {
+        char **command = strv_new("xrandr", NULL);
+        Json *records = read_records(path, "display-hotplug", &missing);
+        add_own(&command, panel, records);
+        json_free(records);
+        for (guint i = 0; i < gone->len; i++) {
+            strv_append(&command, "--output");
+            strv_append(&command, ((Output *)gone->pdata[i])->name);
+            strv_append(&command, "--off");
+        }
+        ok = run_xrandr(command, "display-hotplug") && ok;
+    }
     bool primary = false, known = before != NULL;
     int left = INT_MAX, top = INT_MAX;
     Output *first = NULL;
@@ -1601,7 +1814,7 @@ static bool hotplug_display(const char *layout, char *const *plugged)
     }
     for (guint i = 0; i < gone->len; i++)
         known = known && json_get(before, ((Output *)gone->pdata[i])->name);
-    if (gone->len && shown->len) {
+    if (gone->len && shown->len && !alone) {
         char **command = strv_new("xrandr", NULL);
         for (guint i = 0; i < gone->len; i++) {
             strv_append(&command, "--output");
@@ -2569,6 +2782,10 @@ int main(int argc, char **argv)
         return save_display(false) ? 0 : 1;
     if (n == 1 && !strcmp(a[0], "display-logoff"))
         return save_display(true) ? 0 : 1;
+    if (n == 1 && !strcmp(a[0], "display-next"))
+        return next_display();
+    if (n == 1 && !strcmp(a[0], "touchpad"))
+        return touchpad();
     if (n >= 2 && !strcmp(a[0], "display-hotplug"))
         return hotplug_display(a[1], a + 2) ? 0 : 1;
     if (n == 1 && !strcmp(a[0], "display-restore"))

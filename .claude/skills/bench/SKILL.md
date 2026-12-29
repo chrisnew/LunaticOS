@@ -316,5 +316,7 @@ Explorer holds a balloon back while the user is idle: `drive NAME move 500 300 m
 ## Kernel modules: two virtual machines
 
 A container shares this machine's kernel, so a kernel module is never tried on the bench. `tools/eeepc-vm.sh` runs one machine with the
-firmware that the Eee PC's driver looks for ([plans/acpi.md](../../../plans/acpi.md)). `tools/ipx-vm.sh` (usage in its head) runs two Debian 13 machines in QEMU, joined by a private cable, with this checkout's Wine as a read-only share. It was made for IPX
+firmware that the Eee PC's driver looks for ([plans/acpi.md](../../../plans/acpi.md)). It also has what Xvfb lacks, a real X server's DPMS and a second
+screen to plug in: `tools/eeepc-vm.sh bench NAME` copies a (stopped) bench into it and starts its session there, with a keyboard
+that has the Eee PC's special keys (usage in the head of `tools/eeepc-vm-bench.sh`). `tools/ipx-vm.sh` (usage in its head) runs two Debian 13 machines in QEMU, joined by a private cable, with this checkout's Wine as a read-only share. It was made for IPX
 ([plans/ipx.md](../../../plans/ipx.md)). `clone` gives both a clean disk again in seconds.

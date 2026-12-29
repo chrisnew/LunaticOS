@@ -168,6 +168,8 @@ helper xp-greeter greeter/xp-greeter.c "pangocairo gdk-pixbuf-2.0 gobject-2.0 x1
 helper cursor-theme greeter/cursors.c "glib-2.0 cairo" -I"$root/greeter" "$root/greeter/res.c" -lm
 # Print Screen and Alt+Print Screen: the picture on the clipboard (the WM runs it).
 helper screenshot session/screenshot.c "x11 gdk-pixbuf-2.0"
+# A laptop's own keys: screen off, touchpad, display, wireless network (the WM runs it). plans/acpi.md
+helper hotkey session/hotkey.c "gio-2.0 cairo x11 xext" -I"$root/greeter" "$root/greeter/res.c" -lm
 # The permission prompt, which the session's polkit agent runs for each request.
 helper xp-permission greeter/permission.c "pangocairo gdk-pixbuf-2.0 x11 xcursor" -I"$root/greeter" -I"$root/session" \
     "$root/greeter/permission-xp.c" "$root/greeter/luna.c" "$root/greeter/welcome.c" "$root/greeter/res.c" \

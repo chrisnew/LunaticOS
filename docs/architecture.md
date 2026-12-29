@@ -81,7 +81,7 @@ fitted into its frame (`_NET_FRAME_EXTENTS`) is not placed again. A WM that ends
   still shown, the one used last (as XP activates the next window in its Z-order), or else to XP's desktop.
 - Keeps each Linux window's frame (the proxy's window) just below that window and moves them together ("XP frames for Linux windows" below).
 - Takes Alt+Tab, the Windows key, Ctrl+Esc, Ctrl+Alt+Del and Ctrl+Shift+Esc and passes them to the XP shell, and Print Screen for the
-  clipboard ("Keyboard" below).
+  clipboard, and a laptop's special keys ("Keyboard" below).
 - Asks for the lock screen on Win+L, keeps its window (`_WIN4WINE_LOCK`) above everything but a screen saver, and gives the keyboard
   back to the window that had it when the screen is unlocked ("Screen savers and the lock screen" below).
 - Reads `_MOTIF_WM_HINTS`: a Linux window that asks for no decorations, because it draws its own title bar (GTK's header bars) or wants
@@ -249,6 +249,18 @@ system" message answers instead, as the supervisor would start Wine anew without
 - **Ctrl+Alt+Del** and **Ctrl+Shift+Esc** are always the WM's, whichever window has the keyboard: on Windows it is the system's, and nothing in Wine
   acts on it. As XP with the classic logon, the proxy opens Task Manager (Wine's `taskmgr.exe`), or brings the running one
   forward.
+- **A laptop's special keys** (`hotkeys[]` in `wm.c`): the WM grabs `XF86TouchpadToggle`, `XF86Display`, `XF86DisplayOff` and `XF86WLAN` and
+  starts `.local/bridge/hotkey ACTION` (`session/hotkey.c`); `XF86Launch1` (Task Manager on the Eee PC) goes the way of Ctrl+Alt+Del.
+  - `touchpad` runs `settings touchpad`, which turns libinput's Send Events Mode of all touchpads off or on. It is not recorded, so that
+    nobody logs on without a touchpad.
+  - `display` runs `settings display-next`: the laptop's own screen, the same picture on both (the largest mode that all have), side by
+    side, the other one only, and round again. It is not recorded in `displays.json` either.
+  - `screen-off` turns the screen off with DPMS, which any input ends. It stays until a second after that, holding a lock: the press that
+    lights the screen would otherwise turn it off again. DPMS and its times are left as they were.
+  - `wlan` changes nothing, as the kernel has switched the radio already: it reads rfkill and says how it is now.
+  - What they say is a notification to the XP shell (`session/notify.c`), with XP's own icons (main.cpl, desk.cpl, netshell.dll). All share
+    one notification ID: XP shows balloons of different icons one after the other, 10 s each, so the third press would be answered
+    half a minute late.
 - **Print Screen and Alt+Print Screen** copy the screen, or the active window (a Linux window with its XP frame), to the clipboard
   as on Windows. The WM grabs Print on every keycode that has it, starts `.local/bridge/screenshot` (`session/screenshot.c`,
   `--window XID` with Alt) and replays the key, so Wine still gets `VK_SNAPSHOT`. The helper takes the picture with X and owns
@@ -512,7 +524,8 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
 - Monitors plugged in or out during an X11 session: X only reports them, so the supervisor watches RandR's output changes and runs
   `settings display-hotplug` a second after the last one. A new monitor is lit as it was before it was unplugged, else as
   recorded in `displays.json`, else to the right of the others. One that is gone is turned off, the others move to the top left
-  and one of them becomes the primary one. The last one is never turned off.
+  and one of them becomes the primary one. The last one is never turned off. If only a laptop's own screen is left, and it was dark or
+  showed the same picture as the monitor, it is lit in its own mode.
 - System Properties (XP's sysdm.cpl, with netid.dll for the Computer Name tab): a new computer name goes from Wine (0225)
   to the helper and systemd-hostnamed (its static host name, which a DHCP host name does not override). Linux takes letters,
   digits and hyphens only; for other names XP says the name is not valid. `/etc/hosts` keeps the old name, and
@@ -1377,7 +1390,9 @@ For network games of the 1990s against real Windows 9x machines ([plans/ipx.md](
 
 Only with `scripts/setup.sh --eeepc` ([plans/acpi.md](../plans/acpi.md)). Linux's `eeepc-wmi` driver, which reports the Eee PC's Fn keys and has the
 switches (rfkill) for Wi-Fi and Bluetooth, refuses to load on the 1015PEM: it takes the firmware's old interface for active although
-the firmware has turned it off. `third_party/eeepc-wmi` is that driver with the check corrected.
+the firmware has turned it off. `third_party/eeepc-wmi` is that driver with the check corrected, and with two keys on codes that X passes on
+(it has none above 255): the touchpad key and the screen-off key. With the driver loaded the firmware leaves turning the screen off to the
+system. What the keys do is under [Keyboard](#keyboard).
 `session/eeepc-setup.c` (`.local/bridge/eeepc-setup`, run as root) installs its source for DKMS, whose module comes before the kernel's own.
 
 It shares structures with the kernel's `asus-wmi` module, so `dkms.conf` limits it to the kernel series that were compared

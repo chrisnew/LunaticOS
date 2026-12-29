@@ -2,7 +2,9 @@
 
 Linux's `eeepc-wmi` refuses to load on the EeePC 1015PEM ("Found legacy ATKD device", error -16): it takes the firmware's old
 interface for active although the firmware has turned it off. `eeepc-wmi.c` is Linux 7.3.8's (6.12.117's is the same) with one line
-changed, `acpi_dev_found(EEEPC_ACPI_HID)` to `acpi_dev_present(EEEPC_ACPI_HID, NULL, -1)`, which asks whether the device is active.
+of its code changed, `acpi_dev_found(EEEPC_ACPI_HID)` to `acpi_dev_present(EEEPC_ACPI_HID, NULL, -1)`, which asks whether the device is active.
+Two keys have other codes too, because X passes on none above 255: Fn+F3 (0x6b) is `KEY_F21`, which X calls `XF86TouchpadToggle`, and
+Fn+F7 (0xe9) `KEY_DISPLAY_OFF`.
 `asus-wmi.h` is Linux 6.12.117's, unchanged. Both are from <https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git>,
 `drivers/platform/x86/`, under the GPL-2.0 or later ([COPYING](COPYING) is version 2). `dkms.conf`, `Makefile` and this file are ours.
 

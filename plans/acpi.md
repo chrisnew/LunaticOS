@@ -1,7 +1,7 @@
 # Plan: ACPI on the EeePC, and its hotkey driver
 
 Status (2026-12-29): **the fixed driver is built and `setup.sh --eeepc` installs it; all checks in a virtual machine passed**, with Debian 13's 6.12 and the
-backports' 7.3. D1 was answered: A, a DKMS module. **On the EeePC since 2026-12-29, through a suspend and a boot; task 2 is done. Next: task 4, Fn+F7 first.**
+backports' 7.3. D1 was answered: A, a DKMS module. **On the EeePC since 2026-12-29, through a suspend and a boot; task 2 is done. Task 4, the keys that the session handles, is built and passed on the bench and in the virtual machine; it is not on the EeePC yet.**
 
 **The user said yes on 2026-12-29 (13:00) to task 1 and task 2 with one log-off**, together with Wine L0078 ([performance-handover.md](performance-handover.md)); a reboot
 still needs its own yes. **Task 1 is done** (13:05 and 13:07, [result](#task-1-the-fn-keys)). **Installed on 2026-12-29, 15:29 to 15:50**
@@ -10,7 +10,7 @@ still needs its own yes. **Task 1 is done** (13:05 and 13:07, [result](#task-1-t
 switch too (16:00, with the user's okay: it cuts the USB module's power, which confirms the guess above; `hci0` was back and powered within 12 s, without the 0x1009 timeout). **The suspend** with Fn+F1 (16:03, S3)
 passed: switches, brightness, clock source, CPU limit, IPX and the network cable as before, the session went on, Bluetooth powered and no 0x1009 timeout (the suspend at 13:05 without the driver had one; one try
 each proves nothing). **Next:** Fn+F12 worked after it (the user). **The reboot** (16:05, the user's yes) passed: `eeepc_wmi` loaded by itself 8 s into the boot, all else as before (50 s in all; the two
-`do_clear_cpu_cap` warnings were there in the three boots before it too, without the driver). **Next: task 4, Fn+F7 first**: the driver took away its screen off. GRUB's menu waits 10 s there since 15:52 (the user's request, for the reboot);
+`do_clear_cpu_cap` warnings were there in the three boots before it too, without the driver). **Now: task 4** ([design](#task-4-the-keys-the-session-handles), [as built](#task-4-as-built)), done here on 2026-12-29. **Open question to the user:** may the EeePC get it, which needs one log-off (new driver version, the bridge, extras 107; no reboot: the module can be exchanged by hand while nobody is logged on)? Until then Fn+F7 does nothing there. GRUB's menu waits 10 s there since 15:52 (the user's request, for the reboot);
 it stays at 10 s, the user's answer of 2026-12-29, 16:12 ([LOG.md](../tools/eeepc/LOG.md)). Before: rfkill lists only `hci0` and `phy0`, both on; ssh runs over the network cable, so the Wi-Fi switch does not cut it.
 
 ## Tasks
@@ -21,7 +21,7 @@ it stays at 10 s, the user's answer of 2026-12-29, 16:12 ([LOG.md](../tools/eeep
 | 1 | Which Fn keys do something today, without the driver ([steps](#task-1-the-fn-keys)) | done 2026-12-29 | EeePC |
 | 2 | The module on the EeePC, through setup ([steps](#task-2-the-eeepc)) | done 2026-12-29 (suspend and reboot too) | EeePC |
 | 3 | `setup.sh` brings it as an option, like `--ipx` (DKMS), tried in the virtual machine first ([as built](#task-3-as-built)) | done 2026-12-29 | VM |
-| 4 | The keys the session should handle (display switch, touchpad ...), `keys.htm` in the help | next after 2; Fn+F7 first, which did something before the driver | bench, EeePC |
+| 4 | The keys the session should handle (display switch, touchpad ...), `keys.htm` in the help | built and checked on the bench and in the VM 2026-12-29 ([as built](#task-4-as-built)); EeePC open | bench, VM, EeePC |
 
 ## The bug
 
@@ -146,3 +146,45 @@ If the machine does not start with it: at GRUB, `e`, and add `modprobe.blacklist
 | Fn+F10 | 0x32 | `KEY_MUTE` 113 | mutes and unmutes (the user) |
 | Fn+F12, F11 | 0x30, 0x31 | `KEY_VOLUMEUP` 115, `DOWN` 114 | up, down, up: 13% to 16%, so `wm.c`'s volume keys work |
 | Fn+Space | 0x5c | `KEY_F15` 185 (power gear) | nothing handles it |
+
+## Task 4: the keys the session handles
+
+The user's yes of 2026-12-29 (16:20) to this list; Fn+F4 (resolution) and Fn+Space (performance mode, which would write to the clock generator) stay unused.
+
+| Key | X key | What it does |
+|---|---|---|
+| Fn+F2 | `XF86WLAN` | the kernel switches Wi-Fi; we say in a balloon whether it is on or off |
+| Fn+F3 | `XF86TouchpadToggle` | touchpad off and on, with a balloon |
+| Fn+F7 | `XF86DisplayOff` | the screen goes off until a key or the touchpad is touched; pressed again it comes on |
+| Fn+F8 | `XF86Display` | built-in screen, the same picture on both, side by side, the other one only; a balloon says which, or that no other monitor is connected |
+| Fn+F9 | `XF86Launch1` | Task Manager, as Ctrl+Alt+Del |
+
+- **Module:** X passes on no key above 255, so 0xe9 becomes `KEY_DISPLAY_OFF` (245) instead of `KEY_DISPLAYTOGGLE`, and 0x6b `KEY_F21` (which X calls `XF86TouchpadToggle`). Version raised.
+- **WM:** grabs the keys and starts `.local/bridge/hotkey ACTION` (`session/hotkey.c`, new), as it starts `screenshot`. Balloons go through `session/notify.c`.
+- **`session/settings.c`:** `touchpad` (libinput's Send Events Mode, not kept over a logon, so nobody stays without a touchpad) and `display-next` (xrandr, not recorded). And `display-hotplug`:
+  with "the other one only", pulling that monitor out left both dark; now the built-in screen comes on.
+- **Help:** `keys.htm`, `problems.htm` if a limit is left; extras' `Version` raised. Showcase picture of a balloon.
+- **Checks:** `tests/settings_helper.py` (xrandr, xinput pretended), the bench (keys, balloons, Task Manager), a VM with two real X outputs (DPMS, xrandr), then the EeePC.
+
+### Task 4, as built
+
+2026-12-29. How it works is in [architecture.md](../docs/architecture.md#keyboard); pictured in [showcase.md](../docs/showcase.md#a-laptops-special-keys). Setup brings all of it: the WM, `hotkey` and `settings` with
+`bridge-wm/build.sh`, the driver 20261230 with `--eeepc`, the help page with extras 107.
+
+- **One notification for all keys:** with one each, XP queued the balloons (10 s each, counted only while the user is active).
+- **Found in the VM and fixed:** pulling the monitor out while both showed the same picture left the built-in screen in the shared mode (800x600 on the EeePC with most monitors). `display-hotplug` now gives it its own mode back.
+- **No limit left for `problems.htm`.**
+
+| Check | Where | Result |
+|---|---|---|
+| `settings_helper.py` (49), `eeepc_setup.py`, `ipx_setup.py`, `wm_steps.sh`, `go test ./...` | bench, Docker | pass |
+| Fn+F9 opens Task Manager; balloons with XP's icons for touchpad and wireless (pretended), "No other monitor found"; the help page | bench | pass |
+| Screen off (DPMS) for 5 s, pressed again: on and stays on; any other key: on; with DPMS disabled before: disabled again after, its times kept | VM, real X server | pass |
+| Display key: all four states and round again; monitor pulled out with "other one only" and with "same picture"; plugged in again | VM, two outputs | pass |
+| Driver 20261229 replaced by 20261230: built for 6.12.122 and 7.3.8, loaded on 6.12.122, `KEY_DISPLAY_OFF` and `KEY_F21` in its key map; the firmware's 0xCC switches the screen | VM | pass |
+
+**Not tried until the EeePC:** 0xe9 and 0x6b from the firmware (the made-up table sends only 0xCC), a real touchpad, the intel driver's DPMS, and Fn+F2 against the real switch. Fn+F8 with a monitor needs a VGA monitor, which is not at hand.
+The VM check can be repeated: `tools/eeepc-vm.sh create`, `tools/eeepc-vm.sh bench NAME`.
+
+**On the EeePC (needs a log-off, ask first):** push `next`, checkout, `scripts/setup.sh` with the options used before and `--eeepc`; then `sudo modprobe -r eeepc_wmi && sudo modprobe eeepc-wmi` while nobody is logged on. After the
+logon the user presses Fn+F2 (twice), F3 (twice), F7 (then a key; then twice), F8 (no monitor: a balloon) and F9. Then replace the showcase's bench picture.
