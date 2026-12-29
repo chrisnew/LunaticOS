@@ -14,7 +14,7 @@ what is installed.
 is ready log the EeePC off and deploy it all in one go. That covers the log-off, the checkout, Wine and `scripts/setup.sh` for this
 collected deployment only; it names no reboot, and driving the session afterwards still needs asking. The session "Next deploy
 staging" does it. Nothing is built yet. It waits for the three branches under "Not ready"; the numbers given out:
-certificates Wine L0081 to L0084 and extras 112, Outlook XP's web pages L0085 to L0087, Start menu defaults from L0088; extras
+certificates Wine L0081 to L0084 and L0089 and extras 112, Outlook XP's web pages L0085 to L0087, Start menu defaults none (L0088 is free); extras
 otherwise the next free one at the merge.
 
 ## Ready
