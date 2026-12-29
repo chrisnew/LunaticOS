@@ -85,7 +85,7 @@ helper notify session/notify.c "gio-2.0 gdk-pixbuf-2.0"
 helper netdrive-watch session/netdrive-watch.c glib-2.0
 # The Start menu's Linux applications (session/linux-apps.c), and the watch
 # that runs it again after a change.
-helper linux-apps session/linux-apps.c "gio-2.0 gdk-pixbuf-2.0" -I"$root/session" "$root/session/w4w.c" -lm
+helper linux-apps session/linux-apps.c "gio-unix-2.0 gdk-pixbuf-2.0" -I"$root/session" "$root/session/w4w.c" -lm
 helper linux-apps-watch session/linux-apps-watch.c glib-2.0
 # "Mount" on .iso files: linux-launch.exe runs it from the prefix.
 helper iso-mount session/iso-mount.c gio-2.0
@@ -242,6 +242,7 @@ compile "$root/.local/bridge/lx.exe" "$root/session/lx.c" -lws2_32 -luser32
 install -m 644 "$root/resources/iso-disc.ico" "$root/.local/bridge/iso-disc.ico"
 install -m 644 "$root/resources/floppy-image.ico" "$root/.local/bridge/floppy-image.ico"
 compile "$root/.local/bridge/linux-links.exe" "$root/session/linux-links.c" -lole32 -lshell32 -luuid
+compile "$root/.local/bridge/linux-clients.exe" "$root/session/linux-clients.c" -ladvapi32 -luser32
 # XP's logon and log off sounds (session/supervisor.c).
 compile "$root/.local/bridge/playsound.exe" "$root/session/playsound.c" -mwindows -lwinmm -lshell32
 # XP Explorer's helpers (xp-explorer/helpers), for the session too: the

@@ -9,6 +9,18 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Internet and E-mail follow Linux
+
+"Internet" and "E-mail" at the top of the Start menu are Linux's default web browser and mail program, and stay so when that is changed in Linux.
+Customize Start Menu lists every one that is installed (right click Start, Properties, Customize), and what is chosen there becomes Linux's default
+([plan](../plans/default-programs.md)).
+
+<img src="images/showcase/default-programs-start.png" alt="The top of the Start menu: Internet is Google Chrome (Linux), E-mail is Thunderbird Mail (Linux), each with its own icon" width="380" />
+
+<img src="images/showcase/default-programs-customize.png" alt="Customize Start Menu: under Show on Start menu, the open list beside Internet offers Firefox (Linux) and Google Chrome (Linux)" width="404" />
+
+*Bench, 2026-12-29, with the menu entries of these programs only.*
+
 ## Linux windows grouped by program
 
 When the taskbar groups its buttons, the windows of one Linux program get a group of their own, with the program's name and icon, as Windows

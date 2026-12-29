@@ -578,6 +578,12 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
 - What it created is recorded in `C:\xp\linux-apps\state.json`, and only the entries of apps that disappeared are cleaned up. During the
   session it watches with inotify and follows packages being installed and removed. The session starts it 5 s after the taskbar:
   the menu keeps its entries between sessions, and what changed since the last one comes in then.
+- XP's "Internet" and "E-mail" come from here too ([plan](../plans/default-programs.md)): every shown program that opens `https` or
+  `mailto` is entered under `HKLM\Software\Clients` by `linux-clients.exe` (`session/linux-clients.c`), and the standard ones follow Linux's
+  defaults, as the watch also follows `~/.config/mimeapps.list`. `clients.tsv` beside `state.json` holds what XP was told last, so Wine starts
+  only for a change. The other way, a thread of the proxy waits for `HKCU\Software\Clients` (Customize Start Menu) and runs
+  `linux-apps PREFIX --choose browser|mail KEY`, which sets Linux's default. A Windows mail program that was chosen stays until Linux's
+  default changes.
 
 ## My Network Places (`session/network-places.c`, `session/network-shortcuts.c`)
 

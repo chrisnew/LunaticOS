@@ -3585,6 +3585,55 @@ static DWORD WINAPI keyboard_watch(void *script)
     return 1;
 }
 
+/* The Start menu's Internet and E-mail programs chosen in XP (Customize Start
+ * Menu, which writes HKCU\Software\Clients) become Linux's default ones: each
+ * change runs "linux-apps PREFIX --choose browser|mail KEY" (session/linux-apps.c),
+ * which knows whether KEY is a Linux program. A thread of its own, as
+ * keyboard_watch. ARGUMENTS: the program and the prefix, Unix paths. */
+static DWORD WINAPI clients_watch(void *arguments)
+{
+    static const struct { const WCHAR *kind, *path; } kinds[] = {
+        { L"browser", L"Software\\Clients\\StartMenuInternet" }, { L"mail", L"Software\\Clients\\Mail" } };
+    WCHAR **argv = arguments, last[2][256], current[256], line[2048];
+    HANDLE changed = CreateEventW(NULL, FALSE, FALSE, NULL);
+    BOOL first = TRUE;
+    HKEY key;
+
+    if (changed && !RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Clients", 0, NULL, 0, KEY_NOTIFY | KEY_READ, NULL,
+                                    &key, NULL))
+    {
+        while (!RegNotifyChangeKeyValue(key, TRUE, REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET, changed, TRUE))
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                STARTUPINFOW startup = {.cb = sizeof(startup)};
+                PROCESS_INFORMATION process;
+                DWORD length = sizeof(current);
+                if (RegGetValueW(HKEY_CURRENT_USER, kinds[i].path, NULL, RRF_RT_REG_SZ, NULL, current, &length))
+                    *current = 0;
+                if (!first && *current && wcscmp(current, last[i]) && !wcschr(current, '"') &&
+                    swprintf(line, ARRAYSIZE(line), L"/usr/bin/env -u WINEDEBUG \"%ls\" \"%ls\" --choose %ls \"%ls\"",
+                             argv[0], argv[1], kinds[i].kind, current) > 0 &&
+                    CreateProcessW(L"Z:\\usr\\bin\\env", line, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL,
+                                   &startup, &process))
+                {
+                    WaitForSingleObject(process.hProcess, 30000);
+                    CloseHandle(process.hThread);
+                    CloseHandle(process.hProcess);
+                }
+                wcscpy(last[i], current);
+            }
+            first = FALSE;
+            WaitForSingleObject(changed, INFINITE);
+            Sleep(200); /* both programs are written in a row */
+        }
+        RegCloseKey(key);
+    }
+    if (changed) CloseHandle(changed);
+    fprintf(stderr, "the Internet and E-mail programs are no longer followed\n");
+    return 1;
+}
+
 int wmain(int argc, WCHAR **argv)
 {
     WNDCLASSW cls = {0};
@@ -3594,7 +3643,7 @@ int wmain(int argc, WCHAR **argv)
     static DWORD notes[4096];
     WCHAR path[MAX_PATH + 32];
     UINT_PTR layout_timer = 0;
-    if ((argc != 2 && argc != 3) || wcslen(argv[1]) >= MAX_PATH) return 2;
+    if ((argc != 2 && argc != 3 && argc != 5) || wcslen(argv[1]) >= MAX_PATH) return 2;
     wcscpy(directory, argv[1]);
     shell_message = RegisterWindowMessageW(L"SHELLHOOK");
     default_icon = LoadIconW(NULL, IDI_APPLICATION);
@@ -3649,12 +3698,19 @@ int wmain(int argc, WCHAR **argv)
     snap_compositor_events(TRUE);
     hung_start(directory);
     geometry_attach();
-    /* In the session, the Unix path of the keyboard program (session/keyboard.c) comes too. */
-    if (argc == 3)
+    /* In the session, the Unix path of the keyboard program (session/keyboard.c) comes too,
+     * and that of linux-apps with the prefix. */
+    if (argc >= 3)
     {
         HANDLE thread = CreateThread(NULL, 0, keyboard_watch, argv[2], 0, NULL);
         if (thread) CloseHandle(thread);
         else fprintf(stderr, "keyboard layouts are not followed: %lu\n", GetLastError());
+    }
+    if (argc == 5)
+    {
+        HANDLE thread = CreateThread(NULL, 0, clients_watch, argv + 3, 0, NULL);
+        if (thread) CloseHandle(thread);
+        else fprintf(stderr, "the Internet and E-mail programs are not followed: %lu\n", GetLastError());
     }
     for (;;)
     {
