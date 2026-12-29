@@ -98,6 +98,7 @@ compile "$out/direct-drawing-test.exe" "$root/tests/direct-drawing.c" -lopengl32
 compile "$out/hung-window-test.exe" -municode "$root/tests/hung-window.c" -luser32 -lgdi32
 # NtCurrentTeb() reads %gs:0x30, which GCC takes for a read near address zero.
 compile "$out/gs-base-test.exe" -Wno-unused-parameter -Wno-array-bounds "$root/tests/gs-base.c"
+compile "$out/region-child-paint-test.exe" "$root/tests/region-child-paint.c" -lgdi32 -luser32
 compile "$out/clip-exit-test.exe" "$root/tests/clip-exit.c" -luser32 -lgdi32
 compile "$out/shreg-set-path-test.exe" "$root/tests/shreg-set-path.c" -lshlwapi -ladvapi32
 compile "$out/netdrive-test.exe" "$root/tests/netdrive.c" -lmpr -ladvapi32
