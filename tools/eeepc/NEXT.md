@@ -15,6 +15,7 @@ what is installed.
 | What | Needs |
 |---|---|
 | The bridge and `w4w` built here (7e8e4574, no change for the user) | the checkout on that commit or a later one, then `scripts/setup.sh`, or `w4w/build.sh` and `bridge-wm/build.sh`. Copied to `.local/prebuilt` there on 2026-12-29; the first time it is used: note whether it says "Took the bridge from .local/prebuilt", and the time |
+| The taskbar groups Linux windows by program, no longer as "3 proxy" (9bb53578, Wine L0080, WM and proxy; bench 2026-12-29) | a new Wine **and** the bridge, both (with only one of them it stays "proxy"), so a log-off; extras' `Version` is unchanged. Then check: xterm, xclock and xeyes have a button each; with many terminals open they become "N xterm" with xterm's icon. Take the picture there for [showcase.md](../../docs/showcase.md) (`taskbar-linux-groups.png` is from the bench) |
 
 **On a slow network** send the release build with `rsync -az --checksum --copy-dest=../wine-install .local/wine-install-release/ cr-eeepc:win4wine/.local/wine-install.rsync/` (1 MB in a minute; the full copy of
 `--deploy` ran at 90 kB/s at the event), check it with `rsync -anc --delete`, and rename it to `wine-install.incoming`. Always **before the checkout moves**, or setup builds Wine there.

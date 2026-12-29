@@ -174,6 +174,9 @@ it ends), and the next one, often a smaller model, knows only what the plan says
 - The EeePC runs the real session, from a checkout of branch `next`. Its hostname is `cr-eeepc` (`ssh cr-eeepc`);
   use that, not an IP address. More is in `CLAUDE.local.md`.
   **It is the user's live machine: ask before changing anything on it**, and before killing processes there.
+- **Changes for the EeePC are collected and deployed together**, so that one log-off covers them: a finished change gets its row in
+  [tools/eeepc/NEXT.md](tools/eeepc/NEXT.md) (what it is, what it needs, what to check there) instead of a deployment of its own.
+  Deploy when the user says so; what is deployed leaves that file for `LOG.md`.
 - Every change made on the EeePC outside the checkout (packages, the kernel, `/etc`, services, the prefix, a new Wine install)
   gets an entry in [tools/eeepc/LOG.md](tools/eeepc/LOG.md) in the same session: what, why, result, undo. Its head says how.
 - On the EeePC: logs are in `~/.local/state/win4wine/`, the IPC directory is `/run/user/1000/win4wine-1000-*`, and
