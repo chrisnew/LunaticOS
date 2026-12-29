@@ -301,6 +301,7 @@ L0081-crypt32-system-stores-once.patch
 L0082-crypt32-external-host-roots.patch
 L0083-crypt32-changed-properties-are-saved.patch
 L0089-crypt32-find-by-purpose.patch
+L0084-cryptui-certificate-properties-pages.patch
 L0070-twaindsm-parent-window.patch
 L0071-sane-ds-keep-scan-source.patch
 L0072-sane-ds-picture-resolution.patch
