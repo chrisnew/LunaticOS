@@ -3,6 +3,7 @@
 Status (2026-12-29): **finished: Outlook XP runs on the EeePC**, brought there by setup (tasks 1 to 5). D1 to D3 are answered. All of this plan is on `next`.
 Mail itself was sent and received only on the bench: on the EeePC Outlook has no account yet. What does not work is under "Open points"; none of it is
 planned.
+Since then (2026-12-29, evening): [toolbars that stayed white](#after-the-plan-toolbars-that-stayed-white) are fixed in Wine U0021, on the EeePC since 21:35; the user's check there is open.
 
 Goal: Outlook from Office XP starts and works as a mail program on the EeePC, and on every other install through `setup.sh`.
 
@@ -54,6 +55,8 @@ window and XP's Address Book (`wab.exe`) opens too; neither was tried further.
   `good` for WineHQ. Whether Outlook Express's white start page has the same cause is not checked.
 - **Not tried:** SSL/TLS (Outlook 2002 has it for POP3 and SMTP on ports of their own; nearly every real provider wants it), IMAP,
   Exchange, attachments saved and opened, printing.
+- **Setup forgets that Outlook is the mail program.** Outlook enters itself in `HKLM\Software\Clients\Mail` at its first start; `w4w pins` (`registerClients`), part of setup and of
+  the prefix steps, deletes that key each time and enters only a Linux mail program, if there is one. Seen on the EeePC on 2026-12-29, not fixed.
 - **Not tried: Office installed after Outlook Express is there**, as on a fresh install. So far Office was always first.
 
 ## Decisions (the user, 2026-12-29)
@@ -148,3 +151,23 @@ So far (2026-12-29):
 
 A picture from the EeePC in docs/showcase.md. Help: a line in `problems.htm` for what stays limited (Word as editor, no modern sign-in). `IDEAS.md`, "E-mail this
 file", could use Outlook afterwards. `tools/bench/mail-server.py` gets its line in the skill `bench`.
+
+## After the plan: toolbars that stayed white
+
+Reported by the user on 2026-12-29: on the EeePC, Outlook (and other Office programs) had white boxes instead of its menu and toolbars until something redrew them.
+
+- **Cause:** a minimized window has the small region of its minimized caption. On a restore Office paints its toolbars at once, on `WM_ACTIVATEAPP`, before the
+  region has grown: the paint is cut off, but counts as done. Our later redraw of the uncovered area left the child windows out.
+- **Fix:** Wine U0021 redraws the children there too (`master` 23efb966, `wine-12` 896435d1, `next` 020d561c, all pushed). Probe: `tests/region-child-paint.c`.
+- **Checked on the bench:** Outlook and Word white after 6 of 6 restores before, 0 of 6 each with the fix. The release build that goes to the EeePC (`ee25c088…`): the probe
+  passes in 32 and 64 bits, and both programs kept their toolbars in two restores each.
+
+| Step on the EeePC | State |
+|---|---|
+| The user's yes; logged off | done, 2026-12-29, 21:28 |
+| Registry saved (`.local/prefix-*.reg.before-u0021`), Wine swapped in (the one before, `cd0afdcf…`, is `wine-install-old`), checkout on 020d561c | done, 21:30 |
+| Prefix steps (`tools/eeepc/prefix-steps.sh`, log `/tmp/w4w-prefix-steps.log`) | done, 21:35:46, after 290 s; `w4w extras --check` passes |
+| The user logs on and checks Outlook at normal size: minimize, restore | open |
+| `tools/eeepc/LOG.md`: entry and the Wine row in "Current state" | done; the result of the user's check is still to be added |
+
+No question is open.
