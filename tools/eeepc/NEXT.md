@@ -16,7 +16,9 @@ LOG.md ends this).
 
 ## Ready
 
-Nothing at the moment.
+| What | Brings | Check there |
+|---|---|---|
+| Screen saver previews end (Wine L0092) | a new Wine (only the wineserver changed) | Display Properties, Screen Saver: go through the 3D savers with the arrow keys, change tabs, Cancel; then `pgrep -af '[.]scr'` lists nothing |
 
 **On a slow network** send the release build with `rsync -az --checksum --copy-dest=../wine-install .local/wine-install-release/ cr-eeepc:win4wine/.local/wine-install.rsync/` (1 MB in a minute; the full copy of
 `--deploy` ran at 90 kB/s at the event), check it with `rsync -anc --delete`, and rename it to `wine-install.incoming`. Always **before the checkout moves**, or setup builds Wine there.
