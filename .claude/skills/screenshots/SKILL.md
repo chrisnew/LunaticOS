@@ -28,6 +28,9 @@ see (a speed-up, a leak) gets its numbers instead.
 | bench (this machine) | `tools/bench/bench.sh shot NAME OUT.png [WxH+X+Y]` (`bench` skill) |
 | EeePC | `tools/eeepc/eee.sh shot OUT.png [WxH+X+Y]` (`eeepc` skill). Ask before driving its session to set up the scene |
 
+A bench scene that takes several steps to set up goes to the `bench-driver` agent (`bench` skill, "Driving it"). Choosing what
+to show, the final check of each picture, and the captions stay in the main conversation.
+
 Both stack each window's own image, so the taskbar, menus and the Start menu show (`xwd -root` misses them). Both write a
 stripped PNG with `magick`.
 
