@@ -1,0 +1,131 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] crypt32: a changed property of a stored certificate is saved
+
+Purpose: the friendly name or the purposes given to a certificate are still there in the next
+program.
+Windows behavior: setting a property of a certificate in a store saves it there, unless
+CERT_SET_PROPERTY_INHIBIT_PERSIST_FLAG is given; the store's provider is told through the
+documented callback CertStoreProvSetCertPropertyCallback.
+Wine before: the callback was never called, and the registry store had none. The property was
+lost with the store's handle, unless a certificate was added or deleted too.
+Change: CertSetCertificateContextProperty calls the provider that keeps the certificate, also
+through a collection, and the registry store writes itself at its next flush. The two properties
+that hold a key's handle are not saved.
+Evidence: tests/system-stores.c; Properties in XP's Certificates console on the bench.
+Scope: every program.
+Upstream: good: a documented callback; the probe can become a test
+---
+ dlls/crypt32/cert.c            |  4 ++++
+ dlls/crypt32/crypt32_private.h |  2 ++
+ dlls/crypt32/provstore.c       | 22 ++++++++++++++++++++++
+ dlls/crypt32/regstore.c        | 15 ++++++++++++++-
+ 4 files changed, 42 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/crypt32/cert.c b/dlls/crypt32/cert.c
+index aaba206..96ef305 100644
+--- a/dlls/crypt32/cert.c
++++ b/dlls/crypt32/cert.c
+@@ -943,6 +943,10 @@ BOOL WINAPI CertSetCertificateContextProperty(PCCERT_CONTEXT pCertContext,
+     }
+     ret = CertContext_SetProperty(cert_from_ptr(pCertContext), dwPropId, dwFlags,
+      pvData);
++    /* The key handles belong to this process. */
++    if (ret && dwPropId != CERT_KEY_CONTEXT_PROP_ID && dwPropId != CERT_KEY_PROV_HANDLE_PROP_ID &&
++     !(dwFlags & CERT_SET_PROPERTY_INHIBIT_PERSIST_FLAG))
++        CRYPT_ProvSetCertProperty(pCertContext, dwPropId, dwFlags, pvData);
+     TRACE("returning %d\n", ret);
+     return ret;
+ }
+diff --git a/dlls/crypt32/crypt32_private.h b/dlls/crypt32/crypt32_private.h
+index 2e8c6f3..c30fb41 100644
+--- a/dlls/crypt32/crypt32_private.h
++++ b/dlls/crypt32/crypt32_private.h
+@@ -370,6 +370,8 @@ WINECRYPT_CERTSTORE *CRYPT_FileNameOpenStoreA(HCRYPTPROV hCryptProv,
+ WINECRYPT_CERTSTORE *CRYPT_FileNameOpenStoreW(HCRYPTPROV hCryptProv,
+  DWORD dwFlags, const void *pvPara);
+ 
++void CRYPT_ProvSetCertProperty(const CERT_CONTEXT *cert, DWORD prop, DWORD flags, const void *data);
++
+ void CRYPT_ImportSystemRootCertsToReg(void);
+ /* Whether CERT is one of the roots that Wine brings itself. */
+ BOOL CRYPT_IsMSRootCert(const CERT_CONTEXT *cert);
+diff --git a/dlls/crypt32/provstore.c b/dlls/crypt32/provstore.c
+index b4259a6..b807caf 100644
+--- a/dlls/crypt32/provstore.c
++++ b/dlls/crypt32/provstore.c
+@@ -36,6 +36,7 @@ typedef struct _WINE_PROVIDERSTORE
+     PFN_CERT_STORE_PROV_CLOSE       provCloseStore;
+     PFN_CERT_STORE_PROV_WRITE_CERT  provWriteCert;
+     PFN_CERT_STORE_PROV_DELETE_CERT provDeleteCert;
++    PFN_CERT_STORE_PROV_SET_CERT_PROPERTY provSetCertProperty;
+     PFN_CERT_STORE_PROV_WRITE_CRL   provWriteCrl;
+     PFN_CERT_STORE_PROV_DELETE_CRL  provDeleteCrl;
+     PFN_CERT_STORE_PROV_WRITE_CTL   provWriteCtl;
+@@ -310,6 +311,21 @@ static const store_vtbl_t ProvStoreVtbl = {
+     }
+ };
+ 
++/* Tell the provider that keeps CERT that one of its properties was set. */
++void CRYPT_ProvSetCertProperty(const CERT_CONTEXT *cert, DWORD prop, DWORD flags, const void *data)
++{
++    const cert_t *base = cert_from_ptr(cert);
++    WINE_PROVIDERSTORE *store;
++
++    /* A collection's context links to the one in the store itself. */
++    while (base->base.linked && !base->base.deleted_from_store)
++        base = CONTAINING_RECORD(base->base.linked, const cert_t, base);
++    store = base->ctx.hCertStore;
++    if (base->base.deleted_from_store || !store || store->hdr.vtbl != &ProvStoreVtbl || !store->provSetCertProperty)
++        return;
++    store->provSetCertProperty(store->hStoreProv, &base->ctx, prop, flags, data);
++}
++
+ WINECRYPT_CERTSTORE *CRYPT_ProvCreateStore(DWORD dwFlags,
+  WINECRYPT_CERTSTORE *memStore, const CERT_STORE_PROV_INFO *pProvInfo)
+ {
+@@ -344,6 +360,12 @@ WINECRYPT_CERTSTORE *CRYPT_ProvCreateStore(DWORD dwFlags,
+              CERT_STORE_PROV_DELETE_CERT_FUNC];
+         else
+             ret->provDeleteCert = NULL;
++        if (pProvInfo->cStoreProvFunc >
++         CERT_STORE_PROV_SET_CERT_PROPERTY_FUNC)
++            ret->provSetCertProperty = pProvInfo->rgpvStoreProvFunc[
++             CERT_STORE_PROV_SET_CERT_PROPERTY_FUNC];
++        else
++            ret->provSetCertProperty = NULL;
+         if (pProvInfo->cStoreProvFunc >
+          CERT_STORE_PROV_WRITE_CRL_FUNC)
+             ret->provWriteCrl = pProvInfo->rgpvStoreProvFunc[
+diff --git a/dlls/crypt32/regstore.c b/dlls/crypt32/regstore.c
+index 4b97fa5..a4e293c 100644
+--- a/dlls/crypt32/regstore.c
++++ b/dlls/crypt32/regstore.c
+@@ -463,6 +463,19 @@ static BOOL WINAPI CRYPT_RegDeleteCert(HCERTSTORE hCertStore,
+      pCertInterface);
+ }
+ 
++/* The property is set already; the next flush writes it. */
++static BOOL WINAPI CRYPT_RegSetCertProperty(HCERTSTORE hCertStore, PCCERT_CONTEXT cert,
++ DWORD dwPropId, DWORD dwFlags, const void *pvData)
++{
++    WINE_REGSTOREINFO *store = hCertStore;
++
++    TRACE("(%p, %p, %lu, %08lx, %p)\n", hCertStore, cert, dwPropId, dwFlags, pvData);
++
++    if (!(store->dwOpenFlags & CERT_STORE_READONLY_FLAG))
++        store->dirty = TRUE;
++    return TRUE;
++}
++
+ static BOOL WINAPI CRYPT_RegWriteCRL(HCERTSTORE hCertStore,
+  PCCRL_CONTEXT crl, DWORD dwFlags)
+ {
+@@ -559,7 +572,7 @@ static void *regProvFuncs[] = {
+     NULL, /* CERT_STORE_PROV_READ_CERT_FUNC */
+     CRYPT_RegWriteCert,
+     CRYPT_RegDeleteCert,
+-    NULL, /* CERT_STORE_PROV_SET_CERT_PROPERTY_FUNC */
++    CRYPT_RegSetCertProperty,
+     NULL, /* CERT_STORE_PROV_READ_CRL_FUNC */
+     CRYPT_RegWriteCRL,
+     CRYPT_RegDeleteCRL,

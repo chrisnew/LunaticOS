@@ -130,6 +130,7 @@ same directory and then renamed, so readers never see a half-written file. Each 
 |---|---|---|
 | `windows.tsv` | WM → proxy | The list of Linux windows. One line per window: `XID(hex) TAB minimized(0/1) TAB active(0/1) TAB decorated(0/1/3) TAB title` (decorated: 0 when it asks for no XP frame, 3 for a frame that keeps its size, with a grey maximize button, when `_MOTIF_WM_HINTS` allows neither resizing nor maximizing; a dialog hidden with its minimized owner is not minimized: 0) |
 | `owners.tsv` | WM → proxy | The owner of each owned (transient) Linux window in `windows.tsv`: `XID TAB OWNER-XID`. Written before `windows.tsv` |
+| `programs.tsv` | WM → proxy | The program of each Linux window, for the taskbar's groups: `XID TAB NAME` (["The taskbar's groups"](#the-taskbars-groups-of-linux-windows)). Written before `windows.tsv`; labwc does not write it |
 | `geometry/text.shm`, `geometry/changes.fifo` | WM → proxy | The geometry of the Linux windows, one line each: `XID x y width height maximized(0/1) workarea-x workarea-y workarea-width workarea-height` (the position of the Linux window's contents). `text.shm` (256 KB) holds `W4WGEO1`, a NUL, a 32-bit sequence and a 32-bit length, then the lines; the WM writes them under a sequence lock (the sequence is odd while it writes) and then a byte into the FIFO `changes.fifo`. The proxy maps the file, and a thread of its own reads the FIFO: the FIFO is synchronous, so Wine reads it with `read()` and `poll()` in the proxy, without wineserver. Until 2026-12-16 the WM renamed `geometry.tsv` in every step of a move, and each rename reached the proxy as a completion of its directory watch: a SIGUSR1 from wineserver and seven requests (plans/gui-costs.md, task 15). The directory (0700) is made as `geometry.new` and renamed, so the proxy, told of `geometry`, finds both files; it is a directory of its own because a kernel may report each write to a FIFO as a change of the directory it is in (Linux 7.0 does not; older ones were not tried). Both stay when the WM ends, for the next one |
 | `geometry.tsv` | labwc → proxy | The same lines as a file, written by labwc (Wayland) and `tools/eeepc/miniwm.c`; the proxy reads it when there is no `geometry/`. The X11 WM removes one left over |
 | `frames.tsv` | proxy → WM | `HWND XID left right top bottom maximized minimized border-x border-y` (the size of the frame's margins) |
@@ -196,6 +197,20 @@ same directory and then renamed, so readers never see a half-written file. Each 
   minimized window's owned windows. They are not minimized themselves: no Iconic `WM_STATE`, `0` in `windows.tsv`'s minimized
   column, and their frames stay Normal for Wine; the WM only unmaps the dialog and its frame. A program that activates or maps
   such a dialog brings its owner back with it; a dialog whose owner goes is shown again. Wine's own windows are left to Wine.
+
+## The taskbar's groups of Linux windows
+
+XP's taskbar groups the buttons of one program, and names the group ("3 xterm") and draws its icon from the program's file. It reads that
+file's path from the window's process, which for every Linux window is the proxy: they all were "proxy".
+
+- The WM writes each Linux window's program to `programs.tsv`: the name of the process that its `_NET_WM_PID` names (`/proc/PID/comm`, in full
+  where the kernel cut it after 15 bytes). Without a PID that is a process of this user on this computer (old X programs such as `xclock`
+  tell none, a sandbox's or a remote client's is another machine's or namespace's) it is `WM_CLASS`'s instance name.
+- The proxy keeps for each program a copy of its own loader entry with the path `C:\xp\linux-programs\NAME.exe`, and points the frame's property
+  `Win4WineProgram` to it. That file is no program: it holds the icon of the program's window in `.ico` format, which XP's shell takes
+  for the group's button (an empty file, with XP's icon of a program, while the window has none).
+- Wine patch L0080 lets the taskbar's process read that entry instead of the proxy's.
+- The name is looked up when the frame is made; a window that tells its PID only later stays in the group of its `WM_CLASS`.
 
 ## Programs that do not answer (`bridge-wm/hung.c`)
 
@@ -563,6 +578,12 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
 - What it created is recorded in `C:\xp\linux-apps\state.json`, and only the entries of apps that disappeared are cleaned up. During the
   session it watches with inotify and follows packages being installed and removed. The session starts it 5 s after the taskbar:
   the menu keeps its entries between sessions, and what changed since the last one comes in then.
+- XP's "Internet" and "E-mail" come from here too ([plan](../plans/default-programs.md)): every shown program that opens `https` or
+  `mailto` is entered under `HKLM\Software\Clients` by `linux-clients.exe` (`session/linux-clients.c`), and the standard ones follow Linux's
+  defaults, as the watch also follows `~/.config/mimeapps.list`. `clients.tsv` beside `state.json` holds what XP was told last, so Wine starts
+  only for a change. The other way, a thread of the proxy waits for `HKCU\Software\Clients` (Customize Start Menu) and runs
+  `linux-apps PREFIX --choose browser|mail KEY`, which sets Linux's default. A Windows mail program that was chosen stays until Linux's
+  default changes.
 
 ## My Network Places (`session/network-places.c`, `session/network-shortcuts.c`)
 
@@ -633,6 +654,20 @@ task pane. Wine's own shell32 does not use column handlers, so only XP's Explore
   `-` and `.`, and in long runs, where the narrow pane can wrap it.
 - **To see XP's calls** (the columns' and the menu's): `HKCU\Software\win4wine\LinuxColumns`, DWORD `Debug` = 1, and
   `"debug": "warn+seh"` in `session.json` (Wine prints `OutputDebugString` on the `seh` channel).
+
+## Linux programs in the Command Prompt (`session/lx.c`, `session/lx-run.c`)
+
+`lx PROGRAM` in XP's `cmd.exe` runs a Linux program there ([plans/lx.md](../plans/lx.md)). `w4w extras` puts `lx.exe` and `lx-run` into
+the system directory, where `cmd.exe` finds `lx` by its name.
+
+- **Two halves**, joined by a loopback connection: Wine hands a Linux program neither its consoles nor its pipes, but it does hand it sockets.
+  `lx.exe` has the Windows side's console, files and pipes, `lx-run` starts the program and waits for it. They talk in frames (`session/lx.h`).
+- **What is the console for `lx.exe` is a pseudo-terminal for the program**, everything else a pipe, for input, output and errors each.
+  The pseudo-terminal echoes, edits lines and turns Ctrl+C into a signal; `lx.exe` passes single keys on and never waits in
+  `ReadConsole`, as a read left behind takes the next line from `cmd.exe`.
+- **When the program ends**, keys that it did not read go back to the console, and `lx.exe` ends with its exit code: 127 for a program that does not
+  exist, `STATUS_CONTROL_C_EXIT` after Ctrl+C, at which `cmd.exe` offers to end a batch file.
+- `TERM` is `dumb`: Wine's console shows escape sequences as signs.
 
 ## Open in Linux Terminal (`session/linux-launch.c`)
 
@@ -1038,6 +1073,32 @@ Services       ─► filemgmt.dll ─► Wine's own service manager (L0032, L00
 - **Services shows Wine's services**, not Linux's. Those that everything rests on, `RpcSs` among them, accept no stop (L0033),
   as on Windows. A service's Properties lack XP's Dependencies tab (cause unknown), and Log On lists no hardware profiles.
 
+## XP's Certificates console and Linux's certificates
+
+Administrative Tools' **Certificates** (`certlm.msc`) is XP's snap-in `certmgr.dll` on the certificates of the computer, and its Trusted
+Root Certification Authorities are those that Linux trusts, `/etc/ssl/certs/ca-certificates.crt` ([plan](../plans/certificates.md)).
+`certmgr.msc`, by name in Run as on XP, is the current user's: what is imported there counts for that user's Windows programs
+only. It lists the computer's certificates too, and deleting one of those there goes the same way as in the other console.
+
+```text
+console (import, delete) ─► crypt32 (L0082) ─► lunaticcerts.dll ─► certificates ─► pkexec win4wine-certificates ─► update-ca-certificates
+Linux (a terminal, apt)  ─► update-ca-certificates ─► the bundle ─► Wine reads it when a program starts or the console is refreshed
+                                                   └► its hook lunaticos-chromium ─► win4wine-certificates follow ─► Chromium's policy
+```
+
+- **Debian's own mechanism does the work.** An imported certificate is a file `lunaticos-SHA1.crt` in `/usr/local/share/ca-certificates`. One of
+  Debian's is switched off by `!` in `/etc/ca-certificates.conf`, which package updates keep, and on again by importing it. A deleted file that
+  somebody else put there moves to `/var/lib/lunaticos/removed-certificates`. When `update-ca-certificates` fails, the change is taken back.
+- **Only a person in the console changes Linux.** `crypt32` calls the provider in processes that have loaded `certmgr.dll` or `inetcpl.cpl`
+  (Internet Options). An installer that adds a root certificate changes Wine alone, and brings up no prompt.
+- **Order**: Linux first, then Wine's registry. When the prompt is cancelled, neither has changed, and the console says so.
+  When Linux already is as asked, there is no prompt.
+- **Chromium has a list of its own**, so the hook writes the differences into the policies `CACertificates` and
+  `CADistrustedCertificates` (`/etc/chromium/policies/managed/lunaticos-certificates.json`). A running Chromium takes them over by itself. Without
+  a difference there is no file; with one, Chromium says that it is managed by an organization.
+- **Limits**: Firefox keeps its own list. The roots of Microsoft's that Wine brings cannot be deleted. The other stores, such as Untrusted
+  Certificates, hold for Windows programs only. The console's view of physical stores, its Help and "Connect to another computer" do not work.
+
 ## Cameras
 
 The camera in My Computer, its folder with the live picture and the Scanner and Camera Wizard are XP's own (Windows Image Acquisition),
@@ -1432,6 +1493,8 @@ them the way their `MSOE50.INF` and `WAB50.INF` say, as 32-bit programs (`X86` i
   not ask to be the default mail program (mail links go to Linux's), and its window starts high enough for the account wizard on 600 lines.
 - Outlook writes mail in its own editor: `EditorPreference` is set where the user has not chosen one, as it cannot reach Word.
 - Wine L0079 is a fix in `rpcrt4` for the crash at Send/Receive.
+- Outlook Today's lists come from a control in the page. XP's mshtml asks Wine's `urlmon` and `shlwapi` whether it may run and Outlook
+  itself for the page's security manager; Wine L0085 to L0087 answer and pass that on.
 
 ## MIDI (`xp-explorer/helpers/lunaticsynth.c`, Wine 0207)
 

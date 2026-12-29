@@ -1633,6 +1633,11 @@ static void run(void)
             char *follow = bridge("keyboard");
             strv_append(&proxy_command, follow);
             g_free(follow);
+            /* And the Internet and E-mail programs chosen in XP (session/linux-apps.c). */
+            char *apps = bridge("linux-apps");
+            strv_append(&proxy_command, apps);
+            strv_append(&proxy_command, S.prefix);
+            g_free(apps);
         }
         Proc *proxy = spawn(proxy_command, "proxy");
         g_strfreev(proxy_command);

@@ -29,6 +29,9 @@ RESTORE_HELPER = 'usr/local/libexec/win4wine-restore'
 RESTORE_ACTION = 'usr/share/polkit-1/actions/org.lunaticos.restore.policy'
 UPDATES_HELPER = 'usr/local/libexec/win4wine-updates'
 UPDATES_ACTION = 'usr/share/polkit-1/actions/org.lunaticos.updates.policy'
+CERTIFICATES_HELPER = 'usr/local/libexec/win4wine-certificates'
+CERTIFICATES_ACTION = 'usr/share/polkit-1/actions/org.lunaticos.certificates.policy'
+CERTIFICATES_HOOK = 'etc/ca-certificates/update.d/lunaticos-chromium'
 USER = pwd.getpwuid(os.getuid() or 65534).pw_name
 
 
@@ -47,6 +50,7 @@ class Accounts(unittest.TestCase):
         (self.helpers / 'win4wine-firewall').write_bytes(b'\x7fELF firewall \x00\xff')
         (self.helpers / 'win4wine-restore').write_bytes(b'\x7fELF restore \x00\xff')
         (self.helpers / 'win4wine-updates').write_bytes(b'\x7fELF updates \x00\xff')
+        (self.helpers / 'win4wine-certificates').write_bytes(b'\x7fELF certificates \x00\xff')
         self.system = self.root / 'system'
 
     def path(self, name):
@@ -119,6 +123,15 @@ class Accounts(unittest.TestCase):
         self.assertEqual((updates.get('id'), updates.findtext('defaults/allow_active'), updates.findtext('defaults/allow_any'),
                           [note.text for note in updates.iter('annotate')]),
                          ('org.lunaticos.updates', 'auth_admin_keep', 'no', ['/usr/local/libexec/win4wine-updates']))
+        # Certificates: a password, and the hook, which run-parts must find and may run.
+        self.assertEqual(self.path(CERTIFICATES_HELPER).read_bytes(), b'\x7fELF certificates \x00\xff')
+        certificates = ElementTree.parse(self.path(CERTIFICATES_ACTION)).find('action')
+        self.assertEqual((certificates.get('id'), certificates.findtext('defaults/allow_active'),
+                          certificates.findtext('defaults/allow_any'),
+                          [note.text for note in certificates.iter('annotate')]),
+                         ('org.lunaticos.certificates', 'auth_admin_keep', 'no',
+                          ['/usr/local/libexec/win4wine-certificates']))
+        self.assertEqual(self.path(CERTIFICATES_HOOK).stat().st_mode & 0o777, 0o755)
         # A new installation has no rule, and nothing it writes lets anyone through.
         self.assertFalse(self.path(OLD_RULE).exists())
         for path in self.system.rglob('*'):

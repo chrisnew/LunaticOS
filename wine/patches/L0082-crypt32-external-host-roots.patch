@@ -1,0 +1,283 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] crypt32: XP's Certificates console changes the certificates that Linux trusts
+
+Purpose: what the user imports into the computer's Trusted Root Certification Authorities, or
+deletes there, is trusted, or no longer, by the whole Linux system.
+Windows behavior: the local machine's Root store is what the system trusts.
+Wine before: it showed the host's certificates in that store, but kept changes in the registry:
+Linux did not know an imported certificate, and a deleted one was back in the next program.
+Change: in the XP shell's processes, and only where certmgr.dll or inetcpl.cpl is loaded (the
+programs in which a person manages certificates), the local machine's Root store first calls
+RootStoreProviderChange of the DLL that RootStoreProvider of HKLM\Software\win4wine names
+(xp-explorer/helpers/lunaticcerts.c). When that fails (no password, for instance), the
+certificate is neither added nor deleted. When it worked, the certificate is noted as the
+host's, or no longer, so that the import takes it out again when Linux drops it. The roots of
+Microsoft's that Wine adds at every start cannot be deleted (ERROR_ACCESS_DENIED). When
+RootStoreProviderChanged says that the host's list is another one, opening the store or a
+resync (Refresh) reads it again; before, a process read it once. A certificate that replaces
+an equal one is written to the registry too, with its new properties, and goes to the provider.
+Without a provider, and in every other program, nothing goes to the host.
+Evidence: the console on the bench (plans/certificates.md); tests/certificates_root.sh for the
+Linux side.
+Scope: the two programs above; the write of a replaced certificate everywhere.
+Upstream: no: the provider is a DLL of LunaticOS's
+---
+ dlls/crypt32/crypt32_private.h |  6 ++++
+ dlls/crypt32/provstore.c       | 10 ++++--
+ dlls/crypt32/regstore.c        | 72 ++++++++++++++++++++++++++++++++++++++++--
+ dlls/crypt32/rootstore.c       | 30 +++++++++++++++++-
+ dlls/crypt32/store.c           |  6 +++-
+ dlls/crypt32/unixlib.c         |  6 +++-
+ 6 files changed, 123 insertions(+), 7 deletions(-)
+
+diff --git a/dlls/crypt32/crypt32_private.h b/dlls/crypt32/crypt32_private.h
+index 05d14a6..2e8c6f3 100644
+--- a/dlls/crypt32/crypt32_private.h
++++ b/dlls/crypt32/crypt32_private.h
+@@ -371,6 +371,12 @@ WINECRYPT_CERTSTORE *CRYPT_FileNameOpenStoreW(HCRYPTPROV hCryptProv,
+  DWORD dwFlags, const void *pvPara);
+ 
+ void CRYPT_ImportSystemRootCertsToReg(void);
++/* Whether CERT is one of the roots that Wine brings itself. */
++BOOL CRYPT_IsMSRootCert(const CERT_CONTEXT *cert);
++/* Note that the host has CERT, or no longer: the import then takes it out when the host does. */
++void CRYPT_MarkRootCertImported(const CERT_CONTEXT *cert, BOOL imported);
++BOOL CRYPT_HostRootsChanged(void);
++WINECRYPT_CERTSTORE *CRYPT_RegOpenHostRootStore(HCRYPTPROV hCryptProv, DWORD dwFlags, const void *pvPara);
+ BOOL CRYPT_SerializeContextToReg(HKEY key, DWORD flags, const WINE_CONTEXT_INTERFACE *context_iface,
+     const void *context);
+ void CRYPT_RegReadSerializedFromReg(HKEY key, DWORD contextType,
+diff --git a/dlls/crypt32/provstore.c b/dlls/crypt32/provstore.c
+index b6ae56c..b4259a6 100644
+--- a/dlls/crypt32/provstore.c
++++ b/dlls/crypt32/provstore.c
+@@ -87,8 +87,14 @@ static BOOL ProvStore_addCert(WINECRYPT_CERTSTORE *store, context_t *cert,
+     TRACE("(%p, %p, %p, %p)\n", store, cert, toReplace, ppStoreContext);
+ 
+     if (toReplace)
+-        ret = ps->memStore->vtbl->certs.addContext(ps->memStore, cert, toReplace,
+-         ppStoreContext, TRUE);
++    {
++        /* The provider keeps the new one's properties, and has the host trust it. */
++        ret = !ps->provWriteCert ||
++              ps->provWriteCert(ps->hStoreProv, context_ptr(cert), CERT_STORE_PROV_WRITE_ADD_FLAG);
++        if (ret)
++            ret = ps->memStore->vtbl->certs.addContext(ps->memStore, cert, toReplace,
++             ppStoreContext, TRUE);
++    }
+     else
+     {
+         ret = TRUE;
+diff --git a/dlls/crypt32/regstore.c b/dlls/crypt32/regstore.c
+index 01af9d4..4b97fa5 100644
+--- a/dlls/crypt32/regstore.c
++++ b/dlls/crypt32/regstore.c
+@@ -24,6 +24,7 @@
+ #include "winuser.h"
+ #include "wine/debug.h"
+ #include "crypt32_private.h"
++#include "wine/win4wine.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(crypt);
+ 
+@@ -44,8 +45,58 @@ typedef struct _WINE_REGSTOREINFO
+     struct list      crlsToDelete;
+     struct list      ctlsToDelete;
+     HANDLE           key_modified_event;
++    BOOL             host_root;
+ } WINE_REGSTOREINFO;
+ 
++/* A function of the provider with which the user changes the root certificates that the host trusts: in the XP
++ * shell's processes, the DLL that RootStoreProvider of HKLM\Software\win4wine names. Only in the programs in
++ * which a person manages certificates, XP's Certificates console and Internet Options: another one that adds a
++ * root certificate, such as a setup, must not have the whole host trust it. */
++static void *get_root_provider_proc( const char *name )
++{
++    static HMODULE provider;
++    WCHAR path[MAX_PATH];
++    DWORD size = sizeof(path);
++    HMODULE module;
++
++    if (!win4wine_external_shell()) return NULL;
++    if (!GetModuleHandleW( L"certmgr.dll" ) && !GetModuleHandleW( L"inetcpl.cpl" )) return NULL;
++    if (!provider)
++    {
++        if (RegGetValueW( HKEY_LOCAL_MACHINE, L"Software\\win4wine", L"RootStoreProvider", RRF_RT_REG_SZ, NULL,
++                          path, &size ) || !(module = LoadLibraryW( path ))) return NULL;
++        if (InterlockedCompareExchangePointer( (void **)&provider, module, NULL )) FreeLibrary( module );
++    }
++    return (void *)GetProcAddress( provider, name );
++}
++
++/* Whether the host's root certificates are others than at the last call. */
++BOOL CRYPT_HostRootsChanged(void)
++{
++    BOOL (WINAPI *changed)(void) = get_root_provider_proc( "RootStoreProviderChanged" );
++
++    return changed && changed();
++}
++
++/* Have the host trust CERT, or no longer, before STORE does the same. */
++static BOOL change_host_root( WINE_REGSTOREINFO *store, const CERT_CONTEXT *cert, BOOL trust )
++{
++    DWORD (WINAPI *change)( const BYTE *, DWORD, BOOL );
++    DWORD error;
++
++    if (!store->host_root || !(change = get_root_provider_proc( "RootStoreProviderChange" ))) return TRUE;
++    /* Wine adds these itself, whatever the host says, so they would be back at once. */
++    if (!trust && CRYPT_IsMSRootCert( cert )) error = ERROR_ACCESS_DENIED;
++    else error = change( cert->pbCertEncoded, cert->cbCertEncoded, trust );
++    if (error)
++    {
++        SetLastError( error );
++        return FALSE;
++    }
++    CRYPT_MarkRootCertImported( cert, trust );
++    return TRUE;
++}
++
+ void CRYPT_HashToStr(const BYTE *hash, LPWSTR asciiHash)
+ {
+     DWORD i;
+@@ -394,6 +445,8 @@ static BOOL WINAPI CRYPT_RegWriteCert(HCERTSTORE hCertStore,
+ 
+     TRACE("(%p, %p, %ld)\n", hCertStore, cert, dwFlags);
+ 
++    if ((dwFlags & CERT_STORE_PROV_WRITE_ADD_FLAG) && !change_host_root(store, cert, TRUE))
++        return FALSE;
+     return CRYPT_RegWriteContext(store, cert, dwFlags);
+ }
+ 
+@@ -404,6 +457,8 @@ static BOOL WINAPI CRYPT_RegDeleteCert(HCERTSTORE hCertStore,
+ 
+     TRACE("(%p, %p, %08lx)\n", store, pCertContext, dwFlags);
+ 
++    if (!(store->dwOpenFlags & CERT_STORE_READONLY_FLAG) && !change_host_root(store, pCertContext, FALSE))
++        return FALSE;
+     return CRYPT_RegDeleteContext(store, &store->certsToDelete, pCertContext,
+      pCertInterface);
+ }
+@@ -466,6 +521,7 @@ static BOOL WINAPI CRYPT_RegControl(HCERTSTORE hCertStore, DWORD dwFlags,
+         HCERTSTORE memStore;
+         DWORD ret;
+ 
++        if (store->host_root) CRYPT_ImportSystemRootCertsToReg();
+         EnterCriticalSection(&store->cs);
+         CRYPT_RegFlushStore(store, FALSE);
+         if ((ret = WaitForSingleObject(store->key_modified_event, 0)) != WAIT_TIMEOUT)
+@@ -515,8 +571,8 @@ static void *regProvFuncs[] = {
+     CRYPT_RegControl,
+ };
+ 
+-WINECRYPT_CERTSTORE *CRYPT_RegOpenStore(HCRYPTPROV hCryptProv, DWORD dwFlags,
+- const void *pvPara)
++static WINECRYPT_CERTSTORE *reg_open_store(HCRYPTPROV hCryptProv, DWORD dwFlags,
++ const void *pvPara, BOOL host_root)
+ {
+     WINECRYPT_CERTSTORE *store = NULL;
+ 
+@@ -559,6 +615,7 @@ WINECRYPT_CERTSTORE *CRYPT_RegOpenStore(HCRYPTPROV hCryptProv, DWORD dwFlags,
+                     regInfo->dwOpenFlags = dwFlags;
+                     regInfo->memStore = memStore;
+                     regInfo->key = key;
++                    regInfo->host_root = host_root;
+                     InitializeCriticalSectionEx(&regInfo->cs, 0, RTL_CRITICAL_SECTION_FLAG_FORCE_DEBUG_INFO);
+                     regInfo->cs.DebugInfo->Spare[0] = (DWORD_PTR)(__FILE__ ": PWINE_REGSTOREINFO->cs");
+                     list_init(&regInfo->certsToDelete);
+@@ -586,3 +643,14 @@ WINECRYPT_CERTSTORE *CRYPT_RegOpenStore(HCRYPTPROV hCryptProv, DWORD dwFlags,
+     TRACE("returning %p\n", store);
+     return store;
+ }
++
++WINECRYPT_CERTSTORE *CRYPT_RegOpenStore(HCRYPTPROV hCryptProv, DWORD dwFlags, const void *pvPara)
++{
++    return reg_open_store(hCryptProv, dwFlags, pvPara, FALSE);
++}
++
++/* The same for the local machine's store Root, which has the host's certificates. */
++WINECRYPT_CERTSTORE *CRYPT_RegOpenHostRootStore(HCRYPTPROV hCryptProv, DWORD dwFlags, const void *pvPara)
++{
++    return reg_open_store(hCryptProv, dwFlags, pvPara, TRUE);
++}
+diff --git a/dlls/crypt32/rootstore.c b/dlls/crypt32/rootstore.c
+index 5039558..4116314 100644
+--- a/dlls/crypt32/rootstore.c
++++ b/dlls/crypt32/rootstore.c
+@@ -610,6 +610,33 @@ static const struct CONST_BLOB {
+     { rootcertauthority2011, sizeof(rootcertauthority2011) },
+ };
+ 
++BOOL CRYPT_IsMSRootCert(const CERT_CONTEXT *cert)
++{
++    DWORD i;
++
++    for (i = 0; i < ARRAY_SIZE(msRootCerts); i++)
++        if (cert->cbCertEncoded == msRootCerts[i].cb && !memcmp(cert->pbCertEncoded, msRootCerts[i].pb, msRootCerts[i].cb))
++            return TRUE;
++    return FALSE;
++}
++
++void CRYPT_MarkRootCertImported(const CERT_CONTEXT *cert, BOOL imported)
++{
++    WCHAR hash_str[20 * 2 + 1];
++    BYTE sha1_hash[20];
++    HKEY key;
++
++    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"Software\\Wine\\HostImportedCertificates", 0, KEY_ALL_ACCESS, &key)) return;
++    if (imported)
++        mark_cert_imported(key, cert);
++    else
++    {
++        get_cert_context_hash(cert, sha1_hash, hash_str);
++        RegDeleteValueW(key, hash_str);
++    }
++    RegCloseKey(key);
++}
++
+ static void add_ms_root_certs(HKEY key, HCERTSTORE cached)
+ {
+     PCCERT_CONTEXT cert, existing;
+@@ -767,7 +794,8 @@ void CRYPT_ImportSystemRootCertsToReg(void)
+ 
+     static BOOL root_certs_imported = FALSE;
+ 
+-    if (root_certs_imported)
++    /* (asked first, so that the provider knows the list that is imported now) */
++    if (!CRYPT_HostRootsChanged() && root_certs_imported)
+         return;
+ 
+     hsem = CreateSemaphoreW( NULL, 0, 1, L"crypt32_root_semaphore");
+diff --git a/dlls/crypt32/store.c b/dlls/crypt32/store.c
+index afe6b04..d5c274a 100644
+--- a/dlls/crypt32/store.c
++++ b/dlls/crypt32/store.c
+@@ -540,7 +540,11 @@ static WINECRYPT_CERTSTORE *CRYPT_SysRegOpenStoreW(HCRYPTPROV hCryptProv,
+         }
+         if (!rc)
+         {
+-            store = CRYPT_RegOpenStore(hCryptProv, dwFlags, key);
++            if ((dwFlags & CERT_SYSTEM_STORE_LOCATION_MASK) == CERT_SYSTEM_STORE_LOCAL_MACHINE &&
++                !lstrcmpiW(storeName, L"Root"))
++                store = CRYPT_RegOpenHostRootStore(hCryptProv, dwFlags, key);
++            else
++                store = CRYPT_RegOpenStore(hCryptProv, dwFlags, key);
+             RegCloseKey(key);
+         }
+         else
+diff --git a/dlls/crypt32/unixlib.c b/dlls/crypt32/unixlib.c
+index fb3d22e..77363c5 100644
+--- a/dlls/crypt32/unixlib.c
++++ b/dlls/crypt32/unixlib.c
+@@ -1005,7 +1005,11 @@ static NTSTATUS enum_root_certs( void *args )
+     if (!loaded) load_root_certs();
+     loaded = TRUE;
+ 
+-    if (!(ptr = list_head( &root_cert_list ))) return STATUS_NO_MORE_ENTRIES;
++    if (!(ptr = list_head( &root_cert_list )))
++    {
++        loaded = FALSE; /* the next time as the host has them then */
++        return STATUS_NO_MORE_ENTRIES;
++    }
+     cert = LIST_ENTRY( ptr, struct root_cert, entry );
+     *params->needed = cert->size;
+     if (cert->size <= params->size)

@@ -35,6 +35,8 @@ compile_one() {
 for name in shellhook title-change wine-restore exit-windows shell-activation shell-layout-sync wine-maximize workarea no-redraw button-size system-menu rebar print-window foreign-icons mono-advance text-vcenter taskbar-fonts nc-context-menu marlett-caption frame-control default-position ui-state screen-capture text-mask; do
     compile "$out/$name-test.exe" -municode "$root/tests/$name.c" -luser32 -lgdi32
 done
+# 32-bit only: it reads 32-bit loader data (Wine L0080)
+[[ ${MINGW_CC:-i686} != *i686* ]] || compile "$out/window-program-test.exe" -municode "$root/tests/window-program.c" -luser32 -lntdll
 compile "$out/size-move-snap-test.exe" "$root/tests/size-move-snap.c" -luser32
 compile "$out/file-acl-test.exe" -municode "$root/tests/file-acl.c" -ladvapi32
 compile "$out/twain-probe.exe" -municode "$root/tests/twain-probe.c" -luser32
@@ -115,6 +117,7 @@ compile "$out/direct-drawing-test.exe" "$root/tests/direct-drawing.c" -lopengl32
 compile "$out/hung-window-test.exe" -municode "$root/tests/hung-window.c" -luser32 -lgdi32
 # NtCurrentTeb() reads %gs:0x30, which GCC takes for a read near address zero.
 compile "$out/gs-base-test.exe" -Wno-unused-parameter -Wno-array-bounds "$root/tests/gs-base.c"
+compile "$out/region-child-paint-test.exe" "$root/tests/region-child-paint.c" -lgdi32 -luser32
 compile "$out/clip-exit-test.exe" "$root/tests/clip-exit.c" -luser32 -lgdi32
 compile "$out/shreg-set-path-test.exe" "$root/tests/shreg-set-path.c" -lshlwapi -ladvapi32
 compile "$out/netdrive-test.exe" "$root/tests/netdrive.c" -lmpr -ladvapi32
@@ -208,5 +211,7 @@ compile "$out/setupapi-delreg-test.exe" "$root/tests/setupapi-delreg.c" -lsetupa
 compile "$out/registry-saved-test.exe" "$root/tests/registry-saved.c" -ladvapi32
 compile "$out/many-apartments-test.exe" "$root/tests/many-apartments.c" -lole32 -luuid
 compile "$out/embedded-interface-test.exe" "$root/tests/embedded-interface.c" -lrpcrt4 -lole32 -luuid
+compile "$out/browser-host-test.exe" "$root/tests/browser-host.c" -lurlmon -lole32 -loleaut32 -luuid -luser32 -ladvapi32
+compile "$out/system-stores-test.exe" "$root/tests/system-stores.c" -lcrypt32 -ladvapi32
 
 for pid in "${started[@]}"; do wait "$pid"; done

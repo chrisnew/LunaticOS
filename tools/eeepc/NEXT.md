@@ -3,18 +3,20 @@
 What goes to the EeePC the next time the user is logged off there, so that one log-off covers all of it. When something is deployed,
 it leaves this file and gets its entry in [LOG.md](LOG.md).
 
-**On the EeePC now** (2026-12-29, 15:50): cb62ee77, branch `next`, Wine 12.0-rc3 with digest cbd847f2… (up to L0078), prefix at extras 106. The checks
+**On the EeePC now** (2026-12-29, 22:41): 4239ab03, branch `next`, Wine 12.0-rc3 with digest 5a670110… (up to L0089), prefix at extras 114. The checks
 in a session are still open for the scanners ([plan](../../plans/twain.md), task 5), the tour ([plan](../../plans/tour.md), task 4 step 6) and the webcams ([plan](../../plans/webcam.md), task 4).
+What was deployed on 2026-12-29 is checked there ([LOG.md](LOG.md)).
 
-**Since 2026-12-28 the EeePC gets branch `next`**; `wine-12` holds only the move to Wine 12 (CLAUDE.md, "Git"). `next` is **not pushed to
-GitHub**, as the user wished on 2026-12-28. **Do not check out `fork/wine-12` there any more:** it has no webcams, so it would be a step back from
+**Since 2026-12-28 the EeePC gets branch `next`**; `wine-12` holds only the move to Wine 12 (CLAUDE.md, "Git"). `next` is
+pushed to GitHub since 2026-12-29. **Do not check out `fork/wine-12` there any more:** it has no webcams, so it would be a step back from
 what is installed.
+
+**Do not deploy, restart or change anything there until the drive swap is done** (2026-12-29: the system is being copied to an SSD by the session "EeePC drive swap"; its entry in
+LOG.md ends this).
 
 ## Ready
 
-| What | Needs |
-|---|---|
-| The bridge and `w4w` built here (7e8e4574, no change for the user) | the checkout on that commit or a later one, then `scripts/setup.sh`, or `w4w/build.sh` and `bridge-wm/build.sh`. Copied to `.local/prebuilt` there on 2026-12-29; the first time it is used: note whether it says "Took the bridge from .local/prebuilt", and the time |
+Nothing at the moment.
 
 **On a slow network** send the release build with `rsync -az --checksum --copy-dest=../wine-install .local/wine-install-release/ cr-eeepc:win4wine/.local/wine-install.rsync/` (1 MB in a minute; the full copy of
 `--deploy` ran at 90 kB/s at the event), check it with `rsync -anc --delete`, and rename it to `wine-install.incoming`. Always **before the checkout moves**, or setup builds Wine there.
@@ -38,7 +40,7 @@ Things the user has lined up: one row each in the tables above.
 2. There, while the user is logged on: `git fetch fork`, and see that nothing else changed in the checkout.
 3. **Ask for the log-off.** Then the checkout, `--deploy` again to swap Wine in, and `scripts/setup.sh`, which brings the packages, `w4w`, the bridge,
    the missing CD files and the prefix steps. If only the tour goes, [prefix-steps.sh](prefix-steps.sh) alone is enough (9 to 12 minutes
-   before `w4w extras` was made faster on 2026-12-29: **note the new time**, `prefix steps done after N s`, here and in the skill `eeepc`).
+   before `w4w extras` was made faster on 2026-12-29, then 290 s; the whole setup with extras 114 took 667 s, 540 of them the prefix).
 4. The user logs on (their password). **Ask before driving the session**, then do the checks above.
    ssh to the EeePC: give the first connection 30 s, the first packets are lost while the way there comes up (2026-12-28).
 5. Entries in `LOG.md`, the plans' tables, and this file.

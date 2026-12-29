@@ -9,6 +9,28 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Internet and E-mail follow Linux
+
+"Internet" and "E-mail" at the top of the Start menu are Linux's default web browser and mail program, and stay so when that is changed in Linux.
+Customize Start Menu lists every one that is installed (right click Start, Properties, Customize), and what is chosen there becomes Linux's default
+([plan](../plans/default-programs.md)).
+
+<img src="images/showcase/default-programs-start.png" alt="The top of the Start menu: Internet is Chromium Web Browser (Linux), E-mail is Microsoft Outlook, each with its own icon" width="190" />
+
+<img src="images/showcase/default-programs-customize.png" alt="Customize Start Menu: under Show on Start menu, the open list beside Internet offers Firefox (Linux) and Google Chrome (Linux)" width="404" />
+
+*EeePC, 2026-12-29 (repo 4239ab03); the list on the bench, 2026-12-29, with the menu entries of these programs only.*
+
+## Linux windows grouped by program
+
+When the taskbar groups its buttons, the windows of one Linux program get a group of their own, with the program's name and icon, as Windows
+programs do. Before, all Linux windows shared one group called "proxy"
+([how it works](architecture.md#the-taskbars-groups-of-linux-windows)).
+
+<img src="images/showcase/taskbar-linux-groups.png" alt="Terminal windows and xeyes on the XP desktop: the taskbar has buttons for xeyes and xclock and a group &quot;6 xterm&quot; with the terminal's icon, whose open menu lists the six windows" width="640" />
+
+*EeePC, 2026-12-29 (repo 4239ab03).*
+
 ## Microsoft Outlook XP and Outlook Express
 
 Outlook from Office XP starts, with its mail folders, calendar and contacts, and sends and receives mail. It needs Outlook Express, which now comes
@@ -170,6 +192,16 @@ user's own programs under Application. Linux decides who may read them: members 
 <img src="images/showcase/administrative-tools.png" alt="The folder Administrative Tools of XP's Control Panel with Event Viewer, Services and Shared Folders" width="640" />
 
 *EeePC, 2026-12-25 (repo 3b317ce8); the wizard on the bench, 2026-12-25.*
+
+## Certificates that Linux trusts, in XP's console
+
+Certificates, also in Administrative Tools, is XP's own console for the certificates of the computer, and here that computer is Linux
+([plan](../plans/certificates.md)). An authority imported into Trusted Root Certification Authorities is trusted by Linux programs and by
+Chromium, which takes it over while it is running. Deleting one ends that, for Debian's own too. An authority added in a terminal shows up in the console.
+
+<img src="images/showcase/certificates-console.png" alt="XP's Certificates console for the local computer: Trusted Root Certification Authorities with Debian's certificates and, selected, LunaticOS Test Authority, which was imported there" width="800" />
+
+*EeePC, 2026-12-29 (repo 4239ab03).*
 
 ## Linux Services in XP's Management Console
 
@@ -439,6 +471,15 @@ banner and `ver`. Taken from upstream win4wine ([plans/accessories.md](../plans/
 <img src="images/showcase/command-prompt.png" alt="Command Prompt window C:\windows\system32\cmd.exe: Microsoft Windows XP [Version 5.1.2600], the output of ver and of dir C:\ with Program Files, ProgramData, users, windows and xp" width="668" />
 
 *EeePC, 2026-12-13 (repo d3a65e3).*
+
+## Linux programs in the Command Prompt: lx
+
+`lx` before its name runs a Linux program in XP's Command Prompt as if it belonged there: `cmd.exe` pipes to and from it, waits for it
+and gets its exit code, and what is typed reaches it, with Ctrl+C and Ctrl+Z ([plans/lx.md](../plans/lx.md)).
+
+<img src="images/showcase/lx.png" alt="Command Prompt window: ver says Microsoft Windows XP [Version 5.1.2600], lx grep PRETTY /etc/os-release says Debian GNU/Linux 13 (trixie), lx uname -r the kernel 7.3.4, lx grep finds the Intel Atom N550 in /proc/cpuinfo, and dir /b | lx sort -r lists a folder backwards" width="664" />
+
+*EeePC, 2026-12-29 (repo 4239ab03).*
 
 ## XP's settings applets set up Linux
 

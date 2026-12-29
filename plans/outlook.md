@@ -3,6 +3,9 @@
 Status (2026-12-29): **finished: Outlook XP runs on the EeePC**, brought there by setup (tasks 1 to 5). D1 to D3 are answered. All of this plan is on `next`.
 Mail itself was sent and received only on the bench: on the EeePC Outlook has no account yet. What does not work is under "Open points"; none of it is
 planned.
+Since then (2026-12-29, evening): [toolbars that stayed white](#after-the-plan-toolbars-that-stayed-white) are fixed in Wine U0021, on the EeePC since 21:35 and checked there by the user.
+[Outlook stays the mail program](#after-the-plan-outlook-stays-the-mail-program): done on the bench; on the EeePC since 2026-12-29, 22:41, and checked there.
+[Outlook Today is filled](#after-the-plan-outlook-today-is-filled): Wine L0085 to L0087, done on the bench; on the EeePC since 2026-12-29, 22:41, and checked there.
 
 Goal: Outlook from Office XP starts and works as a mail program on the EeePC, and on every other install through `setup.sh`.
 
@@ -37,10 +40,10 @@ window and XP's Address Book (`wab.exe`) opens too; neither was tried further.
 
 - **Word as the mail editor does not work.** For a new message Outlook starts Word, then says "This form requires Word as your
   e-mail editor, but Word is either busy or cannot be found", and opens its own editor, which works. Cause not looked into (D2).
+  Not the cause: Outlook's missing entry in `Clients\Mail` (below); with the entry back the message comes just the same (bench, 2026-12-29).
 - **Outlook Express's start page stays white** (the top entry of its folder list). The page loads with all its pictures, and IE 6 shows it
   from the same file, but the pane around it (`ME_DocHost`) is hidden before loading and never shown again. Not the cause: XP's
   `urlmon`, `wininet`, `mlang`, `dxtrans`, `dxtmsft`, the common controls, the INF's settings. New users start in the Inbox instead.
-- **Outlook Today shows its frame, but no appointments, tasks or message counts.** Not looked into.
 - **Not tried:** SSL/TLS (Outlook 2002 has it for POP3 and SMTP on ports of their own; nearly every real provider wants it), IMAP,
   Exchange, attachments saved and opened, printing.
 - **Not tried: Office installed after Outlook Express is there**, as on a fresh install. So far Office was always first.
@@ -137,3 +140,75 @@ So far (2026-12-29):
 
 A picture from the EeePC in docs/showcase.md. Help: a line in `problems.htm` for what stays limited (Word as editor, no modern sign-in). `IDEAS.md`, "E-mail this
 file", could use Outlook afterwards. `tools/bench/mail-server.py` gets its line in the skill `bench`.
+
+## After the plan: toolbars that stayed white
+
+Reported by the user on 2026-12-29: on the EeePC, Outlook (and other Office programs) had white boxes instead of its menu and toolbars until something redrew them.
+
+- **Cause:** a minimized window has the small region of its minimized caption. On a restore Office paints its toolbars at once, on `WM_ACTIVATEAPP`, before the
+  region has grown: the paint is cut off, but counts as done. Our later redraw of the uncovered area left the child windows out.
+- **Fix:** Wine U0021 redraws the children there too (`master` 23efb966, `wine-12` 896435d1, `next` 020d561c, all pushed). Probe: `tests/region-child-paint.c`.
+- **Checked on the bench:** Outlook and Word white after 6 of 6 restores before, 0 of 6 each with the fix. The release build that goes to the EeePC (`ee25c088…`): the probe
+  passes in 32 and 64 bits, and both programs kept their toolbars in two restores each.
+
+| Step on the EeePC | State |
+|---|---|
+| The user's yes; logged off | done, 2026-12-29, 21:28 |
+| Registry saved (`.local/prefix-*.reg.before-u0021`), Wine swapped in (the one before, `cd0afdcf…`, is `wine-install-old`), checkout on 020d561c | done, 21:30 |
+| Prefix steps (`tools/eeepc/prefix-steps.sh`, log `/tmp/w4w-prefix-steps.log`) | done, 21:35:46, after 290 s; `w4w extras --check` passes |
+| The user logs on | done, 21:37: the session runs on `ee25c088…`, first attempt, desktop and taskbar complete |
+| Outlook at normal size: minimize, restore, several times | done by the user, 2026-12-29: "it works" |
+| `tools/eeepc/LOG.md`: entry and the Wine row in "Current state" | done |
+
+**Finished 2026-12-29.** No question is open.
+
+## After the plan: Outlook stays the mail program
+
+Found with the deployment above; the user asked for the fix on 2026-12-29.
+
+- **Cause:** `w4w pins` fills the Start menu's left column, registers the Linux mail program and deleted all of `HKLM\Software\Clients\Mail` before that. It came that way from
+  AshesTom's XP Explorer (01cdd857), to clear its own earlier entries and Wine's. It also took what Office's setup had written for Outlook: the program to open and
+  `DLLPathEx`, by which other programs find Outlook's MAPI. Every registry copy on the EeePC since November lacks them. Outlook enters only its name again at a start.
+- **Fix** (`master` ca75a70a, `wine-12` d5a357b5, extras 111 on `next`; `w4w/internal/pins/mail.go`): only our own entries and Wine's go. A Windows mail program stays registered, and stays the standard one
+  if it was, before a Linux one too. An Outlook 2002 without its entry gets it back, with the values from the Registry table of Office's MSI.
+- **Checked on the bench,** on a copy of the EeePC's prefix: "E-mail" in Customize Start Menu offers Microsoft Outlook (nothing with the old step), and the item opens its Inbox. A second run
+  changes nothing. Also with a Linux mail program, after that is gone, with Outlook Express alone and with it as the standard.
+- **"E-mail" does not appear by itself on the EeePC:** its Start menu's list of fixed programs has neither "Internet" nor "E-mail", only a Chromium shortcut. The user turns it on: right-click Start,
+  Properties, Customize, "E-mail".
+
+| Step | State |
+|---|---|
+| Fix, tests, bench | done, 2026-12-29 |
+| EeePC | waits in [NEXT.md](../tools/eeepc/NEXT.md); handed over on 2026-12-29 to the session that collects everything for one deployment (the user's wish). It needs `w4w` built and copied again, no Wine |
+
+No question is open.
+
+## After the plan: Outlook Today is filled
+
+Asked by the user on 2026-12-29 ("can you look into this then?"). **Done on the bench 2026-12-29**, on `next`; not on the EeePC (it goes
+with the deployment collected in [NEXT.md](../tools/eeepc/NEXT.md)).
+
+Outlook Today showed its frame without appointments, tasks or message counts. The page (`outlook.htm` in `outlwvw.dll`) gets them by data binding from
+three copies of Outlook's own control `DataCtl` (`OUTLCTL.DLL`), told apart by a `PARAM` "Module": Calendar, Tasks, Inbox. Five
+things in Wine stood in the way, one behind the other, found with traces of `urlmon`, `ieframe` and the DLLs' public calls:
+
+| # | What XP's mshtml asked | What Wine did | Now |
+|---|---|---|---|
+| 1 | `urlmon`: may the page run a script, a control (`ProcessUrlActionEx`)? | "not implemented", taken for a no | the zone's policy (L0086) |
+| 2 | `urlmon`: is the control blocked (`CompatFlagsFromClsid`)? | no such function: crash | reads the flags (L0086) |
+| 3 | `shlwapi` 564: is the add-on allowed? | another function had that number: crash | allowed (L0085) |
+| 4 | `urlmon`: the control's class (`CoGetClassObjectFromURL`) | always failed | the installed class (L0086) |
+| 5 | the browser control: has the program around it a security manager for its page? | never passed on | asks Outlook, which allows its own page the `PARAM`s (L0087) |
+
+Without 5 all three copies were the calendar's, so two of the lists stayed empty.
+
+Checked on the bench (a copy of the EeePC's prefix with an account on `tools/bench/mail-server.py`): an appointment appears in the page as soon as it is
+saved, tasks too, Inbox/Drafts/Outbox with their numbers; eight times Send/Receive (24 to 40 messages, the page counted along) without a
+crash; "Customize Outlook Today" opens and saves. As before: Outlook Express, Help and Support, Internet Explorer, Media Player's Media
+Guide, Add Network Place, Print Pictures to its last page. `tests/browser-host.c` passes and failed in every point before.
+
+Not changed by it: Outlook Express's white start page (above), and `.chm` help files, whose text stays empty in Wine's viewer
+(the same with the old libraries).
+
+After a new Wine the prefix steps must run (setup does it): until then Wine's own `mshtml` is registered over XP's, and Outlook Today
+asks for Gecko.

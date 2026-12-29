@@ -1,0 +1,184 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] user32, kernelbase: let a taskbar find the program behind the proxy's windows
+
+Purpose: group the taskbar buttons of Linux windows by their own program
+("2 xterm"), not all of them as "proxy".
+XP behavior: the taskbar groups its buttons by the path of each window's
+program, and names a group and draws its icon from that file. It gets the
+path from the window's process (API calls seen with +relay):
+GetWindowThreadProcessId, OpenProcess, NtQueryInformationProcess
+(ProcessBasicInformation), then ReadProcessMemory of PEB.Ldr, of the first
+module's entry and of its FullDllName.
+Wine before: the same, and so every Linux window's frame, a window of the
+companion proxy, was proxy.exe's.
+Change: a window's Win4WineProgram property holds, as an address in the
+window's process, a pointer to a module list to use in the place of
+PEB.Ldr. In a process that called RegisterShellHookWindow,
+GetWindowThreadProcessId notes it for the calling thread
+(kernelbase's Win4WineSetWindowProgram), and that thread's next read of
+the process's PEB.Ldr is made from there. The note goes with that read,
+and with the next GetWindowThreadProcessId. All that follows are ordinary
+reads of the proxy's memory.
+Evidence: tests/window-program.c reads the programs of a window with the
+property and of one without, from a second process: before
+RegisterShellHookWindow the real program for both, after it the
+property's for the first (it failed before). On the bench two xterms and
+an xclock gave "2 xterm" with xterm's icon and a button of xclock's own.
+Scope: only with WIN4WINE_EXTERNAL_SHELL, in 32-bit processes that
+registered for the shell hook, and for windows with the property.
+Upstream: no: behind the opt-in, for our proxy's windows and the way XP's
+taskbar reads another process.
+---
+ dlls/kernelbase/kernelbase.spec |  1 +
+ dlls/kernelbase/memory.c        | 54 +++++++++++++++++++++++++++++++++++++++++
+ dlls/user32/misc.c              |  4 +++
+ dlls/user32/user_private.h      |  5 ++++
+ dlls/user32/win.c               | 14 ++++++++++-
+ 5 files changed, 77 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/kernelbase/kernelbase.spec b/dlls/kernelbase/kernelbase.spec
+index a8be1d7..7f806c3 100644
+--- a/dlls/kernelbase/kernelbase.spec
++++ b/dlls/kernelbase/kernelbase.spec
+@@ -1817,6 +1817,7 @@
+ # @ stub exit
+ # @ stub hgets
+ # @ stub hwprintf
++@ stdcall -arch=i386 Win4WineSetWindowProgram(long ptr)
+ @ stdcall lstrcmp(str str) lstrcmpA
+ @ stdcall lstrcmpA(str str)
+ @ stdcall lstrcmpW(wstr wstr)
+diff --git a/dlls/kernelbase/memory.c b/dlls/kernelbase/memory.c
+index 2ce2dca..dae9b89 100644
+--- a/dlls/kernelbase/memory.c
++++ b/dlls/kernelbase/memory.c
+@@ -347,12 +347,66 @@ LPVOID WINAPI DECLSPEC_HOTPATCH MapViewOfFile3( HANDLE handle, HANDLE process, P
+     return addr;
+ }
+ 
++#ifdef __i386__
++
++/* The companion proxy's windows each stand for another program (a Linux one).
++ * XP's taskbar asks for a window's process and then reads that process's
++ * module list, from PEB.Ldr on, for the path it groups its buttons by. user32
++ * notes the window's own pointer to such a list here, for the thread that
++ * asked, and the read of PEB.Ldr that follows is made from there. */
++static LONG window_program_tls = TLS_OUT_OF_INDEXES; /* and the next one: the process ID */
++static LONG window_program_pid_tls = TLS_OUT_OF_INDEXES;
++
++/***********************************************************************
++ *	       Win4WineSetWindowProgram   (kernelbase.@)
++ *
++ * ADDR is in the process PID; 0 for a window that stands for no other program.
++ */
++void WINAPI Win4WineSetWindowProgram( DWORD pid, const void *addr )
++{
++    static CRITICAL_SECTION section = { NULL, -1, 0, 0, 0, 0 };
++
++    if (window_program_pid_tls == TLS_OUT_OF_INDEXES)
++    {
++        if (!addr) return;
++        RtlEnterCriticalSection( &section );
++        if (window_program_tls == TLS_OUT_OF_INDEXES) window_program_tls = TlsAlloc();
++        if (window_program_pid_tls == TLS_OUT_OF_INDEXES) window_program_pid_tls = TlsAlloc();
++        RtlLeaveCriticalSection( &section );
++        if (window_program_tls == TLS_OUT_OF_INDEXES || window_program_pid_tls == TLS_OUT_OF_INDEXES) return;
++    }
++    TlsSetValue( window_program_tls, (void *)addr );
++    TlsSetValue( window_program_pid_tls, addr ? ULongToPtr( pid ) : NULL );
++}
++
++/* The address to read instead of ADDR, which may be PROCESS's PEB.Ldr */
++static const void *window_program_addr( HANDLE process, const void *addr )
++{
++    DWORD error = GetLastError();
++    const void *program = TlsGetValue( window_program_tls );
++    ULONG_PTR pid = (ULONG_PTR)TlsGetValue( window_program_pid_tls );
++    PROCESS_BASIC_INFORMATION info;
++
++    SetLastError( error );
++    if (!program || NtQueryInformationProcess( process, ProcessBasicInformation, &info, sizeof(info), NULL ) ||
++        info.UniqueProcessId != pid || addr != &info.PebBaseAddress->LdrData)
++        return addr;
++    TlsSetValue( window_program_tls, NULL );
++    return program;
++}
++
++#endif  /* __i386__ */
++
+ /***********************************************************************
+  *	       ReadProcessMemory   (kernelbase.@)
+  */
+ BOOL WINAPI DECLSPEC_HOTPATCH ReadProcessMemory( HANDLE process, const void *addr, void *buffer,
+                                                  SIZE_T size, SIZE_T *bytes_read )
+ {
++#ifdef __i386__
++    if (size == sizeof(void *) && window_program_pid_tls != TLS_OUT_OF_INDEXES)
++        addr = window_program_addr( process, addr );
++#endif
+     return set_ntstatus( NtReadVirtualMemory( process, addr, buffer, size, bytes_read ));
+ }
+ 
+diff --git a/dlls/user32/misc.c b/dlls/user32/misc.c
+index cce58e2..541203b 100644
+--- a/dlls/user32/misc.c
++++ b/dlls/user32/misc.c
+@@ -238,6 +238,9 @@ void WINAPI RegisterSystemThread(DWORD flags, DWORD reserved)
+     FIXME("(%08lx, %08lx)\n", flags, reserved);
+ }
+ 
++/* Whether this process is a taskbar: it registered for the shell hook. */
++BOOL shell_hook_registered = FALSE;
++
+ /***********************************************************************
+  *           RegisterShellHookWindow			[USER32.@]
+  */
+@@ -248,6 +251,7 @@ BOOL WINAPI RegisterShellHookWindow(HWND hWnd)
+         SetLastError(ERROR_INVALID_WINDOW_HANDLE);
+         return FALSE;
+     }
++    shell_hook_registered = TRUE;
+     return SetPropW(hWnd, L"Win4WineShellHook", (HANDLE)1);
+ }
+ 
+diff --git a/dlls/user32/user_private.h b/dlls/user32/user_private.h
+index abb84b0..d3e12c9 100644
+--- a/dlls/user32/user_private.h
++++ b/dlls/user32/user_private.h
+@@ -177,6 +177,11 @@ HWND WIN_IsCurrentThread( HWND hwnd );
+ HWND WIN_CreateWindowEx( CREATESTRUCTW *cs, LPCWSTR className, HINSTANCE module, BOOL unicode );
+ HWND *WIN_ListChildren( HWND hwnd );
+ void MDI_CalcDefaultChildPos( HWND hwndClient, INT total, LPPOINT lpPos, INT delta, UINT *id );
++/* misc.c, and kernelbase's memory.c: the program that a window of the proxy stands for */
++extern BOOL shell_hook_registered;
++#ifdef __i386__
++extern void WINAPI Win4WineSetWindowProgram( DWORD pid, const void *addr );
++#endif
+ HDESK open_winstation_desktop( HWINSTA hwinsta, LPCWSTR name, DWORD flags, BOOL inherit,
+                                ACCESS_MASK access );
+ 
+diff --git a/dlls/user32/win.c b/dlls/user32/win.c
+index bcf88ee..0967d1e 100644
+--- a/dlls/user32/win.c
++++ b/dlls/user32/win.c
+@@ -1190,7 +1190,19 @@ BOOL WINAPI IsWindow( HWND hwnd )
+  */
+ DWORD WINAPI GetWindowThreadProcessId( HWND hwnd, LPDWORD process )
+ {
+-    return NtUserGetWindowThread( hwnd, process );
++    DWORD thread = NtUserGetWindowThread( hwnd, process );
++
++#ifdef __i386__
++    /* The proxy's windows name the Linux programs they stand for: the taskbar
++     * reads the program it groups a window by from the window's process. */
++    if (shell_hook_registered && thread && process && *process != GetCurrentProcessId() && win4wine_external_shell())
++    {
++        DWORD error = GetLastError();
++        Win4WineSetWindowProgram( *process, GetPropW( hwnd, L"Win4WineProgram" ) );
++        SetLastError( error );
++    }
++#endif
++    return thread;
+ }
+ 
+ 

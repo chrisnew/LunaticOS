@@ -180,11 +180,25 @@ func TestConsole(t *testing.T) {
 	}
 	// The other consoles are made from it.
 	for _, c := range consoles {
-		text := consoleFile(string(console), c.title, c.snapin, c.id)
+		text := consoleFile(string(console), c.title, c.snapin, c.id, c.state)
 		if strings.Contains(text, servicesSnapin) || strings.Contains(text, "Linux") || !strings.Contains(text, ">"+c.title+"<") ||
-			strings.Count(text, c.snapin) != 2 || strings.Count(text, c.id) != 1 ||
+			strings.Count(text, c.snapin) != 2+min(len(c.state), 1) || !strings.Contains(text, c.state) || strings.Count(text, c.id) != 1 ||
 			strings.Count(text, "<Extensions/></Snapin>") != 2 {
 			t.Errorf("not a console of its own:\n%s", text)
+		}
+	}
+}
+
+// Certificates: our provider, and the stores that every XP has, for the user and the computer.
+func TestRootStoreRegistry(t *testing.T) {
+	text := rootStoreRegistry()
+	for _, want := range []string{
+		`"RootStoreProvider"="C:\\xp\\bin\\lunaticcerts.dll"`,
+		`[HKEY_LOCAL_MACHINE\Software\Microsoft\SystemCertificates\Root]`,
+		`[HKEY_CURRENT_USER\Software\Microsoft\SystemCertificates\TrustedPublisher]`,
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %s in:\n%s", want, text)
 		}
 	}
 }

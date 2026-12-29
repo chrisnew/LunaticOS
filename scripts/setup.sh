@@ -455,7 +455,10 @@ fi
 # polkit runs after an administrator's password; and Shared Folders lists the
 # visitors through win4wine-shares (session/shares-root.c), and Windows Firewall
 # switches UFW through win4wine-firewall (session/firewall-root.c), and System
-# Restore is Timeshift, through win4wine-restore (session/restore-root.c). account-setup
+# Restore is Timeshift, through win4wine-restore (session/restore-root.c). XP's
+# Certificates changes the certificates that Linux trusts through
+# win4wine-certificates (session/certificates-root.c), and a hook of
+# update-ca-certificates has Chromium follow them. account-setup
 # (session/account-setup.c) installs them, now that they are built.
 if ! sudo "$local/bridge/account-setup" --user "$(id -un)" --check; then
     sudo "$local/bridge/account-setup" --user "$(id -un)"

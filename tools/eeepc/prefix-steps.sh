@@ -4,7 +4,7 @@
 # wineserver ended, then w4w stage (XP's registry profile) in an Xvfb of its
 # own. Run on the EeePC with the user logged off, after
 # `wine/container-build.sh --deploy HOST` (9 to 12 minutes until 2026-12-28; since
-# then extras needs a third of the program starts, not yet measured there):
+# then extras needs a third of the program starts: 290 s on 2026-12-29):
 #
 #   scp tools/eeepc/prefix-steps.sh HOST:/tmp/w4w-prefix-steps.sh
 #   ssh HOST 'nohup sh /tmp/w4w-prefix-steps.sh > /tmp/w4w-prefix-steps.log 2>&1 < /dev/null &'
