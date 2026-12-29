@@ -111,6 +111,8 @@ var SystemFiles = []SystemFile{
 	{"notepad.exe", []string{"10", "11"}}, {"magnify.exe", []string{"11"}}, {"osk.exe", []string{"11"}},
 	// Command Prompt
 	{"cmd.exe", []string{"11"}},
+	// its "more", which Wine lacks, and the library of XP's command line tools
+	{"more.com", []string{"11"}}, {"ulib.dll", []string{"11"}},
 	// On-Screen Keyboard's switch input library and its helper
 	{"msswch.dll", []string{"11"}}, {"msswchx.exe", []string{"11"}},
 	// Magnifier's hook

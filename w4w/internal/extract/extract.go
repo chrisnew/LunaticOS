@@ -389,6 +389,7 @@ func missingGroups(output string) []string {
 		"agent": {"agent/agentsvr.exe", "agent/agentdpv.dll"},
 		"accessories": {"accessories/accessor.inf", "accessories/mspaint.exe", "accessories/appwiz.cpl",
 			"accessories/synceng.dll", "accessories/banana.ani", "accessories/cmd.exe",
+			"accessories/more.com", "accessories/ulib.dll",
 			"accessories/msoe50.inf", "accessories/msimn.exe", "accessories/wab.exe", "accessories/msident.dll"},
 		"midi":       {"midi/gm.dls"},
 		"directplay": {"directplay/dplayx.dll", "directplay/dpwsockx.dll", "directplay/dplaysvr.exe"},

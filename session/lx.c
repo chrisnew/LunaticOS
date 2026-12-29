@@ -37,6 +37,7 @@ static HANDLE stopped;  /* the program has ended: no more input */
 static HANDLE taken;    /* it took some */
 static LONG on_way;     /* bytes of input that it did not take yet */
 static CRITICAL_SECTION sending;
+static LONG writes;     /* to a file or a pipe: odd while one is under way */
 
 static void say(const WCHAR *text)
 {
@@ -212,16 +213,29 @@ static DWORD WINAPI read_file(void *unused)
 /* Ctrl+C where the keyboard is not read here, and Ctrl+Break. */
 static BOOL WINAPI control(DWORD event)
 {
-    if (event == CTRL_C_EVENT) return send_frame(LX_INTERRUPT, NULL, 0);
-    if (event == CTRL_BREAK_EVENT) return send_frame(LX_BREAK, NULL, 0);
-    return FALSE; /* the window closes: this ends, and lx-run hangs up */
+    LONG before;
+
+    /* The window closes: this ends, and lx-run hangs up. */
+    if (event != CTRL_C_EVENT && event != CTRL_BREAK_EVENT) return FALSE;
+    if (!send_frame(event == CTRL_C_EVENT ? LX_INTERRUPT : LX_BREAK, NULL, 0)) return FALSE;
+    /* In "lx seq 1 100000 | more", which has got the same Ctrl+C, nobody may
+     * read the pipe any more: then this would wait in WriteFile for good. */
+    before = writes;
+    if (before & 1)
+    {
+        Sleep(500);
+        if (writes == before) ExitProcess((DWORD)STATUS_CONTROL_C_EXIT);
+    }
+    return TRUE;
 }
 
 /* The program's bytes, to a file or a pipe as they are. */
 static void write_file(HANDLE handle, const char *data, DWORD size)
 {
     DWORD n;
+    InterlockedIncrement(&writes);
     for (; size && WriteFile(handle, data, size, &n, NULL); data += n, size -= n) {}
+    InterlockedIncrement(&writes);
 }
 
 /* What the pseudo-terminal shows, UTF-8. */

@@ -40,20 +40,20 @@ Linux programs from the Command Prompt, which is enough for those with a window 
 - **Wine's console knows no escape sequences** (`programs/conhost`, `write_console`): colours have to be translated by `lx` itself.
 - **In `lx ls | more` both could read the keyboard.** The keys are for `more`, so `lx` reads none when its output goes into a pipe.
 
-- **The prefix has no `more`** (`'more' is not recognized`): Wine has none, and XP's `more.com` is not extracted. Not a fault of `lx`; open, see below.
+- **The prefix had no `more`**: Wine has none. Since extras 110 (2026-12-29, the user's yes) XP's `more.com` and its `ulib.dll` come from the CD with
+  the accessories, as `cmd.exe` does. `lx seq 1 100 | more` and `type file | more` page on the bench; `q` leaves only `more /e`, as its `/?` says.
+- **Leaving `more /e` with `q` before the end hangs the program on the left**, `findstr` just as `lx`: `cmd.exe` starts it with the pipe's reading end
+  open in it too (a probe listed its handles), so its writing never fails. Whether XP itself does that is not known. Ctrl+C gets out: `lx` ends by
+  itself then, when nobody reads.
 
 ## Checked on the bench (2026-12-29, XP's `cmd.exe`)
 
 Typing with Backspace and arrow keys (`cat`, `python3`, `bash`), Ctrl+Z, Ctrl+C at the prompt and in a batch file ("Terminate batch job"), Ctrl+Break,
 typing ahead, `lx sort > file` with typed lines, closing the window; pipes in both directions and from `lx` to `lx`, 5 MB of binary input, 100,000 lines
-into a file, errors into a file, exit codes, `for /f`. Not checked: AltGr characters, pasting into the window, characters beyond ASCII that are typed.
+into a file, errors into a file, exit codes, `for /f`, `| more` with Space, Enter, `q` and Ctrl+C. Not checked: AltGr characters, pasting into the window, characters beyond ASCII that are typed.
 
 Small faults left: Ctrl+C shows `^C` twice (the pseudo-terminal's and `cmd.exe`'s own); `python3` warns that
 `TERM=dumb` lacks "clear" (goes with task 3).
-
-## Open question
-
-- **XP's `more.com`** could be extracted like `cmd.exe`, so that `lx seq 1 100 | more` and `type file | more` work. Not decided.
 
 ## How it works
 
