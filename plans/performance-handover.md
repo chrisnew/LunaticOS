@@ -2,8 +2,8 @@
 
 Status (2026-12-29): **checked and measured on the EeePC (01:43 to 01:53, on the charger); the scroll bar patch (task 6, Wine L0078) is done on the
 bench.** A1 saves 0.08% of a CPU for each Linux window in a move, B2 at most 2.5% of glbench's frame and under 1% in Half-Life: neither is worth building
-for speed. **Next: L0078 on the EeePC** with the next Wine that goes there (`tools/eeepc/NEXT.md`; needs a log-off, so the user's yes), then Notepad's CPU
-while typing again (18.9 and 22.1% before).
+for speed. **L0078 is on the EeePC since 2026-12-29, 15:50** ([LOG.md](../tools/eeepc/LOG.md)). **Next: Notepad's CPU
+while typing again** there, once the user is logged on (18.9 and 22.1% before).
 
 The handover ("Win4Wine auf dem ASUS Eee PC 1015PEM", in German, given by the user) proposes six attempts, A to F. It is not in the repo.
 
@@ -16,7 +16,7 @@ The handover ("Win4Wine auf dem ASUS Eee PC 1015PEM", in German, given by the us
 | 3 | EeePC: `framequery.exe`, then `glbench.exe`, three runs each (ask first: they open small windows in the session) | done 2026-12-29, EeePC |
 | 4 | EeePC: is F2's share of typing still 17-18% on Wine 12 (`profile.sh`, ask first)? | done 2026-12-29, EeePC: measured directly, about 12% |
 | 5 | A1 in `bridge-wm/proxy.c`, if the user wants it as a clean-up | not started; no gain anyone would notice |
-| 6 | Wine patch for F2: no redraw when page, position and range stay the same | done 2026-12-29, bench (Wine L0078); the EeePC is open |
+| 6 | Wine patch for F2: no redraw when page, position and range stay the same | done 2026-12-29, bench (Wine L0078); on the EeePC 2026-12-29, its CPU there not measured yet |
 
 ## Findings
 

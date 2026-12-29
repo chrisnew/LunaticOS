@@ -1,19 +1,27 @@
 # Plan: ACPI on the EeePC, and its hotkey driver
 
 Status (2026-12-29): **the fixed driver is built and `setup.sh --eeepc` installs it; all checks in a virtual machine passed**, with Debian 13's 6.12 and the
-backports' 7.3. D1 was answered: A, a DKMS module. **It has never been loaded on the EeePC**, and nothing is changed there.
+backports' 7.3. D1 was answered: A, a DKMS module. **On the EeePC since 2026-12-29, through a suspend and a boot; task 2 is done. Next: task 4, Fn+F7 first.**
 
-**Next, with the user at the EeePC:** task 1 (60 seconds of Fn keys), then task 2, which needs their yes.
+**The user said yes on 2026-12-29 (13:00) to task 1 and task 2 with one log-off**, together with Wine L0078 ([performance-handover.md](performance-handover.md)); a reboot
+still needs its own yes. **Task 1 is done** (13:05 and 13:07, [result](#task-1-the-fn-keys)). **Installed on 2026-12-29, 15:29 to 15:50**
+([LOG.md](../tools/eeepc/LOG.md)): `setup.sh --eeepc` from cb62ee77 with Wine L0078, all checks pass, DKMS has the module for 7.3.4 (task 2, step 1). **Loaded by hand at 15:56 (step 2), no trouble:** see [below](#task-2-the-eeepc).
+**Step 3 is done** (15:58: the keys arrive, [result](#the-keys-with-the-driver)). **Step 4:** Wi-Fi's key works, Bluetooth's
+switch too (16:00, with the user's okay: it cuts the USB module's power, which confirms the guess above; `hci0` was back and powered within 12 s, without the 0x1009 timeout). **The suspend** with Fn+F1 (16:03, S3)
+passed: switches, brightness, clock source, CPU limit, IPX and the network cable as before, the session went on, Bluetooth powered and no 0x1009 timeout (the suspend at 13:05 without the driver had one; one try
+each proves nothing). **Next:** Fn+F12 worked after it (the user). **The reboot** (16:05, the user's yes) passed: `eeepc_wmi` loaded by itself 8 s into the boot, all else as before (50 s in all; the two
+`do_clear_cpu_cap` warnings were there in the three boots before it too, without the driver). **Next: task 4, Fn+F7 first**: the driver took away its screen off. GRUB's menu waits 10 s there since 15:52 (the user's request, for the reboot);
+asked on 2026-12-29 at 16:10: back to 1 s, or 5 s for the event ([LOG.md](../tools/eeepc/LOG.md)). Before: rfkill lists only `hci0` and `phy0`, both on; ssh runs over the network cable, so the Wi-Fi switch does not cut it.
 
 ## Tasks
 
 | # | Task | Status | Where |
 |---|---|---|---|
 | 0 | Find out what works and why the driver does not load; build the fix | done 2026-12-29 | EeePC (read only), Docker |
-| 1 | Which Fn keys do something today, without the driver ([steps](#task-1-the-fn-keys)) | open, needs the user at the machine; before task 2 | EeePC |
-| 2 | The module on the EeePC, through setup ([steps](#task-2-the-eeepc)) | open, needs a yes and the user at the machine | EeePC |
+| 1 | Which Fn keys do something today, without the driver ([steps](#task-1-the-fn-keys)) | done 2026-12-29 | EeePC |
+| 2 | The module on the EeePC, through setup ([steps](#task-2-the-eeepc)) | done 2026-12-29 (suspend and reboot too) | EeePC |
 | 3 | `setup.sh` brings it as an option, like `--ipx` (DKMS), tried in the virtual machine first ([as built](#task-3-as-built)) | done 2026-12-29 | VM |
-| 4 | The keys the session should handle (display switch, touchpad ...), `keys.htm` in the help | waits for 2 | bench, EeePC |
+| 4 | The keys the session should handle (display switch, touchpad ...), `keys.htm` in the help | next after 2; Fn+F7 first, which did something before the driver | bench, EeePC |
 
 ## The bug
 
@@ -63,8 +71,12 @@ backports' 7.3. D1 was answered: A, a DKMS module. **It has never been loaded on
   | `eeepc-setup --undo` | Debian's own module is the one found again, no sources left |
   | Upgrade to the backports' 7.3.8 | DKMS builds it during the upgrade; after the restart as above |
   | A kernel that the module is not for | DKMS skips it, exit 0, so it does not stop a kernel upgrade |
+  | The changed `ipx-setup` over an IPX that the old one installed (as on the EeePC), 13:35 | `--check` 0, nothing built or restarted; a new frame type, `--undo` and an install from nothing work, the card is bound again each time |
+  | `setup.sh --ipx --eeepc`, restart (cb62ee77) | exit 0; both modules built, IPX bound to the card, the driver loaded, no kernel errors |
+  | The Wi-Fi switch off and on | the state follows, Bluetooth's stays |
+  | `setup.sh --no-eeepc`, restart | exit 0; Debian's own driver again (with its error -16), no sources left; IPX untouched and bound |
 
-- Not checked there: the real firmware, suspend, the Wi-Fi switch, `setup.sh --no-eeepc` (only the `--undo` it runs).
+- Not checked there: the real firmware, suspend, a real Wi-Fi card behind the switch.
 - 7.3.8 logs "failed to register LPS0 sleep handler in asus-wmi" in the machine; that is for "modern standby", which the EeePC does not have.
 
 ## Fixes (D1: A, the user's answer of 2026-12-29)
@@ -88,6 +100,17 @@ From here, once the user says they are ready (it prints every key pressed, so no
 `ssh cr-eeepc sudo -n python3 -I - < tools/eeepc/fnkeys.py` ([the script](../tools/eeepc/fnkeys.py)). It reads for 60 s, changes nothing and leaves no file. The user presses Fn+F1 to Fn+F12 and Fn+Space one after the other (**Fn+F1 is sleep, so last**) and says what each did on the
 screen. Write down per key: what the script printed, what happened. A key that prints nothing and does nothing is one the driver would bring.
 
+**Result (2026-12-29, 7.3.4, without the driver), pressed by the user:**
+
+| Key | Printed | What it did |
+|---|---|---|
+| Fn+F1 | Sleep Button 142 | suspend; woke up with the power button, Bluetooth back |
+| Fn+F5, Fn+F6 | Video Bus 224, 225 | brightness down and up |
+| Fn+F7 | nothing | the screen goes off (by the firmware) |
+| Fn+F2 to F4, F8 to F12, Fn+Space | nothing | nothing that the user noticed; volume, mute and rfkill stayed the same (read every 2 s) |
+
+So the volume keys do not reach Linux at all: the driver would bring them.
+
 ## Task 2: the EeePC
 
 It needs a yes: it installs a kernel module there. After task 1, with the user at the machine:
@@ -97,8 +120,29 @@ It needs a yes: it installs a kernel module there. After task 1, with the user a
 2. First load by hand, nothing important open: `sudo modprobe eeepc-wmi; sudo dmesg | tail`. Expected: "Detected ASUSWMI, use DCTS",
    an input device "Eee PC WMI hotkeys", rfkill `asus-wlan` and `asus-bluetooth`. **Wi-Fi or Bluetooth off afterwards, or any
    warning: stop**, `sudo modprobe -r eeepc-wmi`, `eeepc-setup --undo`, write it down.
+   **Done 2026-12-29, 15:56** (7.3.4, user logged on): "Detected ASUSWMI, use DCTS", BIOS WMI 0.8, SFUN 0, the input device, both switches (on). Wi-Fi, Bluetooth, brightness (10/10)
+   and the cable as before. Also logged: the LPS0 message (harmless, as in the VM) and twice "PCI bridge to [bus 05]" one second later; bus 05 is empty. The driver's Wi-Fi hotplug, which
+   removes whatever is on PCI bus 1 (here the **network cable's** card), is off for this model (`hotplug_wireless` N, `quirk_asus_unknown`). Never turn it on.
 3. `tools/eeepc/fnkeys.py` again and compare with task 1. Watch for volume and brightness steps that now count twice.
+   **Done, see below.**
 4. Fn+F2 (Wi-Fi) off and on, Bluetooth off and on through rfkill, one suspend and resume, then a reboot (each with a yes).
 5. `tools/eeepc/LOG.md`, and the findings here; then task 4.
 
-If the machine does not start with it: at GRUB, `e`, and add `modprobe.blacklist=eeepc_wmi` to the line that starts with `linux`; then `eeepc-setup --undo`.
+If the machine does not start with it: at GRUB, `e`, and add `modprobe.blacklist=eeepc_wmi` to the line that starts with `linux`, Ctrl+X or F10 to start; then `eeepc-setup --undo`.
+
+### The keys with the driver
+
+2026-12-29, 15:58, on the EeePC, pressed by the user. `fnkeys.py` prints no key numbers above 255, so the two marked * showed only their scancode; the driver's table names the key.
+
+| Key | Scancode | Linux key | What changed |
+|---|---|---|---|
+| Fn+F2 | 0x88 | `KEY_WLAN` 238 | Wi-Fi off, again: on (`asus-wlan` and `phy0`); Bluetooth stayed on |
+| Fn+F3 | 0x6b | `KEY_TOUCHPAD_TOGGLE` 530 * | nothing handles it: task 4 |
+| Fn+F4 | 0xe1 | `KEY_F14` 184 (resolution) | nothing handles it (the user: nothing happened) |
+| Fn+F5, Fn+F6 | Video Bus 224 and 225; also 0x29 and 0x1a | `KEY_BRIGHTNESSDOWN`, `UP`; the second as `KEY_UNKNOWN` 240 | one step each, not two. The kernel logs "Unknown key code 0x29" (0x1a); harmless |
+| Fn+F7 | 0xe9 | `KEY_DISPLAYTOGGLE` 431 * | **nothing any more** (the user): with the driver loaded the firmware leaves turning the screen off to the system. A step back until task 4 handles it. X gets no key above 255: map 0xe9 to `KEY_DISPLAY_OFF` 245 (X: `XF86DisplayOff`) in our module, and let the WM turn the screen off (`xset dpms force off`) |
+| Fn+F8 | 0xcc | `KEY_SWITCHVIDEOMODE` 227 | nothing handles it: task 4 |
+| Fn+F9 | 0xe0 | `KEY_PROG1` 148 (Task Manager) | nothing handles it: task 4 |
+| Fn+F10 | 0x32 | `KEY_MUTE` 113 | mutes and unmutes (the user) |
+| Fn+F12, F11 | 0x30, 0x31 | `KEY_VOLUMEUP` 115, `DOWN` 114 | up, down, up: 13% to 16%, so `wm.c`'s volume keys work |
+| Fn+Space | 0x5c | `KEY_F15` 185 (power gear) | nothing handles it |
