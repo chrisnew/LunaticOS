@@ -59,13 +59,14 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Disk | `/etc/udev/rules.d/61-lunaticos-readahead.rules` ([in the repo](61-lunaticos-readahead.rules)): 1024 kB of read-ahead on spinning internal disks, instead of 8192 | A cold session start 1.3 s sooner on a copy | 2026-12-01 |
 | Disk | `ea_inode` on `/` (`/dev/sda3`); GRUB cannot read `/` any more, only `/boot` (`/dev/sda1`) | Long access lists of shared folders | 2026-12-29 |
 | Disk | `/` mounted `noatime,nodiratime`; 9.5 GB swap partition `/dev/sda2` | ? (the disk is a spinning HDD, Toshiba MK2552GSX) | ? |
-| Power | `tlp` installed, configuration untouched | | 2026-11-23 |
+| Power | `tlp` 1.8.0; since 2026-12-29 `/etc/tlp.d/50-lunaticos-eeepc.conf`: CPU at most 1.0 GHz on battery, 1.5 GHz on the charger (**a trial**) | The user wants power saving on battery ([plan](../../plans/clock-generator.md)) | 2026-11-23, limits 2026-12-29 |
 | Colour temperature | `redshift-gtk` (brings `redshift`, `geoclue-2.0` and `avahi-daemon`, which is enabled); `~/.config/redshift.conf` with `location-provider=manual`; autostart switched off in `~/.config/autostart/redshift-gtk.desktop` | Trying whether it works as installed | 2026-11-27 |
 | Remote access | `openssh-server`; `~/.ssh/authorized_keys` mode 600 (was 664) | Driving and measuring the machine from the development machine; sshd's StrictModes | 2026-11-23, mode 2026-11-30 |
 | Profiling | `linux-perf` 7.3.4 (trixie-backports, matches the kernel) and `strace`; since 2026-12-13 `libdw-dev libelf-dev` from trixie-backports too (0.196, matching the `libdw1t64` perf brought; setup.sh's GStreamer -dev packages need them); since 2026-12-15 `xserver-xorg-core-dbgsym` (trixie-debug, matching Xorg) and `xserver-xorg-video-intel-dbgsym` (from `xorg-intel/build.sh`, matching the held driver), installed with `dpkg -i` | Profiling Wine programs on the machine itself; `perf_event_paranoid` stays 3, so perf runs with sudo | 2026-11-26 |
 | Package | `acl` (`getfacl`, `setfacl`), installed for the access-rights backups, which are deleted since | The backups before the access-rights deploy (`dacl-backup.py` covered Wine's stored lists); `sudo apt-get remove acl` takes it away | 2026-11-30 |
 | Build tools | build-essential, MinGW, Xvfb, python3-xlib and the rest of win4wine's build dependencies | Building Wine and the bridge on the machine (Wine is now built in a container on the development machine) | 2026-11-23 |
 | Network | `avahi-daemon` (first installed with `redshift-gtk`), marked as manually installed | mDNS for My Network Places (`session/network_places.py`) | 2026-11-27 |
+| Yggdrasil | `yggdrasil` (Debian's, 0.5.12; the user's own, with multicast on as by default); a `ufw` rule for `udp` 9001 to `ff02::114` from `fe80::/10` | Finds other Yggdrasil nodes on the local network, which the firewall kept out | rule 2026-12-29 |
 | Disc images and USB sticks | `udisks2` | "Mount" on `.iso` files, and `session/removable.py` for sticks and memory cards: it mounts them without root, and Wine makes drives of them | 2026-11-27 |
 | Network drives and shares | `gvfs gvfs-backends gvfs-fuse smbclient samba`; `cr` in group `sambashare`; `smbd` and `nmbd` **disabled** | Mounting SMB (later sftp) shares without root for network drives, Samba usershares for XP's Sharing tab ([plans/samba.md](../../plans/samba.md)); Samba runs only while something is shared | 2026-11-28 |
 | Samba config | `/etc/samba/smb.conf` as `session/samba_setup.py` leaves it: `[homes]`, `[printers]` and `[print$]` commented out (lines marked `#lunaticos#`), and a marked block in `[global]` with `force user = lunatic-net` since 2026-11-30 (before: `force user = cr`; until 2026-11-29: `guest account = cr`), `load printers = no`, `disable spoolss = yes`, and since 2026-11-30 `veto files = /.*/` (dot files are hidden from visitors) and `ea support = no` (visitors cannot store extended attributes). The original is `smb.conf.lunaticos-orig` | Only folders shared from XP are reachable; every visitor, guest or account, acts as `lunatic-net`, an account of its own (2026-11-30); before, `cr` | 2026-11-29; `veto files` 2026-11-30 |
@@ -158,6 +159,29 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - **Undo:** the driver: `sudo .local/bridge/eeepc-setup --undo` (if the machine does not start: `modprobe.blacklist=eeepc_wmi` at GRUB first). The rest, logged off: `wine-install-old` (2da30117…) back in
   place of `wine-install`, the two saved registry files back, the checkout on bd92022b, `bridge-wm/build.sh`, `prefix-steps.sh`.
 - **Setup:** yes, `setup.sh --eeepc` (13ab5c0a), kept by later runs; the rest is what `scripts/setup.sh` of the branch does.
+
+### 2026-12-29: Yggdrasil finds local peers through the firewall
+
+- **What:** the user's yes. `sudo ufw allow in proto udp from fe80::/10 to ff02::114 port 9001 comment 'Yggdrasil local peers'`. Yggdrasil's own configuration is
+  unchanged (`MulticastInterfaces` already had `Beacon` and `Listen` on for every interface), and it was not restarted.
+- **Why:** no local peers, only those from the configuration. `ufw`, on since 2026-12-25, dropped the other nodes' announcements (`[UFW BLOCK]` with `DST=ff02::114`, `DPT=9001` in the
+  kernel log) and their connections to Yggdrasil's port.
+- **Result:** within a minute `yggdrasilctl getPeers` listed the development machine at its `fe80::` address on `enp1s0`, state Up, direction Out; ping to its Yggdrasil address 2.5 ms.
+  Not tried over Wi-Fi, which was down.
+- **Limit:** connections from other nodes are still refused, so the EeePC has to make them. Two nodes that both refuse do not meet: that would need a fixed `Port` in
+  `MulticastInterfaces`, and that port open for `tcp`.
+- **Undo:** `sudo ufw delete allow in proto udp from fe80::/10 to ff02::114 port 9001`. Restore Defaults in Windows Firewall removes the rule too; the dialog does not list it.
+- **Setup:** no, this machine's own: setup installs no Yggdrasil and leaves the firewall off.
+
+### 2026-12-29: at most 1.0 GHz on battery, through TLP (a trial)
+
+- **What:** the user's yes. `/etc/tlp.d/50-lunaticos-eeepc.conf` (root, 644) with `CPU_SCALING_MIN_FREQ_ON_AC=1000000`, `CPU_SCALING_MAX_FREQ_ON_AC=1500000`, `CPU_SCALING_MIN_FREQ_ON_BAT=1000000`,
+  `CPU_SCALING_MAX_FREQ_ON_BAT=1000000`, then `sudo tlp start`. Governor (`schedutil`) and all else as before.
+- **Why:** the user wants power saving on battery and full speed otherwise. ASUS's own Power Saving would write to the clock generator ([plan](../../plans/clock-generator.md)).
+- **Result:** at 02:03, charger in: `scaling_max_freq` 1500000 on all four CPUs; after `tlp bat` (forced) 1000000; after `tlp start` 1500000 again. **Open:** really unplugging, waking up
+  on battery, and what it saves; no power was measured yet.
+- **Undo:** `sudo tlp ac`, `sudo rm /etc/tlp.d/50-lunaticos-eeepc.conf`, `sudo tlp start`.
+- **Setup:** not yet: `setup.sh --eeepc` gets it when the trial is good (the plan's task 6).
 
 ### 2026-12-29: frame queries, OpenGL crossings and typing measured, nothing left behind
 
