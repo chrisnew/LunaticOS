@@ -1,9 +1,9 @@
 # Plan: network folders over SFTP, WebDAV, FTP and NFS
 
-Status (2026-12-06): planned, nothing built. Decisions D1 to D4 answered by the user on 2026-12-06 ([Decisions](#decisions)):
-Windows' WebDAV UNC form plus our own `@SFTP`/`@FTP`/`@NFS` tags, one provider per protocol, FTP through gvfs like the
-others, PR #4 closed with a pointer to this plan (the server side, task 9, is open to its author). Next: task 0, the probes
-on the bench.
+Status (2026-12-29): in work on branch `network-folders` (made from `next`, merged back into it). Task 0, the probes, is done
+on the bench: all four protocols mount, XP's wizard passes a URL on unchanged, and XP's Explorer opens `\\nas@SFTP\srv\files`
+([Findings](#findings)). The design below was revised with what they showed. Next: task 1, the helper. Decisions D1 to D4 were
+answered by the user on 2026-12-06 ([Decisions](#decisions)); PR #4 is closed with a pointer here (task 9 is open to its author).
 
 Goal: XP's own network UI reaches servers that are not SMB the way it already reaches SMB ([plans/samba.md](samba.md)):
 
@@ -23,18 +23,20 @@ From [IDEAS.md](../IDEAS.md) "Network Drives over sftp, etc." and samba.md's des
 
 ## How to work (read first)
 
-- Read CLAUDE.md. Skills: `bench`, `wine-patch` (if mpr needs a change), `screenshots`, `eeepc` (only when the user agreed).
-- Every step reaches a fresh install through `scripts/setup.sh`; registry values through `prefix/extras.py` with `VERSION`
-  raised by one from the value in the file at that moment (35 on 2026-12-06).
-- One commit per task on `master`, pushed to `origin`. Update this file (status line, task table, findings) before asking
-  anything and before ending a turn.
+- Read CLAUDE.md. Skills: `bench`, `wine-patch` (mpr, task 1b), `screenshots`, `eeepc` (only when the user agreed).
+- Every step reaches a fresh install through `scripts/setup.sh`; registry values through `w4w/internal/extras`. Its `Version`
+  is set when the branch is merged, to the value on `next` + 1 (disc burning raises it too).
+- One commit per task on `network-folders`. Merge `origin/next` in between tasks; when a task is ready, merge the branch into
+  `next`. Wine patch IDs L0094 to L0099 are kept for this plan (other branches write patches at the same time).
+- The test servers: `tools/bench/bench.sh files NAME` (a second computer `nas`, `tools/bench/files-peer.sh`).
+- Update this file (status line, task table, findings) before asking anything and before ending a turn.
 - Stop and ask when a step needs a file neither Debian nor the XP CD has, or a Microsoft binary changed.
 
-## What exists (read 2026-12-06)
+## What exists (read 2026-12-06, names as of 2026-12-29)
 
-- **The SMB path** ([docs/architecture.md](../docs/architecture.md#network-drives-and-browsing-xp-explorerhelperslunaticnpc-sessionsmb_connectpy)):
-  `lunaticnp.dll` (provider "Microsoft Windows Network", `WNNC_NET_LANMAN`) starts `session/smb_connect.py` through a
-  request file; it runs `gio mount smb://…`, links `dosdevices/unc/SERVER/share` and the letter (mountmgr, `DRIVE_REMOTE`).
+- **The SMB path** ([docs/architecture.md](../docs/architecture.md#network-drives-and-browsing-xp-explorerhelperslunaticnpc-sessionsmb-connectc)):
+  `lunaticnp.dll` (provider "Microsoft Windows Network", `WNNC_NET_LANMAN`) starts `session/smb-connect.c` through a
+  request file; it mounts `smb://…` with gvfs, links `dosdevices/unc/SERVER/share` and the letter (mountmgr, `DRIVE_REMOTE`).
   Passwords: credui's "Connect to" (patch 0173). Reconnect at logon: `xptray.exe` reads `HKCU\Network` (patch 0171).
   `session/netdrive-watch.c` probes ports 445/139 every 5 s and drops the link of a server that is gone (with patch 0174).
   Browsing: `NPOpenEnum` reads `C:\xp\network-places\computers.txt` (patch 0175 passes the shell's questions on).
@@ -42,10 +44,9 @@ From [IDEAS.md](../IDEAS.md) "Network Drives over sftp, etc." and samba.md's des
   Dockerfile) has `sftp://` (runs the user's `ssh`, so `~/.ssh` keys and the agent work), `ftp://` / `ftps://`,
   `dav://` / `davs://` (libsoup 3) and `nfs://` (libnfs, userspace, no root, no kernel mount). **No new package** except
   `openssh-client`, which setup.sh does not list yet (it is on a desktop install anyway; list it with a comment).
-- **My Network Places** (`session/network_places.py`) lists `_ssh._tcp` and `_sftp-ssh._tcp` as "SSH on NAME" (a terminal)
+- **My Network Places** (`session/network-places.c`) lists `_ssh._tcp` and `_sftp-ssh._tcp` as "SSH on NAME" (a terminal)
   and `_http(s)._tcp` as web pages. WebDAV, FTP and NFS announcements are not read.
-- **Add a network place** does nothing ([plans/dead-ends.md](dead-ends.md) Q2: XP's wizard needs mshtml in rundll32; the user
-  chose to leave it). Map Network Drive's link "Sign up for online storage or connect to a network server" opens the same
+- **Add a network place** works since [plans/mshtml.md](mshtml.md) (2026-12). Whether it takes these addresses too is task 7b. Map Network Drive's link "Sign up for online storage or connect to a network server" opens the same
   wizard.
 - **What XP itself had**: the WebDAV redirector as the provider **"Web Client Network"** (`net use * http://host/path`,
   `\\host\DavWWWRoot`; Vista later added `\\host@SSL@port\DavWWWRoot`); Services for UNIX 3.5's **"NFS Network"** provider;
@@ -54,11 +55,11 @@ From [IDEAS.md](../IDEAS.md) "Network Drives over sftp, etc." and samba.md's des
 ## Design
 
 ```text
-Map Network Drive ─► mpr WNetAddConnection3W ─► lunaticnp.dll (one per protocol, D2) ─► net_connect.py ─► gio mount SCHEME://…
-                                                    │  ▲ question file: host key / certificate ─► XP "Security Alert"
-                                                    └─► dosdevices/unc/HOST@PROTO…  and  Y: (mountmgr, DRIVE_REMOTE)
+Map Network Drive ─► mpr WNetAddConnection3W ─► a provider (one DLL per protocol, D2) ─► net-connect ─► gvfs SCHEME://…
+                                                    │  ▲ "not trusted: FINGERPRINT" ─► "Security Alert" ─► asked again with trust=
+                                                    └─► dosdevices/unc/HOST@PROTO/…  and  Y: (mountmgr, DRIVE_REMOTE)
 Run / address bar: sftp://… ─► URL protocol handler ─► WNetUseConnection (no letter) ─► Explorer opens \\HOST@SFTP\…
-My Network Places / Entire Network ─► NPOpenEnum ─► network_places.py's lists per protocol
+My Network Places / Entire Network ─► NPOpenEnum ─► network-shortcuts' lists per protocol
 ```
 
 ### Names (decision D1)
@@ -80,35 +81,51 @@ them. Whether XP's shell accepts such a server name (it may check it as a comput
 | `ftp://host:2121/pub` | `\\host@FTP@2121\pub` | `ftp://host:2121/pub` |
 | `nfs://host/export` | `\\host@NFS\export` | `nfs://host/export` |
 
-The user name never goes into the UNC name (it is in `HKCU\Network\X\UserName`, as for SMB). `HKCU\Network\X\RemotePath`
-holds the UNC name, so reconnect at logon works through the same `xptray.exe` code.
+The user name never goes into the UNC name. `HKCU\Network\X\RemotePath` holds what was typed, the URL with its user: mpr writes it
+and hands it back at logon, so reconnecting works through the same `xptray.exe` code. The drive itself is on the UNC name.
+
+**The start of a server** needs a share name, since a drive letter is on `\\server\share`: `SftpRoot` and `FtpRoot`, after
+WebDAV's `DavWWWRoot` (`ftp://host/` ↔ `\\host@FTP\FtpRoot`). `sftp://user@host` without a path means the user's home folder
+there, as gvfs says it (`\\host@SFTP\home\user`).
+
+**Links**: one per mount, as deep as the mount is. SFTP and FTP mounts always start at the server's `/`, so
+`unc/nas@SFTP/srv` links to `…/sftp:host=nas,user=visitor/srv`. A WebDAV or NFS mount starts at its folder, wherever that is:
+`unc/nas@SSL/DavWWWRoot/dav` and `unc/nas@NFS/files`, below real folders. Only `net-connect` knows these rules; the providers
+send it the name as typed and get the `unc/…` path back.
 
 ### Providers (decision D2)
 
-`lunaticnp.c` gets a protocol table (scheme, UNC tag, default port, net type, provider name) and is built once per provider
-(`-DPROTOCOL=…` in `bridge-wm/build.sh`; mpr cannot tell one DLL's providers apart), each registered by `prefix/extras.py`
-in `NetworkProvider\Order` after the SMB one. Each provider refuses names that are not its own with `WN_BAD_NETNAME`, so mpr
-tries the next (phase 0 checks that Wine's mpr does go on). The SMB provider likewise refuses a server name with `@` and
-the share name `DavWWWRoot`, so `\\host\DavWWWRoot` reaches the WebDAV provider. Entire Network then shows one node per
-protocol, as XP did (D2).
+`lunaticnp.c` gets a protocol table (scheme, UNC tag, net type, provider name) and is built once per provider (`-DPROTOCOL=…` in
+`bridge-wm/build.sh`; mpr cannot tell one DLL's providers apart), each registered by `w4w extras` in `NetworkProvider\Order`
+after the SMB one. Each refuses names that are not its own with `WN_BAD_NETNAME`, and drives that are not its own with
+`WN_NOT_CONNECTED`. The SMB provider refuses a server name with `@` and the share name `DavWWWRoot`, so `\\host\DavWWWRoot` reaches the
+WebDAV provider. Entire Network then shows one node per protocol, as XP did (D2).
+
+mpr goes on to the next provider after a refusal, but the last answer wins (finding 2): Wine patch L0094 keeps the answer of the
+provider that knew the name.
+
+**To measure on the EeePC** (task 10): every program that loads `mpr.dll` loads all five DLLs.
 
 ### The helper
 
-`smb_connect.py` becomes protocol-neutral (`net_connect.py`, with `smb_connect.py` kept as the SMB module or an alias; its
-tests move along). New in it:
+`session/smb-connect.c` becomes protocol-neutral, `session/net-connect.c` (its tests move along). New in it:
 
-- **Questions**: gvfs's `ask-question` (sftp: unknown or changed host key; davs/ftps: untrusted certificate) is written to a
-  question file; the DLL shows an XP-style "Security Alert" (MessageBox with XP's wording and icon: fingerprint, Yes / No /
-  View Certificate where it applies) and writes the answer. A **changed** host key is refused with no way to accept it
-  in the dialog (as `ssh` does). No answer within 60 s is No.
-- **Reachability**: `netdrive-watch.c` gets each server's port from the link name (`@SFTP@2222` → 2222, `@SSL` → 443, ...)
-  instead of always 445/139.
-- **Errors**: gvfs's messages mapped to XP's (`ERROR_LOGON_FAILURE` asks again, a refused host key is `ERROR_CANCELLED`,
-  an unreachable host `ERROR_BAD_NETPATH`).
+- **Questions**: gvfs asks (`ask-question`) about an unknown host key (sftp) or an untrusted certificate (davs). `net-connect` never
+  waits for a person: it says No and answers with an error of its own and the fingerprint. The provider shows a "Security
+  Alert" (Yes / No, No is the default) and on Yes sends the request again with `trust=FINGERPRINT`. `net-connect` says Yes to gvfs only
+  if the question now names that same fingerprint. Not interactive (at logon): no question, the drive stays disconnected.
+  "No" must be sent as choice 1: gvfs takes an *aborted* certificate question for Yes (finding 4).
+- **What was accepted**: `ssh` keeps host keys in `known_hosts`. gvfs keeps no certificates and would ask at every logon, so
+  `net-connect` keeps their fingerprints per host and port in `~/.config/win4wine/trusted-certificates`.
+- **A changed host key** is refused by `ssh` without a question; the provider says so and offers no way to accept it. A
+  changed certificate asks again, as a new one.
+- **Reachability**: `netdrive-watch.c` takes each server's port from the link name (`@SFTP@2222` → 2222, `@SSL` → 443, ...)
+  instead of always 445/139, and looks for links at any depth.
+- **Errors**: gvfs's messages mapped to XP's (`ERROR_LOGON_FAILURE` asks again, an unreachable host is `ERROR_BAD_NETPATH`).
 
 ### Browsing and discovery
 
-- `network_places.py` reads `_webdav._tcp`, `_webdavs._tcp`, `_ftp._tcp`, `_nfs._tcp` too (with TXT `path` and the port),
+- `session/network-places.c` reads `_webdav._tcp`, `_webdavs._tcp`, `_ftp._tcp`, `_nfs._tcp` too (with TXT `path` and the port),
   and writes one list per protocol beside `computers.txt`. Each provider lists its computers from it; a computer's
   container lists what it offers (WebDAV: the announced path; SFTP: the home folder and `/`; NFS: its exports through gvfs's
   browsing of `nfs://host/`; FTP: `/`).
@@ -117,7 +134,7 @@ tests move along). New in it:
 
 ### Typed URLs
 
-`prefix/extras.py` registers the URL protocols `sftp`, `nfs`, `dav`, `davs` and `ftp` with a small helper (in
+`w4w extras` registers the URL protocols `sftp`, `nfs`, `dav`, `davs` and `ftp` with a small helper (in
 `linux-launch.exe` or the provider DLL through rundll32) that connects without a letter and opens the UNC folder in
 Explorer. `http(s)://` stays the browser's: WebDAV over HTTP is only reached through Map Network Drive or `\\host@SSL\…`.
 
@@ -125,23 +142,24 @@ Explorer. `http(s)://` stays the browser's: WebDAV over HTTP is only reached thr
 
 | # | Task | Status | Where checked | Commit | Notes |
 |---|---|---|---|---|---|
-| 0 | Probes (below) | open | - | - | findings go into "Findings" |
-| 1 | `smb_connect.py` protocol-neutral, URL ↔ UNC names, tests | open | - | - | after D1 |
-| 2 | Question round trip, XP "Security Alert" in the provider | open | - | - | |
+| 0 | Probes (below) | done 2026-12-29 | bench | the commit that says so | [Findings](#findings) |
+| 1 | `net-connect.c`: protocol-neutral, URL ↔ UNC names, links, trust, tests | open | - | - | |
+| 1b | Wine L0094: mpr keeps the answer of the provider that knew the name | open | - | - | needed as soon as there are two providers |
+| 2 | Providers per protocol, "Security Alert" | open | - | - | |
 | 3 | SFTP: map, disconnect, reconnect at logon, netdrive-watch port, `openssh-client` in setup.sh | open | - | - | first protocol, the demo's |
 | 4 | WebDAV (`dav`, `davs`) | open | - | - | |
 | 5 | FTP | open | - | - | through gvfs (D3) |
 | 6 | NFS | open | - | - | |
-| 7 | Discovery: network_places.py kinds, Entire Network per provider, "Files on NAME" | open | - | - | one provider per protocol (D2) |
+| 7 | Discovery: network-places.c kinds, Entire Network per provider, "Files on NAME" | open | - | - | one provider per protocol (D2) |
+| 7b | Add a network place with these addresses | open | - | - | only a look at first |
 | 8 | URL protocols for Run and the address bar | open | - | - | |
+| 8b | Help and Support: a section on connecting to such servers; a line in `problems.htm` if a limit stays | open | - | - | with task 3 or 4 |
 | 9 | Server side (PR #4's idea, done the way "PR #4" below says) | open, for PR #4's author or later | - | - | D4 |
 | 10 | Showcase, architecture.md, IDEAS.md, EeePC deploy and timing | open | - | - | ask before the EeePC |
 
 ### Task 0: probes on the bench
 
-Test servers as extra containers on the bench's network, as plans/network-places.md did: `openssh-server` (with a test
-user and a key), `apache2` with `mod_dav` over HTTP and HTTPS (self-signed), `vsftpd`, and an NFS server (`nfs-kernel-server`
-needs a privileged container; if that is refused, use a VM or the LAN NAS and note it).
+The test servers are `tools/bench/files-peer.sh` (`bench.sh files NAME`).
 
 1. **Does Map Network Drive pass the Folder text unchanged?** Bench session, `WINEDEBUG=+mpr`, type `sftp://test@sftp/` and
    then `\\sftp@SFTP\home`: what reaches `WNetAddConnection3W`? If XP's wizard refuses a URL before calling mpr, write the
@@ -201,4 +219,40 @@ All answered by the user on 2026-12-06.
 
 ## Findings
 
-(none yet)
+On the bench, 2026-12-29, with `tools/bench/files-peer.sh` as the server.
+
+1. **XP's wizard passes a URL on unchanged.** `sftp://visitor@nas/srv/files` in Map Network Drive's Folder box reaches
+   `WNetUseConnectionW` as typed (flags `CONNECT_UPDATE_PROFILE | CONNECT_INTERACTIVE`), and an error names it ("The network path
+   sftp://visitor@nas/srv/files could not be found."). **XP's Explorer takes `@` in a server name**: with a link made by
+   hand, `\\nas@SFTP\srv\files` typed in Run opens as a folder with thumbnails and Picture Tasks.
+2. **mpr asks every provider until one succeeds, and then returns the last one's answer.** With a second provider that refuses
+   everything with `WN_BAD_NETNAME` behind ours: a wrong password gives 67 (bad name) instead of 1326, an unknown computer 67
+   instead of 53, and `WNetGetResourceInformation` with a small buffer 67 instead of 234 (`WN_MORE_DATA`). In front of ours it
+   does no harm. A connection that works, works in both orders. From the source, a password dialog closed with Cancel
+   is also passed on to the next provider. So a Wine patch is needed (L0094).
+3. **gvfs mounts all four**, in 0.1 to 0.8 s, and lists 500 files in 0.07 s (WebDAV; bench only).
+
+   | Address | Folder under `/run/user/UID/gvfs/` | Its root | Default location |
+   |---|---|---|---|
+   | `sftp://visitor@nas/srv/files` | `sftp:host=nas,user=visitor` | the server's `/` | `/home/visitor` |
+   | `davs://nas/dav`, and `…/dav/Many%20Pictures` | `dav:host=nas,ssl=true,prefix=%2Fdav` | `/dav`, found by itself | the same |
+   | `ftp://nas/` (anonymous), `ftp://visitor@nas/` | `ftp:host=nas`, `ftp:host=nas,user=visitor` | the server's `/` | the login folder |
+   | `nfs://nas/files` | `nfs:host=nas,prefix=%2Ffiles` | the export | the same |
+
+   `nfs://nas/` does not list the exports: "Mount point does not exist", as for an export that is not there and for an
+   unknown computer. So a computer's exports cannot come from gvfs (task 6 and 7).
+4. **What gvfs asks.** The texts are in the session's language; the fingerprints in them are not.
+   - sftp, unknown host: "Identity Verification Failed … The identity sent by the remote computer is “SHA256:ccNi…”…",
+     choices `Log In Anyway`, `Cancel Login`. A refusal ends in `FAILED` "Login dialog cancelled". A *changed* key is never
+     asked about: `FAILED` "Host key verification failed".
+   - davs, self-signed certificate: "Identity Verification Failed … Certificate information: Identity: nas, Verified by: nas,
+     Expires: …, Fingerprint (SHA1): 89 DA 3C …", choices `Yes`, `No`. Choice 1 gives `G_TLS_ERROR` "Unacceptable TLS
+     certificate". **An aborted question is taken for Yes and mounts**, so a helper that does not know what to say must say 1.
+     The answer is not kept: after an unmount it asks again.
+   - Passwords: sftp and dav ask for a name too when the address has none; ftp offers anonymous. A wrong password asks again;
+     refused then, sftp ends in `FAILED_HANDLED`, dav in `PERMISSION_DENIED` "HTTP Error: Unauthorized".
+   - Errors: unknown computer `HOST_NOT_FOUND` (sftp), closed port `CONNECTION_REFUSED` (sftp, dav), a folder without WebDAV
+     `FAILED` "Not a WebDAV enabled share", nfs always `NOT_FOUND`.
+
+For the test server: nfs-ganesha runs without privileges only with its in-memory file system (`FSAL MEM`), since neither
+overlayfs nor a bind mount gives it file handles in a rootless container; `libnfs-utils` fills it.

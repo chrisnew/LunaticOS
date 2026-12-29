@@ -271,6 +271,10 @@ A computer that goes away: `docker network disconnect NAME-net NAME-laptop`, and
 `docker network connect --alias laptop NAME-net NAME-laptop` (the log is `netdrives.log`). `docker pause` is another case:
 its SMB port still answers, so the drive stays connected and every access to it blocks.
 
+**Servers that are not SMB** ([plans/network-folders.md](../../../plans/network-folders.md)): `bench.sh files NAME` starts another
+computer, `nas`, with the same folder over SFTP (22 and 2222), WebDAV (http and https, self-signed), FTP and NFS, announced over
+mDNS (`tools/bench/files-peer.sh`; its head has the addresses). User `visitor`, password `Visitor ^1`. Its image is made the first time.
+
 ## The permission prompt and polkit
 
 The session's container has no polkit. `tools/bench/polkit-test.sh` runs the agent (`session/polkit-agent.c`, which it builds there,

@@ -44,7 +44,11 @@
 #                                           shares (tools/bench/smb-peer.sh), on a
 #                                           network with NAME; before "start", so
 #                                           that NAME finds it over mDNS
-#   tools/bench/bench.sh rm NAME            remove the container (and its laptop)
+#   tools/bench/bench.sh files NAME [stop]  another computer, "nas", with the same folder
+#                                           over SFTP, WebDAV, FTP and NFS
+#                                           (tools/bench/files-peer.sh), on the same
+#                                           network with NAME; before "start", as smb
+#   tools/bench/bench.sh rm NAME            remove the container (and its laptop and nas)
 #
 # Inside: user tester (password "Secret ^1", for the lock screen), checkout
 # /home/tester/win4wine, display :5, logs in ~/.local/state/win4wine/.
@@ -359,10 +363,31 @@ smb)
     docker exec -i "$peer" bash -s < "$root/tools/bench/smb-peer.sh"
     mdns
     ;;
+files)
+    peer=$name-nas network=$name-net
+    [[ ${1:-} == stop ]] || docker build -q -t "$image-nas" - >/dev/null <<DOCKER
+FROM $image
+RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \\
+        openssh-server apache2 vsftpd ssl-cert nfs-ganesha nfs-ganesha-mem rpcbind libnfs-utils
+DOCKER
+    docker rm -f "$peer" >/dev/null 2>&1 || true
+    if [[ ${1:-} == stop ]]; then
+        echo "removed $peer"
+        exit
+    fi
+    docker network inspect "$network" >/dev/null 2>&1 || docker network create "$network" >/dev/null
+    docker network inspect -f '{{range .Containers}}{{.Name}} {{end}}' "$network" | tr ' ' '\n' | grep -qx "$name" ||
+        docker network connect "$network" "$name"
+    docker run -d --init --name "$peer" --hostname nas --network "$network" --network-alias nas \
+        -v "$root/.local/assets:/opt/assets:ro" "$image-nas" sleep infinity >/dev/null
+    docker exec -i "$peer" bash -s < "$root/tools/bench/files-peer.sh"
+    mdns
+    ;;
 logs)
     echo 'for f in ~/supervisor.log ~/.local/state/win4wine/*.log; do echo "== $f"; tail -40 "$f"; done' | as_user
     ;;
 rm)
+    "$0" files "$name" stop >/dev/null
     "$0" smb "$name" stop >/dev/null
     docker rm -f "$name" >/dev/null && echo "removed $name"
     ;;
