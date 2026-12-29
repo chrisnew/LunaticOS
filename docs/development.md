@@ -164,6 +164,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/computer-name.c` | The names and workgroup that XP's Computer Name tab checks (`NetValidateName`, `I_NetNameValidate`, `DnsNameCompareEx_W`) against the answers measured on XP SP3 (Wine 0225); PASS on XP too |
 | `tests/os-edition.c` | The edition the prefix reports: `GetVersionEx`'s product type and suite mask and `IsOS`'s answers (PASS for XP Professional) |
 | `tests/region-child-paint.c` | Whether a child window that paints while its window is being restored or maximized (Office XP's toolbars) shows completely; needs a visual style (PASS/FAIL) |
+| `tests/oem-font.c` | Whether the Command Prompt's raster font (Terminal) has the OEM code page's characters: its charset, umlauts, block characters (PASS/FAIL per case; exit code 2 without the font; runs on XP too) |
 | `tests/nc-activate-flash.c [ROUNDS]` with `tests/nc-activate-flash.py [SECONDS]` | Whether a classic frame ever reaches the screen while a window's activation or title changes: run the first in the session, the second beside it on the same display (PASS/FAIL) |
 | `tests/alt-tab.c` | Windows for the proxy's Alt+Tab rules (modal dialog, hidden owner, tool window) in a running session; its header says which are listed |
 | `tests/console-scroll.c` | `ScrollConsoleScreenBuffer` with regions beyond the screen buffer, as `cls` in XP's `cmd.exe` uses it (PASS or FAIL per case) |
