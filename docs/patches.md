@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 359 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 360 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023, L0044) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0078, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, L0058, L0061, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075, L0076, L0070, L0071, L0072, L0073, L0074, L0077), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0078, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, L0058, L0061, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075, L0076, L0079, L0070, L0071, L0072, L0073, L0074, L0077), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -469,6 +469,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | L0069 | shell32: `SHLimitInputEdit` and `SHLimitInputCombo` (ordinal 748) keep the characters no file name has out of a text field, typed or pasted; one was a stub, the other was missing, and XP's Scanner and Camera Wizard ended on it (`tests/wia-needs.c`; [plan](../plans/webcam.md)) | no | maybe |
 | L0075 | ole32: a file name in an `STGMEDIUM` arrives whole in another apartment or process, and the file stays when the call's copy is freed. What followed went over the name, and Wine deleted the file, so XP's Scanner and Camera Wizard could not copy a picture (`tests/wia-needs.c`; [plan](../plans/webcam.md)) | no | good |
 | L0076 | combase: an object that serves a call from another apartment can ask about it: `CoGetCallContext` gives an `IServerSecurity`, so `CoImpersonateClient`, `CoRevertToSelf` and `CoQueryClientBlanket` work; they always failed, and XP's camera service gave up on writing a picture (`tests/wia-needs.c`; [plan](../plans/webcam.md)) | no | maybe |
+| L0079 | rpcrt4: what follows an interface pointer in a structure or a list arrives. Wine reserved an upper limit for the pointer, wrote its smaller real size and put the rest behind the limit, where the other side did not look: Outlook XP crashed at Send/Receive in 15 of 18 runs (`tests/embedded-interface.c`; [plan](../plans/outlook.md)) | no | good |
 | L0070 | twaindsm: Select Source belongs to the program that opened it. TWAIN passes a pointer to the window handle, and Wine took the pointer for the handle: the window had no owner, opened in the screen's corner and had its own taskbar button (`tests/twain-probe.c`; [plan](../plans/twain.md)) | no | good |
 | L0071 | sane.ds: a scanner with a document feeder keeps the source SANE has it at, the glass for most. Wine chose the feeder when a program opened the scanner, so a page on the glass ended with "The Automatic Document Feeder is empty" ([plan](../plans/twain.md)) | no | maybe |
 | L0072 | sane.ds: a scanned picture has its resolution in the bitmap's header; it was 0, and programs took the screen's, so that a page came out too large (`tests/twain-probe.c`; [plan](../plans/twain.md)) | no | good |
@@ -669,6 +670,7 @@ The sorting so far:
     L0065 (a proxy refuses the wrong apartment; seven todo_wine of Wine's own tests go),
     L0067 (vectors and more types written to a property set, in the format the reader has; the probe can become a test),
     L0075 (a file name in a marshalled STGMEDIUM was overwritten, and its file deleted; the probe can become a test),
+    L0079 (an embedded interface pointer written with the size reserved for it; the probe can become a test),
     L0070 (the window handle that TWAIN's MSG_OPENDSM points to, as documented),
     L0072 (a scan's resolution in its bitmap, as documented; a test needs a scanner),
     L0077 (version resources for the TWAIN source managers, which programs ask for),
