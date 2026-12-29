@@ -203,6 +203,23 @@ environment). What they share beyond the packages above:
 - tempfile.NamedTemporaryFile makes files with mode 0600, and the staged
   DLLs keep it: use os.CreateTemp, not a file of your own mode.
 
+Each start of a program under Wine takes about half a second on the EeePC, a
+new wineserver several, and an update of the prefix (`wineboot`) 85 s. So
+extras (`apply` in `internal/extras`) keeps this order, and a new step goes
+into the matching part:
+
+1. `xpprefix.UpdatePrefix`: Wine's own files and classes, only if this Wine has
+   not brought the prefix up to date yet. Whatever replaces those comes later.
+2. All files, with the wineserver stopped (`copyFiles`, `IEFiles`).
+3. One import of all .reg texts (`regedits`).
+4. `Stage`, then the steps that run XP's programs, in one wineserver's life: DLLs
+   register together (`xputil.RegisterDLLs`: one regsvr32, and one each only if
+   that fails), shortcuts are saved together (`xpprefix.HoldShortcuts`).
+
+The marker `.xp-extras` holds the version and the Wine build on its first line,
+and a hash of our help pages on the second: if only that differs, `--if-needed`
+copies files and starts no Wine.
+
 ## Pitfalls
 
 - Python's str methods differ from Go's strings package: split()/strip()

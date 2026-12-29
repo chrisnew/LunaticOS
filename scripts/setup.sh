@@ -576,12 +576,12 @@ fi
 # left column, XP's database components (ADO and Jet 4.0, for programs
 # with an Access database), Wine Mono's registration and Regional and Language
 # Options, whose input languages start as the system's keyboard layout. Again when they change or after
-# a Wine build.
+# a Wine build (--if-needed: after a change of our help pages alone it only copies files).
 if ! "$w4w" extras "$prefix" --check "$wine"; then
     printf 'Adding the XP Explorer additions (log: .local/prefix.log)\n'
     WINEPREFIX=$prefix "$(dirname "$wine")/wineserver" -k 2>/dev/null || true
     xvfb-run -a -s '-screen 0 1280x800x24' bash -c '
-        "$1/.local/bin/w4w" extras "$2" --wine "$3" &&
+        "$1/.local/bin/w4w" extras "$2" --wine "$3" --if-needed &&
         "$1/.local/bridge/linux-apps" "$2" --wine "$3" &&
         "$1/.local/bin/w4w" pins "$2" --wine "$3"' _ "$root" "$prefix" "$wine" \
         >> "$local/prefix.log" 2>&1 ||

@@ -119,8 +119,8 @@ link to a topic page. It never holds something that people need to know: that go
   also gets its link in `home.htm`. A new key goes into `keys.htm`.
 - Write it for a visitor, in the words XP's help used: what to click and what happens. No patch numbers, file names of ours or
   plans. Plain HTML and CSS that IE6 shows, in the style of the other pages.
-- Raise extras' `Version` with every change to the pages: only then does setup copy them to existing prefixes (one raise per
-  commit is enough).
+- Setup copies changed pages to existing prefixes by itself (`w4w extras --if-needed`, in a second and without Wine). Don't raise
+  extras' `Version` for them: that runs all of it again, minutes on the EeePC.
 - No screenshots, unless the steps cannot be followed without one (a control that is hard to find or to describe): then only
   that control, cropped. Never a showcase picture.
 - Look at the changed page on the bench before committing. A changed help page needs no showcase picture of its own.

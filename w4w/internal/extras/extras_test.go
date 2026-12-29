@@ -290,3 +290,29 @@ func TestFileTypesWebPages(t *testing.T) {
 		}
 	}
 }
+
+// The marker's lines: the version and Wine build, then our help pages, which
+// an older marker has not.
+func TestMarkerLines(t *testing.T) {
+	checkout, err := filepath.Abs("../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("W4W_ROOT", checkout)
+	prefix := t.TempDir()
+	marker := filepath.Join(prefix, Marker)
+	if State(prefix) != "" || pages(prefix) != "" {
+		t.Error("a state without a marker")
+	}
+	for _, c := range [][3]string{{"107 build\n", "107 build", ""}, {"107 build\nhelp 12\n", "107 build", "help 12"}} {
+		if err := os.WriteFile(marker, []byte(c[0]), 0o666); err != nil {
+			t.Fatal(err)
+		}
+		if State(prefix) != c[1] || pages(prefix) != c[2] {
+			t.Errorf("%q: state %q, pages %q", c[0], State(prefix), pages(prefix))
+		}
+	}
+	if state := pagesState(); !strings.HasPrefix(state, "help ") || strings.Contains(state, "\n") || state != pagesState() {
+		t.Errorf("pagesState = %q", state)
+	}
+}

@@ -3,7 +3,8 @@
 # after a Wine build: w4w extras, linux-apps and w4w pins in an Xvfb, the
 # wineserver ended, then w4w stage (XP's registry profile) in an Xvfb of its
 # own. Run on the EeePC with the user logged off, after
-# `wine/container-build.sh --deploy HOST` (about 9 to 12 minutes):
+# `wine/container-build.sh --deploy HOST` (9 to 12 minutes until 2026-12-28; since
+# then extras needs a third of the program starts, not yet measured there):
 #
 #   scp tools/eeepc/prefix-steps.sh HOST:/tmp/w4w-prefix-steps.sh
 #   ssh HOST 'nohup sh /tmp/w4w-prefix-steps.sh > /tmp/w4w-prefix-steps.log 2>&1 < /dev/null &'
@@ -16,7 +17,7 @@ s=$(date +%s)
 WINEPREFIX=$prefix "$(dirname "$wine")/wineserver" -k 2>/dev/null || true
 # shellcheck disable=SC2016  # expanded by bash -c, from its arguments
 xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
-    "$1/.local/bin/w4w" extras "$2" --wine "$3" &&
+    "$1/.local/bin/w4w" extras "$2" --wine "$3" --if-needed &&
     "$1/.local/bridge/linux-apps" "$2" --wine "$3" &&
     "$1/.local/bin/w4w" pins "$2" --wine "$3"' _ "$root" "$prefix" "$wine"
 WINEPREFIX=$prefix "$(dirname "$wine")/wineserver" -k 2>/dev/null || true

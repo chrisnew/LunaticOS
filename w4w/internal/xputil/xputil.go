@@ -96,10 +96,23 @@ func decode(s string, replace bool) string {
 	return textenc.Universal(s)
 }
 
-// Regedit writes each of TEXTS as UTF-16 to NAME in a new temporary folder
-// and imports it with each of PROGRAMS (`wine PROGRAM /S Z:\...`,
-// check=True), as the scripts' `with tempfile.TemporaryDirectory()` blocks
-// did. No PROGRAMS: the 32-bit regedit.
+const regHeader = "Windows Registry Editor Version 5.00"
+
+// JoinReg is .reg TEXTS one after the other in one text.
+func JoinReg(texts ...string) string {
+	var b strings.Builder
+	b.WriteString(regHeader + "\r\n\r\n")
+	for _, text := range texts {
+		b.WriteString(strings.TrimPrefix(text, regHeader))
+		b.WriteString("\r\n\r\n")
+	}
+	return b.String()
+}
+
+// Regedit imports TEXTS in their order, as one UTF-16 file called NAME in a
+// new temporary folder, with each of PROGRAMS (`wine PROGRAM /S Z:\...`,
+// check=True). No PROGRAMS: the 32-bit regedit. One file, because each start of
+// a program takes about half a second on the EeePC.
 func Regedit(wine string, env []string, name string, programs []string, texts ...string) {
 	if len(programs) == 0 {
 		programs = []string{`C:\windows\syswow64\regedit.exe`}
@@ -108,10 +121,38 @@ func Regedit(wine string, env []string, name string, programs []string, texts ..
 	Must(err)
 	defer os.RemoveAll(temp)
 	reg := filepath.Join(temp, name)
-	for _, text := range texts {
-		Must(textenc.WriteUTF16(reg, text))
-		for _, program := range programs {
-			Run(env, true, 0, wine, program, "/S", winerun.WindowsPath(reg))
+	if len(texts) == 0 {
+		return
+	}
+	text := texts[0]
+	if len(texts) > 1 {
+		text = JoinReg(texts...)
+	}
+	Must(textenc.WriteUTF16(reg, text))
+	for _, program := range programs {
+		Run(env, true, 0, wine, program, "/S", winerun.WindowsPath(reg))
+	}
+}
+
+// RegisterDLLs has the 32-bit regsvr32 register DLLS (Windows paths) in their
+// order, all in one process. If that fails, because one of them does not
+// register or ends the process, each gets a process of its own, and FAILED (may
+// be nil) is told which did not register, and regsvr32's status.
+func RegisterDLLs(env []string, wine string, failed func(dll string, code int), dlls ...string) {
+	if len(dlls) == 0 {
+		return
+	}
+	regsvr32 := []string{wine, `C:\windows\syswow64\regsvr32.exe`, "/s"}
+	code := Run(env, false, 0, append(regsvr32, dlls...)...)
+	if code == 0 {
+		return
+	}
+	for _, dll := range dlls {
+		if len(dlls) > 1 {
+			code = Run(env, false, 0, append(regsvr32[:3:3], dll)...)
+		}
+		if code != 0 && failed != nil {
+			failed(dll, code)
 		}
 	}
 }

@@ -37,7 +37,8 @@ Things the user has lined up: one row each in the tables above.
    After the last commit, the bridge and `w4w` too: `bridge-wm/container-build.sh --deploy cr-eeepc`, or the EeePC compiles them for 9 minutes.
 2. There, while the user is logged on: `git fetch fork`, and see that nothing else changed in the checkout.
 3. **Ask for the log-off.** Then the checkout, `--deploy` again to swap Wine in, and `scripts/setup.sh`, which brings the packages, `w4w`, the bridge,
-   the missing CD files and the prefix steps. If only the tour goes, [prefix-steps.sh](prefix-steps.sh) alone is enough (9 to 12 minutes).
+   the missing CD files and the prefix steps. If only the tour goes, [prefix-steps.sh](prefix-steps.sh) alone is enough (9 to 12 minutes
+   before `w4w extras` was made faster on 2026-12-29: **note the new time**, `prefix steps done after N s`, here and in the skill `eeepc`).
 4. The user logs on (their password). **Ask before driving the session**, then do the checks above.
    ssh to the EeePC: give the first connection 30 s, the first packets are lost while the way there comes up (2026-12-28).
 5. Entries in `LOG.md`, the plans' tables, and this file.

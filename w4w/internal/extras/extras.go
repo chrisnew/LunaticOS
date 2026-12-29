@@ -3,12 +3,15 @@
 // stage calls State and Stage.
 //
 //	w4w extras PREFIX [--wine WINE]   apply (scripts/setup.sh runs it)
+//	w4w extras PREFIX --if-needed     the same, but only copy files when nothing
+//	                                  but our help pages has changed
 //	w4w extras PREFIX --check WINE    exit 1 when they need applying again
 //	w4w extras PREFIX --stage         put XP's files back after a Wine update
 package extras
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
@@ -74,6 +77,8 @@ Automatic Updates (our wscui.cpl and wuaucpl.cpl, security; plans/control-panel.
 w4w xp-prefix's own code, and again when they change.
 
   w4w extras PREFIX --wine WINE      apply (scripts/setup.sh runs it)
+  w4w extras PREFIX --if-needed      the same, but only copy files when nothing
+                                     but our help pages has changed
   w4w extras PREFIX --check WINE     exit 1 when they need applying again
   w4w extras PREFIX --stage          put XP's files back after a Wine update
 `
@@ -825,29 +830,27 @@ func installConsole(assets, prefix, wine string) {
 	}
 	// The DLL starts "mmc.exe -32 -RegServer" and does not wait for it: that one
 	// would write its .msc class over ours.
-	server := filepath.Join(filepath.Dir(xputil.Which(wine)), "wineserver")
-	xputil.Run(e, false, 60*time.Second, server, "-w")
+	if !waitFor(60*time.Second, func(command string) bool {
+		return strings.Contains(command, "mmc.exe") && strings.Contains(command, "-RegServer")
+	}) {
+		fmt.Println("* mmc.exe did not finish registering")
+	}
 	// "Run as...", which it adds, has nobody to run it as.
-	regedit(wine, prefix, "Windows Registry Editor Version 5.00\r\n\r\n[-HKEY_CLASSES_ROOT\\MSCFile\\shell\\RunAs]\r\n\r\n")
-	regedit(wine, prefix, consoleRegistry().Text())
+	texts := []string{"Windows Registry Editor Version 5.00\r\n\r\n[-HKEY_CLASSES_ROOT\\MSCFile\\shell\\RunAs]\r\n\r\n",
+		consoleRegistry().Text(), eventLogRegistry()}
+	regedits(wine, prefix, append(texts, adminToolsRegistry(assets)...)...)
 	xpprefix.SaveShortcut(wine, prefix, env(prefix), xpprefix.AccessoryLink(assets, prefix, "system", "Linux Services.lnk"),
 		`C:\xp\mmc\mmc.exe`, `/32 "C:\xp\bin\linux-services.msc"`, `C:\xp\mmc`, `C:\xp\bin\linux-services.ico`,
 		"Starts and stops the services of the Linux system")
-
-	regedit(wine, prefix, eventLogRegistry())
-	for _, text := range adminToolsRegistry(assets) {
-		regedit(wine, prefix, text)
-	}
 	text, err := os.ReadFile(filepath.Join(bridge(), "linux-services.msc"))
 	must(err)
+	var dlls []string
 	for _, c := range consoles {
 		if !pyshutil.IsFile(filepath.Join(assets, "mmc", c.dll)) {
 			fmt.Printf("* Left out: %s, which was not extracted\n", c.title)
 			continue
 		}
-		if code := xputil.Run(e, false, 0, wine, `C:\windows\syswow64\regsvr32.exe`, "/s", `C:\xp\mmc\`+c.dll); code != 0 {
-			fmt.Printf("* %s did not register (regsvr32 returned %d)\n", c.dll, code)
-		}
+		dlls = append(dlls, `C:\xp\mmc\`+c.dll)
 		// Where XP has them, so that Run finds them by name.
 		for _, system := range []string{"syswow64", "system32"} {
 			must(xputil.WriteText(filepath.Join(prefix, "drive_c/windows", system, c.file),
@@ -855,6 +858,33 @@ func installConsole(assets, prefix, wine string) {
 		}
 		xpprefix.SaveShortcut(wine, prefix, env(prefix), xpprefix.AdministrativeLink(c.title+".lnk"),
 			`C:\xp\mmc\mmc.exe`, `/32 "C:\windows\system32\`+c.file+`"`, `C:\xp\mmc`, c.icon, c.description)
+	}
+	xputil.RegisterDLLs(e, wine, notRegistered, dlls...)
+}
+
+// notRegistered tells which DLL regsvr32 could not register.
+func notRegistered(dll string, code int) {
+	fmt.Printf("* %s did not register (regsvr32 returned %d)\n", dll[strings.LastIndex(dll, `\`)+1:], code)
+}
+
+// waitFor waits until none of this user's programs has a command line that
+// MATCHES, and tells whether that was before TIMEOUT.
+func waitFor(timeout time.Duration, matches func(command string) bool) bool {
+	for end := time.Now().Add(timeout); ; time.Sleep(50 * time.Millisecond) {
+		running := false
+		for _, path := range pyshutil.Glob("/proc", "[0-9]*") {
+			// Another user's, or one that has just ended, is empty
+			if command, err := os.ReadFile(filepath.Join(path, "cmdline")); err == nil && matches(string(command)) {
+				running = true
+				break
+			}
+		}
+		if !running {
+			return true
+		}
+		if time.Now().After(end) {
+			return false
+		}
 	}
 }
 
@@ -979,13 +1009,18 @@ func stageCamera(prefix string) {
 func installCamera(prefix, wine string) {
 	regedit(wine, prefix, cameraRegistry().Text())
 	e := env(prefix, "WINEDLLOVERRIDES=mscoree,mshtml=")
+	var dlls, programs []string
 	for _, name := range cameraFiles {
-		command := []string{wine, `C:\windows\syswow64\regsvr32.exe`, "/s", `C:\windows\syswow64\` + name}
-		if strings.HasSuffix(name, ".exe") {
-			command = []string{wine, `C:\windows\syswow64\` + name, "/RegServer"}
+		if path := `C:\windows\syswow64\` + name; strings.HasSuffix(name, ".exe") {
+			programs = append(programs, path)
+		} else {
+			dlls = append(dlls, path)
 		}
-		if code := xputil.Run(e, false, 0, command...); code != 0 {
-			fmt.Printf("* %s did not register (%d)\n", name, code)
+	}
+	xputil.RegisterDLLs(e, wine, notRegistered, dlls...)
+	for _, program := range programs {
+		if code := xputil.Run(e, false, 0, wine, program, "/RegServer"); code != 0 {
+			fmt.Printf("* %s did not register (%d)\n", program, code)
 		}
 	}
 }
@@ -1167,6 +1202,7 @@ func installData(prefix, wine string) {
 	for _, t := range dataTargets(prefix) {
 		targets[filepath.Base(t.source)] = t.target
 	}
+	var dlls []string
 	for _, name := range dataRegister {
 		target, ok := targets[name]
 		if !ok {
@@ -1175,12 +1211,9 @@ func installData(prefix, wine string) {
 		// By its path on C:, which the library writes into the registry.
 		rel, err := filepath.Rel(filepath.Join(prefix, "drive_c"), target)
 		must(err)
-		path := `C:\` + strings.ReplaceAll(rel, "/", `\`)
-		code := xputil.Run(e, false, 0, wine, `C:\windows\syswow64\regsvr32.exe`, "/s", path)
-		if code != 0 {
-			fmt.Printf("* %s did not register (regsvr32 returned %d)\n", name, code)
-		}
+		dlls = append(dlls, `C:\`+strings.ReplaceAll(rel, "/", `\`))
 	}
+	xputil.RegisterDLLs(e, wine, notRegistered, dlls...)
 }
 
 var regSZ = regexp.MustCompile(`REG_(?:EXPAND_)?SZ[ \t]+(.*)`)
@@ -1537,9 +1570,13 @@ func installSearch(assets, prefix, wine string) {
 			must(pyshutil.CopyFile(filepath.Join(agent, name), target))
 		}
 		xputil.Run(e, true, 0, wine, `C:\windows\msagent\agentsvr.exe`, "/regserver")
+		var dlls []string
 		for _, dll := range agentRegister {
-			xputil.Run(e, true, 0, wine, regsvr32, "/s", `C:\windows\msagent\`+dll)
+			dlls = append(dlls, `C:\windows\msagent\`+dll)
 		}
+		xputil.RegisterDLLs(e, wine, func(dll string, code int) {
+			panic(fmt.Errorf("%s did not register (regsvr32 returned %d)", dll, code))
+		}, dlls...)
 	} else {
 		fmt.Println("* Left out: Microsoft Agent (Rover), which was not extracted")
 	}
@@ -1549,11 +1586,13 @@ func installSearch(assets, prefix, wine string) {
 // installComponents is XP's accessories and games, and the New menu (xp_components).
 func installComponents(assets, prefix, wine string) {
 	e := env(prefix)
+	var texts, dlls []string // xpcomponents.Install's, which come in this order
 	if hivecls := filepath.Join(assets, "inf/hivecls.inf"); pyshutil.IsFile(hivecls) {
-		regedit(wine, prefix, shellNew(assets))
-		regedit(wine, prefix, xpreg.HiveEntries(readINF(hivecls), "HKCR", xpcomponents.Classes, xpreg.Options{}))
+		texts = append(texts, shellNew(assets), xpreg.HiveEntries(readINF(hivecls), "HKCR", xpcomponents.Classes, xpreg.Options{}))
 	}
 	links := func(text string) error {
+		regedits(wine, prefix, texts...)
+		xputil.RegisterDLLs(e, wine, nil, dlls...)
 		linkEnv := winerun.Env(e, "WINEDLLOVERRIDES=winemenubuilder.exe=d")
 		out, errOut, status := xputil.Capture(linkEnv, 120*time.Second, &text, false, wine,
 			filepath.Join(prefix, "drive_c/xp/bin/linux-links.exe"))
@@ -1573,7 +1612,7 @@ func installComponents(assets, prefix, wine string) {
 		return nil
 	}
 	register := func(path string) error {
-		xputil.Run(e, false, 0, wine, `C:\windows\syswow64\regsvr32.exe`, "/s", path)
+		dlls = append(dlls, path)
 		return nil
 	}
 	// XP's Wave Sound class (SoundRec, for .wav) has only Record; on XP, Windows
@@ -1595,9 +1634,9 @@ func installComponents(assets, prefix, wine string) {
 	verbs.Add(`HKCR\MIDFile\shell\play\command`, def, `mplay32.exe /play /close "%L"`)
 	verbs.Add(`HKCR\MIDFile\shell\open`, def, "&Open")
 	verbs.Add(`HKCR\MIDFile\shell\open\command`, def, `mplay32.exe "%L"`)
-	regedit(wine, prefix, verbs.Text())
+	texts = append(texts, verbs.Text())
 	copies, items, err := xpcomponents.Install(assets, prefix, user(prefix),
-		func(text string) error { regedit(wine, prefix, text); return nil }, links, register)
+		func(text string) error { texts = append(texts, text); return nil }, links, register)
 	must(err)
 	n := 0
 	for _, i := range items {
@@ -1687,6 +1726,24 @@ func keyboardLayouts(assets string) []string {
 // regedit is regedit(wine, prefix, text, programs).
 func regedit(wine, prefix, text string, programs ...string) {
 	xputil.Regedit(wine, env(prefix), "extras.reg", programs, text)
+}
+
+// wineDefaults is what stays Wine's of the settings that XPDefaults replaces.
+func wineDefaults() *xpprefix.Reg {
+	r := xpprefix.NewReg()
+	// Objects embedded in documents (Package): Wine's packager.dll serves them,
+	// through the class that XP's shell32 takes out as it registers itself.
+	class := `HKCR\CLSID\{0003000C-0000-0000-C000-000000000046}`
+	r.Add(class+`\TreatAs`, def, "{F20DA720-C02F-11CE-927B-0800095AE340}")
+	r.AddKey(class + `\NotInsertable`)
+	// No sound at each folder that Explorer opens.
+	r.Add(`HKCU\AppEvents\Schemes\Apps\Explorer\Navigating\.Current`, def, "")
+	return r
+}
+
+// regedits is regedit with several texts, in one file.
+func regedits(wine, prefix string, texts ...string) {
+	xputil.Regedit(wine, env(prefix), "extras.reg", nil, texts...)
 }
 
 var mapID = regexp.MustCompile(`Time Zones\\([^"]+)","MapID",0x00000002,"([^"]*)"`)
@@ -2107,7 +2164,34 @@ func State(prefix string) string {
 	if err != nil {
 		return ""
 	}
-	return pystr.Strip(text)
+	first, _, _ := strings.Cut(text, "\n")
+	return pystr.Strip(first)
+}
+
+// pagesState names our help pages as they are now: with another one on the
+// marker's second line, refresh copies them. No Version for them.
+func pagesState() string {
+	hash := sha256.New()
+	paths := []string{filepath.Join(root(), "resources/help.ico")}
+	for _, path := range pyshutil.Sorted(pyshutil.Rglob(help(), "*")) {
+		if pyshutil.IsFile(path) {
+			paths = append(paths, path)
+		}
+	}
+	for _, path := range paths {
+		data, err := os.ReadFile(path)
+		must(err)
+		fmt.Fprintf(hash, "%s %d\n", strings.TrimPrefix(path, root()), len(data))
+		hash.Write(data)
+	}
+	return "help " + hex.EncodeToString(hash.Sum(nil))
+}
+
+// pages is the marker's second line ("" none).
+func pages(prefix string) string {
+	data, _ := os.ReadFile(filepath.Join(prefix, Marker))
+	_, second, _ := strings.Cut(string(data), "\n")
+	return pystr.Strip(second)
 }
 
 // wanted: IE6 and Windows Media Player register again after each Wine
@@ -2184,41 +2268,46 @@ func apply(prefix, wine string) error {
 	xpExplorer()
 	e := env(prefix, "WINEDLLOVERRIDES=mscoree,mshtml=")
 	language := configLanguage(config)
-	fmt.Println("* XP Explorer additions: files")
+	// Each start of a program takes about half a second on the EeePC, and each
+	// new wineserver several. So the files go in place first, all together, and
+	// one wineserver serves the steps after them, which import their .reg texts
+	// and register their DLLs with as few programs as they can.
 	stop(wine, prefix)
+	// Before everything else, as it registers Wine's own classes over XP's.
+	fmt.Println("* Wine's own files")
+	if xpprefix.UpdatePrefix(prefix, wine) {
+		stop(wine, prefix)
+	}
+	fmt.Println("* XP Explorer additions: files")
 	copyFiles(assets, prefix)
+	xpprefix.IEFiles(assets, prefix)
 	fmt.Println("* XP Explorer additions: registry")
-	regedit(wine, prefix, removals())
-	regedit(wine, prefix, registry(language).Text())
-	regedit(wine, prefix, securityRegistry().Text())
-	regedit(wine, prefix, xpprefix.XPRegistrations(assets))
-	regedit(wine, prefix, advancedOptions(assets))
-	regedit(wine, prefix, findRegistry(assets))
+	texts := []string{removals(), registry(language).Text(), securityRegistry().Text(), xpprefix.XPRegistrations(assets),
+		advancedOptions(assets), findRegistry(assets)}
 	if pyshutil.IsFile(filepath.Join(assets, "network", sharing)) {
-		regedit(wine, prefix, sharingRegistry().Text())
+		texts = append(texts, sharingRegistry().Text())
 	}
 	if hasPrint(assets) {
-		regedit(wine, prefix, printRegistry().Text())
+		texts = append(texts, printRegistry().Text())
 	} else {
 		fmt.Printf("* Left out: %s, which Printers and Faxes needs, were not both extracted\n", strings.Join(printDLLs, " and "))
 	}
-	regedit(wine, prefix, accountsRegistry().Text())
+	texts = append(texts, accountsRegistry().Text())
 	if hasSearch(assets) {
-		regedit(wine, prefix, searchRegistry().Text())
+		texts = append(texts, searchRegistry().Text())
 	}
-	for _, text := range wizards(assets) {
-		regedit(wine, prefix, text)
-	}
+	texts = append(texts, wizards(assets)...)
 	if hasData(assets) {
-		regedit(wine, prefix, dataRegistry().Text())
+		texts = append(texts, dataRegistry().Text())
 	} else {
 		fmt.Println("* Left out: XP's database components (Jet, ADO), which were not extracted")
 	}
 	if hasDirectPlay(assets) {
-		regedit(wine, prefix, directPlayRegistry().Text())
+		texts = append(texts, directPlayRegistry().Text())
 	} else {
 		fmt.Println("* Left out: XP's DirectPlay for network games, which was not extracted")
 	}
+	regedits(wine, prefix, texts...)
 	for _, image := range imageClasses {
 		setImageClass(wine, prefix, image[0], image[1])
 	}
@@ -2228,26 +2317,24 @@ func apply(prefix, wine string) error {
 	notepadDefaults(assets, prefix, wine)
 	zoneNamesRegistry(assets, prefix, wine, language)
 	if pyshutil.IsFile(filepath.Join(assets, "intl/input.dll")) {
-		for _, text := range keyboardLayouts(assets) {
-			regedit(wine, prefix, text)
-		}
+		regedits(wine, prefix, keyboardLayouts(assets)...)
 	}
 	// The Linux system's layout becomes XP's input language, once.
 	xputil.Run(nil, false, 0, filepath.Join(root(), ".local/bridge/keyboard"), "seed", prefix, "--wine", wine)
 	// With the wineserver stopped (KnownDlls), XP's files go in place.
 	stop(wine, prefix)
 	Stage(prefix)
+	saveShortcuts := xpprefix.HoldShortcuts(wine, prefix, env(prefix))
 	// SHGetSetSettings writes the task pane setting where XP's shell32 reads it.
 	xputil.Run(e, false, 0, wine, `C:\xp\bin\startmenu.exe`, "webview")
 	fmt.Println("* XP's sounds, Explorer settings, image previews and Network Connections")
 	xpprefix.XPDefaults(assets, prefix, wine, false)
-	stop(wine, prefix)
+	regedit(wine, prefix, wineDefaults().Text())
 	fmt.Println("* XP's Windows XP and Windows Classic themes")
 	themes(assets, prefix, wine)
-	stop(wine, prefix)
 	fmt.Println("* Internet Explorer 6 and Windows Media Player 9")
 	xpprefix.InstallIE(assets, prefix, wine)
-	// Its wineboot registers XP's shell32 again, whose My Computer icon is
+	// UpdatePrefix registers XP's shell32 again, whose My Computer icon is
 	// %SystemRoot%\Explorer.exe,0: Wine's explorer.exe, a blank page. Ours is
 	// XP's explorer under its own name (`w4w/internal/registry`).
 	regedit(wine, prefix, "Windows Registry Editor Version 5.00\r\n\r\n"+
@@ -2255,64 +2342,53 @@ func apply(prefix, wine string) error {
 		"@=\"C:\\\\xp\\\\xp-explorer.exe,0\"\r\n")
 	if hasData(assets) {
 		fmt.Println("* XP's database components (ADO, OLE DB, Jet 4.0)")
-		Stage(prefix)
 		installData(prefix, wine)
-		stop(wine, prefix)
 	}
 	if hasSearch(assets) {
 		fmt.Println("* XP's Search Companion with Rover")
 		installSearch(assets, prefix, wine)
-		stop(wine, prefix)
 	} else {
 		fmt.Println("* Left out: XP's Search Companion, which was not extracted")
 	}
 	if pyshutil.IsFile(filepath.Join(assets, "accessories/accessor.inf")) {
 		fmt.Println("* XP's accessories and games, and the New menu")
 		installComponents(assets, prefix, wine)
-		stop(wine, prefix)
 	} else {
 		fmt.Println("* Left out: XP's accessories and games, which were not extracted")
 	}
 	if pyshutil.IsFile(filepath.Join(assets, "cpl/remotepg.dll")) {
 		fmt.Println("* System Properties' Remote tab")
 		regedit(wine, prefix, remoteRegistry().Text())
-		stop(wine, prefix)
 	} else {
 		fmt.Println("* Left out: System Properties' Remote tab, which was not extracted")
 	}
-	// After installIE, whose wineboot registers Wine's own classes again.
 	if hasConsole(assets) {
 		fmt.Println("* XP's Management Console with Linux Services, Services, Shared Folders and Event Viewer")
 		installConsole(assets, prefix, wine)
-		stop(wine, prefix)
 	} else {
 		fmt.Println("* Left out: XP's Management Console (Linux Services), which was not extracted")
 	}
 	if hasTasks(assets) {
 		fmt.Println("* XP's Scheduled Tasks")
 		installTasks(assets, prefix, wine)
-		stop(wine, prefix)
 	} else {
 		fmt.Println("* Left out: XP's Scheduled Tasks, which was not extracted")
 	}
 	if hasCamera(assets) {
 		fmt.Println("* XP's folder for cameras (Windows Image Acquisition)")
-		Stage(prefix)
 		installCamera(prefix, wine)
-		stop(wine, prefix)
 	} else {
 		fmt.Println("* Left out: XP's folder for cameras, which was not extracted")
 	}
 	if hasBackup(assets) {
 		fmt.Println("* XP's Backup")
 		installBackup(assets, prefix, wine)
-		stop(wine, prefix)
 	} else {
 		fmt.Println("* Left out: XP's Backup, which was not extracted")
 	}
 	fmt.Println("* System Restore")
 	installRestore(assets, prefix, wine)
-	stop(wine, prefix)
+	saveShortcuts()
 	state := wanted(wine)
 	if hasMono() {
 		fmt.Println("* Wine Mono, for programs for the .NET Framework")
@@ -2320,7 +2396,6 @@ func apply(prefix, wine string) error {
 			// Not in the marker, so that the next setup tries again.
 			state = strings.TrimSuffix(state, monoState)
 		}
-		stop(wine, prefix)
 	} else {
 		fmt.Println("* Left out: Wine Mono, which is not installed (scripts/wine-mono.sh)")
 	}
@@ -2329,7 +2404,20 @@ func apply(prefix, wine string) error {
 	addFileTypes(assets, prefix, wine)
 	stop(wine, prefix)
 	Stage(prefix)
-	must(xputil.WriteText(filepath.Join(prefix, Marker), state+"\n"))
+	must(xputil.WriteText(filepath.Join(prefix, Marker), state+"\n"+pagesState()+"\n"))
+	return nil
+}
+
+// refresh is apply when nothing but our help pages changed: it copies files,
+// without starting Wine.
+func refresh(prefix, wine string) error {
+	config, err := pyjson.LoadObject(filepath.Join(prefix, "xp-shell.json"))
+	must(err)
+	fmt.Println("* XP Explorer additions: only files")
+	stop(wine, prefix)
+	copyFiles(configString(config, "assets"), prefix)
+	Stage(prefix)
+	must(xputil.WriteText(filepath.Join(prefix, Marker), State(prefix)+"\n"+pagesState()+"\n"))
 	return nil
 }
 
@@ -2341,6 +2429,7 @@ func Main(args []string) int {
 	parser.Option(argparse.Arg{}, "--wine")
 	parser.Option(argparse.Arg{Metavar: "WINE"}, "--check")
 	parser.Option(argparse.Arg{Action: argparse.StoreTrue}, "--stage")
+	parser.Option(argparse.Arg{Action: argparse.StoreTrue}, "--if-needed")
 	ns, failure := parser.Parse(args)
 	if failure != nil {
 		return failure.Code
@@ -2353,7 +2442,7 @@ func Main(args []string) int {
 		return exit.Report("", exit.Fail("Not a dedicated XP prefix"))
 	}
 	if check := ns.String("check"); check != "" {
-		if State(prefix) != wanted(check) {
+		if State(prefix) != wanted(check) || pages(prefix) != pagesState() {
 			return 1
 		}
 		return 0
@@ -2369,6 +2458,9 @@ func Main(args []string) int {
 		config, err := pyjson.LoadObject(filepath.Join(prefix, "xp-shell.json"))
 		must(err)
 		wine = configString(config, "wine")
+	}
+	if ns.Bool("if_needed") && State(prefix) == wanted(wine) {
+		return exit.Report("w4w extras", refresh(prefix, wine))
 	}
 	return exit.Report("w4w extras", apply(prefix, wine))
 }

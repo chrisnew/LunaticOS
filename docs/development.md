@@ -284,7 +284,7 @@ The launcher scripts that `session/install.sh` installs point at this checkout, 
 ## Updating an existing setup
 
 Running `scripts/setup.sh` again with the same options is the general way to update: it adds missing packages, the files
-that `w4w extract` gained, the prefix additions of a raised `VERSION` and the system settings, and skips everything else.
+that `w4w extract` gained, the prefix additions of a raised `Version`, changed help pages and the system settings, and skips everything else.
 So everything a fix needs on the machine, including what a third-party program needs, goes into it, never only into one
 machine ("Every fix reaches a fresh install" in [CLAUDE.md](../CLAUDE.md)). By hand, step by step:
 
