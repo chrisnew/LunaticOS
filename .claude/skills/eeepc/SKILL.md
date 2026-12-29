@@ -114,7 +114,7 @@ To run `wine` there with a session process's environment (from `/proc/PID/enviro
 - **A fix made here by hand is not finished until `scripts/setup.sh` brings it** to a fresh install and to an existing one
   ("Every fix reaches a fresh install" in `CLAUDE.md`). That includes what a third-party program needed: a package, a DLL from the
   XP CD, a registry value, a service setting. Put the step in setup (or `w4w extract`, `w4w extras` with its `Version` raised,
-  `w4w/internal/registry`), then bring the EeePC to it by running that step from the commit, not by repeating the hand edit. Only the
+  `w4w/internal/registry`), run it in the virtual machine (skill `vm`), then bring the EeePC to it by running that step from the commit, not by repeating the hand edit. Only the
   machine's own hardware, the user's preferences and the tools for working on it stay out of setup.
 - Measurements go into `tools/eeepc/README.md` (or the feature's plan) with the date, the repo commit and how they were taken.
 - A feature that is now on the EeePC gets its picture taken there (`screenshots` skill).

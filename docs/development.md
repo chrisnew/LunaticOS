@@ -23,7 +23,7 @@ To just use LunaticOS, `scripts/setup.sh` from [INSTALL.md](../INSTALL.md) is en
 | `prefix/` | Helpers that run in the prefix (`theme-settings.c` and others, built by `bridge-wm/build.sh`) |
 | `greeter/` | The XP Welcome screen for LightDM, the log on/log off screens, XP's cursors |
 | `scripts/` | Installing everything (`setup.sh`), Wine Mono (`wine-mono.sh`), the development chroot (`debian.sh`) |
-| `tools/` | The bench session in Docker (`bench/`), driving, measuring and deploying to the EeePC (`eeepc/`), `stage-edit.py` |
+| `tools/` | The bench session in Docker (`bench/`), LunaticOS installed in a virtual machine (`vm.sh`), driving, measuring and deploying to the EeePC (`eeepc/`), `stage-edit.py` |
 | `tests/` | Integration tests, and probes of public APIs (C) that run both on Wine and on a real XP |
 | `localres/`, `.local/` | ISOs, extracted files, prefixes, builds, logs, screenshots. **Not tracked by Git** |
 
@@ -67,6 +67,23 @@ tools/bench/bench.sh sync NAME                  # after a change: copy the check
   ```
 
 - Wine changes are made with `wine/patch-edit.py` ("Patches" below), which compiles single modules in the same container.
+
+### The whole installation in a virtual machine
+
+`tools/vm.sh` makes a fresh Debian 13 in QEMU, gets this project there and runs `scripts/setup.sh`, as on a real machine (it
+needs `/dev/kvm`, the XP media in `.local/media/xp.iso` and no root; everything is in `.local/vm`, about 10 GB). It is for testing setup
+itself and what the bench does not have: the boot, LightDM and the Welcome screen, systemd, the kernel. Other changes are
+tried faster on the bench, and speed is measured only on the EeePC.
+
+```sh
+tools/vm.sh create                 # Debian 13, without a window
+tools/vm.sh setup                  # install LunaticOS (the first time with the Wine build), or update it to GitHub's master
+tools/vm.sh setup --here           # the same with this checkout's last commit, before it is pushed
+tools/vm.sh down; tools/vm.sh up   # start it again, now in a window; user and password: lunatic
+```
+
+`VM_NAME=test VM_PORT=2239` before each command makes and uses a second machine, in `.local/vm-test`;
+`clone` in place of `create` copies the first one with all that is installed in it.
 
 ## Development environment in a chroot (upstream's way)
 

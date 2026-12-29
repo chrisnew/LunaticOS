@@ -8,7 +8,8 @@ description: Run the whole XP session on this development machine (Docker, Xvfb 
 `tools/bench/bench.sh` runs the real session (supervisor, WM, proxy, XP Explorer) in a Debian 13 container on Xvfb at the
 EeePC's 1024x600, with this checkout's Wine (`.local/wine-install`, mounted read-only) and XP files (`.local/assets`). It is for
 seeing a change work. It is **not** a measure of speed: this CPU is many times the Atom's, so timing bugs may not show, and
-numbers must come from the EeePC (`eeepc` skill).
+numbers must come from the EeePC (`eeepc` skill). It has no boot, LightDM, systemd or kernel of its own, and does not run
+`scripts/setup.sh`: those are checked in the virtual machine (`vm` skill).
 
 ## Start
 

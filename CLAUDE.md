@@ -62,6 +62,9 @@ Debian 13 with the user's XP media, and when run again on an existing install. R
 | A change in Wine's behaviour | a patch (skill `wine-patch`) |
 | Something that neither Debian nor the XP media has | ask the user first. Setup may take it from media the user supplies, never from Git |
 
+- **A new or changed setup step is run in the virtual machine** (skill `vm`: `tools/vm.sh setup --here`), on a fresh system and once
+  more on the finished install, before the EeePC gets it. A step that could keep a machine from starting (boot loader, file
+  systems, kernel, display manager) never goes to the EeePC without that. A new version of extras alone can do with the bench.
 - Trying a fix by hand on the EeePC is fine for finding it, and it is logged in `tools/eeepc/LOG.md` as usual. The same step then
   goes into setup in the commit that finishes the fix. The EeePC gets it from that commit through setup (or the step that setup
   runs), so the machine also tests the setup path.
@@ -77,6 +80,7 @@ Debian 13 with the user's XP media, and when run again on an existing install. R
 The skills in `.claude/skills/` hold the how-to of the recurring work; use them rather than writing one-off scripts:
 
 - `bench`: the XP session in Docker on this machine, driving it, probes.
+- `vm`: LunaticOS installed in a fresh Debian 13 virtual machine: setup.sh, the boot, the Welcome screen.
 - `eeepc`: deploying to the EeePC, driving and measuring it there, `tools/eeepc/LOG.md`.
 - `wine-patch`: changing Wine, from an edit to a patch, its docs and its build.
 - `screenshots`: pictures of what a change adds.
@@ -171,6 +175,8 @@ it ends), and the next one, often a smaller model, knows only what the plan says
     is edited, compiled and turned into a patch with `wine/patch-edit.py` (skill `wine-patch`).
   - The whole XP session runs on Xvfb at 1024x600 with `tools/bench/bench.sh` (skill `bench`): try a change there, and take
     its screenshots, before it goes to the EeePC. Speed is measured only on the EeePC.
+  - What the bench does not have (setup.sh, the boot, LightDM, systemd, the kernel) is tried in a QEMU virtual machine with
+    `tools/vm.sh` (skill `vm`). `.local/vm` is the user's own; tests get a second one (`VM_NAME=test`).
 - The EeePC runs the real session, from a checkout of branch `next`. Its hostname is `cr-eeepc` (`ssh cr-eeepc`);
   use that, not an IP address. More is in `CLAUDE.local.md`.
   **It is the user's live machine: ask before changing anything on it**, and before killing processes there.

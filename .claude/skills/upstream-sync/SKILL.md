@@ -66,6 +66,7 @@ One commit of ours per commit of theirs (or per fix, when they made one fix in s
 - Wine: `wine/container-build.sh` (from upstream again after patch changes: about half an hour), then a bench container whose
   `/opt/wine` is `.local/wine-install` (`docker inspect NAME`; some containers carry an older Wine of their own), `bench.sh
   prefix`, `start`, and look at what the new patches change.
+- When packages or setup steps came with it: `tools/vm.sh setup --here` in a throwaway virtual machine (skill `vm`).
 - Then the EeePC (skill `eeepc`): ask the user before deploying, push, `git checkout -B master fork/master` there, setup or
   `bridge-wm/build.sh`, Wine with `container-build.sh --deploy`, and a log off and on. Measure what the commits claim (memory,
   CPU) there.
