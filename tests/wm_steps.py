@@ -17,7 +17,9 @@ import io
 import os
 from pathlib import Path
 import shlex
+import shutil
 import signal
+import socket
 import struct
 import subprocess
 import sys
@@ -168,7 +170,7 @@ def dump(step):
         states = sorted(d.get_atom_name(s) for s in prop(w, '_NET_WM_STATE'))
         print(n, ['unmapped', 'unviewable', 'viewable'][a.map_state], (g.x, g.y, g.width, g.height, g.border_width),
               'WM_STATE', prop(w, 'WM_STATE'), 'state', states, 'extents', prop(w, '_NET_FRAME_EXTENTS'))
-    for file in ('windows.tsv', 'owners.tsv', 'geometry.tsv', 'shellkeys.tsv', 'hung.tsv'):
+    for file in ('windows.tsv', 'owners.tsv', 'programs.tsv', 'geometry.tsv', 'shellkeys.tsv', 'hung.tsv'):
         print(file, repr(ipc_text(file)))
     for path in sorted(ipc.glob('icon-*.argb')):
         n = path.name
@@ -702,6 +704,32 @@ try:
     xtest.fake_input(d, X.ButtonRelease, 1)
     dump('a window closes while it is dragged')
     print('pointer', 'held' if held else 'free')
+
+    # programs.tsv: the process a window belongs to, which the taskbar groups by.
+    # A process of this test with a name longer than the kernel keeps (15 bytes);
+    # without a PID that can be used, WM_CLASS's instance.
+    folder = tempfile.mkdtemp()
+    script = Path(folder) / 'a-program-with-a-long-name'
+    script.write_text('#!/bin/sh\necho; read line\n')
+    script.chmod(0o755)
+    program = subprocess.Popen([script], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    program.stdout.readline()
+    gone = subprocess.Popen(['true'])
+    gone.wait()
+    for title, pid, machine in (('program-pid', program.pid, None), ('program-here', program.pid, socket.gethostname()),
+                                ('program-remote', program.pid, 'elsewhere'), ('program-gone', gone.pid, None),
+                                ('program-root', 1 if os.getuid() else 0, None), ('program-class', None, None)):
+        w = make(title, 100, 100, 200, 100, mapped=False)
+        w.set_wm_class('instance', 'Class')
+        if pid is not None:
+            w.change_property(atom('_NET_WM_PID'), Xatom.CARDINAL, 32, [pid])
+        if machine:
+            w.set_wm_client_machine(machine)
+        w.map()
+    settle()
+    dump('programs of new windows')
+    program.communicate()
+    shutil.rmtree(folder)
 finally:
     wm.terminate()
     wm.wait()

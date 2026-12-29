@@ -130,6 +130,7 @@ same directory and then renamed, so readers never see a half-written file. Each 
 |---|---|---|
 | `windows.tsv` | WM → proxy | The list of Linux windows. One line per window: `XID(hex) TAB minimized(0/1) TAB active(0/1) TAB decorated(0/1/3) TAB title` (decorated: 0 when it asks for no XP frame, 3 for a frame that keeps its size, with a grey maximize button, when `_MOTIF_WM_HINTS` allows neither resizing nor maximizing; a dialog hidden with its minimized owner is not minimized: 0) |
 | `owners.tsv` | WM → proxy | The owner of each owned (transient) Linux window in `windows.tsv`: `XID TAB OWNER-XID`. Written before `windows.tsv` |
+| `programs.tsv` | WM → proxy | The program of each Linux window, for the taskbar's groups: `XID TAB NAME` (["The taskbar's groups"](#the-taskbars-groups-of-linux-windows)). Written before `windows.tsv`; labwc does not write it |
 | `geometry/text.shm`, `geometry/changes.fifo` | WM → proxy | The geometry of the Linux windows, one line each: `XID x y width height maximized(0/1) workarea-x workarea-y workarea-width workarea-height` (the position of the Linux window's contents). `text.shm` (256 KB) holds `W4WGEO1`, a NUL, a 32-bit sequence and a 32-bit length, then the lines; the WM writes them under a sequence lock (the sequence is odd while it writes) and then a byte into the FIFO `changes.fifo`. The proxy maps the file, and a thread of its own reads the FIFO: the FIFO is synchronous, so Wine reads it with `read()` and `poll()` in the proxy, without wineserver. Until 2026-12-16 the WM renamed `geometry.tsv` in every step of a move, and each rename reached the proxy as a completion of its directory watch: a SIGUSR1 from wineserver and seven requests (plans/gui-costs.md, task 15). The directory (0700) is made as `geometry.new` and renamed, so the proxy, told of `geometry`, finds both files; it is a directory of its own because a kernel may report each write to a FIFO as a change of the directory it is in (Linux 7.0 does not; older ones were not tried). Both stay when the WM ends, for the next one |
 | `geometry.tsv` | labwc → proxy | The same lines as a file, written by labwc (Wayland) and `tools/eeepc/miniwm.c`; the proxy reads it when there is no `geometry/`. The X11 WM removes one left over |
 | `frames.tsv` | proxy → WM | `HWND XID left right top bottom maximized minimized border-x border-y` (the size of the frame's margins) |
@@ -196,6 +197,20 @@ same directory and then renamed, so readers never see a half-written file. Each 
   minimized window's owned windows. They are not minimized themselves: no Iconic `WM_STATE`, `0` in `windows.tsv`'s minimized
   column, and their frames stay Normal for Wine; the WM only unmaps the dialog and its frame. A program that activates or maps
   such a dialog brings its owner back with it; a dialog whose owner goes is shown again. Wine's own windows are left to Wine.
+
+## The taskbar's groups of Linux windows
+
+XP's taskbar groups the buttons of one program, and names the group ("3 xterm") and draws its icon from the program's file. It reads that
+file's path from the window's process, which for every Linux window is the proxy: they all were "proxy".
+
+- The WM writes each Linux window's program to `programs.tsv`: the name of the process that its `_NET_WM_PID` names (`/proc/PID/comm`, in full
+  where the kernel cut it after 15 bytes). Without a PID that is a process of this user on this computer (old X programs such as `xclock`
+  tell none, a sandbox's or a remote client's is another machine's or namespace's) it is `WM_CLASS`'s instance name.
+- The proxy keeps for each program a copy of its own loader entry with the path `C:\xp\linux-programs\NAME.exe`, and points the frame's property
+  `Win4WineProgram` to it. That file is no program: it holds the icon of the program's window in `.ico` format, which XP's shell takes
+  for the group's button (an empty file, with XP's icon of a program, while the window has none).
+- Wine patch L0080 lets the taskbar's process read that entry instead of the proxy's.
+- The name is looked up when the frame is made; a window that tells its PID only later stays in the group of its `WM_CLASS`.
 
 ## Programs that do not answer (`bridge-wm/hung.c`)
 

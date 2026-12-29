@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 360 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 361 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -146,6 +146,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | 0041 | riched20: show IME composition text with the same underlines as Windows instead of the selection colour (dotted for unconverted, thick for the clause being converted, thin for other clauses; the cursor after the clause being converted; pixel-identical to Windows 7's search box) | yes | no |
 | 0042 | winex11: the external shell's desktop window (the shell window) is not raised to the top in X when it gets focus. Closing a window hid XP's taskbar, and the desktop looked as if it had closed and reopened (AshesTom) | yes | no |
 | 0043 | win32u: read the XP session's input languages from HKCU\Keyboard Layout\Preload (and Substitutes) (GetKeyboardLayoutList, the default layout, ActivateKeyboardLayout to other languages). Input languages can be changed in XP's "Text Services and Input Languages" without error boxes (LoadKeyboardLayout returns the named layout, SPI_SETDEFAULTINPUTLANG and UnloadKeyboardLayout succeed), and the session keeps them (session/keyboard.c sets up XKB from the same values). The first Preload value is only written when missing (all of Wine). A thread keeps the default input language it was first given (GetKeyboardLayout reads Preload once per thread, not 5–6 times per key event) | yes (XP session) | no |
+| L0080 | user32, kernelbase: a taskbar finds the program behind each of the proxy's windows. XP's taskbar groups its buttons by the path of the window's program, which it reads from the loader data of the window's process, so all Linux windows were "proxy". Where a window has the property `Win4WineProgram`, the read of `PEB.Ldr` that follows `GetWindowThreadProcessId` is made from the module list that the property points to (only in a 32-bit process that called `RegisterShellHookWindow`). tests/window-program.c | yes | no |
 
 ### Window placement, UI state, menus, WM_PRINT, wallpaper (0044–0052)
 
@@ -755,7 +756,7 @@ The sorting so far:
     U0034 (no look at the network at a program's start is right for every program, but it rests on 0193–0197's import and on an exact hash),
     U0035 (DllMain must not wait for a server; built on 0193–0197 and U0034), L0058 (changed queues seen at a program's start; built on the same).
 - **Not for upstream:** what exists for XP's shell or for LunaticOS's own mechanisms: 0012, 0013, 0014 (XP's explorer and its
-  waits), 0015 and 0016 (XP's Display Properties), 0019 (the opt-in itself), 0024, 0025, 0026, 0159 and L0031 (the session, the WM
+  waits), 0015 and 0016 (XP's Display Properties), 0019 (the opt-in itself), 0024, 0025, 0026, 0159, L0031 and L0080 (the session, the WM
   and the proxy), 0107 (prefixes that hold Windows 7's shell registrations), 0144 (allows every program: a workaround), 0145 (XP's
   ordinals), 0157 (a batching hack for the Atom), 0177 (greys the sharing tab's firewall answer), 0164 and 0169 and 0170 and L0028
   (LunaticOS's UDisks path), L0068 (devices for XP's own imaging service), 0171, 0175 (the network provider is ours), 0179 and 0181 (they call LunaticOS's accounts provider,

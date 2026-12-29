@@ -56,6 +56,7 @@ U0009-win32u-external-xp-start-menu-win-key-closes.patch
 0041-riched20-external-ime-composition.patch
 0042-winex11-external-keep-shell-window-down.patch
 0043-win32u-external-xp-input-languages.patch
+L0080-user32-external-window-program.patch
 0044-win32u-external-default-cascade.patch
 0045-win32u-external-ui-state.patch
 0046-win32u-external-xp-popup-menus.patch
