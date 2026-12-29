@@ -3,7 +3,7 @@
 What goes to the EeePC the next time the user is logged off there, so that one log-off covers all of it. When something is deployed,
 it leaves this file and gets its entry in [LOG.md](LOG.md).
 
-**On the EeePC now** (2026-12-29, 15:50): cb62ee77, branch `next`, Wine 12.0-rc3 with digest cbd847f2… (up to L0078), prefix at extras 106. The checks
+**On the EeePC now** (read there 2026-12-29, 21:37): 020d561c, branch `next`, Wine 12.0-rc3 with digest ee25c088… (up to L0079, with the changed U0021), prefix at extras 108. The checks
 in a session are still open for the scanners ([plan](../../plans/twain.md), task 5), the tour ([plan](../../plans/tour.md), task 4 step 6) and the webcams ([plan](../../plans/webcam.md), task 4).
 
 **Since 2026-12-28 the EeePC gets branch `next`**; `wine-12` holds only the move to Wine 12 (CLAUDE.md, "Git"). `next` is **not pushed to
@@ -15,7 +15,7 @@ what is installed.
 | What | Needs |
 |---|---|
 | The bridge and `w4w` built here (7e8e4574, no change for the user) | the checkout on that commit or a later one, then `scripts/setup.sh`, or `w4w/build.sh` and `bridge-wm/build.sh`. Copied to `.local/prebuilt` there on 2026-12-29; the first time it is used: note whether it says "Took the bridge from .local/prebuilt", and the time |
-| `lx`: Linux programs in the Command Prompt ([plan](../../plans/lx.md), tasks 1 and 2; 6f6ce57c, bench 2026-12-29) | the bridge (`lx.exe`, `lx-run`) and extras 109, so the prefix steps; no new Wine. Then check (task 7): how long `lx` takes to start on the Atom, AltGr on the German keyboard; the picture |
+| `lx`: Linux programs in the Command Prompt ([plan](../../plans/lx.md), tasks 1 and 2; 6f6ce57c, bench 2026-12-29) | the bridge (`lx.exe`, `lx-run`) and extras 109, so the prefix steps; no new Wine. Bridge and `w4w` of 01fd3ef1 are in `.local/prebuilt` there already (copied 21:36; build again if a later commit changes their sources). Then check (task 7): how long `lx` takes to start on the Atom, AltGr on the German keyboard; the picture |
 | The taskbar groups Linux windows by program, no longer as "3 proxy" (9bb53578, Wine L0080, WM and proxy; bench 2026-12-29) | a new Wine **and** the bridge, both (with only one of them it stays "proxy"), so a log-off; extras' `Version` is unchanged. Then check: xterm, xclock and xeyes have a button each; with many terminals open they become "N xterm" with xterm's icon. Take the picture there for [showcase.md](../../docs/showcase.md) (`taskbar-linux-groups.png` is from the bench) |
 
 **On a slow network** send the release build with `rsync -az --checksum --copy-dest=../wine-install .local/wine-install-release/ cr-eeepc:win4wine/.local/wine-install.rsync/` (1 MB in a minute; the full copy of

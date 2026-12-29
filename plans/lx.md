@@ -1,7 +1,7 @@
 # Plan: lx, Linux programs in the Command Prompt
 
 Status (2026-12-29): **tasks 1 and 2 done on the bench**, with the help and a picture for what works so far; merged into `next` from branch `lx`.
-The user's yes for the EeePC was given on 2026-12-29 ("I'm logged off right now, you can deploy"). **Next: deploy (task 7), then task 3 or 4.**
+Not on the EeePC: the user wants several changes deployed in one go (2026-12-29), so it waits in [NEXT.md](../tools/eeepc/NEXT.md). **Next: task 3 (colours) or 4 (`-t`, `-b`).**
 
 Goal: in XP's Command Prompt, `lx ls -l` runs the Linux program `ls` as if it belonged there: what it writes appears in the window or goes
 where `cmd.exe` sends it, it reads what is typed or piped, `cmd.exe` waits for it, and its exit code is `errorlevel`.
@@ -19,7 +19,7 @@ Linux programs from the Command Prompt, which is enough for those with a window 
 | 4 | `lx -t PROGRAM`: in a Linux terminal, for programs that fill the screen (`top`, `nano`); `lx -b PROGRAM`: do not wait, for programs with a window | open | |
 | 5 | **Help and Support** (the user, 2026-12-29: must be documented there): a section "Linux programs in the Command Prompt" in `linux.htm`, `keys.htm` for Ctrl+C, Ctrl+Z and Ctrl+Break; what does not work in `problems.htm`. Not done without it | the section is there since 2026-12-29 and looked at; to be brought up to date with tasks 3 and 4 | bench |
 | 6 | docs/architecture.md, a picture in docs/showcase.md, perhaps an item in `trivia.js` | the first two done 2026-12-29; a picture from the EeePC open | bench |
-| 7 | The EeePC: how long `lx` takes to start on the Atom, AltGr on the German keyboard | open, needs the user's yes | |
+| 7 | The EeePC: how long `lx` takes to start on the Atom, AltGr on the German keyboard | waits in [NEXT.md](../tools/eeepc/NEXT.md) | |
 
 ## Decisions
 
@@ -48,7 +48,7 @@ Typing with Backspace and arrow keys (`cat`, `python3`, `bash`), Ctrl+Z, Ctrl+C 
 typing ahead, `lx sort > file` with typed lines, closing the window; pipes in both directions and from `lx` to `lx`, 5 MB of binary input, 100,000 lines
 into a file, errors into a file, exit codes, `for /f`. Not checked: AltGr characters, pasting into the window, characters beyond ASCII that are typed.
 
-Small faults left: Ctrl+C shows `^C` twice (the pseudo-terminal's and `cmd.exe`'s own); `python3` without `-q` or with it warns that
+Small faults left: Ctrl+C shows `^C` twice (the pseudo-terminal's and `cmd.exe`'s own); `python3` warns that
 `TERM=dumb` lacks "clear" (goes with task 3).
 
 ## Open question
