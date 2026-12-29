@@ -113,7 +113,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   again swapped it in (it deletes the former `wine-install-old`, cbd847f2…), the checkout from cb79de02 to 020d561c, then `tools/eeepc/prefix-steps.sh`. No bridge, session or extras change.
 - **Why:** Outlook and other Office programs had white boxes instead of menu and toolbars after a window was restored, until something redrew them ([plan](../../plans/outlook.md#after-the-plan-toolbars-that-stayed-white)).
 - **Result:** prefix steps done after **290 s** (21:30:55 to 21:35:46; 9 to 12 minutes before 2026-12-28), `w4w extras --check` passes. Compared with the registry before, `HKLM\Software\Clients\Mail` with Outlook as the mail
-  program is gone: `w4w pins` deletes that key at every run, not the new Wine. **The user's check of Outlook in the session is open.**
+  program is gone: `w4w pins` deletes that key at every run, not the new Wine. Logged on at 21:37; **the user tested Outlook in the session: it works.**
 - **Undo:** logged off: `.local/wine-install-old` back as `wine-install`, the checkout on cb79de02, `.local/prefix-*.reg.before-u0021` back as the prefix's `system.reg`, `user.reg` and `userdef.reg`.
 - **Setup:** yes, the Wine patch (`master` 23efb966).
 

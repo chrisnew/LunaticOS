@@ -3,7 +3,7 @@
 Status (2026-12-29): **finished: Outlook XP runs on the EeePC**, brought there by setup (tasks 1 to 5). D1 to D3 are answered. All of this plan is on `next`.
 Mail itself was sent and received only on the bench: on the EeePC Outlook has no account yet. What does not work is under "Open points"; none of it is
 planned.
-Since then (2026-12-29, evening): [toolbars that stayed white](#after-the-plan-toolbars-that-stayed-white) are fixed in Wine U0021, on the EeePC since 21:35; the user's check there is open.
+Since then (2026-12-29, evening): [toolbars that stayed white](#after-the-plan-toolbars-that-stayed-white) are fixed in Wine U0021, on the EeePC since 21:35 and checked there by the user.
 
 Goal: Outlook from Office XP starts and works as a mail program on the EeePC, and on every other install through `setup.sh`.
 
@@ -167,7 +167,8 @@ Reported by the user on 2026-12-29: on the EeePC, Outlook (and other Office prog
 | The user's yes; logged off | done, 2026-12-29, 21:28 |
 | Registry saved (`.local/prefix-*.reg.before-u0021`), Wine swapped in (the one before, `cd0afdcf…`, is `wine-install-old`), checkout on 020d561c | done, 21:30 |
 | Prefix steps (`tools/eeepc/prefix-steps.sh`, log `/tmp/w4w-prefix-steps.log`) | done, 21:35:46, after 290 s; `w4w extras --check` passes |
-| The user logs on and checks Outlook at normal size: minimize, restore | open |
-| `tools/eeepc/LOG.md`: entry and the Wine row in "Current state" | done; the result of the user's check is still to be added |
+| The user logs on | done, 21:37: the session runs on `ee25c088…`, first attempt, desktop and taskbar complete |
+| Outlook at normal size: minimize, restore, several times | done by the user, 2026-12-29: "it works" |
+| `tools/eeepc/LOG.md`: entry and the Wine row in "Current state" | done |
 
-No question is open.
+**Finished 2026-12-29.** No question is open.
