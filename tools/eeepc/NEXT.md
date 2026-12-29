@@ -36,7 +36,7 @@ otherwise the next free one at the merge.
 |---|---|
 | Burning CDs (`plans/disc-burning.md`, tasks 1 to 3 in `next` since 2026-12-28 with Wine L0061) | its tasks 4 to 6; what is there shows nothing by itself |
 | Certificates: XP's console changes what Linux and Chromium trust (branch `worktree-bridge-cse_014XLsN81Y1afzBSYnTM15dp`) | goes along: its last bench checks and the merge. It will need a new Wine, the bridge, two files from the XP CD and account-setup with sudo (setup runs both) |
-| Start menu defaults (branch `default-programs`) | asked 2026-12-29: whether it goes along; no commit yet |
+| Start menu defaults (branch `default-programs`) | goes along if it is merged before the others are ready, else the deployment goes without it (its answer, 2026-12-29): the code, the bench check and the merge. It will need the bridge, `w4w` and extras 113, no new Wine |
 | Outlook XP: shlwapi, urlmon and ieframe patches (branch `worktree-bridge-cse_014XLsN8m87Qhd2HA3r1aGzB`, not committed) | goes along (its answer, 2026-12-29): Outlook Today shows its contents on the bench; its regression checks, docs and the merge. It will need a new Wine and the prefix steps; no new extras version |
 
 ## To add
