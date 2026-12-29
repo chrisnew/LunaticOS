@@ -103,6 +103,14 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-29: frame queries, OpenGL crossings and typing measured, nothing left behind
+
+- **What:** the user's yes. `framequery.exe`, `glbench.exe`, `glcross.exe` and `scrollcost.exe` from `/tmp`, and `perf` on a new Notepad while test text was typed.
+- **Why:** the performance handover ([plan](../../plans/performance-handover.md)).
+- **Result:** in the plan. Only the scroll bar's needless redraw (1.4 ms) is worth a patch.
+- **Undo:** nothing to undo: the files are removed, Notepad was closed without saving and its settings are unchanged.
+- **Setup:** nothing: a measurement.
+
 ### 2026-12-28: the full update for Photo Editor (extras 106, branch `next`, repo bd92022b)
 
 - **What:** the user asked for the log-off (18:28, `loginctl terminate-session`, nothing was open) and said yes to the update. The release build with Wine L0077 (patch digest 2da30117…) sent as differences
