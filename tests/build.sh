@@ -212,5 +212,6 @@ compile "$out/registry-saved-test.exe" "$root/tests/registry-saved.c" -ladvapi32
 compile "$out/many-apartments-test.exe" "$root/tests/many-apartments.c" -lole32 -luuid
 compile "$out/embedded-interface-test.exe" "$root/tests/embedded-interface.c" -lrpcrt4 -lole32 -luuid
 compile "$out/browser-host-test.exe" "$root/tests/browser-host.c" -lurlmon -lole32 -loleaut32 -luuid -luser32 -ladvapi32
+compile "$out/system-stores-test.exe" "$root/tests/system-stores.c" -lcrypt32 -ladvapi32
 
 for pid in "${started[@]}"; do wait "$pid"; done
