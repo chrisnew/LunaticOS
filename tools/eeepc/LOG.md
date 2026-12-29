@@ -57,6 +57,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Boot | Since 2026-12-01, by [boot-tune.sh](boot-tune.sh): `/etc/systemd/system/systemd-user-sessions.service` (systemd's file without `network.target` in `After=`), `systemd-binfmt.service` masked, `GRUB_TIMEOUT=1` (was 5; **10 since 2026-12-29**, the user's choice) | The logon screen does not wait for the network, about 5 s sooner. Run `boot-tune.sh status` after a systemd update | 2026-12-01 |
 | Boot | `GRUB_CMDLINE_LINUX_DEFAULT="zswap.enabled=1 zswap.compressor=zstd intel_idle.max_cstate=2 tsc=reliable psi=0 cgroup.memory=nokmem randomize_kstack_offset=off lsm=lockdown,capability,landlock,yama,apparmor,bpf"`; the line before the C-state change is in `/etc/default/grub.before-cstate`, the one before the last four options in `/etc/default/grub.before-f7` | zswap: compressed swap cache, for 2 GB of RAM. **zstd is not actually used**, see "Open". `max_cstate=2 tsc=reliable` (since 2026-12-15, a trial): no C4, and no boot test of the CPUs' TSCs (they differ by up to ~126 cycles), so the kernel keeps the TSC as clock source instead of the HPET ([plans/gui-costs.md](../../plans/gui-costs.md) task 7). `psi=0 cgroup.memory=nokmem randomize_kstack_offset=off lsm=…` (since 2026-12-16, kept after task 18's measurements: 4–6 points less in a move): no pressure statistics, no kernel memory counted per cgroup, no per-call stack offset, and no TOMOYO or IPE, which had no policy (IMA and EVM, also without one, stay on whatever `lsm=` says) | ?, 2026-12-15, 2026-12-16 |
 | Disk | `/etc/udev/rules.d/61-lunaticos-readahead.rules` ([in the repo](61-lunaticos-readahead.rules)): 1024 kB of read-ahead on spinning internal disks, instead of 8192 | A cold session start 1.3 s sooner on a copy | 2026-12-01 |
+| Disk | `ea_inode` on `/` (`/dev/sda3`); GRUB cannot read `/` any more, only `/boot` (`/dev/sda1`) | Long access lists of shared folders | 2026-12-29 |
 | Disk | `/` mounted `noatime,nodiratime`; 9.5 GB swap partition `/dev/sda2` | ? (the disk is a spinning HDD, Toshiba MK2552GSX) | ? |
 | Power | `tlp` installed, configuration untouched | | 2026-11-23 |
 | Colour temperature | `redshift-gtk` (brings `redshift`, `geoclue-2.0` and `avahi-daemon`, which is enabled); `~/.config/redshift.conf` with `location-provider=manual`; autostart switched off in `~/.config/autostart/redshift-gtk.desktop` | Trying whether it works as installed | 2026-11-27 |
@@ -103,6 +104,27 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-12-29: the root file system keeps long access lists (`ea_inode`)
+
+- **What:** the user's request. Logged off and with setup finished, 17:35: `sudo tune2fs -O ea_inode /dev/sda3` (`/`, mounted), then `sudo update-grub`. Copies: `/boot/sda3-before-ea_inode.txt` (`dumpe2fs -h`),
+  `/boot/grub/grub.cfg.before-ea_inode`.
+- **Why:** setup's warning: without it an extended attribute holds about 4 KB, and a longer access list of a shared folder is not kept.
+- **Result:** attributes of 8000 and 60000 bytes are kept and read back; `w4w xattr-probe` passes; no ext4 errors. **GRUB 2.12 cannot read a file system with the feature** ("unknown filesystem"). It does not need to here:
+  `/boot` is `/dev/sda1`, without it. `update-grub` was needed, because the menu loaded its font from `/`; it now names `root=PARTUUID=d0024a6d-03` instead of the UUID. Tried first in a virtual machine with a separate `/boot`, on
+  6.12.122 and 7.3.8: starts, a forced `e2fsck` finds nothing, the attributes survive. With `/boot` on `/` the machine did not start any more. **Not yet started from on the EeePC.**
+- **If it does not start:** `e` at GRUB's menu and `root=/dev/sda3` in the `linux` line. **Undo:** `sudo debugfs -w -R 'feature -ea_inode' /dev/sda3` (tune2fs refuses; only while no file has a long attribute, better from a live system),
+  then `sudo update-grub`.
+- **Setup:** no: setup does not change file systems, it warns, and INSTALL.md says how (corrected with this entry: not with `/boot` on it).
+
+### 2026-12-29: the special keys (extras 107, branch `next`, repo e02d65bd)
+
+- **What:** the user's yes. Logged off at 17:14 (Solitaire was open); `/tmp/w4w-deploy.sh`, 17:14:19 to 17:32:45 (1106 s): the checkout from cb62ee77 to e02d65bd, `scripts/setup.sh --eeepc --media ...`, `eeepc_wmi` unloaded and loaded again. Wine
+  unchanged. `system.reg` and `user.reg` from before are `.local/prefix-*.reg.before-extras107`.
+- **Why:** with the driver loaded, Fn+F7 no longer turned the screen off, and Fn+F3, F8 and F9 did nothing ([plan](../../plans/acpi.md#task-4-as-built)).
+- **Result:** setup exit 0; `eeepc-setup`, `ipx-setup` and `w4w extras --check` pass; DKMS has `lunaticos-eeepc-wmi/20261230` for 7.3.4 in place of 20261229, loaded, with both new codes in its key map. **The user's key test is open.**
+- **Undo:** logged off: the checkout on cb62ee77 and `scripts/setup.sh --eeepc` again; the saved registry files back.
+- **Setup:** yes, `setup.sh --eeepc` (the driver), `bridge-wm/build.sh` and extras 107.
 
 ### 2026-12-29: the printer test's logging is off again
 

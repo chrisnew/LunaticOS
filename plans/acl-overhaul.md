@@ -1296,7 +1296,7 @@ this plan):
   [What sshd accepts](#what-sshd-accepts) explains that if only `cr` is in the group `cr`, which was not checked (task 12,
   step 2).
 - `/media/cr` is **750 root**, with an access ACL that gives user cr `r-x` (`USER 1000 5`) and mask 5. Decision 7 applies.
-- `~/.local/state/win4wine/shares.log` has only a start line. `ea_inode` is **not** on the root file system (`sudo dumpe2fs -h /dev/sda3`, with the user's OK): the
+- `~/.local/state/win4wine/shares.log` has only a start line. `ea_inode` was **not** on the root file system then (it is since 2026-12-29, [LOG.md](../tools/eeepc/LOG.md)) (`sudo dumpe2fs -h /dev/sda3`, with the user's OK): the
   probe in `setup.sh` refuses an 8 KB attribute there, so long lists cannot be kept (C17). Recommended in INSTALL.md.
 - Wine: `.local/wine-install` is from 2026-11-24, before 0185; it needs `--deploy` from a 0185 build (step 2).
 

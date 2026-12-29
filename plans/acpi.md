@@ -10,7 +10,8 @@ still needs its own yes. **Task 1 is done** (13:05 and 13:07, [result](#task-1-t
 switch too (16:00, with the user's okay: it cuts the USB module's power, which confirms the guess above; `hci0` was back and powered within 12 s, without the 0x1009 timeout). **The suspend** with Fn+F1 (16:03, S3)
 passed: switches, brightness, clock source, CPU limit, IPX and the network cable as before, the session went on, Bluetooth powered and no 0x1009 timeout (the suspend at 13:05 without the driver had one; one try
 each proves nothing). **Next:** Fn+F12 worked after it (the user). **The reboot** (16:05, the user's yes) passed: `eeepc_wmi` loaded by itself 8 s into the boot, all else as before (50 s in all; the two
-`do_clear_cpu_cap` warnings were there in the three boots before it too, without the driver). **Now: task 4** ([design](#task-4-the-keys-the-session-handles), [as built](#task-4-as-built)), done here on 2026-12-29. **Open question to the user:** may the EeePC get it, which needs one log-off (new driver version, the bridge, extras 107; no reboot: the module can be exchanged by hand while nobody is logged on)? Until then Fn+F7 does nothing there. GRUB's menu waits 10 s there since 15:52 (the user's request, for the reboot);
+`do_clear_cpu_cap` warnings were there in the three boots before it too, without the driver). **Now: task 4** ([design](#task-4-the-keys-the-session-handles), [as built](#task-4-as-built)), done here on 2026-12-29. **On the EeePC since 2026-12-29, 17:32** ([LOG.md](../tools/eeepc/LOG.md)): setup passed, driver 20261230 loaded, and the user has logged on again. **Open: the user presses the keys**
+([steps](#task-4-as-built)): Fn+F2 twice, F3 twice, F7 and a key, F7 twice, F8, F9. In the same pause `/` got `ea_inode` (the user's request; the log has the risk with GRUB): the next restart is the first with it. GRUB's menu waits 10 s there since 15:52 (the user's request, for the reboot);
 it stays at 10 s, the user's answer of 2026-12-29, 16:12 ([LOG.md](../tools/eeepc/LOG.md)). Before: rfkill lists only `hci0` and `phy0`, both on; ssh runs over the network cable, so the Wi-Fi switch does not cut it.
 
 ## Tasks
@@ -21,7 +22,7 @@ it stays at 10 s, the user's answer of 2026-12-29, 16:12 ([LOG.md](../tools/eeep
 | 1 | Which Fn keys do something today, without the driver ([steps](#task-1-the-fn-keys)) | done 2026-12-29 | EeePC |
 | 2 | The module on the EeePC, through setup ([steps](#task-2-the-eeepc)) | done 2026-12-29 (suspend and reboot too) | EeePC |
 | 3 | `setup.sh` brings it as an option, like `--ipx` (DKMS), tried in the virtual machine first ([as built](#task-3-as-built)) | done 2026-12-29 | VM |
-| 4 | The keys the session should handle (display switch, touchpad ...), `keys.htm` in the help | built and checked on the bench and in the VM 2026-12-29 ([as built](#task-4-as-built)); EeePC open | bench, VM, EeePC |
+| 4 | The keys the session should handle (display switch, touchpad ...), `keys.htm` in the help | built and checked on the bench and in the VM 2026-12-29 ([as built](#task-4-as-built)); on the EeePC 17:32, the user's key test open | bench, VM, EeePC |
 
 ## The bug
 
