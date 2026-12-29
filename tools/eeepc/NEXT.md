@@ -6,9 +6,16 @@ it leaves this file and gets its entry in [LOG.md](LOG.md).
 **On the EeePC now** (read there 2026-12-29, 21:37): 020d561c, branch `next`, Wine 12.0-rc3 with digest ee25c088… (up to L0079, with the changed U0021), prefix at extras 108. The checks
 in a session are still open for the scanners ([plan](../../plans/twain.md), task 5), the tour ([plan](../../plans/tour.md), task 4 step 6) and the webcams ([plan](../../plans/webcam.md), task 4).
 
-**Since 2026-12-28 the EeePC gets branch `next`**; `wine-12` holds only the move to Wine 12 (CLAUDE.md, "Git"). `next` is **not pushed to
-GitHub**, as the user wished on 2026-12-28. **Do not check out `fork/wine-12` there any more:** it has no webcams, so it would be a step back from
+**Since 2026-12-28 the EeePC gets branch `next`**; `wine-12` holds only the move to Wine 12 (CLAUDE.md, "Git"). `next` is
+pushed to GitHub since 2026-12-29. **Do not check out `fork/wine-12` there any more:** it has no webcams, so it would be a step back from
 what is installed.
+
+**The user's go (2026-12-29, about 22:00):** wait until the other sessions are finished, collect everything, build it once, and when it
+is ready log the EeePC off and deploy it all in one go. That covers the log-off, the checkout, Wine and `scripts/setup.sh` for this
+collected deployment only; it names no reboot, and driving the session afterwards still needs asking. The session "Next deploy
+staging" does it. Nothing is built yet. It waits for the three rows marked "asked" under "Not ready"; the numbers given out:
+certificates Wine L0081 to L0083 and extras 112, Outlook XP's web pages L0084 to L0086, Start menu defaults from L0087; extras
+otherwise the next free one at the merge.
 
 ## Ready
 
@@ -28,6 +35,9 @@ what is installed.
 | What | Waits for |
 |---|---|
 | Burning CDs (`plans/disc-burning.md`, tasks 1 to 3 in `next` since 2026-12-28 with Wine L0061) | its tasks 4 to 6; what is there shows nothing by itself |
+| Certificates: XP's console changes what Linux and Chromium trust (branch `worktree-bridge-cse_014XLsN81Y1afzBSYnTM15dp`) | asked 2026-12-29: its bench check and the merge. It will need a new Wine, the bridge, two files from the XP CD and account-setup with sudo (setup runs both) |
+| Start menu defaults (branch `default-programs`) | asked 2026-12-29: whether it goes along; no commit yet |
+| Outlook XP: shlwapi, urlmon and ieframe patches (branch `worktree-bridge-cse_014XLsN8m87Qhd2HA3r1aGzB`, not committed) | asked 2026-12-29: whether it goes along |
 
 ## To add
 
