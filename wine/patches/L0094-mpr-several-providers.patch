@@ -1,0 +1,154 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] mpr: Several network providers do not spoil each other's answers
+
+Purpose: LunaticOS has a network provider per protocol (SMB, SFTP, WebDAV, FTP,
+NFS; plans/network-folders.md). A wrong password still has to read as one, and
+the drives of one provider have to stay in the list when the next has none.
+Windows behavior: mpr passes a name to one provider after the other; a
+provider answers WN_BAD_NETNAME for a name that is not its own, and mpr goes
+on to the next (documented with the network provider functions).
+Wine before: The answer of the last provider asked was returned, whatever the
+others had said. With a second provider behind the one that knew the name, a
+wrong password was WN_BAD_NETNAME instead of ERROR_LOGON_FAILURE, a dialog
+closed with Cancel was passed on to the next provider, and
+WNetGetResourceInformation gave WN_BAD_NETNAME instead of WN_MORE_DATA for a
+small buffer. In the list of connected drives, a last provider without any made
+WNetEnumResource answer WN_NO_MORE_ENTRIES with the others' drives in the
+buffer, which callers then leave out, and once the number of entries asked for
+was reached the next provider was asked for 0, which it has to refuse.
+Change: The first error of a provider that knew the name is kept, over those
+that say it is not theirs. WN_CANCEL ends the search, as does WN_MORE_DATA for
+WNetGetResourceInformation. The list of connected drives succeeds when any
+provider had one, and ends when it is full.
+Evidence: tests/net-providers.c, with two made-up providers in both orders, 32
+and 64 bit: 8 and 6 of 22 checks failed before, none does now.
+Scope: Every program; nothing changes with a single provider.
+Upstream: maybe: the list of connected drives is a plain bug and would go on its own; which of several errors Windows returns was not measured (the probe can become a test)
+---
+ dlls/mpr/wnet.c | 41 +++++++++++++++++++++++++++++++----------
+ 1 file changed, 31 insertions(+), 10 deletions(-)
+
+diff --git a/dlls/mpr/wnet.c b/dlls/mpr/wnet.c
+index 8ad0ec4..f80f19a 100644
+--- a/dlls/mpr/wnet.c
++++ b/dlls/mpr/wnet.c
+@@ -353,6 +353,20 @@ void wnetFree(void)
+     }
+ }
+ 
++/* whether a provider's answer only says that a name or a drive is not one of its own */
++static BOOL is_foreign_name( DWORD ret )
++{
++    return ret == WN_BAD_NETNAME || ret == WN_NO_NETWORK || ret == WN_NOT_SUPPORTED ||
++           ret == WN_NOT_CONNECTED || ret == WN_BAD_PROVIDER;
++}
++
++/* the error to report after several providers failed: the first of one that knew the name */
++static DWORD choose_error( DWORD error, DWORD ret )
++{
++    if (error == WN_NO_NETWORK) return ret;
++    return is_foreign_name( error ) && !is_foreign_name( ret ) ? ret : error;
++}
++
+ static DWORD _findProviderIndexW(LPCWSTR lpProvider)
+ {
+     DWORD ret = BAD_PROVIDER_INDEX;
+@@ -1326,7 +1340,6 @@ static DWORD _enumerateConnectedW(PWNetEnumerator enumerator, DWORD* user_count,
+             ret = providerTable->table[index].enumResource(handles[index],
+                                                            &count, buffer,
+                                                            &size);
+-            total_count += count;
+             if (ret == WN_MORE_DATA)
+                 break;
+ 
+@@ -1359,24 +1372,29 @@ static DWORD _enumerateConnectedW(PWNetEnumerator enumerator, DWORD* user_count,
+                     curr->lpProvider = end;
+ 
+                     ++curr;
++                    ++total_count;
+                 }
+ 
+                 size = left;
+             }
+ 
+             if (*user_count != -1)
+-                count = *user_count - total_count;
++            {
++                if (!(count = *user_count - total_count))
++                    break;
++            }
+             else
+                 count = *user_count;
+         }
+     }
+ 
+-    if (total_count == 0)
++    /* a provider without connections, or without room for them, takes nothing from the others' */
++    if (total_count)
++        ret = WN_SUCCESS;
++    else if (ret != WN_MORE_DATA)
+         ret = WN_NO_MORE_ENTRIES;
+ 
+     *user_count = total_count;
+-    if (ret != WN_MORE_DATA && ret != WN_NO_MORE_ENTRIES)
+-        ret = WN_SUCCESS;
+ 
+     free(buffer);
+ 
+@@ -1776,7 +1794,7 @@ DWORD WINAPI WNetGetResourceInformationW( LPNETRESOURCEW lpNetResource,
+                                           LPVOID lpBuffer, LPDWORD cbBuffer,
+                                           LPWSTR *lplpSystem )
+ {
+-    DWORD ret = WN_NO_NETWORK;
++    DWORD ret = WN_NO_NETWORK, error = WN_NO_NETWORK;
+     DWORD index;
+ 
+     TRACE( "(%p, %p, %p, %p)\n",
+@@ -1799,8 +1817,9 @@ DWORD WINAPI WNetGetResourceInformationW( LPNETRESOURCEW lpNetResource,
+                         lpNetResource, lpBuffer, cbBuffer, lplpSystem);
+                 else
+                     ret = WN_NO_NETWORK;
+-                if (ret == WN_SUCCESS)
++                if (ret == WN_SUCCESS || ret == WN_MORE_DATA)
+                     break;
++                ret = error = choose_error(error, ret);
+             }
+         }
+     }
+@@ -2069,7 +2088,7 @@ static DWORD wnet_use_provider( struct use_connection_context *ctxt, NETRESOURCE
+ static DWORD wnet_use_connection( struct use_connection_context *ctxt )
+ {
+     WNetProvider *provider = NULL;
+-    DWORD index, ret = WN_NO_NETWORK;
++    DWORD index, ret = WN_NO_NETWORK, error = WN_NO_NETWORK;
+     BOOL redirect = FALSE;
+     WCHAR letter[3] = {'Z', ':', 0};
+     NETRESOURCEW netres;
+@@ -2114,8 +2133,9 @@ static DWORD wnet_use_connection( struct use_connection_context *ctxt )
+         {
+             provider = &providerTable->table[index];
+             ret = wnet_use_provider(ctxt, &netres, provider, redirect);
+-            if (ret == WN_SUCCESS || ret == WN_ALREADY_CONNECTED)
++            if (ret == WN_SUCCESS || ret == WN_ALREADY_CONNECTED || ret == WN_CANCEL)
+                 break;
++            ret = error = choose_error(error, ret);
+         }
+     }
+ 
+@@ -2351,7 +2371,7 @@ static BOOL is_remembered( WCHAR letter )
+  */
+ DWORD WINAPI WNetCancelConnection2W( LPCWSTR lpName, DWORD dwFlags, BOOL fForce )
+ {
+-    DWORD ret = WN_NO_NETWORK;
++    DWORD ret = WN_NO_NETWORK, error = WN_NO_NETWORK;
+     DWORD index;
+ 
+     if (providerTable != NULL)
+@@ -2367,6 +2387,7 @@ DWORD WINAPI WNetCancelConnection2W( LPCWSTR lpName, DWORD dwFlags, BOOL fForce
+                     ret = WN_NO_NETWORK;
+                 if (ret == WN_SUCCESS || ret == WN_OPEN_FILES)
+                     break;
++                ret = error = choose_error(error, ret);
+             }
+         }
+     }
