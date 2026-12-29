@@ -1,8 +1,8 @@
 # Plan: Microsoft Outlook XP (Outlook 2002)
 
-Status (2026-12-29): **tasks 1 to 3 are done on `next`; task 4 is installed on the EeePC** (20:29, setup exit 0, all checks passed), with the user's yes.
-**Next: the user logs on there and starts Outlook** (its startup wizard comes first); then the time to the Inbox, cold and warm, and the picture
-(task 5). D1 to D3 are answered. All of this plan is done on `next`.
+Status (2026-12-29): **finished: Outlook XP runs on the EeePC**, brought there by setup (tasks 1 to 5). D1 to D3 are answered. All of this plan is on `next`.
+Mail itself was sent and received only on the bench: on the EeePC Outlook has no account yet. What does not work is under "Open points"; none of it is
+planned.
 
 Goal: Outlook from Office XP starts and works as a mail program on the EeePC, and on every other install through `setup.sh`.
 
@@ -42,7 +42,7 @@ window and XP's Address Book (`wab.exe`) opens too; neither was tried further.
   `urlmon`, `wininet`, `mlang`, `dxtrans`, `dxtmsft`, the common controls, the INF's settings. New users start in the Inbox instead.
 - **Outlook Today shows its frame, but no appointments, tasks or message counts.** Not looked into.
 - **Not tried:** SSL/TLS (Outlook 2002 has it for POP3 and SMTP on ports of their own; nearly every real provider wants it), IMAP,
-  Exchange, attachments saved and opened, printing, speed on the Atom.
+  Exchange, attachments saved and opened, printing.
 - **Not tried: Office installed after Outlook Express is there**, as on a fresh install. So far Office was always first.
 
 ## Decisions (the user, 2026-12-29)
@@ -59,8 +59,8 @@ window and XP's Address Book (`wab.exe`) opens too; neither was tried further.
 | 1 | Wine patch for `rpcrt4` (B) | `next` | **done 2026-12-29** (container; not on the EeePC yet) |
 | 2 | Outlook Express from the XP CD, and the HTML engine for Outlook (A, C) | `next` | **done 2026-12-29** (bench) |
 | 3 | Check in our session on the bench | `next` | **done 2026-12-29** (bench) |
-| 4 | Install on the EeePC, with the user's go-ahead | `next` | installed 2026-12-29; **the check in a session is open** |
-| 5 | Showcase, help | `next` | help and the skill `bench` done 2026-12-29; the picture after task 4 |
+| 4 | Install on the EeePC, with the user's go-ahead | `next` | **done 2026-12-29** (EeePC) |
+| 5 | Showcase, help | `next` | **done 2026-12-29**: help, the skill `bench`, [showcase](../docs/showcase.md#microsoft-outlook-xp-and-outlook-express) |
 
 ### Task 1: the Wine patch (done 2026-12-29)
 
@@ -121,6 +121,17 @@ So far (2026-12-29):
   `.local/wine-install-old`. Checkout from e02d65bd to cb79de02.
 - Setup took 412 s in all (1106 s the time before) and compiled nothing. Extras 108 is in, all ten mail DLLs registered, `text/html`, the editor
   and Outlook Express's key are set, both programs are in the Start menu. [LOG.md](../tools/eeepc/LOG.md) has the entry with the undo.
+- In the user's session at 20:31, with their yes to take over: the startup wizard, answered with "No" to a mail account; then the main window, Outlook Today
+  (one window), Calendar and Inbox, all drawn completely. No crash in the session's log.
+- Start, from the click on its Quick Launch icon (repo cb79de02, polled every quarter of a second), opening Outlook Today:
+
+  | | Window there | Nothing left to do | CPU time | Memory (RSS) |
+  |---|---|---|---|---|
+  | cold (`drop_caches`) | 10.9 s | 14.7 s | 3.6 s | 75 MB |
+  | warm | 3.3 s | 5.9 s | 3.2 s | 75 MB |
+  | warm | 2.3 s | 4.5 s | 3.1 s | 75 MB |
+
+- Not tried there: Send/Receive (no account), Outlook Express, the Address Book.
 
 ### Task 5: showcase and help
 

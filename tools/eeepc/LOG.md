@@ -113,7 +113,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (log `~/setup-outlook.log`).
 - **Why:** Outlook XP did not start ("requires Microsoft Outlook Express 4.01 or greater"), and would have crashed at Send/Receive ([plan](../../plans/outlook.md)).
 - **Result:** setup exit 0 after **412 s** (1106 s for extras 107 the same day, which compiled the bridge there): 78 s to take the accessories from the ISO again, nothing compiled, 298 s for the additions with XP's registry
-  profile. `w4w extras --check` passes, all ten mail DLLs registered, Outlook Express and Address Book in the Start menu. Outlook itself: to be started by the user.
+  profile. `w4w extras --check` passes, all ten mail DLLs registered, Outlook Express and Address Book in the Start menu. Outlook starts (20:31, no mail account set up): window after 10.9 s cold, 2.3 to 3.3 s warm.
 - **Undo:** logged off: the checkout on e02d65bd, `.local/wine-install-old` back as `wine-install`, `.local/prefix-system.reg.before-extras108` and `prefix-user.reg.before-extras108` back as the prefix's `system.reg` and `user.reg`.
 - **Setup:** yes, all of it: `w4w extract` (accessories), extras 108, the Wine patch.
 

@@ -9,6 +9,17 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Microsoft Outlook XP and Outlook Express
+
+Outlook from Office XP starts, with its mail folders, calendar and contacts, and sends and receives mail. It needs Outlook Express, which now comes
+with the Address Book from the user's XP CD, as on a real XP ([plan](../plans/outlook.md),
+[how it works](architecture.md#outlook-express-and-microsoft-outlook-xp)). On the Atom it opens in 2 to 3 seconds, or 11 the first time after a start of the
+computer.
+
+<img src="images/showcase/outlook-calendar.png" alt="Microsoft Outlook with the calendar for December 29, 2026: the day's hours, two months, the TaskPad and the Outlook Shortcuts bar with Outlook Today and Calendar" width="768" />
+
+*EeePC, 2026-12-29 (repo cb79de02).*
+
 ## A laptop's special keys
 
 The keys that turn off the touchpad, the screen or the wireless network, switch to another monitor and open Task Manager work as on XP with
