@@ -190,6 +190,6 @@ Found with the deployment above; the user asked for the fix on 2026-12-29.
 | Step | State |
 |---|---|
 | Fix, tests, bench | done, 2026-12-29 |
-| EeePC | waits in [NEXT.md](../tools/eeepc/NEXT.md) |
+| EeePC | waits in [NEXT.md](../tools/eeepc/NEXT.md); handed over on 2026-12-29 to the session that collects everything for one deployment (the user's wish). It needs `w4w` built and copied again, no Wine |
 
 No question is open.
