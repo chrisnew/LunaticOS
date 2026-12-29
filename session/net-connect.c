@@ -1,39 +1,64 @@
-/* Mount and unmount SMB shares with gvfs, for XP's network drives.
+/* Mount and unmount network folders with gvfs, for XP's network drives: SMB
+ * shares, and servers of SFTP, FTP, WebDAV and NFS (plans/network-folders.md).
  *
- *   smb-connect REQUEST
+ *   net-connect REQUEST
  *
- * LunaticOS's network provider (xp-explorer/helpers/lunaticnp.c) runs it as
- * C:\xp\bin\smb-connect, and so does the watch over the drives
- * (session/netdrive-watch.c). REQUEST is a file it wrote into the user's
+ * LunaticOS's network providers (xp-explorer/helpers/lunaticnp.c) run it as
+ * C:\xp\bin\net-connect, and so does the watch over the drives
+ * (session/netdrive-watch.c). REQUEST is a file they wrote into the user's
  * runtime directory, of UTF-8 lines "key=value"; it is deleted as soon as it
  * is read, since it may hold a password, which so never is on a command line:
  *
- *   op=mount, op=unmount or op=list
+ *   op=mount, op=unmount, op=list or op=name (what op=mount would answer for a
+ *                          folder that is connected; it connects nothing)
  *   result=FILE            where the answer goes
- *   server=, share=        of \\server\share (a list has no share)
+ *   server=, share=        of an SMB share, \\server\share (a list has no share)
+ *   remote=                of the others, as an address or as a UNC name (below)
  *   user=, domain=         to connect as; without them, as a guest
  *   password=              without it, only the keyring's passwords are tried
  *   save=1                 keep the password in the keyring ("Reconnect at logon")
+ *   trust=FINGERPRINT      the user accepted this host key or certificate
  *   force=1                unmount although files are open
+ *   letter=X               the drive that is being disconnected
  *
- * Unmounting is refused while a program has a file open on the share, unless
+ * The names of what is not SMB (parse_remote):
+ *
+ *   sftp://user@host:2222/srv/files     \\host@SFTP@2222\srv\files
+ *   ftp://host/                         \\host@FTP\FtpRoot   (sftp: SftpRoot)
+ *   https://host/dav, davs://host/dav   \\host@SSL\DavWWWRoot\dav
+ *   http://host:8080/dav                \\host@8080\DavWWWRoot\dav
+ *   nfs://host/export                   \\host@NFS\export
+ *
+ * WebDAV's are Windows' own, the rest follow their pattern. sftp://host is the
+ * user's home folder there.
+ *
+ * Unmounting is refused while a program has a file open there, unless
  * forced: gvfs unmounts all the same, and XP asks first.
  *
- * A mounted share is linked as $WINEPREFIX/dosdevices/unc/SERVER/SHARE, where
- * Wine resolves \\SERVER\SHARE. The result is written in one piece, either
+ * A mounted folder is linked below $WINEPREFIX/dosdevices/unc, where Wine
+ * resolves UNC names: SMB's as SERVER/SHARE, the others as deep as the mount
+ * is (link_parts). The result is written in one piece, either
  *
  *   ok                        or    error
  *   unc/SERVER/SHARE (mount)        a Windows error code
  *   name<TAB>comment... (list)      what went wrong
  *
+ * A server that nobody vouched for yet, by an unknown SSH host key or a
+ * certificate without a known issuer, gives error UNKNOWN_SERVER, and what went
+ * wrong is its fingerprint: the user is asked, and the request comes again with
+ * trust=. One whose SSH key changed gives CHANGED_SERVER. ssh keeps the keys;
+ * the certificates are kept in ~/.config/win4wine/trusted-certificates.
+ *
  * For tests: --check reads calls of its functions as JSON lines on its input
  * ({"f": NAME, "a": [ARGUMENTS]}) and answers each with a JSON line; with
  * WIN4WINE_SMB_GVFS=PROGRAM no name is looked up and PROGRAM stands for gvfs:
  * it gets one argument, ["mount", URI, USER, DOMAIN, PASSWORD or null, SAVE],
- * ["list", ...the same] or ["unmount", PATH, FORCE], and prints {"path": ...},
- * {"shares": [[NAME, COMMENT], ...]}, {} or {"error": [CODE, MESSAGE]}.
+ * ["list", ...the same], ["find", URI] or ["unmount", PATH, FORCE], and prints
+ * {"path": ..., "root": ..., "home": ...}, {"shares": [[NAME, COMMENT], ...]},
+ * {}, {"question": TEXT} (asked again as "mount trusted" when that is accepted)
+ * or {"error": [CODE, MESSAGE]}.
  *
- * bridge-wm/build.sh builds it into .local/bridge/smb-connect. */
+ * bridge-wm/build.sh builds it into .local/bridge/net-connect. */
 #define _GNU_SOURCE
 #include "request.h"
 #include "w4w.h"
@@ -41,6 +66,8 @@
 #include <dirent.h>
 #include <errno.h>
 #include <gio/gio.h>
+#include <libintl.h>
+#include <locale.h>
 #include <netdb.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -57,6 +84,9 @@
 #define INVALID_PARAMETER ERROR_INVALID_PARAMETER
 #define NO_NETWORK 1222
 #define SESSION_CREDENTIAL_CONFLICT 1219
+/* ERROR_MUTUAL_AUTH_FAILED and ERROR_WRONG_TARGET_NAME, for lunaticnp.c. */
+#define UNKNOWN_SERVER 1397
+#define CHANGED_SERVER 1396
 #define LOGON_FAILURE 1326
 #define NOT_CONNECTED 2250
 #define OPEN_FILES 2401
@@ -137,7 +167,7 @@ static void unc_names(const char *prefix, const char *server, const char *share,
  * for a guest). */
 static char *link_login(const char *target, const char *key)
 {
-    char *pattern = g_strdup_printf("smb-share:(?:[^/]*,)?%s=([^,/]*)", key), *value = NULL;
+    char *pattern = g_strdup_printf("/[a-z]+(?:-[a-z]+)?:(?:[^/]*,)?%s=([^,/]*)", key), *value = NULL;
     GRegex *regex = g_regex_new(pattern, G_REGEX_RAW, 0, NULL);
     GMatchInfo *match = NULL;
     if (regex && g_regex_match(regex, target, 0, &match)) {
@@ -244,6 +274,19 @@ static char *smb_uri(const char *host, const char *share, const char *user, cons
     return g_string_free(uri, FALSE);
 }
 
+/* Whether MESSAGE is gvfs's TEXT, in English or in the session's language. Of a
+ * text with "%s" the part before that counts. */
+static bool says(const char *message, const char *text)
+{
+    const char *forms[] = { text, dgettext("gvfs", text) };
+    for (int i = 0; i < 2; i++) {
+        const char *open = strstr(forms[i], "%s");
+        if (open ? open > forms[i] && !strncmp(message, forms[i], open - forms[i]) : !strcmp(message, forms[i]))
+            return true;
+    }
+    return false;
+}
+
 /* The Windows error of a failed mount: GIO's error NAME (G_IO_ERROR's nick)
  * and MESSAGE, and whether the server had ASKED for a password. */
 static int error_code(const char *name, const char *message, bool asked)
@@ -273,6 +316,13 @@ static int error_code(const char *name, const char *message, bool asked)
         { "Permission denied", ACCESS_DENIED },
     };
     if (!strcmp(name, "failed-handled") && asked)
+        return LOGON_FAILURE;
+    /* What gvfs's other backends only say in words. */
+    if (says(message, "Host key verification failed"))
+        return CHANGED_SERVER;
+    if (says(message, "Not a WebDAV enabled share"))
+        return BAD_NET_NAME;
+    if (says(message, "HTTP Error: %s") && asked)   /* "Unauthorized", in the server's words */
         return LOGON_FAILURE;
     for (size_t i = 0; i < G_N_ELEMENTS(gio); i++)
         if (!strcmp(gio[i].name, name))
@@ -408,7 +458,44 @@ typedef struct {
     GPasswordSave save;
     bool guest;
     int asked;
+    /* Of a server that identifies itself: whether a fingerprint is accepted, and
+     * the one that was not. */
+    bool (*trusted)(const char *fingerprint, void *data);
+    void *data;
+    char *unknown;
 } Login;
+
+/* The fingerprint in gvfs's question about a server's identity, whose words are
+ * in the session's language: an SSH key's "SHA256:..." or a certificate's 20
+ * bytes in hexadecimal. NULL for another question. */
+static char *fingerprint(const char *question)
+{
+    GRegex *regex = g_regex_new("SHA256:[A-Za-z0-9+/]{43}|(?:[0-9A-Fa-f]{2}[ :]){19}[0-9A-Fa-f]{2}", 0, 0, NULL);
+    GMatchInfo *match = NULL;
+    char *found = regex && g_regex_match(regex, question, 0, &match) ? g_match_info_fetch(match, 0) : NULL;
+    if (match)
+        g_match_info_free(match);
+    if (regex)
+        g_regex_unref(regex);
+    return found;
+}
+
+/* gvfs asks whether to go on with a server it does not know. Its choices are
+ * Yes and No, in this order; it takes a question that is aborted for Yes. */
+static void ask_question(GMountOperation *operation, const char *message, GStrv choices, gpointer data)
+{
+    (void)choices;
+    Login *login = data;
+    char *print = fingerprint(message);
+    bool yes = print && login->trusted && login->trusted(print, login->data);
+    if (!yes) {
+        g_free(login->unknown);
+        login->unknown = g_strdup(print ? print : "?");
+    }
+    g_free(print);
+    g_mount_operation_set_choice(operation, yes ? 0 : 1);
+    g_mount_operation_reply(operation, G_MOUNT_OPERATION_HANDLED);
+}
 
 static void ask_password(GMountOperation *operation, const char *message, const char *default_user,
                          const char *default_domain, GAskPasswordFlags flags, gpointer data)
@@ -439,62 +526,101 @@ static void ask_password(GMountOperation *operation, const char *message, const 
     g_mount_operation_reply(operation, reply);
 }
 
-/* Mount what URI is on, unless it is mounted already; its GFile, or NULL. SAVE
- * is how long to keep a password. With GUEST, a server that asks who is there,
- * and takes no anonymous logon, is told GUEST. */
-static GFile *attach(const char *uri, const char *user, const char *domain, const char *password,
-                     GPasswordSave save, bool guest, Refusal *why)
+/* Mount what URI is on, unless it is mounted already; its GFile, or NULL.
+ * LOGIN's save is how long to keep a password. With its guest, a server that asks
+ * who is there, and takes no anonymous logon, is told GUEST. */
+static GFile *attach(const char *uri, Login *login, Refusal *why)
 {
-    Login login = { user, domain, password, save, guest, 0 };
     GMountOperation *operation = g_mount_operation_new();
-    g_signal_connect(operation, "ask-password", G_CALLBACK(ask_password), &login);
+    g_signal_connect(operation, "ask-password", G_CALLBACK(ask_password), login);
+    g_signal_connect(operation, "ask-question", G_CALLBACK(ask_question), login);
     GFile *file = g_file_new_for_uri(uri);
     Wait *wait = wait_new(MOUNT_SECONDS);
     g_file_mount_enclosing_volume(file, G_MOUNT_MOUNT_NONE, operation, wait->cancellable, wait_done, wait);
     GError *error = NULL;
     if (!g_file_mount_enclosing_volume_finish(file, wait_run(wait), &error) &&
         strcmp(error_name(error), "already-mounted")) {
-        refuse(why, error_code(error_name(error), error->message, login.asked > 0), "%s", error->message);
+        if (login->unknown)
+            refuse(why, UNKNOWN_SERVER, "%s", login->unknown);
+        else
+            refuse(why, error_code(error_name(error), error->message, login->asked > 0), "%s", error->message);
         g_clear_object(&file);
     }
     g_clear_error(&error);
     wait_free(wait);
     g_object_unref(operation);
+    g_free(login->unknown);
+    login->unknown = NULL;
     return file;
 }
 
 static const Asking REAL = { real_stat, real_clock, real_sleep, NULL };
 
-/* The local path of the share at URI, mounted now or already; NULL with WHY. */
-static char *gvfs_mount(const char *uri, const char *user, const char *domain, const char *password, bool save,
-                        Refusal *why)
+/* What is mounted: the local path of its root, the folder of the server that this
+ * is, and the folder that gvfs would open (the user's home, for sftp). */
+typedef struct {
+    char *path, *root, *home;
+} Mounted;
+
+static void mounted_clear(Mounted *m)
 {
-    GFile *file = attach(uri, user, domain, password, save ? G_PASSWORD_SAVE_PERMANENTLY : G_PASSWORD_SAVE_NEVER,
-                         false, why);
-    if (!file)
-        return NULL;
+    g_free(m->path);
+    g_free(m->root);
+    g_free(m->home);
+    memset(m, 0, sizeof(*m));
+}
+
+/* The path of a URI, unescaped: "/" for one without. */
+static char *uri_path(const char *uri)
+{
+    const char *start = strstr(uri, "://"), *slash = start ? strchr(start + 3, '/') : NULL;
+    char *path = slash ? g_uri_unescape_string(slash, NULL) : NULL;
+    return path ? path : g_strdup("/");
+}
+
+static char *location_path(GFile *location)
+{
+    char *uri = g_file_get_uri(location), *path = uri_path(uri);
+    g_free(uri);
+    return path;
+}
+
+/* Where FILE is mounted; false with WHY. */
+static bool find_mount(GFile *file, int missing, Mounted *found, Refusal *why)
+{
     GError *error = NULL;
     GMount *mount = g_file_find_enclosing_mount(file, NULL, &error);
-    g_object_unref(file);
     if (!mount) {
-        refuse(why, UNEXP_NET_ERR, "%s", error->message);
+        refuse(why, missing, "%s", error->message);
         g_error_free(error);
-        return NULL;
+        return false;
     }
-    GFile *root = g_mount_get_root(mount);
-    char *path = g_file_get_path(root);
+    GFile *root = g_mount_get_root(mount), *home = g_mount_get_default_location(mount);
+    found->path = g_file_get_path(root);
+    found->root = location_path(root);
+    found->home = location_path(home);
+    g_object_unref(home);
     g_object_unref(root);
     g_object_unref(mount);
-    if (!path || !*path) {
-        g_free(path);
-        refuse(why, NO_NETWORK, "The share has no local path: is gvfs-fuse installed?");
-        return NULL;
+    if (found->path && *found->path)
+        return true;
+    mounted_clear(found);
+    return refuse(why, NO_NETWORK, "The share has no local path: is gvfs-fuse installed?");
+}
+
+/* The folder at URI, mounted now or already; false with WHY. */
+static bool gvfs_mount(const char *uri, Login *login, Mounted *found, Refusal *why)
+{
+    GFile *file = attach(uri, login, why);
+    if (!file)
+        return false;
+    bool ok = find_mount(file, UNEXP_NET_ERR, found, why);
+    g_object_unref(file);
+    if (ok && !wait_for_answer(found->path, &REAL, why)) {
+        mounted_clear(found);
+        ok = false;
     }
-    if (!wait_for_answer(path, &REAL, why)) {
-        g_free(path);
-        return NULL;
-    }
-    return path;
+    return ok;
 }
 
 typedef struct {
@@ -513,8 +639,9 @@ static void share_free(Share *share)
 static GPtrArray *gvfs_list(const char *uri, const char *user, const char *domain, const char *password, bool save,
                             Refusal *why)
 {
-    GFile *file = attach(uri, user, domain, password, save ? G_PASSWORD_SAVE_PERMANENTLY : G_PASSWORD_SAVE_FOR_SESSION,
-                         true, why);
+    Login login = { .user = user, .domain = domain, .password = password, .guest = true,
+                    .save = save ? G_PASSWORD_SAVE_PERMANENTLY : G_PASSWORD_SAVE_FOR_SESSION };
+    GFile *file = attach(uri, &login, why);
     if (!file)
         return NULL;
     GPtrArray *found = g_ptr_array_new_with_free_func((GDestroyNotify)share_free);
@@ -646,17 +773,58 @@ static const char *fake(void)
     return program && *program ? program : NULL;
 }
 
-static char *do_mount(const char *uri, const char *user, const char *domain, const char *password, bool save,
-                      Refusal *why)
+static bool do_mount(const char *uri, Login *login, Mounted *found, Refusal *why)
 {
     if (!fake())
-        return gvfs_mount(uri, user, domain, password, save, why);
-    char *call = login_call("mount", uri, user, domain, password, save);
+        return gvfs_mount(uri, login, found, why);
+    bool save = login->save == G_PASSWORD_SAVE_PERMANENTLY;
+    char *call = login_call("mount", uri, login->user, login->domain, login->password, save);
     Json *answer = stand_in(fake(), call, why);
     g_free(call);
-    char *path = answer ? g_strdup(json_str(answer, "path", "")) : NULL;
+    const char *question = answer ? json_str(answer, "question", "") : "";
+    if (*question) {
+        char *print = fingerprint(question);
+        bool yes = print && login->trusted && login->trusted(print, login->data);
+        if (!yes)
+            refuse(why, UNKNOWN_SERVER, "%s", print ? print : "?");
+        g_free(print);
+        json_free(answer);
+        if (!yes)
+            return false;
+        call = login_call("mount trusted", uri, login->user, login->domain, login->password, save);
+        answer = stand_in(fake(), call, why);
+        g_free(call);
+    }
+    if (!answer)
+        return false;
+    found->path = g_strdup(json_str(answer, "path", ""));
+    found->root = g_strdup(json_str(answer, "root", "/"));
+    found->home = g_strdup(json_str(answer, "home", "/"));
     json_free(answer);
-    return path;
+    return true;
+}
+
+/* As do_mount, for what is mounted already. */
+static bool do_find(const char *uri, Mounted *found, Refusal *why)
+{
+    if (!fake()) {
+        GFile *file = g_file_new_for_uri(uri);
+        bool ok = find_mount(file, NOT_CONNECTED, found, why);
+        g_object_unref(file);
+        return ok;
+    }
+    GString *call = g_string_new("[\"find\", ");
+    json_quote(call, uri);
+    g_string_append_c(call, ']');
+    Json *answer = stand_in(fake(), call->str, why);
+    g_string_free(call, TRUE);
+    if (!answer)
+        return false;
+    found->path = g_strdup(json_str(answer, "path", ""));
+    found->root = g_strdup(json_str(answer, "root", "/"));
+    found->home = g_strdup(json_str(answer, "home", "/"));
+    json_free(answer);
+    return true;
 }
 
 static GPtrArray *do_list(const char *uri, const char *user, const char *domain, const char *password, bool save,
@@ -721,6 +889,11 @@ static bool replace_link(const char *link, const char *target, Refusal *why)
     return ok;
 }
 
+static GPasswordSave password_save(GHashTable *request)
+{
+    return !strcmp(request_text(request, "save"), "1") ? G_PASSWORD_SAVE_PERMANENTLY : G_PASSWORD_SAVE_NEVER;
+}
+
 /* Mount the request's share and link it; "unc/SERVER/SHARE". */
 static bool mount_share(GHashTable *request, const char *prefix, char **reply, Refusal *why)
 {
@@ -743,10 +916,11 @@ static bool mount_share(GHashTable *request, const char *prefix, char **reply, R
     g_free(target);
     if (ok) {
         char *host = server_name(server), *uri = smb_uri(host, share, user, domain);
-        char *path = do_mount(uri, user, domain, request_get(request, "password"),
-                              !strcmp(request_text(request, "save"), "1"), why);
-        ok = path && replace_link(link, path, why);
-        g_free(path);
+        Login login = { .user = user, .domain = domain, .password = request_get(request, "password"),
+                        .save = password_save(request) };
+        Mounted found = { 0 };
+        ok = do_mount(uri, &login, &found, why) && replace_link(link, found.path, why);
+        mounted_clear(&found);
         g_free(uri);
         g_free(host);
     }
@@ -849,12 +1023,606 @@ static bool unmount_share(GHashTable *request, const char *prefix, char **reply,
     return ok;
 }
 
+/* What is not SMB ------------------------------------------------------------------ */
+
+typedef struct {
+    const char *scheme, *tag;   /* the URI's, and the UNC name's (WebDAV has "SSL" or none) */
+    int port;
+    const char *root;           /* the share that is the server's own root */
+    /* gvfs mounts the whole server, and has the user's home folder; the others
+     * start at a folder that only the server knows. */
+    bool whole;
+} Protocol;
+
+static const Protocol protocols[] = {
+    { "sftp", "SFTP", 22, "SftpRoot", true },
+    { "ftp", "FTP", 21, "FtpRoot", true },
+    { "nfs", "NFS", 2049, NULL, false },
+    { "davs", "SSL", 443, "DavWWWRoot", false },
+    { "dav", NULL, 80, "DavWWWRoot", false },
+};
+
+static const Protocol *protocol_of(const char *scheme)
+{
+    if (!g_ascii_strcasecmp(scheme, "https"))
+        scheme = "davs";
+    else if (!g_ascii_strcasecmp(scheme, "http"))
+        scheme = "dav";
+    for (size_t i = 0; i < G_N_ELEMENTS(protocols); i++)
+        if (!g_ascii_strcasecmp(protocols[i].scheme, scheme))
+            return &protocols[i];
+    return NULL;
+}
+
+/* A folder of a server. The path starts with "/" and ends without one, except
+ * for the root itself; NULL when none was given. */
+typedef struct {
+    const Protocol *protocol;
+    char *host, *user, *path;
+    int port;
+} Address;
+
+static void address_clear(Address *address)
+{
+    g_free(address->host);
+    g_free(address->user);
+    g_free(address->path);
+    memset(address, 0, sizeof(*address));
+}
+
+/* PORT from its digits; 0 if they are none. */
+static int port_number(const char *digits)
+{
+    guint64 port;
+    return g_ascii_string_to_unsigned(digits, 10, 1, 65535, &port, NULL) ? (int)port : 0;
+}
+
+/* "/a/b" of the names PARTS (the empty ones between two slashes left out), or
+ * false when one cannot be a name in Windows. */
+static bool join_path(char **parts, char **path, Refusal *why)
+{
+    GString *joined = g_string_new(NULL);
+    for (; *parts; parts++) {
+        if (!**parts)
+            continue;
+        if (!check_name(*parts, why)) {
+            g_string_free(joined, TRUE);
+            return false;
+        }
+        g_string_append_printf(joined, "/%s", *parts);
+    }
+    if (!joined->len)
+        g_string_append_c(joined, '/');
+    *path = g_string_free(joined, FALSE);
+    return true;
+}
+
+static bool parse_url(const char *text, Address *address, Refusal *why)
+{
+    const char *colon = strstr(text, "://"), *rest = colon + 3;
+    char *scheme = g_strndup(text, colon - text);
+    address->protocol = protocol_of(scheme);
+    g_free(scheme);
+    if (!address->protocol)
+        return refuse(why, BAD_NET_NAME, "Not an address of a network folder.");
+    size_t length = strcspn(rest, "/");
+    char *authority = g_strndup(rest, length), *at = strrchr(authority, '@'), *host = at ? at + 1 : authority;
+    bool ok = true;
+    if (at) {
+        *at = 0;
+        /* It would be kept in the registry, for all to read. */
+        if (strchr(authority, ':'))
+            ok = refuse(why, BAD_NET_NAME, "There is a password in the address.");
+        else {
+            address->user = g_uri_unescape_string(authority, NULL);
+            if (!address->user)
+                address->user = g_strdup(authority);
+        }
+    }
+    char *port = strrchr(host, ':');
+    if (ok && port) {
+        *port++ = 0;
+        address->port = *port ? port_number(port) : address->protocol->port;
+        ok = address->port ? true : refuse(why, BAD_NET_NAME, "Not a port: %s", port);
+    }
+    /* "@" would end the name in its UNC form; ":" is of an IPv6 address, which
+     * has none. */
+    if (ok && (!check_name(host, why) || strpbrk(host, "@ ")))
+        ok = refuse(why, BAD_NET_NAME, "Not the name of a server: %s", host);
+    if (ok) {
+        address->host = g_strdup(host);
+        if (rest[length]) {
+            char *path = g_uri_unescape_string(rest + length, NULL);
+            char **parts = g_strsplit(path && g_utf8_validate(path, -1, NULL) ? path : rest + length, "/", -1);
+            /* A lone "/" at the end is how a server is written, not its root. */
+            if (rest[length + 1])
+                ok = join_path(parts, &address->path, why);
+            g_strfreev(parts);
+            g_free(path);
+        }
+    }
+    g_free(authority);
+    return ok;
+}
+
+static bool parse_unc(const char *text, Address *address, Refusal *why)
+{
+    char **parts = g_strsplit(text + 2, "\\", -1), **server = g_strsplit(parts[0] ? parts[0] : "", "@", -1);
+    char **path = parts[0] ? parts + 1 : parts, **tag = server[0] ? server + 1 : server;
+    const Protocol *protocol = NULL;
+    bool ok = true;
+    if (*tag) {
+        for (size_t i = 0; i < G_N_ELEMENTS(protocols) && !protocol; i++)
+            if (protocols[i].tag && !g_ascii_strcasecmp(protocols[i].tag, *tag))
+                protocol = &protocols[i];
+        if (protocol)
+            tag++;
+        else
+            protocol = protocol_of("dav");
+        if (*tag) {
+            address->port = port_number(*tag);
+            ok = address->port && !tag[1];
+        }
+    } else if (*path && same_folded(*path, "DavWWWRoot"))
+        protocol = protocol_of("dav");
+    if (!protocol || !ok || !check_name(server[0], NULL) || strchr(server[0], ' '))
+        ok = refuse(why, BAD_NET_NAME, "Not a network folder of another kind than SMB: %s", text);
+    if (ok) {
+        address->protocol = protocol;
+        address->host = g_strdup(server[0]);
+        bool root = *path && protocol->root && same_folded(*path, protocol->root);
+        if (root)
+            path++;
+        if (root ? protocol->whole || (*path && **path) : *path && **path)
+            ok = join_path(path, &address->path, why);
+    }
+    g_strfreev(server);
+    g_strfreev(parts);
+    return ok;
+}
+
+/* The folder TEXT names, as an address or a UNC name; false with WHY. */
+static bool parse_remote(const char *text, Address *address, Refusal *why)
+{
+    memset(address, 0, sizeof(*address));
+    bool ok = g_str_has_prefix(text, "\\\\") ? parse_unc(text, address, why)
+              : strstr(text, "://") ? parse_url(text, address, why)
+              : refuse(why, BAD_NET_NAME, "Not an address: %s", text);
+    if (ok && !address->port)
+        address->port = address->protocol->port;
+    if (!ok)
+        address_clear(address);
+    return ok;
+}
+
+/* "nas@SFTP@2222": the server in a UNC name. */
+static char *address_server(const Address *address)
+{
+    const Protocol *protocol = address->protocol;
+    GString *name = g_string_new(address->host);
+    if (protocol->tag)
+        g_string_append_printf(name, "@%s", protocol->tag);
+    if (address->port != protocol->port)
+        g_string_append_printf(name, "@%d", address->port);
+    return g_string_free(name, FALSE);
+}
+
+static char *folder_uri(const Address *address, const char *host, const char *user, const char *path)
+{
+    GString *uri = g_string_new(address->protocol->scheme);
+    g_string_append(uri, "://");
+    if (user && *user) {
+        quote(uri, user);
+        g_string_append_c(uri, '@');
+    }
+    quote(uri, host);
+    if (address->port != address->protocol->port)
+        g_string_append_printf(uri, ":%d", address->port);
+    char **parts = g_strsplit(path ? path : "/", "/", -1);
+    for (char **part = parts + 1; *part; part++) {
+        g_string_append_c(uri, '/');
+        quote(uri, *part);
+    }
+    g_strfreev(parts);
+    return g_string_free(uri, FALSE);
+}
+
+static char *address_uri(const Address *address, const char *user)
+{
+    return folder_uri(address, address->host, user, address->path);
+}
+
+/* The links below FOLDER, at any depth: their full paths. */
+static void collect_links(const char *folder, GPtrArray *links)
+{
+    GDir *dir = g_dir_open(folder, 0, NULL);
+    for (const char *name; dir && (name = g_dir_read_name(dir));) {
+        char *path = g_build_filename(folder, name, NULL);
+        if (g_file_test(path, G_FILE_TEST_IS_SYMLINK)) {
+            if (*name != '.')   /* one being replaced */
+                g_ptr_array_add(links, g_strdup(path));
+        } else
+            collect_links(path, links);
+        g_free(path);
+    }
+    if (dir)
+        g_dir_close(dir);
+}
+
+/* The folder of gvfs's mount that TARGET is in: up to the name with its ":". */
+static char *mount_folder_of(const char *target)
+{
+    const char *colon = strchr(target, ':'), *end = colon ? strchr(colon, '/') : NULL;
+    return end ? g_strndup(target, end - target) : g_strdup(target);
+}
+
+/* As whom the server is connected already ("" as nobody in particular), or NULL
+ * if it is not: SERVER is its folder below dosdevices/unc. */
+static char *connected_user(const char *server)
+{
+    GPtrArray *links = g_ptr_array_new_with_free_func(g_free);
+    char *user = NULL;
+    collect_links(server, links);
+    for (guint i = 0; i < links->len && !user; i++) {
+        char *target = g_file_read_link(links->pdata[i], NULL);
+        if (target && g_file_test(links->pdata[i], G_FILE_TEST_EXISTS))
+            user = link_login(target, "user");
+        g_free(target);
+    }
+    g_ptr_array_free(links, TRUE);
+    return user;
+}
+
+/* The certificates the user accepted, one line "HOST:PORT FINGERPRINT" each. */
+static char *trusted_file(void)
+{
+    return g_build_filename(g_get_user_config_dir(), "win4wine/trusted-certificates", NULL);
+}
+
+typedef struct {
+    const char *accepted;   /* the request's trust=, or NULL */
+    char *line;             /* "HOST:PORT ", of a certificate; NULL for ssh, which keeps its own */
+    bool now;               /* accepted with this request: to be kept */
+} Trust;
+
+static bool is_trusted(const char *print, void *data)
+{
+    Trust *trust = data;
+    if (trust->accepted && !strcmp(trust->accepted, print))
+        return trust->now = true;
+    if (!trust->line)
+        return false;
+    char *path = trusted_file(), *text = NULL, *line = g_strconcat(trust->line, print, NULL);
+    bool known = false;
+    if (g_file_get_contents(path, &text, NULL, NULL)) {
+        char **lines = g_strsplit(text, "\n", -1);
+        known = g_strv_contains((const char *const *)lines, line);
+        g_strfreev(lines);
+    }
+    g_free(line);
+    g_free(text);
+    g_free(path);
+    return known;
+}
+
+/* Keep the certificate accepted now, instead of an older one of this server. */
+static void keep_trust(const Trust *trust)
+{
+    char *path = trusted_file(), *folder = g_path_get_dirname(path), *text = NULL;
+    GString *kept = g_string_new(NULL);
+    if (g_file_get_contents(path, &text, NULL, NULL)) {
+        char **lines = g_strsplit(text, "\n", -1);
+        for (char **line = lines; *line; line++)
+            if (**line && !g_str_has_prefix(*line, trust->line))
+                g_string_append_printf(kept, "%s\n", *line);
+        g_strfreev(lines);
+    }
+    g_string_append_printf(kept, "%s%s\n", trust->line, trust->accepted);
+    g_mkdir_with_parents(folder, 0700);
+    g_file_set_contents_full(path, kept->str, kept->len, G_FILE_SET_CONTENTS_CONSISTENT, 0600, NULL);
+    g_string_free(kept, TRUE);
+    g_free(text);
+    g_free(folder);
+    g_free(path);
+}
+
+/* The names in PATH, "/a/b". */
+static GPtrArray *path_names(const char *path)
+{
+    GPtrArray *names = g_ptr_array_new_with_free_func(g_free);
+    char **parts = g_strsplit(path, "/", -1);
+    for (char **part = parts; *part; part++)
+        if (**part)
+            g_ptr_array_add(names, g_strdup(*part));
+    g_strfreev(parts);
+    return names;
+}
+
+/* Where the folder PATH of a mount is linked, and what is left of it below that
+ * link: LINK gets the names after the server's, REST those after the link, and
+ * *TARGET what the link points to. A mount of a whole server is linked one folder
+ * at a time, as SMB's shares are; the others as deep as they start. */
+static bool link_parts(const Protocol *protocol, const Mounted *mounted, const char *path, GPtrArray *link,
+                       GPtrArray *rest, char **target, Refusal *why)
+{
+    GPtrArray *names = path_names(path), *root = path_names(mounted->root);
+    bool ok = names->len >= root->len;
+    for (guint i = 0; ok && i < root->len; i++)
+        ok = !strcmp(names->pdata[i], root->pdata[i]);
+    if (!ok)
+        refuse(why, BAD_NET_NAME, "%s is not in %s.", path, mounted->root);
+    guint linked = root->len;
+    *target = g_strdup(mounted->path);
+    if (ok && protocol->whole && names->len) {
+        /* The name in the server's own case: the rest is Wine's to find. */
+        char *name = existing(mounted->path, names->pdata[0]);
+        g_free(*target);
+        *target = g_build_filename(mounted->path, name, NULL);
+        g_ptr_array_add(link, name);
+        linked = 1;
+    } else if (ok) {
+        if (protocol->root)
+            g_ptr_array_add(link, g_strdup(protocol->root));
+        for (guint i = 0; i < root->len; i++)
+            g_ptr_array_add(link, g_strdup(root->pdata[i]));
+        if (!link->len)
+            ok = refuse(why, BAD_NET_NAME, "The server's root has no name.");
+    }
+    for (guint i = linked; ok && i < names->len; i++)
+        g_ptr_array_add(rest, g_strdup(names->pdata[i]));
+    g_ptr_array_free(names, TRUE);
+    g_ptr_array_free(root, TRUE);
+    return ok;
+}
+
+/* The request's folder, mounted (or, with FIND, only if it is) and linked:
+ * "unc/SERVER/...". */
+static bool connect_folder(GHashTable *request, const char *prefix, bool find, char **reply, Refusal *why)
+{
+    Address address;
+    if (!parse_remote(request_text(request, "remote"), &address, why))
+        return false;
+    const char *user = *request_text(request, "user") ? request_text(request, "user") : address.user;
+    char *unc = g_build_filename(prefix, "dosdevices/unc", NULL), *name = address_server(&address);
+    char *spelled = existing(unc, name), *server = g_build_filename(unc, spelled, NULL);
+    /* A server is connected as one user, as a share is; without a name, as the
+     * one it is connected as. */
+    char *login = connected_user(server);
+    bool ok = true;
+    if (user && *user && login && !same_folded(login, user))
+        ok = refuse(why, SESSION_CREDENTIAL_CONFLICT, "\\\\%s is connected with another user name.", spelled);
+    else if ((!user || !*user) && login)
+        user = login;
+    char *host = server_name(address.host), *uri = folder_uri(&address, host, user, address.path);
+    Mounted mounted = { 0 };
+    Trust trust = { request_get(request, "trust"),
+                    strcmp(address.protocol->scheme, "davs") ? NULL
+                    : g_strdup_printf("%s:%d ", address.host, address.port), false };
+    if (ok && find)
+        ok = do_find(uri, &mounted, why);
+    else if (ok) {
+        Login as = { .user = user ? user : "", .domain = "", .password = request_get(request, "password"),
+                     .save = password_save(request), .trusted = is_trusted, .data = &trust };
+        ok = do_mount(uri, &as, &mounted, why);
+        if (ok && trust.now && trust.line)
+            keep_trust(&trust);
+    }
+    GPtrArray *link = g_ptr_array_new_with_free_func(g_free), *rest = g_ptr_array_new_with_free_func(g_free);
+    char *target = NULL;
+    const char *path = address.path ? address.path : address.protocol->whole ? mounted.home : mounted.root;
+    ok = ok && link_parts(address.protocol, &mounted, path, link, rest, &target, why);
+    if (ok) {
+        /* The folder itself, before it gets a link. */
+        GString *folder = g_string_new(target);
+        for (guint i = 0; i < rest->len; i++)
+            g_string_append_printf(folder, "/%s", (char *)rest->pdata[i]);
+        struct stat st;
+        if (stat(folder->str, &st))
+            ok = refuse(why, errno == EACCES ? ACCESS_DENIED : errno == ENOENT || errno == ENOTDIR ? BAD_NET_NAME
+                        : BAD_NETPATH, "%s: %s", path, g_strerror(errno));
+        else if (!S_ISDIR(st.st_mode))
+            ok = refuse(why, BAD_NET_NAME, "%s is not a folder.", path);
+        g_string_free(folder, TRUE);
+    }
+    if (ok) {
+        GString *relative = g_string_new("unc/");
+        g_string_append(relative, spelled);
+        char *at = g_strdup(server);
+        bool linked = false;   /* a folder above it is a link already */
+        for (guint i = 0; i < link->len; i++) {
+            char *there = existing(at, link->pdata[i]), *next = g_build_filename(at, there, NULL);
+            g_string_append_printf(relative, "/%s", there);
+            linked = linked || (i + 1 < link->len && g_file_test(next, G_FILE_TEST_IS_SYMLINK));
+            g_free(there);
+            g_free(at);
+            at = next;
+        }
+        if (!linked && !find) {
+            struct stat st;
+            if (!lstat(at, &st) && S_ISDIR(st.st_mode))
+                ok = refuse(why, SESSION_CREDENTIAL_CONFLICT, "Folders in %s are connected.", path);
+            else
+                ok = replace_link(at, target, why);
+        }
+        g_free(at);
+        for (guint i = 0; i < rest->len; i++)
+            g_string_append_printf(relative, "/%s", (char *)rest->pdata[i]);
+        *reply = g_string_free(relative, FALSE);
+    }
+    g_free(target);
+    g_ptr_array_free(rest, TRUE);
+    g_ptr_array_free(link, TRUE);
+    g_free(trust.line);
+    mounted_clear(&mounted);
+    g_free(uri);
+    g_free(host);
+    g_free(login);
+    g_free(server);
+    g_free(spelled);
+    g_free(name);
+    g_free(unc);
+    address_clear(&address);
+    return ok;
+}
+
+static bool mount_folder(GHashTable *request, const char *prefix, char **reply, Refusal *why)
+{
+    return connect_folder(request, prefix, false, reply, why);
+}
+
+static bool name_folder(GHashTable *request, const char *prefix, char **reply, Refusal *why)
+{
+    return connect_folder(request, prefix, true, reply, why);
+}
+
+/* Whether a drive other than LETTER is on RELATIVE, "unc/...", or in it. */
+static bool drive_on(const char *prefix, const char *relative, char letter)
+{
+    size_t length = strlen(relative);
+    bool found = false;
+    for (char drive = 'a'; drive <= 'z' && !found; drive++) {
+        char *path = g_strdup_printf("%s/dosdevices/%c:", prefix, drive), *target = g_file_read_link(path, NULL);
+        found = drive != g_ascii_tolower(letter) && target && !strncmp(target, relative, length) &&
+                (!target[length] || target[length] == '/');
+        g_free(target);
+        g_free(path);
+    }
+    return found;
+}
+
+/* Remove the link that the request's UNC name goes through, and unmount what it
+ * points to unless another link of the server does too. While another drive is
+ * on the link, that keeps it. */
+static bool unmount_folder(GHashTable *request, const char *prefix, char **reply, Refusal *why)
+{
+    (void)reply;
+    const char *remote = request_text(request, "remote"), *letter = request_text(request, "letter");
+    bool force = !strcmp(request_text(request, "force"), "1");
+    if (!g_str_has_prefix(remote, "\\\\"))
+        return refuse(why, NOT_CONNECTED, "%s is not connected.", remote);
+    char **names = g_strsplit(remote + 2, "\\", -1);
+    char *at = g_build_filename(prefix, "dosdevices/unc", NULL), *target = NULL, *server = NULL;
+    GString *relative = g_string_new("unc");
+    bool ok = true;
+    for (char **name = names; *name && !target && ok; name++) {
+        if (!**name)
+            continue;
+        ok = check_name(*name, why);
+        if (!ok)
+            break;
+        char *there = existing(at, *name), *next = g_build_filename(at, there, NULL);
+        g_string_append_printf(relative, "/%s", there);
+        g_free(there);
+        g_free(at);
+        at = next;
+        if (!server)
+            server = g_strdup(at);
+        target = g_file_read_link(at, NULL);
+    }
+    char *mount = target ? mount_folder_of(target) : NULL;
+    if (ok && !target)
+        ok = refuse(why, NOT_CONNECTED, "%s is not connected.", remote);
+    else if (ok && drive_on(prefix, relative->str, *letter))
+        ok = *letter ? true : refuse(why, NOT_CONNECTED, "%s has a drive letter.", remote);
+    else if (ok && !force && open_files(target))
+        ok = refuse(why, OPEN_FILES, "Files are open on %s.", remote);
+    else if (ok) {
+        GPtrArray *links = g_ptr_array_new_with_free_func(g_free);
+        bool shared = false;
+        collect_links(server, links);
+        for (guint i = 0; i < links->len && !shared; i++) {
+            char *other = strcmp(links->pdata[i], at) ? g_file_read_link(links->pdata[i], NULL) : NULL;
+            char *others = other ? mount_folder_of(other) : NULL;
+            shared = others && !strcmp(others, mount);
+            g_free(others);
+            g_free(other);
+        }
+        g_ptr_array_free(links, TRUE);
+        if (!shared && !do_unmount(mount, force, why) && !force)
+            ok = false;
+        if (ok) {
+            unlink(at);
+            /* The folders it was in, up to the server's: they stay with others. */
+            for (char *folder = g_path_get_dirname(at); ; ) {
+                bool last = !strcmp(folder, server) || strlen(folder) < strlen(server);
+                bool gone = !rmdir(folder);
+                char *above = g_path_get_dirname(folder);
+                g_free(folder);
+                folder = above;
+                if (last || !gone) {
+                    g_free(folder);
+                    break;
+                }
+            }
+        }
+    }
+    g_free(mount);
+    g_free(target);
+    g_free(server);
+    g_free(at);
+    g_string_free(relative, TRUE);
+    g_strfreev(names);
+    return ok;
+}
+
+/* The first folders of the request's server, as share_lines gives them. Those of
+ * a WebDAV or NFS server only it knows. */
+static bool browse_folders(GHashTable *request, const char *prefix, char **reply, Refusal *why)
+{
+    Address address;
+    if (!parse_remote(request_text(request, "remote"), &address, why))
+        return false;
+    GPtrArray *found = g_ptr_array_new_with_free_func((GDestroyNotify)share_free);
+    bool ok = true;
+    if (address.protocol->whole) {
+        char *unc = g_build_filename(prefix, "dosdevices/unc", NULL), *name = address_server(&address);
+        char *server = g_build_filename(unc, name, NULL), *login = connected_user(server);
+        const char *user = *request_text(request, "user") ? request_text(request, "user")
+                           : address.user ? address.user : login ? login : "";
+        char *host = server_name(address.host), *uri = folder_uri(&address, host, user, NULL);
+        Trust trust = { request_get(request, "trust"), NULL, false };
+        Login as = { .user = user, .domain = "", .password = request_get(request, "password"),
+                     .save = password_save(request) == G_PASSWORD_SAVE_NEVER ? G_PASSWORD_SAVE_FOR_SESSION
+                             : G_PASSWORD_SAVE_PERMANENTLY, .trusted = is_trusted, .data = &trust };
+        Mounted mounted = { 0 };
+        ok = do_mount(uri, &as, &mounted, why);
+        GDir *dir = ok ? g_dir_open(mounted.path, 0, NULL) : NULL;
+        for (const char *entry; dir && (entry = g_dir_read_name(dir));) {
+            char *path = g_build_filename(mounted.path, entry, NULL);
+            if (*entry != '.' && g_file_test(path, G_FILE_TEST_IS_DIR)) {
+                Share *share = g_new0(Share, 1);
+                share->name = g_strdup(entry);
+                share->comment = g_strdup("");
+                g_ptr_array_add(found, share);
+            }
+            g_free(path);
+        }
+        if (dir)
+            g_dir_close(dir);
+        mounted_clear(&mounted);
+        g_free(uri);
+        g_free(host);
+        g_free(login);
+        g_free(server);
+        g_free(name);
+        g_free(unc);
+    }
+    if (ok)
+        *reply = share_lines(found);
+    g_ptr_array_free(found, TRUE);
+    address_clear(&address);
+    return ok;
+}
+
 static bool answer(GHashTable *request, char **reply, Refusal *why)
 {
     const char *op = request_get(request, "op"), *prefix = g_getenv("WINEPREFIX");
+    bool other = request_get(request, "remote") != NULL;
     bool (*operation)(GHashTable *, const char *, char **, Refusal *) =
-        !g_strcmp0(op, "mount") ? mount_share : !g_strcmp0(op, "unmount") ? unmount_share
-        : !g_strcmp0(op, "list") ? browse : NULL;
+        !g_strcmp0(op, "mount") ? (other ? mount_folder : mount_share)
+        : !g_strcmp0(op, "unmount") ? (other ? unmount_folder : unmount_share)
+        : !g_strcmp0(op, "list") ? (other ? browse_folders : browse)
+        : !g_strcmp0(op, "name") && other ? name_folder : NULL;
     if (!operation) {
         char *shown = py_repr(op);
         refuse(why, INVALID_PARAMETER, "Unknown request: %s", shown);
@@ -866,7 +1634,7 @@ static bool answer(GHashTable *request, char **reply, Refusal *why)
     /* One at a time: two connections to one share, or one and the watch over
      * them (session/netdrive-watch.c), must not race on its link. A listing
      * touches no link: a server slow to answer holds up no drive. */
-    int lock = operation == browse ? -1 : lock_runtime("win4wine-smb");
+    int lock = operation == browse || operation == browse_folders || operation == name_folder ? -1 : lock_runtime("win4wine-smb");
     bool ok = operation(request, prefix, reply, why);
     unlock_runtime(lock);
     return ok;
@@ -875,6 +1643,8 @@ static bool answer(GHashTable *request, char **reply, Refusal *why)
 static char *subject(GHashTable *request)
 {
     const char *server = request_get(request, "server"), *share = request_get(request, "share");
+    if (request_get(request, "remote"))
+        return g_strdup(request_get(request, "remote"));
     return g_strdup_printf("\\\\%s%s%s", server ? server : "None", share ? "\\" : "", share ? share : "");
 }
 
@@ -958,6 +1728,32 @@ static void check_call(const Json *call, GString *out)
         char *uri = smb_uri(arg_str(args, 0), arg_str(args, 1), arg_str(args, 2), arg_str(args, 3));
         json_quote(out, uri);
         g_free(uri);
+    } else if (!strcmp(f, "parse_remote")) {
+        Address address;
+        if (parse_remote(arg_str(args, 0), &address, &why)) {
+            char *uri = address_uri(&address, address.user), *server = address_server(&address);
+            g_string_append_c(out, '[');
+            json_quote(out, uri);
+            g_string_append(out, ", ");
+            json_quote(out, server);
+            g_string_append(out, ", ");
+            if (address.path)
+                json_quote(out, address.path);
+            else
+                g_string_append(out, "null");
+            g_string_append_c(out, ']');
+            g_free(server);
+            g_free(uri);
+            address_clear(&address);
+        } else
+            g_string_append_printf(out, "%d", why.code);
+    } else if (!strcmp(f, "fingerprint")) {
+        char *print = fingerprint(arg_str(args, 0));
+        if (print)
+            json_quote(out, print);
+        else
+            g_string_append(out, "null");
+        g_free(print);
     } else if (!strcmp(f, "resolve")) {
         char *name = resolve(arg_str(args, 0), known_name, (void *)arg(args, 1));
         json_quote(out, name);
@@ -1021,10 +1817,10 @@ static int check(void)
 int main(int argc, char **argv)
 {
     if (argc != 2 || !strcmp(argv[1], "-h") || !strcmp(argv[1], "--help")) {
-        fputs("usage: smb-connect REQUEST\n\n"
-              "Mount and unmount SMB shares with gvfs, for XP's network drives. REQUEST is a\n"
-              "file of \"key=value\" lines (op=mount, unmount or list; result=, server=, share=,\n"
-              "user=, domain=, password=, save=1, force=1), deleted as soon as it is read.\n", stderr);
+        fputs("usage: net-connect REQUEST\n\n"
+              "Mount and unmount network folders with gvfs, for XP's network drives. REQUEST is a\n"
+              "file of \"key=value\" lines (op=mount, unmount, list or name; result=, server=,\n"
+              "share=, remote=, user=, domain=, password=, save=1, trust=, force=1, letter=), deleted as soon as it is read.\n", stderr);
         return 2;
     }
     if (!strcmp(argv[1], "--check"))
@@ -1032,5 +1828,7 @@ int main(int argc, char **argv)
     /* Only the mounts themselves are of interest: without this the first call
      * starts gvfs's monitors for phones, cameras and online accounts (50 MB). */
     g_setenv("GIO_USE_VOLUME_MONITOR", "unix", FALSE);
+    /* gvfs's texts, which says() compares, are in the session's language. */
+    setlocale(LC_MESSAGES, "");
     return request_serve(argv[1], answer, subject);
 }

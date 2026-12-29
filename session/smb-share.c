@@ -7,7 +7,7 @@
  *   smb-share --clear    take back every entry this made (for samba-setup
  *                        --undo)
  *
- * REQUEST is a file of "key=value" lines, as smb-connect's (request.h), with
+ * REQUEST is a file of "key=value" lines, as net-connect's (request.h), with
  * result=FILE:
  *
  *   op=add       name=, path= (the Linux folder), comment=, writable=1: visitors

@@ -2,7 +2,7 @@
  * (xp-explorer/helpers/linuxhelper.h): a file of "key=value" lines in the
  * user's runtime directory, which may hold a password and goes as soon as it
  * is read, and the answer in the file its result= names. Shared by
- * session/smb-connect.c and session/smb-share.c (bridge-wm/build.sh builds it
+ * session/net-connect.c and session/smb-share.c (bridge-wm/build.sh builds it
  * into each). */
 #ifndef REQUEST_H
 #define REQUEST_H

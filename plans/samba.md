@@ -172,7 +172,7 @@ On the bench, 2026-11-28:
 
 ## Phase 1: as built
 
-How it works: [docs/architecture.md](../docs/architecture.md#network-drives-and-browsing-xp-explorerhelperslunaticnpc-sessionsmb_connectpy).
+How it works: [docs/architecture.md](../docs/architecture.md#network-drives-and-browsing-xp-explorerhelperslunaticnpc-sessionnet-connectc).
 Wine patches 0171 to 0174. Differences from the design above:
 
 - The reconnects at logon are started by `xptray.exe`, which also shows XP's balloon, not by the supervisor.

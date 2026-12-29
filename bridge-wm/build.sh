@@ -102,10 +102,10 @@ helper floppy-format session/floppy-format.c gio-2.0 -I"$root/session" "$root/se
 helper disc-burn session/disc-burn.c gio-2.0 -I"$root/session" "$root/session/request.c" "$root/session/udisks.c"
 # My Network Places: mDNS and SSDP, and network-shortcuts on a change.
 helper network-places session/network-places.c gio-unix-2.0
-# The helpers of the network provider and the share provider (linuxnp.dll,
-# linuxshare.dll), which w4w extras puts beside them in C:\xp\bin: SMB
-# shares mounted with gvfs, and folders shared with Samba's usershares.
-helper smb-connect session/smb-connect.c gio-2.0 -I"$root/session" "$root/session/request.c" \
+# The helpers of the network provider and the share provider (lunaticnp.dll,
+# lunaticshare.dll), which w4w extras puts beside them in C:\xp\bin: network
+# folders mounted with gvfs, and folders shared with Samba's usershares.
+helper net-connect session/net-connect.c gio-2.0 -I"$root/session" "$root/session/request.c" \
     "$root/session/w4w.c" -lm
 helper smb-share session/smb-share.c gio-2.0 -I"$root/session" "$root/session/request.c" \
     "$root/session/w4w.c" -lm
@@ -274,7 +274,7 @@ compile "$root/.local/bridge/lunaticcompat.dll" -std=gnu11 -shared "$helpers/lun
     -lcomctl32 -lole32 -lshell32 -lshlwapi -luser32 -ladvapi32 -luuid
 rm -f "$root/.local/bridge/lunaticcompat.res"
 # XP's network drives: a network provider that mounts SMB shares with gvfs, and
-# its helper beside it (smb-connect, above).
+# its helper beside it (net-connect, above).
 compile "$root/.local/bridge/lunaticnp.dll" -std=gnu11 -shared "$helpers/lunaticnp.c" "$helpers/lunaticnp.def" \
     -Wl,--kill-at -static-libgcc
 # XP's folder sharing: the provider Wine's netapi32 passes shares to (patch

@@ -7,7 +7,7 @@ does not answer, and put back when it does.
 It runs .local/bridge/netdrive-watch (bridge-wm/build.sh), or
 $WIN4WINE_NETDRIVE_WATCH, a step for each line on its input (--steps). The
 server is 127.0.0.1 under the name "laptop" (--hosts), its SMB ports two
-local ones that this test opens and closes (--ports), and smb-connect a
+local ones that this test opens and closes (--ports), and net-connect a
 stand-in that records what it is asked (--connect).
 """
 import os
@@ -21,7 +21,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 WATCH = os.environ.get('WIN4WINE_NETDRIVE_WATCH', str(ROOT / '.local/bridge/netdrive-watch'))
 
-# smb-connect's stand-in: it answers a mount when the folder "alive" names exists.
+# net-connect's stand-in: it answers a mount when the folder "alive" names exists.
 CONNECT = r'''
 import os, sys
 from pathlib import Path

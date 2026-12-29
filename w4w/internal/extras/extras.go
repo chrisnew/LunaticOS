@@ -60,7 +60,7 @@ path as columns and in the task pane's Details section of folder windows, and
 image a CD drive, and on .img, .ima and .vfd files, which makes a floppy disk's
 image A: (linux-launch.exe, iso-mount); network drives over SMB, with
 XP's Map Network Drive and Disconnect dialogs and a network provider of ours
-(lunaticnp.dll, smb-connect); XP's Sharing tab, which shares folders through
+(lunaticnp.dll, net-connect); XP's Sharing tab, which shares folders through
 Samba (ntshrui.dll, lunaticshare.dll, smb-share); our Compatibility tab in
 a program's Properties (lunaticcompat.dll, plans/compatibility-tab.md); Control Panel's User
 Accounts, which opens XP's accounts dialog (our nusrmgr.cpl); Control Panel's
@@ -113,14 +113,15 @@ const Marker = ".xp-extras"
 var (
 	// What goes from .local/bridge to C:\xp\bin.
 	helpers = []string{"xptray.exe", "autoplay.exe", "startmenu.exe", "iexplore.exe", "linux-links.exe", "linux-launch.exe",
-		"linuxcols.dll", "iso-mount", "iso-disc.ico", "floppy-image.ico", "lunaticnp.dll", "smb-connect", "lunaticshare.dll",
+		"linuxcols.dll", "iso-mount", "iso-disc.ico", "floppy-image.ico", "lunaticnp.dll", "net-connect", "lunaticshare.dll",
 		"smb-share", "lunaticaccounts.dll", "account", "lunaticsynth.dll", "lunaticcompat.dll", "floppy-format",
 		"lunaticsvc.dll", "linux-services", "linux-services.msc", "linux-services.ico", "lunaticevents.dll", "linux-events", "firewall", "security",
 		"lunaticcerts.dll", "certificates",
 		"system-restore"}
-	// The Python helpers that C programs took over, taken out of C:\xp\bin.
+	// The Python helpers that C programs took over, and smb-connect, which became
+	// net-connect, taken out of C:\xp\bin.
 	oldHelpers = []string{"iso_mount.py", "smb_connect.py", "smb_share.py", "posix_acl.py", "wine_dacl.py",
-		"account.py"}
+		"account.py", "smb-connect"}
 	// What goes from .local/bridge to the system directory: our nusrmgr.cpl
 	// (xp-explorer/helpers/lunaticusers.c), Control Panel's User Accounts, which
 	// opens XP's dialog in netplwiz.dll in place of XP's HTML panel; our

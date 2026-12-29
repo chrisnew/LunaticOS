@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""session/smb-connect.c (.local/bridge/smb-connect, bridge-wm/build.sh, or
-$WIN4WINE_SMB_CONNECT) with a stand-in for gvfs and a made-up prefix. No Wine,
+"""session/net-connect.c (.local/bridge/net-connect, bridge-wm/build.sh, or
+$WIN4WINE_NET_CONNECT) with a stand-in for gvfs and a made-up prefix. No Wine,
 no gvfs, no server: its functions through --check, and requests with
 WIN4WINE_SMB_GVFS.
 
-    tests/smb_connect.py
+    tests/net_connect.py
 """
 import errno
 import json
@@ -16,16 +16,17 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-CONNECT = os.environ.get('WIN4WINE_SMB_CONNECT', str(ROOT / '.local/bridge/smb-connect'))
+CONNECT = os.environ.get('WIN4WINE_NET_CONNECT', str(ROOT / '.local/bridge/net-connect'))
 
 # Windows' error codes.
 ACCESS_DENIED, BAD_NETPATH, UNEXP_NET_ERR, BAD_NET_NAME, INVALID_PARAMETER = 5, 53, 59, 67, 87
+UNKNOWN_SERVER, CHANGED_SERVER = 1397, 1396
 NO_NETWORK, SESSION_CREDENTIAL_CONFLICT, LOGON_FAILURE, NOT_CONNECTED, OPEN_FILES = 1222, 1219, 1326, 2250, 2401
 MAX_SHARES, COMMENT_CHARS = 200, 80
 
 
 class Helper:
-    """smb-connect's functions, called through its --check."""
+    """net-connect's functions, called through its --check."""
     process = None
 
     def call(self, f, *args):
@@ -59,6 +60,45 @@ class Pure(unittest.TestCase):
         self.assertEqual(helper.smb_uri('laptop', 'My Files #1', 'bob@home', 'WORK GROUP'),
                          'smb://WORK%20GROUP;bob%40home@laptop/My%20Files%20%231')
 
+    def test_addresses(self):
+        for text, uri, server, path in (
+                ('sftp://visitor@nas/srv/files', 'sftp://visitor@nas/srv/files', 'nas@SFTP', '/srv/files'),
+                ('sftp://nas', 'sftp://nas/', 'nas@SFTP', None),
+                ('sftp://nas/', 'sftp://nas/', 'nas@SFTP', None),
+                ('SFTP://nas:2222/a//b/', 'sftp://nas:2222/a/b', 'nas@SFTP@2222', '/a/b'),
+                ('sftp://nas:22/a', 'sftp://nas/a', 'nas@SFTP', '/a'),
+                ('sftp://bob%40home@nas/My%20Files', 'sftp://bob%40home@nas/My%20Files', 'nas@SFTP', '/My Files'),
+                ('sftp://nas/My Files #1', 'sftp://nas/My%20Files%20%231', 'nas@SFTP', '/My Files #1'),
+                ('https://nas/dav', 'davs://nas/dav', 'nas@SSL', '/dav'),
+                ('davs://nas:8443/dav/x', 'davs://nas:8443/dav/x', 'nas@SSL@8443', '/dav/x'),
+                ('http://nas/dav', 'dav://nas/dav', 'nas', '/dav'),
+                ('dav://nas:8080/dav', 'dav://nas:8080/dav', 'nas@8080', '/dav'),
+                ('ftp://nas:2121/pub', 'ftp://nas:2121/pub', 'nas@FTP@2121', '/pub'),
+                ('nfs://10.0.0.2/srv/nfs', 'nfs://10.0.0.2/srv/nfs', '10.0.0.2@NFS', '/srv/nfs'),
+                (r'\\nas@SFTP\srv\files', 'sftp://nas/srv/files', 'nas@SFTP', '/srv/files'),
+                (r'\\nas@sftp@2222\home', 'sftp://nas:2222/home', 'nas@SFTP@2222', '/home'),
+                (r'\\nas@SFTP', 'sftp://nas/', 'nas@SFTP', None),
+                (r'\\nas@SFTP\SftpRoot', 'sftp://nas/', 'nas@SFTP', '/'),
+                (r'\\nas@FTP\ftproot\pub', 'ftp://nas/pub', 'nas@FTP', '/pub'),
+                (r'\\nas@SSL\DavWWWRoot\dav', 'davs://nas/dav', 'nas@SSL', '/dav'),
+                (r'\\nas@SSL@8443\DavWWWRoot\dav\x', 'davs://nas:8443/dav/x', 'nas@SSL@8443', '/dav/x'),
+                (r'\\nas@SSL\dav', 'davs://nas/dav', 'nas@SSL', '/dav'),
+                (r'\\nas\DavWWWRoot\dav', 'dav://nas/dav', 'nas', '/dav'),
+                (r'\\nas@8080\davwwwroot\dav', 'dav://nas:8080/dav', 'nas@8080', '/dav'),
+                (r'\\nas@NFS\files', 'nfs://nas/files', 'nas@NFS', '/files')):
+            self.assertEqual(helper.parse_remote(text), [uri, server, path], text)
+        for text in ('', 'nas', 'gopher://nas/', 'smb://nas/x', 'sftp://', 'sftp:///x', 'sftp://nas:0/', 'sftp://nas:x/',
+                     'sftp://[::1]/', 'sftp://me:secret@nas/', 'sftp://nas/a/../b', 'sftp://nas/a:b', r'\\nas\Public',
+                     r'\\nas@', r'\\@SFTP\x', r'\\nas@SFTP@x\y', r'\\nas@SFTP@22@1\y', r'\\nas@SFTP\..\x', r'\\'):
+            self.assertEqual(helper.parse_remote(text), BAD_NET_NAME, text)
+
+    def test_fingerprint(self):
+        key = 'SHA256:ccNiA/PZlxtg6dKlGRtezqiIWNq5VN6qi0V3F8/quus'
+        self.assertEqual(helper.fingerprint(f'Identität … gesendete Identität ist „{key}“. Wenn'), key)
+        certificate = '89 DA 3C DC 83 B4 12 24 FD 5C B6 44 1E E3 CC 8C 42 DF CE E2'
+        self.assertEqual(helper.fingerprint(f'Fingerprint (SHA1): {certificate}\n\nAre you'), certificate)
+        self.assertIsNone(helper.fingerprint('Are you sure? 12 34'))
+
     def test_resolve(self):
         self.assertEqual(helper.resolve('laptop', ['laptop', 'laptop.local']), 'laptop')
         self.assertEqual(helper.resolve('laptop', ['laptop.local']), 'laptop.local')
@@ -77,6 +117,9 @@ class Pure(unittest.TestCase):
         self.assertEqual(helper.error_code('failed', 'Connection refused', False), BAD_NETPATH)
         self.assertEqual(helper.error_code('not-supported', 'volume doesn’t implement mount', False),
                          NO_NETWORK)
+        self.assertEqual(helper.error_code('failed', 'Host key verification failed', False), CHANGED_SERVER)
+        self.assertEqual(helper.error_code('failed', 'Not a WebDAV enabled share', True), BAD_NET_NAME)
+        self.assertEqual(helper.error_code('permission-denied', 'HTTP Error: Unauthorized', True), LOGON_FAILURE)
         self.assertEqual(helper.error_code('failed', 'something new', True), LOGON_FAILURE)
         self.assertEqual(helper.error_code('failed', 'something new', False), BAD_NETPATH)
 
@@ -87,6 +130,8 @@ class Pure(unittest.TestCase):
         self.assertEqual(helper.link_login(visitor, 'user'), 'visitor')
         self.assertEqual(helper.link_login(visitor, 'domain'), 'laptop')
         self.assertEqual(helper.link_login(gvfs + 'server=a,share=b,user=bob%40home', 'user'), 'bob@home')
+        self.assertEqual(helper.link_login('/run/user/1000/gvfs/sftp:host=nas,user=cr/home', 'user'), 'cr')
+        self.assertEqual(helper.link_login('/run/user/1000/gvfs/dav:host=nas,ssl=true,prefix=%2Fdav', 'user'), '')
 
 
 class Answering(unittest.TestCase):
@@ -129,6 +174,24 @@ errors = (here / 'errors').read_text().splitlines() if (here / 'errors').exists(
 if errors:
     (here / 'errors').write_text('\n'.join(errors[1:]))
     print(errors[0])
+elif call[0] in ('mount', 'mount trusted', 'find') and not call[1].startswith('smb:'):
+    # A server with /srv/files and /home/visitor over sftp and ftp, /dav and /export/files.
+    from urllib.parse import unquote, urlsplit
+    uri = urlsplit(call[1])
+    question = here / 'question'
+    root = {'dav': '/dav', 'davs': '/dav', 'nfs': '/export/files'}.get(uri.scheme, '/')
+    name = f'{uri.scheme}:host={uri.netloc.rpartition("@")[2].replace(":", ",port=")}'
+    name += f',user={uri.username}' if uri.username else ''
+    path = here / 'gvfs' / name
+    if call[0] == 'mount' and question.exists():
+        print(json.dumps({'question': question.read_text()}))
+    elif call[0] == 'find' and not path.exists():
+        print(json.dumps({'error': [2250, 'not mounted']}))
+    else:
+        for folder in ('srv/files/Deep', 'home/visitor', '.hidden') if root == '/' else ('Deep/er',):
+            (path / folder).mkdir(parents=True, exist_ok=True)
+        (path / 'file.txt').write_text('')
+        print(json.dumps({'path': str(path), 'root': root, 'home': '/home/visitor' if root == '/' else root}))
 elif call[0] == 'mount':
     uri, user = call[1], call[2]
     share = uri.rsplit('/', 1)[1].lower()
@@ -153,7 +216,7 @@ class Connections(unittest.TestCase):
         self.gvfs = self.root / 'gvfs.py'
         self.gvfs.write_text(GVFS)
         self.gvfs.chmod(0o755)
-        self.env = dict(os.environ, XDG_RUNTIME_DIR=str(self.root), WINEPREFIX=str(self.prefix),
+        self.env = dict(os.environ, XDG_RUNTIME_DIR=str(self.root), XDG_CONFIG_HOME=str(self.root / 'config'), WINEPREFIX=str(self.prefix),
                         WIN4WINE_SMB_GVFS=str(self.gvfs))
         self.number = 0
         self.log = ''
@@ -265,6 +328,119 @@ class Connections(unittest.TestCase):
         lines = helper.share_lines(shares).split('\n')
         self.assertEqual(len(lines), MAX_SHARES)
         self.assertEqual(lines[0], 'share 000\t' + 'x' * COMMENT_CHARS)
+
+    # What is not SMB ---------------------------------------------------------------
+
+    def connect(self, remote, **more):
+        return self.answer(op='mount', remote=remote, **more)
+
+    def unc(self):
+        """What is linked: {name below unc: gvfs's folder}."""
+        top = self.prefix / 'dosdevices/unc'
+        return {str(path.relative_to(top)): os.path.relpath(os.readlink(path), self.root / 'gvfs')
+                for path in top.rglob('*') if path.is_symlink()}
+
+    def drive(self, letter, target):
+        (self.prefix / 'dosdevices' / f'{letter}:').symlink_to(target)
+
+    def test_folder(self):
+        self.assertEqual(self.connect('sftp://visitor@nas/srv/files')[:2], ['ok', 'unc/nas@SFTP/srv/files'])
+        self.assertEqual(self.calls, [['mount', 'sftp://visitor@nas/srv/files', 'visitor', '', None, False]])
+        self.assertEqual(self.unc(), {'nas@SFTP/srv': 'sftp:host=nas,user=visitor/srv'})
+        self.assertTrue((self.prefix / 'dosdevices/unc/nas@SFTP/srv/files').is_dir())
+        # Without a path: the home folder, as gvfs says it.
+        self.assertEqual(self.connect('sftp://visitor@nas')[1], 'unc/nas@SFTP/home/visitor')
+        # By its UNC name, which has no user: the one it is connected as. In any case of letters.
+        self.assertEqual(self.connect(r'\\NAS@sftp\SRV')[1], 'unc/nas@SFTP/srv')
+        self.assertEqual(self.calls[-1][1:3], ['sftp://visitor@NAS/SRV', 'visitor'])
+        self.assertEqual(self.connect('sftp://visitor@nas/srv', user='somebody')[1], str(SESSION_CREDENTIAL_CONFLICT))
+        # The server's root has a name of its own.
+        self.assertEqual(self.connect('ftp://nas:2121/')[1], 'unc/nas@FTP@2121/home/visitor')
+        self.assertEqual(self.connect(r'\\nas@FTP@2121\FtpRoot')[1], 'unc/nas@FTP@2121/FtpRoot')
+        self.assertEqual(self.unc()['nas@FTP@2121/FtpRoot'], 'ftp:host=nas,port=2121')
+
+    def test_folder_below_the_root(self):
+        self.assertEqual(self.connect('https://nas/dav/Deep/er')[1], 'unc/nas@SSL/DavWWWRoot/dav/Deep/er')
+        self.assertEqual(self.connect('nfs://nas/export/files')[1], 'unc/nas@NFS/export/files')
+        self.assertEqual(self.connect('nfs://nas/export/files/Deep')[1], 'unc/nas@NFS/export/files/Deep')
+        self.assertEqual(self.unc(), {'nas@SSL/DavWWWRoot/dav': 'davs:host=nas', 'nas@NFS/export/files': 'nfs:host=nas'})
+        # WebDAV without a tag, beside an SMB share of the same computer.
+        self.answer(op='mount', server='nas', share='Public')
+        self.assertEqual(self.connect('http://nas/dav')[1], 'unc/nas/DavWWWRoot/dav')
+        self.assertEqual(self.answer(op='unmount', remote=r'\\nas\DavWWWRoot\dav')[0], 'ok')
+        self.assertEqual(os.listdir(self.prefix / 'dosdevices/unc/nas'), ['Public'])
+
+    def test_folder_that_is_not_there(self):
+        self.assertEqual(self.connect('sftp://nas/srv/nothing')[1], str(BAD_NET_NAME))
+        self.assertEqual(self.connect('https://nas/dav/file.txt')[1], str(BAD_NET_NAME))
+        self.assertEqual(self.connect('https://nas/other')[1], str(BAD_NET_NAME))
+        self.assertEqual(self.connect('gopher://nas/')[1], str(BAD_NET_NAME))
+        self.assertEqual(self.connect('sftp://me:do-not-log@nas/')[1], str(BAD_NET_NAME))
+        self.assertFalse((self.prefix / 'dosdevices/unc').exists())
+
+    def test_folder_name(self):
+        self.assertEqual(self.answer(op='name', remote='sftp://visitor@nas')[1], str(NOT_CONNECTED))
+        self.connect('sftp://visitor@nas')
+        self.assertEqual(self.answer(op='name', remote='sftp://visitor@nas')[:2], ['ok', 'unc/nas@SFTP/home/visitor'])
+        self.assertEqual(self.answer(op='name', server='laptop', share='x')[1], str(INVALID_PARAMETER))
+
+    def test_folder_disconnected(self):
+        srv, home = self.connect('sftp://visitor@nas/srv/files')[1], self.connect('sftp://visitor@nas')[1]
+        self.drive('s', srv)
+        self.drive('t', srv + '/Deep')
+        self.drive('u', home)
+        unmounts = lambda: [call for call in self.calls if call[0] == 'unmount']
+        disconnect = lambda letter, **more: self.answer(op='unmount', letter=letter, remote=r'\\nas@SFTP\srv\files', **more)
+        self.assertEqual(disconnect('')[1], str(NOT_CONNECTED))   # by its name, but drives are on it
+        # T: is in the same linked folder, and keeps it.
+        self.assertEqual(disconnect('S')[0], 'ok')
+        self.assertIn('nas@SFTP/srv', self.unc())
+        (self.prefix / 'dosdevices/s:').unlink()
+        with open(self.root / 'gvfs/sftp:host=nas,user=visitor/srv/files/open', 'w'):
+            self.assertEqual(disconnect('T')[1], str(OPEN_FILES))
+        # U: is on the same mount, by another link: that stays, and the mount too.
+        self.assertEqual(disconnect('T')[0], 'ok')
+        self.assertEqual(list(self.unc()), ['nas@SFTP/home'])
+        self.assertEqual(unmounts(), [])
+        self.assertEqual(self.answer(op='unmount', letter='U', remote=r'\\nas@SFTP\home\visitor')[0], 'ok')
+        self.assertEqual(unmounts(), [['unmount', str(self.root / 'gvfs/sftp:host=nas,user=visitor'), False]])
+        self.assertFalse((self.prefix / 'dosdevices/unc/nas@SFTP').exists())
+        self.assertTrue((self.prefix / 'dosdevices/unc').is_dir())
+        self.assertEqual(self.answer(op='unmount', letter='U', remote=r'\\nas@SFTP\home\visitor')[1], str(NOT_CONNECTED))
+
+    def test_unknown_server(self):
+        key = 'SHA256:ccNiA/PZlxtg6dKlGRtezqiIWNq5VN6qi0V3F8/quus'
+        (self.root / 'question').write_text(f'The identity sent by the remote computer is “{key}”.')
+        self.assertEqual(self.connect('sftp://nas')[:3], ['error', str(UNKNOWN_SERVER), key])
+        self.assertEqual(self.connect('sftp://nas', trust='SHA256:' + 'x' * 43)[1], str(UNKNOWN_SERVER))
+        self.assertEqual(self.connect('sftp://nas', trust=key)[0], 'ok')
+        self.assertFalse((self.root / 'config').exists())   # ssh keeps its own
+
+    def test_certificates(self):
+        first, second = ' '.join(['89'] * 20), ' '.join(['AB'] * 20)
+        kept = self.root / 'config/win4wine/trusted-certificates'
+        question = self.root / 'question'
+        question.write_text(f'Fingerprint (SHA1): {first}\n')
+        self.assertEqual(self.connect('https://nas/dav')[1:3], [str(UNKNOWN_SERVER), first])
+        self.assertFalse(kept.exists())
+        self.assertEqual(self.connect('https://nas/dav', trust=first)[0], 'ok')
+        self.assertEqual(kept.read_text(), f'nas:443 {first}\n')
+        # From now on without a question, but for this server and port only.
+        self.assertEqual(self.connect('https://nas/dav')[0], 'ok')
+        self.assertEqual(self.connect('https://nas:8443/dav')[1], str(UNKNOWN_SERVER))
+        self.connect('https://nas:8443/dav', trust=first)
+        # Another certificate asks again, and replaces the old one.
+        question.write_text(f'Fingerprint (SHA1): {second}\n')
+        self.assertEqual(self.connect('https://nas/dav')[1:3], [str(UNKNOWN_SERVER), second])
+        self.connect('https://nas/dav', trust=second)
+        self.assertEqual(kept.read_text(), f'nas:8443 {first}\nnas:443 {second}\n')
+        self.assertEqual(kept.stat().st_mode & 0o777, 0o600)
+
+    def test_folders_of_a_server(self):
+        self.assertEqual(self.answer(op='list', remote=r'\\nas@SFTP'), ['ok', 'home\t', 'srv\t', ''])
+        self.assertEqual(self.answer(op='list', remote=r'\\nas@NFS')[0], 'ok')
+        self.refuse(LOGON_FAILURE, 'Password dialog cancelled')
+        self.assertEqual(self.answer(op='list', remote=r'\\nas@SFTP')[1], str(LOGON_FAILURE))
 
     def test_main(self):
         reply = self.answer(op='nothing', server='laptop', password='do-not-log')

@@ -1,9 +1,10 @@
 # Plan: network folders over SFTP, WebDAV, FTP and NFS
 
-Status (2026-12-29): in work on branch `network-folders` (made from `next`, merged back into it). Task 0, the probes, is done
-on the bench: all four protocols mount, XP's wizard passes a URL on unchanged, and XP's Explorer opens `\\nas@SFTP\srv\files`
-([Findings](#findings)). The design below was revised with what they showed. Next: task 1, the helper. Decisions D1 to D4 were
-answered by the user on 2026-12-06 ([Decisions](#decisions)); PR #4 is closed with a pointer here (task 9 is open to its author).
+Status (2026-12-30): in work on branch `network-folders` (made from `next`, merged back into it; the user confirmed `next`
+on 2026-12-29). Done on the bench: task 0 (the probes, [Findings](#findings)), 1b (Wine L0094) and 1 (the helper
+`net-connect`, which connects all four protocols to the test servers). Next: task 2, the providers, and `netdrive-watch`
+(in task 3). Decisions D1 to D4 were answered by the user on 2026-12-06 ([Decisions](#decisions)); PR #4 is closed with a
+pointer here (task 9 is open to its author). Nothing is on the EeePC, and nothing is pushed.
 
 Goal: XP's own network UI reaches servers that are not SMB the way it already reaches SMB ([plans/samba.md](samba.md)):
 
@@ -34,8 +35,8 @@ From [IDEAS.md](../IDEAS.md) "Network Drives over sftp, etc." and samba.md's des
 
 ## What exists (read 2026-12-06, names as of 2026-12-29)
 
-- **The SMB path** ([docs/architecture.md](../docs/architecture.md#network-drives-and-browsing-xp-explorerhelperslunaticnpc-sessionsmb-connectc)):
-  `lunaticnp.dll` (provider "Microsoft Windows Network", `WNNC_NET_LANMAN`) starts `session/smb-connect.c` through a
+- **The SMB path** ([docs/architecture.md](../docs/architecture.md#network-drives-and-browsing-xp-explorerhelperslunaticnpc-sessionnet-connectc)):
+  `lunaticnp.dll` (provider "Microsoft Windows Network", `WNNC_NET_LANMAN`) starts `session/smb-connect.c` (now `net-connect.c`) through a
   request file; it mounts `smb://…` with gvfs, links `dosdevices/unc/SERVER/share` and the letter (mountmgr, `DRIVE_REMOTE`).
   Passwords: credui's "Connect to" (patch 0173). Reconnect at logon: `xptray.exe` reads `HKCU\Network` (patch 0171).
   `session/netdrive-watch.c` probes ports 445/139 every 5 s and drops the link of a server that is gone (with patch 0174).
@@ -143,8 +144,8 @@ Explorer. `http(s)://` stays the browser's: WebDAV over HTTP is only reached thr
 | # | Task | Status | Where checked | Commit | Notes |
 |---|---|---|---|---|---|
 | 0 | Probes (below) | done 2026-12-29 | bench | the commit that says so | [Findings](#findings) |
-| 1 | `net-connect.c`: protocol-neutral, URL ↔ UNC names, links, trust, tests | open | - | - | |
-| 1b | Wine L0094: mpr keeps the answer of the provider that knew the name | open | - | - | needed as soon as there are two providers |
+| 1 | `net-connect.c`: protocol-neutral, URL ↔ UNC names, links, trust, tests | done 2026-12-30 | bench | the commit that says so | `tests/net_connect.py` (30 tests); against `bench.sh files`: [Findings](#findings) |
+| 1b | Wine L0094: mpr keeps the answer of the provider that knew the name | done 2026-12-30 | bench, without the session | 131e8ee0 | `tests/net-providers.c`; in the session with task 2 |
 | 2 | Providers per protocol, "Security Alert" | open | - | - | |
 | 3 | SFTP: map, disconnect, reconnect at logon, netdrive-watch port, `openssh-client` in setup.sh | open | - | - | first protocol, the demo's |
 | 4 | WebDAV (`dav`, `davs`) | open | - | - | |
@@ -256,3 +257,18 @@ On the bench, 2026-12-29, with `tools/bench/files-peer.sh` as the server.
 
 For the test server: nfs-ganesha runs without privileges only with its in-memory file system (`FSAL MEM`), since neither
 overlayfs nor a bind mount gives it file handles in a rootless container; `libnfs-utils` fills it.
+
+### The helper against the test servers (task 1, 2026-12-30)
+
+`net-connect` with a prefix of its own, on the bench, against `bench.sh files` and the Samba computer:
+
+| Request | Answer |
+|---|---|
+| `sftp://visitor@nas`, unknown key | 1397 with the key's `SHA256:…` in 0.14 s; again with `trust=`: `unc/nas@SFTP/home/visitor` in 0.36 s |
+| `\\nas@SFTP\srv\files` after that | the same mount, as visitor, in 11 ms |
+| a folder that is not there; a wrong password; a closed port; an unknown name | 67; 1326; 53; 53 |
+| `https://nas/dav`, own certificate | 1397 with the SHA-1 print; with `trust=`: `unc/nas@SSL/DavWWWRoot/dav`, and a line in `trusted-certificates` |
+| `http://nas/open`, `ftp://nas`, `nfs://nas/files` | `unc/nas/DavWWWRoot/open`, `unc/nas@FTP/FtpRoot`, `unc/nas@NFS/files`, each under 40 ms |
+| the shares of the Samba computer (`server=laptop`) | as before |
+
+A login with a wrong password on an SFTP server takes 1.8 s (ssh's own delay).
