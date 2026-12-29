@@ -20,9 +20,11 @@
   and then the lists that the Sharing tab's "private" and the shares' rights need are not kept. `scripts/setup.sh` warns when
   the feature is missing. Check it with `sudo dumpe2fs -h /dev/DEVICE | grep ea_inode` (the device of `findmnt -T ~`). Make
   the file system with `mkfs.ext4 -O ea_inode`, or add it to an existing one with `sudo tune2fs -O ea_inode /dev/DEVICE`,
-  then run `sudo e2fsck -f /dev/DEVICE`, both with the file system unmounted (the root file system from a live system), and
-  after a backup. Without it everything else still
-  works, with shorter lists.
+  then run `sudo e2fsck -f /dev/DEVICE`, both with the file system unmounted and after a backup. **Never do this to the file
+  system that holds `/boot`**: GRUB cannot read one with `ea_inode`, and the machine does not start any more ("unknown
+  filesystem"). So it is for a `/home` on a partition of its own, or a root file system beside a separate `/boot`; then
+  run `sudo update-grub` before the next start, because the boot menu took its font from the root file system. Without `ea_inode`
+  everything else still works, with shorter lists.
 
 ## 1. Set everything up
 
