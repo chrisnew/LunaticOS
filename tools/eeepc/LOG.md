@@ -112,7 +112,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - **Why:** setup's warning: without it an extended attribute holds about 4 KB, and a longer access list of a shared folder is not kept.
 - **Result:** attributes of 8000 and 60000 bytes are kept and read back; `w4w xattr-probe` passes; no ext4 errors. **GRUB 2.12 cannot read a file system with the feature** ("unknown filesystem"). It does not need to here:
   `/boot` is `/dev/sda1`, without it. `update-grub` was needed, because the menu loaded its font from `/`; it now names `root=PARTUUID=d0024a6d-03` instead of the UUID. Tried first in a virtual machine with a separate `/boot`, on
-  6.12.122 and 7.3.8: starts, a forced `e2fsck` finds nothing, the attributes survive. With `/boot` on `/` the machine did not start any more. **Not yet started from on the EeePC.**
+  6.12.122 and 7.3.8: starts, a forced `e2fsck` finds nothing, the attributes survive. With `/boot` on `/` the machine did not start any more. **Restarted on 2026-12-29, 17:54** (the user): starts with `root=PARTUUID=d0024a6d-03`, `/` clean (the normal check, not a forced one) and mounted without errors, no failed units, 52 s.
 - **If it does not start:** `e` at GRUB's menu and `root=/dev/sda3` in the `linux` line. **Undo:** `sudo debugfs -w -R 'feature -ea_inode' /dev/sda3` (tune2fs refuses; only while no file has a long attribute, better from a live system),
   then `sudo update-grub`.
 - **Setup:** no: setup does not change file systems, it warns, and INSTALL.md says how (corrected with this entry: not with `/boot` on it).
