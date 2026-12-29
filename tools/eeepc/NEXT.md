@@ -13,8 +13,8 @@ what is installed.
 **The user's go (2026-12-29, about 22:00):** wait until the other sessions are finished, collect everything, build it once, and when it
 is ready log the EeePC off and deploy it all in one go. That covers the log-off, the checkout, Wine and `scripts/setup.sh` for this
 collected deployment only; it names no reboot, and driving the session afterwards still needs asking. The session "Next deploy
-staging" does it. Nothing is built yet. It waits for the three branches under "Not ready"; the numbers given out:
-certificates Wine L0081 to L0084 and L0089 and extras 112, Outlook XP's web pages L0085 to L0087, Start menu defaults none (L0088 is free); extras
+staging" does it. Nothing is built yet. It waits for the branches under "Not ready"; the numbers given out:
+certificates Wine L0081 to L0084 and L0089 and extras 114, Outlook XP's web pages L0085 to L0087, Start menu defaults none (L0088 is free); extras
 otherwise the next free one at the merge.
 
 ## Ready
@@ -28,6 +28,7 @@ otherwise the next free one at the merge.
 | Outlook Today shows appointments, tasks and message counts ([plan](../../plans/outlook.md#after-the-plan-outlook-today-is-filled); Wine L0085 to L0087, bench 2026-12-29) | a new Wine **and** the prefix steps after it; extras' `Version` is unchanged, no bridge, no `w4w`. Then check: Outlook, Outlook Today shows the message counts, and an appointment made for today appears there |
 | The Start menu's Internet and E-mail follow Linux's defaults, both ways ([plan](../../plans/default-programs.md); 1fdc58e1, bench 2026-12-29) | the bridge (`linux-apps`, `linux-clients.exe`, the proxy, the supervisor), `w4w` and extras 113, so the prefix steps and a new session; no new Wine. Then check: "Internet" is Chromium with its icon and opens it; `linux-apps.log` names XP's standard browser and mail program. With the user's yes for driving it: the picture (`default-programs-*.png` are from the bench) |
 | The taskbar groups Linux windows by program, no longer as "3 proxy" (9bb53578, Wine L0080, WM and proxy; bench 2026-12-29) | a new Wine **and** the bridge, both (with only one of them it stays "proxy"), so a log-off; extras' `Version` is unchanged. Then check: xterm, xclock and xeyes have a button each; with many terminals open they become "N xterm" with xterm's icon. Take the picture there for [showcase.md](../../docs/showcase.md) (`taskbar-linux-groups.png` is from the bench) |
+| Certificates in Administrative Tools: XP's console changes the certificates that Linux trusts, and Chromium follows ([plan](../../plans/certificates.md), task 6; Wine L0081 to L0084 and L0089; bench 2026-12-29) | a new Wine, the bridge, two more files from the XP CD (`certmgr.dll`, `certcli.dll`: `w4w extract --missing`), extras 114, and `account-setup` with sudo (the root helper, its polkit action, the hook of `update-ca-certificates`); `scripts/setup.sh --media` with the XP ISO does all of it. A log-off. Then check with a made-up authority: import it (the real password prompt), how long that takes on the Atom, whether the running Chromium and `openssl` trust it, then delete it and see that the bundle has as many certificates as before; the picture |
 
 **On a slow network** send the release build with `rsync -az --checksum --copy-dest=../wine-install .local/wine-install-release/ cr-eeepc:win4wine/.local/wine-install.rsync/` (1 MB in a minute; the full copy of
 `--deploy` ran at 90 kB/s at the event), check it with `rsync -anc --delete`, and rename it to `wine-install.incoming`. Always **before the checkout moves**, or setup builds Wine there.
@@ -37,7 +38,6 @@ otherwise the next free one at the merge.
 | What | Waits for |
 |---|---|
 | Burning CDs (`plans/disc-burning.md`, tasks 1 to 3 in `next` since 2026-12-28 with Wine L0061) | its tasks 4 to 6; what is there shows nothing by itself |
-| Certificates: XP's console changes what Linux and Chromium trust (branch `worktree-bridge-cse_014XLsN81Y1afzBSYnTM15dp`) | goes along: its last bench checks and the merge. It will need a new Wine, the bridge, two files from the XP CD and account-setup with sudo (setup runs both) |
 
 ## To add
 

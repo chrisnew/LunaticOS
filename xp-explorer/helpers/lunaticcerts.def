@@ -1,0 +1,4 @@
+LIBRARY lunaticcerts.dll
+EXPORTS
+    RootStoreProviderChange@12
+    RootStoreProviderChanged@0

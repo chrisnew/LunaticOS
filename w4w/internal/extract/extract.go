@@ -196,11 +196,12 @@ var files = concat(
 		"agt0409.dll", "agt0407.dll", "agt0411.dll"), "agent"),
 	// XP's Management Console, which shows our Linux Services (`w4w extras`,
 	// plans/mmc.md), and XP's snap-ins that work here: Services and Shared
-	// Folders (filemgmt.dll, with shrpubw.exe, the wizard behind New File Share)
-	// and Event Viewer (els.dll). aclui.dll is its page
+	// Folders (filemgmt.dll, with shrpubw.exe, the wizard behind New File Share),
+	// Event Viewer (els.dll) and Certificates (certmgr.dll, with certcli.dll, which it
+	// links to). aclui.dll is Shared Folders' page
 	// of permissions: Wine's shows no check boxes and changes nothing.
 	fromKeys(keys("mmc.exe", "mmcbase.dll", "mmcndmgr.dll", "mfc42u.dll", "filemgmt.dll", "els.dll", "aclui.dll",
-		"shrpubw.exe"), "mmc"),
+		"shrpubw.exe", "certmgr.dll", "certcli.dll"), "mmc"),
 	// Scheduled Tasks, the folder and its wizard, on Wine's scheduler (`w4w
 	// extras`, plans/control-panel.md).
 	fromKeys(keys("mstask.dll"), "tasks"),
@@ -394,7 +395,8 @@ func missingGroups(output string) []string {
 		"midi":       {"midi/gm.dls"},
 		"directplay": {"directplay/dplayx.dll", "directplay/dpwsockx.dll", "directplay/dplaysvr.exe"},
 		"mmc": {"mmc/mmc.exe", "mmc/mmcbase.dll", "mmc/mmcndmgr.dll", "mmc/mfc42u.dll",
-			"mmc/filemgmt.dll", "mmc/els.dll", "mmc/aclui.dll", "mmc/shrpubw.exe"},
+			"mmc/filemgmt.dll", "mmc/els.dll", "mmc/aclui.dll", "mmc/shrpubw.exe",
+			"mmc/certmgr.dll", "mmc/certcli.dll"},
 		"tasks":    {"tasks/mstask.dll"},
 		"security": {"security/wscui.cpl", "security/wuaucpl.cpl"},
 		"backup":   {"backup/ntbackup.exe", "backup/ntmsapi.dll", "mmc/mfc42u.dll"},

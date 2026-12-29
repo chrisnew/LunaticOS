@@ -193,6 +193,16 @@ user's own programs under Application. Linux decides who may read them: members 
 
 *EeePC, 2026-12-25 (repo 3b317ce8); the wizard on the bench, 2026-12-25.*
 
+## Certificates that Linux trusts, in XP's console
+
+Certificates, also in Administrative Tools, is XP's own console for the certificates of the computer, and here that computer is Linux
+([plan](../plans/certificates.md)). An authority imported into Trusted Root Certification Authorities is trusted by Linux programs and by
+Chromium, which takes it over while it is running. Deleting one ends that, for Debian's own too. An authority added in a terminal shows up in the console.
+
+<img src="images/showcase/certificates-console.png" alt="XP's Certificates console for the local computer: Trusted Root Certification Authorities with Debian's certificates and, selected, Home Server Authority, which was imported there" width="800" />
+
+*Bench, 2026-12-29.*
+
 ## Linux Services in XP's Management Console
 
 Start » All Programs » Accessories » System Tools » Linux Services opens XP's own Management Console (`mmc.exe`) with a snap-in of

@@ -125,6 +125,9 @@ helper linux-events session/linux-events.c gio-2.0 -I"$root/session" "$root/sess
 helper firewall session/firewall.c gio-2.0 -I"$root/session" "$root/session/request.c"
 # The helper of Security Center (wscui.cpl), in C:\xp\bin too: it reads what is switched on.
 helper security session/security.c gio-2.0 -I"$root/session" "$root/session/request.c"
+# The helper of the certificates' provider (lunaticcerts.dll), beside it in C:\xp\bin too: it has
+# the root helper change what Linux trusts, through pkexec. plans/certificates.md
+helper certificates session/certificates.c gio-2.0 -I"$root/session" "$root/session/request.c"
 # What rstrui.exe runs, in C:\xp\bin too: it opens Timeshift as System Restore.
 helper system-restore session/restore.c glib-2.0
 # The programs that run as root, through pkexec, for XP's User Accounts, for the
@@ -150,6 +153,7 @@ root_helper win4wine-shares session/shares-root.c
 root_helper win4wine-firewall session/firewall-root.c
 root_helper win4wine-restore session/restore-root.c
 root_helper win4wine-updates session/updates-root.c
+root_helper win4wine-certificates session/certificates-root.c
 helper account-setup session/account-setup.c glib-2.0
 # Samba set up for XP's folder sharing (scripts/setup.sh runs it as root).
 helper samba-setup session/samba-setup.c glib-2.0
@@ -286,6 +290,10 @@ i686-w64-mingw32-windres -I "$messages" "$messages/lunaticevents.rc" -O coff -o 
 compile "$root/.local/bridge/lunaticevents.dll" -std=gnu11 -shared "$helpers/lunaticevents.c" \
     "$helpers/lunaticevents.def" "$messages/lunaticevents.res" -Wl,--kill-at -static-libgcc -ladvapi32
 rm -rf -- "$messages"
+# XP's Certificates console: the provider that Wine's crypt32 tells about changes of the computer's
+# trusted roots, and its helper beside it (certificates, above). plans/certificates.md
+compile "$root/.local/bridge/lunaticcerts.dll" -std=gnu11 -shared "$helpers/lunaticcerts.c" \
+    "$helpers/lunaticcerts.def" -Wl,--kill-at -static-libgcc -lcrypt32 -luser32
 # A MIDI output device on DirectMusic's synth with XP's gm.dls, which winmm
 # loads from Drivers32 (Wine patch 0207, plans/accessories.md).
 compile "$root/.local/bridge/lunaticsynth.dll" -std=gnu11 -shared -D_WIN32_WINNT=0x0602 "$helpers/lunaticsynth.c" \

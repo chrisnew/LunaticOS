@@ -51,10 +51,15 @@ static BOOL user_id(unsigned long *uid)
     return TRUE;
 }
 
+/* A request's bytes at most, unless the DLL needs more. */
+#ifndef REQUEST_BYTES
+#define REQUEST_BYTES 4096
+#endif
+
 /* A request's lines, "key=value" in UTF-8. */
 struct request
 {
-    char text[4096];
+    char text[REQUEST_BYTES];
     size_t length;
     BOOL overflow;
 };

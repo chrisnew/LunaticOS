@@ -19,6 +19,7 @@ import (
 	osuser "os/user"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -74,7 +75,9 @@ needs too (plans/outlook.md); XP's Management Console with our Linux Services
 (lunaticsvc.dll, linux-services, plans/mmc.md) and XP's Services, Shared Folders and Event
 Viewer (lunaticevents.dll, linux-events); XP's Scheduled Tasks and Backup;
 our Windows Firewall (firewall.cpl, firewall) and XP's Security Center and
-Automatic Updates (our wscui.cpl and wuaucpl.cpl, security; plans/control-panel.md); and
+Automatic Updates (our wscui.cpl and wuaucpl.cpl, security; plans/control-panel.md);
+XP's Certificates, which changes Linux's too (lunaticcerts.dll, certificates;
+plans/certificates.md); and
 lx, which runs Linux programs in the Command Prompt (lx.exe, lx-run; plans/lx.md). This applies them to a prefix made by w4w create, with
 w4w xp-prefix's own code, and again when they change.
 
@@ -92,7 +95,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "113"
+const Version = "114"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -113,6 +116,7 @@ var (
 		"linuxcols.dll", "iso-mount", "iso-disc.ico", "floppy-image.ico", "lunaticnp.dll", "smb-connect", "lunaticshare.dll",
 		"smb-share", "lunaticaccounts.dll", "account", "lunaticsynth.dll", "lunaticcompat.dll", "floppy-format",
 		"lunaticsvc.dll", "linux-services", "linux-services.msc", "linux-services.ico", "lunaticevents.dll", "linux-events", "firewall", "security",
+		"lunaticcerts.dll", "certificates",
 		"system-restore"}
 	// The Python helpers that C programs took over, taken out of C:\xp\bin.
 	oldHelpers = []string{"iso_mount.py", "smb_connect.py", "smb_share.py", "posix_acl.py", "wine_dacl.py",
@@ -739,15 +743,28 @@ const (
 // image lists that Wine's comctl32 cannot read, so ours are made from Linux
 // Services' (consoleFile). They go into both system directories: the shell
 // finds them in the 32-bit one, and MMC, which knows 64-bit Windows, opens that
-// path in the other.
-var consoles = []struct{ title, dll, snapin, id, file, icon, description string }{
+// path in the other. A state is what the snap-in keeps in its file, in base64. One
+// without a description has no link in Administrative Tools, only its name for Run, as on XP.
+var consoles = []struct{ title, dll, snapin, id, file, icon, state, description string }{
 	{"Services", "filemgmt.dll", "{58221C66-EA27-11CF-ADCF-00AA00A80033}", "{6D2A7F14-3C0E-4B7E-9D55-1F0E528A7701}",
-		"services.msc", `C:\xp\mmc\filemgmt.dll|0`, "Start, stop, and configure Windows services."},
+		"services.msc", `C:\xp\mmc\filemgmt.dll|0`, "", "Start, stop, and configure Windows services."},
 	{"Shared Folders", "filemgmt.dll", "{58221C65-EA27-11CF-ADCF-00AA00A80033}", "{6D2A7F15-3C0E-4B7E-9D55-1F0E528A7701}",
-		"fsmgmt.msc", `C:\xp\mmc\filemgmt.dll|1`, "See who uses this computer's shared folders and their open files."},
+		"fsmgmt.msc", `C:\xp\mmc\filemgmt.dll|1`, "", "See who uses this computer's shared folders and their open files."},
 	{"Event Viewer", "els.dll", "{975797FC-4E2A-11D0-B702-00C04FD8DBF7}", "{6D2A7F16-3C0E-4B7E-9D55-1F0E528A7701}",
-		"eventvwr.msc", `C:\xp\mmc\els.dll|0`, "Display the messages of the Linux system and its programs."},
+		"eventvwr.msc", `C:\xp\mmc\els.dll|0`, "", "Display the messages of the Linux system and its programs."},
+	// Without a state the certificates are the current user's, which count for Windows
+	// programs only; the computer's are those of Linux (plans/certificates.md).
+	{"Certificates", "certmgr.dll", certificatesSnapin, "{6D2A7F17-3C0E-4B7E-9D55-1F0E528A7701}",
+		"certmgr.msc", "", "", ""},
+	{"Certificates", "certmgr.dll", certificatesSnapin, "{6D2A7F18-3C0E-4B7E-9D55-1F0E528A7701}",
+		"certlm.msc", `C:\xp\mmc\certmgr.dll|0`, localComputer, "See and change which certificates this computer trusts."},
 }
+
+const (
+	certificatesSnapin = "{53D6AB1D-2488-11D1-A28C-00C04FB94F17}"
+	// "Computer account", "Local computer", as the snap-in's own wizard saves them.
+	localComputer = "EScAAGUAAAAAAAIAAAAAAAAAAAAAAAAAAgAAAAAAAgAAAAAA"
+)
 
 // The IDs in linux-services.msc that another console has others for: the
 // file's own, and the snap-in's.
@@ -756,7 +773,13 @@ const servicesConsole = "{6D2A7F12-3C0E-4B7E-9D55-1F0E528A7701}"
 // consoleFile makes a console of the text of linux-services.msc: another
 // snap-in under another title. Without the Extended view, a web page beside
 // the list, which stays empty here.
-func consoleFile(text, title, snapin, id string) string {
+func consoleFile(text, title, snapin, id, state string) string {
+	if state != "" {
+		text = strings.Replace(text, "            <ComponentDatas/>\n", "            <ComponentDatas>\n              <ComponentData>\n"+
+			`                <GUID Name="Snapin">`+snapin+"</GUID>\n"+`                <Stream BinaryRefIndex="1"/>`+
+			"\n              </ComponentData>\n            </ComponentDatas>\n", 1)
+		text = strings.Replace(text, "  </BinaryStorage>", "    <Binary>\n"+state+"\n    </Binary>\n  </BinaryStorage>", 1)
+	}
 	return strings.NewReplacer(servicesConsole, id, servicesSnapin, snapin, "Linux Services", title,
 		`AllExtensionsEnabled="true"/>`, `AllExtensionsEnabled="false"><Extensions/></Snapin>`).Replace(text)
 }
@@ -773,6 +796,20 @@ func eventLogRegistry() string {
 		r.AddMulti(service+`\`+log, "Sources", nil)
 	}
 	return r.Text() + "[-HKEY_LOCAL_MACHINE\\System\\CurrentControlSet\\Services\\Eventlog\\Parameters]\r\n\r\n"
+}
+
+// rootStoreRegistry names our provider of the computer's trusted certificates
+// (xp-explorer/helpers/lunaticcerts.c, Wine patch L0082), and makes the
+// certificate stores that every XP has: Certificates lists those that have a key.
+func rootStoreRegistry() string {
+	r := xpprefix.NewReg()
+	r.Add(`HKLM\Software\win4wine`, "RootStoreProvider", `C:\xp\bin\lunaticcerts.dll`)
+	for _, store := range []string{"MY", "Root", "Trust", "CA", "TrustedPublisher", "Disallowed", "AuthRoot", "TrustedPeople"} {
+		for _, hive := range []string{"HKCU", "HKLM"} {
+			r.AddKey(hive + `\Software\Microsoft\SystemCertificates\` + store)
+		}
+	}
+	return r.Text()
 }
 
 // hasConsole is whether XP's Management Console was extracted.
@@ -841,7 +878,7 @@ func installConsole(assets, prefix, wine string) {
 	}
 	// "Run as...", which it adds, has nobody to run it as.
 	texts := []string{"Windows Registry Editor Version 5.00\r\n\r\n[-HKEY_CLASSES_ROOT\\MSCFile\\shell\\RunAs]\r\n\r\n",
-		consoleRegistry().Text(), eventLogRegistry()}
+		consoleRegistry().Text(), eventLogRegistry(), rootStoreRegistry()}
 	regedits(wine, prefix, append(texts, adminToolsRegistry(assets)...)...)
 	xpprefix.SaveShortcut(wine, prefix, env(prefix), xpprefix.AccessoryLink(assets, prefix, "system", "Linux Services.lnk"),
 		`C:\xp\mmc\mmc.exe`, `/32 "C:\xp\bin\linux-services.msc"`, `C:\xp\mmc`, `C:\xp\bin\linux-services.ico`,
@@ -854,11 +891,20 @@ func installConsole(assets, prefix, wine string) {
 			fmt.Printf("* Left out: %s, which was not extracted\n", c.title)
 			continue
 		}
-		dlls = append(dlls, `C:\xp\mmc\`+c.dll)
+		title := c.title
+		if c.state == localComputer {
+			title += " (Local Computer)" // as the snap-in calls it when it is added by hand
+		}
+		if dll := `C:\xp\mmc\` + c.dll; !slices.Contains(dlls, dll) {
+			dlls = append(dlls, dll)
+		}
 		// Where XP has them, so that Run finds them by name.
 		for _, system := range []string{"syswow64", "system32"} {
 			must(xputil.WriteText(filepath.Join(prefix, "drive_c/windows", system, c.file),
-				consoleFile(string(text), c.title, c.snapin, c.id)))
+				consoleFile(string(text), title, c.snapin, c.id, c.state)))
+		}
+		if c.description == "" {
+			continue
 		}
 		xpprefix.SaveShortcut(wine, prefix, env(prefix), xpprefix.AdministrativeLink(c.title+".lnk"),
 			`C:\xp\mmc\mmc.exe`, `/32 "C:\windows\system32\`+c.file+`"`, `C:\xp\mmc`, c.icon, c.description)
@@ -2129,7 +2175,7 @@ func copyFiles(assets, prefix string) {
 		for _, c := range consoles {
 			copyIf(filepath.Join(assets, "mmc", c.dll), filepath.Join(xp, "mmc", c.dll))
 		}
-		for _, name := range []string{"aclui.dll", "shrpubw.exe"} {
+		for _, name := range []string{"aclui.dll", "shrpubw.exe", "certcli.dll"} {
 			copyIf(filepath.Join(assets, "mmc", name), filepath.Join(xp, "mmc", name))
 		}
 		// The wizard's starter (helpers/beside.c), also where MMC looks: it

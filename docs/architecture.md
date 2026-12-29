@@ -1073,6 +1073,32 @@ Services       ─► filemgmt.dll ─► Wine's own service manager (L0032, L00
 - **Services shows Wine's services**, not Linux's. Those that everything rests on, `RpcSs` among them, accept no stop (L0033),
   as on Windows. A service's Properties lack XP's Dependencies tab (cause unknown), and Log On lists no hardware profiles.
 
+## XP's Certificates console and Linux's certificates
+
+Administrative Tools' **Certificates** (`certlm.msc`) is XP's snap-in `certmgr.dll` on the certificates of the computer, and its Trusted
+Root Certification Authorities are those that Linux trusts, `/etc/ssl/certs/ca-certificates.crt` ([plan](../plans/certificates.md)).
+`certmgr.msc`, by name in Run as on XP, is the current user's: what is imported there counts for that user's Windows programs
+only. It lists the computer's certificates too, and deleting one of those there goes the same way as in the other console.
+
+```text
+console (import, delete) ─► crypt32 (L0082) ─► lunaticcerts.dll ─► certificates ─► pkexec win4wine-certificates ─► update-ca-certificates
+Linux (a terminal, apt)  ─► update-ca-certificates ─► the bundle ─► Wine reads it when a program starts or the console is refreshed
+                                                   └► its hook lunaticos-chromium ─► win4wine-certificates follow ─► Chromium's policy
+```
+
+- **Debian's own mechanism does the work.** An imported certificate is a file `lunaticos-SHA1.crt` in `/usr/local/share/ca-certificates`. One of
+  Debian's is switched off by `!` in `/etc/ca-certificates.conf`, which package updates keep, and on again by importing it. A deleted file that
+  somebody else put there moves to `/var/lib/lunaticos/removed-certificates`. When `update-ca-certificates` fails, the change is taken back.
+- **Only a person in the console changes Linux.** `crypt32` calls the provider in processes that have loaded `certmgr.dll` or `inetcpl.cpl`
+  (Internet Options). An installer that adds a root certificate changes Wine alone, and brings up no prompt.
+- **Order**: Linux first, then Wine's registry. When the prompt is cancelled, neither has changed, and the console says so.
+  When Linux already is as asked, there is no prompt.
+- **Chromium has a list of its own**, so the hook writes the differences into the policies `CACertificates` and
+  `CADistrustedCertificates` (`/etc/chromium/policies/managed/lunaticos-certificates.json`). A running Chromium takes them over by itself. Without
+  a difference there is no file; with one, Chromium says that it is managed by an organization.
+- **Limits**: Firefox keeps its own list. The roots of Microsoft's that Wine brings cannot be deleted. The other stores, such as Untrusted
+  Certificates, hold for Windows programs only. The console's view of physical stores, its Help and "Connect to another computer" do not work.
+
 ## Cameras
 
 The camera in My Computer, its folder with the live picture and the Scanner and Camera Wizard are XP's own (Windows Image Acquisition),
