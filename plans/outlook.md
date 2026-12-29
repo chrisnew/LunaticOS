@@ -40,7 +40,18 @@ window and XP's Address Book (`wab.exe`) opens too; neither was tried further.
 - **Outlook Express's start page stays white** (the top entry of its folder list). The page loads with all its pictures, and IE 6 shows it
   from the same file, but the pane around it (`ME_DocHost`) is hidden before loading and never shown again. Not the cause: XP's
   `urlmon`, `wininet`, `mlang`, `dxtrans`, `dxtmsft`, the common controls, the INF's settings. New users start in the Inbox instead.
-- **Outlook Today shows its frame, but no appointments, tasks or message counts.** Not looked into.
+- **Outlook Today shows its frame, but no appointments, tasks or message counts.** Cause found on 2026-12-29 (bench, asked by the user), not fixed.
+  The page (`outlook.htm` in `outlwvw.dll`) gets them from Outlook's own control `DataCtl` (`{0468C085-CA5B-11D0-AF08-00609797F0E0}`, `OUTLCTL.DLL`),
+  and that is never started; the lone checkbox under Tasks is its empty template row. Three things in Wine stand in the way, one behind the other:
+  1. XP's mshtml asks `IInternetSecurityManagerEx::ProcessUrlActionEx` (action 0x1200, run a control; 0x1400, script) and Wine's `urlmon` only returns
+     `E_NOTIMPL`, which mshtml takes as a no. Passing it on to `ProcessUrlAction`, which is complete, answers it: allowed.
+  2. mshtml then calls `CompatFlagsFromClsid`, which Wine's `urlmon` does not export (documented; the flags are in "ActiveX Compatibility" in the registry).
+     Without it Outlook **crashes**, so 1 must never go in alone. With a small version of it the call succeeds.
+  3. Outlook still crashes right after, before `OUTLCTL.DLL` is loaded: something reads a string at address 1 (`ntdll.dll+0x74467`). Cause not known.
+     Ordinals that this mshtml imports and Wine lacks, as candidates: shlwapi 379, 397, 398, 558 and 564, shell32 162, comctl32 17 and 383.
+
+  The trial for 1 and 2 is in the main checkout's `.local/tmp/outlook-today/urlmon-trial.diff`, not in the series. Both would be general fixes, so likely
+  `good` for WineHQ. Whether Outlook Express's white start page has the same cause is not checked.
 - **Not tried:** SSL/TLS (Outlook 2002 has it for POP3 and SMTP on ports of their own; nearly every real provider wants it), IMAP,
   Exchange, attachments saved and opened, printing.
 - **Not tried: Office installed after Outlook Express is there**, as on a fresh install. So far Office was always first.
