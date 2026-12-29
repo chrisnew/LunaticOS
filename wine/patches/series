@@ -78,6 +78,8 @@ L0080-user32-external-window-program.patch
 0062-win32u-external-cleartype.patch
 0063-win32u-external-xp-bitmap-metrics.patch
 0064-win32u-external-xp-simulated-bold.patch
+L0090-win32u-oem-bitmap-font-code-page.patch
+L0091-win32u-external-oem-font-links.patch
 0065-user32-classic-button-ideal-size.patch
 0066-comctl32-external-start-button.patch
 0067-comctl32-external-themed-shell-controls.patch

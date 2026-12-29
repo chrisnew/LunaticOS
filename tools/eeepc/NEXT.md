@@ -16,7 +16,10 @@ LOG.md ends this).
 
 ## Ready
 
-Nothing at the moment.
+| What | Needs | Check there |
+|---|---|---|
+| Umlauts and box-drawing characters in the Command Prompt (Wine L0090, L0091) | a new Wine install | `echo äöüß` typed in `cmd.exe`; `dir` in a folder with an umlaut in a file name; `lx` with a Linux program that prints umlauts and ’ or –; a frame drawn with `─│┌┐` |
+| Linux windows no longer open at 0,0 with their title bar above the screen (`bridge-wm/wm.c`) | a new bridge build and a log-off, or `pkill -x wm` | as the first Linux windows of a session, over ssh: `for p in xterm xclock xeyes; do setsid -f $p; sleep 1; done`, and five `xclock` at once a few times: every title bar is on the screen |
 
 **On a slow network** send the release build with `rsync -az --checksum --copy-dest=../wine-install .local/wine-install-release/ cr-eeepc:win4wine/.local/wine-install.rsync/` (1 MB in a minute; the full copy of
 `--deploy` ran at 90 kB/s at the event), check it with `rsync -anc --delete`, and rename it to `wine-install.incoming`. Always **before the checkout moves**, or setup builds Wine there.

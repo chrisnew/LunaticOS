@@ -1,0 +1,54 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] win32u: an OEM bitmap font uses the OEM code page
+
+Purpose: umlauts and box-drawing characters in XP's Command Prompt.
+Windows behavior: a bitmap font whose header says OEM_CHARSET (Terminal, vgaoem.fon) has the
+characters of the OEM code page: GetTextCharset gives OEM_CHARSET (Wine's own test in
+gdi32/tests/font.c had this as todo_wine), and text is mapped to it through that code page.
+Wine before: such a face has no code page bits, as no Windows code page fits. Without a charset
+to go by, get_nearest_charset fell back to the ANSI code page and DEFAULT_CHARSET. A Unicode
+character then became its Windows-1252 code, and the font's glyph with that number was drawn:
+"äöüß" (E4 F6 FC DF) showed as the characters that have these codes in 437, and box-drawing
+characters, which 1252 lacks, came from another font. What the console stored was right.
+Change: a bitmap face without code page bits gets OEM_CHARSET and the OEM code page.
+EnumFontFamiliesEx reports these faces as OEM_CHARSET already.
+Evidence: tests/oem-font.c, 32-bit and 64-bit: 8 of 10 cases failed before, all pass now. On the bench
+typed and printed umlauts, dir and all of code page 437's upper half in cmd.exe are right.
+Scope: every process, but only bitmap fonts without a Windows code page. TextOutA with such a font
+now takes its bytes as OEM ones, as on Windows (the glyph is the same as before).
+Upstream: good: documented charset behaviour, and it fixes a todo_wine of Wine's own tests
+---
+ dlls/gdi32/tests/font.c | 1 -
+ dlls/win32u/font.c      | 7 +++++++
+ 2 files changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/gdi32/tests/font.c b/dlls/gdi32/tests/font.c
+index c56180b..aa4b6d6 100644
+--- a/dlls/gdi32/tests/font.c
++++ b/dlls/gdi32/tests/font.c
+@@ -4608,7 +4608,6 @@ static void test_oemcharset(void)
+     hfont = CreateFontIndirectA(&lf);
+     old_hfont = SelectObject(hdc, hfont);
+     charset = GetTextCharset(hdc);
+-    todo_wine
+     ok(charset == OEM_CHARSET, "expected %d charset, got %d\n", OEM_CHARSET, charset);
+     hfont = SelectObject(hdc, old_hfont);
+     GetObjectA(hfont, sizeof(clf), &clf);
+diff --git a/dlls/win32u/font.c b/dlls/win32u/font.c
+index 395ad03..0a8a8a7 100644
+--- a/dlls/win32u/font.c
++++ b/dlls/win32u/font.c
+@@ -4405,6 +4405,13 @@ static void get_nearest_charset( const WCHAR *family_name, struct gdi_font_face
+ 
+     int i;
+ 
++    if (!face->scalable && !face->fs.fsCsb[0])  /* OEM, as in enum_face_charsets */
++    {
++        csi->ciACP = oem_cp.CodePage;
++        csi->ciCharset = OEM_CHARSET;
++        return;
++    }
++
+     if (translate_charset_info( (DWORD*)(INT_PTR)ansi_cp.CodePage, csi, TCI_SRCCODEPAGE ))
+     {
+         const struct gdi_font_link *font_link;

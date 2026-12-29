@@ -3358,6 +3358,15 @@ static void publish_geometry(const char *text, size_t length)
     memcpy(geometry_shm->text, text, length);
     __atomic_store_n(&geometry_shm->length, (uint32_t)length, __ATOMIC_RELAXED);
     __atomic_store_n(&geometry_shm->sequence, sequence + 1, __ATOMIC_RELEASE);
+}
+
+/* The proxy has not been woken for the geometry in the shared file yet */
+static int geometry_unannounced;
+
+static void announce_geometry(void)
+{
+    if (!geometry_unannounced) return;
+    geometry_unannounced = 0;
     /* The frames' moves first, and done: a round trip, so X has handled
      * them and sent Wine their ConfigureNotify before the proxy wakes. A
      * frame that Wine does not know moved yet was placed by the proxy
@@ -3367,8 +3376,15 @@ static void publish_geometry(const char *text, size_t length)
     if (write(geometry_fifo, "g", 1) < 0 && errno != EAGAIN && errno != EINTR) perror("changes.fifo");
 }
 
-/* Publish native geometry from the cache, without X round trips. */
-static void write_geometry(void)
+/* Put the native geometry, from the cache and without X round trips, where
+ * the proxy reads it.
+ *
+ * Before a frame moves (follow_native): the move alone, which Wine reports,
+ * makes the proxy read it. With the client's old place still in it, the proxy
+ * put the frame back there and the client went along: the first Linux windows
+ * of a session, several new ones in one pass, could end at 0,0 with their
+ * caption above the screen. */
+static void store_geometry(void)
 {
     struct text t = {0};
     text_add(&t, "", 0);
@@ -3385,11 +3401,22 @@ static void write_geometry(void)
     }
     if (!same_text(t.data, previous_geometry))
     {
-        if (geometry_shm) publish_geometry(t.data, t.length);
+        if (geometry_shm)
+        {
+            publish_geometry(t.data, t.length);
+            geometry_unannounced = 1;
+        }
         else write_ipc("geometry.tmp", "geometry.tsv", t.data, t.length);
         replace_text(&previous_geometry, t.data);
     }
     free(t.data);
+}
+
+/* The same, and the proxy woken for it */
+static void write_geometry(void)
+{
+    store_geometry();
+    announce_geometry();
 }
 
 /* ---- Icons -------------------------------------------------------------- */
@@ -4153,6 +4180,7 @@ static void follow_native(xcb_window_t native_id)
         set_value(&values, XCB_CONFIG_WINDOW_Y, wanted[1]);
         set_value(&values, XCB_CONFIG_WINDOW_WIDTH, wanted[2]);
         set_value(&values, XCB_CONFIG_WINDOW_HEIGHT, wanted[3]);
+        store_geometry();
         /* As in a drag: the client moved first and covers the frame's
          * leading edge. (Until 2026-12-16 Wine's own request for the frame's
          * move came to the WM in each step and redirected it there.) */
