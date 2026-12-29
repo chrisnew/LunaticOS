@@ -4,6 +4,7 @@ Status (2026-12-29): **finished: Outlook XP runs on the EeePC**, brought there b
 Mail itself was sent and received only on the bench: on the EeePC Outlook has no account yet. What does not work is under "Open points"; none of it is
 planned.
 Since then (2026-12-29, evening): [toolbars that stayed white](#after-the-plan-toolbars-that-stayed-white) are fixed in Wine U0021, on the EeePC since 21:35 and checked there by the user.
+[Outlook stays the mail program](#after-the-plan-outlook-stays-the-mail-program): done on the bench, waits for the next deployment.
 
 Goal: Outlook from Office XP starts and works as a mail program on the EeePC, and on every other install through `setup.sh`.
 
@@ -38,6 +39,7 @@ window and XP's Address Book (`wab.exe`) opens too; neither was tried further.
 
 - **Word as the mail editor does not work.** For a new message Outlook starts Word, then says "This form requires Word as your
   e-mail editor, but Word is either busy or cannot be found", and opens its own editor, which works. Cause not looked into (D2).
+  Not the cause: Outlook's missing entry in `Clients\Mail` (below); with the entry back the message comes just the same (bench, 2026-12-29).
 - **Outlook Express's start page stays white** (the top entry of its folder list). The page loads with all its pictures, and IE 6 shows it
   from the same file, but the pane around it (`ME_DocHost`) is hidden before loading and never shown again. Not the cause: XP's
   `urlmon`, `wininet`, `mlang`, `dxtrans`, `dxtmsft`, the common controls, the INF's settings. New users start in the Inbox instead.
@@ -55,8 +57,6 @@ window and XP's Address Book (`wab.exe`) opens too; neither was tried further.
   `good` for WineHQ. Whether Outlook Express's white start page has the same cause is not checked.
 - **Not tried:** SSL/TLS (Outlook 2002 has it for POP3 and SMTP on ports of their own; nearly every real provider wants it), IMAP,
   Exchange, attachments saved and opened, printing.
-- **Setup forgets that Outlook is the mail program.** Outlook enters itself in `HKLM\Software\Clients\Mail` at its first start; `w4w pins` (`registerClients`), part of setup and of
-  the prefix steps, deletes that key each time and enters only a Linux mail program, if there is one. Seen on the EeePC on 2026-12-29, not fixed.
 - **Not tried: Office installed after Outlook Express is there**, as on a fresh install. So far Office was always first.
 
 ## Decisions (the user, 2026-12-29)
@@ -172,3 +172,24 @@ Reported by the user on 2026-12-29: on the EeePC, Outlook (and other Office prog
 | `tools/eeepc/LOG.md`: entry and the Wine row in "Current state" | done |
 
 **Finished 2026-12-29.** No question is open.
+
+## After the plan: Outlook stays the mail program
+
+Found with the deployment above; the user asked for the fix on 2026-12-29.
+
+- **Cause:** `w4w pins` fills the Start menu's left column, registers the Linux mail program and deleted all of `HKLM\Software\Clients\Mail` before that. It came that way from
+  AshesTom's XP Explorer (01cdd857), to clear its own earlier entries and Wine's. It also took what Office's setup had written for Outlook: the program to open and
+  `DLLPathEx`, by which other programs find Outlook's MAPI. Every registry copy on the EeePC since November lacks them. Outlook enters only its name again at a start.
+- **Fix** (`master` ca75a70a, `wine-12` d5a357b5, extras 111 on `next`; `w4w/internal/pins/mail.go`): only our own entries and Wine's go. A Windows mail program stays registered, and stays the standard one
+  if it was, before a Linux one too. An Outlook 2002 without its entry gets it back, with the values from the Registry table of Office's MSI.
+- **Checked on the bench,** on a copy of the EeePC's prefix: "E-mail" in Customize Start Menu offers Microsoft Outlook (nothing with the old step), and the item opens its Inbox. A second run
+  changes nothing. Also with a Linux mail program, after that is gone, with Outlook Express alone and with it as the standard.
+- **"E-mail" does not appear by itself on the EeePC:** its Start menu's list of fixed programs has neither "Internet" nor "E-mail", only a Chromium shortcut. The user turns it on: right-click Start,
+  Properties, Customize, "E-mail".
+
+| Step | State |
+|---|---|
+| Fix, tests, bench | done, 2026-12-29 |
+| EeePC | waits in [NEXT.md](../tools/eeepc/NEXT.md) |
+
+No question is open.
