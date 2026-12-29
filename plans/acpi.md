@@ -11,7 +11,7 @@ switch too (16:00, with the user's okay: it cuts the USB module's power, which c
 passed: switches, brightness, clock source, CPU limit, IPX and the network cable as before, the session went on, Bluetooth powered and no 0x1009 timeout (the suspend at 13:05 without the driver had one; one try
 each proves nothing). **Next:** Fn+F12 worked after it (the user). **The reboot** (16:05, the user's yes) passed: `eeepc_wmi` loaded by itself 8 s into the boot, all else as before (50 s in all; the two
 `do_clear_cpu_cap` warnings were there in the three boots before it too, without the driver). **Next: task 4, Fn+F7 first**: the driver took away its screen off. GRUB's menu waits 10 s there since 15:52 (the user's request, for the reboot);
-asked on 2026-12-29 at 16:10: back to 1 s, or 5 s for the event ([LOG.md](../tools/eeepc/LOG.md)). Before: rfkill lists only `hci0` and `phy0`, both on; ssh runs over the network cable, so the Wi-Fi switch does not cut it.
+it stays at 10 s, the user's answer of 2026-12-29, 16:12 ([LOG.md](../tools/eeepc/LOG.md)). Before: rfkill lists only `hci0` and `phy0`, both on; ssh runs over the network cable, so the Wi-Fi switch does not cut it.
 
 ## Tasks
 

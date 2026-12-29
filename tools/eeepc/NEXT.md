@@ -4,7 +4,7 @@ What goes to the EeePC the next time the user is logged off there, so that one l
 it leaves this file and gets its entry in [LOG.md](LOG.md).
 
 **On the EeePC now** (2026-12-29, 15:50): cb62ee77, branch `next`, Wine 12.0-rc3 with digest cbd847f2… (up to L0078), prefix at extras 106. The checks
-in a session are still open for the scanners ([plan](../../plans/twain.md), task 5), the tour ([plan](../../plans/tour.md), task 4 step 6), the webcams ([plan](../../plans/webcam.md), task 4) and Notepad's CPU while typing ([plan](../../plans/performance-handover.md), task 6).
+in a session are still open for the scanners ([plan](../../plans/twain.md), task 5), the tour ([plan](../../plans/tour.md), task 4 step 6) and the webcams ([plan](../../plans/webcam.md), task 4).
 
 **Since 2026-12-28 the EeePC gets branch `next`**; `wine-12` holds only the move to Wine 12 (CLAUDE.md, "Git"). `next` is **not pushed to
 GitHub**, as the user wished on 2026-12-28. **Do not check out `fork/wine-12` there any more:** it has no webcams, so it would be a step back from

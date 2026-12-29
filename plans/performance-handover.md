@@ -2,8 +2,8 @@
 
 Status (2026-12-29): **checked and measured on the EeePC (01:43 to 01:53, on the charger); the scroll bar patch (task 6, Wine L0078) is done on the
 bench.** A1 saves 0.08% of a CPU for each Linux window in a move, B2 at most 2.5% of glbench's frame and under 1% in Half-Life: neither is worth building
-for speed. **L0078 is on the EeePC since 2026-12-29, 15:50** ([LOG.md](../tools/eeepc/LOG.md)). **Next: Notepad's CPU
-while typing again** there, once the user is logged on (18.9 and 22.1% before).
+for speed. **L0078 is on the EeePC since 2026-12-29, 15:50** ([LOG.md](../tools/eeepc/LOG.md)). **Notepad takes 3 to 3.5 points
+of a CPU less while typing** (16:14, below). **Finished.**
 
 The handover ("Win4Wine auf dem ASUS Eee PC 1015PEM", in German, given by the user) proposes six attempts, A to F. It is not in the repo.
 
@@ -16,7 +16,7 @@ The handover ("Win4Wine auf dem ASUS Eee PC 1015PEM", in German, given by the us
 | 3 | EeePC: `framequery.exe`, then `glbench.exe`, three runs each (ask first: they open small windows in the session) | done 2026-12-29, EeePC |
 | 4 | EeePC: is F2's share of typing still 17-18% on Wine 12 (`profile.sh`, ask first)? | done 2026-12-29, EeePC: measured directly, about 12% |
 | 5 | A1 in `bridge-wm/proxy.c`, if the user wants it as a clean-up | not started; no gain anyone would notice |
-| 6 | Wine patch for F2: no redraw when page, position and range stay the same | done 2026-12-29, bench (Wine L0078); on the EeePC 2026-12-29, its CPU there not measured yet |
+| 6 | Wine patch for F2: no redraw when page, position and range stay the same | done 2026-12-29, bench (Wine L0078); on the EeePC 2026-12-29: 3 to 3.5 points less |
 
 ## Findings
 
@@ -68,6 +68,9 @@ sets `SA_SSI_REFRESH`, so a test of that flag alone would not help: the old and 
 - **Bench:** `tests/edit-scrollbar.c`, 32-bit and 64-bit, both controls, with and without the theme: 300 keys with 6 new lines redraw the bar 6 times (300 before, so
   one a key, as assumed above); after 14 kinds of change its pixels are those of a full repaint. XP's Notepad: typing, a long text, a long line, the wheel,
   minimizing and restoring, emptying: both bars right. Wine's own tests were not run (the build has none).
+- **EeePC, 2026-12-29, 16:14** (cb62ee77, on the charger, 7 minutes after a boot; the same two sentences, `sample.py` over 7.3 s, one new Notepad): 15.8% of a CPU in the first run and 18.5% in
+  the second, against 18.9 and 22.1% before; 20.6 and 21.9% in a third and fourth. It grows with the text, so only the same run compares. One pass each, but the gain fits the 2.5 points
+  expected. wineserver 5.7 to 5.9% (14.2% once, while the supervisor was busy).
 - Other controls that ask for a redraw each time (list view, list box, tree view) are unchanged and were not looked at.
 
 **E, Mesa or Wine built for Bonnell: no evidence for it.** No profile names a module of ours or Mesa's as the limit in the desktop: the WM was 84%
