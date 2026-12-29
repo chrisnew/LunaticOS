@@ -89,6 +89,9 @@ helper linux-apps session/linux-apps.c "gio-2.0 gdk-pixbuf-2.0" -I"$root/session
 helper linux-apps-watch session/linux-apps-watch.c glib-2.0
 # "Mount" on .iso files: linux-launch.exe runs it from the prefix.
 helper iso-mount session/iso-mount.c gio-2.0
+# The Linux half of lx (below), which runs Linux programs in the Command Prompt. glib-2.0 is
+# only for helper's pkg-config: the program needs the C library alone.
+helper lx-run session/lx-run.c glib-2.0
 # The polkit agent, which runs the permission prompt (xp-permission, below).
 helper polkit-agent session/polkit-agent.c gio-unix-2.0
 # USB sticks and memory cards, mounted with UDisks2.
@@ -233,6 +236,8 @@ compile "$root/.local/bridge/linux-launch.exe" "$root/session/linux-launch.c" "$
     -mwindows -luser32 -lshell32
 rm -f "$root/.local/bridge/linux-launch.res"
 # Its helper for "Mount" on disc images (--mount-iso) is iso-mount above.
+# Linux programs in the Command Prompt: lx.exe, and lx-run above beside it. plans/lx.md
+compile "$root/.local/bridge/lx.exe" "$root/session/lx.c" -lws2_32 -luser32
 # The icon of .iso files (w4w extras).
 install -m 644 "$root/resources/iso-disc.ico" "$root/.local/bridge/iso-disc.ico"
 install -m 644 "$root/resources/floppy-image.ico" "$root/.local/bridge/floppy-image.ico"

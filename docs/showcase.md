@@ -440,6 +440,15 @@ banner and `ver`. Taken from upstream win4wine ([plans/accessories.md](../plans/
 
 *EeePC, 2026-12-13 (repo d3a65e3).*
 
+## Linux programs in the Command Prompt: lx
+
+`lx` before its name runs a Linux program in XP's Command Prompt as if it belonged there: `cmd.exe` pipes to and from it, waits for it
+and gets its exit code, and what is typed reaches it, with Ctrl+C and Ctrl+Z ([plans/lx.md](../plans/lx.md)).
+
+<img src="images/showcase/lx.png" alt="Command Prompt window: ver says Microsoft Windows XP [Version 5.1.2600], lx grep PRETTY /etc/os-release says Debian GNU/Linux 13 (trixie), dir /b | lx sort -r lists C:\ backwards, and lx bc -q works out 2^100" width="662" />
+
+*Bench, 2026-12-29.*
+
 ## XP's settings applets set up Linux
 
 Control Panel now holds XP's own Date and Time, Mouse, Keyboard, Power Options, Sounds and Audio Devices and System, and what

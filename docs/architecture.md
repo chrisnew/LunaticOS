@@ -634,6 +634,20 @@ task pane. Wine's own shell32 does not use column handlers, so only XP's Explore
 - **To see XP's calls** (the columns' and the menu's): `HKCU\Software\win4wine\LinuxColumns`, DWORD `Debug` = 1, and
   `"debug": "warn+seh"` in `session.json` (Wine prints `OutputDebugString` on the `seh` channel).
 
+## Linux programs in the Command Prompt (`session/lx.c`, `session/lx-run.c`)
+
+`lx PROGRAM` in XP's `cmd.exe` runs a Linux program there ([plans/lx.md](../plans/lx.md)). `w4w extras` puts `lx.exe` and `lx-run` into
+the system directory, where `cmd.exe` finds `lx` by its name.
+
+- **Two halves**, joined by a loopback connection: Wine hands a Linux program neither its consoles nor its pipes, but it does hand it sockets.
+  `lx.exe` has the Windows side's console, files and pipes, `lx-run` starts the program and waits for it. They talk in frames (`session/lx.h`).
+- **What is the console for `lx.exe` is a pseudo-terminal for the program**, everything else a pipe, for input, output and errors each.
+  The pseudo-terminal echoes, edits lines and turns Ctrl+C into a signal; `lx.exe` passes single keys on and never waits in
+  `ReadConsole`, as a read left behind takes the next line from `cmd.exe`.
+- **When the program ends**, keys that it did not read go back to the console, and `lx.exe` ends with its exit code: 127 for a program that does not
+  exist, `STATUS_CONTROL_C_EXIT` after Ctrl+C, at which `cmd.exe` offers to end a batch file.
+- `TERM` is `dumb`: Wine's console shows escape sequences as signs.
+
 ## Open in Linux Terminal (`session/linux-launch.c`)
 
 Folders and drives that exist on the Linux file system offer **Open in Linux Terminal** (access key T): a Linux terminal
