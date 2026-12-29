@@ -27,6 +27,7 @@ $E sample 30                                   # CPU and wakeups per process ove
 # Clicks that go nowhere: copy tools/eeepc/xwindows.py over and run it (mapped InputOnly windows, pointer grab)
 $E drive chord Super_L+r sleep 2 type 'notepad' key Return wait Notepad
 $E x 'tail -50 ~/.local/state/win4wine/xp-shell.log'
+$E vnc                                         # for the user: its screen in Remmina, over ssh, until Ctrl+C
 $E insession probe.sh                          # a script from here, run inside the logind session
 ```
 

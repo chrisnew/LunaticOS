@@ -81,6 +81,7 @@ another one.
 
 | Tool | What it does |
 |---|---|
+| `eee.sh vnc [PORT]` | From the development machine: the EeePC's screen in Remmina, with mouse and keyboard, through ssh (TigerVNC's `X0tigervnc`; only while someone is logged on) |
 | `eee.sh drive\|shot\|sample\|insession\|x ...` | From the development machine: drive.py, a PNG screenshot here, sample.py, a script run inside the logind session (through Start, Run and `linux-launch.exe`, for polkit), a command there |
 | `drive.py ACTION...` | Drive the X display with XTest: `move`, `click`, `rclick`, `dblclick X Y`, `scroll up\|down N`, `key KEYSYM`, `chord Super_L+r`, `type TEXT` (on the layout's keys and levels: the EeePC's is German), `wait TITLE [S]` (prints how long), `windows`, `sleep S`, `shot NAME` |
 | `shot.py OUT.ppm` | A screenshot that stacks each viewable top-level window's own image (`xwd -root` misses redirected windows) |

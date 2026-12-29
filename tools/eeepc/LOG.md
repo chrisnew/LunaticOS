@@ -61,6 +61,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Disk | `/` mounted `noatime,nodiratime`; 9.5 GB swap partition `/dev/sda2` | ? (the disk is a spinning HDD, Toshiba MK2552GSX) | ? |
 | Power | `tlp` 1.8.0; since 2026-12-29 `/etc/tlp.d/50-lunaticos-eeepc.conf`: CPU at most 1.0 GHz on battery, 1.5 GHz on the charger (**a trial**) | The user wants power saving on battery ([plan](../../plans/clock-generator.md)) | 2026-11-23, limits 2026-12-29 |
 | Colour temperature | `redshift-gtk` (brings `redshift`, `geoclue-2.0` and `avahi-daemon`, which is enabled); `~/.config/redshift.conf` with `location-provider=manual`; autostart switched off in `~/.config/autostart/redshift-gtk.desktop` | Trying whether it works as installed | 2026-11-27 |
+| Remote access | `tigervnc-scraping-server` (with `tigervnc-common`, `libfile-readbackwards-perl`); no service, nothing runs or listens by itself | `tools/eeepc/eee.sh vnc`: seeing and using the screen from the development machine, over ssh | 2026-12-29 |
 | Remote access | `openssh-server`; `~/.ssh/authorized_keys` mode 600 (was 664) | Driving and measuring the machine from the development machine; sshd's StrictModes | 2026-11-23, mode 2026-11-30 |
 | Profiling | `linux-perf` 7.3.4 (trixie-backports, matches the kernel) and `strace`; since 2026-12-13 `libdw-dev libelf-dev` from trixie-backports too (0.196, matching the `libdw1t64` perf brought; setup.sh's GStreamer -dev packages need them); since 2026-12-15 `xserver-xorg-core-dbgsym` (trixie-debug, matching Xorg) and `xserver-xorg-video-intel-dbgsym` (from `xorg-intel/build.sh`, matching the held driver), installed with `dpkg -i` | Profiling Wine programs on the machine itself; `perf_event_paranoid` stays 3, so perf runs with sudo | 2026-11-26 |
 | Package | `acl` (`getfacl`, `setfacl`), installed for the access-rights backups, which are deleted since | The backups before the access-rights deploy (`dacl-backup.py` covered Wine's stored lists); `sudo apt-get remove acl` takes it away | 2026-11-30 |
@@ -105,6 +106,19 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-12-29: VNC over ssh (tigervnc-scraping-server)
+
+- **What:** `sudo apt-get install --no-install-recommends tigervnc-scraping-server` (1.15.0+dfsg-2.1~deb13u1; brings `tigervnc-common` and
+  `libfile-readbackwards-perl`). `tools/eeepc/eee.sh vnc` on the development machine starts its `X0tigervnc` for as long as it is needed.
+- **Why:** the user wants to use the machine from the desk while it stands on the display table. TigerVNC and not `x11vnc`, which
+  brings Tcl/Tk along (9 packages instead of 3).
+- **Result:** in the running session (Outlook open) the picture has the taskbar and matches `eee.sh shot` except for 291 pixels; the first
+  full picture took 0.28 s. With a viewer connected and the screen still, over 10 s: `X0tigervnc` 0.8 % and Xorg 0.6 % of one CPU thread. No TCP port is open;
+  the server's socket is `/run/user/1000/w4w-vnc`, mode 0600, and the server ends with the ssh connection. Not measured: the cost
+  while much of the screen changes. Mouse and keyboard were not tried, so as not to disturb the session.
+- **Undo:** `sudo apt-get remove --autoremove tigervnc-scraping-server`.
+- **Setup:** no, a tool for working on this machine.
 
 ### 2026-12-29: Outlook XP: Outlook Express from the XP CD and Wine L0079 (extras 108, branch `next`, repo cb79de02)
 

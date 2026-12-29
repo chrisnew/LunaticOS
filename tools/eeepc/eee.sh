@@ -13,6 +13,11 @@
 #                                           (polkit: udisksctl, loginctl); ssh is not one
 #   tools/eeepc/eee.sh x 'COMMAND'          a shell command there with DISPLAY and XAUTHORITY
 #                                           set, in the checkout
+#   tools/eeepc/eee.sh vnc [PORT]           see and use its screen from here: opens Remmina (NOVIEWER=1:
+#                                           only the tunnel, for a viewer on 127.0.0.1:PORT, default 5901).
+#                                           It runs until Ctrl+C, or a minute after the viewer is closed.
+#                                           Nothing listens on the network there: the VNC server has only a
+#                                           socket of the user's own, and ssh carries it
 #
 # Each call copies drive.py, shot.py and sample.py to /tmp/w4w-*.py there.
 # Input from drive and insession lands in the user's live session: ask first,
@@ -51,6 +56,22 @@ insession)
         type 'C:\xp\bin\linux-launch.exe sh /tmp/w4w-run.sh' sleep 0.5 key Return
     ssh "$host" "for i in \$(seq $((limit * 2))); do tail -n1 /tmp/w4w-run.log 2>/dev/null | grep -q '^exit [0-9]*$' && break; sleep 0.5; done
         cat /tmp/w4w-run.log 2>/dev/null || echo 'the script did not start (is a session logged on?)'"
+    ;;
+vnc)
+    port=${1:-5901}
+    if [[ -z ${NOVIEWER:-} ]]; then
+        (for _ in $(seq 60); do
+            # The server's greeting, not only ssh's open port, says that it is ready
+            if timeout 2 bash -c 'exec 3<>/dev/tcp/127.0.0.1/$0 && head -c3 <&3' "$port" 2>/dev/null | grep -q RFB; then
+                exec remmina -c "vnc://127.0.0.1:$port" >/dev/null 2>&1
+            fi
+            sleep 0.5
+        done) &
+    fi
+    sock=$(ssh "$host" 'echo "$XDG_RUNTIME_DIR/w4w-vnc"')
+    # -tt: the server ends with this ssh connection
+    ssh -tt -o ExitOnForwardFailure=yes -L "127.0.0.1:$port:$sock" "$host" "$env; rm -f '$sock'
+        exec X0tigervnc -rfbport=-1 -rfbunixpath='$sock' -rfbunixmode=0600 -SecurityTypes=None -MaxDisconnectionTime=60"
     ;;
 x) ssh "$host" "$env; $*" ;;
 -h|--help|'') sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//' ;;
