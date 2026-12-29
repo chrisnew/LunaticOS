@@ -156,8 +156,8 @@ it ends), and the next one, often a smaller model, knows only what the plan says
   Never merge `next` into the other two, and `wine-12` into `master` only when the move is finished. A bigger feature can have a branch
   of its own, made from `next` and merged back into it. `next` is checked out in the worktree `.local/wine12` (the folder kept its name, as
   its Wine builds are there).
-- One commit per fix. `origin` is the fork, `chrisnew/LunaticOS`; push `master` and `wine-12` there, but `next` only when the user says
-  so (it is not on GitHub, their wish of 2026-12-28). `upstream` is only a remote to read from (skill `upstream-sync`); never push or open PRs there.
+- One commit per fix. `origin` is the fork, `chrisnew/LunaticOS`; push all three branches there regularly (`next` too since
+  2026-12-29; the repo is public, so nothing private goes into a commit). `upstream` is only a remote to read from (skill `upstream-sync`); never push or open PRs there.
 - Commit messages in English: `area: what changes now` as the subject (`wm:`, `proxy:`, `xptray:`, `supervisor:` …, or
   `Wine L0003: …` for a new or changed patch, docs/patches.md "Patch IDs"), then a body that explains the cause, the fix and, where there is one, the measurement.
 - When a bug in [BUGS.md](BUGS.md) is fixed, update its status in the same commit.
@@ -179,7 +179,7 @@ it ends), and the next one, often a smaller model, knows only what the plan says
 - On the EeePC: logs are in `~/.local/state/win4wine/`, the IPC directory is `/run/user/1000/win4wine-1000-*`, and
   `tools/eeepc/eee.sh` drives it, takes screenshots (with the taskbar and menus, which `xwd -root` misses) and samples CPU
   from here (skill `eeepc`).
-- Deploying a commit of `next`, which is not on GitHub: here `git push cr-eeepc:win4wine next:refs/remotes/dev/next`, then on the EeePC
+- Deploying a commit of `next`, pushed to GitHub or not: here `git push cr-eeepc:win4wine next:refs/remotes/dev/next`, then on the EeePC
   `git checkout -B next dev/next`. `master` or `wine-12` there would be a step back from the Wine and the prefix it has.
   - Changes to the supervisor (`session/supervisor.c`, built by `bridge-wm/build.sh`) and the session scripts only take effect
     after logging out and in. The session runs the C WM
