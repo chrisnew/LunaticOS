@@ -5,6 +5,7 @@ Mail itself was sent and received only on the bench: on the EeePC Outlook has no
 planned.
 Since then (2026-12-29, evening): [toolbars that stayed white](#after-the-plan-toolbars-that-stayed-white) are fixed in Wine U0021, on the EeePC since 21:35 and checked there by the user.
 [Outlook stays the mail program](#after-the-plan-outlook-stays-the-mail-program): done on the bench, waits for the next deployment.
+[Outlook Today is filled](#after-the-plan-outlook-today-is-filled): Wine L0085 to L0087, done on the bench, waits for the next deployment.
 
 Goal: Outlook from Office XP starts and works as a mail program on the EeePC, and on every other install through `setup.sh`.
 
@@ -43,18 +44,6 @@ window and XP's Address Book (`wab.exe`) opens too; neither was tried further.
 - **Outlook Express's start page stays white** (the top entry of its folder list). The page loads with all its pictures, and IE 6 shows it
   from the same file, but the pane around it (`ME_DocHost`) is hidden before loading and never shown again. Not the cause: XP's
   `urlmon`, `wininet`, `mlang`, `dxtrans`, `dxtmsft`, the common controls, the INF's settings. New users start in the Inbox instead.
-- **Outlook Today shows its frame, but no appointments, tasks or message counts.** Cause found on 2026-12-29 (bench, asked by the user), not fixed.
-  The page (`outlook.htm` in `outlwvw.dll`) gets them from Outlook's own control `DataCtl` (`{0468C085-CA5B-11D0-AF08-00609797F0E0}`, `OUTLCTL.DLL`),
-  and that is never started; the lone checkbox under Tasks is its empty template row. Three things in Wine stand in the way, one behind the other:
-  1. XP's mshtml asks `IInternetSecurityManagerEx::ProcessUrlActionEx` (action 0x1200, run a control; 0x1400, script) and Wine's `urlmon` only returns
-     `E_NOTIMPL`, which mshtml takes as a no. Passing it on to `ProcessUrlAction`, which is complete, answers it: allowed.
-  2. mshtml then calls `CompatFlagsFromClsid`, which Wine's `urlmon` does not export (documented; the flags are in "ActiveX Compatibility" in the registry).
-     Without it Outlook **crashes**, so 1 must never go in alone. With a small version of it the call succeeds.
-  3. Outlook still crashes right after, before `OUTLCTL.DLL` is loaded: something reads a string at address 1 (`ntdll.dll+0x74467`). Cause not known.
-     Ordinals that this mshtml imports and Wine lacks, as candidates: shlwapi 379, 397, 398, 558 and 564, shell32 162, comctl32 17 and 383.
-
-  The trial for 1 and 2 is in the main checkout's `.local/tmp/outlook-today/urlmon-trial.diff`, not in the series. Both would be general fixes, so likely
-  `good` for WineHQ. Whether Outlook Express's white start page has the same cause is not checked.
 - **Not tried:** SSL/TLS (Outlook 2002 has it for POP3 and SMTP on ports of their own; nearly every real provider wants it), IMAP,
   Exchange, attachments saved and opened, printing.
 - **Not tried: Office installed after Outlook Express is there**, as on a fresh install. So far Office was always first.
@@ -193,3 +182,33 @@ Found with the deployment above; the user asked for the fix on 2026-12-29.
 | EeePC | waits in [NEXT.md](../tools/eeepc/NEXT.md); handed over on 2026-12-29 to the session that collects everything for one deployment (the user's wish). It needs `w4w` built and copied again, no Wine |
 
 No question is open.
+
+## After the plan: Outlook Today is filled
+
+Asked by the user on 2026-12-29 ("can you look into this then?"). **Done on the bench 2026-12-29**, on `next`; not on the EeePC (it goes
+with the deployment collected in [NEXT.md](../tools/eeepc/NEXT.md)).
+
+Outlook Today showed its frame without appointments, tasks or message counts. The page (`outlook.htm` in `outlwvw.dll`) gets them by data binding from
+three copies of Outlook's own control `DataCtl` (`OUTLCTL.DLL`), told apart by a `PARAM` "Module": Calendar, Tasks, Inbox. Five
+things in Wine stood in the way, one behind the other, found with traces of `urlmon`, `ieframe` and the DLLs' public calls:
+
+| # | What XP's mshtml asked | What Wine did | Now |
+|---|---|---|---|
+| 1 | `urlmon`: may the page run a script, a control (`ProcessUrlActionEx`)? | "not implemented", taken for a no | the zone's policy (L0086) |
+| 2 | `urlmon`: is the control blocked (`CompatFlagsFromClsid`)? | no such function: crash | reads the flags (L0086) |
+| 3 | `shlwapi` 564: is the add-on allowed? | another function had that number: crash | allowed (L0085) |
+| 4 | `urlmon`: the control's class (`CoGetClassObjectFromURL`) | always failed | the installed class (L0086) |
+| 5 | the browser control: has the program around it a security manager for its page? | never passed on | asks Outlook, which allows its own page the `PARAM`s (L0087) |
+
+Without 5 all three copies were the calendar's, so two of the lists stayed empty.
+
+Checked on the bench (a copy of the EeePC's prefix with an account on `tools/bench/mail-server.py`): an appointment appears in the page as soon as it is
+saved, tasks too, Inbox/Drafts/Outbox with their numbers; eight times Send/Receive (24 to 40 messages, the page counted along) without a
+crash; "Customize Outlook Today" opens and saves. As before: Outlook Express, Help and Support, Internet Explorer, Media Player's Media
+Guide, Add Network Place, Print Pictures to its last page. `tests/browser-host.c` passes and failed in every point before.
+
+Not changed by it: Outlook Express's white start page (above), and `.chm` help files, whose text stays empty in Wine's viewer
+(the same with the old libraries).
+
+After a new Wine the prefix steps must run (setup does it): until then Wine's own `mshtml` is registered over XP's, and Outlook Today
+asks for Gecko.

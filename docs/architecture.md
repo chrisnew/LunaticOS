@@ -1467,6 +1467,8 @@ them the way their `MSOE50.INF` and `WAB50.INF` say, as 32-bit programs (`X86` i
   not ask to be the default mail program (mail links go to Linux's), and its window starts high enough for the account wizard on 600 lines.
 - Outlook writes mail in its own editor: `EditorPreference` is set where the user has not chosen one, as it cannot reach Word.
 - Wine L0079 is a fix in `rpcrt4` for the crash at Send/Receive.
+- Outlook Today's lists come from a control in the page. XP's mshtml asks Wine's `urlmon` and `shlwapi` whether it may run and Outlook
+  itself for the page's security manager; Wine L0085 to L0087 answer and pass that on.
 
 ## MIDI (`xp-explorer/helpers/lunaticsynth.c`, Wine 0207)
 
