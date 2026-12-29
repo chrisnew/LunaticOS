@@ -47,6 +47,7 @@ as the EeePC, so what is built here runs there.
 wine/container-build.sh                         # Wine into .local/wine-install (the first build takes long, later ones
                                                 # recompile only what changed patches touch)
 wine/container-build.sh --deploy HOST           # the same, then copy the install to HOST's checkout over ssh
+bridge-wm/container-build.sh --deploy HOST      # the bridge and w4w of HEAD, built here and copied to HOST's checkout
 tools/bench/bench.sh up NAME                    # a container with this checkout, the bridge built and a new prefix
 tools/bench/bench.sh start NAME                 # Xvfb at 1024x600 and the whole XP session in it
 tools/bench/bench.sh shot NAME OUT.png          # a screenshot; drive NAME ACTION... types, clicks and presses keys
@@ -55,6 +56,12 @@ tools/bench/bench.sh sync NAME                  # after a change: copy the check
 
 - `wine/container-build.sh` makes the image `win4wine-wine-build:trixie` the first time; `tools/bench/bench.sh image` builds
   the bench's image on top of it. The bench needs `.local/wine-install` and `.local/assets` (`w4w extract`).
+- `bridge-wm/container-build.sh` builds the bridge and `w4w` of a commit (never uncommitted changes) in the bench's image into
+  `.local/prebuilt`, in about 40 s instead of the 9 minutes the EeePC needs. On the machine it is copied to, `bridge-wm/build.sh` and
+  `w4w/build.sh` (so `scripts/setup.sh` too) take these files when they were built from exactly the sources of the checkout there
+  and for the same Debian, and compile otherwise (`bridge-wm/prebuilt.sh`). The same sources give the same files, byte for byte,
+  wherever they are built. A new folder that `bridge-wm/build.sh` reads from goes into the list in `prebuilt.sh`; without it the
+  container build stops.
 - `bench.sh --help` lists all its commands (`sh NAME < SCRIPT` runs a script in the session, `logs`, `stop`, `rm`). The bench
   is for seeing and testing a change; speed is only measured on the EeePC.
 - Tests that need X but no session run in a throwaway bench container on a copy of the checkout, for example the WM's:

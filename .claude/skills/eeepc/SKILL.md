@@ -42,6 +42,9 @@ $E insession probe.sh                          # a script from here, run inside 
 
 1. Commit and push to `origin` (the fork).
 2. On the EeePC, with the user's go-ahead: `cd ~/win4wine && git fetch fork && git checkout -B master fork/master`.
+   Before the checkout moves, and also while the user is logged on: `bridge-wm/container-build.sh --deploy cr-eeepc` here (42 s and the
+   copy). `bridge-wm/build.sh`, `w4w/build.sh` and `scripts/setup.sh` there then say "Took the bridge from .local/prebuilt"
+   instead of compiling for 9 minutes. If they compile, the checkout there is another commit or has changes in the sources.
 3. What else it needs:
 
    | Changed | Then |

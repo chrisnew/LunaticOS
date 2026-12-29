@@ -1,18 +1,27 @@
 #!/bin/bash
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
+# Built from the same sources on another computer (bridge-wm/container-build.sh)?
+if "$root/bridge-wm/prebuilt.sh" take bridge; then
+    printf 'Took the bridge from .local/prebuilt\n'
+    exit 0
+fi
 mkdir -p "$root/.local/bridge"
+# The same sources give the same file: without the time of the build, and linked
+# under its own name (in a folder of its own), as ld makes a DLL's base address
+# from the name of its output.
 compile() {
     local target=$1
     shift
-    local temporary
-    temporary=$(mktemp "$target.XXXXXX")
-    if "${MINGW_CC:-i686-w64-mingw32-gcc}" -std=c11 -Wall -Wextra -Werror -O2 -municode \
-        "$@" -o "$temporary"; then
-        chmod 755 "$temporary"
-        mv -f -- "$temporary" "$target"
+    local folder name=${target##*/}
+    folder=$(mktemp -d "$root/.local/bridge/.build.XXXXXX")
+    if (cd "$folder" && "${MINGW_CC:-i686-w64-mingw32-gcc}" -std=c11 -Wall -Wextra -Werror -O2 -municode \
+        "$@" -Wl,--no-insert-timestamp -o "$name"); then
+        chmod 755 "$folder/$name"
+        mv -f -- "$folder/$name" "$target"
+        rmdir -- "$folder"
     else
-        rm -f -- "$temporary"
+        rm -rf -- "$folder"
         return 1
     fi
 }

@@ -14,6 +14,11 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$here")
 binary="$root/.local/bin/w4w"
+# Built from the same sources on another computer (bridge-wm/container-build.sh)?
+if [ -x "$root/bridge-wm/prebuilt.sh" ] && "$root/bridge-wm/prebuilt.sh" take w4w; then
+    if [ "${1:-}" = --path ]; then echo "$binary"; else echo "Took $binary from .local/prebuilt"; fi
+    exit 0
+fi
 if ! command -v go >/dev/null 2>&1; then
     if command -v docker >/dev/null 2>&1; then
         mkdir -p "$root/.local/bin" "$root/.local/go-cache"

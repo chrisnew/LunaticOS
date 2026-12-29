@@ -189,4 +189,5 @@ it ends), and the next one, often a smaller model, knows only what the plan says
   - To reload the proxy without a relogin: `pkill -x proxy.exe`. The supervisor then restarts the shell, **which ends every
     Windows program**, so check that none are open first. Never use `pkill -f` with a pattern that is also in the ssh command
     line: it kills the ssh shell.
-  - Bridge changes need `bridge-wm/build.sh` there, and Wine changes need a new Wine install (`container-build.sh --deploy`).
+  - Bridge changes need `bridge-wm/build.sh` there, which takes what `bridge-wm/container-build.sh --deploy cr-eeepc` built here from the
+    same commit and else compiles for 9 minutes; and Wine changes need a new Wine install (`container-build.sh --deploy`).
