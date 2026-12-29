@@ -58,9 +58,9 @@ path as columns and in the task pane's Details section of folder windows, and
 "Open in Linux Terminal" on folders, drives and folder windows' backgrounds
 (linuxcols.dll, linux-launch.exe); "Mount" on .iso files, which makes a disc
 image a CD drive, and on .img, .ima and .vfd files, which makes a floppy disk's
-image A: (linux-launch.exe, iso-mount); network drives over SMB, with
-XP's Map Network Drive and Disconnect dialogs and a network provider of ours
-(lunaticnp.dll, net-connect); XP's Sharing tab, which shares folders through
+image A: (linux-launch.exe, iso-mount); network drives over SMB,
+WebDAV, NFS, SFTP and FTP, with XP's Map Network Drive and Disconnect dialogs and a
+network provider of ours for each (lunaticnp.c, net-connect; plans/network-folders.md); XP's Sharing tab, which shares folders through
 Samba (ntshrui.dll, lunaticshare.dll, smb-share); our Compatibility tab in
 a program's Properties (lunaticcompat.dll, plans/compatibility-tab.md); Control Panel's User
 Accounts, which opens XP's accounts dialog (our nusrmgr.cpl); Control Panel's
@@ -113,7 +113,8 @@ const Marker = ".xp-extras"
 var (
 	// What goes from .local/bridge to C:\xp\bin.
 	helpers = []string{"xptray.exe", "autoplay.exe", "startmenu.exe", "iexplore.exe", "linux-links.exe", "linux-launch.exe",
-		"linuxcols.dll", "iso-mount", "iso-disc.ico", "floppy-image.ico", "lunaticnp.dll", "net-connect", "lunaticshare.dll",
+		"linuxcols.dll", "iso-mount", "iso-disc.ico", "floppy-image.ico", "lunaticnp.dll", "lunaticnp-web.dll",
+		"lunaticnp-nfs.dll", "lunaticnp-sftp.dll", "lunaticnp-ftp.dll", "net-connect", "lunaticshare.dll",
 		"smb-share", "lunaticaccounts.dll", "account", "lunaticsynth.dll", "lunaticcompat.dll", "floppy-format",
 		"lunaticsvc.dll", "linux-services", "linux-services.msc", "linux-services.ico", "lunaticevents.dll", "linux-events", "firewall", "security",
 		"lunaticcerts.dll", "certificates",
@@ -150,6 +151,17 @@ var (
 	// XP's own Power Options (SETTINGS) replaced the powercfg.cpl stand-in.
 	standIns = []string{"hnetwiz.dll", "wzcdlg.dll", "netshell.dll", "ncpa.cpl", "telephon.cpl"}
 )
+
+// networkProviders are our network providers (xp-explorer/helpers/lunaticnp.c),
+// one DLL for each protocol, with the names that XP's shell shows: those of XP's
+// ntlanman.dll and WebDAV client and of Services for UNIX, and two of ours.
+var networkProviders = []struct{ dll, name string }{
+	{"lunaticnp", "Microsoft Windows Network"},
+	{"lunaticnp-web", "Web Client Network"},
+	{"lunaticnp-nfs", "NFS Network"},
+	{"lunaticnp-sftp", "SFTP Network"},
+	{"lunaticnp-ftp", "FTP Network"},
+}
 
 // help is LunaticOS's Help and Support pages (xp-explorer/help), to C:\xp\help.
 func help() string { return filepath.Join(root(), "xp-explorer/help") }
@@ -195,9 +207,6 @@ const (
 	// XP's SP2 strings (assets/tray), in the system directory where XP's shell32
 	// looks for them: a network drive's name, "share on 'server'", among them.
 	sp2Strings = "xpsp2res.dll"
-	// Our network provider (xp-explorer/helpers/lunaticnp.c): its service key, and
-	// the name XP's ntlanman.dll has, which XP's shell shows.
-	networkProvider = "lunaticnp"
 	// Where XP has an icon handler that this prefix lacks: shell32's TrueType icon
 	// for fontext.dll's, and a screen saver's own icon, as a program's.
 	trueTypeIcon = `%SystemRoot%\system32\shell32.dll,-156`
@@ -556,10 +565,14 @@ func registry(language string) *xpprefix.Reg {
 	r.Add(floppy+`\shell\mount`, def, word("&Mount"))
 	r.Add(floppy+`\shell\mount\command`, def, `"C:\xp\bin\linux-launch.exe" --mount-iso "%1"`)
 	// Network drives: Wine's mpr.dll loads the providers of this list.
-	service := `HKLM\System\CurrentControlSet\Services\` + networkProvider
-	r.Add(service+`\NetworkProvider`, "Name", "Microsoft Windows Network")
-	r.Add(service+`\NetworkProvider`, "ProviderPath", `C:\xp\bin\lunaticnp.dll`)
-	r.Add(`HKLM\System\CurrentControlSet\Control\NetworkProvider\Order`, "ProviderOrder", networkProvider)
+	var order []string
+	for _, provider := range networkProviders {
+		service := `HKLM\System\CurrentControlSet\Services\` + provider.dll + `\NetworkProvider`
+		r.Add(service, "Name", provider.name)
+		r.Add(service, "ProviderPath", `C:\xp\bin\`+provider.dll+".dll")
+		order = append(order, provider.dll)
+	}
+	r.Add(`HKLM\System\CurrentControlSet\Control\NetworkProvider\Order`, "ProviderOrder", strings.Join(order, ","))
 	if language == "ja" {
 		// Japanese text in a font without it (Notepad's FixedSys): Windows
 		// takes the characters from MS Gothic; Wine's Uniscribe, which edit

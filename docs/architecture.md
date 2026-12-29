@@ -880,11 +880,12 @@ would hear nothing. Ours is built to look like it.
 
 ## Network drives and browsing (`xp-explorer/helpers/lunaticnp.c`, `session/net-connect.c`)
 
-XP's **Map Network Drive** and **Disconnect Network Drive** connect `\\SERVER\share` to a letter ([plan](../plans/samba.md)).
+XP's **Map Network Drive** and **Disconnect Network Drive** connect `\\SERVER\share` to a letter ([plan](../plans/samba.md)),
+and so folders of [WebDAV, NFS, SFTP and FTP servers](#servers-that-are-not-smb).
 The dialogs are XP's own: Wine's `mpr.dll` hands them to XP's `mprui.dll` (patch 0172), which shows `netplwiz.dll`'s.
 
 ```text
-XP's dialogs ─► mpr WNetAddConnection3W ─► lunaticnp.dll ─► net-connect ─► gio mount smb://SERVER/share
+XP's dialogs ─► mpr WNetAddConnection3W ─► lunaticnp.dll ─► net-connect ─► gvfs smb://SERVER/share
                                               │               └─► dosdevices/unc/SERVER/share ─► gvfs's FUSE folder
                                               └─► mountmgr: Y: ─► unc/SERVER/share, a network drive
 
@@ -893,7 +894,7 @@ XP's folders ─► mpr WNetOpenEnumW ─► lunaticnp.dll ─┬─► computer
 ```
 
 - **The provider** is `C:\xp\bin\lunaticnp.dll`, registered as "Microsoft Windows Network" in
-  `HKLM\System\CurrentControlSet\Control\NetworkProvider\Order`. XP's own, `ntlanman.dll`, talks to the LanMan
+  `HKLM\System\CurrentControlSet\Control\NetworkProvider\Order`, before the four of the other protocols. XP's own, `ntlanman.dll`, talks to the LanMan
   redirector, which Wine does not have. Every process that loads `mpr.dll` loads it, so it imports only `kernel32`.
 - **The helper** runs on the Linux side, since the shares are mounted with **gvfs** (no root; passwords go to the keyring).
   Wine gives a Linux program no standard input or exit status, so the request, with the password, is a file in
@@ -907,11 +908,41 @@ XP's folders ─► mpr WNetOpenEnumW ─► lunaticnp.dll ─┬─► computer
 - **A computer that goes away** (switched off, out of the Wi-Fi's reach) would otherwise freeze things: every access to its
   gvfs mount blocks for 20 s before it fails. Wine looked at every drive whenever it turned a Linux path into a Windows one,
   so no program started at all (patch 0174). What touches the drive itself still blocked, 40 to 100 s a call, so
-  `session/netdrive-watch.c` asks each server's SMB ports every 5 s and takes the share's link away while they do not
+  `session/netdrive-watch.c` asks each server's port of the protocol every 5 s and takes the share's link away while they do not
   answer: calls then fail at once, XP says "Disconnected Network Drive", and the link comes back with the server. It takes
   about 15 s to notice. A server it has never reached (a name only NetBIOS resolves) is left alone.
 - Linux programs see the same files, at `/run/user/UID/gvfs/smb-share:server=…,share=…`.
 - Wine's `net use` only lists.
+
+### Servers that are not SMB
+
+The Folder box of Map Network Drive also takes `sftp://user@host/path`, `https://host/dav` (WebDAV), `ftp://host/pub` and
+`nfs://host/export` ([plan](../plans/network-folders.md)). gvfs mounts them all; what differs is in two places:
+
+- **One provider for each protocol**, as Windows has them: `lunaticnp.c` built five times (`-DPROTOCOL=`), as "Microsoft
+  Windows Network", "Web Client Network" (XP's name for WebDAV), "NFS Network" (Services for UNIX's), "SFTP Network" and "FTP
+  Network". Each answers for its own names only (`protocol_of`), and mpr asks the next one; Wine patch L0094 keeps the
+  answer of the one that knew the name.
+- **UNC names**, since Windows programs need them. WebDAV's are Windows' own, the others follow their pattern:
+
+  | Address | UNC name |
+  |---|---|
+  | `https://host:8443/dav` | `\\host@SSL@8443\DavWWWRoot\dav` |
+  | `http://host/dav` | `\\host\DavWWWRoot\dav` |
+  | `sftp://user@host:2222/srv/files` | `\\host@SFTP@2222\srv\files` |
+  | `sftp://user@host` | the user's home folder, `\\host@SFTP\home\user` |
+  | `ftp://host/` | `\\host@FTP\FtpRoot` (SFTP: `SftpRoot`) |
+  | `nfs://host/export` | `\\host@NFS\export` |
+
+  Only `net-connect` translates; the providers pass on what was typed and get `unc/…` back. `HKCU\Network` keeps the address
+  with its user, so the drive reconnects at logon as it was made.
+- **Links** in `dosdevices/unc` are as deep as the mount: an SFTP or FTP server is mounted whole, so `unc/nas@SFTP/srv` is a
+  link; WebDAV and NFS serve a folder, so `unc/nas@SSL/DavWWWRoot/dav` is. Several links and drives share one mount, which
+  ends with the last of them.
+- **Who the server is**: an unknown SSH key, or a certificate that no known company issued, is error 1397 with its
+  fingerprint. The provider asks with a "Security Alert" (No is the default) and sends the request again with `trust=` and
+  that fingerprint, so nothing else can be accepted by it. Without a user to ask, at logon, the drive stays disconnected. `ssh`
+  keeps its keys, and `net-connect` the certificates, in `~/.config/win4wine/trusted-certificates`. A changed SSH key is refused.
 
 ### Browsing
 

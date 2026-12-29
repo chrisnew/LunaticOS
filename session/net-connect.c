@@ -79,6 +79,7 @@
 /* Windows' error codes. */
 #define ACCESS_DENIED 5
 #define BAD_NETPATH 53
+#define NFS_PORT 2049
 #define UNEXP_NET_ERR ERROR_UNEXP_NET_ERR
 #define BAD_NET_NAME 67
 #define INVALID_PARAMETER ERROR_INVALID_PARAMETER
@@ -322,6 +323,8 @@ static int error_code(const char *name, const char *message, bool asked)
         return CHANGED_SERVER;
     if (says(message, "Not a WebDAV enabled share"))
         return BAD_NET_NAME;
+    if (says(message, "HTTP Error: %s") && strstr(message, "Not Found"))
+        return BAD_NET_NAME;
     if (says(message, "HTTP Error: %s") && asked)   /* "Unauthorized", in the server's words */
         return LOGON_FAILURE;
     for (size_t i = 0; i < G_N_ELEMENTS(gio); i++)
@@ -463,6 +466,7 @@ typedef struct {
     bool (*trusted)(const char *fingerprint, void *data);
     void *data;
     char *unknown;
+    bool fresh;   /* mounted by this request, not before */
 } Login;
 
 /* The fingerprint in gvfs's question about a server's identity, whose words are
@@ -538,8 +542,8 @@ static GFile *attach(const char *uri, Login *login, Refusal *why)
     Wait *wait = wait_new(MOUNT_SECONDS);
     g_file_mount_enclosing_volume(file, G_MOUNT_MOUNT_NONE, operation, wait->cancellable, wait_done, wait);
     GError *error = NULL;
-    if (!g_file_mount_enclosing_volume_finish(file, wait_run(wait), &error) &&
-        strcmp(error_name(error), "already-mounted")) {
+    login->fresh = g_file_mount_enclosing_volume_finish(file, wait_run(wait), &error);
+    if (!login->fresh && strcmp(error_name(error), "already-mounted")) {
         if (login->unknown)
             refuse(why, UNKNOWN_SERVER, "%s", login->unknown);
         else
@@ -800,6 +804,7 @@ static bool do_mount(const char *uri, Login *login, Mounted *found, Refusal *why
     found->path = g_strdup(json_str(answer, "path", ""));
     found->root = g_strdup(json_str(answer, "root", "/"));
     found->home = g_strdup(json_str(answer, "home", "/"));
+    login->fresh = json_truthy(answer, "fresh", false);
     json_free(answer);
     return true;
 }
@@ -1375,6 +1380,18 @@ static bool link_parts(const Protocol *protocol, const Mounted *mounted, const c
     return ok;
 }
 
+/* Whether anything listens on PORT of HOST. */
+static bool port_answers(const char *host, int port)
+{
+    GSocketClient *client = g_socket_client_new();
+    g_socket_client_set_timeout(client, 3);
+    GSocketConnection *connection = g_socket_client_connect_to_host(client, host, (guint16)port, NULL, NULL);
+    bool answers = connection != NULL;
+    g_clear_object(&connection);
+    g_object_unref(client);
+    return answers;
+}
+
 /* The request's folder, mounted (or, with FIND, only if it is) and linked:
  * "unc/SERVER/...". */
 static bool connect_folder(GHashTable *request, const char *prefix, bool find, char **reply, Refusal *why)
@@ -1389,6 +1406,7 @@ static bool connect_folder(GHashTable *request, const char *prefix, bool find, c
      * one it is connected as. */
     char *login = connected_user(server);
     bool ok = true;
+    Login as = { 0 };
     if (user && *user && login && !same_folded(login, user))
         ok = refuse(why, SESSION_CREDENTIAL_CONFLICT, "\\\\%s is connected with another user name.", spelled);
     else if ((!user || !*user) && login)
@@ -1401,11 +1419,15 @@ static bool connect_folder(GHashTable *request, const char *prefix, bool find, c
     if (ok && find)
         ok = do_find(uri, &mounted, why);
     else if (ok) {
-        Login as = { .user = user ? user : "", .domain = "", .password = request_get(request, "password"),
-                     .save = password_save(request), .trusted = is_trusted, .data = &trust };
+        as = (Login){ .user = user ? user : "", .domain = "", .password = request_get(request, "password"),
+                      .save = password_save(request), .trusted = is_trusted, .data = &trust };
         ok = do_mount(uri, &as, &mounted, why);
         if (ok && trust.now && trust.line)
             keep_trust(&trust);
+        /* gvfs has one text for all that goes wrong with an NFS server. */
+        if (!ok && !strcmp(address.protocol->scheme, "nfs") && why->code == BAD_NET_NAME && !fake() &&
+            !port_answers(host, address.port ? address.port : NFS_PORT))
+            why->code = BAD_NETPATH;
     }
     GPtrArray *link = g_ptr_array_new_with_free_func(g_free), *rest = g_ptr_array_new_with_free_func(g_free);
     char *target = NULL;
@@ -1449,6 +1471,11 @@ static bool connect_folder(GHashTable *request, const char *prefix, bool find, c
             g_string_append_printf(relative, "/%s", (char *)rest->pdata[i]);
         *reply = g_string_free(relative, FALSE);
     }
+    /* A mount that was made for nothing goes: the next connection would not be asked
+     * for its password, and have none to keep. */
+    Refusal ignored = { 0 };
+    if (!ok && as.fresh && mounted.path)
+        do_unmount(mounted.path, true, &ignored);
     g_free(target);
     g_ptr_array_free(rest, TRUE);
     g_ptr_array_free(link, TRUE);
@@ -1498,9 +1525,17 @@ static bool unmount_folder(GHashTable *request, const char *prefix, char **reply
     (void)reply;
     const char *remote = request_text(request, "remote"), *letter = request_text(request, "letter");
     bool force = !strcmp(request_text(request, "force"), "1");
-    if (!g_str_has_prefix(remote, "\\\\"))
-        return refuse(why, NOT_CONNECTED, "%s is not connected.", remote);
-    char **names = g_strsplit(remote + 2, "\\", -1);
+    char **names;
+    if (g_str_has_prefix(remote, "\\\\"))
+        names = g_strsplit(remote + 2, "\\", -1);
+    else {
+        /* An address: by the name it is connected as, after "unc/". */
+        char *name = NULL;
+        if (!connect_folder(request, prefix, true, &name, why))
+            return false;
+        names = g_strsplit(name + strlen("unc/"), "/", -1);
+        g_free(name);
+    }
     char *at = g_build_filename(prefix, "dosdevices/unc", NULL), *target = NULL, *server = NULL;
     GString *relative = g_string_new("unc");
     bool ok = true;

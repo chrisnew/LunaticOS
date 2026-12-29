@@ -273,10 +273,12 @@ compile "$root/.local/bridge/lunaticcompat.dll" -std=gnu11 -shared "$helpers/lun
     "$helpers/lunaticcompat.def" "$root/.local/bridge/lunaticcompat.res" -Wl,--kill-at -static-libgcc \
     -lcomctl32 -lole32 -lshell32 -lshlwapi -luser32 -ladvapi32 -luuid
 rm -f "$root/.local/bridge/lunaticcompat.res"
-# XP's network drives: a network provider that mounts SMB shares with gvfs, and
-# its helper beside it (net-connect, above).
-compile "$root/.local/bridge/lunaticnp.dll" -std=gnu11 -shared "$helpers/lunaticnp.c" "$helpers/lunaticnp.def" \
-    -Wl,--kill-at -static-libgcc
+# XP's network drives: the network providers, one DLL for each protocol, which
+# mount shares with gvfs, and their helper beside them (net-connect, above).
+for provider in SMB: WEB:-web NFS:-nfs SFTP:-sftp FTP:-ftp; do
+    compile "$root/.local/bridge/lunaticnp${provider#*:}.dll" -std=gnu11 -shared -DPROTOCOL="${provider%%:*}" \
+        "$helpers/lunaticnp.c" "$helpers/lunaticnp.def" -Wl,--kill-at -static-libgcc
+done
 # XP's folder sharing: the provider Wine's netapi32 passes shares to (patch
 # 0176), and its helper beside it (smb-share, above).
 compile "$root/.local/bridge/lunaticshare.dll" -std=gnu11 -shared "$helpers/lunaticshare.c" "$helpers/lunaticshare.def" \

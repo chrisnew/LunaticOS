@@ -191,9 +191,10 @@ packages=(
     # without a password in the session; dosfstools (mkfs.fat) for Format on floppy
     # disks (session/floppy-format.c)
     udisks2 polkitd pkexec libpam-systemd dosfstools
-    # Network drives over SMB and sftp (gvfs), XP's Sharing tab (Samba's usershares),
-    # see plans/samba.md; the keyring holds their saved passwords
-    gvfs gvfs-backends gvfs-fuse smbclient samba gnome-keyring libpam-gnome-keyring
+    # Network drives over SMB, WebDAV, NFS, FTP and SFTP (gvfs, which runs ssh for the last), XP's
+    # Sharing tab (Samba's usershares), see plans/samba.md and plans/network-folders.md; the keyring
+    # holds their saved passwords
+    gvfs gvfs-backends gvfs-fuse openssh-client smbclient samba gnome-keyring libpam-gnome-keyring
     # Control Panel's Windows Firewall (session/firewall-root.c). It stays off until someone
     # turns it on there, as Debian's package leaves it
     ufw

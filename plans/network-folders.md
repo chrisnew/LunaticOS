@@ -1,10 +1,10 @@
 # Plan: network folders over SFTP, WebDAV, FTP and NFS
 
 Status (2026-12-30): in work on branch `network-folders` (made from `next`, merged back into it; the user confirmed `next`
-on 2026-12-29). Done on the bench: task 0 (the probes, [Findings](#findings)), 1b (Wine L0094) and 1 (the helper
-`net-connect`, which connects all four protocols to the test servers). Next: task 2, the providers, and `netdrive-watch`
-(in task 3). Decisions D1 to D4 were answered by the user on 2026-12-06 ([Decisions](#decisions)); PR #4 is closed with a
-pointer here (task 9 is open to its author). Nothing is on the EeePC, and nothing is pushed.
+on 2026-12-29). Done on the bench: tasks 0 to 6 but for what the table says: Map Network Drive connects SFTP, WebDAV, FTP and NFS
+folders, with the Security Alert, the password box, Disconnect, reconnection at logon and the watch over servers that go away.
+Next: task 7, discovery. Decisions D1 to D4 were answered by the user on 2026-12-06 ([Decisions](#decisions)); PR #4 is closed
+with a pointer here (task 9 is open to its author). Nothing is on the EeePC, and nothing is pushed.
 
 Goal: XP's own network UI reaches servers that are not SMB the way it already reaches SMB ([plans/samba.md](samba.md)):
 
@@ -145,12 +145,12 @@ Explorer. `http(s)://` stays the browser's: WebDAV over HTTP is only reached thr
 |---|---|---|---|---|---|
 | 0 | Probes (below) | done 2026-12-29 | bench | the commit that says so | [Findings](#findings) |
 | 1 | `net-connect.c`: protocol-neutral, URL ↔ UNC names, links, trust, tests | done 2026-12-30 | bench | the commit that says so | `tests/net_connect.py` (30 tests); against `bench.sh files`: [Findings](#findings) |
-| 1b | Wine L0094: mpr keeps the answer of the provider that knew the name | done 2026-12-30 | bench, without the session | 131e8ee0 | `tests/net-providers.c`; in the session with task 2 |
-| 2 | Providers per protocol, "Security Alert" | open | - | - | |
-| 3 | SFTP: map, disconnect, reconnect at logon, netdrive-watch port, `openssh-client` in setup.sh | open | - | - | first protocol, the demo's |
-| 4 | WebDAV (`dav`, `davs`) | open | - | - | |
-| 5 | FTP | open | - | - | through gvfs (D3) |
-| 6 | NFS | open | - | - | |
+| 1b | Wine L0094: mpr keeps the answer of the provider that knew the name | done 2026-12-30 | bench | 131e8ee0 | `tests/net-providers.c`; since task 2 in the session too |
+| 2 | Providers per protocol, "Security Alert" | done 2026-12-30 | bench | the commit that says so | `tests/netfolders.c`; the Security Alert and the password box seen in the wizard |
+| 3 | SFTP: map, disconnect, reconnect at logon, netdrive-watch port, `openssh-client` in setup.sh | done 2026-12-30 | bench | the commit that says so | `tests/netdrive_watch.py`; [Findings](#findings) |
+| 4 | WebDAV (`dav`, `davs`) | done 2026-12-30 | bench | the commit that says so | the same probe; typed in the wizard only for SFTP so far |
+| 5 | FTP | done 2026-12-30 | bench | the commit that says so | the same probe; typed in the wizard only for SFTP so far |
+| 6 | NFS | done 2026-12-30 | bench | the commit that says so | the same probe; typed in the wizard only for SFTP so far |
 | 7 | Discovery: network-places.c kinds, Entire Network per provider, "Files on NAME" | open | - | - | one provider per protocol (D2) |
 | 7b | Add a network place with these addresses | open | - | - | only a look at first |
 | 8 | URL protocols for Run and the address bar | open | - | - | |
@@ -272,3 +272,22 @@ overlayfs nor a bind mount gives it file handles in a rootless container; `libnf
 | the shares of the Samba computer (`server=laptop`) | as before |
 
 A login with a wrong password on an SFTP server takes 1.8 s (ssh's own delay).
+
+### The providers in the session (tasks 2 to 6, 2026-12-30)
+
+On the bench, Wine with L0094, through XP's own dialogs and the probes (`tests/network-session.sh`, 196 checks, 20 s, no failure):
+
+- The wizard with `sftp://visitor@nas/srv/files`: Security Alert (No is the default), "Connect to nas" with the user name filled in,
+  then My Computer shows "files on 'nas@SFTP\srv' (Y:)", as XP writes it. Disconnect Network Drives lists it and disconnects.
+- **XP's password box makes `nas\visitor` of `visitor`**: right for SMB, but no user name for the others, so the logon failed. The
+  providers take the computer's own name off.
+- After a logoff and logon the drive is back without a question, with the password from the keyring.
+- The server taken off the network: the link is gone after 7 s and `dir y:` fails in 78 ms; back 5 s after the server is.
+- A mount made for a folder that does not exist stayed behind. The next connection was then not asked for its password, so
+  "Reconnect at logon" had none to save. `net-connect` takes such a mount down again.
+- gvfs says "Mount point does not exist" for everything that goes wrong with NFS: `net-connect` looks at the port to tell a
+  computer that is not there from a wrong folder.
+- `netdrive-watch` tried every 5 s to mount what a server refused. It now waits longer each time (up to 5 minutes).
+
+As built, different from the plan: the providers do not use netapi32's `DavGetUNCFromHTTPPath`; `net-connect` translates all names, as
+it must know them anyway. The DLLs are `lunaticnp.dll` (SMB) and `lunaticnp-web`, `-nfs`, `-sftp`, `-ftp.dll`.

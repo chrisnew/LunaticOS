@@ -122,6 +122,7 @@ compile "$out/clip-exit-test.exe" "$root/tests/clip-exit.c" -luser32 -lgdi32
 compile "$out/shreg-set-path-test.exe" "$root/tests/shreg-set-path.c" -lshlwapi -ladvapi32
 compile "$out/netdrive-test.exe" "$root/tests/netdrive.c" -lmpr -ladvapi32
 compile "$out/netbrowse-test.exe" "$root/tests/netbrowse.c" -lmpr
+compile "$out/netfolders-test.exe" "$root/tests/netfolders.c" -lmpr -ladvapi32
 compile "$out/net-providers-test.exe" -municode "$root/tests/net-providers.c" -lmpr -ladvapi32
 compile "$out/net-provider-a.dll" -shared -Wl,--kill-at -DNAME='"a"' "$root/tests/net-providers.c"
 compile "$out/net-provider-b.dll" -shared -Wl,--kill-at -DNAME='"b"' "$root/tests/net-providers.c"

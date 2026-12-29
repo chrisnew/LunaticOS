@@ -10,6 +10,7 @@ import errno
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -119,6 +120,7 @@ class Pure(unittest.TestCase):
                          NO_NETWORK)
         self.assertEqual(helper.error_code('failed', 'Host key verification failed', False), CHANGED_SERVER)
         self.assertEqual(helper.error_code('failed', 'Not a WebDAV enabled share', True), BAD_NET_NAME)
+        self.assertEqual(helper.error_code('failed', 'HTTP Error: Not Found', True), BAD_NET_NAME)
         self.assertEqual(helper.error_code('permission-denied', 'HTTP Error: Unauthorized', True), LOGON_FAILURE)
         self.assertEqual(helper.error_code('failed', 'something new', True), LOGON_FAILURE)
         self.assertEqual(helper.error_code('failed', 'something new', False), BAD_NETPATH)
@@ -188,10 +190,11 @@ elif call[0] in ('mount', 'mount trusted', 'find') and not call[1].startswith('s
     elif call[0] == 'find' and not path.exists():
         print(json.dumps({'error': [2250, 'not mounted']}))
     else:
+        fresh = not path.exists()
         for folder in ('srv/files/Deep', 'home/visitor', '.hidden') if root == '/' else ('Deep/er',):
             (path / folder).mkdir(parents=True, exist_ok=True)
         (path / 'file.txt').write_text('')
-        print(json.dumps({'path': str(path), 'root': root, 'home': '/home/visitor' if root == '/' else root}))
+        print(json.dumps({'path': str(path), 'fresh': fresh, 'root': root, 'home': '/home/visitor' if root == '/' else root}))
 elif call[0] == 'mount':
     uri, user = call[1], call[2]
     share = uri.rsplit('/', 1)[1].lower()
@@ -377,6 +380,22 @@ class Connections(unittest.TestCase):
         self.assertEqual(self.connect('gopher://nas/')[1], str(BAD_NET_NAME))
         self.assertEqual(self.connect('sftp://me:do-not-log@nas/')[1], str(BAD_NET_NAME))
         self.assertFalse((self.prefix / 'dosdevices/unc').exists())
+
+    def test_mount_for_nothing(self):
+        # Mounted for a folder that is not there: taken down again ...
+        self.connect('sftp://visitor@nas/srv/nothing')
+        self.assertEqual(self.calls[-1], ['unmount', str(self.root / 'gvfs/sftp:host=nas,user=visitor'), True])
+        shutil.rmtree(self.root / 'gvfs/sftp:host=nas,user=visitor')
+        # ... but not where it was mounted before.
+        self.connect('sftp://visitor@nas/srv')
+        self.connect('sftp://visitor@nas/srv/nothing')
+        self.assertEqual([call[0] for call in self.calls].count('unmount'), 1)
+
+    def test_unmount_by_address(self):
+        self.connect('sftp://visitor@nas')
+        self.assertEqual(self.answer(op='unmount', remote='sftp://visitor@nas')[0], 'ok')
+        self.assertEqual(self.unc(), {})
+        self.assertEqual(self.answer(op='unmount', remote='sftp://visitor@nas/srv')[1], str(NOT_CONNECTED))
 
     def test_folder_name(self):
         self.assertEqual(self.answer(op='name', remote='sftp://visitor@nas')[1], str(NOT_CONNECTED))

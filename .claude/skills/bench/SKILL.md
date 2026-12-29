@@ -274,6 +274,7 @@ its SMB port still answers, so the drive stays connected and every access to it 
 **Servers that are not SMB** ([plans/network-folders.md](../../../plans/network-folders.md)): `bench.sh files NAME` starts another
 computer, `nas`, with the same folder over SFTP (22 and 2222), WebDAV (http and https, self-signed), FTP and NFS, announced over
 mDNS (`tools/bench/files-peer.sh`; its head has the addresses). User `visitor`, password `Visitor ^1`. Its image is made the first time.
+With `smb` running too, `bench.sh sh NAME < tests/network-session.sh` runs all the probes of network drives at once (20 s).
 
 ## The permission prompt and polkit
 

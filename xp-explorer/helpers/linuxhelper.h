@@ -56,12 +56,17 @@ static BOOL user_id(unsigned long *uid)
 #define REQUEST_BYTES 4096
 #endif
 
-/* A request's lines, "key=value" in UTF-8. */
+/* What is kept of what a helper says about an error. */
+#define WHY_BYTES 256
+
+/* A request's lines, "key=value" in UTF-8, and after an error the text that the
+ * helper gave with it, its first line. */
 struct request
 {
     char text[REQUEST_BYTES];
     size_t length;
     BOOL overflow;
+    char why[WHY_BYTES];
 };
 
 static inline void add_line(struct request *request, const char *key, const WCHAR *value)
@@ -79,7 +84,7 @@ static inline void add_line(struct request *request, const char *key, const WCHA
 
 /* Runs the helper SCRIPT, a Windows path, with REQUEST, and waits MS for it.
  * Returns 0 with what its answer says after "ok", lines of UTF-8, in REPLY, or
- * a Windows error. */
+ * a Windows error, with the helper's text for it in REQUEST's why. */
 static DWORD run_helper_at(const WCHAR *script, struct request *request, char *reply, size_t reply_size, DWORD ms)
 {
     static LONG serial;
@@ -154,7 +159,12 @@ static DWORD run_helper_at(const WCHAR *script, struct request *request, char *r
             if (reply) snprintf(reply, reply_size, "%s", second);
             size = 0;
         }
-        else if (!(size = strtoul(second, NULL, 10))) size = ERROR_UNEXP_NET_ERR;
+        else
+        {
+            if (!(size = strtoul(second, NULL, 10))) size = ERROR_UNEXP_NET_ERR;
+            if ((second = strchr(second, '\n')))
+                snprintf(request->why, sizeof(request->why), "%.*s", (int)strcspn(second + 1, "\n"), second + 1);
+        }
     }
     HeapFree(GetProcessHeap(), 0, text);
     return size;
