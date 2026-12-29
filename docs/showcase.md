@@ -15,9 +15,9 @@ The keys that turn off the touchpad, the screen or the wireless network, switch 
 the maker's own program, and answer with XP's balloons and icons. On the Eee PC they are Fn+F2, F3, F7, F8 and F9
 ([plan](../plans/acpi.md), [how it works](architecture.md#keyboard)).
 
-<img src="images/showcase/keys-touchpad-off.png" alt="A balloon at a mouse icon next to the clock: Touchpad turned off. To turn it on again, press the same key." width="460" />
+<img src="images/showcase/keys-touchpad-off.png" alt="A balloon at a mouse icon next to the clock: Touchpad turned off. To turn it on again, press the same key." width="384" />
 
-*Bench, 2026-12-29. The touchpad there is a pretend one.*
+*EeePC, 2026-12-29 (repo e02d65bd).*
 
 ## Cameras in My Computer
 
