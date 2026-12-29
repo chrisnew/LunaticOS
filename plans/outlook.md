@@ -1,8 +1,8 @@
 # Plan: Microsoft Outlook XP (Outlook 2002)
 
-Status (2026-12-29): **tasks 1 to 3 are done on `next`: Outlook XP and Outlook Express work on the bench, brought there by setup alone.**
-Checked on a copy of the EeePC's prefix (Outlook) and on a fresh one (Outlook Express). Nothing was changed on the EeePC. D1 to D3 are
-answered. All of this plan is done on `next` (the user, 2026-12-29). **Next: task 4, the EeePC, which needs the user's go-ahead and a log-off.**
+Status (2026-12-29): **tasks 1 to 3 are done on `next`; task 4 is installed on the EeePC** (20:29, setup exit 0, all checks passed), with the user's yes.
+**Next: the user logs on there and starts Outlook** (its startup wizard comes first); then the time to the Inbox, cold and warm, and the picture
+(task 5). D1 to D3 are answered. All of this plan is done on `next`.
 
 Goal: Outlook from Office XP starts and works as a mail program on the EeePC, and on every other install through `setup.sh`.
 
@@ -59,7 +59,7 @@ window and XP's Address Book (`wab.exe`) opens too; neither was tried further.
 | 1 | Wine patch for `rpcrt4` (B) | `next` | **done 2026-12-29** (container; not on the EeePC yet) |
 | 2 | Outlook Express from the XP CD, and the HTML engine for Outlook (A, C) | `next` | **done 2026-12-29** (bench) |
 | 3 | Check in our session on the bench | `next` | **done 2026-12-29** (bench) |
-| 4 | Install on the EeePC, with the user's go-ahead | `next` | open |
+| 4 | Install on the EeePC, with the user's go-ahead | `next` | installed 2026-12-29; **the check in a session is open** |
 | 5 | Showcase, help | `next` | help and the skill `bench` done 2026-12-29; the picture after task 4 |
 
 ### Task 1: the Wine patch (done 2026-12-29)
@@ -112,6 +112,15 @@ Found in task 3 and also in there:
 
 Ask first; the user logs off. Wine (`container-build.sh --deploy`), `setup.sh --media` for the new files, extras, LOG.md. Then the user starts Outlook. Outlook's
 data so far there: an empty `Profiles` key only, so its startup wizard comes. Measure the time to the Inbox, cold and warm.
+
+So far (2026-12-29):
+
+- Built here first, while the user was logged on: the Wine release (digest `cd0afdcf…`, with L0079; the one here was still without it), the bridge and
+  `w4w`. Copied over before the log-off, so nothing is compiled there.
+- Logged off through the Start menu (only demo windows were open). Registry saved as `.local/prefix-*.reg.before-extras108`, the old Wine is
+  `.local/wine-install-old`. Checkout from e02d65bd to cb79de02.
+- Setup took 412 s in all (1106 s the time before) and compiled nothing. Extras 108 is in, all ten mail DLLs registered, `text/html`, the editor
+  and Outlook Express's key are set, both programs are in the Start menu. [LOG.md](../tools/eeepc/LOG.md) has the entry with the undo.
 
 ### Task 5: showcase and help
 
