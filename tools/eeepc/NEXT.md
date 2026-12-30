@@ -20,6 +20,8 @@ LOG.md ends this).
 |---|---|---|
 | Umlauts and box-drawing characters in the Command Prompt (Wine L0090, L0091) | a new Wine install | `echo äöüß` typed in `cmd.exe`; `dir` in a folder with an umlaut in a file name; `lx` with a Linux program that prints umlauts and ’ or –; a frame drawn with `─│┌┐` |
 | Linux windows no longer open at 0,0 with their title bar above the screen (`bridge-wm/wm.c`) | a new bridge build and a log-off, or `pkill -x wm` | as the first Linux windows of a session, over ssh: `for p in xterm xclock xeyes; do setsid -f $p; sleep 1; done`, and five `xclock` at once a few times: every title bar is on the screen |
+| Screen saver previews end (Wine L0092) | a new Wine install | Display Properties, Screen Saver: go through the 3D savers with the arrow keys, change tabs, Cancel; then `pgrep -af '[.]scr'` lists nothing |
+| Folders on SFTP, WebDAV, FTP and NFS servers ([plan](../../plans/network-folders.md), Wine L0094–L0097) | a new Wine install, a new bridge build, `setup.sh` (installs `openssh-client` if it is not there, extras 115), a log-off | with a real server: `sftp://USER@HOST` in Run (Security Alert, password, the home folder); the same in Map Network Drive with "Reconnect at logon", and after the next logon the drive is there with its name; My Network Places has "Files on" for the servers that announce themselves; My Computer opens as fast as before; Help and Support » Folders on servers |
 
 **On a slow network** send the release build with `rsync -az --checksum --copy-dest=../wine-install .local/wine-install-release/ cr-eeepc:win4wine/.local/wine-install.rsync/` (1 MB in a minute; the full copy of
 `--deploy` ran at 90 kB/s at the event), check it with `rsync -anc --delete`, and rename it to `wine-install.incoming`. Always **before the checkout moves**, or setup builds Wine there.
@@ -28,7 +30,7 @@ LOG.md ends this).
 
 | What | Waits for |
 |---|---|
-| Burning CDs (`plans/disc-burning.md`, tasks 1 to 3 in `next` since 2026-12-28 with Wine L0061) | its tasks 4 to 6; what is there shows nothing by itself |
+| Burning CDs (`plans/disc-burning.md`, tasks 1 to 4 in `next`, the last since 2026-12-30, with Wine L0061) | its tasks 5 and 6; without them the prefix knows no recorder, and what is there shows nothing by itself |
 
 ## To add
 

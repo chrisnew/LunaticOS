@@ -9,6 +9,7 @@
  * another (session/request.c's request_serve()).
  *
  * Only kernel32 and the C runtime. */
+#include <winioctl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <wchar.h>
@@ -49,6 +50,39 @@ static BOOL user_id(unsigned long *uid)
     if (!(line = strstr(text, "\nUid:"))) return FALSE;
     *uid = strtoul(line + 5, NULL, 10);
     return TRUE;
+}
+
+/* Wine's own request to mountmgr.sys (include/ddk/mountmgr.h): what a drive letter stands for. */
+#define IOCTL_MOUNTMGR_QUERY_UNIX_DRIVE CTL_CODE('m', 33, METHOD_BUFFERED, FILE_READ_ACCESS)
+struct unix_drive
+{
+    ULONG size, type, fs_type;
+    DWORD serial;
+    ULONGLONG unix_dev;
+    WCHAR letter;
+    USHORT mount_point_offset, device_offset, label_offset;
+};
+
+/* The Unix device of the drive LETTER, "/dev/sr0". */
+static inline BOOL unix_device(WCHAR letter, WCHAR *device, int count)
+{
+    union
+    {
+        struct unix_drive drive;
+        char bytes[1024];
+    } out;
+    struct unix_drive in = {.size = sizeof(in), .letter = letter};
+    HANDLE manager = CreateFileW(L"\\\\.\\MountPointManager", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                                 OPEN_EXISTING, 0, NULL);
+    DWORD read;
+    BOOL found;
+
+    if (manager == INVALID_HANDLE_VALUE) return FALSE;
+    memset(&out, 0, sizeof(out));
+    found = DeviceIoControl(manager, IOCTL_MOUNTMGR_QUERY_UNIX_DRIVE, &in, sizeof(in), &out, sizeof(out) - 1, &read, NULL);
+    CloseHandle(manager);
+    return found && out.drive.device_offset && out.drive.device_offset < sizeof(out) &&
+           MultiByteToWideChar(CP_UNIXCP, 0, out.bytes + out.drive.device_offset, -1, device, count);
 }
 
 /* A request's bytes at most, unless the DLL needs more. */

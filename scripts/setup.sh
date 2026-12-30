@@ -441,7 +441,8 @@ elif ! "$root/scripts/wine-mono.sh"; then
 fi
 
 step 'Bridge'
-"$root/bridge-wm/build.sh" || { printf 'Building .local/bridge failed\n' >&2; exit 1; }
+# With this Wine's widl
+WIN4WINE_WINE_INSTALL=${wine%/bin/wine} "$root/bridge-wm/build.sh" || { printf 'Building .local/bridge failed\n' >&2; exit 1; }
 printf 'Built .local/bridge\n'
 
 # Only folders shared from XP, visitors acting as an account of their own, and

@@ -3,8 +3,9 @@
 Status (2026-12-30): in work on branch `network-folders` (made from `next`, merged back into it; the user confirmed `next`
 on 2026-12-29). Tasks 0 to 8b are done on the bench: Map Network Drive, My Network Places, Entire Network, Run and the address bar reach
 SFTP, WebDAV, FTP and NFS folders, with the Security Alert, the password box, Disconnect, reconnection at logon and the watch over
-servers that go away; the help and the showcase have it. Next: the merge into `next`, and then task 10 on the EeePC (not before the
-user's drive swap there is finished, and not without a yes). Decisions D1 to D4 were answered by the user on 2026-12-06
+servers that go away; the help and the showcase have it. Merged into `next` on 2026-12-30 (extras 115) after the full tests on the merged
+tree. Next: task 10 on the EeePC, not before the user's drive swap there is finished and not without a yes; its row is in
+[tools/eeepc/NEXT.md](../tools/eeepc/NEXT.md). Decisions D1 to D4 were answered by the user on 2026-12-06
 ([Decisions](#decisions)); PR #4 is closed with a pointer here (task 9 is open to its author).
 
 Goal: XP's own network UI reaches servers that are not SMB the way it already reaches SMB ([plans/samba.md](samba.md)):

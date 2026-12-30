@@ -49,6 +49,9 @@ if sys.argv[2] == '--disk-in-use':
 if sys.argv[2] == '--not-formatted':
     open(os.path.join(directory, 'not-formatted'), 'a').write(sys.argv[3] + '\n')
     sys.exit(0)
+if sys.argv[2] in ('--disc', '--no-disc'):
+    open(os.path.join(directory, 'discs'), 'a').write(' '.join(sys.argv[2:]) + '\n')
+    sys.exit(0)
 base = os.path.join(directory, str(len([n for n in os.listdir(directory) if n.endswith('.args')]) + 1))
 def heard():
     for line in sys.stdin.buffer:
@@ -368,6 +371,43 @@ class Removable(unittest.TestCase):
         self.pump(lambda: self.mounts(), 'the mount')
         self.settled()
         self.assertFalse(self.dialogs.exists())
+
+    # The discs of burners -------------------------------------------
+
+    def optical(self, media):
+        """An empty CD drive, D:, that takes MEDIA; put_in(disc number, blank) and put_in(0) change its disc."""
+        os.symlink('/dev/sr0', self.prefix / 'dosdevices/d::')
+        path, interfaces = drive('Burner', media=media)
+        interfaces[DRIVE].update(MediaAvailable=v('b', False), OpticalBlank=v('b', False), TimeMediaDetected=v('t', 0))
+        self.start(block('sr0', 'Burner', usage='', size=0, uuid=''), (path, interfaces))
+        self.settled()
+
+        def put_in(number, blank=True):
+            self.udisks.set(path, DRIVE, MediaAvailable=v('b', number > 0), OpticalBlank=v('b', number > 0 and blank),
+                            TimeMediaDetected=v('t', number))
+        return put_in
+
+    def test_disc_in_burner(self):
+        discs = self.dialogs / 'discs'
+        put_in = self.optical(['optical_cd', 'optical_cd_r', 'optical_cd_rw'])
+        self.assertFalse(discs.exists())            # nothing happened yet
+        told = []
+        # Blank, out, another blank one, one with files right after it, out
+        for change, option in (((1,), '--disc'), ((0,), '--no-disc'), ((2,), '--disc'), ((3, False), '--disc'),
+                               ((0,), '--no-disc')):
+            put_in(*change)
+            told.append(f'{option} D:')
+            self.pump(lambda: discs.exists() and discs.read_text().splitlines() == told, f'{told}')
+        self.settled()
+        self.assertEqual(discs.read_text().splitlines(), told)
+        self.assertEqual(self.udisks.calls, [])     # nothing to mount, no message about it
+
+    def test_disc_in_reader(self):
+        """A drive that writes nothing: Wine tells the shell of its discs."""
+        put_in = self.optical(['optical_cd', 'optical_dvd'])
+        put_in(1, False)
+        self.settled()
+        self.assertFalse((self.dialogs / 'discs').exists())
 
     # Floppy disks ---------------------------------------------------
 

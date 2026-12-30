@@ -1,0 +1,36 @@
+Windows Registry Editor Version 5.00
+
+; For tools/bench/burn-prefix.sh, until setup does it (plans/disc-burning.md, tasks 5 and 6).
+
+; XP's own classes for burning CDs are in the prefix already ("w4w extras"), but for this one's server and for what
+; makes a CD drive's folder and menu use them.
+[HKEY_LOCAL_MACHINE\Software\Wow6432Node\Classes\CLSID\{00da2f99-f2a6-40c2-b770-a920f8e44abc}\InProcServer32]
+@="C:\\windows\\system32\\shell32.dll"
+"ThreadingModel"="Apartment"
+[HKEY_LOCAL_MACHINE\Software\Classes\Drive\shellex\ContextMenuHandlers\{fbeb8a05-beee-4442-804e-409d6c4515e9}]
+@=""
+[HKEY_LOCAL_MACHINE\Software\Classes\Drive\shellex\PropertySheetHandlers\{fbeb8a05-beee-4442-804e-409d6c4515e9}]
+@=""
+[HKEY_LOCAL_MACHINE\Software\Classes\Drive\shellex\FolderExtensions\{fbeb8a05-beee-4442-804e-409d6c4515e9}]
+@=""
+"DriveMask"=dword:00000020
+[HKEY_LOCAL_MACHINE\Software\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\CD Burning\ExcludedFS]
+"UDF"=""
+"CDUDF"=""
+"CDUDFRW"=""
+"UDFREADR"=""
+"UDF1.50"=""
+[HKEY_LOCAL_MACHINE\Software\Wow6432Node\Microsoft\Windows\CurrentVersion\ShellServiceObjectDelayLoad]
+"CDBurn"="{fbeb8a05-beee-4442-804e-409d6c4515e9}"
+
+; Our IMAPI server (xp-explorer/helpers/imapi.c)
+[HKEY_LOCAL_MACHINE\Software\Wow6432Node\Classes\CLSID\{520cca63-51a5-11d3-9144-00104ba11c5e}]
+@="Microsoft IMAPI CD Burning"
+[HKEY_LOCAL_MACHINE\Software\Wow6432Node\Classes\CLSID\{520cca63-51a5-11d3-9144-00104ba11c5e}\LocalServer32]
+@="C:\\xp\\bin\\imapi.exe"
+
+; Drive D: as the recorder, a CD-RW drive
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\CD Burning]
+"CD Recorder Drive"="\\\\?\\Volume{00000000-0000-0000-0000-000000000044}\\"
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\CD Burning\Drives\Volume{00000000-0000-0000-0000-000000000044}]
+"Drive Type"=dword:00000002

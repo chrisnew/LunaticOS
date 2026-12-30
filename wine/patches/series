@@ -320,6 +320,7 @@ L0077-twain-32-version.patch
 0248-win32u-region-reply-buffer.patch
 0250-server-shown-window-cursor.patch
 L0003-server-moved-window-cursor.patch
+L0092-server-external-quit-after-window-gone.patch
 L0004-win32u-nonclient-font-metrics-cache.patch
 L0005-winex11-own-size-hints.patch
 L0013-winex11-win32u-flush-direct-drawing.patch

@@ -1,0 +1,130 @@
+/* IMAPI 1, the COM interfaces through which XP's shell writes CDs, for imapi.c, our server.
+ *
+ * From Microsoft's reference (https://learn.microsoft.com/windows/win32/api/imapi/); the order of
+ * the methods is that of the published imapi.h. IRedbookDiscMaster (audio CDs) is left out:
+ * plans/disc-burning.md, task 10. bridge-wm/build.sh turns this file into imapi.h and into the
+ * proxies of imapips.dll, with the widl of our Wine install. */
+import "unknwn.idl";
+import "objidl.idl";
+import "oaidl.idl";
+import "propidl.idl";
+
+/* https://learn.microsoft.com/windows/win32/imapi/imapiv1-result-codes */
+cpp_quote("#define IMAPI_E_NOTOPENED ((HRESULT)0x8004020b)")
+cpp_quote("#define IMAPI_E_USERABORT ((HRESULT)0x8004020d)")
+cpp_quote("#define IMAPI_E_GENERIC ((HRESULT)0x8004020e)")
+cpp_quote("#define IMAPI_E_MEDIUM_NOTPRESENT ((HRESULT)0x8004020f)")
+cpp_quote("#define IMAPI_E_MEDIUM_INVALIDTYPE ((HRESULT)0x80040210)")
+cpp_quote("#define IMAPI_E_DEVICE_NOTACCESSIBLE ((HRESULT)0x80040212)")
+cpp_quote("#define IMAPI_E_DEVICE_NOTPRESENT ((HRESULT)0x80040213)")
+cpp_quote("#define IMAPI_E_DEVICE_INVALIDTYPE ((HRESULT)0x80040214)")
+cpp_quote("#define IMAPI_E_FILEACCESS ((HRESULT)0x80040218)")
+cpp_quote("#define IMAPI_E_DISCINFO ((HRESULT)0x80040219)")
+cpp_quote("#define IMAPI_E_DISCFULL ((HRESULT)0x8004021c)")
+cpp_quote("#define IMAPI_E_BADJOLIETNAME ((HRESULT)0x8004021d)")
+cpp_quote("#define IMAPI_E_INVALIDIMAGE ((HRESULT)0x8004021e)")
+cpp_quote("#define IMAPI_E_NOACTIVERECORDER ((HRESULT)0x80040220)")
+cpp_quote("#define IMAPI_E_WRONGFORMAT ((HRESULT)0x80040221)")
+cpp_quote("#define IMAPI_E_ALREADYOPEN ((HRESULT)0x80040222)")
+cpp_quote("#define IMAPI_E_WRONGDISC ((HRESULT)0x80040223)")
+cpp_quote("#define IMAPI_E_FILEEXISTS ((HRESULT)0x80040224)")
+cpp_quote("#define IMAPI_E_STASHINUSE ((HRESULT)0x80040225)")
+cpp_quote("#define IMAPI_E_DEVICE_STILL_IN_USE ((HRESULT)0x80040226)")
+cpp_quote("#define IMAPI_E_NOTENOUGHDISKFORSTASH ((HRESULT)0x8004022a)")
+cpp_quote("#define IMAPI_E_CANNOT_WRITE_TO_MEDIA ((HRESULT)0x8004022c)")
+
+[object, uuid(85AC9776-CA88-4cf2-894E-09598C078A41), pointer_default(unique)]
+interface IDiscRecorder : IUnknown
+{
+    HRESULT Init([in, size_is(size)] byte *id, [in] ULONG size, [in] ULONG drive);
+    HRESULT GetRecorderGUID([in, out, unique, size_is(size)] byte *id, [in] ULONG size, [out] ULONG *needed);
+    HRESULT GetRecorderType([out] long *type);
+    HRESULT GetDisplayNames([in, out, unique] BSTR *vendor, [in, out, unique] BSTR *product,
+                            [in, out, unique] BSTR *revision);
+    HRESULT GetBasePnPID([out] BSTR *id);
+    HRESULT GetPath([out] BSTR *path);
+    HRESULT GetRecorderProperties([out] IPropertyStorage **props);
+    HRESULT SetRecorderProperties([in] IPropertyStorage *props);
+    HRESULT GetRecorderState([out] ULONG *state);
+    HRESULT OpenExclusive();
+    HRESULT QueryMediaType([out] long *type, [out] long *flags);
+    HRESULT QueryMediaInfo([out] byte *sessions, [out] byte *last_track, [out] ULONG *start,
+                           [out] ULONG *next, [out] ULONG *free_blocks);
+    HRESULT Eject();
+    HRESULT Erase([in] boolean full);
+    HRESULT Close();
+}
+
+[object, uuid(9B1921E1-54AC-11d3-9144-00104BA11C5E), pointer_default(unique)]
+interface IEnumDiscRecorders : IUnknown
+{
+    HRESULT Next([in] ULONG count, [out, size_is(count), length_is(*fetched)] IDiscRecorder **recorders,
+                 [out] ULONG *fetched);
+    HRESULT Skip([in] ULONG count);
+    HRESULT Reset();
+    HRESULT Clone([out] IEnumDiscRecorders **out);
+}
+
+[object, uuid(DDF445E1-54BA-11d3-9144-00104BA11C5E), pointer_default(unique)]
+interface IEnumDiscMasterFormats : IUnknown
+{
+    HRESULT Next([in] ULONG count, [out, size_is(count), length_is(*fetched)] IID *formats, [out] ULONG *fetched);
+    HRESULT Skip([in] ULONG count);
+    HRESULT Reset();
+    HRESULT Clone([out] IEnumDiscMasterFormats **out);
+}
+
+[object, uuid(E3BC42CE-4E5C-11D3-9144-00104BA11C5E), pointer_default(unique)]
+interface IJolietDiscMaster : IUnknown
+{
+    HRESULT GetTotalDataBlocks([out, retval] long *blocks);
+    HRESULT GetUsedDataBlocks([out, retval] long *blocks);
+    HRESULT GetDataBlockSize([out, retval] long *bytes);
+    [local] HRESULT AddData([in] IStorage *storage, [in] long overwrite);
+    [call_as(AddData)] HRESULT RemoteAddData();
+    HRESULT GetJolietProperties([out] IPropertyStorage **props);
+    HRESULT SetJolietProperties([in] IPropertyStorage *props);
+}
+
+[object, uuid(EC9E51C1-4E5D-11D3-9144-00104BA11C5E), pointer_default(unique)]
+interface IDiscMasterProgressEvents : IUnknown
+{
+    HRESULT QueryCancel([out, retval] boolean *cancel);
+    HRESULT NotifyPnPActivity();
+    HRESULT NotifyAddProgress([in] long completed, [in] long total);
+    HRESULT NotifyBlockProgress([in] long completed, [in] long total);
+    HRESULT NotifyTrackProgress([in] long current, [in] long total);
+    HRESULT NotifyPreparingBurn([in] long seconds);
+    HRESULT NotifyClosingDisc([in] long seconds);
+    HRESULT NotifyBurnComplete([in] HRESULT status);
+    HRESULT NotifyEraseComplete([in] HRESULT status);
+}
+
+[object, uuid(520CCA62-51A5-11D3-9144-00104BA11C5E), pointer_default(unique)]
+interface IDiscMaster : IUnknown
+{
+    HRESULT Open();
+    HRESULT EnumDiscMasterFormats([out] IEnumDiscMasterFormats **out);
+    HRESULT GetActiveDiscMasterFormat([out] IID *format);
+    HRESULT SetActiveDiscMasterFormat([in] REFIID format, [out, iid_is(format)] void **out);
+    HRESULT EnumDiscRecorders([out] IEnumDiscRecorders **out);
+    HRESULT GetActiveDiscRecorder([out] IDiscRecorder **out);
+    HRESULT SetActiveDiscRecorder([in] IDiscRecorder *recorder);
+    HRESULT ClearFormatContent();
+    HRESULT ProgressAdvise([in] IDiscMasterProgressEvents *events, [out, retval] UINT_PTR *cookie);
+    HRESULT ProgressUnadvise([in] UINT_PTR cookie);
+    HRESULT RecordDisc([in] boolean simulate, [in] boolean eject);
+    HRESULT Close();
+}
+
+/* Ours: what AddData does between the caller and the server. Files read through a proxy of the caller's
+ * IStorage came in pieces of 6 KB, each with several switches between the processes. So imapips.dll,
+ * which is in the caller, copies them itself, into a folder of the server's. The interface is got from
+ * the IJolietDiscMaster. */
+[object, uuid(4acbc53a-bef7-417a-93c6-890ab6bc79a8), pointer_default(unique)]
+interface ILunaticStash : IUnknown
+{
+    HRESULT Begin([out, string] WCHAR **folder);
+    HRESULT Copied([in] hyper done, [in] hyper blocks);
+    HRESULT End([in] HRESULT result);
+}

@@ -112,6 +112,7 @@ compile "$out/caption-ncactivate-test.exe" "$root/tests/caption-ncactivate.c" -l
 compile "$out/cleartype-test.exe" -municode "$root/tests/cleartype.c" -luser32 -lgdi32 -ladvapi32
 compile "$out/icon-alpha-test.exe" "$root/tests/icon-alpha.c" -luser32 -lgdi32
 compile "$out/gl-perf-test.exe" "$root/tests/gl-perf.c" -lopengl32 -lgdi32 -luser32
+compile "$out/saver-preview-test.exe" "$root/tests/saver-preview.c" -luser32
 compile "$out/gl-child-test.exe" "$root/tests/gl-child.c" -lopengl32 -lgdi32 -luser32
 compile "$out/direct-drawing-test.exe" "$root/tests/direct-drawing.c" -lopengl32 -lgdi32 -luser32
 compile "$out/hung-window-test.exe" -municode "$root/tests/hung-window.c" -luser32 -lgdi32
@@ -127,6 +128,7 @@ compile "$out/netfolders-test.exe" "$root/tests/netfolders.c" -lmpr -ladvapi32
 compile "$out/net-providers-test.exe" -municode "$root/tests/net-providers.c" -lmpr -ladvapi32
 compile "$out/net-provider-a.dll" -shared -Wl,--kill-at -DNAME='"a"' "$root/tests/net-providers.c"
 compile "$out/net-provider-b.dll" -shared -Wl,--kill-at -DNAME='"b"' "$root/tests/net-providers.c"
+compile "$out/url-unknown-protocol-test.exe" -municode "$root/tests/url-unknown-protocol.c" -lurlmon -lole32 -luuid
 compile "$out/netshare-test.exe" "$root/tests/netshare.c" -lnetapi32 -ladvapi32 -lole32 -loleaut32
 compile "$out/inherit-source-test.exe" "$root/tests/inherit-source.c" -ladvapi32
 compile "$out/home-rights-test.exe" -municode "$root/tests/home-rights.c" -ladvapi32
@@ -169,6 +171,17 @@ compile "$out/windows-folder-comctl32-test.exe" -municode \
     "$root/tests/windows-folder-comctl32.c" "$out/windows-folder-comctl32-res.o" -lcomctl32 -luser32
 
 compile "$out/volume-name-test.exe" "$root/tests/volume-name.c"
+# 32-bit only, as our IMAPI server's proxies are; the interfaces come from the widl of our Wine install (bridge-wm/build.sh)
+wine=$root/.local/wine-install
+if [[ ${MINGW_CC:-i686} == *i686* && -x $wine/bin/widl ]]; then
+    mkdir -p "$out/imapi"
+    for made in '-h -o imapi.h' '-u -o imapi_i.c'; do
+        # shellcheck disable=SC2086
+        (cd "$out/imapi" && "$wine/bin/widl" -m32 --win32 -I"$wine/include/wine/windows" $made "$root/xp-explorer/helpers/imapi.idl")
+    done
+    compile "$out/imapi-test.exe" -std=gnu11 -municode -I"$out/imapi" "$root/tests/imapi.c" "$out/imapi/imapi_i.c" \
+        -lole32 -loleaut32 -lshlwapi -luuid
+fi
 "${MINGW_WINDRES:-i686-w64-mingw32-windres}" "$root/tests/version-index.rc" "$out/version-index-res.o"
 "${MINGW_WINDRES:-i686-w64-mingw32-windres}" "$root/tests/class-small-icon.rc" "$out/class-small-icon-res.o"
 compile "$out/class-small-icon-test.exe" -municode "$root/tests/class-small-icon.c" "$out/class-small-icon-res.o" -lgdi32 -luser32

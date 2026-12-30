@@ -4223,6 +4223,34 @@ static int disk_in_use(void)
     return 0;
 }
 
+/* The shell's windows only: for others, and for our own AutoPlay, a blank disc is no drive that came. */
+static BOOL CALLBACK tell_shell(HWND hwnd, LPARAM lparam)
+{
+    DEV_BROADCAST_VOLUME *volume = (DEV_BROADCAST_VOLUME *)lparam;
+    DWORD process, shell;
+
+    if (GetWindowThreadProcessId(GetShellWindow(), &shell) && GetWindowThreadProcessId(hwnd, &process) && process == shell)
+        SendMessageTimeoutW(hwnd, WM_DEVICECHANGE, volume->dbcv_reserved ? DBT_DEVICEARRIVAL : DBT_DEVICEREMOVECOMPLETE,
+                            lparam, SMTO_ABORTIFHUNG, 3000, NULL);
+    return TRUE;
+}
+
+/* "xptray.exe --disc D:" (session/removable.c): another disc is in burner D:, or "--no-disc D:". Five
+ * seconds later XP's shell asks our IMAPI server what it is. The CD Writing Wizard waits for that when it
+ * has asked for a disc. Wine's mountmgr tells the shell only of discs with files, and of a drive's first
+ * one without DBTF_MEDIA, which the shell needs. */
+static int disc_changed(WCHAR drive, BOOL in)
+{
+    DEV_BROADCAST_VOLUME volume = {.dbcv_size = sizeof(volume), .dbcv_devicetype = DBT_DEVTYP_VOLUME,
+                                   .dbcv_reserved = in, .dbcv_flags = DBTF_MEDIA};
+
+    drive |= 0x20;
+    if (drive < 'a' || drive > 'z') return 2;
+    volume.dbcv_unitmask = 1u << (drive - 'a');
+    EnumWindows(tell_shell, (LPARAM)&volume);
+    return 0;
+}
+
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, WCHAR *command_line, int show)
 {
     WNDCLASSW main_class = {.lpfnWndProc = window_proc, .hInstance = instance, .lpszClassName = L"XPTrayHelper"};
@@ -4235,6 +4263,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, WCHAR *command_line,
 
     if (command_line && !wcsncmp(command_line, L"--unlock ", 9)) return unlock_drive(instance);
     if (command_line && !wcsncmp(command_line, L"--disk-in-use ", 14)) return disk_in_use();
+    if (command_line && !wcsncmp(command_line, L"--disc ", 7)) return disc_changed(command_line[7], TRUE);
+    if (command_line && !wcsncmp(command_line, L"--no-disc ", 10)) return disc_changed(command_line[10], FALSE);
     CreateMutexW(NULL, TRUE, L"XPTrayHelperRunning");
     if (GetLastError() == ERROR_ALREADY_EXISTS)
     {
