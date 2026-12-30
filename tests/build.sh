@@ -60,6 +60,7 @@ compile "$out/foreground-focus-test.exe" -mwindows "$root/tests/foreground-focus
 compile "$out/alt-tab-test.exe" -municode "$root/tests/alt-tab.c" -luser32
 compile "$out/console-scroll-test.exe" "$root/tests/console-scroll.c"
 compile "$out/console-link-test.exe" "$root/tests/console-link.c" -lole32 -luuid -lshell32 -lgdi32 -luser32
+compile "$out/console-frame-test.exe" "$root/tests/console-frame.c" -municode -lgdi32 -luser32
 compile "$out/show-cursor-test.exe" "$root/tests/show-cursor.c" -luser32 -lgdi32
 compile "$out/midi-synth-test.exe" "$root/tests/midi-synth.c" -lwinmm
 compile "$out/mapi-default-test.exe" "$root/tests/mapi-default.c" -ladvapi32

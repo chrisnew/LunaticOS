@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 383 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 384 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -555,6 +555,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | L0054 | kernelbase: a console opens on the desktop its program was started for (`STARTUPINFO.lpDesktop`): a scheduled `cmd.exe` ran without a window, on the services' desktop ([plan](../plans/control-panel.md)) | no | good |
 | L0055 | conhost: `ScrollConsoleScreenBuffer` clips regions that reach beyond the screen buffer, as documented, instead of failing: `cls` in XP's `cmd.exe`, which scrolls the whole buffer out at the top, left the old text there (`tests/console-scroll.c`) | no | good |
 | U0042 | conhost, kernelbase, shell32: a console opened with a shortcut has the shortcut's name as its title (the localized one of `desktop.ini`, if there is one), in the caption and on the taskbar, and the icon that the shortcut names, else the program's, as measured on XP and Windows 7. The title was the path of the .lnk file, and every console had the same blank icon (`tests/console-link.c`). Upstream's 0426 | no (looking into syswow64 first: yes) | maybe |
+| U0043 | conhost, uxtheme, win32u: consoles look as on XP: the frame, the caption buttons and the scroll bars are the classic ones under Luna too (the Properties keep Luna's frame), with the icon and the title where XP has them in a caption of Luna's height. The text has a sunken edge around it and is light grey instead of white; white that Wine saved as its default is read as light grey (`tests/console-frame.c`). Upstream's 0468 | yes (the frame and the icon's place: XP session) | no |
 
 ## Order
 
