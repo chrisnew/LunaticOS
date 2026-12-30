@@ -400,3 +400,4 @@ U0057-uxtheme-external-region-returns.patch
 U0058-wow64-cheaper-user-callbacks.patch
 U0059-kernelbase-shell-counters-in-shared-memory.patch
 U0060-ntdll-read-a-folder-once-for-a-missing-name.patch
+U0061-server-write-the-registry-less-often-and-faster.patch
