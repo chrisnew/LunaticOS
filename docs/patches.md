@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 412 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 413 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -584,6 +584,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0068 | winex11, win32u: Xft's `antialias` and `rgba` are read once for each display, and a font keeps the glyph numbers of the last 128 characters. From upstream | no | maybe |
 | U0069 | win32u: 48 unused fonts are kept, not about 10, with at most 2 MB of glyphs beyond 5 sets, and a font added or removed is noticed at once. Beside L0004, which keeps the metrics of the non-client fonts (`tests/font-cache.c`). From upstream | yes | no |
 | U0070 | winex11: up to three segments of shared memory of released window surfaces, 20 MB in all, are kept for 30 seconds and used again when a window changes its size. From upstream | yes | no |
+| U0071 | kernelbase: the answer of `GetVolumeInformation` for an optical drive stands for half a second or until the drives change. A folder window asked twice, 30 to 55 ms each, and the server answered nobody meanwhile. From upstream | yes | no |
 
 ## Order
 
