@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 386 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 387 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023, L0044) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0078, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0100, L0101, L0113, L0114, L0110, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, U0042, L0115, L0058, L0061, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075, L0076, L0079, L0085, L0086, L0087, L0081, L0083, L0089, L0094, L0095, L0097, L0084, L0090, L0070, L0071, L0072, L0073, L0074, L0077), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0078, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0100, L0101, L0113, L0114, L0110, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, U0042, L0115, L0058, L0061, U0011, U0012, U0013, U0045, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075, L0076, L0079, L0085, L0086, L0087, L0081, L0083, L0089, L0094, L0095, L0097, L0084, L0090, L0070, L0071, L0072, L0073, L0074, L0077), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -95,6 +95,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | L0009 | sechost: in a 32-bit (WoW64) process a device handle's custom event (`DEV_BROADCAST_HANDLE`, made by the 64-bit `ntoskrnl` and passed on by `plugplay` as bytes) is converted from the 64-bit layout before it is handed out; it was read with the 32-bit layout, so its GUID was wrong and bluetoothapis dropped every pairing request (a phone's numeric comparison never reached the program). Bench, tools/bench/bluez-mock.py | no | good |
 | L0010 | bluetoothapis: `BluetoothSetServiceState` (a stub that ended the program) connects or disconnects one service of a paired device through a new private IOCTL of `winebth.sys`, which calls BlueZ's `ConnectProfile`/`DisconnectProfile`; BlueZ's `Pair` connects no profile, so a paired speaker had no audio. Bench, tests/bluetooth-service.c | no | maybe |
 | L0011 | winebth: devices that need a PIN or a typed passkey pair. The BlueZ agent handled only `RequestConfirmation` and rejected `RequestPinCode`, `RequestPasskey`, `DisplayPasskey` and `DisplayPinCode`; now they reach the program as the methods `LEGACY`, `PASSKEY` and `PASSKEY_NOTIFICATION`, and `BluetoothSendAuthenticationResponseEx` sends a PIN or a passkey back (its IOCTL carries the PIN). Also fixes a cancelled request's double free and BlueZ's error name for a rejection. Bench, tests/bluetooth-auth.c with tools/bench/bluez-mock.py | no | good |
+| U0045 | winebuild: `make install` strips the modules one at a time. MinGW's strip of binutils 2.44 (Debian 13) keeps the page alignment of the first file only, so in a release build 1449 of 1491 modules (Wine 11.0) could not be mapped, and each program read its own copy into memory. `wine/build.sh` fails now when a module is not aligned. Upstream's 0447 | no | maybe |
 | L0012 | winebth: a paired device's services and its name. `BluetoothEnumerateInstalledServices` (a stub) returns the device's UUIDs that BlueZ and an audio server connect (A2DP, AVRCP, Headset, Handsfree, HID, PAN), read from BlueZ through a new private IOCTL; `BluetoothUpdateDeviceRecord` (a stub) sets BlueZ's `Alias` through another; `winebth.sys` takes `Alias` as the device's name, and device names are read as UTF-8. Bench, tests/bluetooth-services.c with tools/bench/bluez-mock.py | no | maybe |
 
 ### APIs XP's parts call (0012–0018)
@@ -717,6 +718,7 @@ The sorting so far:
 - **Maybe:**
   - Wine's scanner source, general but a matter of taste: L0071 (Wine chose the document feeder on purpose), L0073 (the look and
     layout of the scanner's window), L0074 (scanners under another name, so that a remembered one is selected once more).
+  - A workaround for another program's fault, right for everyone who installs a stripped Wine: U0045 (binutils' strip).
   - It rests on something undocumented or unmeasured: 0003 (font heights compared with Wine's own GetThemeSysFont, not with
     Windows), 0085 (the Classic* functions forwarded to user32's, which are only classic while no theme hook is active), 0086
     (undocumented functions only XP's themeui calls; it has an XP-session check to take out), L0015
