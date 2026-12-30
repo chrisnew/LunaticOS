@@ -1,0 +1,70 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] kernel32: files dragged onto the CD drive are copied
+
+Purpose: A file dragged from C: or the desktop onto the CD burner stays where it was.
+XP behavior: not verified on a real XP. Its shell moves a file dropped on the same
+drive, and the folder where files wait for the CD is on C:. Guides say that dragging
+onto the CD drive copies, and the user recalls the same (plans/disc-burning.md).
+Trace of the shell's public API calls: before it compares the drives it asks the
+folder's desktop.ini for DefaultDropEffect in .ShellClassInfo, whether the file is
+there or not; 1 is copy.
+Wine before: no file, no answer. The file was moved, and as the wizard empties the
+folder after writing, the disc had the only copy. A real desktop.ini there makes the
+shell say at every logon that files wait to be written.
+Change: GetPrivateProfileString (and Int) answer 1 for this entry of a desktop.ini in
+Microsoft\CD Burning or a folder below it. A value in a real file is used instead.
+Evidence: tests/cd-drop-effect.c, 32-bit and 64-bit. On the bench files and a folder
+dragged from the desktop and from C:\A onto D:, into its window and onto a folder in
+it are copied, also after the wizard has emptied the folder; the disc holds only
+them; no balloon at a logon with nothing waiting, one with a file waiting. Shift
+moves. Between folders on C: a drag moves as before.
+Scope: XP session.
+Upstream: no: a choice of LunaticOS for one folder of XP's shell, which Wine's own
+shell does not have
+---
+ dlls/kernel32/profile.c | 18 ++++++++++++++++++
+ 1 file changed, 18 insertions(+)
+
+diff --git a/dlls/kernel32/profile.c b/dlls/kernel32/profile.c
+index 15663b2..5b330ed 100644
+--- a/dlls/kernel32/profile.c
++++ b/dlls/kernel32/profile.c
+@@ -30,6 +30,7 @@
+ #include "winternl.h"
+ #include "shlwapi.h"
+ #include "wine/debug.h"
++#include "wine/win4wine.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(profile);
+ 
+@@ -1350,6 +1351,21 @@ UINT WINAPI GetProfileIntW( LPCWSTR section, LPCWSTR entry, INT def_val )
+     return GetPrivateProfileIntW( section, entry, def_val, L"win.ini" );
+ }
+ 
++/* win4wine: XP's shell asks the desktop.ini of the folder under the mouse what a
++ * plain drag does. The folder where files wait for the CD answers "copy" without
++ * having that file, which the shell would count as a waiting one. */
++static BOOL is_cd_burning_drop_effect( const WCHAR *section, const WCHAR *entry, const WCHAR *filename )
++{
++    static const WCHAR ini[] = L"\\desktop.ini";
++    size_t len;
++
++    if (!filename || wcsicmp( entry, L"DefaultDropEffect" ) || wcsicmp( section, L".ShellClassInfo" )) return FALSE;
++    if (win4wine_shell() != WIN4WINE_SHELL_XP) return FALSE;
++    len = lstrlenW( filename );
++    return len >= ARRAY_SIZE( ini ) - 1 && !wcsicmp( filename + len - (ARRAY_SIZE( ini ) - 1), ini ) &&
++           StrStrIW( filename, L"\\Microsoft\\CD Burning\\" );
++}
++
+ /***********************************************************************
+  *           GetPrivateProfileStringW   (KERNEL32.@)
+  */
+@@ -1379,6 +1395,8 @@ INT WINAPI GetPrivateProfileStringW( LPCWSTR section, LPCWSTR entry,
+         return ret;
+     }
+ 
++    if (is_cd_burning_drop_effect( section, entry, filename )) def_val = L"1";
++
+     /* strip any trailing ' ' of def_val. */
+     p = def_val + lstrlenW(def_val) - 1;
+ 

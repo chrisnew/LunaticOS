@@ -46,6 +46,19 @@ func LoginName() string {
 	return os.Getenv("USER")
 }
 
+// ServerRunning is whether a wineserver serves PREFIX (Wine's socket for
+// its directory).
+func ServerRunning(prefix string) bool {
+	info, err := os.Stat(prefix)
+	if err != nil {
+		panic(err)
+	}
+	st := info.Sys().(*syscall.Stat_t)
+	_, err = os.Stat(filepath.Join(fmt.Sprintf("/tmp/.wine-%d", os.Getuid()),
+		fmt.Sprintf("server-%x-%x", uint64(st.Dev), uint64(st.Ino)), "socket"))
+	return err == nil
+}
+
 // Env is dict(BASE, **SET) as an environment: SET is "NAME=VALUE" items
 // that replace or add variables; BASE nil is os.Environ().
 func Env(base []string, set ...string) []string {

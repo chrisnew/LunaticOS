@@ -1,6 +1,8 @@
 # Plan: burning CDs and DVDs with XP's own CD Writing Wizard
 
-Status (2026-12-30): **tasks 1 to 5 are done; of task 6 only the two runs of setup in the virtual machine are open. Then task 7, a real burner on the EeePC, which needs the user's yes. D1 to D4 are answered** ([Decisions](#decisions)).
+Status (2026-12-30): **tasks 1 to 6 are done and on the EeePC** since 22:53, with the user's yes, and checked there without a burner ([LOG.md](../tools/eeepc/LOG.md)). **Next: task 7, a real burner on the
+EeePC, which needs the user's own yes**, a USB burner and blanks. D1 to D4 are answered ([Decisions](#decisions)). If Explorer hangs there, look before restarting it: the one hang in the virtual
+machine is not explained ([Explorer hung once](#explorer-hung-once)).
 On the bench XP's own CD Writing Wizard, started from D:'s menu, writes, adds to and erases discs through our IMAPI server, with
 values in the registry that task 5 has to put there ([As built](#as-built-task-4)). No real burner has been used, and no real disc written.
 
@@ -23,8 +25,8 @@ Debian's `xorriso`. The whole user interface is XP's.
 | 2 | Test tools: an optical drive in the fake UDisks2; a virtual machine with an emulated burner | done 2026-12-28; no second session, no CD-RW there | bench, virtual machine |
 | 3 | `session/disc-burn.c`: the Linux helper that looks at, writes, erases and ejects a disc | done 2026-12-28; further sessions and erasing only tried with files | virtual machine |
 | 4 | `imapi.exe` and `imapips.dll`: our IMAPI server | done 2026-12-30 | bench (XP's wizard), virtual machine (real UDisks2 and `xorriso`) |
-| 5 | The shell knows the recorder and the disc in it, also after plugging in | done 2026-12-30 (Wine L0100, L0101; extras 116) | bench, with a fresh prefix |
-| 6 | Setup, Help and Support, docs, pictures | written 2026-12-30; open: setup in the virtual machine | bench, virtual machine |
+| 5 | The shell knows the recorder and the disc in it, also after plugging in | done 2026-12-30 (Wine L0100–L0102; extras 116) | bench, with a fresh prefix |
+| 6 | Setup, Help and Support, docs, pictures | done 2026-12-30: setup on a fresh system and three times more on the finished install ([As built](#as-built-task-6)) | bench, virtual machine |
 | 7 | With a real burner, on the EeePC | open; after 1 to 6, needs the user's yes | EeePC |
 | 8 | DVDs (D3: yes) | open | virtual machine, EeePC |
 | 9 | "Write image to disc" for `.iso` files (D4: yes) | open | virtual machine, EeePC |
@@ -40,10 +42,11 @@ Tasks 1 to 6 need neither a burner nor the EeePC. Only 1 needs a Wine build.
 - Done: task 3, `session/disc-burn.c`.
 - Done: task 4, the server. Commits `973cd7df` (discs are announced to XP's shell) and `8e6d20f9` (the server), in `next` since 2026-12-30.
 - Done: task 5, 2026-12-30: Wine L0100 and L0101, "extras: files can be dragged in Explorer", and "CD writing: XP's shell knows the burner"
-  (the commit with this text). What was tried and found is under "As built (task 5)".
-- Task 6: setup's part, the help, the docs and the pictures are in the same commit. **Next: setup in the virtual machine, on a fresh system and
-  once more on the finished install** (`tools/vm.sh setup --here`; the script and the skill `vm` are on branch `vm`, not on `next`).
-- Nothing has been changed on the EeePC.
+  (`9f812bbc`). What was tried and found is under "As built (task 5)". Since Wine L0102, the same day, a plain drag onto D: copies.
+- Done: task 6, 2026-12-30. Setup's part, the help, the docs and the pictures are in the same commit; the runs of setup are under
+  "As built (task 6)". **Next: the deployment with the others, then task 7.** Both are the user's to decide.
+- **Open: Explorer hung once**, in the virtual machine, and never again in about 60 tries ("Explorer hung once" below).
+- On the EeePC since 2026-12-30 ([LOG.md](../tools/eeepc/LOG.md)); no burner has been plugged in there.
 - The experiment's files are in `.local/burn-research/`.
 - The bench container `w4w-burn` is stopped and kept: the experiment, with a prefix changed by hand. Task 4's is `w4w-imapi`, `w4w-disc` a clean one
   from task 2.
@@ -391,7 +394,8 @@ Properties opens and its speed setting arrives in `SetRecorderProperties`; a sti
 | a disc with files; a full one; a CD-RW | its window; for the CD-RW with "Erase this CD-RW" |
 | the disc comes out | D: and its window stay |
 | Send To, Copy and Paste, dragging with Ctrl | the files wait, the originals stay |
-| dragging from C: (the desktop) without a key | the file is **moved**; from another drive (H:) it is copied. Whether real XP moves it too is not known, see below |
+| dragging without a key, from C:, the desktop or another drive | the files wait, the originals stay (since Wine L0102; before it a drag from C: moved them, see below) |
+| dragging with Shift | the file is moved: the wizard deletes it after writing |
 | "Recording": 32X, eject off | `SetRecorderProperties: speed 32`, and `xorriso` gets `-speed 32xCD`; `RecordDisc` gets eject 0, but the disc comes out all the same (task 3) |
 | a second session on the same disc | the wizard suggests the disc's name; both groups are in the folder |
 | a drive that only reads, an `.iso`, sticks (`eject-check.sh`, 10 cases), a floppy drive | as before, no writing tasks |
@@ -406,15 +410,14 @@ Different from the plan, or found on the way:
   (`IQueryCancelAutoPlay`), and our dialog says no there.
 - **No file could be dropped anywhere in Explorer, and Send To was in no menu.** Neither had to do with CDs; `w4w extras` now has the values
   for both.
-- **A `desktop.ini` with `DefaultDropEffect=1` in the waiting folder** makes a plain drag copy. It must be hidden and system, or it is shown and
-  written as a waiting file. (The first try had only "system": Wine's `attrib +h +s` keeps just the last of the two.) Even hidden, it alone brings up
-  "You have files waiting to be written to the CD" at every logon, so it is not in.
+- **Wine's `attrib +h +s` keeps only the last of its options** (a bug of Wine's `attrib.exe`, seen when a hidden `desktop.ini` was tried in the
+  waiting folder; not fixed, nothing here needs it).
 
-#### Does dragging onto the CD drive copy or move? Not verified
+#### Dragging onto the CD drive copies
 
-Here a plain drag from C: onto D: moves the file, because the waiting folder is on C: too. Then the original is gone from the desktop, and the wizard
-empties the waiting folder after writing: **the disc has the only copy**. XP's own `shell32.dll` decides this, but whether it decides the same on a
-real XP is open. Looked up on 2026-12-30:
+**Decided by the user on 2026-12-30: a plain drag onto the CD drive copies**, by their recollection, "without being certain, that XP always
+copied". What a real XP does is still **not verified**. Without a change a drag from C: moved the file, because the waiting folder is on C: too. Then the original is gone from the
+desktop, and the wizard empties the waiting folder after writing: the disc had the only copy. What was found on 2026-12-30:
 
 | Source | What it says |
 |---|---|
@@ -424,17 +427,67 @@ real XP is open. Looked up on 2026-12-30:
 | Guides: [Tech Ease](https://etc.usf.edu/techease/win/hardware/how-do-i-burn-a-cd-in-windows-xp/), [aumha.org](http://aumha.org/win5/a/xpcd.php), [Toshiba/Dynabook](https://support.dynabook.com/support/viewContentDetail?contentId=856433), [Ask Leo](https://askleo.com/how_do_i_burn_something_to_cd/) | dragging makes copies, the originals stay (the last one says it less directly) |
 | `DropEffect` = 2 (move) for the waiting folder in shell32's own registration | no evidence: with 1 a drag from C: moves all the same |
 
-**For the user to decide:** a drag on a real XP with a burner would settle it (copy a test file only), or one in a virtual machine. If XP copies, or if copying is
-wanted here anyway as the safer way, the balloon at logon is what is left to solve. Until then the help says to hold Ctrl, which is right for what happens now.
+How it is done (Wine L0102): before XP's shell compares the drives it asks the `desktop.ini` of the folder under the mouse for
+`DefaultDropEffect`, whether that file exists or not. Wine answers "copy" for the waiting folder and the folders in it, and for no other.
+
+- A real `desktop.ini` there works too, but it alone brings up "You have files waiting to be written to the CD" at every logon, and it
+  would be on the disc if it were not hidden. The other places the shell asks (the file's class, `DropEffect` of the waiting folder's class) count
+  for all of Explorer or change nothing.
+- Checked on the bench: files and a folder from the desktop and from `C:\A` onto D:'s icon, into its window and onto a folder in it are copied, and
+  again after the wizard has emptied the folder. The disc holds the dragged file and nothing else. No balloon at a logon when nothing waits,
+  the balloon when a file waits. Ctrl and Send To copy as before.
+- **With Shift held the file is moved**, as Shift asks for that. Files moved this way or with Cut and Paste are deleted after writing, and by
+  "Delete temporary files"; the help says so for Cut and Paste.
+- Dragging between folders on C:, from the desktop into a folder and back still moves, and so does a waiting file dragged into a waiting folder.
+
+#### A burner plugged in after a logon without it
+
+Found on 2026-12-30 in the virtual machine: "Insert disk" for a blank disc, or AutoPlay's OK opened no window, although the same burner
+had worked in the session before. The shell keeps two notes about the burner: `CD Recorder Drive` with its volume, and what the drive can do
+below `CD Burning\Drives`. If the burner was there at the log-off and is not there at the next logon, the shell deletes the second and keeps
+the first. As a burner has the same volume name each time since L0101, the shell takes it for a known one when it is plugged in later, and never
+looks at it.
+
+`w4w stage`, which runs before the shell at every logon, now forgets the noted burner (`ForgetRecorder`, with Go tests), so existing installs
+get it without a new extras version. In the virtual machine, by logging off and on: without it the folder opened in 0 of 2 logons, with it in 2 of 2; with
+the burner there at the logon it is known as before (2 of 2). The bench does not show this fault, as its `start` does not run `w4w stage` and a burner
+that is pulled out during a session is forgotten by the shell itself.
+
+#### Explorer hung once
+
+**Not explained, and not seen again.** On 2026-12-30 in the virtual machine, with Wine up to L0102: a CD-R written, CDEmu's
+daemon crashed (see task 6), the wizard finished, the daemon started again, a blank DVD+R, AutoPlay's OK. No window came, and the taskbar no longer answered.
+
+- The new folder window's thread waited for an answer from the shell's main thread (an ordinary COM call from browseui). The main thread was
+  releasing a proxy (`ClientIdentity_Release`, `ifproxy_destroy`, `ifproxy_release_public_refs` in combase) and waited for the `remoting_mutex` of that
+  proxy's manager, without processing messages. The window's thread owned this mutex. So each waited for the other.
+- **The window's thread had left both functions that take this mutex** (`ifproxy_get_public_ref`, `ifproxy_release_public_refs`): its stack has only the
+  call from browseui. So the mutex was not held across a call that was still under way; an earlier use ended without releasing it. No path in Wine's
+  source does that by itself. A possible cause, **not shown**: a proxy manager that was used after it had been freed, so that the wait and the
+  release went to different handles.
+- The proxy manager belonged to the main thread's apartment, its object to the window's thread. In traces of normal runs every mutex is released.
+- No patch: there is no way yet to make it happen, so none could be checked. Whether it needs a burner is not known; it was only seen with one.
+- Tried without a hang: 13 rounds on the bench and over 30 in the virtual machine with a blank disc and AutoPlay's OK, and with everything merged the whole
+  sequence above 5 of 5 times and its first part (until the crash) 12 times.
+- If it happens on the EeePC: the taskbar and the desktop stand still, Linux windows go on. `pkill -x proxy.exe` starts the shell again and ends all
+  Windows programs. Before that `winedbg` (`attach`, then `bt all`) shows whether it is these two threads.
+- The hung machine is kept: QEMU snapshot `hang` in `.local/vm-burn` on the development machine (`VM_NAME=burn VM_PORT=2241 tools/vm.sh up`, then
+  `loadvm hang` in the monitor; `merged` is the last state).
 
 Open, small:
 
 - The wizard's name for a blank disc is empty: the shell shows the disc's own name and asks nobody for a date.
+- When the disc comes out after writing, a window that showed D: showed H: in one of the runs, and D: again after a click on it in the folder
+  tree. This belongs to what `eject-open-window` looks at.
 - One drag of about ten, the first with Ctrl held, did nothing. All others worked, also as the first of a session.
 - Done 2026-12-30: Eject was refused without a message while a window shows the drive (an `.iso`), and did nothing at all on a real CD drive.
   Wine L0113 and L0114; bench, and the virtual machine with an emulated drive. A real drive is not tried yet.
 - The entries that were missing in Send To are there: [send-to.md](send-to.md).
 - `tests/removable.py` failed once in one of its 36 tests when it ran beside four other suites, and passed in all runs since.
+- If the wizard's last page is closed with the X or Alt+F4 instead of Finish, the written files stay in the waiting folder. When the disc is then taken
+  out, the wizard opens by itself: "The files are ready to be written, but the CD was ejected". That is XP's own.
+- On the bench burning needs a burner without `--strict` (that option is for Eject): with it the disc counts as busy while its window is open, and
+  the second session ends with the wizard's error page.
 
 ## Task 6: setup, help, docs
 
@@ -447,6 +500,26 @@ Open, small:
   patch's row in [docs/patches.md](../docs/patches.md).
 - XP's last page says "CD software developed under license from Roxio, Inc.". That is XP's text and it stays, although our writing
   does not use Roxio's software; the docs say so.
+
+### As built (task 6)
+
+2026-12-30, in a virtual machine of its own (`tools/vm.sh`, branch `vm`; Debian 13, English XP SP3):
+
+| Run of `setup.sh` | Result |
+|---|---|
+| fresh system, `9f812bbc` | exit 0 after 1765 s, no warning; `xorriso`, `imapi.exe`, `imapips.dll`, `disc-burn`, extras 116 and the help are there; Welcome screen after the restart, no failed units |
+| the finished install, `398a5dbf` | exit 0 after 896 s: Wine built again for L0102, the help page new |
+| again, nothing changed | exit 0 after 57 s |
+| with Send To, Eject and the fix above merged (`bed08025` without its docs) | exit 0 after 810 s (Wine again) |
+
+On the merged tree, bench, from D:'s own window: a file dragged from the desktop is copied; a blank CD-R written; a second session, both files the same as
+the originals; a CD-RW erased and written again; the disc comes out at the end and D: stays D:. My Computer's Eject with D:'s window open works too.
+All 17 cases of `eject-check.sh`, `wm_steps.sh`, `removable.py` (36), `disc_burn.py` (34), `floppy_format.py` (15), `iso_mount.py` (11) and the Go tests pass.
+
+In the virtual machine, with the real UDisks2 and `xorriso` and CDEmu's burner: written 3 of 3 times from the drive's window, and the image holds the same
+file. **The wizard shows its error page there each time, and that is CDEmu**: `xorriso` says "completed successfully", and in the same second the
+kernel logs a segmentation fault of `cdemu-daemon` (systemd: `status=11/SEGV`) when the disc is to be read again, so the drive is gone. A real burner has to
+show the wizard's last page (task 7).
 
 The result ([docs/showcase.md](../docs/showcase.md) has more):
 

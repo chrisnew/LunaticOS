@@ -11,7 +11,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 
 	"win4wine/w4w/internal/argparse"
@@ -37,16 +36,6 @@ prefix is only read and stays as it is. Windows applications installed in the
 old prefix are not moved; install them again.`
 
 func must(err error) { xputil.Must(err) }
-
-// serverRunning is whether a wineserver serves PREFIX (Wine's socket for
-// its directory).
-func serverRunning(prefix string) bool {
-	info, err := os.Stat(prefix)
-	must(err)
-	st := info.Sys().(*syscall.Stat_t)
-	return pyshutil.Exists(filepath.Join(fmt.Sprintf("/tmp/.wine-%d", os.Getuid()),
-		fmt.Sprintf("server-%x-%x", uint64(st.Dev), uint64(st.Ino)), "socket"))
-}
 
 // arch is the #arch= line of PREFIX's system.reg ("" none).
 func arch(prefix string) string {
@@ -125,7 +114,7 @@ func Migrate(old, new, wine, assets, home string) error {
 	if arch(old) != "win32" {
 		return exit.Fail("Not a 32-bit prefix: %s", old)
 	}
-	if serverRunning(old) {
+	if winerun.ServerRunning(old) {
 		return exit.Fail("End the session and the wineserver of the old prefix first")
 	}
 	if assets == "" {

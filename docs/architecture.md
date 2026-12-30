@@ -751,7 +751,8 @@ UDisks2); Wine does not read the file.
   drive keeps its letter (L0114); not while a program has the drive itself open, as one that writes a disc does.
 - **Eject with a window open** (L0113): Explorer watches each folder it shows, and the wineserver keeps the folder open for that. For an unmount
   `mountmgr` has the server close such folders, if nothing else is open on the drive, and open them again when the unmount
-  fails. A file or a working directory on the drive, of a Windows or a Linux program, still stops the eject. XP's shell ignores the answer for a
+  fails. A file or a working directory on the drive, of a Windows or a Linux program, still stops the eject;
+  only the current directory of a Windows program on a disc does not, as Wine does not keep it open there. XP's shell ignores the answer for a
   CD, so `mountmgr` broadcasts `DBT_DEVICEQUERYREMOVEFAILED` and `xptray.exe` shows XP's own "is currently in use" (shell32's text).
 - **Arrivals**: `mountmgr` announces a drive once, when it can be read, as a new drive (0163): Explorer adds it to My
   Computer and opens nothing; [AutoPlay](#autoplay-and-autorun-xp-explorerhelpersautoplayc) takes it from there, also for an
@@ -917,7 +918,8 @@ XP's shell ── IMAPI ──► C:\xp\bin\imapi.exe ── request ──► d
 - **Which drive writes** the shell finds out by itself, at logon and when a drive arrives: it lists the device interface
   `{1186654D-47B8-48B9-BEB9-7DF113AE3C67}`, which XP's driver `imapi.sys` gives to burners. Wine's `mountmgr` makes it for drives that
   UDisks2 calls writing (Wine L0101). The shell keeps the answer in the registry under the volume's GUID, so a burner's volume has a
-  GUID of its own. Without a burner no server is started.
+  GUID of its own. Without a burner no server is started. `w4w stage` forgets the noted burner before each logon
+  (`ForgetRecorder`): one that was missing at a logon would else be no burner when it is plugged in later.
 - **The drive is there without a disc**, and stays when one comes out (Wine L0100).
 - **Discs**: Wine tells programs of discs with files only. `session/removable.c` sees every change in a burner and has `xptray.exe` send
   the shell the message; 5 s later the shell asks the server what disc it is.
@@ -926,9 +928,10 @@ XP's shell ── IMAPI ──► C:\xp\bin\imapi.exe ── request ──► d
 - **`disc-burn`** checks for itself that the device is a CD drive, for the kernel and for UDisks2. It keeps the computer awake while a
   disc is written or erased, also with the lid closed (logind's `Inhibit`), and reads the disc again afterwards.
 - **What waits** is in XP's place, `Local Settings\Application Data\Microsoft\CD Burning`. Files that come from the same drive letter are
-  hard links there, so they need no room; the wizard's last page empties the folder. Dragging a file from drive C: onto the
-  CD drive *moves* it, as the folder is on C: too; whether real XP does the same is [not verified](../plans/disc-burning.md#does-dragging-onto-the-cd-drive-copy-or-move-not-verified).
-  Send To, Copy and Paste, and dragging with Ctrl copy.
+  hard links there, so they need no room; the wizard's last page empties the folder. Send To, Copy and Paste, and
+  dragging copy. For a drag from drive C: Wine sees to that: the shell would move the file, as the folder is on C: too, but it first asks
+  the folder's `desktop.ini` for `DefaultDropEffect`, and Wine answers "copy" for this folder without such a file (Wine L0102). A drag
+  with Shift moves. What a real XP does is [not verified](../plans/disc-burning.md#dragging-onto-the-cd-drive-copies).
 - XP's last page says "CD software developed under license from Roxio, Inc.". That is XP's text; nothing of Roxio's writes here.
 
 ## Network drives and browsing (`xp-explorer/helpers/lunaticnp.c`, `session/net-connect.c`)

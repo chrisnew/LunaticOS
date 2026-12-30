@@ -5,6 +5,8 @@ Status (2026-12-27): **the whole series is ported to 12.0-rc3, works on the benc
 [The EeePC](#the-eeepc)). Master stays on Wine 11.0; 12.0 is not out, rc3 is the newest tag. Upstream was
 [told on issue 50](#the-reply-to-issue-50-posted-2026-12-27). Next: upstream's answer, what the user notices on the EeePC, `setup.sh` on a fresh
 Debian (task 4), and the rebase when 12.0 is out (task 1).
+Draft PR [#6](https://github.com/chrisnew/LunaticOS/pull/6), `next` into `master` on our fork, since 2026-12-30 (the user's wish): for following the work, not to be merged
+yet. A comment there tells @mikuta0407 that LunaticOS is developed on `next` until win4wine runs with Wine 12.
 Open questions: [below](#open-questions).
 
 ## The branch

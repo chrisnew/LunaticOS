@@ -1,6 +1,7 @@
 # Plan: joining an Active Directory domain, group policies, and the classic logon
 
-Status (2026-12-29): **evaluated and specified, nothing built; not to be started before the event** (the user, 2026-12-29). D1 to D5
+Status (2026-12-30): **evaluated and specified, nothing built.** It was not to be started before the event (the user, 2026-12-29). The event
+is over, and a visitor there asked for just this, Group Policy and joining a domain ([feedback](../docs/feedback.md)). **Open: the user's go.** D1 to D5
 are answered ([Decisions](#decisions)). The three parts work in tests on the development machine: a Debian 13 joins a domain with
 LunaticOS's own Samba settings, XP's Explorer obeys a domain's group policy, and XP's files hold every dialog of the classic logon
 ([Findings](#findings-2026-12-29)). **Next, once the user says go: task 1** (stage 1), or task 6 (stage 2); they do not depend on each other.
@@ -52,6 +53,7 @@ needs neither a Wine build nor a domain, and stage 2 works with the Welcome scre
 Answered by the user on 2026-12-29:
 
 - **D1, when: not now.** Only specified. The event is due by the end of 2026, and a mistake in the logon locks one out of the machine that is shown.
+  (2026-12-30: the event is over, so this reason is gone; when to start is for the user to say.)
 - **D2, the look: XP's own classic logon**, the one that comes when the Welcome screen is turned off, and not Windows 2000's: XP's banner with
   the orange line, Luna's frame, buttons and fields, on XP's plain dark blue.
 - **D3, who gets it: users can choose**, with or without a domain. On a computer in a domain it is always on, as on XP: the Welcome

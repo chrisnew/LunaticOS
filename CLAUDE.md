@@ -10,10 +10,31 @@ Upstream imports our work and builds its own; we take its work in with the skill
 
 ## The goal
 
-A weird, Frankenstein-like OS on an old Asus EeePC 1015PEM, to show off at a **retro computing event by the end of 2026**.
-What counts is that it looks and feels convincing **on that machine**: it starts reliably, responds quickly on an Atom N550,
-fits a 1024x600 screen, and has things worth showing. Ideas for features are in [IDEAS.md](IDEAS.md) and known bugs in
-[BUGS.md](BUGS.md). Work that only helps other setups (VMs, Wayland, HiDPI, Japanese XP) is low priority unless asked for.
+**A working system that keeps older hardware such as the Asus EeePC 1015PEM usable**, made of Windows XP's own assets, a patched Wine
+and Linux: an authentic Windows XP experience of today, with modern features, that still performs well on old machines.
+
+Who it is for:
+
+- people with older hardware that they cannot upgrade, for whatever reason;
+- people who depend on exotic applications that only work on the Windows versions of that era and behave best inside the XP
+  shell. Their hardware may well be newer, and what these programs run on should be a current, hardened Linux kernel.
+
+What follows from it, when choosing and judging work:
+
+- **Authentic first**: a modern feature looks and behaves as if XP had always had it.
+- **Performance on old hardware is part of every feature.** The measure is the EeePC: an Atom N550, 2 GB RAM, a 1024x600 screen.
+- **It is for daily use**, by people other than us: it starts reliably, keeps working, and installs through `scripts/setup.sh`.
+- **Old Windows programs that do not run are worth fixing**, in Wine where possible, not only the ones we use ourselves.
+- Newer PCs are in scope as well, but never at the EeePC's expense. Wayland, HiDPI and Japanese XP stay low priority unless asked for.
+
+**The EeePC is the primary staging platform**: it shows how things really behave on real hardware. Development goes on in Docker
+(the bench) and in virtual machines.
+
+Ideas for features are in [IDEAS.md](IDEAS.md) and known bugs in [BUGS.md](BUGS.md).
+
+**The event is over.** Until December 2026 the goal was to show LunaticOS on the EeePC at a retro computing event. That was 40C3; it is
+concluded, with lots of good feedback ([docs/feedback.md](docs/feedback.md)). Plans and logs still say "before", "at" or "after the event": they mean 40C3. Its deadline
+no longer holds anything back, but a plan that was parked until after it starts only when the user picks it.
 
 ## The name
 
