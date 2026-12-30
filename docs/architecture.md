@@ -356,7 +356,8 @@ It owns `org.freedesktop.Notifications` on the session bus and has the proxy sho
 
 - Startup order: XP's logon screen → WM (waited for until it sets `_NET_SUPPORTING_WM_CHECK`, at most 3 s) → tray → notify → fcitx5 →
   updating the prefix (`w4w stage`), with the keyboard layout (`.local/bridge/keyboard apply`, `session/keyboard.c`) set beside it; both end before
-  the shell starts → proxy → the XP shell. No Wine starts before the shell, except by `w4w stage` to update the prefix after a
+  the shell starts → proxy → the XP shell. An IBus that the login started (im-config) is ended before fcitx5 starts: fcitx5 would
+  end it itself, but only when it is ready, and both use the processor until then. No Wine starts before the shell, except by `w4w stage` to update the prefix after a
   new Wine (or to write the user folders' registry values when they change, below), and it stops that one: Wine's desktop
   process keeps the environment of the program that started it.
 - **The user folders are the Linux ones** (`w4w stage`, `w4w/internal/stage/userdirs.go`, [plan](../plans/xdg-folders.md)):
