@@ -388,3 +388,4 @@ L0056-winex11-external-own-move-loop.patch
 U0046-winex11-external-owned-window-stays-active.patch
 U0047-winex11-wm-state-deleted.patch
 U0048-server-dump-deleted-keys.patch
+U0049-comctl32-dsa-deleteitem.patch
