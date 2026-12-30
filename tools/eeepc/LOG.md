@@ -112,6 +112,15 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-31: a test of the Wi-Fi driver's third fix (nothing left behind)
+
+- **What:** around midnight, with the user's go: two test builds of the driver loaded in turns from `/tmp` (`tools/eeepc/wifi-retrytest.sh 2`), on the user's phone's Wi-Fi, with a route over the cable (metric 50) while it ran, as the
+  Wi-Fi's (metric 600) wins over the cable's (1002).
+- **Why:** pull request 1 at winhistory/brcmsmac ([plan](../../plans/wifi.md)).
+- **Result:** while only each frame's first try was missed, 363 of 709 and 486 of 959 frames were lost without the fix, 1 of 836 and 0 of 1002 with it. No errors in the kernel log.
+- **Undo:** nothing to undo: the installed driver (`20261230`) is loaded again, the route and the files are gone.
+- **Setup:** the fix comes with `scripts/setup.sh` ([NEXT.md](NEXT.md)).
+
 ### 2026-12-30: the checkout with the Wi-Fi driver's setup step (branch `next`, repo 5a28267a)
 
 - **What:** late in the evening, with the user's go to deploy and the user logged on: the bridge built on the development machine (`bridge-wm/container-build.sh --deploy`), the checkout from 50e87856 to 5a28267a, `bridge-wm/build.sh`

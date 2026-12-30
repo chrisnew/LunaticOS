@@ -16,7 +16,7 @@ what is installed.
 
 | What | Needs | Check there |
 |---|---|---|
-| The Wi-Fi driver's step in `setup.sh` ([plan](../../plans/wifi.md)); the driver, the checkout (5a28267a) and `wifi-setup` are there already | `setup.sh`, no log-off of its own | setup says nothing about building the Wi-Fi driver; `sudo .local/bridge/wifi-setup --check` ends with 0; `cat /sys/module/brcmsmac/taint` has an `O` |
+| The Wi-Fi driver with its third fix, version 20261231 ([plan](../../plans/wifi.md)) | `setup.sh`, which builds it with DKMS (about 2.5 minutes) and takes 20261230 away. No new bridge, no log-off of its own. The new driver is loaded by a restart, or by `sudo modprobe -r brcmsmac && sudo modprobe brcmsmac` with the network cable in | before: `sudo .local/bridge/wifi-setup --check` ends with 1, once the checkout has it. After: 0; `/usr/sbin/dkms status` names only `lunaticos-brcmsmac/20261231`; once loaded, `cat /sys/module/brcmsmac/taint` has an `O` and the Wi-Fi connects |
 
 **On a slow network** send the release build with `rsync -az --checksum --copy-dest=../wine-install .local/wine-install-release/ cr-eeepc:win4wine/.local/wine-install.rsync/` (1 MB in a minute; the full copy of
 `--deploy` ran at 90 kB/s at the event), check it with `rsync -anc --delete`, and rename it to `wine-install.incoming`. Always **before the checkout moves**, or setup builds Wine there.
@@ -25,7 +25,7 @@ what is installed.
 
 | What | Waits for |
 |---|---|
-| The third fix of the Wi-Fi driver ([plan](../../plans/wifi.md), pull request 1 at winhistory/brcmsmac) | `tools/eeepc/wifi-retrytest.sh`, which needs the EeePC connected to a 2.4 GHz Wi-Fi, with the network cable as the way in |
+| (nothing) | |
 
 ## To add
 

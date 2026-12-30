@@ -1,9 +1,8 @@
 # Plan: the EeePC's Wi-Fi in a crowded hall
 
-Status (2026-12-30): **the driver is patched and on the EeePC** (in `next`; DKMS, since 2026-12-30): it now slows down
-when frames get lost ([measured](#the-patch-measured)). Published for others as
-[winhistory/brcmsmac](https://github.com/winhistory/brcmsmac). **It does not cure what happened at the big event**, where the card mostly
-could not join any network: for that, D1 below is still open.
+Status (2026-12-31): **the driver is patched**, in `next` and public as [winhistory/brcmsmac](https://github.com/winhistory/brcmsmac): it slows down when frames get lost, and each frame gets
+its own retries ([measured](#the-patch-measured)). The EeePC has the first two fixes since 2026-12-30; the third waits for the next `setup.sh` there. **It does not cure what
+happened at the big event**, where the card mostly could not join any network: for that, D1 below is still open.
 
 ## The hardware and its driver
 
@@ -30,6 +29,8 @@ reproduced here. Whether another card would have got through at 2.4 GHz is open 
    reason: the rate control never hears of lost frames. It affects speed after joining, not joining. **Fixed.**
 2. `main.c`, `brcms_c_edcf_setparams`: the default priorities are numbered BE, BK, VI, VO, but `wme_ac2fifo[]` is VO, VI, BE, BK, so they go to the wrong
    queues. mac80211 sets them again when the interface opens, so it probably does no harm. **Fixed** too, without a difference to see.
+3. `ampdu.c`, same function: when the driver gives up on a frame, `ini->txretry[index]` (sequence number modulo 64) keeps its count, so later frames with the same index have
+   one try instead of several, until one is acknowledged. Found and **fixed** by crazycusti (pull request 1 at winhistory/brcmsmac), [measured](#the-third-fix-measured).
 
 Looked at and not a fault: `ampdu_len = 1` (each frame is counted as 1 of 1; only the airtime estimate is off), MCS 23 in the FIFO table (no
 underflows counted), the firmware watchdog (it never fired in the journal), power saving (off), the hotspot's advertised limit of 0 dBm.
@@ -38,9 +39,9 @@ underflows counted), the firmware watchdog (it never fired in the journal), powe
 
 `third_party/brcmsmac` ([ORIGIN.md](../third_party/brcmsmac/ORIGIN.md)), installed by `session/wifi-setup.c` through DKMS with `setup.sh --eeepc`, only for a BCM4313 and kernels 7.3.
 
-[winhistory/brcmsmac](https://github.com/winhistory/brcmsmac) has the same two fixes for others: Linux's folders unchanged except for them, a DKMS package of its own
-(`brcmsmac/7.3.4.1`) and the fixes as patches for Linux. Checked in a Debian 13 container: it installs, is refused for another kernel, can be removed, and its
-code is the same as the EeePC's module. A change here should go there too. Never install both: they replace the same module.
+[winhistory/brcmsmac](https://github.com/winhistory/brcmsmac) has the same three fixes for others: Linux's folders unchanged except for them, a DKMS package of its own
+(`brcmsmac/7.3.4.2`) and the fixes as patches for Linux. Checked in a Debian 13 container: it installs, is refused for another kernel, can be removed, and its
+code is the same as this folder's. A change here should go there too. Never install both: they replace the same module.
 
 **When the connection gets worse** (UDP to the router as fast as it goes; from second 2 on, two test builds treated every frame faster than MCS 2 as not received; each
 driver twice, in turns):
@@ -58,20 +59,17 @@ frame lost for good). TCP through the hotspot back to the development machine wa
 **As built, on the EeePC** (2026-12-30): `wifi-setup` took 147 s there. The module that DKMS built loads, joined three times in 1.4 to 1.7 s, answered
 60 of 60 pings to the router and sent 32 to 36 Mbit/s; the kernel log shows no errors. It came up by itself after a restart and after a suspend the same day.
 
-## Open: a third bug, pull request 1 at winhistory/brcmsmac
+## The third fix, measured
 
-By crazycusti (head ed805c4, 2026-12-30). When the driver gives up on a frame, it does not clear `ini->txretry[index]`, so a later frame with the same index
-has one try instead of several, until one is acknowledged. **The bug is there** in our copy and in Linux's (read in the source); the fix is one line. It builds for the EeePC's kernel, its
-patches give the same source, and it merges without conflicts. It leaves the DKMS version at 7.3.4.1.
+On the EeePC, 2026-12-30/31, connected to the user's phone at 2412 MHz (−53 to −68 dBm), `tools/eeepc/wifi-retrytest.sh 2`: every try missed for 0.4 s, then only each frame's first try for 1.3 s.
 
-**The user's yes (2026-12-30):** test it on the EeePC; if it works, merge the pull request and tell its author there. The two fixes tested before are in `next` (5a28267a) and its checkout is on the EeePC.
-**Still waits for the test:** that evening the EeePC was on the network cable with no Wi-Fi in range that it knows. The pull request's build loads there and scans, without errors, but lost frames need a connection.
-The development machine cannot stand in: its card opens an access point only on the 5 GHz channel it uses itself. **Needed from the user:** connect the EeePC to a 2.4 GHz Wi-Fi (or a phone's hotspot, set to 2.4 GHz) and leave the cable in.
-Nothing is merged and nothing written at the pull request.
+| Lost while only the first try is missed | Round 1 | Round 2 |
+|---|---|---|
+| Fixes 1 and 2 | 363 of 709 | 486 of 959 |
+| All three | 1 of 836 | 0 of 1002 |
 
-1. Test: `tools/eeepc/wifi-retrytest.sh 2` (its head says what it needs), over the cable. Expected at `miss=1`: "before" goes on losing frames, "fixed" loses none; at the last `miss=0` both send as at first.
-2. Merge the pull request, raise `PACKAGE_VERSION` there (7.3.4.2, also in the README) and thank @crazycusti in a comment, with the result.
-3. The same line in `third_party/brcmsmac/ampdu.c` and `ORIGIN.md`, a new `PACKAGE_VERSION`, `wifi-setup` on the EeePC, `LOG.md`; merge into `next`.
+No errors in the kernel log. The pull request is merged, published as 7.3.4.2, and its author thanked there with these numbers. `third_party/brcmsmac` has the fix as version 20261231: it compiles to
+the same code as the public one. **Next step:** `setup.sh` installs it on the EeePC ([NEXT.md](../tools/eeepc/NEXT.md)); until then 20261230 with fixes 1 and 2 is loaded there.
 
 ## D1: what to do for the event, where the card may not join at all?
 

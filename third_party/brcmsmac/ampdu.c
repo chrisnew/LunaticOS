@@ -958,6 +958,9 @@ brcms_c_ampdu_dotxstatus_complete(struct ampdu_info *ampdu, struct scb *scb,
 				 */
 				WARN_ONCE(ret, "queue %d out of txds\n", queue);
 			} else {
+				/* LunaticOS: a new MPDU may reuse this sequence slot. */
+				ini->txretry[index] = 0;
+
 				/*
 				 * Retry timeout. LunaticOS: the tries that
 				 * brcms_c_ampdu_add_frame() counted are kept,
