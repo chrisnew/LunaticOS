@@ -4,8 +4,8 @@ Status (2026-12-30): in work on branch `network-folders` (made from `next`, merg
 on 2026-12-29). Tasks 0 to 8b are done on the bench: Map Network Drive, My Network Places, Entire Network, Run and the address bar reach
 SFTP, WebDAV, FTP and NFS folders, with the Security Alert, the password box, Disconnect, reconnection at logon and the watch over
 servers that go away; the help and the showcase have it. Merged into `next` on 2026-12-30 (extras 115) after the full tests on the merged
-tree. Next: task 10 on the EeePC, not before the user's drive swap there is finished and not without a yes; its row is in
-[tools/eeepc/NEXT.md](../tools/eeepc/NEXT.md). Decisions D1 to D4 were answered by the user on 2026-12-06
+tree. Installed on the EeePC on 2026-12-30 ([LOG.md](../tools/eeepc/LOG.md)). Next: the rest of task 10, the checks and timings there with a real server
+(which one, and its account, comes from the user). Decisions D1 to D4 were answered by the user on 2026-12-06
 ([Decisions](#decisions)); PR #4 is closed with a pointer here (task 9 is open to its author).
 
 Goal: XP's own network UI reaches servers that are not SMB the way it already reaches SMB ([plans/samba.md](samba.md)):
@@ -158,7 +158,7 @@ Explorer. `http(s)://` stays the browser's: WebDAV over HTTP is only reached thr
 | 8 | URL protocols for Run and the address bar | done 2026-12-30 | bench | the commit that says so | Wine L0095, L0096; `tests/url-unknown-protocol.c`; same findings |
 | 8b | Help and Support: a page on connecting to such servers | done 2026-12-30 | bench | 47c298a1 | `servers.htm`, with a link in `sharing.htm`; the limits are on that page |
 | 9 | Server side (PR #4's idea, done the way "PR #4" below says) | open, for PR #4's author or later | - | - | D4 |
-| 10 | Showcase, architecture.md, EeePC deploy and timing | showcase and architecture.md done 2026-12-30; EeePC open | bench | the commit that says so | [showcase](../docs/showcase.md#folders-on-sftp-webdav-ftp-and-nfs-servers); ask before the EeePC |
+| 10 | Showcase, architecture.md, EeePC deploy and timing | showcase and architecture.md done 2026-12-30; installed on the EeePC 2026-12-30, checks with a real server and timing open | bench | the commit that says so | [showcase](../docs/showcase.md#folders-on-sftp-webdav-ftp-and-nfs-servers); ask before the EeePC |
 
 ### Task 0: probes on the bench
 

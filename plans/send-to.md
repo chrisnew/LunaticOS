@@ -1,7 +1,7 @@
 # Plan: Send To is complete, and "E-mail this file" writes a mail
 
-Status (2026-12-30): **built and checked on the bench** (tasks 1 to 4). Only the EeePC is open (task 5, [NEXT.md](../tools/eeepc/NEXT.md)).
-Nothing is left to decide.
+Status (2026-12-30): built, and **on the EeePC and checked there** with real Outlook (tasks 1 to 5). Open: task 6, two names show their file
+extension. Nothing is left to decide.
 
 Goal (the user, 2026-12-30): "Desktop (create shortcut)", "Mail Recipient" and "My Documents" are in Send To, with XP's own names and
 icons. "Mail Recipient", and "E-mail this file" in a folder's task pane, open a new message in the default mail program with the
@@ -48,7 +48,8 @@ is none, the user is told so.
 | 2 | Mail Recipient and "E-mail this file" with Linux mail programs | **done 2026-12-30** (bench, with a pretend mail program; `tests/compose_mail.py`, `tests/send-to.c`) |
 | 3 | Outlook: the user's choice reaches it (Wine L0110) | **done 2026-12-30** (bench, with a stand-in for Outlook's DLL) |
 | 4 | Help, showcase, docs | **done 2026-12-30** |
-| 5 | On the EeePC | open |
+| 5 | On the EeePC | **done 2026-12-30** ([LOG.md](../tools/eeepc/LOG.md)): shortcut, copy, and a message in Outlook with `Prüfung w4w.txt` attached. Not tried there: "E-mail this file", a photo |
+| 6 | Hide the extensions | open. Where Explorer shows file extensions (the EeePC), the menu says "Desktop (create shortcut).DeskLink" and "Mail Recipient.MAPIMail". Neither class has the value `NeverShowExt`: `sendmail.dll` does not enter it. Add it in `sendToRegistry` (`w4w/internal/extras/sendto.go`) for `{9E56BE60-…}` and `{9E56BE61-…}`, raise extras' `Version`; check on the bench with "Hide extensions for known file types" off, for all four entries |
 
 Checked on the bench: the names `it's $HOME`, `a,b 100%`, `$(touch RAN)`, `Grüße`, `Zażółć`, a folder `Žluť` with `日本.txt`, 60 files at once, a photo made
 smaller (1 MB to 36 KB), by mouse from the menu and the task pane, and all names once as Thunderbird gets them. Nothing in a name was run.
@@ -56,7 +57,7 @@ smaller (1 MB to 36 KB), by mouse from the menu and the task pane, and all names
 ## Not tried
 
 - A real mail program: only a pretend one that records its arguments. How Thunderbird reads `-compose` was read in its source (153.9 ESR).
-- Real Outlook: which DLL is asked was checked, not the message that Outlook opens. The EeePC has Outlook, so task 5 tries it.
+- Real Outlook: which DLL is asked was checked, not the message that Outlook opens. Tried on the EeePC on 2026-12-30: it works.
 
 ## Left out
 
