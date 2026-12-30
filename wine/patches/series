@@ -391,3 +391,4 @@ U0048-server-dump-deleted-keys.patch
 U0049-comctl32-dsa-deleteitem.patch
 U0050-win32u-winex11-external-active-window-on-top.patch
 U0051-win32u-external-foreground-event.patch
+U0052-ntdll-battery-energy-units.patch
