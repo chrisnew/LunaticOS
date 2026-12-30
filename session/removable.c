@@ -39,6 +39,11 @@
  * only once nothing uses the one before it (in_use), and a program that does so for
  * longer is named (xptray.exe --disk-in-use).
  *
+ * XP's shell asks a burner about its disc when it is told of one, and Wine's mountmgr tells
+ * only of discs with files, not of a blank one. So whenever the disc in a burner changes,
+ * "xptray.exe --disc D:" (or --no-disc) tells the shell: the CD Writing Wizard waits for
+ * that when it has asked for another disc.
+ *
  * bridge-wm/build.sh builds it into .local/bridge/removable.
  */
 #include <gio/gio.h>
@@ -99,6 +104,7 @@ static GHashTable *handled;  /* object path: identity of the file system mounted
 static GHashTable *asked;    /* object path: identity of the encrypted device seen */
 static GHashTable *unlocked; /* object path: device of what was unlocked here */
 static GHashTable *held;     /* object path: Held */
+static GHashTable *discs;    /* object path of a burner's block device: its disc (disc_in) */
 static guint held_timer;
 static GQueue waiting = G_QUEUE_INIT;
 static Dialog *dialog;
@@ -348,16 +354,72 @@ static void reap(GPid pid, gint status, gpointer data)
     g_spawn_close_pid(pid);
 }
 
-static void tell_not_formatted(const char *device)
+/* "xptray.exe OPTION E:", for DEVICE's drive. */
+static void run_xptray(char *option, const char *device)
 {
     char *letter = drive_letter(device);
-    char *argv[] = {(char *)wine, "C:\\xp\\bin\\xptray.exe", "--not-formatted", letter, NULL};
+    char *argv[] = {(char *)wine, "C:\\xp\\bin\\xptray.exe", option, letter, NULL};
     GPid pid;
 
     if (letter && g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD, NULL, NULL, &pid,
                                 NULL))
         g_child_watch_add(pid, reap, NULL);
     g_free(letter);
+}
+
+/* ---- the discs of burners --------------------------------------------------- */
+
+/* What is in the burner that PATH belongs to, as a text that is another one for another disc;
+ * NULL if it is no burner. */
+static char *disc_in(const char *path)
+{
+    char *drive = object(path, BLOCK, "Drive"), *disc = NULL;
+    GVariant *kinds = drive ? property(drive, DRIVE, "MediaCompatibility") : NULL;
+
+    if (kinds && g_variant_is_of_type(kinds, G_VARIANT_TYPE_STRING_ARRAY)) {
+        const char **kind = g_variant_get_strv(kinds, NULL);
+        gboolean burner = FALSE;
+
+        for (int i = 0; kind[i]; i++)
+            burner |= g_str_has_prefix(kind[i], "optical_") &&
+                      (g_str_has_suffix(kind[i], "_r") || g_str_has_suffix(kind[i], "_rw"));
+        g_free(kind);
+        if (burner && flag(drive, DRIVE, "MediaAvailable"))
+            disc = g_strdup_printf("%" G_GUINT64_FORMAT " %d", number(drive, DRIVE, "TimeMediaDetected"),
+                                   flag(drive, DRIVE, "OpticalBlank"));
+        else if (burner)
+            disc = g_strdup("");
+    }
+    if (kinds)
+        g_variant_unref(kinds);
+    g_free(drive);
+    return disc;
+}
+
+/* Tell the shell of burners whose disc has changed. What is there at the start is not told: the
+ * shell looks by itself then. */
+static void look_at_discs(const GPtrArray *paths)
+{
+    GHashTable *now = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+
+    for (guint i = 0; i < paths->len; i++) {
+        const char *path = paths->pdata[i], *before;
+        char *disc = disc_in(path);
+
+        if (!disc)
+            continue;
+        before = g_hash_table_lookup(discs, path);
+        if (started && strcmp(before ? before : "", disc)) {
+            char *device = text(path, BLOCK, "Device");
+
+            say("%s in %s", *disc ? "Another disc" : "No disc", device);
+            run_xptray(*disc ? "--disc" : "--no-disc", device);
+            g_free(device);
+        }
+        g_hash_table_replace(now, g_strdup(path), disc);
+    }
+    g_hash_table_unref(discs);
+    discs = now;
 }
 
 static void mount(const char *path, const char *device)
@@ -374,7 +436,7 @@ static void mount(const char *path, const char *device)
         g_variant_unref(result);
     } else if (!strstr(error, "AlreadyMounted")) {
         say("%s could not be mounted: %s", device, error);
-        tell_not_formatted(device);
+        run_xptray("--not-formatted", device);
     }
     g_free(error);
 }
@@ -922,6 +984,7 @@ static void reconcile(void)
             g_free(drive);
         }
     }
+    look_at_discs(paths);
     started = TRUE;
     /* Unlocked by another program meanwhile. */
     for (GList *l = waiting.head; l;) {
@@ -982,7 +1045,8 @@ static void on_change(GDBusObjectManager *m, gpointer a, gpointer b, gpointer da
 static void on_properties(GDBusObjectManagerClient *m, GDBusObjectProxy *object, GDBusProxy *proxy,
                           GVariant *properties, const char *const *invalidated, gpointer data)
 {
-    if (g_str_has_prefix(g_dbus_object_get_object_path(G_DBUS_OBJECT(object)), BLOCKS))
+    if (g_str_has_prefix(g_dbus_object_get_object_path(G_DBUS_OBJECT(object)), BLOCKS) ||
+        !strcmp(g_dbus_proxy_get_interface_name(proxy), DRIVE))
         changed();
 }
 
@@ -1087,6 +1151,7 @@ int main(int argc, char **argv)
     asked = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
     unlocked = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
     held = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+    discs = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
     manager = g_dbus_object_manager_client_new_for_bus_sync(G_BUS_TYPE_SYSTEM, G_DBUS_OBJECT_MANAGER_CLIENT_FLAGS_NONE,
                                                             UDISKS, "/org/freedesktop/UDisks2", NULL, NULL, NULL,
                                                             NULL, &error);
