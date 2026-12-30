@@ -51,6 +51,11 @@ one commit each, found by the patch's subject. Look for `fixup!` commits with th
 
 ### 1: release builds share their DLLs again
 
+**Done here on 2026-12-31**, not on the EeePC yet: Wine U0045, on `master` (`e84679c1`, as the fault is in Wine 11.0 too: 1449 of 1491), merged down
+to `wine-12` and `next` (`12fbb53b`). The release build of `next` has 0 of 1504 modules off page boundaries and is 496 MB instead of 458. It starts a session
+on the bench, `tests/xmllite-utf16.c`, `tests/console-link.c` and `tests/console-frame.c` pass on it, and the Command Prompt opens from the Start menu (6 of 7 times;
+the miss was the first one with a new prefix, not explained, not seen again). A whole release of 11.0 was not built, only its `winebuild` tried. Memory: to be measured on the EeePC.
+
 Theirs: `c6ae4a93`, patch `winebuild-strip-one-at-a-time`, and a check in `wine/build.sh`. It was C4 on 2026-12-26, as "fresh installs only",
 because the EeePC ran a development build then. **It has had release builds since 2026-12-27.**
 
