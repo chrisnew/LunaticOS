@@ -585,6 +585,19 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
   `linux-apps PREFIX --choose browser|mail KEY`, which sets Linux's default. A Windows mail program that was chosen stays until Linux's
   default changes.
 
+## Send To and "E-mail this file" (`xp-explorer/helpers/lunaticmapi.c`, `session/compose-mail.c`)
+
+XP's own `sendmail.dll` and `mydocs.dll` serve "Desktop (create shortcut)", "Mail Recipient" and "My Documents" in Send To, and "E-mail this
+file" in the task pane ([plan](../plans/send-to.md)). `w4w extras` registers them and makes the entries once
+(`w4w/internal/extras/sendto.go`).
+
+- For a mail, `sendmail.dll` loads the Simple MAPI DLL of the standard mail program. `linux-clients.exe` enters `lunaticmapi.dll` as that of every
+  Linux one, so "E-mail" in the Start menu decides, and a Windows program such as Outlook keeps its own (Wine L0110: also through
+  `mapi32.dll`, which other programs use).
+- `lunaticmapi.dll` finds the files again whose names the ANSI code page changed, writes a request file and starts `compose-mail`. That opens a
+  new message in the program: Thunderbird with `-compose`, others with a `mailto` link and `attach=`.
+- File names go through no shell and are not in the log. Nothing is sent without the user.
+
 ## My Network Places (`session/network-places.c`, `session/network-shortcuts.c`)
 
 XP's own My Network Places lists the devices on the local network as plain shortcuts in the user's `Network Shortcuts`
@@ -914,7 +927,8 @@ XP's shell ── IMAPI ──► C:\xp\bin\imapi.exe ── request ──► d
   disc is written or erased, also with the lid closed (logind's `Inhibit`), and reads the disc again afterwards.
 - **What waits** is in XP's place, `Local Settings\Application Data\Microsoft\CD Burning`. Files that come from the same drive letter are
   hard links there, so they need no room; the wizard's last page empties the folder. Dragging a file from drive C: onto the
-  CD drive *moves* it, by XP's rule for one and the same drive; Send To, Copy and Paste, and dragging with Ctrl copy.
+  CD drive *moves* it, as the folder is on C: too; whether real XP does the same is [not verified](../plans/disc-burning.md#does-dragging-onto-the-cd-drive-copy-or-move-not-verified).
+  Send To, Copy and Paste, and dragging with Ctrl copy.
 - XP's last page says "CD software developed under license from Roxio, Inc.". That is XP's text; nothing of Roxio's writes here.
 
 ## Network drives and browsing (`xp-explorer/helpers/lunaticnp.c`, `session/net-connect.c`)

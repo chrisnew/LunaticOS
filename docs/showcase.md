@@ -9,6 +9,16 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Send To, and files by e-mail
+
+Send To has XP's entries again: a shortcut on the desktop, My Documents, and "Mail Recipient", which opens a new message in the default mail
+program, Linux's or Outlook, with the files attached. "E-mail this file" in the task pane does the same, and XP offers to make pictures
+smaller first ([plan](../plans/send-to.md)).
+
+<img src="images/showcase/send-to-menu.png" alt="The menu of a text file with Send To open: Compressed (zipped) Folder, Desktop (create shortcut), Mail Recipient and My Documents, each with XP's icon" width="610" />
+
+*Bench, 2026-12-30.*
+
 ## Writing CDs with XP's own wizard
 
 With a CD burner plugged in, XP writes CDs as it always did: a blank disc brings up AutoPlay's "Blank CD", files that are sent or copied

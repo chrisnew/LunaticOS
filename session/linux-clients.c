@@ -24,6 +24,8 @@
 
 #define ICONS L"C:\\xp\\linux-apps\\icons\\"
 #define OUTLOOK L"Microsoft Outlook"
+/* Through which Windows programs send mail with a Linux one (xp-explorer/helpers/lunaticmapi.c). */
+#define MAPI_PROVIDER L"C:\\xp\\bin\\lunaticmapi.dll"
 
 enum { VERB, KIND, KEY, NAME, ICON, COMMAND, FIELDS };
 #define FORCE NAME
@@ -112,6 +114,7 @@ static void write_client(const WCHAR *path, WCHAR **field)
     set_text(key, L"", L"LocalizedString", field[NAME]);
     set_text(key, L"\\DefaultIcon", NULL, field[ICON]);
     set_text(key, L"\\shell\\open\\command", NULL, field[COMMAND]);
+    if (!wcscmp(field[KIND], L"mail")) set_text(key, L"", L"DLLPath", MAPI_PROVIDER);
     /* Set Program Access and Computer Defaults: the icons are shown. */
     set(HKEY_LOCAL_MACHINE, key, L"\\InstallInfo", L"IconsVisible", REG_DWORD, &shown, sizeof(shown));
 }

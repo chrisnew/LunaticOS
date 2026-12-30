@@ -60,7 +60,7 @@ var files = concat(
 	group("windows", "explorer.exe"),
 	fromKeys(keys("shell32.dll", "browseui.dll", "shdocvw.dll", "shlwapi.dll",
 		"browselc.dll", "shdoclc.dll", "msgina.dll", "comctl32.dll", "linkinfo.dll", "uxtheme.dll", "shellstyle.dll", "explorer.exe.manifest",
-		// Only the icons of My Documents and My Pictures are read from mydocs.dll.
+		// The icons of My Documents and My Pictures, and Send To's "My Documents".
 		"mydocs.dll",
 		// The login screen reads images and strings from these (greeter/).
 		"logonui.exe", "winlogon.exe",
@@ -141,6 +141,9 @@ var files = concat(
 	group("shell", "photowiz.dll"),
 	// shell32 shows no Format dialog without it (`w4w extras`, plans/floppy.md).
 	group("shell", "diskcopy.dll"),
+	// Send To's "Desktop (create shortcut)" and "Mail Recipient", which is also the
+	// task pane's "E-mail this file" (`w4w extras`, plans/send-to.md).
+	group("shell", "sendmail.dll"),
 	// XP's Windows Classic theme for Display Properties (CLASSIC.THE_ on the CD).
 	group("themes", "classic.the"),
 	fromKeys(keys("tahoma.ttf", "tahomabd.ttf", "msgothic.ttc", "marlett.ttf",
@@ -375,7 +378,7 @@ func missingGroups(output string) []string {
 		"tray": {"tray/hotplug.dll", "tray/winsrv.dll", "tray/win32k.sys", "tray/netcfgx.dll", "tray/nettcpip.inf",
 			"tray/irprops.cpl"},
 		"ie": {"ie/iexplore.exe", "ie/mshta.exe"}, "wmp": {"wmp/wmplayer.exe"}, "inf": {"inf/hivecls.inf"},
-		"shell": {"shell/shimgvw.dll", "shell/photowiz.dll", "shell/diskcopy.dll"},
+		"shell": {"shell/shimgvw.dll", "shell/photowiz.dll", "shell/diskcopy.dll", "shell/sendmail.dll"},
 		"media": {"media"}, "duser": {"system32/duser.dll"}, "intl": {"intl/input.dll"},
 		"themes": {"themes/Windows Classic.theme"}, "screensavers": {"screensavers/ssstars.scr"},
 		"com": {"com/actxprxy.dll"}, "network": {"network/ntshrui.dll"}, "credui": {"credui/credui.dll"},
