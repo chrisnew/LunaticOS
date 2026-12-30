@@ -1,8 +1,9 @@
 # Plan: burning CDs and DVDs with XP's own CD Writing Wizard
 
 Status (2026-12-30): **tasks 1 to 6 are done and wait for the next collected deployment ([NEXT.md](../tools/eeepc/NEXT.md)). Then task 7, a real burner on the EeePC, which needs the user's own yes. D1 to D4 are answered** ([Decisions](#decisions)).
-**Open question to the user (2026-12-30, 07:15): when does this go to the EeePC?** Either now, with one more log-off of about 10 minutes (the first deployment of the day did not have it),
-or after the event, as Explorer's one hang in the virtual machine is not explained ([Explorer hung once](#explorer-hung-once)). Task 7 is asked for separately.
+**Open question to the user (2026-12-30, asked again 15:35, the event being over): may this go to the EeePC now?** It takes one more log-off of about 10 minutes and a logon (by the user, or
+with a temporary password). The Wine release (digest d3ec5dfe…) and the bridge are built from 9f3d5b23 in `.local/wine12`, not copied there yet. The one known risk is Explorer's hang in the virtual
+machine, which is not explained ([Explorer hung once](#explorer-hung-once)). Without a yes the EeePC stays on 9386b164. Task 7 is asked for separately.
 On the bench XP's own CD Writing Wizard, started from D:'s menu, writes, adds to and erases discs through our IMAPI server, with
 values in the registry that task 5 has to put there ([As built](#as-built-task-4)). No real burner has been used, and no real disc written.
 
