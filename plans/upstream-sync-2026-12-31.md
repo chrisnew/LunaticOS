@@ -1,6 +1,6 @@
 # Taking upstream win4wine's work of 2026-12-27 to 12-31 into LunaticOS
 
-Status (2026-12-31): **sorted; waits for the user's choice (D1 to D4).** Recommended next: tasks 2 and 3.
+Status (2026-12-31): **sorted and decided (D1 to D4, below); tasks 0, 2, 3 and 4 are ported and compile, the bench is next.** For the deployment after the fourth.
 **Task 1 is done and on the EeePC since 2026-12-31, 00:35:** the release builds share their DLLs between programs again, which
 saves 118 MB of private memory there right after the logon.
 
@@ -14,15 +14,12 @@ lacks the same registration; it was not seen in a session.
 
 ## Decisions
 
-- **D1: how much?**
-  - *Tasks 2 and 3 (recommended)*: the small fixes, and the speed patches that apply as they are. One Wine build.
-  - *Task 2 only*: the smallest step.
-  - *Tasks 2 to 4*: also sound and video files. Needs a longer check with real files.
-- **D2: XP's own Task Manager in place of Wine's** (task 6)? Asked on 2026-12-26 already, not answered.
-- **D3: Linux programs from XP's own places** (task 5): `firefox` in Start » Run, and a double click on a `.desktop` file? Visitors at 40C3 liked
-  this kind best ([feedback](../docs/feedback.md)). It has to fit with [lx.md](lx.md).
-- **D4: Linux windows fly when they are minimized and maximized**, as Windows programs' do (`9821c660`, `6ac23133`)? It costs the Atom time at
-  each click. Recommended: only after a trial on the EeePC.
+All answered by the user on 2026-12-31:
+
+- **D1, how much: tasks 2, 3 and 4** (the small fixes, the speed patches that apply, sound and video files).
+- **D2, XP's own Task Manager** (task 6): "Would be interesting to see it working". So first a trial on the bench, shown to the user; whether it takes the place of Wine's is asked then.
+- **D3, Linux programs from Start » Run and by a double click on a `.desktop` file** (task 5, first two rows): **yes**. It has to fit with [lx.md](lx.md). The other rows of task 5 were not asked about.
+- **D4, Linux windows fly when minimized and maximized** (`9821c660`, `6ac23133`; task 10): **yes**. It costs time at each click, so it is measured on the EeePC, and the user sees it there before it stays.
 
 ## Tasks
 
@@ -35,10 +32,11 @@ Size: **S** applies as it is, or a few lines by hand; **M** by hand in one or tw
 | 2 | Fixes for the shell and the session | S to M | open |
 | 3 | Speed, first part: patches that apply | M (the testing) | open |
 | 4 | Sound and video files | M | open |
-| 5 | Things to use: Linux programs in Run, "?" help, logon list, scrolling | L | open, D3 |
-| 6 | XP's own Task Manager | L | open, D2 |
+| 5 | Things to use: Linux programs in Run and `.desktop` files (chosen, D3); "?" help, logon list, scrolling (not asked) | L | open |
+| 6 | XP's own Task Manager: a trial on the bench (D2) | L | open |
 | 7 | The rest of the Command Prompt | M | open |
 | 8 | Speed, second part: patches that conflict | L | open; only after 3 is measured |
+| 10 | Linux windows fly when minimized and maximized (D4) | M | open |
 | 9 | The merge mark and the row in docs/upstream-sync.md | S | when the rest is done or declined |
 
 ### 0: the tool
@@ -118,7 +116,7 @@ SSE4 emulation (Compatibility tab) before they stay.
 - MPEG-4, H.264 and Motion JPEG in AVI get a picture. Decoding needs GStreamer plugins that setup may not install; look before promising it.
 - `0b9d7458` (`.mpg` through GStreamer's "bad" plugins, 115 MB on the disk): not taken, we chose base and good only.
 
-### 5: things to use (D3)
+### 5: things to use
 
 | Theirs | What | Size |
 |---|---|---|
@@ -188,4 +186,4 @@ first, and prepares prefixes while a session runs) are made for their shared pre
 
 ## Next
 
-The user's answer to D1. Then task 0, and task 2 in its order.
+Task 0, then task 2 in its order, 3 and 4 with one Wine build; after it 5 (D3), 10 and 6.
