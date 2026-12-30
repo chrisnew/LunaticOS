@@ -734,9 +734,12 @@ UDisks2); Wine does not read the file.
   the volume, with no lock or dismount before it, and patch 0164 makes `mountmgr` unmount the image and delete its loop device
   (`udisksctl`, which needs no password for a device the user set up). The drive goes with the device (0163 tells Explorer).
   Only loop devices that are CD or DVD drives are deleted. USB sticks and memory cards are ejected as
-  [Removable drives](#removable-drives-sessionremovablepy) says; real drives keep Wine's behaviour.
-  While a folder window shows the drive (the wineserver holds the folder open) or a program has a file or its working
-  directory on it, the unmount fails and the disc stays. XP shows **no message** then; close the window and eject again.
+  [Removable drives](#removable-drives-sessionremovablepy) says. In a real CD or DVD drive UDisks2 unmounts and ejects the disc, and the
+  drive keeps its letter (L0114); not while a program has the drive itself open, as one that writes a disc does.
+- **Eject with a window open** (L0113): Explorer watches each folder it shows, and the wineserver keeps the folder open for that. For an unmount
+  `mountmgr` has the server close such folders, if nothing else is open on the drive, and open them again when the unmount
+  fails. A file or a working directory on the drive, of a Windows or a Linux program, still stops the eject. XP's shell ignores the answer for a
+  CD, so `mountmgr` broadcasts `DBT_DEVICEQUERYREMOVEFAILED` and `xptray.exe` shows XP's own "is currently in use" (shell32's text).
 - **Arrivals**: `mountmgr` announces a drive once, when it can be read, as a new drive (0163): Explorer adds it to My
   Computer and opens nothing; [AutoPlay](#autoplay-and-autorun-xp-explorerhelpersautoplayc) takes it from there, also for an
   image mounted from Linux, and runs its `autorun.inf` (XP's Explorer does not read it). It is listed under Safely Remove
@@ -770,7 +773,8 @@ files too; Wine never reads the block device. Linux and Windows are linked only 
   number. Letters are freed with their drives (0170).
 - **Eject** (0169): XP's shell locks the volume, sends it `IOCTL_STORAGE_MEDIA_REMOVAL` and `IOCTL_STORAGE_EJECT_MEDIA`;
   `mountmgr` then unmounts every partition of the drive and powers it off (`udisksctl`). A partition in use fails the
-  eject, and the others are mounted again. With nothing mounted Eject does not fail: the letters go also when the drive cannot be powered
+  eject, and the others are mounted again. The lock fails while anything but a watched folder is open on the drive (L0113): XP then says that it
+  is in use. Its Continue asks for a dismount, which is refused as well: nothing is unmounted by force. With nothing mounted Eject does not fail: the letters go also when the drive cannot be powered
   off, is gone already, or a program holds what was detached from it. It runs in a thread of its own and keeps the drive's device until the request is
   answered: the server fails a request whose device is deleted, and XP then reported an error for a drive that was gone.
 - **A drive that appears before its mount** (for under a second) has no label yet. A folder window opened or refreshed in

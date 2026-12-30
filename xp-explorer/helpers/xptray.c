@@ -58,6 +58,7 @@
 #define WM_BLUETOOTH (WM_APP + 10) /* a radio came or went */
 #define WM_EJECT     (WM_APP + 11) /* from linuxcols.dll's menu; wParam: the drive */
 #define WM_SECURITY  (WM_APP + 12) /* wParam: the FLAG_ALERT_... of what is wrong */
+#define WM_DISC_IN_USE (WM_APP + 13) /* XP's Eject could not take a disc out; wParam: the drive */
 #define TIMER_NEW_HARDWARE 8
 #define TIMER_BALLOON 9
 #define TIMER_DRIVES 10
@@ -1742,6 +1743,29 @@ static DWORD WINAPI eject_thread(void *parameter)
     }
     PostMessageW(window, WM_EJECTED, index, error);
     return 0;
+}
+
+/* XP's own Eject of a CD drive, which mountmgr.sys refused as a program uses the disc. XP's shell does not
+ * look at the answer: on a real XP a CD comes out whatever is open on it. So this says what the shell says
+ * of a stick then. */
+static void disc_in_use(int index)
+{
+    static BOOL showing;
+    WCHAR root[] = L"A:\\", label[64], name[96], title[128], format[512], text[640];
+    DWORD_PTR arguments[] = {(DWORD_PTR)name};
+
+    if (showing) return;
+    root[0] = L'A' + index;
+    if (!GetVolumeInformationW(root, label, ARRAYSIZE(label), NULL, NULL, NULL, NULL, 0) || !label[0])
+        lstrcpynW(label, own_text(L"CD Drive", L"CD ドライブ"), ARRAYSIZE(label));
+    swprintf(name, ARRAYSIZE(name), L"%ls (%c:)", label, root[0]);
+    xp_string(L"C:\\xp\\native\\shell32.dll", 33319, L"Cannot Eject Volume", title, ARRAYSIZE(title));
+    xp_string(L"C:\\xp\\native\\shell32.dll", 33318, L"'%1!ls!' is currently in use.", format, ARRAYSIZE(format));
+    if (!FormatMessageW(FORMAT_MESSAGE_FROM_STRING | FORMAT_MESSAGE_ARGUMENT_ARRAY, format, 0, 0, text,
+                        ARRAYSIZE(text), (va_list *)arguments)) return;
+    showing = TRUE;
+    MessageBoxW(NULL, text, title, MB_OK | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST);
+    showing = FALSE;
 }
 
 static void eject(int index)
@@ -4044,6 +4068,9 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
             for (int i = 0; i < 26; i++)
                 if (volume->dbcv_unitmask & (1u << i))
                     PostMessageW(hwnd, WM_DRIVE, i, MAKELPARAM(wparam == DBT_DEVICEARRIVAL, volume->dbcv_flags));
+        if (wparam == DBT_DEVICEQUERYREMOVEFAILED && volume && volume->dbcv_devicetype == DBT_DEVTYP_VOLUME)
+            for (int i = 0; i < 26; i++)
+                if (volume->dbcv_unitmask & (1u << i)) PostMessageW(hwnd, WM_DISC_IN_USE, i, 0);
         if ((wparam == DBT_DEVICEARRIVAL || wparam == DBT_DEVICEREMOVECOMPLETE) && radio &&
             radio->dbcc_devicetype == DBT_DEVTYP_DEVICEINTERFACE &&
             IsEqualGUID(&radio->dbcc_classguid, &bthport_interface))
@@ -4079,6 +4106,9 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
     }
     case WM_EJECT:
         if (wparam < 26 && removable(&drives[wparam])) eject((int)wparam);
+        return 0;
+    case WM_DISC_IN_USE:
+        if (wparam < 26) disc_in_use((int)wparam);
         return 0;
     case WM_NOT_FORMATTED:
     {

@@ -31,7 +31,9 @@ bench.sh runs "udisks-mock.py serve" as root on the container's system bus, wher
 org.freedesktop.UDisks2: Wine's mountmgr.sys, session/removable.c and udisksctl talk to it as to the real
 daemon. The block devices are the host's loop devices bound as /dev/sdb, /dev/sdb1 and so on (bench.sh up):
 they can be seen, not opened, as a stick's device on the EeePC. Mounting makes /media/tester/LABEL a link to the
-stick's folder; unmounting fails while a process has a file of the folder open or is inside it.
+stick's folder; unmounting fails while a process has a file of the folder open or is inside it. The folder gets a
+file system of its own then (a tmpfs, up to 256 MB of files, where the container may mount one), as Wine tells
+what is open on a drive by its device number.
 """
 import argparse
 import glob
@@ -128,6 +130,39 @@ NODE = Gio.DBusNodeInfo.new_for_xml(
     '<signal name="InterfacesRemoved"><arg type="o"/><arg type="as"/></signal></interface>'
     f'<interface name="{CONTROL}"><method name="Run"><arg type="s" direction="in"/>'
     '<arg type="s" direction="out"/></method></interface></node>')
+
+
+def own_file_system(folder):
+    """Puts FOLDER, with its files, on a tmpfs, unless it is one already or that cannot be done."""
+    if os.path.ismount(folder):
+        return
+    try:
+        size = int(subprocess.run(['du', '-sxk', folder], capture_output=True, text=True, check=True).stdout.split()[0])
+        if size > 256 << 10:
+            return
+        aside, mode = folder.rstrip('/') + '.aside', os.stat(folder)
+        os.rename(folder, aside)
+        os.mkdir(folder)
+        done = subprocess.run(['mount', '-t', 'tmpfs', 'none', folder], capture_output=True, check=False).returncode == 0
+        if done:
+            done = subprocess.run(['cp', '-a', aside + '/.', folder], check=False).returncode == 0
+        if done:
+            os.chown(folder, mode.st_uid, mode.st_gid)
+            os.chmod(folder, mode.st_mode & 0o7777)
+            shutil.rmtree(aside, ignore_errors=True)
+        else:
+            subprocess.run(['umount', folder], capture_output=True, check=False)
+            os.rmdir(folder)
+            os.rename(aside, folder)
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(f'{folder} has no file system of its own: {error}', flush=True)
+
+
+def drop(folder):
+    """Removes FOLDER and its files, with the file system own_file_system() gave it."""
+    if os.path.ismount(folder):
+        subprocess.run(['umount', '-l', folder], check=False)
+    shutil.rmtree(folder, ignore_errors=True)
 
 
 class Failed(Exception):
@@ -264,6 +299,7 @@ class Mock:
         point, n = f'{MEDIA}/{label}', 1
         while os.path.lexists(point):
             point, n = f'{MEDIA}/{label}{n}', n + 1
+        own_file_system(stick['blocks'][path])
         os.symlink(stick['blocks'][path], point)
         self.change(path, 'org.freedesktop.UDisks2.Filesystem', MountPoints=[point.encode() + b'\0'])
         self.write_mounts()
@@ -303,7 +339,7 @@ class Mock:
             os.unlink(device)
         os.symlink(node, device)
         folder = f'/tmp/udisks-mock/{name}'
-        shutil.rmtree(folder, ignore_errors=True)
+        drop(folder)
         os.makedirs(folder)
         if filesystem:
             subprocess.run(['7z', 'x', '-y', f'-o{folder}', image], stdout=subprocess.DEVNULL, check=False)
@@ -329,6 +365,7 @@ class Mock:
         if self.objects[path].get('org.freedesktop.UDisks2.Filesystem', {}).get('MountPoints'):
             raise Failed(f'Error deleting /dev/{name}: Device or resource busy', 'DeviceBusy')
         # The real daemon keeps the object of a loop device without a file, with nothing on it.
+        drop(self.sticks[name]['blocks'][path])
         self.remove(path)
         del self.sticks[name]
         shutil.rmtree(f'{LOOPS}/sys/{name}', ignore_errors=True)
@@ -338,7 +375,8 @@ class Mock:
         """A process that is in FOLDER or has a file of it open, or None.
 
         Not wineserver for a disc in a BURNER: imapi.exe has Wine close the files of a disc before it is written, which
-        needs a device that can be opened. "imapi-test.exe eject watch" in the virtual machine (tools/burn-vm.sh) tries it."""
+        needs a device that can be opened. "imapi-test.exe eject watch" in the virtual machine (tools/burn-vm.sh) tries it.
+        With "plug NAME --optical --strict" wineserver counts there too: for XP's own Eject, which needs no such device."""
         folder = os.path.realpath(folder)
         # As the session's user: the root of a rootless container may not look.
         links = subprocess.run(
@@ -364,7 +402,7 @@ class Mock:
             raise Failed('Not mounted', 'NotMounted')
         point = filesystem['MountPoints'][0][:-1].decode()
         stick = self.stick_of(path)
-        user = self.users(point, stick['options'].get('optical'))
+        user = self.users(point, stick['options'].get('optical') and not stick['options'].get('strict'))
         if stick.get('busy') or user:
             raise Failed(f'Error unmounting {point}: target is busy {user or ""}', 'DeviceBusy')
         os.unlink(point)
@@ -390,7 +428,7 @@ class Mock:
                 self.write_stat(name, step * 96)
                 time.sleep(0.2)
         folder = f'/tmp/udisks-mock/{stick["name"]}-formatted'
-        shutil.rmtree(folder, ignore_errors=True)
+        drop(folder)
         os.makedirs(folder)
         os.chmod(folder, 0o777)
         stick['blocks'][path] = folder
@@ -619,7 +657,7 @@ class Mock:
         folder = f'/tmp/udisks-mock/{name}-disc'
         if os.path.isdir(folder):
             subprocess.run(['chmod', '-R', 'u+w', folder], check=False)
-            shutil.rmtree(folder)
+            drop(folder)
         looks = subprocess.run([XORRISO, '-osirrox', 'on', '-indev', 'stdio:' + image, '-pvd_info', '-extract', '/', folder],
                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, check=False).stdout
         label = next((line.split(':', 1)[1].strip() for line in looks.splitlines() if line.startswith('Volume Id')), '')
@@ -817,7 +855,7 @@ def main():
     for option in ('dir', 'label', 'fs', 'bus', 'vendor', 'model', 'serial', 'luks'):
         plug.add_argument('--' + option)
     plug.add_argument('--parts', type=int)
-    for flag in ('whole', 'no-power-off', 'iso9660', 'broken', 'floppy', 'optical', 'no-writing'):
+    for flag in ('whole', 'no-power-off', 'iso9660', 'broken', 'floppy', 'optical', 'no-writing', 'strict'):
         plug.add_argument('--' + flag, action='store_true')
     for verb in ('yank', 'detach', 'release'):
         verbs.add_parser(verb).add_argument('name')

@@ -1,0 +1,270 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] mountmgr: XP's Eject takes the disc out of a CD drive
+
+Purpose: XP's own Eject opens a real CD or DVD drive, also with its window
+open, and the user hears when it cannot.
+Windows behavior: XP's shell sends the volume IOCTL_DISK_EJECT_MEDIA only and
+ignores the answer: with nine different errors it showed no message (bench).
+Wine before: mountmgr's CD code knew IOCTL_STORAGE_EJECT_MEDIA only, so Eject
+did nothing on a real drive, with or without a window; and the kernel does not
+eject a disc that is mounted.
+Change: for a CD drive that UDisks2 knows, both requests unmount the disc as
+L0113 does and call UDisks2's Drive.Eject. The drive keeps its letter (L0100).
+It is refused with STATUS_DEVICE_BUSY while a program has a file on the disc
+open, or the drive itself, as one that writes a disc has; if the eject fails the
+disc is mounted again. When IOCTL_DISK_EJECT_MEDIA is refused for a CD drive or
+a disc image, mountmgr broadcasts WM_DEVICECHANGE with
+DBT_DEVICEQUERYREMOVEFAILED, and xptray.exe shows XP's own text "is currently
+in use".
+Evidence: in a virtual machine with the real kernel and UDisks2 and an emulated
+drive: watched, the disc comes out; used by a Linux program, or with the drive
+open, error 170 and the disc stays mounted; without a disc, no error. On the
+bench, tools/bench/eject-check.sh and XP Explorer's Eject. Not tried with a
+real drive.
+Scope: all programs; CD and DVD drives that UDisks2 reports, and for the message
+disc images too. FSCTL_DISMOUNT_VOLUME on a CD drive is as before.
+Upstream: no: it ejects through UDisks2, and the broadcast is made for
+LunaticOS's tray program
+---
+ dlls/mountmgr.sys/dbus.c    | 32 +++++++++++++++++++++++
+ dlls/mountmgr.sys/device.c  | 62 +++++++++++++++++++++++++++++++++++++++++++--
+ dlls/mountmgr.sys/diskarb.c | 10 ++++++++
+ dlls/mountmgr.sys/unixlib.c |  1 +
+ dlls/mountmgr.sys/unixlib.h |  2 ++
+ 5 files changed, 105 insertions(+), 2 deletions(-)
+
+diff --git a/dlls/mountmgr.sys/dbus.c b/dlls/mountmgr.sys/dbus.c
+index 0b15668..81d77ff 100644
+--- a/dlls/mountmgr.sys/dbus.c
++++ b/dlls/mountmgr.sys/dbus.c
+@@ -68,12 +68,14 @@ WINE_DEFAULT_DEBUG_CHANNEL(mountmgr);
+     DO_FUNC(dbus_message_get_type); \
+     DO_FUNC(dbus_message_is_signal); \
+     DO_FUNC(dbus_message_iter_append_basic); \
++    DO_FUNC(dbus_message_iter_close_container); \
+     DO_FUNC(dbus_message_iter_get_arg_type); \
+     DO_FUNC(dbus_message_iter_get_basic); \
+     DO_FUNC(dbus_message_iter_get_fixed_array); \
+     DO_FUNC(dbus_message_iter_init); \
+     DO_FUNC(dbus_message_iter_init_append); \
+     DO_FUNC(dbus_message_iter_next); \
++    DO_FUNC(dbus_message_iter_open_container); \
+     DO_FUNC(dbus_message_iter_recurse); \
+     DO_FUNC(dbus_message_new_method_call); \
+     DO_FUNC(dbus_message_unref)
+@@ -764,6 +766,36 @@ static DBusConnection *get_dhcp_connection(void)
+     return dhcp_connection;
+ }
+ 
++/* have UDisks2 eject the disc from the drive with this object path */
++NTSTATUS eject_drive( void *args )
++{
++    const char *drive = args;
++    DBusConnection *connection = get_dhcp_connection();
++    DBusMessage *request, *reply;
++    DBusMessageIter iter, options;
++    DBusError error;
++
++    if (!connection) return STATUS_NOT_SUPPORTED;
++    if (!(request = p_dbus_message_new_method_call( "org.freedesktop.UDisks2", drive,
++                                                    "org.freedesktop.UDisks2.Drive", "Eject" )))
++        return STATUS_NO_MEMORY;
++    p_dbus_message_iter_init_append( request, &iter );
++    p_dbus_message_iter_open_container( &iter, DBUS_TYPE_ARRAY, "{sv}", &options );
++    p_dbus_message_iter_close_container( &iter, &options );
++
++    p_dbus_error_init( &error );
++    reply = p_dbus_connection_send_with_reply_and_block( connection, request, -1, &error );
++    p_dbus_message_unref( request );
++    if (!reply)
++    {
++        WARN( "%s: %s\n", debugstr_a(drive), debugstr_a(error.message) );
++        p_dbus_error_free( &error );
++        return STATUS_DEVICE_BUSY;
++    }
++    p_dbus_message_unref( reply );
++    return STATUS_SUCCESS;
++}
++
+ static DBusMessage *device_by_iface_request( const char *iface )
+ {
+     DBusMessage *request, *reply;
+diff --git a/dlls/mountmgr.sys/device.c b/dlls/mountmgr.sys/device.c
+index c132df0..0cc5fd5 100644
+--- a/dlls/mountmgr.sys/device.c
++++ b/dlls/mountmgr.sys/device.c
+@@ -89,6 +89,7 @@ struct disk_device
+     struct hotplug_info   hotplug;     /* of a stick or memory card, strings of our own */
+     struct volume        *volume;      /* associated volume */
+     int                   recorder;    /* number of its device interface as a CD recorder, or 0 */
++    char                 *optical;     /* UDisks2's object path of a CD or DVD drive, not of a disc image */
+ };
+ 
+ struct volume
+@@ -690,6 +691,7 @@ static NTSTATUS create_disk_device( enum device_type type, struct disk_device **
+         device->symlink.Buffer = NULL;
+         device->volume         = volume;
+         device->recorder       = 0;
++        device->optical        = NULL;
+ 
+         if (link_format)
+         {
+@@ -856,6 +858,7 @@ static void delete_disk_device( struct disk_device *device )
+ {
+     TRACE( "deleting device %s\n", debugstr_w(device->name.Buffer) );
+     remove_recorder( device );
++    free( device->optical );
+     if (device->symlink.Buffer)
+     {
+         IoDeleteSymbolicLink( &device->symlink );
+@@ -1566,6 +1569,8 @@ found:
+         if (hotplug && hotplug->optical)
+         {
+             if (hotplug->recorder) add_recorder( volume->device, hotplug );
++            free( volume->device->optical );
++            volume->device->optical = hotplug->drive ? strdup( hotplug->drive ) : NULL;
+             hotplug = NULL;  /* the rest is for sticks and floppy disks */
+         }
+         set_hotplug_info( volume->device, hotplug );
+@@ -2194,6 +2199,57 @@ static NTSTATUS eject_disc_image( struct disk_device *dev )
+     return status;
+ }
+ 
++/* Take the disc out of a CD or DVD drive, with UDisks2: the kernel does not let go of a disc that is
++ * mounted, nor while anything else has the drive open, and UDisks2 can do it all the same. Not while a
++ * program has the drive itself open: it may be writing the disc. The drive keeps its letter. */
++static NTSTATUS eject_disc( struct disk_device *dev )
++{
++    static char udisksctl[] = "udisksctl", mount_again[] = "mount", no_questions[] = "--no-user-interaction",
++                block_device[] = "-b";
++    char *argv[] = { udisksctl, mount_again, no_questions, block_device, NULL, NULL };
++    struct mount_use_params use = { .action = MOUNT_USE_QUERY };
++    char *drive = NULL, *device = NULL, *mount = NULL;
++    NTSTATUS status;
++
++    EnterCriticalSection( &device_section );
++    if (dev->optical) drive = strdup( dev->optical );
++    if (dev->unix_device) device = strdup( dev->unix_device );
++    if (dev->volume && dev->volume->unix_mount) mount = strdup( dev->volume->unix_mount );
++    LeaveCriticalSection( &device_section );
++
++    use.unix_mount = device;
++    if (device) MOUNTMGR_CALL( mount_use, &use );
++    if (!drive || !device) status = STATUS_NO_SUCH_DEVICE;
++    else if (use.in_use || (mount && !unmount_volume( device, mount ))) status = STATUS_DEVICE_BUSY;
++    else if ((status = MOUNTMGR_CALL( eject_drive, drive )) && mount)
++    {
++        argv[4] = device;
++        if (__wine_unix_spawnvp( argv, TRUE )) WARN( "could not mount %s again\n", debugstr_a(device) );
++    }
++    free( drive );
++    free( device );
++    free( mount );
++    return status;
++}
++
++/* XP's shell ejects a CD with IOCTL_DISK_EJECT_MEDIA and does not look at the answer: on Windows open files
++ * do not keep a disc in its drive. Tell of a refusal, so that the user hears of it (xptray.exe). */
++static void tell_disc_in_use( struct volume *volume )
++{
++    struct dos_drive *drive;
++    int letter = -1;
++
++    EnterCriticalSection( &device_section );
++    LIST_FOR_EACH_ENTRY( drive, &drives_list, struct dos_drive, entry )
++    {
++        if (drive->volume != volume) continue;
++        letter = drive->drive;
++        break;
++    }
++    LeaveCriticalSection( &device_section );
++    if (letter != -1) send_notify( letter, DBT_DEVICEQUERYREMOVEFAILED, DBTF_MEDIA );
++}
++
+ #define MAX_EJECT_PARTITIONS 16
+ 
+ /* a volume of the drive that is ejected */
+@@ -2396,11 +2452,13 @@ static void WINAPI eject_callback( TP_CALLBACK_INSTANCE *instance, void *context
+     if (request->code == FSCTL_LOCK_VOLUME) status = lock_stick( dev );
+     else if (request->code == FSCTL_DISMOUNT_VOLUME) status = dismount_stick( dev );
+     else if (dev->hotplug.bus) status = eject_stick( dev );
+-    else status = eject_disc_image( dev );
++    else if (is_disc_image( dev )) status = eject_disc_image( dev );
++    else status = eject_disc( dev );
+ 
+     request->irp->IoStatus.Status = status;
+     request->irp->IoStatus.Information = 0;
+     IoCompleteRequest( request->irp, IO_NO_INCREMENT );
++    if (status && request->code == IOCTL_DISK_EJECT_MEDIA && !dev->hotplug.bus) tell_disc_in_use( request->volume );
+     EnterCriticalSection( &device_section );
+     release_volume( request->volume );
+     LeaveCriticalSection( &device_section );
+@@ -2414,7 +2472,7 @@ static BOOL is_eject_request( const struct disk_device *dev, ULONG code )
+     {
+     case IOCTL_DISK_EJECT_MEDIA:
+     case IOCTL_STORAGE_EJECT_MEDIA:
+-        return dev->hotplug.bus || is_disc_image( dev );
++        return dev->hotplug.bus || dev->optical || is_disc_image( dev );
+     case FSCTL_LOCK_VOLUME:
+     case FSCTL_DISMOUNT_VOLUME:
+         return dev->hotplug.bus && dev->type != DEVICE_FLOPPY;
+diff --git a/dlls/mountmgr.sys/diskarb.c b/dlls/mountmgr.sys/diskarb.c
+index 3ccd6ef..3cda708 100644
+--- a/dlls/mountmgr.sys/diskarb.c
++++ b/dlls/mountmgr.sys/diskarb.c
+@@ -296,6 +296,11 @@ done:
+     return ret;
+ }
+ 
++NTSTATUS eject_drive( void *args )
++{
++    return STATUS_NOT_SUPPORTED;
++}
++
+ NTSTATUS dhcp_request( void *args )
+ {
+     const struct dhcp_request_params *params = args;
+@@ -367,6 +372,11 @@ NTSTATUS dhcp_request( void *args )
+ 
+ #elif !defined(SONAME_LIBDBUS_1)
+ 
++NTSTATUS eject_drive( void *args )
++{
++    return STATUS_NOT_SUPPORTED;
++}
++
+ NTSTATUS dhcp_request( void *args )
+ {
+     return STATUS_NOT_SUPPORTED;
+diff --git a/dlls/mountmgr.sys/unixlib.c b/dlls/mountmgr.sys/unixlib.c
+index cebeab2..772ce44 100644
+--- a/dlls/mountmgr.sys/unixlib.c
++++ b/dlls/mountmgr.sys/unixlib.c
+@@ -790,6 +790,7 @@ const unixlib_entry_t __wine_unix_call_funcs[] =
+     cdrom_ioctl,
+     dismount,
+     mount_use,
++    eject_drive,
+     detect_serial_ports,
+     detect_parallel_ports,
+     set_shell_folder,
+diff --git a/dlls/mountmgr.sys/unixlib.h b/dlls/mountmgr.sys/unixlib.h
+index 4635b6f..dd6d727 100644
+--- a/dlls/mountmgr.sys/unixlib.h
++++ b/dlls/mountmgr.sys/unixlib.h
+@@ -236,6 +236,7 @@ enum mountmgr_funcs
+     unix_cdrom_ioctl,
+     unix_dismount,
+     unix_mount_use,
++    unix_eject_drive,
+     unix_detect_serial_ports,
+     unix_detect_parallel_ports,
+     unix_set_shell_folder,
+@@ -264,6 +265,7 @@ extern NTSTATUS cdrom_close( void *args );
+ extern NTSTATUS cdrom_read( void *args );
+ extern NTSTATUS cdrom_ioctl( void *args );
+ extern NTSTATUS dhcp_request( void *args );
++extern NTSTATUS eject_drive( void *args );
+ extern NTSTATUS query_symbol_file( void *args );
+ extern NTSTATUS read_credential( void *args );
+ extern NTSTATUS write_credential( void *args );
