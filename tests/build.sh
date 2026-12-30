@@ -61,6 +61,9 @@ compile "$out/alt-tab-test.exe" -municode "$root/tests/alt-tab.c" -luser32
 compile "$out/console-scroll-test.exe" "$root/tests/console-scroll.c"
 compile "$out/show-cursor-test.exe" "$root/tests/show-cursor.c" -luser32 -lgdi32
 compile "$out/midi-synth-test.exe" "$root/tests/midi-synth.c" -lwinmm
+compile "$out/mapi-default-test.exe" "$root/tests/mapi-default.c" -ladvapi32
+# Run it as startmenu.exe, which gets XP's shell32 in the prefix
+compile "$out/send-to-test.exe" -municode "$root/tests/send-to.c" -lole32 -lshell32 -luuid -luser32
 compile "$out/ipx-test.exe" "$root/tests/ipx.c" -lws2_32
 # The mstask.h of MinGW has the documented API (Task Scheduler 1.0).
 compile "$out/scheduled-tasks-test.exe" "$root/tests/scheduled-tasks.c" -lole32 -luuid -ladvapi32

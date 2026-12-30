@@ -1,0 +1,98 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] mapi32: the mail program that the user chose comes first
+
+Purpose: XP's "Mail Recipient" and "E-mail this file", and other programs that send mail
+through mapi32, open Outlook when the user chose it, also while Linux has a mail
+program of its own.
+Windows behavior: the default value of HKCU\Software\Clients\Mail, the user's choice,
+overrides the one in HKLM (Microsoft's "Registering Programs with Client Types"). XP's
+Start menu and sendmail.dll read them in that order.
+Wine before: mapi32 read only HKLM's. With Outlook in HKCU and a Linux program in HKLM,
+sendmail.dll asked mapi32 because of Outlook, and mapi32 loaded the provider of the
+Linux program.
+Change: load_mapi_providers() takes the name from HKCU, and from HKLM if there is none or
+it is empty. The program's own key is still read from HKLM.
+Evidence: tests/mapi-default.c.
+Scope: all programs.
+Upstream: good: documented Windows behaviour, small, and a test needs no mail program
+---
+ dlls/mapi32/util.c | 47 +++++++++++++++++++++++++++--------------------
+ 1 file changed, 27 insertions(+), 20 deletions(-)
+
+diff --git a/dlls/mapi32/util.c b/dlls/mapi32/util.c
+index 3f4f78a..a16c040 100644
+--- a/dlls/mapi32/util.c
++++ b/dlls/mapi32/util.c
+@@ -1010,6 +1010,28 @@ static void load_mapi_provider(HKEY hkeyMail, LPCWSTR valueName, HMODULE *mapi_p
+     }
+ }
+ 
++/* Get the name of the default mail client below the given key; NULL if there is none. */
++static WCHAR *get_default_mail_client(HKEY root, const WCHAR *path)
++{
++    DWORD type, len = 0;
++    WCHAR *name = NULL;
++    HKEY key;
++
++    if (RegOpenKeyExW(root, path, 0, KEY_READ, &key)) return NULL;
++
++    if (!RegQueryValueExW(key, NULL, NULL, &type, NULL, &len) &&
++        (type == REG_SZ || type == REG_EXPAND_SZ) && len > sizeof(WCHAR) &&
++        (name = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, len + sizeof(WCHAR))) &&
++        (RegQueryValueExW(key, NULL, NULL, NULL, (BYTE *)name, &len) || !name[0]))
++    {
++        HeapFree(GetProcessHeap(), 0, name);
++        name = NULL;
++    }
++
++    RegCloseKey(key);
++    return name;
++}
++
+ /**************************************************************************
+  *  load_mapi_providers
+  *
+@@ -1022,29 +1044,16 @@ void load_mapi_providers(void)
+ {
+     static const WCHAR regkey_mail[] = L"Software\\Clients\\Mail";
+ 
+-    HKEY hkeyMail;
+-    DWORD dwType, dwLen = 0;
+-    LPWSTR appName = NULL, appKey = NULL;
++    HKEY hkeyMail = NULL;
++    LPWSTR appName, appKey = NULL;
+ 
+     TRACE("()\n");
+ 
+-    /* Open the Mail key */
+-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, regkey_mail, 0, KEY_READ, &hkeyMail) != ERROR_SUCCESS)
++    /* The user's choice of a mail client wins over the machine's. */
++    if (!(appName = get_default_mail_client(HKEY_CURRENT_USER, regkey_mail)) &&
++        !(appName = get_default_mail_client(HKEY_LOCAL_MACHINE, regkey_mail)))
+         return;
+ 
+-    /* Check if we have a default value set, and the length of it */
+-    if ((RegQueryValueExW(hkeyMail, NULL, NULL, &dwType, NULL, &dwLen) != ERROR_SUCCESS) ||
+-        !((dwType == REG_SZ) || (dwType == REG_EXPAND_SZ)) || (dwLen == 0))
+-        goto cleanUp;
+-
+-    appName = HeapAlloc(GetProcessHeap(), 0, dwLen);
+-
+-    if (!appName)
+-        goto cleanUp;
+-
+-    /* Get the value, and get the path to the app key */
+-    RegQueryValueExW(hkeyMail, NULL, NULL, NULL, (LPBYTE)appName, &dwLen);
+-
+     TRACE("appName: %s\n", debugstr_w(appName));
+ 
+     appKey = HeapAlloc(GetProcessHeap(), 0, sizeof(WCHAR) * (lstrlenW(regkey_mail) +
+@@ -1057,8 +1066,6 @@ void load_mapi_providers(void)
+     lstrcatW(appKey, L"\\");
+     lstrcatW(appKey, appName);
+ 
+-    RegCloseKey(hkeyMail);
+-
+     TRACE("appKey: %s\n", debugstr_w(appKey));
+ 
+     /* Open the app's key */

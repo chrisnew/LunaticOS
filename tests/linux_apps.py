@@ -235,6 +235,9 @@ def check_clients(base, prefix, wine, system, env):
     assert value(root + 'Mail\\web-b\\shell\\open\\command') == f'"{launcher}web-b.exe" true b mailto:'
     assert value(root + 'Mail\\post\\shell\\open\\command') == f'"{launcher}post.exe" true post'
     assert value(root + 'Mail\\post') == 'Post (Linux)'
+    # What Windows programs send mail through (plans/send-to.md)
+    assert 'C:\\xp\\bin\\lunaticmapi.dll' in reg('query', root + 'Mail\\post', '/v', 'DLLPath')
+    assert 'lunaticmapi' not in reg('query', root + 'StartMenuInternet\\web-a', '/v', 'DLLPath')
     assert "XP's" not in linux_apps(str(prefix), '--wine', str(wine)).stdout, 'told again without a change'
     # Chosen in Linux.
     defaults('web-b', 'org.example.Mail')

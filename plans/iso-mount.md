@@ -29,7 +29,10 @@ How it works is in [docs/architecture.md](../docs/architecture.md#disc-images-se
 - **Opening the drive** starts `xp-explorer.exe` with the path. The default verb goes over DDE, which fails from the launcher.
 - **A wait of 2 s** before the window of a disc mounted just now, or Explorer shows it without its label and address.
 - **Found while testing:** an Eject froze My Computer, by a race in unmodified Wine's Uniscribe font cache: **Wine 0165**.
-- **Eject with a window of the drive open** does nothing and says nothing (the plan expected "the drive is in use").
+- **Eject with a window of the drive open** did nothing and said nothing (the plan expected "the drive is in use"). Fixed 2026-12-30 on
+  the bench: Explorer's watch on the folder kept the disc mounted. The window no longer stops Eject (**Wine L0113**), and a disc
+  that a program uses gets XP's "is currently in use" (**L0114**, `xptray.exe`), as XP's shell ignores the answer to its request.
+  Verified: Windows' lock fails with files open (Microsoft's documentation). Not verified: that real XP ejects a CD with its window open.
 - **Unmounting from Linux** leaves an empty drive; deleting the loop device removes it.
 - **Not tested:** a hybrid ISO (there is none on the machine).
 - **No AutoRun.** XP looks for `autorun.inf` but does not read it, whether the disc was there at logon or arrives. Setup

@@ -1,0 +1,7 @@
+EXPORTS
+    MAPISendMail@20
+    MAPISendMailW@20
+    MAPISendDocuments@20
+    MAPILogon@24
+    MAPILogoff@16
+    MAPIFreeBuffer@4

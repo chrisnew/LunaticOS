@@ -1,0 +1,731 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] mountmgr: a folder that is only watched does not stop an eject
+
+Purpose: Eject works while a window of Explorer's shows the drive, and a drive
+that is really in use is refused with XP's own message.
+Windows behavior: FSCTL_LOCK_VOLUME fails if there are any open files on the
+volume, and the file systems ask those who have it open with
+GUID_IO_VOLUME_LOCK to close their handles (both Microsoft's documentation).
+Traces of XP's shell: for a stick it sends FSCTL_LOCK_VOLUME,
+IOCTL_STORAGE_MEDIA_REMOVAL and IOCTL_STORAGE_EJECT_MEDIA. When the lock fails
+it says "is currently in use" with Cancel, Try Again and Continue; Continue
+sends FSCTL_DISMOUNT_VOLUME, and when that fails too it says "Cannot Unmount
+Volume". That real XP ejects a CD while a window shows it is not verified.
+Wine before: Explorer has a change notification on each folder it shows, and
+the wineserver keeps the directory open for it. This one file descriptor made
+UDisks2's unmount fail ("target is busy"). For a disc image XP said nothing,
+for a stick "An error was encountered trying to eject", as the lock always
+succeeded.
+Change: a new server request, release_watched_dirs, closes the descriptors of
+directories that are open for their change notifications alone, if nothing
+else is open on the device. The waiting notifications and inotify's watch stay;
+when the unmount fails the directories are opened again and the watch goes on.
+Every unmount for an eject does this (0164, 0169, L0028). An open file is
+never closed. For sticks and memory cards FSCTL_LOCK_VOLUME fails with
+STATUS_ACCESS_DENIED while a program, also a Linux one, has something open on
+the volume, and FSCTL_DISMOUNT_VOLUME is a real unmount that fails then.
+Windows dismounts with files open, and what is not written is lost; this does
+not.
+Evidence: tests/hotplug-probe.c "held" and "refused", and
+tools/bench/eject-check.sh, for sticks and disc images; XP Explorer's Eject on
+the bench with its window open, with a file open and with a Linux program in
+the folder.
+Scope: all programs; the drives that 0164, 0169 and L0028 eject. The device
+number has to be the drive's own: a folder that is no mount point is left alone.
+Upstream: maybe: that a watched directory does not keep a volume mounted, and
+that the lock fails with files open, is right for every program; the unmount
+itself is 0164's and 0169's, with udisksctl
+---
+ dlls/mountmgr.sys/device.c     | 124 ++++++++++++++++++++++++++++++++++-------
+ dlls/mountmgr.sys/unixlib.c    | 106 +++++++++++++++++++++++++++++++++++
+ dlls/mountmgr.sys/unixlib.h    |  18 ++++++
+ include/wine/server_protocol.h |  24 +++++++-
+ server/change.c                |   8 +++
+ server/fd.c                    |  58 +++++++++++++++++++
+ server/file.h                  |   1 +
+ server/protocol.def            |  12 ++++
+ server/request_handlers.h      |   7 +++
+ server/request_trace.h         |  14 +++++
+ 10 files changed, 350 insertions(+), 22 deletions(-)
+
+diff --git a/dlls/mountmgr.sys/device.c b/dlls/mountmgr.sys/device.c
+index 45efc48..c132df0 100644
+--- a/dlls/mountmgr.sys/device.c
++++ b/dlls/mountmgr.sys/device.c
+@@ -2138,41 +2138,58 @@ done:
+     return status;
+ }
+ 
++/* Unmount a volume with UDisks2. The directories that programs only watch, as Explorer does with
++ * each folder it shows, do not keep it mounted; anything else that is open there does. */
++static BOOL unmount_volume( char *unix_device, const char *unix_mount )
++{
++    static char udisksctl[] = "udisksctl", unmount[] = "unmount", no_questions[] = "--no-user-interaction",
++                block_device[] = "-b";
++    char *argv[] = { udisksctl, unmount, no_questions, block_device, unix_device, NULL };
++    struct mount_use_params use = { .unix_mount = unix_mount, .action = MOUNT_USE_RELEASE };
++
++    MOUNTMGR_CALL( mount_use, &use );
++    if (!use.in_use && !__wine_unix_spawnvp( argv, TRUE ))
++    {
++        use.action = MOUNT_USE_FINISH;
++        MOUNTMGR_CALL( mount_use, &use );
++        return TRUE;
++    }
++    WARN( "could not unmount %s\n", debugstr_a(unix_device) );
++    use.action = MOUNT_USE_RESTORE;
++    MOUNTMGR_CALL( mount_use, &use );
++    return FALSE;
++}
++
+ /* Eject a disc image: a loop device that UDisks2 follows as a CD, DVD or floppy drive.
+  * Unmount it and delete the loop device, with UDisks2, which lets the user of
+  * the session do both without a password; the drive goes with the device.
+  * Anything else is left as it is. */
+ static NTSTATUS eject_disc_image( struct disk_device *dev )
+ {
+-    static char udisksctl[] = "udisksctl", unmount[] = "unmount", loop_delete[] = "loop-delete",
++    static char udisksctl[] = "udisksctl", loop_delete[] = "loop-delete",
+                 no_questions[] = "--no-user-interaction", block_device[] = "-b";
+-    char *argv[] = { udisksctl, unmount, no_questions, block_device, NULL, NULL };
+-    char *device = NULL;
+-    BOOL mounted = FALSE;
++    char *argv[] = { udisksctl, loop_delete, no_questions, block_device, NULL, NULL };
++    char *device = NULL, *mount = NULL;
+     NTSTATUS status = STATUS_NOT_SUPPORTED;
+ 
+     EnterCriticalSection( &device_section );
+     if (is_disc_image( dev ))
+     {
+         device = strdup( dev->unix_device );
+-        mounted = dev->volume && dev->volume->unix_mount;
++        if (dev->volume && dev->volume->unix_mount) mount = strdup( dev->volume->unix_mount );
+     }
+     LeaveCriticalSection( &device_section );
+     if (!device) return status;
+ 
+     /* Not within device_section: mountmgr learns of the changes while we wait. */
+     argv[4] = device;
+-    if (mounted && __wine_unix_spawnvp( argv, TRUE ))
+-    {
+-        WARN( "could not unmount %s\n", debugstr_a(device) );
+-        status = STATUS_DEVICE_BUSY;
+-    }
++    if (mount && !unmount_volume( device, mount )) status = STATUS_DEVICE_BUSY;
+     else
+     {
+-        argv[1] = loop_delete;
+         status = __wine_unix_spawnvp( argv, TRUE ) ? STATUS_UNSUCCESSFUL : STATUS_SUCCESS;
+         if (status) WARN( "could not delete %s\n", debugstr_a(device) );
+     }
++    free( mount );
+     free( device );
+     return status;
+ }
+@@ -2184,6 +2201,7 @@ struct eject_part
+ {
+     char *udi;
+     char *device;   /* its device node */
++    char *mount;    /* where it is mounted, if it is */
+     char *backing;  /* the encrypted device it was unlocked from, if any */
+     BOOL  mounted;  /* it was when the eject began */
+ };
+@@ -2197,6 +2215,7 @@ static void add_eject_part( struct eject_part *parts, unsigned int *count, const
+     part->udi     = volume->udi ? strdup( volume->udi ) : NULL;
+     part->device  = strdup( dev->unix_device );
+     part->backing = dev->hotplug.backing ? strdup( dev->hotplug.backing ) : NULL;
++    part->mount   = volume->unix_mount ? strdup( volume->unix_mount ) : NULL;
+     part->mounted = volume->unix_mount != NULL;
+     (*count)++;
+ }
+@@ -2227,9 +2246,9 @@ static BOOL is_volume_mounted( const char *udi )
+  * out, or a program still holds what was unmounted behind its back. */
+ static NTSTATUS eject_stick( struct disk_device *dev )
+ {
+-    static char udisksctl[] = "udisksctl", unmount[] = "unmount", mount[] = "mount", lock[] = "lock", sync[] = "sync",
++    static char udisksctl[] = "udisksctl", mount[] = "mount", lock[] = "lock", sync[] = "sync",
+                 power_off[] = "power-off", no_questions[] = "--no-user-interaction", block_device[] = "-b";
+-    char *argv[] = { udisksctl, unmount, no_questions, block_device, NULL, NULL };
++    char *argv[] = { udisksctl, lock, no_questions, block_device, NULL, NULL };
+     char *sync_argv[] = { sync, NULL };
+     struct eject_part parts[MAX_EJECT_PARTITIONS];
+     unsigned int i, done, count = 0;
+@@ -2264,15 +2283,12 @@ static NTSTATUS eject_stick( struct disk_device *dev )
+     for (done = 0; done < count; done++)
+     {
+         if (!parts[done].mounted) continue;
+-        argv[4] = parts[done].device;
+-        if (__wine_unix_spawnvp( argv, TRUE ) && is_volume_mounted( parts[done].udi ))
++        if (!unmount_volume( parts[done].device, parts[done].mount ) && is_volume_mounted( parts[done].udi ))
+         {
+-            WARN( "could not unmount %s\n", debugstr_a(parts[done].device) );
+             status = STATUS_DEVICE_BUSY;
+             break;
+         }
+     }
+-    argv[1] = lock;
+     for (i = 0; !status && i < count; i++)
+     {
+         if (!parts[i].backing) continue;
+@@ -2312,16 +2328,61 @@ static NTSTATUS eject_stick( struct disk_device *dev )
+     {
+         free( parts[i].udi );
+         free( parts[i].device );
++        free( parts[i].mount );
+         free( parts[i].backing );
+     }
+     free( device );
+     return status;
+ }
+ 
++/* where the volume of a stick or memory card is mounted, or NULL; to be freed */
++static char *get_stick_mount( struct disk_device *dev )
++{
++    char *mount = NULL;
++
++    EnterCriticalSection( &device_section );
++    if (dev->hotplug.bus && dev->type != DEVICE_FLOPPY && dev->volume && dev->volume->unix_mount)
++        mount = strdup( dev->volume->unix_mount );
++    LeaveCriticalSection( &device_section );
++    return mount;
++}
++
++/* Windows locks a volume only while no file on it is open, and XP's shell locks a stick before it ejects
++ * it: "is currently in use" is its message when that fails. */
++static NTSTATUS lock_stick( struct disk_device *dev )
++{
++    struct mount_use_params use = { .action = MOUNT_USE_QUERY };
++    char *mount = get_stick_mount( dev );
++
++    if (!mount) return STATUS_SUCCESS;
++    use.unix_mount = mount;
++    MOUNTMGR_CALL( mount_use, &use );
++    free( mount );
++    return use.in_use ? STATUS_ACCESS_DENIED : STATUS_SUCCESS;
++}
++
++/* "Continue" in that message dismounts the volume. Windows does so with files open on it, and what is not
++ * written is lost; we never close a file somebody has open, and refuse. */
++static NTSTATUS dismount_stick( struct disk_device *dev )
++{
++    char *mount = get_stick_mount( dev ), *device = NULL;
++    NTSTATUS status = STATUS_SUCCESS;
++
++    if (!mount) return STATUS_SUCCESS;
++    EnterCriticalSection( &device_section );
++    if (dev->unix_device) device = strdup( dev->unix_device );
++    LeaveCriticalSection( &device_section );
++    if (device && !unmount_volume( device, mount )) status = STATUS_ACCESS_DENIED;
++    free( device );
++    free( mount );
++    return status;
++}
++
+ struct eject_request
+ {
+     IRP              *irp;
+     struct volume    *volume;
++    ULONG             code;
+ };
+ 
+ /* Eject takes as long as unmounting does. The volume, and so its device, is kept
+@@ -2330,8 +2391,14 @@ static void WINAPI eject_callback( TP_CALLBACK_INSTANCE *instance, void *context
+ {
+     struct eject_request *request = context;
+     struct disk_device *dev = request->volume->device;
++    NTSTATUS status;
+ 
+-    request->irp->IoStatus.Status = dev->hotplug.bus ? eject_stick( dev ) : eject_disc_image( dev );
++    if (request->code == FSCTL_LOCK_VOLUME) status = lock_stick( dev );
++    else if (request->code == FSCTL_DISMOUNT_VOLUME) status = dismount_stick( dev );
++    else if (dev->hotplug.bus) status = eject_stick( dev );
++    else status = eject_disc_image( dev );
++
++    request->irp->IoStatus.Status = status;
+     request->irp->IoStatus.Information = 0;
+     IoCompleteRequest( request->irp, IO_NO_INCREMENT );
+     EnterCriticalSection( &device_section );
+@@ -2340,12 +2407,29 @@ static void WINAPI eject_callback( TP_CALLBACK_INSTANCE *instance, void *context
+     free( request );
+ }
+ 
++/* the requests that queue_eject() answers */
++static BOOL is_eject_request( const struct disk_device *dev, ULONG code )
++{
++    switch (code)
++    {
++    case IOCTL_DISK_EJECT_MEDIA:
++    case IOCTL_STORAGE_EJECT_MEDIA:
++        return dev->hotplug.bus || is_disc_image( dev );
++    case FSCTL_LOCK_VOLUME:
++    case FSCTL_DISMOUNT_VOLUME:
++        return dev->hotplug.bus && dev->type != DEVICE_FLOPPY;
++    default:
++        return FALSE;
++    }
++}
++
+ static NTSTATUS queue_eject( struct disk_device *dev, IRP *irp )
+ {
+     struct eject_request *request = malloc( sizeof(*request) );
+ 
+     if (!request) return STATUS_NO_MEMORY;
+     request->irp = irp;
++    request->code = IoGetCurrentIrpStackLocation( irp )->Parameters.DeviceIoControl.IoControlCode;
+     EnterCriticalSection( &device_section );
+     request->volume = grab_volume( dev->volume );
+     LeaveCriticalSection( &device_section );
+@@ -2369,9 +2453,7 @@ static NTSTATUS WINAPI disk_ioctl( DEVICE_OBJECT *device, IRP *irp )
+            irpsp->Parameters.DeviceIoControl.InputBufferLength,
+            irpsp->Parameters.DeviceIoControl.OutputBufferLength );
+ 
+-    if ((irpsp->Parameters.DeviceIoControl.IoControlCode == IOCTL_DISK_EJECT_MEDIA ||
+-         irpsp->Parameters.DeviceIoControl.IoControlCode == IOCTL_STORAGE_EJECT_MEDIA) &&
+-        dev->volume && (dev->hotplug.bus || is_disc_image( dev )))
++    if (dev->volume && is_eject_request( dev, irpsp->Parameters.DeviceIoControl.IoControlCode ))
+     {
+         if ((status = queue_eject( dev, irp )) == STATUS_PENDING) return status;
+         irp->IoStatus.Status = status;
+diff --git a/dlls/mountmgr.sys/unixlib.c b/dlls/mountmgr.sys/unixlib.c
+index 09e8c3b..cebeab2 100644
+--- a/dlls/mountmgr.sys/unixlib.c
++++ b/dlls/mountmgr.sys/unixlib.c
+@@ -24,8 +24,10 @@
+ 
+ #include "config.h"
+ 
++#include <dirent.h>
+ #include <errno.h>
+ #include <fcntl.h>
++#include <limits.h>
+ #include <stdarg.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -53,6 +55,7 @@
+ 
+ #include "unixlib.h"
+ #include "wine/debug.h"
++#include "wine/server.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(mountmgr);
+ 
+@@ -552,6 +555,108 @@ static NTSTATUS dismount( void *args )
+     return status;
+ }
+ 
++static BOOL is_below( const char *path, const char *dir )
++{
++    size_t len = strlen( dir );
++    return !strncmp( path, dir, len ) && (!path[len] || path[len] == '/');
++}
++
++/* Whether a process has a file or its current directory below PATH. Only the user's own processes can be
++ * looked into. The links are read, not followed: a dead network server could keep us otherwise. */
++static BOOL is_path_used( const char *path )
++{
++    static const char *links[] = { "cwd", "root", "exe" };
++    char name[300], target[PATH_MAX];
++    struct dirent *proc, *file;
++    BOOL ret = FALSE;
++    unsigned int i;
++    DIR *dir, *fds;
++    ssize_t len;
++
++    if (!(dir = opendir( "/proc" ))) return FALSE;
++    while (!ret && (proc = readdir( dir )))
++    {
++        if (proc->d_name[0] < '1' || proc->d_name[0] > '9' || atoi( proc->d_name ) == getpid()) continue;
++        /* the wineserver tells of its files itself */
++        snprintf( name, sizeof(name), "/proc/%s/exe", proc->d_name );
++        if ((len = readlink( name, target, sizeof(target) - 1 )) == -1) continue;
++        target[len] = 0;
++        if (len >= 11 && !strcmp( target + len - 11, "/wineserver" )) continue;
++        for (i = 0; !ret && i < ARRAY_SIZE(links); i++)
++        {
++            snprintf( name, sizeof(name), "/proc/%s/%s", proc->d_name, links[i] );
++            if ((len = readlink( name, target, sizeof(target) - 1 )) == -1) continue;
++            target[len] = 0;
++            ret = is_below( target, path );
++        }
++        snprintf( name, sizeof(name), "/proc/%s/fd", proc->d_name );
++        if (ret || !(fds = opendir( name ))) continue;
++        while (!ret && (file = readdir( fds )))
++        {
++            if ((len = readlinkat( dirfd( fds ), file->d_name, target, sizeof(target) - 1 )) == -1) continue;
++            target[len] = 0;
++            ret = is_below( target, path );
++        }
++        closedir( fds );
++        if (ret) TRACE( "%s is used by process %s\n", debugstr_a(path), proc->d_name );
++    }
++    closedir( dir );
++    return ret;
++}
++
++/* A directory that a program watches for changes, as Explorer does with each folder it shows, keeps a
++ * volume from being unmounted as an open file does. Nothing is lost by closing it, so an eject has the
++ * server do that; files that are really open are never closed. */
++static NTSTATUS mount_use( void *args )
++{
++    struct mount_use_params *params = args;
++    static const int actions[] = { WATCHED_DIRS_QUERY, WATCHED_DIRS_RELEASE, WATCHED_DIRS_RESTORE };
++    char *path = NULL;
++    struct stat st, parent;
++    char *up;
++    int in_use = 0;
++    NTSTATUS status;
++
++    if (params->action == MOUNT_USE_FINISH)
++    {
++        if (!params->dev) return STATUS_SUCCESS;
++        SERVER_START_REQ( unmount_device )
++        {
++            req->dev = params->dev;
++            status = wine_server_call( req );
++        }
++        SERVER_END_REQ;
++        return status;
++    }
++    if (params->action != MOUNT_USE_RESTORE)
++    {
++        params->dev = 0;
++        params->in_use = FALSE;
++        /* only a file system of its own: the server goes by its device number */
++        if (!(path = realpath( params->unix_mount, NULL ))) return STATUS_SUCCESS;
++        if (asprintf( &up, "%s/..", path ) == -1) up = NULL;
++        if (up && !stat( path, &st ) && !stat( up, &parent ) && st.st_dev != parent.st_dev) params->dev = st.st_dev;
++        free( up );
++    }
++    if (params->dev)
++    {
++        SERVER_START_REQ( release_watched_dirs )
++        {
++            req->dev = params->dev;
++            req->action = actions[params->action];
++            if (!(status = wine_server_call( req ))) in_use = reply->in_use;
++        }
++        SERVER_END_REQ;
++        if (status) WARN( "release_watched_dirs failed: %#x\n", (int)status );
++    }
++    if (params->action == MOUNT_USE_QUERY && !in_use) in_use = is_path_used( path );
++    params->in_use = in_use;
++    TRACE( "%s action %u: dev %#llx in use %d\n", debugstr_a(params->unix_mount), params->action,
++           (long long)params->dev, in_use );
++    free( path );
++    return STATUS_SUCCESS;
++}
++
+ static NTSTATUS detect_serial_ports( void *args )
+ {
+     const struct detect_ports_params *params = args;
+@@ -684,6 +789,7 @@ const unixlib_entry_t __wine_unix_call_funcs[] =
+     cdrom_read,
+     cdrom_ioctl,
+     dismount,
++    mount_use,
+     detect_serial_ports,
+     detect_parallel_ports,
+     set_shell_folder,
+diff --git a/dlls/mountmgr.sys/unixlib.h b/dlls/mountmgr.sys/unixlib.h
+index 3487bb5..4635b6f 100644
+--- a/dlls/mountmgr.sys/unixlib.h
++++ b/dlls/mountmgr.sys/unixlib.h
+@@ -157,6 +157,23 @@ struct cdrom_ioctl_params
+     int wow64;
+ };
+ 
++/* what a program has open on a mounted volume; see mount_use in unixlib.c */
++enum mount_use_action
++{
++    MOUNT_USE_QUERY,     /* does a program use it, other than by watching a directory for changes? */
++    MOUNT_USE_RELEASE,   /* close the watched directories, unless a Windows program uses the volume */
++    MOUNT_USE_RESTORE,   /* it was not unmounted: open them again */
++    MOUNT_USE_FINISH,    /* it was: forget what was there */
++};
++
++struct mount_use_params
++{
++    const char           *unix_mount;
++    enum mount_use_action action;
++    UINT64                dev;       /* of the mounted file system, set by QUERY and RELEASE; 0 if it is none */
++    BOOL                  in_use;
++};
++
+ struct dismount_params
+ {
+     char *unix_device;
+@@ -218,6 +235,7 @@ enum mountmgr_funcs
+     unix_cdrom_read,
+     unix_cdrom_ioctl,
+     unix_dismount,
++    unix_mount_use,
+     unix_detect_serial_ports,
+     unix_detect_parallel_ports,
+     unix_set_shell_folder,
+diff --git a/include/wine/server_protocol.h b/include/wine/server_protocol.h
+index ae0a435..eab2580 100644
+--- a/include/wine/server_protocol.h
++++ b/include/wine/server_protocol.h
+@@ -2267,6 +2267,25 @@ struct unmount_device_reply
+ 
+ 
+ 
++struct release_watched_dirs_request
++{
++    struct request_header __header;
++    int          dev;
++    int          action;
++    char __pad_20[4];
++};
++struct release_watched_dirs_reply
++{
++    struct reply_header __header;
++    int          in_use;
++    char __pad_12[4];
++};
++#define WATCHED_DIRS_QUERY    0
++#define WATCHED_DIRS_RELEASE  1
++#define WATCHED_DIRS_RESTORE  2
++
++
++
+ struct create_mapping_request
+ {
+     struct request_header __header;
+@@ -6384,6 +6403,7 @@ enum request
+     REQ_read_directory_changes,
+     REQ_read_change,
+     REQ_unmount_device,
++    REQ_release_watched_dirs,
+     REQ_create_mapping,
+     REQ_open_mapping,
+     REQ_get_mapping_info,
+@@ -6700,6 +6720,7 @@ union generic_request
+     struct read_directory_changes_request read_directory_changes_request;
+     struct read_change_request read_change_request;
+     struct unmount_device_request unmount_device_request;
++    struct release_watched_dirs_request release_watched_dirs_request;
+     struct create_mapping_request create_mapping_request;
+     struct open_mapping_request open_mapping_request;
+     struct get_mapping_info_request get_mapping_info_request;
+@@ -7014,6 +7035,7 @@ union generic_reply
+     struct read_directory_changes_reply read_directory_changes_reply;
+     struct read_change_reply read_change_reply;
+     struct unmount_device_reply unmount_device_reply;
++    struct release_watched_dirs_reply release_watched_dirs_reply;
+     struct create_mapping_reply create_mapping_reply;
+     struct open_mapping_reply open_mapping_reply;
+     struct get_mapping_info_reply get_mapping_info_reply;
+@@ -7260,6 +7282,6 @@ union generic_reply
+     struct get_shared_icon_reply get_shared_icon_reply;
+ };
+ 
+-#define SERVER_PROTOCOL_VERSION 995
++#define SERVER_PROTOCOL_VERSION 996
+ 
+ #endif /* __WINE_WINE_SERVER_PROTOCOL_H */
+diff --git a/server/change.c b/server/change.c
+index 9a18d25..e237c79 100644
+--- a/server/change.c
++++ b/server/change.c
+@@ -460,6 +460,14 @@ struct dir *get_dir_obj( struct process *process, obj_handle_t handle, unsigned
+     return (struct dir *)get_handle_obj( process, handle, access, &dir_ops );
+ }
+ 
++/* check for a directory that is open for its change notifications, and that nobody reads through this handle */
++int is_watched_dir_only( struct object *obj )
++{
++    struct dir *dir = (struct dir *)obj;
++
++    return obj && obj->ops == &dir_ops && dir->filter && !dir->client_process;
++}
++
+ static int dir_get_poll_events( struct fd *fd )
+ {
+     return 0;
+diff --git a/server/fd.c b/server/fd.c
+index 8c1d040..c2bf67a 100644
+--- a/server/fd.c
++++ b/server/fd.c
+@@ -2374,6 +2374,58 @@ static void unmount_device( dev_t dev )
+     release_object( device );
+ }
+ 
++/* let go of the watched directories of a device, or open them again; return whether anything else is open on it */
++static int release_watched_dirs( dev_t dev, int action )
++{
++    unsigned int i;
++    struct device *device;
++    struct inode *inode;
++    struct stat st;
++    struct fd *fd;
++    int unix_fd, in_use = 0;
++
++    if (!(device = get_device( dev, -1 ))) return 0;
++
++    for (i = 0; i < INODE_HASH_SIZE; i++)
++        LIST_FOR_EACH_ENTRY( inode, &device->inode_hash[i], struct inode, entry )
++            LIST_FOR_EACH_ENTRY( fd, &inode->open, struct fd, inode_entry )
++                if (fd->unix_fd != -1 && !(is_watched_dir_only( fd->user ) && fd->unix_name)) in_use = 1;
++
++    if (action == WATCHED_DIRS_QUERY || (action == WATCHED_DIRS_RELEASE && in_use)) goto done;
++
++    /* The changes that are waited for stay queued, and so does inotify's watch, which does
++     * not keep a file system from being unmounted. Only the file descriptors do. */
++    for (i = 0; i < INODE_HASH_SIZE; i++)
++    {
++        LIST_FOR_EACH_ENTRY( inode, &device->inode_hash[i], struct inode, entry )
++        {
++            LIST_FOR_EACH_ENTRY( fd, &inode->open, struct fd, inode_entry )
++            {
++                if (!is_watched_dir_only( fd->user ) || !fd->unix_name) continue;
++                if (action == WATCHED_DIRS_RELEASE && fd->unix_fd != -1)
++                {
++                    close( fd->unix_fd );
++                    fd->unix_fd = fd->closed->unix_fd = -1;
++                    fd->no_fd_status = STATUS_VOLUME_DISMOUNTED;
++                }
++                else if (action == WATCHED_DIRS_RESTORE && fd->unix_fd == -1)
++                {
++                    if ((unix_fd = open( fd->unix_name, O_RDONLY | O_NONBLOCK )) == -1) continue;
++                    if (!fstat( unix_fd, &st ) && st.st_dev == dev && st.st_ino == inode->ino)
++                    {
++                        fd->unix_fd = fd->closed->unix_fd = unix_fd;
++                        fd->no_fd_status = 0;
++                    }
++                    else close( unix_fd );
++                }
++            }
++        }
++    }
++done:
++    release_object( device );
++    return in_use;
++}
++
+ #ifndef XATTR_USER_PREFIX
+ # define XATTR_USER_PREFIX "user."
+ #endif
+@@ -3593,3 +3645,9 @@ DECL_HANDLER(unmount_device)
+ {
+     unmount_device( req->dev );
+ }
++
++/* let go of the watched directories of a device */
++DECL_HANDLER(release_watched_dirs)
++{
++    reply->in_use = release_watched_dirs( req->dev, req->action );
++}
+diff --git a/server/file.h b/server/file.h
+index 3ac28a9..319a218 100644
+--- a/server/file.h
++++ b/server/file.h
+@@ -95,6 +95,7 @@ extern struct fd *dup_fd_object( struct fd *orig, unsigned int access, unsigned
+ extern struct fd *get_fd_object_for_mapping( struct fd *fd, unsigned int access, unsigned int sharing );
+ extern void *get_fd_user( struct fd *fd );
+ extern void set_fd_user( struct fd *fd, const struct fd_ops *ops, struct object *user );
++extern int is_watched_dir_only( struct object *obj );
+ extern unsigned int get_fd_options( struct fd *fd );
+ extern unsigned int get_fd_comp_flags( struct fd *fd );
+ extern int is_fd_overlapped( struct fd *fd );
+diff --git a/server/protocol.def b/server/protocol.def
+index ca04206..e28b582 100644
+--- a/server/protocol.def
++++ b/server/protocol.def
+@@ -1887,6 +1887,18 @@ enum server_fd_type
+ @END
+ 
+ 
++/* let go of the directories on a device that are only watched for changes, to allow unmounting it */
++@REQ(release_watched_dirs)
++    int          dev;           /* device number from fstat */
++    int          action;        /* see below */
++@REPLY
++    int          in_use;        /* anything else is open on the device, nothing was released */
++@END
++#define WATCHED_DIRS_QUERY    0  /* only tell what is open */
++#define WATCHED_DIRS_RELEASE  1  /* close them, unless something else is open */
++#define WATCHED_DIRS_RESTORE  2  /* open them again: the device was not unmounted */
++
++
+ /* Create a file mapping */
+ @REQ(create_mapping)
+     unsigned int access;        /* wanted access rights */
+diff --git a/server/request_handlers.h b/server/request_handlers.h
+index 5f74fe7..b9ea0c5 100644
+--- a/server/request_handlers.h
++++ b/server/request_handlers.h
+@@ -72,6 +72,7 @@ DECL_HANDLER(socket_get_icmp_id);
+ DECL_HANDLER(read_directory_changes);
+ DECL_HANDLER(read_change);
+ DECL_HANDLER(unmount_device);
++DECL_HANDLER(release_watched_dirs);
+ DECL_HANDLER(create_mapping);
+ DECL_HANDLER(open_mapping);
+ DECL_HANDLER(get_mapping_info);
+@@ -385,6 +386,7 @@ static const req_handler req_handlers[REQ_NB_REQUESTS] =
+     (req_handler)req_read_directory_changes,
+     (req_handler)req_read_change,
+     (req_handler)req_unmount_device,
++    (req_handler)req_release_watched_dirs,
+     (req_handler)req_create_mapping,
+     (req_handler)req_open_mapping,
+     (req_handler)req_get_mapping_info,
+@@ -1092,6 +1094,11 @@ C_ASSERT( sizeof(struct read_change_request) == 16 );
+ C_ASSERT( sizeof(struct read_change_reply) == 8 );
+ C_ASSERT( offsetof(struct unmount_device_request, dev) == 12 );
+ C_ASSERT( sizeof(struct unmount_device_request) == 16 );
++C_ASSERT( offsetof(struct release_watched_dirs_request, dev) == 12 );
++C_ASSERT( offsetof(struct release_watched_dirs_request, action) == 16 );
++C_ASSERT( sizeof(struct release_watched_dirs_request) == 24 );
++C_ASSERT( offsetof(struct release_watched_dirs_reply, in_use) == 8 );
++C_ASSERT( sizeof(struct release_watched_dirs_reply) == 16 );
+ C_ASSERT( offsetof(struct create_mapping_request, access) == 12 );
+ C_ASSERT( offsetof(struct create_mapping_request, flags) == 16 );
+ C_ASSERT( offsetof(struct create_mapping_request, file_access) == 20 );
+diff --git a/server/request_trace.h b/server/request_trace.h
+index 3345436..56ad264 100644
+--- a/server/request_trace.h
++++ b/server/request_trace.h
+@@ -868,6 +868,17 @@ static void dump_unmount_device_request( const struct unmount_device_request *re
+     fprintf( stderr, " dev=%d", req->dev );
+ }
+ 
++static void dump_release_watched_dirs_request( const struct release_watched_dirs_request *req )
++{
++    fprintf( stderr, " dev=%d", req->dev );
++    fprintf( stderr, ", action=%d", req->action );
++}
++
++static void dump_release_watched_dirs_reply( const struct release_watched_dirs_reply *req )
++{
++    fprintf( stderr, " in_use=%d", req->in_use );
++}
++
+ static void dump_create_mapping_request( const struct create_mapping_request *req )
+ {
+     fprintf( stderr, " access=%08x", req->access );
+@@ -3617,6 +3628,7 @@ static const dump_func req_dumpers[REQ_NB_REQUESTS] =
+     (dump_func)dump_read_directory_changes_request,
+     (dump_func)dump_read_change_request,
+     (dump_func)dump_unmount_device_request,
++    (dump_func)dump_release_watched_dirs_request,
+     (dump_func)dump_create_mapping_request,
+     (dump_func)dump_open_mapping_request,
+     (dump_func)dump_get_mapping_info_request,
+@@ -3930,6 +3942,7 @@ static const dump_func reply_dumpers[REQ_NB_REQUESTS] =
+     NULL,
+     (dump_func)dump_read_change_reply,
+     NULL,
++    (dump_func)dump_release_watched_dirs_reply,
+     (dump_func)dump_create_mapping_reply,
+     (dump_func)dump_open_mapping_reply,
+     (dump_func)dump_get_mapping_info_reply,
+@@ -4243,6 +4256,7 @@ static const char * const req_names[REQ_NB_REQUESTS] =
+     "read_directory_changes",
+     "read_change",
+     "unmount_device",
++    "release_watched_dirs",
+     "create_mapping",
+     "open_mapping",
+     "get_mapping_info",

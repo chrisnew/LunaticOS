@@ -34,6 +34,8 @@ File and Folder Tasks » "E-mail this file" (and Send To » Mail Recipient) only
 (Thunderbird, or whatever `xdg-email` picks) with the file attached: `xdg-email --attach FILE`, started from notimpl.c's
 Mail Recipient drop target.
 
+Done another way, on the bench 2026-12-30: [plans/send-to.md](plans/send-to.md) (XP's own `sendmail.dll`, and a mail provider of ours).
+
 ## Print pictures with a small preview tool
 
 Picture Tasks » "Print pictures" only said "Not implemented yet": XP's photo printing wizard needs mshtml

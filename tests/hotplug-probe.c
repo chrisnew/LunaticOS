@@ -11,8 +11,21 @@
  *                                           disk says ERROR_NOT_READY everywhere
  *   hotplug-probe.exe watch SECONDS [OUT]   the WM_DEVICECHANGE messages a top-level
  *                                           window gets, as they come
- *   hotplug-probe.exe eject LETTER [OUT]    IOCTL_STORAGE_EJECT_MEDIA to the volume,
- *                                           as the Safely Remove Hardware icon sends
+ *   hotplug-probe.exe eject LETTER [OUT] [watch] [disk]
+ *                                           IOCTL_STORAGE_EJECT_MEDIA to the volume,
+ *                                           as the Safely Remove Hardware icon sends. watch: with
+ *                                           the drive's folder watched, as by a window of Explorer.
+ *                                           disk: IOCTL_DISK_EJECT_MEDIA, as XP's shell sends for a CD
+ *   hotplug-probe.exe held LETTER [OUT]     ejects a writable stick that this program watches
+ *                                           for changes (as Explorer's windows do), first with
+ *                                           a file open on it: PASS when lock, dismount and
+ *                                           eject are refused then, the file stays usable and
+ *                                           the watch goes on, and the eject works with the
+ *                                           watch alone (Wine patch L0113). On a real XP the
+ *                                           dismount is not refused
+ *
+ *   hotplug-probe.exe refused LETTER [OUT]  the same for a stick that a Linux program uses: PASS
+ *                                           when the eject is refused and the watch goes on
  *
  * OUT is a file for the output, which a program started without a console loses.
  * It uses public APIs only, so it also runs on a real XP. */
@@ -46,6 +59,86 @@ static HANDLE open_volume(WCHAR letter, DWORD access)
     if (!GetVolumeNameForVolumeMountPointW(root, name, ARRAYSIZE(name))) return INVALID_HANDLE_VALUE;
     name[wcslen(name) - 1] = 0;
     return CreateFileW(name, access, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+}
+
+static DWORD ask(HANDLE volume, DWORD code)
+{
+    DWORD done;
+    return DeviceIoControl(volume, code, NULL, 0, NULL, 0, &done, NULL) ? 0 : GetLastError();
+}
+
+static BOOL check(const char *what, BOOL ok)
+{
+    say("%s %s (error %lu)\n", ok ? "ok  " : "FAIL", what, GetLastError());
+    return ok;
+}
+
+static BOOL touch(const WCHAR *path)
+{
+    HANDLE file = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    if (file == INVALID_HANDLE_VALUE) return FALSE;
+    return CloseHandle(file);
+}
+
+static BOOL held(WCHAR letter)
+{
+    WCHAR root[] = L"A:\\", path[] = L"A:\\held.txt", other[] = L"A:\\other.txt";
+    HANDLE watch, file, volume = open_volume(letter, GENERIC_READ);
+    DWORD done, error;
+    BOOL ok = TRUE;
+
+    root[0] = path[0] = other[0] = letter;
+    DeleteFileW(path);
+    watch = FindFirstChangeNotificationW(root, FALSE, FILE_NOTIFY_CHANGE_FILE_NAME);
+    ok &= check("the volume opens and can be watched", volume != INVALID_HANDLE_VALUE && watch != INVALID_HANDLE_VALUE);
+    file = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, 0, NULL);
+    ok &= check("a file on it opens", file != INVALID_HANDLE_VALUE);
+    ok &= check("the watch tells of it", !WaitForSingleObject(watch, 2000) && FindNextChangeNotification(watch));
+
+    error = ask(volume, FSCTL_LOCK_VOLUME);
+    ok &= check("lock with a file open: refused", error == ERROR_ACCESS_DENIED);
+    error = ask(volume, FSCTL_DISMOUNT_VOLUME);
+    ok &= check("dismount with a file open: refused", error == ERROR_ACCESS_DENIED);
+    error = ask(volume, IOCTL_STORAGE_EJECT_MEDIA);
+    ok &= check("eject with a file open: refused", error == ERROR_BUSY);
+    ok &= check("the file can still be written", WriteFile(file, "held", 4, &done, NULL) && done == 4);
+    CloseHandle(file);
+
+    while (!WaitForSingleObject(watch, 300)) FindNextChangeNotification(watch);
+    ok &= check("another file is made", touch(other));
+    ok &= check("the watch still tells of it", !WaitForSingleObject(watch, 2000) && FindNextChangeNotification(watch));
+    ok &= check("and of its end", DeleteFileW(other) && !WaitForSingleObject(watch, 2000));
+    FindNextChangeNotification(watch);
+
+    error = ask(volume, FSCTL_LOCK_VOLUME);
+    ok &= check("lock with only the watch: granted", !error);
+    ask(volume, FSCTL_UNLOCK_VOLUME);
+    error = ask(volume, IOCTL_STORAGE_EJECT_MEDIA);
+    ok &= check("eject with only the watch: done", !error);
+    CloseHandle(volume);
+    FindCloseChangeNotification(watch);
+    say("%s\n", ok ? "PASS" : "FAIL");
+    return ok;
+}
+
+static BOOL refused(WCHAR letter)
+{
+    WCHAR root[] = L"A:\\", other[] = L"A:\\other.txt";
+    HANDLE watch, volume = open_volume(letter, GENERIC_READ);
+    DWORD error;
+    BOOL ok = TRUE;
+
+    root[0] = other[0] = letter;
+    watch = FindFirstChangeNotificationW(root, FALSE, FILE_NOTIFY_CHANGE_FILE_NAME);
+    error = ask(volume, IOCTL_STORAGE_EJECT_MEDIA);
+    ok &= check("eject: refused", error == ERROR_BUSY);
+    ok &= check("a file is made", touch(other));
+    ok &= check("the watch still tells of it", !WaitForSingleObject(watch, 2000) && FindNextChangeNotification(watch));
+    ok &= check("and of its end", DeleteFileW(other) && !WaitForSingleObject(watch, 2000));
+    CloseHandle(volume);
+    FindCloseChangeNotification(watch);
+    say("%s\n", ok ? "PASS" : "FAIL");
+    return ok;
 }
 
 /* Prints a drive; returns FALSE for a removable drive described as something else. */
@@ -168,17 +261,27 @@ int main(void)
         say("done\n");
         return 0;
     }
+    if (!wcscmp(verb, L"held") && argc > 2) return !held(argv[2][0]);
+    if (!wcscmp(verb, L"refused") && argc > 2) return !refused(argv[2][0]);
     if (!wcscmp(verb, L"eject") && argc > 2)
     {
-        HANDLE volume = open_volume(argv[2][0], GENERIC_READ);
-        DWORD done, error = 0;
+        HANDLE volume = open_volume(argv[2][0], GENERIC_READ), watch = NULL;
+        DWORD done, error = 0, code = IOCTL_STORAGE_EJECT_MEDIA;
+        WCHAR root[] = L"A:\\";
+
+        root[0] = argv[2][0];
+        for (int i = 4; i < argc; i++)
+        {
+            if (!wcscmp(argv[i], L"disk")) code = IOCTL_DISK_EJECT_MEDIA;
+            else if ((watch = FindFirstChangeNotificationW(root, TRUE, FILE_NOTIFY_CHANGE_FILE_NAME)) == INVALID_HANDLE_VALUE)
+                say("cannot watch %ls\n", root);
+        }
         if (volume == INVALID_HANDLE_VALUE)
         {
             say("open: error %lu\n", GetLastError());
             return 1;
         }
-        if (!DeviceIoControl(volume, IOCTL_STORAGE_EJECT_MEDIA, NULL, 0, NULL, 0, &done, NULL))
-            error = GetLastError();
+        if (!DeviceIoControl(volume, code, NULL, 0, NULL, 0, &done, NULL)) error = GetLastError();
         say("eject: error %lu after %.2f s\n", error, (GetTickCount64() - started) / 1000.0);
         return error != 0;
     }

@@ -167,8 +167,10 @@ $B usb w4w-usb media fd in --label DISK1         # a disk (--fs none: a blank on
 A stick's files are in `/tmp/udisks-mock/NAME` in the container (`--dir DIR` for another folder); mounting links
 `/media/tester/LABEL` to them. `start` runs the mock before the session, since mountmgr looks for UDisks2 only when it starts.
 `tests/hotplug-probe.c` shows the drives, the `WM_DEVICECHANGE` messages and ejects as a program sees them.
-After a change to mountmgr's drives or Eject run `tools/bench/eject-check.sh w4w-usb` (25 s): sticks mounted, in use, unmounted, encrypted,
-and (`usb NAME detach STICK`, `release STICK`) held by a program after they were unmounted or pulled out.
+After a change to mountmgr's drives or Eject run `tools/bench/eject-check.sh w4w-usb` (50 s; or only the parts `sticks`, `encrypted`, `watched`,
+`discs`): sticks mounted, in use, unmounted, encrypted, (`usb NAME detach STICK`, `release STICK`) held by a program after they were unmounted
+or pulled out, and watched as Explorer's windows do; a disc image and a CD drive. D: must be free; a session killed with a drive in leaves its
+links in `dosdevices`. `plug burner --optical --strict`: the wineserver's open files keep a disc mounted too, as with the real UDisks2.
 What the real UDisks2 and the kernel do when a floppy is changed is tried in a virtual machine: `tools/floppy-vm.sh`.
 A CD burner: `$B usb w4w-usb plug burner --optical` (`--no-writing`: a drive that only reads), then `media burner in` (a blank CD-R;
 `--disc cd-rw|dvd+r`, `--used --label TEXT` for one with files, `--closed` when it takes no more, `--again` for the disc that was in last)
@@ -184,6 +186,9 @@ CDEmu: `tools/burn-vm.sh`; with a Wine and a prefix copied into it `imapi-test.e
 
 `tools/bench/mail-server.py` is a POP3 and SMTP server inside the container (its head has the start command): any user name and password, two
 messages to fetch, and what a program sends is in `/tmp/sent-N.eml`. Both servers are `127.0.0.1` in the account wizard.
+
+`tools/bench/mail-program.py install [link|thunderbird] --default` makes a pretend mail program Linux's default: it only writes down what it was
+started with (`last` shows it). `remove` takes it away. For "Mail Recipient" with difficult names: `tests/send-to.c` ([plan](../../../plans/send-to.md)).
 
 ## Scanners
 

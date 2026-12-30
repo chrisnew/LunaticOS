@@ -443,8 +443,9 @@ Open, small:
 - When the disc comes out after writing, a window that showed D: showed H: in one of the runs, and D: again after a click on it in the folder
   tree. This belongs to what `eject-open-window` looks at.
 - One drag of about ten, the first with Ctrl held, did nothing. All others worked, also as the first of a session.
-- Two more have their own branches since 2026-12-30: the entries missing in Send To (`send-to`), and Eject refused without a message while a
-  window shows the drive (`eject-open-window`; the same before task 5, seen with an `.iso`).
+- Done 2026-12-30: Eject was refused without a message while a window shows the drive (an `.iso`), and did nothing at all on a real CD drive.
+  Wine L0113 and L0114; bench, and the virtual machine with an emulated drive. A real drive is not tried yet.
+- The entries that were missing in Send To are there: [send-to.md](send-to.md).
 - `tests/removable.py` failed once in one of its 36 tests when it ran beside four other suites, and passed in all runs since.
 
 ## Task 6: setup, help, docs
