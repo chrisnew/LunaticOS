@@ -260,6 +260,7 @@ L0045-comctl32-syslink-custom-draw.patch
 0217-msxml3-load-dispatch.patch
 0218-comctl32-wizard-watermark-repaint.patch
 0219-urlmon-unc-intranet.patch
+L0095-urlmon-unknown-protocol.patch
 0220-dlls-date-time-to-linux.patch
 0221-dlls-mouse-keyboard-to-linux.patch
 0222-dlls-power-options-to-linux.patch

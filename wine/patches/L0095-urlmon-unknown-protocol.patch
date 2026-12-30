@@ -1,0 +1,59 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] urlmon: A URL without a protocol handler gives INET_E_UNKNOWN_PROTOCOL
+
+Purpose: An address such as sftp://nas/files or mailto:someone, typed in the
+address bar of XP's Explorer, opens the program registered for it.
+XP behavior: A browser window binds the URL first. When urlmon answers
+INET_E_UNKNOWN_PROTOCOL ("the protocol is not known and no pluggable protocols
+have been entered that match"), it runs the program under HKCR\PROTOCOL
+instead; Wine's own url test expects this error (as a todo).
+Wine before: MK_E_SYNTAX, the error of something that is no URL. XP's
+browser showed "The page cannot be displayed".
+Change: INET_E_UNKNOWN_PROTOCOL when the protocol has no key below
+PROTOCOLS\Handler, or one without a CLSID. The test's todo is done.
+Evidence: tests/url-unknown-protocol.c, 32 and 64 bit: 3 of 9 cases failed
+before, none does now. Wine's url and misc tests (32 bit, no network) fail in
+the same places as before, but for that todo. On the bench,
+sftp://visitor@nas/srv/files in the address bar opens the folder.
+Scope: every program that binds a URL of a protocol nobody handles.
+Upstream: good: a documented error code, and Wine's own test already has it as a todo
+---
+ dlls/urlmon/session.c   | 4 ++--
+ dlls/urlmon/tests/url.c | 2 +-
+ 2 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/dlls/urlmon/session.c b/dlls/urlmon/session.c
+index b1518ce..b57dbb5 100644
+--- a/dlls/urlmon/session.c
++++ b/dlls/urlmon/session.c
+@@ -84,7 +84,7 @@ static HRESULT get_protocol_cf(LPCWSTR schema, DWORD schema_len, CLSID *pclsid,
+     free(wszKey);
+     if(res != ERROR_SUCCESS) {
+         TRACE("Could not open protocol handler key\n");
+-        return MK_E_SYNTAX;
++        return INET_E_UNKNOWN_PROTOCOL;
+     }
+     
+     size = sizeof(str_clsid);
+@@ -92,7 +92,7 @@ static HRESULT get_protocol_cf(LPCWSTR schema, DWORD schema_len, CLSID *pclsid,
+     RegCloseKey(hkey);
+     if(res != ERROR_SUCCESS || type != REG_SZ) {
+         WARN("Could not get protocol CLSID res=%ld\n", res);
+-        return MK_E_SYNTAX;
++        return INET_E_UNKNOWN_PROTOCOL;
+     }
+ 
+     hres = CLSIDFromString(str_clsid, &clsid);
+diff --git a/dlls/urlmon/tests/url.c b/dlls/urlmon/tests/url.c
+index 32c5192..c2d1dd8 100644
+--- a/dlls/urlmon/tests/url.c
++++ b/dlls/urlmon/tests/url.c
+@@ -283,7 +283,7 @@ static void test_create(void)
+ 
+     stream = (void*)0xdeadbeef;
+     hr = IMoniker_BindToStorage(mon, bctx, NULL, &IID_IStream, (void**)&stream);
+-    todo_wine ok(hr == INET_E_UNKNOWN_PROTOCOL, "got 0x%08lx\n", hr);
++    ok(hr == INET_E_UNKNOWN_PROTOCOL, "got 0x%08lx\n", hr);
+     ok(stream == NULL, "got %p\n", stream);
+ 
+     hr = IMoniker_BindToStorage(mon, bctx, NULL, &IID_IStream, NULL);

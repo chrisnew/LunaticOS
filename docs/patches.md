@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 372 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 373 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023, L0044) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0078, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, L0058, L0061, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075, L0076, L0079, L0085, L0086, L0087, L0081, L0083, L0089, L0094, L0084, L0090, L0070, L0071, L0072, L0073, L0074, L0077), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0078, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, L0058, L0061, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075, L0076, L0079, L0085, L0086, L0087, L0081, L0083, L0089, L0094, L0095, L0084, L0090, L0070, L0071, L0072, L0073, L0074, L0077), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -429,6 +429,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0217 | msxml3: `IXMLDOMDocument::load` takes a DOMDocument passed as `VT_DISPATCH`, as documented (only `VT_UNKNOWN` was taken). XP's Add Network Place Wizard passes its transfer manifest so; its name page stayed empty (`tests/msxml-load-dispatch.c`). It belongs with 0001–0011 | no | good |
 | 0218 | comctl32: a Wizard97 page change repaints the sheet above its bottom line when the wizard has a watermark; only the header band was repainted, and the pages after XP's Add Network Place Wizard's welcome page kept strips of its watermark beside and below them. It belongs with 0001–0011 | no | maybe |
 | 0219 | urlmon: a UNC path to a server without dots (`\\laptop\Public`) is in the Local intranet zone while ZoneMap's `UNCAsIntranet` is on (the default; Wine registered it but did not read it); names with dots and addresses stay Internet. XP's My Network Places grouped such a place under "The Internet" (`tests/unc-zone.c`). It belongs with 0001–0011 | no | good |
+| L0095 | urlmon: a URL of a protocol without a handler gives `INET_E_UNKNOWN_PROTOCOL`, as documented, where Wine gave `MK_E_SYNTAX`. A browser window that gets it runs the program registered for the protocol: `sftp://nas/files` or `mailto:` in the address bar of XP's Explorer showed "The page cannot be displayed" (`tests/url-unknown-protocol.c`; [plan](../plans/network-folders.md)). It belongs with 0001–0011 | no | good |
 
 ### XP's settings dialogs set up Linux (0220–; from upstream win4wine)
 
@@ -643,7 +644,8 @@ The sorting so far:
     0204, 0206, 0207,
     0214 (an empty face name in EM_SETCHARFORMAT becomes Arial, measured with XP's msftedit), 0216 (PSP_USEFUSIONCONTEXT, as
     documented), 0217 (IXMLDOMDocument::load from a DOMDocument as VT_DISPATCH, as documented), 0219 (UNCAsIntranet, which
-    Wine registers; the dot rule matches Wine's own test), 0231 (list view positions set before the first paint, measured
+    Wine registers; the dot rule matches Wine's own test), L0095 (the documented error for an unknown
+    protocol, a todo of Wine's own test), 0231 (list view positions set before the first paint, measured
     on Windows with a probe), 0232 (LR_LOADTRANSPARENT's first pixel of an RLE bitmap, as documented; needs a test),
     0234 (WM_SETFONT fits an integral height list box, as measured on XP; needs a test), 0237 (an icon group's tie broken by
     the colour count, as measured on XP with LookupIconIdFromDirectoryEx; needs a test), 0239 (the classic caption's
