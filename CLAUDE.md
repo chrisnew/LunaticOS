@@ -33,7 +33,7 @@ What follows from it, when choosing and judging work:
 Ideas for features are in [IDEAS.md](IDEAS.md) and known bugs in [BUGS.md](BUGS.md).
 
 **The event is over.** Until December 2026 the goal was to show LunaticOS on the EeePC at a retro computing event. That was 40C3; it is
-concluded, with lots of good feedback. Plans and logs still say "before", "at" or "after the event": they mean 40C3. Its deadline
+concluded, with lots of good feedback ([docs/feedback.md](docs/feedback.md)). Plans and logs still say "before", "at" or "after the event": they mean 40C3. Its deadline
 no longer holds anything back, but a plan that was parked until after it starts only when the user picks it.
 
 ## The name
