@@ -185,6 +185,9 @@ CDEmu: `tools/burn-vm.sh`; with a Wine and a prefix copied into it `imapi-test.e
 `tools/bench/mail-server.py` is a POP3 and SMTP server inside the container (its head has the start command): any user name and password, two
 messages to fetch, and what a program sends is in `/tmp/sent-N.eml`. Both servers are `127.0.0.1` in the account wizard.
 
+`tools/bench/mail-program.py install [link|thunderbird] --default` makes a pretend mail program Linux's default: it only writes down what it was
+started with (`last` shows it). `remove` takes it away. For "Mail Recipient" with difficult names: `tests/send-to.c` ([plan](../../../plans/send-to.md)).
+
 ## Scanners
 
 `bench.sh scanner NAME on` gives programs started afterwards two pretend scanners, SANE's test device with a colour pattern; `off` gives none (a

@@ -130,6 +130,9 @@ helper security session/security.c gio-2.0 -I"$root/session" "$root/session/requ
 helper certificates session/certificates.c gio-2.0 -I"$root/session" "$root/session/request.c"
 # What rstrui.exe runs, in C:\xp\bin too: it opens Timeshift as System Restore.
 helper system-restore session/restore.c glib-2.0
+# The helper of the MAPI provider (lunaticmapi.dll), beside it in C:\xp\bin too: it opens a new
+# message in the Linux mail program. plans/send-to.md
+helper compose-mail session/compose-mail.c gio-unix-2.0 -I"$root/session" "$root/session/request.c"
 # The programs that run as root, through pkexec, for XP's User Accounts, for the
 # Repair of Network Connections, for the visitors in Shared Folders, for the firewall, System Restore and Automatic Updates: only the
 # C library, and hardened. They are built here and installed by account-setup
@@ -296,6 +299,10 @@ rm -rf -- "$messages"
 # trusted roots, and its helper beside it (certificates, above). plans/certificates.md
 compile "$root/.local/bridge/lunaticcerts.dll" -std=gnu11 -shared "$helpers/lunaticcerts.c" \
     "$helpers/lunaticcerts.def" -Wl,--kill-at -static-libgcc -lcrypt32 -luser32
+# Send To's "Mail Recipient" and every other Windows program that sends mail: the MAPI provider of the
+# Linux mail programs, and its helper beside it (compose-mail, above). plans/send-to.md
+compile "$root/.local/bridge/lunaticmapi.dll" -std=gnu11 -shared "$helpers/lunaticmapi.c" \
+    "$helpers/lunaticmapi.def" -Wl,--kill-at -static-libgcc -luser32 -ladvapi32
 # A MIDI output device on DirectMusic's synth with XP's gm.dls, which winmm
 # loads from Drivers32 (Wine patch 0207, plans/accessories.md).
 compile "$root/.local/bridge/lunaticsynth.dll" -std=gnu11 -shared -D_WIN32_WINNT=0x0602 "$helpers/lunaticsynth.c" \

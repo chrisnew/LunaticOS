@@ -413,7 +413,6 @@ Open, small:
 
 - The wizard's name for a blank disc is empty: the shell shows the disc's own name and asks nobody for a date.
 - One drag of about ten, the first with Ctrl held, did nothing. All others worked, also as the first of a session.
-- "Desktop (create shortcut)", "Mail Recipient" and "My Documents" are missing in Send To: they are files in the SendTo folder.
 - Eject is refused without a message while a window shows the drive (an `.iso`). The same before task 5 (seen in `w4w-imapi`).
 - `tests/removable.py` failed once in one of its 36 tests when it ran beside four other suites, and passed in all runs since.
 

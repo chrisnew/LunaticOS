@@ -58,7 +58,9 @@ path as columns and in the task pane's Details section of folder windows, and
 "Open in Linux Terminal" on folders, drives and folder windows' backgrounds
 (linuxcols.dll, linux-launch.exe); "Mount" on .iso files, which makes a disc
 image a CD drive, and on .img, .ima and .vfd files, which makes a floppy disk's
-image A: (linux-launch.exe, iso-mount); network drives over SMB,
+image A: (linux-launch.exe, iso-mount); Send To's Desktop, Mail Recipient and My
+Documents, and mail through the Linux mail program (sendmail.dll, lunaticmapi.dll,
+compose-mail, plans/send-to.md); network drives over SMB,
 WebDAV, NFS, SFTP and FTP, with XP's Map Network Drive and Disconnect dialogs and a
 network provider of ours for each (lunaticnp.c, net-connect; plans/network-folders.md); XP's Sharing tab, which shares folders through
 Samba (ntshrui.dll, lunaticshare.dll, smb-share); our Compatibility tab in
@@ -96,7 +98,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "116"
+const Version = "117"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -118,7 +120,7 @@ var (
 		"lunaticnp-nfs.dll", "lunaticnp-sftp.dll", "lunaticnp-ftp.dll", "net-connect", "lunaticshare.dll",
 		"smb-share", "lunaticaccounts.dll", "account", "lunaticsynth.dll", "lunaticcompat.dll", "floppy-format",
 		"lunaticsvc.dll", "linux-services", "linux-services.msc", "linux-services.ico", "lunaticevents.dll", "linux-events", "firewall", "security",
-		"lunaticcerts.dll", "certificates", "imapi.exe", "imapips.dll", "disc-burn",
+		"lunaticcerts.dll", "certificates", "imapi.exe", "imapips.dll", "disc-burn", "lunaticmapi.dll", "compose-mail",
 		"system-restore"}
 	// The Python helpers that C programs took over, and smb-connect, which became
 	// net-connect, taken out of C:\xp\bin.
@@ -511,8 +513,9 @@ func registry(language string) *xpprefix.Reg {
 	netconn := `HKCR\CLSID\` + networkConnections + `\InprocServer32`
 	r.Add(netconn, def, `C:\windows\syswow64\ncpa.cpl`)
 	r.Add(netconn, "ThreadingModel", "Apartment")
-	// "E-mail this file" drops the files on XP's Mail Recipient (sendmail.dll, not here):
-	// the same helper answers with "Not implemented yet." (dead-ends.md task 7).
+	// "E-mail this file" drops the files on XP's Mail Recipient (sendmail.dll). Without it in
+	// the extraction, the same helper answers with "Not implemented yet." (dead-ends.md task 7);
+	// sendTo() registers XP's over it.
 	mail := `HKCR\CLSID\` + mailRecipient
 	r.Add(mail, def, "Mail Recipient")
 	r.Add(mail+`\InprocServer32`, def, `C:\windows\syswow64\wzcdlg.dll`)
@@ -2388,7 +2391,7 @@ func Stage(prefix string) {
 		}
 	}
 	for _, name := range concat(intl, com, network, printDLLs, systemProperties, settings, searchNative,
-		directPlay, []string{sharing, sp2Strings, photoWizard, diskCopy}) {
+		directPlay, []string{sharing, sp2Strings, photoWizard, diskCopy, sendMail}) {
 		source, target := filepath.Join(prefix, "drive_c/xp/native", name), filepath.Join(system, name)
 		if pyshutil.IsFile(source) && !samefile.Same(source, target) {
 			temporary := filepath.Join(system, "."+name+".xp")
@@ -2640,6 +2643,7 @@ func apply(prefix, wine string) error {
 	}
 	fmt.Println("* System Restore")
 	installRestore(assets, prefix, wine)
+	sendTo(assets, prefix, wine, language)
 	saveShortcuts()
 	state := wanted(wine)
 	if hasMono() {
