@@ -112,6 +112,17 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2026-12-30: the checkout with the Wi-Fi driver's setup step (branch `next`, repo 5a28267a)
+
+- **What:** late in the evening, with the user's go to deploy and the user logged on: the bridge built on the development machine (`bridge-wm/container-build.sh --deploy`), the checkout from 50e87856 to 5a28267a, `bridge-wm/build.sh`
+  (1 s, from `.local/prebuilt`). The only new file in `.local/bridge` is `wifi-setup`. No log-off, no `setup.sh`, Wine and the prefix untouched. Before that, the build of pull request 1 at winhistory/brcmsmac was loaded for
+  about 15 s from `/tmp` and taken out again.
+- **Why:** `setup.sh` and `wifi-setup --undo` know the driver installed that morning (entry below) from now on.
+- **Result:** `wifi-setup --check` and `eeepc-setup --check` pass, so the next `setup.sh` has nothing to do for them. The pull request's build loads and scans (37 networks), with no error in the kernel log; its fix was **not** tested, as
+  the EeePC was on the network cable and no Wi-Fi it knows was in range. The installed driver (`20261230`, `OE`) is loaded again, the Wi-Fi not connected.
+- **Undo:** the checkout on 50e87856. The driver: `sudo .local/bridge/wifi-setup --undo`, then a restart.
+- **Setup:** yes, `scripts/setup.sh`; the whole of it has not run with this step yet.
+
 ### 2026-12-30: The third deployment: writing CDs, Send To's names (branch `next`, repo 50e87856, extras 118)
 
 - **What:** with the user's go. The Wine release build (digest `d3ec5dfe…`, up to L0114 with L0100 to L0102) and the bridge were built on the development machine and copied over. At 22:47, with an empty desktop,

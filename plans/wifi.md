@@ -1,6 +1,6 @@
 # Plan: the EeePC's Wi-Fi in a crowded hall
 
-Status (2026-12-30): **the driver is patched and on the EeePC** (branch `wifi-driver`, made from `next`; DKMS, since 2026-12-30): it now slows down
+Status (2026-12-30): **the driver is patched and on the EeePC** (in `next`; DKMS, since 2026-12-30): it now slows down
 when frames get lost ([measured](#the-patch-measured)). Published for others as
 [winhistory/brcmsmac](https://github.com/winhistory/brcmsmac). **It does not cure what happened at the big event**, where the card mostly
 could not join any network: for that, D1 below is still open.
@@ -56,7 +56,7 @@ The loss was simulated in the driver; walking away from a real access point was 
 frame lost for good). TCP through the hotspot back to the development machine was about 6 Mbit/s with both.
 
 **As built, on the EeePC** (2026-12-30): `wifi-setup` took 147 s there. The module that DKMS built loads, joined three times in 1.4 to 1.7 s, answered
-60 of 60 pings to the router and sent 32 to 36 Mbit/s; the kernel log shows no errors. Not tried yet: a restart.
+60 of 60 pings to the router and sent 32 to 36 Mbit/s; the kernel log shows no errors. It came up by itself after a restart and after a suspend the same day.
 
 ## Open: a third bug, pull request 1 at winhistory/brcmsmac
 
@@ -64,12 +64,14 @@ By crazycusti (head ed805c4, 2026-12-30). When the driver gives up on a frame, i
 has one try instead of several, until one is acknowledged. **The bug is there** in our copy and in Linux's (read in the source); the fix is one line. It builds for the EeePC's kernel, its
 patches give the same source, and it merges without conflicts. It leaves the DKMS version at 7.3.4.1.
 
-**The user's yes (2026-12-30):** test it on the EeePC; if it works, merge the pull request, tell its author there, and merge `wifi-driver` into `next`.
-**Waits for the EeePC:** it could not be reached that afternoon (cable unplugged, `ssh cr-eeepc` timed out), so nothing is merged and nothing written there.
+**The user's yes (2026-12-30):** test it on the EeePC; if it works, merge the pull request and tell its author there. The two fixes tested before are in `next` (5a28267a) and its checkout is on the EeePC.
+**Still waits for the test:** that evening the EeePC was on the network cable with no Wi-Fi in range that it knows. The pull request's build loads there and scans, without errors, but lost frames need a connection.
+The development machine cannot stand in: its card opens an access point only on the 5 GHz channel it uses itself. **Needed from the user:** connect the EeePC to a 2.4 GHz Wi-Fi (or a phone's hotspot, set to 2.4 GHz) and leave the cable in.
+Nothing is merged and nothing written at the pull request.
 
 1. Test: `tools/eeepc/wifi-retrytest.sh 2` (its head says what it needs), over the cable. Expected at `miss=1`: "before" goes on losing frames, "fixed" loses none; at the last `miss=0` both send as at first.
 2. Merge the pull request, raise `PACKAGE_VERSION` there (7.3.4.2, also in the README) and thank @crazycusti in a comment, with the result.
-3. The same line in `third_party/brcmsmac/ampdu.c` and `ORIGIN.md`, a new `PACKAGE_VERSION`, `wifi-setup` on the EeePC, `LOG.md`; then merge into `next`.
+3. The same line in `third_party/brcmsmac/ampdu.c` and `ORIGIN.md`, a new `PACKAGE_VERSION`, `wifi-setup` on the EeePC, `LOG.md`; merge into `next`.
 
 ## D1: what to do for the event, where the card may not join at all?
 

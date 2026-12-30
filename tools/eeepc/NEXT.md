@@ -3,7 +3,7 @@
 What goes to the EeePC the next time the user is logged off there, so that one log-off covers all of it. When something is deployed,
 it leaves this file and gets its entry in [LOG.md](LOG.md).
 
-**On the EeePC now** (2026-12-30, 22:53): 50e87856, branch `next`, Wine 12.0-rc3 with digest d3ec5dfe… (up to L0114), prefix at extras 118. The checks
+**On the EeePC now** (2026-12-30, late evening): checkout 5a28267a, branch `next`; from the deployment of 22:53 (50e87856) Wine 12.0-rc3 with digest d3ec5dfe… (up to L0114), prefix at extras 118. The checks
 in a session are still open for the scanners ([plan](../../plans/twain.md), task 5), the tour ([plan](../../plans/tour.md), task 4 step 6) and the webcams ([plan](../../plans/webcam.md), task 4).
 What was deployed on 2026-12-30 is checked there ([LOG.md](LOG.md)), except what needs hardware or a server: a CD burner ([plan](../../plans/disc-burning.md), task 7, which needs a yes of its own; **Explorer hung once
 in a virtual machine with an emulated burner**, not explained), Eject with a real stick and a real CD drive, and the folders on servers ([plan](../../plans/network-folders.md), task 10).
@@ -16,7 +16,7 @@ what is installed.
 
 | What | Needs | Check there |
 |---|---|---|
-| (nothing at the moment) | | |
+| The Wi-Fi driver's step in `setup.sh` ([plan](../../plans/wifi.md)); the driver, the checkout (5a28267a) and `wifi-setup` are there already | `setup.sh`, no log-off of its own | setup says nothing about building the Wi-Fi driver; `sudo .local/bridge/wifi-setup --check` ends with 0; `cat /sys/module/brcmsmac/taint` has an `O` |
 
 **On a slow network** send the release build with `rsync -az --checksum --copy-dest=../wine-install .local/wine-install-release/ cr-eeepc:win4wine/.local/wine-install.rsync/` (1 MB in a minute; the full copy of
 `--deploy` ran at 90 kB/s at the event), check it with `rsync -anc --delete`, and rename it to `wine-install.incoming`. Always **before the checkout moves**, or setup builds Wine there.
@@ -25,7 +25,7 @@ what is installed.
 
 | What | Waits for |
 |---|---|
-| (nothing) | |
+| The third fix of the Wi-Fi driver ([plan](../../plans/wifi.md), pull request 1 at winhistory/brcmsmac) | `tools/eeepc/wifi-retrytest.sh`, which needs the EeePC connected to a 2.4 GHz Wi-Fi, with the network cable as the way in |
 
 ## To add
 
