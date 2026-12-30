@@ -23,7 +23,7 @@ Debian's `xorriso`. The whole user interface is XP's.
 | 2 | Test tools: an optical drive in the fake UDisks2; a virtual machine with an emulated burner | done 2026-12-28; no second session, no CD-RW there | bench, virtual machine |
 | 3 | `session/disc-burn.c`: the Linux helper that looks at, writes, erases and ejects a disc | done 2026-12-28; further sessions and erasing only tried with files | virtual machine |
 | 4 | `imapi.exe` and `imapips.dll`: our IMAPI server | done 2026-12-30 | bench (XP's wizard), virtual machine (real UDisks2 and `xorriso`) |
-| 5 | The shell knows the recorder and the disc in it, also after plugging in | done 2026-12-30 (Wine L0100, L0101; extras 116) | bench, with a fresh prefix |
+| 5 | The shell knows the recorder and the disc in it, also after plugging in | done 2026-12-30 (Wine L0100–L0102; extras 116) | bench, with a fresh prefix |
 | 6 | Setup, Help and Support, docs, pictures | written 2026-12-30; open: setup in the virtual machine | bench, virtual machine |
 | 7 | With a real burner, on the EeePC | open; after 1 to 6, needs the user's yes | EeePC |
 | 8 | DVDs (D3: yes) | open | virtual machine, EeePC |
@@ -40,7 +40,7 @@ Tasks 1 to 6 need neither a burner nor the EeePC. Only 1 needs a Wine build.
 - Done: task 3, `session/disc-burn.c`.
 - Done: task 4, the server. Commits `973cd7df` (discs are announced to XP's shell) and `8e6d20f9` (the server), in `next` since 2026-12-30.
 - Done: task 5, 2026-12-30: Wine L0100 and L0101, "extras: files can be dragged in Explorer", and "CD writing: XP's shell knows the burner"
-  (the commit with this text). What was tried and found is under "As built (task 5)".
+  (`9f812bbc`). What was tried and found is under "As built (task 5)". Since Wine L0102, the same day, a plain drag onto D: copies.
 - Task 6: setup's part, the help, the docs and the pictures are in the same commit. **Next: setup in the virtual machine, on a fresh system and
   once more on the finished install** (`tools/vm.sh setup --here`; the script and the skill `vm` are on branch `vm`, not on `next`).
 - Nothing has been changed on the EeePC.
@@ -391,7 +391,8 @@ Properties opens and its speed setting arrives in `SetRecorderProperties`; a sti
 | a disc with files; a full one; a CD-RW | its window; for the CD-RW with "Erase this CD-RW" |
 | the disc comes out | D: and its window stay |
 | Send To, Copy and Paste, dragging with Ctrl | the files wait, the originals stay |
-| dragging from C: (the desktop) without a key | the file is **moved**; from another drive (H:) it is copied. Whether real XP moves it too is not known, see below |
+| dragging without a key, from C:, the desktop or another drive | the files wait, the originals stay (since Wine L0102; before it a drag from C: moved them, see below) |
+| dragging with Shift | the file is moved: the wizard deletes it after writing |
 | "Recording": 32X, eject off | `SetRecorderProperties: speed 32`, and `xorriso` gets `-speed 32xCD`; `RecordDisc` gets eject 0, but the disc comes out all the same (task 3) |
 | a second session on the same disc | the wizard suggests the disc's name; both groups are in the folder |
 | a drive that only reads, an `.iso`, sticks (`eject-check.sh`, 10 cases), a floppy drive | as before, no writing tasks |
@@ -406,15 +407,14 @@ Different from the plan, or found on the way:
   (`IQueryCancelAutoPlay`), and our dialog says no there.
 - **No file could be dropped anywhere in Explorer, and Send To was in no menu.** Neither had to do with CDs; `w4w extras` now has the values
   for both.
-- **A `desktop.ini` with `DefaultDropEffect=1` in the waiting folder** makes a plain drag copy. It must be hidden and system, or it is shown and
-  written as a waiting file. (The first try had only "system": Wine's `attrib +h +s` keeps just the last of the two.) Even hidden, it alone brings up
-  "You have files waiting to be written to the CD" at every logon, so it is not in.
+- **Wine's `attrib +h +s` keeps only the last of its options** (a bug of Wine's `attrib.exe`, seen when a hidden `desktop.ini` was tried in the
+  waiting folder; not fixed, nothing here needs it).
 
-#### Does dragging onto the CD drive copy or move? Not verified
+#### Dragging onto the CD drive copies
 
-Here a plain drag from C: onto D: moves the file, because the waiting folder is on C: too. Then the original is gone from the desktop, and the wizard
-empties the waiting folder after writing: **the disc has the only copy**. XP's own `shell32.dll` decides this, but whether it decides the same on a
-real XP is open. Looked up on 2026-12-30:
+**Decided by the user on 2026-12-30: a plain drag onto the CD drive copies**, by their recollection, "without being certain, that XP always
+copied". What a real XP does is still **not verified**. Without a change a drag from C: moved the file, because the waiting folder is on C: too. Then the original is gone from the
+desktop, and the wizard empties the waiting folder after writing: the disc had the only copy. What was found on 2026-12-30:
 
 | Source | What it says |
 |---|---|
@@ -424,12 +424,24 @@ real XP is open. Looked up on 2026-12-30:
 | Guides: [Tech Ease](https://etc.usf.edu/techease/win/hardware/how-do-i-burn-a-cd-in-windows-xp/), [aumha.org](http://aumha.org/win5/a/xpcd.php), [Toshiba/Dynabook](https://support.dynabook.com/support/viewContentDetail?contentId=856433), [Ask Leo](https://askleo.com/how_do_i_burn_something_to_cd/) | dragging makes copies, the originals stay (the last one says it less directly) |
 | `DropEffect` = 2 (move) for the waiting folder in shell32's own registration | no evidence: with 1 a drag from C: moves all the same |
 
-**For the user to decide:** a drag on a real XP with a burner would settle it (copy a test file only), or one in a virtual machine. If XP copies, or if copying is
-wanted here anyway as the safer way, the balloon at logon is what is left to solve. Until then the help says to hold Ctrl, which is right for what happens now.
+How it is done (Wine L0102): before XP's shell compares the drives it asks the `desktop.ini` of the folder under the mouse for
+`DefaultDropEffect`, whether that file exists or not. Wine answers "copy" for the waiting folder and the folders in it, and for no other.
+
+- A real `desktop.ini` there works too, but it alone brings up "You have files waiting to be written to the CD" at every logon, and it
+  would be on the disc if it were not hidden. The other places the shell asks (the file's class, `DropEffect` of the waiting folder's class) count
+  for all of Explorer or change nothing.
+- Checked on the bench: files and a folder from the desktop and from `C:\A` onto D:'s icon, into its window and onto a folder in it are copied, and
+  again after the wizard has emptied the folder. The disc holds the dragged file and nothing else. No balloon at a logon when nothing waits,
+  the balloon when a file waits. Ctrl and Send To copy as before.
+- **With Shift held the file is moved**, as Shift asks for that. Files moved this way or with Cut and Paste are deleted after writing, and by
+  "Delete temporary files"; the help says so for Cut and Paste.
+- Dragging between folders on C:, from the desktop into a folder and back still moves, and so does a waiting file dragged into a waiting folder.
 
 Open, small:
 
 - The wizard's name for a blank disc is empty: the shell shows the disc's own name and asks nobody for a date.
+- When the disc comes out after writing, a window that showed D: showed H: in one of the runs, and D: again after a click on it in the folder
+  tree. This belongs to what `eject-open-window` looks at.
 - One drag of about ten, the first with Ctrl held, did nothing. All others worked, also as the first of a session.
 - Two more have their own branches since 2026-12-30: the entries missing in Send To (`send-to`), and Eject refused without a message while a
   window shows the drive (`eject-open-window`; the same before task 5, seen with an `.iso`).

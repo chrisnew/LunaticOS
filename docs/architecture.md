@@ -909,9 +909,10 @@ XP's shell ── IMAPI ──► C:\xp\bin\imapi.exe ── request ──► d
 - **`disc-burn`** checks for itself that the device is a CD drive, for the kernel and for UDisks2. It keeps the computer awake while a
   disc is written or erased, also with the lid closed (logind's `Inhibit`), and reads the disc again afterwards.
 - **What waits** is in XP's place, `Local Settings\Application Data\Microsoft\CD Burning`. Files that come from the same drive letter are
-  hard links there, so they need no room; the wizard's last page empties the folder. Dragging a file from drive C: onto the
-  CD drive *moves* it, as the folder is on C: too; whether real XP does the same is [not verified](../plans/disc-burning.md#does-dragging-onto-the-cd-drive-copy-or-move-not-verified).
-  Send To, Copy and Paste, and dragging with Ctrl copy.
+  hard links there, so they need no room; the wizard's last page empties the folder. Send To, Copy and Paste, and
+  dragging copy. For a drag from drive C: Wine sees to that: the shell would move the file, as the folder is on C: too, but it first asks
+  the folder's `desktop.ini` for `DefaultDropEffect`, and Wine answers "copy" for this folder without such a file (Wine L0102). A drag
+  with Shift moves. What a real XP does is [not verified](../plans/disc-burning.md#dragging-onto-the-cd-drive-copies).
 - XP's last page says "CD software developed under license from Roxio, Inc.". That is XP's text; nothing of Roxio's writes here.
 
 ## Network drives and browsing (`xp-explorer/helpers/lunaticnp.c`, `session/net-connect.c`)
