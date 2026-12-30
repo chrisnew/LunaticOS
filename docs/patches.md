@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 387 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 388 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -559,6 +559,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0043 | conhost, uxtheme, win32u: consoles look as on XP: the frame, the caption buttons and the scroll bars are the classic ones under Luna too (the Properties keep Luna's frame), with the icon and the title where XP has them in a caption of Luna's height. The text has a sunken edge around it and is light grey instead of white; white that Wine saved as its default is read as light grey (`tests/console-frame.c`). Upstream's 0468 | yes (the frame and the icon's place: XP session) | no |
 | U0044 | conhost, user32: a console's menus, keys and largest size are XP's. It is never larger than its buffer: maximized, it is at the top left, 80 columns wide and as many whole rows high as the work area has room for; filling the screen, it left a strip of the desktop and its frame in view. Alt+Space opens the system menu, Alt+F4 does not close it, a right click opens the Edit menu, and a buffer has 300 rows. Other windows' system menus end with Close, without About Wine, and the up arrow of a classic 17-pixel scroll bar is a pixel lower (`tests/console-frame.c`). Upstream's 0469 | yes (the arrow: XP session) | no |
 | L0115 | conhost: a console keeps its columns and rows while it is minimized. It took the empty client area for its new size, 20 by 20, so programs wrapped their lines there, and it could come back two rows lower than before (`tests/console-frame.c`) | no | good |
+| U0046 | winex11: when a program shows a window and at once a second one that the first owns, the second stays the foreground window. The WM's notice for the first came after the second was made active, before it was mapped, and counted as a new choice: XP's log-off question, over its dimmed screen, closed itself about 20 ms after it opened. From upstream | yes | no |
 
 ## Order
 
