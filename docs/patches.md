@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 398 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 399 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -570,6 +570,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0054 | quartz: while a graph is built, a filter that did not fit one pin is tried again for the next, without a second callback, as measured on XP. Windows Media Player 9 kept the first video renderer it was told of, and played compressed AVI files as sound only (`tests/graph-callback.c`). From upstream | no | good |
 | U0055 | ddraw: `SetSurfaceDesc` works for formats that Direct3D cannot draw from, as creating such a surface does. Windows Media Player 9's visual effects use one with 8 bits per pixel. From upstream | no | good |
 | U0056 | winegstreamer: video in an AVI file that GStreamer decodes (MPEG-4, H.264, Motion JPEG) is offered in the other YUV and RGB formats too, as Wine's decodebin filter does; the video mixing renderer took none of the one format that was offered, and the file was sound only. From upstream | no | good |
+| U0057 | uxtheme: when a program takes its own window region away, the theme's round caption corners come back, as for Windows Media Player's title bar when it slides in. From upstream | yes | no |
 
 ## Order
 
