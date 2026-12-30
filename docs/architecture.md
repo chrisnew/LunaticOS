@@ -598,6 +598,7 @@ ends (only the C watch stays; until 2026-12-06 the Python program did it all).
 | `_http._tcp`, `_https._tcp`; a UPnP device with a presentation URL | Web page on NAME | `C:\xp\bin\iexplore.exe` opens the Linux browser |
 | `_ipp._tcp`, `_ipps._tcp`, `_printer._tcp`, `_pdl-datastream._tcp`; a UPnP printer | Printer on NAME | its web page; without one, "not accessible" |
 | `_ssh._tcp`, `_sftp-ssh._tcp` (with `ssh` and a terminal installed) | SSH on NAME | a terminal running `ssh` |
+| `_sftp-ssh._tcp`, `_webdav._tcp`, `_webdavs._tcp`, `_ftp._tcp`, `_nfs._tcp` | Files on NAME, with the protocol where there are several | XP's folder of [the server](#servers-that-are-not-smb), such as `\\HOST@SSL\DavWWWRoot\dav` |
 | `_smb._tcp` (beside whatever else it offers) | NAME | XP's folder of `\\HOST`, its [shares](#browsing) |
 | `_workstation._tcp`, a UPnP device without a page, and nothing else | NAME | XP's "\\NAME is not accessible" (`linux-launch.exe --unreachable`) |
 
@@ -613,7 +614,10 @@ ends (only the C watch stays; until 2026-12-06 the Python program did it all).
   (`w4w extras`): a shortcut to `\\HOST` that Wine's `shell32` made opens nothing.
 - **Computers with shares** are also listed in `C:\xp\network-places\computers.txt`, a line of name and comment each, for
   the network provider's workgroup. The name is the announced host name where that is a plain one, else the address; the
-  comment is the name of the service where it says more (a Mac's "Anna's MacBook").
+  comment is the name of the service where it says more (a Mac's "Anna's MacBook"). `web.txt`, `sftp.txt`, `ftp.txt` and `nfs.txt`
+  list the file servers for the other providers, with the announced folder (TXT `path`) as a third field. An NFS server without
+  one is left out, since its exports cannot be listed; WebDAV without encryption is, where the same folder is offered with it. The
+  shortcut of a server's first folder has the UNC name as its target; one to a deeper folder is `linux-launch.exe --open-folder`.
 - **Only its own files** are touched: they are listed in `C:\xp\network-places\state.json` before they are written, and a
   name the user already has gets ` (2)`. All of them are removed at start and at the session's end, so that none stay behind
   from a crash or another network.
@@ -622,7 +626,7 @@ ends (only the C watch stays; until 2026-12-06 the Python program did it all).
   device's own address whatever host it names; SSH gets the address after `--`, never the name; an SSDP location must be on
   the sender's own address; a description is read with a time and
   size limit, without redirects, and refused if it has a DTD. The numbers of devices tracked and shortcuts shown are capped.
-- **Settings**: `network_places` in session.json: `false`, or `{"show": ["web", "printer", "ssh", "computer"], "limit": 30,
+- **Settings**: `network_places` in session.json: `false`, or `{"show": ["web", "printer", "files", "ssh", "computer"], "limit": 30,
   "grace": 60}`.
 - **Grouping**: XP puts every shortcut under "Unspecified", and its folder has no Type column (what was tried:
   [plans/network-places.md](../plans/network-places.md#grouping-and-columns)). Shares are not listed there themselves: a

@@ -28,7 +28,7 @@ SHORTCUTS = os.environ.get('WIN4WINE_NETWORK_SHORTCUTS', str(ROOT / '.local/brid
 class Shortcuts:
     """network-shortcuts' functions, called through its --check."""
     BROWSER = 'C:\\xp\\bin\\iexplore.exe'
-    KINDS = ('web', 'printer', 'ssh', 'computer')
+    KINDS = ('web', 'printer', 'files', 'ssh', 'computer')
     MAX_COMPUTERS = 200
     language = 'en'
     process = None
@@ -76,8 +76,8 @@ class Shortcuts:
     def device_entries(self, services, terminal):
         return self.call('device_entries', services, terminal)
 
-    def computers(self, services):
-        return [tuple(c) for c in self.call('computers', services)]
+    def computers(self, services, *files):
+        return [tuple(c) for c in self.call('computers', services, *files)]
 
     def options(self, text):
         result = self.call('options', text)
@@ -270,6 +270,47 @@ def check_computers():
     assert len(np.computers(many)) == np.MAX_COMPUTERS
 
 
+def check_files():
+    """Servers of files over WebDAV, SFTP, FTP and NFS: their UNC names, shortcuts and lists."""
+    def nas(kind, port, *txt, name='The NAS', host='nas.local', ip='10.0.0.2'):
+        return np.mdns_service(f'_{kind}._tcp', name, host, ip, port, list(txt))
+    services = [nas('sftp-ssh', 22), nas('webdav', 80, 'path=/dav'), nas('webdavs', 443, 'path=/dav'),
+                nas('webdav', 8080, 'path=/other/deep/'), nas('ftp', 21), nas('nfs', 2049, 'path=/srv/files')]
+    entries = np.shortcuts(services, 'xterm')
+    launch = r'C:\xp\network-places\linux-launch.exe'
+    # WebDAV without encryption is left out where the same folder is offered with it.
+    # XP connects to no folder deeper than a server's first ones: the launcher does.
+    assert [(e['name'], e['kind'], e['target'], e['arguments'], e['icon']) for e in entries[:-1]] == [
+        ('Files on nas (FTP)', 'files', r'\\nas@FTP\FtpRoot', '', 85),
+        ('Files on nas (NFS)', 'files', launch, r'--open-folder \\nas@NFS\srv\files', 85),
+        ('Files on nas (SFTP)', 'files', r'\\nas@SFTP', '', 85),
+        ('Files on nas (WebDAV 8080)', 'files', launch, r'--open-folder \\nas@8080\DavWWWRoot\other\deep', 85),
+        ('Files on nas (WebDAV)', 'files', launch, r'--open-folder \\nas@SSL\DavWWWRoot\dav', 85)], entries
+    # An SSH server that announces SFTP has both; one that does not has the terminal alone.
+    assert entries[-1]['name'] == 'SSH on nas'
+    assert [e['name'] for e in np.shortcuts([services[0]], 'xterm')] == ['Files on nas', 'SSH on nas']
+    assert [e['name'] for e in np.shortcuts([nas('ssh', 22)], 'xterm')] == ['SSH on nas']
+    assert np.computers(services) == []
+    assert np.computers(services, 'sftp.txt') == [('nas@SFTP', 'The NAS')]
+    assert np.computers(services, 'web.txt') == [
+        ('nas@8080', 'The NAS', r'DavWWWRoot\other\deep'), ('nas@SSL', 'The NAS', r'DavWWWRoot\dav')]
+    assert np.computers(services, 'ftp.txt') == [('nas@FTP', 'The NAS', 'FtpRoot')]
+    assert np.computers(services, 'nfs.txt') == [('nas@NFS', 'The NAS', r'srv\files')]
+    # Two addresses, one server; a name that cannot be in UNC gives the address.
+    assert np.computers([nas('ftp', 21), nas('ftp', 21, ip='10.0.1.2')], 'ftp.txt') == [('nas@FTP', 'The NAS', 'FtpRoot')]
+    assert np.computers([nas('ftp', 2121, host='a\\b.local', name='x')], 'ftp.txt') == [
+        ('10.0.0.2@FTP@2121', 'x', 'FtpRoot')]
+    assert nas('webdav', 80)['folder'] == 'DavWWWRoot' and nas('ftp', 21, 'path=/pub')['folder'] == 'pub'
+    # Nothing to open, or nothing that may be in a name.
+    for bad in (nas('nfs', 2049), nas('nfs', 2049, 'path=/'), nas('ftp', 0), nas('ftp', 65536),
+                nas('webdav', 80, 'path=/a/../b'), nas('webdav', 80, 'path=/a\\b'), nas('webdav', 80, 'path=/a\tb'),
+                nas('webdav', 80, 'path=/a\nb'), nas('nfs', 2049, 'path=/' + 'x' * 300), nas('ftp', 21, 'path=/a:b')):
+        assert bad is None, bad
+    # An SSH server whose folder is no good stays an SSH server.
+    ssh = nas('sftp-ssh', 22, 'path=/a/../b')
+    assert ssh['kind'] == 'ssh' and 'files' not in ssh, ssh
+
+
 # linux-links.exe's stand-in, run as "wine WRITER": writes each line's file
 # unless it is in FAIL, and answers as linux-links.exe does; with KILL, it kills
 # network-shortcuts as a timeout would end it, after it listed the files.
@@ -332,8 +373,14 @@ def check_folder(base):
         return dict(name=name, kind='web', icon=13, target=np.BROWSER, arguments=url, description='d \tx')
 
     one, two = entry('Web page on nas', 'http://10.0.0.1/'), entry('Two', 'http://10.0.0.2/')
-    folder('write_computers', [['laptop', "Visitor's laptop"], ['media', '']])
+    folder('write_lists', [np.mdns_service('_smb._tcp', "Visitor's laptop", 'laptop.local', '10.0.0.2', 445, []),
+                           np.mdns_service('_smb._tcp', 'media', 'media.local', '10.0.0.3', 445, []),
+                           np.mdns_service('_webdavs._tcp', 'Media', 'media.local', '10.0.0.3', 443, ['path=/dav']),
+                           np.mdns_service('_sftp-ssh._tcp', 'Files', 'media.local', '10.0.0.3', 2222, [])])
     assert computers_file.read_text() == "laptop\tVisitor's laptop\nmedia\t\n"
+    assert (state_dir / 'web.txt').read_text() == 'media@SSL\t\tDavWWWRoot\\dav\n'
+    assert (state_dir / 'sftp.txt').read_text() == 'media@SFTP@2222\tFiles\n'
+    assert not (state_dir / 'ftp.txt').exists() and not (state_dir / 'nfs.txt').exists()
     assert sync([one, two]) == (2, 0)
     assert list(load()) == ['Web page on nas (2).lnk', 'Two.lnk'], load()
     assert runs() == [f'2 {prefix} network-links.exe winemenubuilder.exe=d'], runs()
@@ -370,7 +417,7 @@ def check_folder(base):
     outside = links.parent / 'outside.lnk'
     outside.write_text('kept\n')
     assert folder('remove_all') == 3
-    assert not computers_file.exists()
+    assert not computers_file.exists() and not list(state_dir.glob('*.txt'))
     assert sorted(p.name for p in links.iterdir()) == ['web page on NAS.lnk'] and outside.exists()
     assert state_file.read_text() == '{\n "links": {}\n}\n', state_file.read_text()
 
@@ -549,7 +596,7 @@ def check_watch(base):
                                  env=dict(os.environ, DBUS_SYSTEM_BUS_ADDRESS=address))
         wait(lambda: len(runs('remove')) == 1, 'the first --remove')
         assert runs('remove')[0].read_text().splitlines()[0] == f'{prefix} --wine wine --options {{"grace": 1}}'
-        wait(lambda: '_http._tcp' in browsers and len(browsers) == 10, 'the browsers')
+        wait(lambda: '_http._tcp' in browsers and len(browsers) == 14, 'the browsers')
         item('ItemNew', 'Our own', flags=16)
         item('ItemNew', 'Admin')
         started = time.monotonic()
@@ -583,7 +630,7 @@ def check_watch(base):
 def main():
     if not os.access(SHORTCUTS, os.X_OK):
         sys.exit(f'{SHORTCUTS} is not built (bridge-wm/build.sh)')
-    for check in (check_names, check_urls, check_mdns, check_entries, check_computers, check_options,
+    for check in (check_names, check_urls, check_mdns, check_entries, check_computers, check_files, check_options,
                   check_service):
         check()
     with tempfile.TemporaryDirectory() as directory:

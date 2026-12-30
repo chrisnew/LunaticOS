@@ -1,10 +1,12 @@
 # Plan: network folders over SFTP, WebDAV, FTP and NFS
 
 Status (2026-12-30): in work on branch `network-folders` (made from `next`, merged back into it; the user confirmed `next`
-on 2026-12-29). Done on the bench: tasks 0 to 6 but for what the table says: Map Network Drive connects SFTP, WebDAV, FTP and NFS
-folders, with the Security Alert, the password box, Disconnect, reconnection at logon and the watch over servers that go away.
-Next: task 7, discovery. Decisions D1 to D4 were answered by the user on 2026-12-06 ([Decisions](#decisions)); PR #4 is closed
-with a pointer here (task 9 is open to its author). Nothing is on the EeePC, and nothing is pushed.
+on 2026-12-29). Done on the bench: tasks 0 to 8 but for what the table says: Map Network Drive, My Network Places, Entire Network,
+Run and the address bar reach SFTP, WebDAV, FTP and NFS folders, with the Security Alert, the password box, Disconnect, reconnection at
+logon and the watch over servers that go away. Next: 7b (a look at Add a network place), the other protocols typed in the wizard, 8b
+(help), 10 (showcase), then the merge into `next`. Decisions D1 to D4 were answered by the user on 2026-12-06
+([Decisions](#decisions)); PR #4 is closed with a pointer here (task 9 is open to its author). Nothing is on the EeePC (not before the
+user's drive swap there is finished, and not without a yes), and nothing is pushed.
 
 Goal: XP's own network UI reaches servers that are not SMB the way it already reaches SMB ([plans/samba.md](samba.md)):
 
@@ -151,9 +153,9 @@ Explorer. `http(s)://` stays the browser's: WebDAV over HTTP is only reached thr
 | 4 | WebDAV (`dav`, `davs`) | done 2026-12-30 | bench | the commit that says so | the same probe; typed in the wizard only for SFTP so far |
 | 5 | FTP | done 2026-12-30 | bench | the commit that says so | the same probe; typed in the wizard only for SFTP so far |
 | 6 | NFS | done 2026-12-30 | bench | the commit that says so | the same probe; typed in the wizard only for SFTP so far |
-| 7 | Discovery: network-places.c kinds, Entire Network per provider, "Files on NAME" | open | - | - | one provider per protocol (D2) |
+| 7 | Discovery: network-places.c kinds, Entire Network per provider, "Files on NAME" | done 2026-12-30 | bench | the commit that says so | [Findings](#discovery-and-typed-addresses-tasks-7-and-8-2026-12-30); `tests/network_places.py` |
 | 7b | Add a network place with these addresses | open | - | - | only a look at first |
-| 8 | URL protocols for Run and the address bar | open | - | - | |
+| 8 | URL protocols for Run and the address bar | done 2026-12-30 | bench | the commit that says so | Wine L0095, L0096; `tests/url-unknown-protocol.c`; same findings |
 | 8b | Help and Support: a section on connecting to such servers; a line in `problems.htm` if a limit stays | open | - | - | with task 3 or 4 |
 | 9 | Server side (PR #4's idea, done the way "PR #4" below says) | open, for PR #4's author or later | - | - | D4 |
 | 10 | Showcase, architecture.md, IDEAS.md, EeePC deploy and timing | open | - | - | ask before the EeePC |
@@ -291,3 +293,27 @@ On the bench, Wine with L0094, through XP's own dialogs and the probes (`tests/n
 
 As built, different from the plan: the providers do not use netapi32's `DavGetUNCFromHTTPPath`; `net-connect` translates all names, as
 it must know them anyway. The DLLs are `lunaticnp.dll` (SMB) and `lunaticnp-web`, `-nfs`, `-sftp`, `-ftp.dll`.
+
+### Discovery and typed addresses (tasks 7 and 8, 2026-12-30)
+
+On the bench with `bench.sh files` and `smb`, each opened from a clean state (no key, certificate, password or folder known):
+`tests/network-session.sh` 226 checks in 30 s, `tests/net_connect.py` 35 tests, no failure.
+
+- My Network Places shows "Files on nas (SFTP)", "(WebDAV)", "(FTP)" and "(NFS)" beside "SSH on nas" and laptop, all under "Local
+  Network". Entire Network has the five networks, each with its servers.
+- **XP's shell connects to a server's first folder only**, never deeper. `DavWWWRoot\dav` listed as one share crashed it (a page fault
+  in shlwapi) once the connection was refused. The list now has `DavWWWRoot`, and connecting to that connects the known folders below it.
+- **XP's shortcuts keep a share's path in capitals** (the shortcut's LinkInfo), and the shell shows `\\Nas@ftp\ftproot`: the NFS
+  shortcut failed on the server's case. `net-connect` knows the spelling of what was announced or connected before.
+- A shortcut to a folder deeper than the first goes through `linux-launch.exe --open-folder`: with the UNC name as its target it
+  was sorted under "Unspecified" and opened nothing. (That was before the first folder stood for the ones below it; not tried again.)
+- **The address bar** runs a protocol's registered program only when urlmon says `INET_E_UNKNOWN_PROTOCOL`: Wine L0095. For `ftp`,
+  which Wine's urlmon has, L0096 says so for folders. Run needs neither.
+- An NFS server that announces no folder is not shown: gvfs cannot list the exports.
+
+Left as they are:
+
+- In Run, a folder inside an SMB share that is not connected yet (`\\laptop\Public\folder`) is "Windows cannot find": XP's shell does
+  not ask for a connection there. `\\laptop\Public` first, then it works. The same holds for a deep WebDAV or NFS UNC name that
+  is neither announced nor was connected before; its address (`davs://…`) works.
+- A program connected to a deep folder through its first one ends the connection by the deep name.

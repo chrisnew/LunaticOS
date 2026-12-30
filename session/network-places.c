@@ -59,7 +59,8 @@
 static const char *const SERVICE_TYPES[] = {"_http._tcp",          "_https._tcp",       "_ipp._tcp",
                                             "_ipps._tcp",          "_printer._tcp",     "_pdl-datastream._tcp",
                                             "_ssh._tcp",           "_sftp-ssh._tcp",    "_workstation._tcp",
-                                            "_smb._tcp"};
+                                            "_smb._tcp",           "_webdav._tcp",      "_webdavs._tcp",
+                                            "_ftp._tcp",           "_nfs._tcp"};
 
 /* ---- addresses and URLs ----------------------------------------------------- */
 

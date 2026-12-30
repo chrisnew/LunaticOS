@@ -172,7 +172,7 @@ Restart the display manager (or reboot).
 | `input_method` | `fcitx5` (none for English XP) | the input method; leave it out to start none |
 | `linux_font` | `MS UI Gothic` (`Tahoma` for English XP) | font of Linux applications; `null` leaves it alone |
 | `linux_menu` | `true` | list Linux applications in the Start menu |
-| `network_places` | `true` | show the local network's web pages, printers, SSH servers and computers in My Network Places (XP shell; mDNS needs `avahi-daemon`). `false` turns it off; `{"show": ["web", "printer"], "limit": 10}` shows only some kinds (`web`, `printer`, `ssh`, `computer`) or fewer entries (30 by default), `"grace"` is the seconds a device that left stays (60) |
+| `network_places` | `true` | show the local network's web pages, printers, file servers, SSH servers and computers in My Network Places (XP shell; mDNS needs `avahi-daemon`). `false` turns it off; `{"show": ["web", "printer"], "limit": 10}` shows only some kinds (`web`, `printer`, `files`, `ssh`, `computer`) or fewer entries (30 by default), `"grace"` is the seconds a device that left stays (60) |
 | `removable` | `true` | mount USB sticks and memory cards as they are plugged in, and show them in My Computer, asking for the password of LUKS-encrypted ones (XP shell; needs `udisks2`). `false` leaves them unmounted; `{"forget_autoplay": true}` also drops at each logon what AutoPlay's "Always do the selected action" kept |
 | `welcome_screen` | `true` | show XP's screens after login and while logging off |
 | `screen_saver` | `true` | start the screen saver chosen in XP's Display Properties after its wait time (XP shell, X11) |
