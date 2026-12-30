@@ -1,7 +1,7 @@
 # Plan: the EeePC's Wi-Fi in a crowded hall
 
 Status (2026-12-31): **the driver is patched**, in `next` and public as [winhistory/brcmsmac](https://github.com/winhistory/brcmsmac): it slows down when frames get lost, and each frame gets
-its own retries ([measured](#the-patch-measured)). The EeePC has the first two fixes since 2026-12-30; the third waits for the next `setup.sh` there. **It does not cure what
+its own retries ([measured](#the-patch-measured)). The EeePC has all three since 2026-12-31 (00:35). **It does not cure what
 happened at the big event**, where the card mostly could not join any network: for that, D1 below is still open.
 
 ## The hardware and its driver

@@ -2,7 +2,7 @@
 
 Status (2026-12-26): **group A is finished on the bench** (steps 1 to 4, `6af6a005` to `f74ce31c`, pushed); B and C come after the event (D1).
 **On the EeePC since 2026-12-27, and checked in a session there the same day.** The bugs that the user wanted fixed first are done on the bench (2026-12-27, [bugs-2026-12-26.md](bugs-2026-12-26.md): three fixed, two not found). **Q1 answered on 2026-12-27: yes, deploy.** Installed the same day; the checks of step 5 passed (that plan's "Deployment"), only a wrong Wi-Fi key is left, for the user to try at the machine. The Status column of [group A](#a-fixes-for-what-a-visitor-or-the-user-can-run-into) and [As built](#as-built) have the details.
-**From C2 the Command Prompt's window (0426, 0468, 0469) is done on the bench since 2026-12-31**, for the next deployment ([C2](#c2-the-command-prompts-window)).
+**From C2 the Command Prompt's window (0426, 0468, 0469) is done and on the EeePC since 2026-12-31**, checked there ([C2](#c2-the-command-prompts-window)).
 The merge mark is not made, so `tools/upstream-sync.py list` still shows all of it.
 **What is open of B and C is sorted anew in [upstream-sync-2026-12-31.md](upstream-sync-2026-12-31.md)** (2026-12-31); C4 is being taken into the current deployment.
 
@@ -215,7 +215,7 @@ Take them group by group and measure each on the EeePC. Some of it we solved ano
 | # | Theirs | What |
 |---|---|---|
 | C1 | 0418–0424, `139157ca` | XP's own Task Manager, with the Linux processes in it (D2) |
-| C2 | 0426, 0468, 0469, 0477–0480 (the later numbers), `e950a5b6` | The Command Prompt as on XP: classic frame, the shortcut's name and icon, menus, paste, and XP's own Properties. **0426, 0468 and 0469 done on the bench 2026-12-31** ([below](#c2-the-command-prompts-window)); the rest open |
+| C2 | 0426, 0468, 0469, 0477–0480 (the later numbers), `e950a5b6` | The Command Prompt as on XP: classic frame, the shortcut's name and icon, menus, paste, and XP's own Properties. **0426, 0468 and 0469 done 2026-12-31, on the EeePC** ([below](#c2-the-command-prompts-window)); the rest open |
 | C3 | 0476, 0478, 0479 (`cc7ff9e3`, `91c80d68`, `536655a1`), `6917ee4e` | A drive's real file system, programs open folders in Explorer, Shared Documents has its name. Our own `ncpa.cpl` stays |
 | C4 | 0447 (`c6ae4a93`) | **Done 2026-12-31** (Wine U0045, [upstream-sync-2026-12-31.md](upstream-sync-2026-12-31.md), task 1). **Fresh installs only:** our release build has the fault too. In `.local/wine-install-release` 1449 of 1491 modules are not aligned to pages, so no program shares them (theirs: 248 against 143 MB of private memory in a session). The EeePC runs a development build, where 0 of 1501 are |
 | C5 | `f73bfa5f` with `bd081144`, `f38ff1d2`, `6d8cea99` | A new Wine updates the prefix once, not two or three times; setup under a running session leaves it alone |

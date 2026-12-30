@@ -206,6 +206,9 @@ password to that screen. Memory is read 14.8 minutes after the taskbar, the desk
 | d3a65e3, up to 0241 (session, tray, lock screen and greeter in C, w4w) | — | 10.2 s | 370 MB | 654 MB |
 | 12facd0, up to 0244 (Wine with GStreamer and XComposite) | — | 11.0 s | 353 MB | 637 MB |
 
+- **Shared DLLs** (2026-12-31, repo e01394ee, Wine up to U0045; read 2 minutes after the logon with nothing opened, so not to be compared with the rows above): release builds had lost the page alignment of nearly all
+  modules since at least 2026-12-27, and every program held its own copy. The 15 Wine processes' private memory went from 313 to 195 MB, the session's PSS from 506 to 395 MB, `free` used from 804 to 691 MB. Both sessions followed a
+  log off, two hours after the boot, `AnonHugePages` 90 and 84 MB; `login-time.py`'s own 9 MB are in the PSS.
 - The cold logins are right after a boot (LightDM ready about 35 s after the kernel starts). The warm ones follow a log off.
 - Since `boot-tune.sh` (2026-12-01, repo 95cd2b3), LightDM is ready 29.2 and 28.8 s after the kernel starts (kernel 8.1 to
   8.2 s). The two cold logins after those boots took 25.5 and 25.2 s; why that is about 1 s more is not known. The session's

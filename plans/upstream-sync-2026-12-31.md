@@ -1,8 +1,8 @@
 # Taking upstream win4wine's work of 2026-12-27 to 12-31 into LunaticOS
 
 Status (2026-12-31): **sorted; waits for the user's choice (D1 to D4).** Recommended next: tasks 2 and 3.
-**Task 1 is taken out of this plan and goes into the current deployment:** the release builds that the EeePC gets have lost the sharing of DLLs between
-programs, confirmed there on 2026-12-31. The session "EeePC cmd.exe decoration" ports it, the coordinating session measures the memory before and after.
+**Task 1 is done and on the EeePC since 2026-12-31, 00:35:** the release builds share their DLLs between programs again, which
+saves 118 MB of private memory there right after the logon.
 
 Asked by the user on 2026-12-31 ("Can you check if there is stuff coming from upstream we should integrate into the next branch?"). The session
 that coordinates the deployments asked for this list; what is taken goes into the deployment after the current one ([NEXT.md](../tools/eeepc/NEXT.md)).
@@ -31,7 +31,7 @@ Size: **S** applies as it is, or a few lines by hand; **M** by hand in one or tw
 | # | Task | Size | Status |
 |---|---|---|---|
 | 0 | `tools/upstream-sync.py` for upstream's new patch names | S | open; needed first |
-| 1 | Release builds share their DLLs again | S | **taken into the current deployment**, by another session (do not port it here) |
+| 1 | Release builds share their DLLs again | S | **done 2026-12-31**, on the EeePC: 195 instead of 313 MB of private memory |
 | 2 | Fixes for the shell and the session | S to M | open |
 | 3 | Speed, first part: patches that apply | M (the testing) | open |
 | 4 | Sound and video files | M | open |
@@ -51,10 +51,10 @@ one commit each, found by the patch's subject. Look for `fixup!` commits with th
 
 ### 1: release builds share their DLLs again
 
-**Done here on 2026-12-31**, not on the EeePC yet: Wine U0045, on `master` (`e84679c1`, as the fault is in Wine 11.0 too: 1449 of 1491), merged down
+**Done on 2026-12-31 and on the EeePC since 00:35** ([LOG.md](../tools/eeepc/LOG.md)): Wine U0045, on `master` (`e84679c1`, as the fault is in Wine 11.0 too: 1449 of 1491), merged down
 to `wine-12` and `next` (`12fbb53b`). The release build of `next` has 0 of 1504 modules off page boundaries and is 496 MB instead of 458. It starts a session
 on the bench, `tests/xmllite-utf16.c`, `tests/console-link.c` and `tests/console-frame.c` pass on it, and the Command Prompt opens from the Start menu (6 of 7 times;
-the miss was the first one with a new prefix, not explained, not seen again). A whole release of 11.0 was not built, only its `winebuild` tried. Memory: to be measured on the EeePC.
+the miss was the first one with a new prefix, not explained, not seen again). A whole release of 11.0 was not built, only its `winebuild` tried. Memory on the EeePC, 2 minutes after the logon: the 15 Wine processes hold 195 MB of private memory instead of 313.
 
 Theirs: `c6ae4a93`, patch `winebuild-strip-one-at-a-time`, and a check in `wine/build.sh`. It was C4 on 2026-12-26, as "fresh installs only",
 because the EeePC ran a development build then. **It has had release builds since 2026-12-27.**
@@ -63,7 +63,7 @@ because the EeePC ran a development build then. **It has had release builds sinc
   beside it 0 of 1504. **On the EeePC the same, 1467 of 1504** (the coordinating session, the same day).
 - Cause: `make install` gives many modules to one `strip`, and binutils 2.44 keeps the file alignment of the first only. A section off a page
   boundary cannot be mapped, so every program reads a copy of its own.
-- What it gives: upstream had 143 instead of 248 MB of private memory in an XP session. Of the EeePC's 2 GB that would be about 5 %; being measured there, before and after ([LOG.md](../tools/eeepc/LOG.md)).
+- What it gives: upstream had 143 instead of 248 MB of private memory in an XP session. Of the EeePC's 2 GB that would be about 5 %; measured there: 195 instead of 313 MB, 6 % of its memory ([LOG.md](../tools/eeepc/LOG.md)).
 - The install grows by about 30 MB (theirs), and the copy to the EeePC sends nearly every module once.
 - Check: the build fails when a module is not aligned (their lines in `wine/build.sh`); private memory of the session's programs on the EeePC, same programs open.
 

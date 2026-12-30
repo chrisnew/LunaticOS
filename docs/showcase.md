@@ -495,13 +495,13 @@ banner and `ver`. Its window looks as on XP: the classic grey frame that XP give
 and icon in the caption and on the taskbar, and light grey text. Taken from upstream win4wine
 ([plans/accessories.md](../plans/accessories.md), "Command Prompt"; the window: [plans/upstream-sync-2026-12-26.md](../plans/upstream-sync-2026-12-26.md), C2).
 
-<img src="images/showcase/command-prompt.png" alt="Command Prompt window with the classic grey frame, the C:\ icon and the title Command Prompt: ver says Microsoft Windows XP [Version 5.1.2600], and dir lists C:\ with Program Files, ProgramData, users, windows and xp" width="669" />
+<img src="images/showcase/command-prompt.png" alt="Command Prompt window with the classic grey frame, the C:\ icon and the title Command Prompt: ver says Microsoft Windows XP [Version 5.1.2600], lx uname -sr says Linux 7.3.4+deb13-amd64, and echo prints Grüße aus Köln" width="669" />
 
 Maximized, it is as wide as its 80 columns and as high as the screen has room for, as on XP:
 
 <img src="images/showcase/command-prompt-maximized.png" alt="The desktop with the maximized Command Prompt: at the top left, 80 columns wide and down to the taskbar, the desktop beside it, and its taskbar button with icon and name" width="800" />
 
-*Bench, 2026-12-31 (repo 72123f3b).*
+*EeePC, 2026-12-31 (repo e01394ee).*
 
 ## Linux programs in the Command Prompt: lx
 
