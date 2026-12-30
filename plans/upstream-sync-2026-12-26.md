@@ -2,6 +2,7 @@
 
 Status (2026-12-26): **group A is finished on the bench** (steps 1 to 4, `6af6a005` to `f74ce31c`, pushed); B and C come after the event (D1).
 **On the EeePC since 2026-12-27, and checked in a session there the same day.** The bugs that the user wanted fixed first are done on the bench (2026-12-27, [bugs-2026-12-26.md](bugs-2026-12-26.md): three fixed, two not found). **Q1 answered on 2026-12-27: yes, deploy.** Installed the same day; the checks of step 5 passed (that plan's "Deployment"), only a wrong Wi-Fi key is left, for the user to try at the machine. The Status column of [group A](#a-fixes-for-what-a-visitor-or-the-user-can-run-into) and [As built](#as-built) have the details.
+**From C2 the Command Prompt's window (0426, 0468, 0469) is done on the bench since 2026-12-31**, for the next deployment ([C2](#c2-the-command-prompts-window)).
 The merge mark is not made, so `tools/upstream-sync.py list` still shows all of it.
 
 Asked by the user on 2026-12-26 ("Can you do a sync with upstream? What's new? What's relevant for us?"). How: skill `upstream-sync`.
@@ -213,12 +214,38 @@ Take them group by group and measure each on the EeePC. Some of it we solved ano
 | # | Theirs | What |
 |---|---|---|
 | C1 | 0418–0424, `139157ca` | XP's own Task Manager, with the Linux processes in it (D2) |
-| C2 | 0426, 0468, 0469, 0477–0480 (the later numbers), `e950a5b6` | The Command Prompt as on XP: classic frame, the shortcut's name and icon, menus, paste, and XP's own Properties |
+| C2 | 0426, 0468, 0469, 0477–0480 (the later numbers), `e950a5b6` | The Command Prompt as on XP: classic frame, the shortcut's name and icon, menus, paste, and XP's own Properties. **0426, 0468 and 0469 done on the bench 2026-12-31** ([below](#c2-the-command-prompts-window)); the rest open |
 | C3 | 0476, 0478, 0479 (`cc7ff9e3`, `91c80d68`, `536655a1`), `6917ee4e` | A drive's real file system, programs open folders in Explorer, Shared Documents has its name. Our own `ncpa.cpl` stays |
 | C4 | 0447 (`c6ae4a93`) | **Fresh installs only:** our release build has the fault too. In `.local/wine-install-release` 1449 of 1491 modules are not aligned to pages, so no program shares them (theirs: 248 against 143 MB of private memory in a session). The EeePC runs a development build, where 0 of 1501 are |
 | C5 | `f73bfa5f` with `bd081144`, `f38ff1d2`, `6d8cea99` | A new Wine updates the prefix once, not two or three times; setup under a running session leaves it alone |
 | C6 | `b0d923bb` (X11 part) | Brightness keys. First see whether the EeePC's keys work by themselves |
 | C7 | 0484, 0481 (the later number) | ReplaceFile keeps attributes; installed programs find Windows 10 (theirs is for the shared prefix: read it before deciding) |
+
+### C2: the Command Prompt's window
+
+Why now: on 2026-12-30 a maximized Command Prompt on the EeePC left a strip of the desktop and its frame in view (1025x574 instead of
+1032x578), and it had the path of its .lnk file as the title and a blank icon. The user asked for these patches on 2026-12-31. That all
+three are taken, and not only 0426 with a small patch of our own that keeps Luna's frame and fills the screen, follows "authentic first"
+and was decided by the session that coordinates the work, not by the user: **if they do not like the grey frame or the size, revert that commit.**
+
+| Theirs | Ours | What | Commit |
+|---|---|---|---|
+| 0426 | U0042 | The shortcut's name and icon | `e001796d` |
+| 0468 | U0043 | XP's classic frame, sunken edge, light grey text | `1dfc7a48` |
+| 0469 | U0044 | Maximized as large as the buffer; menus, Alt+Space, Alt+F4 | `cd141363` |
+| | L0115 | Ours, found while checking: a minimized console keeps its size (it became 20 by 20, and came back two rows lower) | `72123f3b` |
+
+- U0044 can be reverted by itself. U0043 cannot while U0044 is in: that patch's context has U0043's lines, so it must be redone then.
+- Changed for Wine 12 and our patches: the flag that Wine 12 has already, conhost's imports, uxtheme's list of exports. Nothing else.
+- Checked on the bench, 32-bit and 64-bit: `tests/console-link.c` (5 of 8 checks failed before), `tests/console-frame.c` (12 failed before), none
+  now. Tried in the session: from the Start menu's shortcut and from Run, the taskbar button, maximize and restore, minimize and back,
+  both menus, Alt+F4, `cls`, `lx`, umlauts, `exit`, Notepad's system menu.
+- Seen on the way, not from these patches and not fixed: `echo äöüß | lx cat` prints an empty line. `cmd` pipes the right bytes (code page 437),
+  and `lx` gives them to the Linux program as they are. Without a pipe umlauts are right, and `more` shows them.
+- Pictures: [showcase](../docs/showcase.md#xps-own-command-prompt).
+- Not taken yet: 0477–0480 and `e950a5b6` (Paste, Scroll and Find, XP's own Properties), and what upstream built after them (console
+  settings in the shortcut, more raster fonts). Scroll and Find stay grey until then, and the Properties are Wine's.
+- Next: the EeePC, with the next deployment ([NEXT.md](../tools/eeepc/NEXT.md)).
 
 ## Not taken
 

@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 382 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 386 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023, L0044) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0078, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0100, L0101, L0113, L0114, L0110, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, L0058, L0061, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075, L0076, L0079, L0085, L0086, L0087, L0081, L0083, L0089, L0094, L0095, L0097, L0084, L0090, L0070, L0071, L0072, L0073, L0074, L0077), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0078, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0100, L0101, L0113, L0114, L0110, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, U0042, L0115, L0058, L0061, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075, L0076, L0079, L0085, L0086, L0087, L0081, L0083, L0089, L0094, L0095, L0097, L0084, L0090, L0070, L0071, L0072, L0073, L0074, L0077), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -554,6 +554,10 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | L0059 | win32u: a window class without a small icon gets the small image of its big icon's resource, as documented and as with Wine 11; Wine 12 shrinks the big one (`tests/class-small-icon.c`; Calculator's and Paint's title bars and taskbar buttons) | no | good |
 | L0054 | kernelbase: a console opens on the desktop its program was started for (`STARTUPINFO.lpDesktop`): a scheduled `cmd.exe` ran without a window, on the services' desktop ([plan](../plans/control-panel.md)) | no | good |
 | L0055 | conhost: `ScrollConsoleScreenBuffer` clips regions that reach beyond the screen buffer, as documented, instead of failing: `cls` in XP's `cmd.exe`, which scrolls the whole buffer out at the top, left the old text there (`tests/console-scroll.c`) | no | good |
+| U0042 | conhost, kernelbase, shell32: a console opened with a shortcut has the shortcut's name as its title (the localized one of `desktop.ini`, if there is one), in the caption and on the taskbar, and the icon that the shortcut names, else the program's, as measured on XP and Windows 7. The title was the path of the .lnk file, and every console had the same blank icon (`tests/console-link.c`). Upstream's 0426 | no (looking into syswow64 first: yes) | maybe |
+| U0043 | conhost, uxtheme, win32u: consoles look as on XP: the frame, the caption buttons and the scroll bars are the classic ones under Luna too (the Properties keep Luna's frame), with the icon and the title where XP has them in a caption of Luna's height. The text has a sunken edge around it and is light grey instead of white; white that Wine saved as its default is read as light grey (`tests/console-frame.c`). Upstream's 0468 | yes (the frame and the icon's place: XP session) | no |
+| U0044 | conhost, user32: a console's menus, keys and largest size are XP's. It is never larger than its buffer: maximized, it is at the top left, 80 columns wide and as many whole rows high as the work area has room for; filling the screen, it left a strip of the desktop and its frame in view. Alt+Space opens the system menu, Alt+F4 does not close it, a right click opens the Edit menu, and a buffer has 300 rows. Other windows' system menus end with Close, without About Wine, and the up arrow of a classic 17-pixel scroll bar is a pixel lower (`tests/console-frame.c`). Upstream's 0469 | yes (the arrow: XP session) | no |
+| L0115 | conhost: a console keeps its columns and rows while it is minimized. It took the empty client area for its new size, 20 by 20, so programs wrapped their lines there, and it could come back two rows lower than before (`tests/console-frame.c`) | no | good |
 
 ## Order
 
@@ -708,6 +712,7 @@ The sorting so far:
     U0037 (mmioOpenW opens the Unicode name, as documented; needs a test),
     U0038 (PlaySound plays .Current, as documented; needs a test),
     L0110 (the user's default mail client before the machine's, as documented; the probe can become a test),
+    L0115 (a minimized console keeps its size; the probe's checks can become a test),
     U0040 (WM_MOUSELEAVE at once for a window the mouse is not in, as documented; it goes with 0009 and needs a test).
 - **Maybe:**
   - Wine's scanner source, general but a matter of taste: L0071 (Wine chose the document feeder on purpose), L0073 (the look and
@@ -788,6 +793,8 @@ The sorting so far:
     L0084 (the import wizard's store name yes; the two functions are undocumented and need a test on Windows),
     L0076 (the context of a call, documented and never there; the client's name is missing, and it needs a test),
     U0034 (no look at the network at a program's start is right for every program, but it rests on 0193–0197's import and on an exact hash),
+    U0042 (a console's title and icon from its shortcut: the flag is documented and both are measured on Windows; the look into
+    syswow64 and the undocumented SEE_MASK_HASLINKNAME would go, and the probe can become a test),
     U0035 (DllMain must not wait for a server; built on 0193–0197 and U0034), L0058 (changed queues seen at a program's start; built on the same).
 - **Not for upstream:** what exists for XP's shell or for LunaticOS's own mechanisms: 0012, 0013, 0014 (XP's explorer and its
   waits), 0015 and 0016 (XP's Display Properties), 0019 (the opt-in itself), 0024, 0025, 0026, 0159, L0031 and L0080 (the session, the WM
