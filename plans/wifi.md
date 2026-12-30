@@ -2,7 +2,7 @@
 
 Status (2026-12-30): **the driver is patched and on the EeePC** (branch `wifi-driver`, made from `next`; DKMS, since 2026-12-30): it now slows down
 when frames get lost ([measured](#the-patch-measured)). Published for others as
-[Winhistory-Forum/brcmsmac](https://github.com/Winhistory-Forum/brcmsmac). **It does not cure what happened at the big event**, where the card mostly
+[winhistory/brcmsmac](https://github.com/winhistory/brcmsmac). **It does not cure what happened at the big event**, where the card mostly
 could not join any network: for that, D1 below is still open.
 
 ## The hardware and its driver
@@ -38,7 +38,7 @@ underflows counted), the firmware watchdog (it never fired in the journal), powe
 
 `third_party/brcmsmac` ([ORIGIN.md](../third_party/brcmsmac/ORIGIN.md)), installed by `session/wifi-setup.c` through DKMS with `setup.sh --eeepc`, only for a BCM4313 and kernels 7.3.
 
-[Winhistory-Forum/brcmsmac](https://github.com/Winhistory-Forum/brcmsmac) has the same two fixes for others: Linux's folders unchanged except for them, a DKMS package of its own
+[winhistory/brcmsmac](https://github.com/winhistory/brcmsmac) has the same two fixes for others: Linux's folders unchanged except for them, a DKMS package of its own
 (`brcmsmac/7.3.4.1`) and the fixes as patches for Linux. Checked in a Debian 13 container: it installs, is refused for another kernel, can be removed, and its
 code is the same as the EeePC's module. A change here should go there too. Never install both: they replace the same module.
 
