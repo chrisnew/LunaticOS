@@ -412,3 +412,4 @@ U0069-win32u-external-keep-more-fonts.patch
 U0070-winex11-external-keep-shared-memory.patch
 U0071-kernelbase-external-optical-drive-asked-once.patch
 U0072-kernelbase-drives-in-one-go.patch
+U0073-gdiplus-blend-bitmap-rows.patch
