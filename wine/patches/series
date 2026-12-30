@@ -416,3 +416,4 @@ U0073-gdiplus-blend-bitmap-rows.patch
 U0074-gdiplus-sample-fewer-rounding-switches.patch
 U0075-edit-wrap-long-paragraph-item-widths.patch
 U0076-ntdll-external-registry-remembered.patch
+U0077-uxtheme-external-profile-fonts-remembered.patch
