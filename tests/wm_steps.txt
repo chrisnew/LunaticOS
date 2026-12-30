@@ -3027,3 +3027,5 @@ shellkeys.tsv '5 ctrl-alt-del\n'
 hung.tsv 'wine-window\t70\t0\t0\nbehind-box\t51\t0\t0\nbeside-box\t53\t0\t0\nbetween\t54\t0\t0\n'
 commands left []
 received []
+== new windows placed in one pass
+frames that moved before their client's place was known: 0

@@ -78,6 +78,8 @@ L0080-user32-external-window-program.patch
 0062-win32u-external-cleartype.patch
 0063-win32u-external-xp-bitmap-metrics.patch
 0064-win32u-external-xp-simulated-bold.patch
+L0090-win32u-oem-bitmap-font-code-page.patch
+L0091-win32u-external-oem-font-links.patch
 0065-user32-classic-button-ideal-size.patch
 0066-comctl32-external-start-button.patch
 0067-comctl32-external-themed-shell-controls.patch
@@ -314,6 +316,7 @@ L0077-twain-32-version.patch
 0248-win32u-region-reply-buffer.patch
 0250-server-shown-window-cursor.patch
 L0003-server-moved-window-cursor.patch
+L0092-server-external-quit-after-window-gone.patch
 L0004-win32u-nonclient-font-metrics-cache.patch
 L0005-winex11-own-size-hints.patch
 L0013-winex11-win32u-flush-direct-drawing.patch

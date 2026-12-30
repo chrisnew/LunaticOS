@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 369 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 372 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023, L0044) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0078, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, L0058, L0061, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075, L0076, L0079, L0085, L0086, L0087, L0081, L0083, L0089, L0084, L0070, L0071, L0072, L0073, L0074, L0077), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0078, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, L0058, L0061, U0011, U0012, U0013, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075, L0076, L0079, L0085, L0086, L0087, L0081, L0083, L0089, L0084, L0090, L0070, L0071, L0072, L0073, L0074, L0077), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -162,7 +162,7 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | 0051 | win32u: SetWindowPlacement on another process's window (sent to the window's thread to set). XP's and Windows 7's "Show Desktop" (the taskbar, the button at the right end, Quick Launch, Win+D) restores the minimized windows the second time. If the calling process is in the foreground, the restored window is brought to the foreground (in Windows the caller restores it with its foreground right; in the Wayland session the Start button stayed in the foreground) (checked on real hardware) | yes | no |
 | 0052 | user32, win32u: XP's title bar animation on minimize, maximize and restore (DrawAnimatedRects' IDANI_CAPTION, moving to/from the task band in 200 ms). SPI_GETANIMATION and SPI_SETANIMATION read and write WindowMetrics\MinAnimate (on by default, as in Windows; all of Wine) (AshesTom) | yes (XP session) | no |
 
-### Text and GDI pixels (0053–0064)
+### Text and GDI pixels (0053–0064, L0090–)
 
 | No. | Contents | Opt-in | Upstream |
 |---|---|---|---|
@@ -178,6 +178,8 @@ Fixes towards documented behaviour; they apply to every Wine app.
 | 0062 | win32u: draw and measure XP's ClearType (`FontSmoothingType` 2) as XP does. The prefix's setting wins over fontconfig and X's settings; sizes with embedded bitmaps (MS UI Gothic up to 22 pixels) are drawn as with Standard; the rest is drawn in monochrome at 6× width and 6 samples are counted per subpixel (7 levels, gamma 2.2); glyph widths are the same monochrome widths as Standard (line lengths do not change with ClearType) | yes | no |
 | 0063 | win32u: in the XP session, work out the inked part (ABC widths) of text at sizes with embedded bitmaps (MS UI Gothic 9 pt and others) from the bitmap's dots (advance widths stay the outline's). ABC widths become the same as XP's, and so do edit controls' margins | yes (XP session) | no |
 | 0064 | win32u: in the XP session, fake bold (for fonts with no bold) is 1 pixel wider to the right, as in XP (the Control Panel's "Pick a category", the user name in the Start menu, the Welcome screen) (AshesTom) | yes (XP session) | no |
+| L0090 | win32u: a bitmap font of the OEM code page (Terminal, `vgaoem.fon`) reports `OEM_CHARSET` and draws Unicode text through that code page. Wine took it for a Windows-1252 font: umlauts in XP's Command Prompt showed as other characters (`tests/oem-font.c`) | no | good |
+| L0091 | win32u: such a font keeps its linked fonts, so that characters it lacks (quotation marks, dashes, other alphabets printed by `lx`) are not blank in the Command Prompt | yes | no |
 
 ### Controls (0065–0068)
 
@@ -491,6 +493,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | 0248 | win32u: window and visible regions are fetched with room for 256 rectangles, not 16, so a shaped window's region (Microsoft Agent's Rover: ~90) takes one request instead of two. It belongs with 0001–0011 | no | maybe |
 | 0250 | server: a top-level window that is shown or hidden under the pointer makes the server look again for the window under it, as a move or resize already did: that window gets a mouse move and `WM_SETCURSOR` at once, and winex11 defines its cursor (before, a window shown under a still pointer, such as XP's context menu from a right click on the desktop, showed the X root's cursor until the mouse moved). It belongs with 0001–0011 | no | good |
 | L0003 | server: a visible window that moves or changes size makes the server send a mouse move to the window under the pointer only when the pointer is in the window's old or new rectangle (window or visible, mapped as the server finds the window under the cursor): only then can the window under the pointer, or the place in it, change. Before, every step of a Linux window moving itself woke the program under the resting pointer, often the desktop (bench: xp-explorer 298 → 0.2 wakeups/s, wineserver 1,070 → 940). It belongs with 0001–0011, after 0250 | no | maybe |
+| L0092 | server: `GetMessage` and `PeekMessage` for a window that is gone return a waiting `WM_QUIT`; before, they failed with -1 for ever. XP's 3D screen savers wait half a second in a loop on their window before they draw, and a preview closed in that time (another saver or tab chosen, Display Properties closed) kept running at half a CPU (`tests/saver-preview.c`) | yes | no |
 | L0004 | win32u: `get_text_metr_size` keeps the fonts it measured (the whole `LOGFONTW`, its text metrics and average width; six at most), measured again when the `LOGFONTW` differs or the process added or removed fonts. `SPI_GETNONCLIENTMETRICS` measured the menu, caption and small caption fonts every time, and each move or resize of a window with a sizing border asks for it four times (`get_min_max_info`): 18.6% of the proxy's CPU in a self-move on the EeePC. The values stay the same (`tests/nonclient-metrics.c`: 6.1 → 0.3 µs per call on the bench). It belongs with 0001–0011, after L0003 | no | maybe |
 | L0005 | winex11: the PropertyNotify of Wine's own `WM_NORMAL_HINTS` write (its serial that of the pending write or older) takes the hints from `pending_state` instead of reading the property back with `XGetWMNormalHints`: requests on one connection are processed in order, and only the client writes its `WM_NORMAL_HINTS` (ICCCM). The hints carry the position, so every step of a move wrote them and read them back, a round trip to the X server (3.4% of the proxy's CPU in a self-move on the EeePC). The state tracked stays the same (`+x11drv`: 60 writes, 60 notifications at the expected serial, no mismatch, before and after). It belongs with 0001–0011, after L0004 | no | good |
 | L0013 | winex11, win32u: what is drawn straight to a window is sent to the X server when the program goes idle, as window surfaces are. Windows with OpenGL or Direct3D (WPF's) and embedded ones have no surface; their GDI drawing, the frame included, waited in Xlib's buffer until the next X event, so captions stayed half painted after a focus change (30 of 60 in a WPF program on the bench, none now). Releasing a DC without a surface notes it, and the idle flush calls the new driver function `FlushDrawing`. `tests/direct-drawing.c` fails on Wine 11 without the opt-in too | no | good |
@@ -685,6 +688,7 @@ The sorting so far:
     L0081 (names of three system stores and one entry too many, both documented functions; the probe can become a test),
     L0083 (a changed property reaches the store's provider, by a documented callback; the probe can become a test),
     L0089 (certificates found by purpose, as documented; the probe can become a test),
+    L0090 (an OEM bitmap font's charset and code page, as documented; a todo_wine of Wine's own tests goes),
     L0070 (the window handle that TWAIN's MSG_OPENDSM points to, as documented),
     L0072 (a scan's resolution in its bitmap, as documented; a test needs a scanner),
     L0077 (version resources for the TWAIN source managers, which programs ask for),

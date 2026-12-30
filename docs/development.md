@@ -164,6 +164,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/computer-name.c` | The names and workgroup that XP's Computer Name tab checks (`NetValidateName`, `I_NetNameValidate`, `DnsNameCompareEx_W`) against the answers measured on XP SP3 (Wine 0225); PASS on XP too |
 | `tests/os-edition.c` | The edition the prefix reports: `GetVersionEx`'s product type and suite mask and `IsOS`'s answers (PASS for XP Professional) |
 | `tests/region-child-paint.c` | Whether a child window that paints while its window is being restored or maximized (Office XP's toolbars) shows completely; needs a visual style (PASS/FAIL) |
+| `tests/oem-font.c` | Whether the Command Prompt's raster font (Terminal) has the OEM code page's characters: its charset, umlauts, block characters (PASS/FAIL per case; exit code 2 without the font; runs on XP too) |
 | `tests/nc-activate-flash.c [ROUNDS]` with `tests/nc-activate-flash.py [SECONDS]` | Whether a classic frame ever reaches the screen while a window's activation or title changes: run the first in the session, the second beside it on the same display (PASS/FAIL) |
 | `tests/alt-tab.c` | Windows for the proxy's Alt+Tab rules (modal dialog, hidden owner, tool window) in a running session; its header says which are listed |
 | `tests/console-scroll.c` | `ScrollConsoleScreenBuffer` with regions beyond the screen buffer, as `cls` in XP's `cmd.exe` uses it (PASS or FAIL per case) |
@@ -272,6 +273,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/shreg-set-path.c` | `SHRegSetPathA` and `SHRegSetPathW` store the whole path (Wine patch 0167): `shreg-set-path-test.exe` prints PASS |
 | `tests/file-icons.c` | In the session's prefix, run as `startmenu.exe` with an output file: the icon Explorer shows for each registered file type, and whether its `DefaultIcon` loads |
 | `tests/screen-saver.c` | The screen saver setting, its `system.ini` mapping and `LockWorkStation`, in the session's prefix |
+| `tests/saver-preview.c` | A screen saver's preview ends when it is closed (Wine patch L0092): `saver-preview-test.exe C:\windows\syswow64\sspipes.scr next 200` starts it as Display Properties does, closes it 200 ms after it was idle and prints PASS |
 | `tests/midi-synth.c` | MIDI through a software synth (Wine patch 0207 and `lunaticsynth.dll`): lists the MIDI output devices, opens the software synth (prints how long it took) and plays a chord, a GS variation, a drum and a SysEx, then the same through the MIDI Mapper; PASS or FAIL. `--hold N` plays the chord for N seconds. The bench has no sound card: to see that sound comes out, write `pcm.!default { type file; slave.pcm "null"; file "/tmp/midi.raw"; format "raw" }` to the container's `~/.asoundrc` before `start`; the file grows while music plays |
 | `tests/*.c` | Probes of public APIs. The same program runs on Wine and on a real XP and the numbers are compared (DPI: `dpi-metrics.c`, `char-widths-dpi.c`, `caption-glyph-dpi.c`, `text-bits-dpi.c`) |
 

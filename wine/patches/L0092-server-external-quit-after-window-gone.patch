@@ -1,0 +1,49 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] server: a loop on a window that is gone gets the quit message
+
+Purpose: the previews of XP's 3D screen savers end when another saver or tab
+is chosen, or Display Properties closes. They stayed behind and used half a
+CPU each until the log-off.
+XP behavior: Display Properties waits until the saver it started is idle
+(WaitForInputIdle) and ends it with WM_CLOSE. A 3D saver first waits for a
+500 ms timer in a loop on GetMessage(&msg, hwnd, 0, 0), before it draws, and
+leaves that loop early only when GetMessage returns 0. Closed in that half
+second, it destroys its window and calls PostQuitMessage. What GetMessage does
+on XP for a destroyed window with a quit message waiting was not measured.
+Wine before: get_message checks the window first, so GetMessage returned -1
+(ERROR_INVALID_WINDOW_HANDLE) at once and for ever, although WM_QUIT was
+waiting, and the saver's loop never ended. The slower the computer, the more
+often a choice falls into that half second.
+Change: when the window is gone and a quit message is waiting, that is what
+the caller gets. Without a quit message it is the error, as before.
+Evidence: tests/saver-preview.c on the bench (2026-12-30): "next" 0, 200 and
+400 ms after the saver was idle, before FAIL for all four 3D savers tried
+(ss3dfo, ssflwbox, sspipes, sstext3d), after PASS for all 11 savers. In Display
+Properties, 21 changes of saver, some tabs and Cancel left 12 previews running
+before and none after. Wine's own user32 tests win and msg give the same
+results before and after (100,700 checks), with the opt-in set.
+Not changed: a saver whose dialog's process is killed stays. Its window gets
+WM_NCDESTROY but no WM_DESTROY, which is what Windows does too (user32's test
+"destroy child on thread exit").
+Scope: programs in the session that ask for the messages of a destroyed window
+after PostQuitMessage.
+Upstream: no: behind the opt-in; what Windows returns there has to be measured first
+---
+ server/queue.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/server/queue.c b/server/queue.c
+index a57dccf..200f752 100644
+--- a/server/queue.c
++++ b/server/queue.c
+@@ -3354,6 +3354,10 @@ DECL_HANDLER(get_message)
+ 
+     if (get_win && get_win != 1 && get_win != -1 && !get_user_object( get_win, NTUSER_OBJ_WINDOW ))
+     {
++        /* win4wine: a loop that waits for messages of its window only, until
++         * GetMessage returns 0, would get an error for ever once the window is
++         * destroyed: give it the quit message that is waiting. */
++        if (win4wine_external_shell() && queue && get_quit_message( queue, req->flags, reply )) return;
+         set_win32_error( ERROR_INVALID_WINDOW_HANDLE );
+         return;
+     }
