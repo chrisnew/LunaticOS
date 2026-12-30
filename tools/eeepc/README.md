@@ -9,7 +9,8 @@ copies `drive.py`, `shot.py` and `sample.py` to `/tmp/w4w-*.py` there and calls 
 ## The machine
 
 Atom N550 (2 cores, 4 threads), Intel GMA 3150 (the intel DDX with SNA, gen3, so accelerated), 2 GB RAM, 1024x600, Debian 13,
-schedutil governor. English XP with Luna, in the X11 session. It is far slower and smaller than what upstream tested (VMs at 1280x800),
+schedutil governor. Since 2026-12-30 a Samsung 860 EVO 500 GB SSD (SATA at 3 Gb/s, the chipset's limit) instead of the Toshiba hard
+disk: every start time and cold measurement below from before that day was taken on the hard disk. English XP with Luna, in the X11 session. It is far slower and smaller than what upstream tested (VMs at 1280x800),
 so expect bugs from timing (e.g. the supervisor's `readiness_timeout` of 30 s), from the 600 px screen height and from the old GPU.
 
 What was changed on the machine itself (the backports kernel with ntsync, the patched X driver, `/etc`, the prefix) and why is
@@ -110,6 +111,7 @@ another one.
 | `prefix-steps.sh` | Copy it to `/tmp/w4w-prefix-steps.sh` there and start it with `nohup`, the user logged off, after `wine/container-build.sh --deploy`: the prefix additions setup.sh runs after a Wine build (`w4w extras`, `linux-apps`, `w4w pins`, `w4w stage`), 9 to 12 minutes; its log ends with "prefix steps done" |
 | `wine-trial.sh` | `save` keeps the Wine install, the prefix and the commit before another Wine version is tried, `back` puts them back, `status` says what is in use; run there, the user logged off ([plans/wine-12.md](../../plans/wine-12.md)) |
 | `boot-tune.sh status`, `apply`, `undo` | Copy it over; `apply` and `undo` with `sudo`. Three changes for a faster boot: the logon screen does not wait for the network, `systemd-binfmt` is masked, GRUB waits 1 s (see its head and [plans/performance.md](../../plans/performance.md), task 7) |
+| `sudo ssd-bench.py WINE_INSTALL` | Times the internal SSD's reads (it only reads) with SATA power saving on and off, both schedulers, and four read-ahead values on a cold load of 900 Wine files; puts the settings back (about a minute) |
 | `sudo readahead-test.sh USER DIR [ROUNDS]` | From the checkout, logged off, with an ssh session open: times cold session starts of a `login-time.py` copy with the disk's read-ahead at 8192, 1024 and 256 kB in turn, and puts the value back (about 15 minutes) |
 | `clockreads.sh ACTION...` | Copy it to `/tmp/w4w-clockreads.sh` there and run it as the user (`sudo -n`): the `clock_gettime` and `gettimeofday` system calls of every process while ACTION runs (perf's workload, so the count covers exactly its run). With the HPET as clock source each cost about 3.9 µs; since 2026-12-15 the EeePC's clock is the TSC, read in the vDSO without a system call, so it counts only what the vDSO cannot serve (CPU-time clocks) |
 | `battery.sh OUT [SECONDS] [STEP]` | Copy it to `/tmp/w4w-battery.sh` there and start it with `nohup`, on battery power: the battery's draw every STEP seconds (default 10 for 300), its mean in watts, the capacity before and after and cpu0's time in each idle state. It refuses while the charger is in |

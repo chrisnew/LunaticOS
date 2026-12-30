@@ -58,7 +58,9 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Boot | `GRUB_CMDLINE_LINUX_DEFAULT="zswap.enabled=1 zswap.compressor=zstd intel_idle.max_cstate=2 tsc=reliable psi=0 cgroup.memory=nokmem randomize_kstack_offset=off lsm=lockdown,capability,landlock,yama,apparmor,bpf"`; the line before the C-state change is in `/etc/default/grub.before-cstate`, the one before the last four options in `/etc/default/grub.before-f7` | zswap: compressed swap cache, for 2 GB of RAM. **zstd is not actually used**, see "Open". `max_cstate=2 tsc=reliable` (since 2026-12-15, a trial): no C4, and no boot test of the CPUs' TSCs (they differ by up to ~126 cycles), so the kernel keeps the TSC as clock source instead of the HPET ([plans/gui-costs.md](../../plans/gui-costs.md) task 7). `psi=0 cgroup.memory=nokmem randomize_kstack_offset=off lsm=…` (since 2026-12-16, kept after task 18's measurements: 4–6 points less in a move): no pressure statistics, no kernel memory counted per cgroup, no per-call stack offset, and no TOMOYO or IPE, which had no policy (IMA and EVM, also without one, stay on whatever `lsm=` says) | ?, 2026-12-15, 2026-12-16 |
 | Disk | `/etc/udev/rules.d/61-lunaticos-readahead.rules` ([in the repo](61-lunaticos-readahead.rules)): 1024 kB of read-ahead on spinning internal disks, instead of 8192 | A cold session start 1.3 s sooner on a copy | 2026-12-01 |
 | Disk | `ea_inode` on `/` (`/dev/sda3`); GRUB cannot read `/` any more, only `/boot` (`/dev/sda1`) | Long access lists of shared folders | 2026-12-29 |
-| Disk | `/` mounted `noatime,nodiratime`; 9.5 GB swap partition `/dev/sda2` | ? (the disk is a spinning HDD, Toshiba MK2552GSX) | ? |
+| Disk | `/` mounted `noatime,nodiratime`; 9.3 GiB swap partition `/dev/sda2`, behind zram | ? (from the hard disk's days, copied over) | ? |
+| Disk | Samsung 860 EVO 500 GB (firmware RVT04B6Q, the newest), MBR: `/boot` 1 GiB, swap 9.3 GiB, `/` 455 GiB with `ea_inode` and 1 % reserved; GRUB on it. The Toshiba MK2552GSX is out, with the system as of 2026-12-29, 23:31 | The user's swap to an SSD | 2026-12-30 |
+| Disk | `/etc/udev/rules.d/62-lunaticos-ssd.rules` ([in the repo](62-lunaticos-ssd.rules)): scheduler `none`, 256 kB of read-ahead on internal SSDs. TRIM weekly by Debian's `fstrim.timer` | Less CPU per read, Wine's files load 20 % faster cold | 2026-12-30 |
 | Power | `tlp` 1.8.0; since 2026-12-29 `/etc/tlp.d/50-lunaticos-eeepc.conf`: CPU at most 1.0 GHz on battery, 1.5 GHz on the charger (**a trial**) | The user wants power saving on battery ([plan](../../plans/clock-generator.md)) | 2026-11-23, limits 2026-12-29 |
 | Colour temperature | `redshift-gtk` (brings `redshift`, `geoclue-2.0` and `avahi-daemon`, which is enabled); `~/.config/redshift.conf` with `location-provider=manual`; autostart switched off in `~/.config/autostart/redshift-gtk.desktop` | Trying whether it works as installed | 2026-11-27 |
 | Remote access | `tigervnc-scraping-server` (with `tigervnc-common`, `libfile-readbackwards-perl`); no service, nothing runs or listens by itself | `tools/eeepc/eee.sh vnc`: seeing and using the screen from the development machine, over ssh | 2026-12-29 |
@@ -92,7 +94,8 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 - **ntsync is live but not measured on its own.** The AoE 2 numbers of 2026-11-26 changed the driver and ntsync together.
 - **The DRI3 driver's rendering is not confirmed yet.** It is fast; whether everything draws correctly (AoE 2, other GL
   programs, the session itself) still needs a look.
-- **An SSD** instead of the HDD is being considered.
+- **zswap and zram are both on.** Swapped pages are compressed by zswap first, then again in zram (`/etc/systemd/zram-generator.conf`, from the
+  user's `n550-chromium-optimieren.sh`). With the SSD, zram alone or zswap with the swap partition would do. Nothing measured.
 
 ## Not yet explained
 
@@ -106,6 +109,30 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-12-30: the system moved from the hard disk to an SSD
+
+- **What:** the user's request. The Samsung 860 EVO (a used one: 29,791 hours, 20 TB written, no errors; an unused Kubuntu 25.04 on it, erased with the
+  user's yes) hung on a USB adapter. `sfdisk` (MBR, disk ID `6af7f766`), `mkfs.ext4` (`/` with `-m 1 -O ea_inode`, `/boot` without), then from 22:30 on 2026-12-29
+  `rsync -aHAXSx --numeric-ids --delete` of `/` and `/boot`: twice while running, the last time at 23:31, logged off, with LightDM, cron, CUPS, the timers and
+  others stopped and the journal in memory. Then the new UUIDs in `/etc/fstab` and `/etc/initramfs-tools/conf.d/resume`, and in a chroot
+  `debconf` (`grub-pc/install_devices`), `update-initramfs -u -k all`, `grub-install`, `update-grub`. The user swapped the drives.
+  Afterwards `sudo fstrim -av` (411 GiB; the USB adapter passed no TRIM on) and [62-lunaticos-ssd.rules](62-lunaticos-ssd.rules), installed as its head says.
+- **Why:** the user wants the SSD's speed; the goal was the best performance on it.
+- **Result:** `md5sum` of all 234,260 files on both drives: equal, apart from the copy's own logs and a DHCP lease (and timesyncd's clock file, by its time); a dry run of rsync found no other
+  difference in owners, times, ACLs or attributes. It starts from the SSD, and standby and resume work. Measured with [ssd-bench.py](ssd-bench.py), on the charger:
+
+  | Setting | Before | After |
+  |---|---|---|
+  | Scheduler `mq-deadline` → `none`, 4 kB random reads, 16 threads | 8,600/s, 242 µs of CPU each | 9,900/s, 212 µs |
+  | Read-ahead 128 → 256 kB, 900 Wine files (134 MB) cold, means of 7 and 5 runs | 1.70 s | 1.37 s (512 and 1024 gain nothing more) |
+  | SATA power saving `med_power_with_dipm` → `max_performance`, single reads | 304 µs | 282 µs: **not changed**, too little for the battery it costs |
+
+  `hdparm -t`: 257 and 262 MB/s, about the limit of the chipset's 3 Gb/s. LightDM was ready 25.7 s after the kernel started (28.8 and 29.2 s on the
+  hard disk); one start. The session's start is not measured yet.
+- **Undo:** the rule: `sudo rm /etc/udev/rules.d/62-lunaticos-ssd.rules`, restart. The drive: put the Toshiba back; it has everything up to 2026-12-29, 23:31. Its disk IDs differ,
+  so both can be connected at the same time.
+- **Setup:** no, this machine's own hardware. `fstrim.timer` is on in every Debian.
 
 ### 2026-12-29: The collected deployment: lx, more, Outlook, the Start menu's defaults, taskbar groups, Certificates (branch `next`, repo 4239ab03, extras 114)
 
