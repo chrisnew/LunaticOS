@@ -29,7 +29,7 @@ LOG.md ends this).
 
 | What | Waits for |
 |---|---|
-| Burning CDs (`plans/disc-burning.md`, tasks 1 to 3 in `next` since 2026-12-28 with Wine L0061) | its tasks 4 to 6; what is there shows nothing by itself |
+| Burning CDs (`plans/disc-burning.md`, tasks 1 to 4 in `next`, the last since 2026-12-30, with Wine L0061) | its tasks 5 and 6; without them the prefix knows no recorder, and what is there shows nothing by itself |
 
 ## To add
 
