@@ -58,6 +58,19 @@ frame lost for good). TCP through the hotspot back to the development machine wa
 **As built, on the EeePC** (2026-12-30): `wifi-setup` took 147 s there. The module that DKMS built loads, joined three times in 1.4 to 1.7 s, answered
 60 of 60 pings to the router and sent 32 to 36 Mbit/s; the kernel log shows no errors. Not tried yet: a restart.
 
+## Open: a third bug, pull request 1 at winhistory/brcmsmac
+
+By crazycusti (head ed805c4, 2026-12-30). When the driver gives up on a frame, it does not clear `ini->txretry[index]`, so a later frame with the same index
+has one try instead of several, until one is acknowledged. **The bug is there** in our copy and in Linux's (read in the source); the fix is one line. It builds for the EeePC's kernel, its
+patches give the same source, and it merges without conflicts. It leaves the DKMS version at 7.3.4.1.
+
+**The user's yes (2026-12-30):** test it on the EeePC; if it works, merge the pull request, tell its author there, and merge `wifi-driver` into `next`.
+**Waits for the EeePC:** it could not be reached that afternoon (cable unplugged, `ssh cr-eeepc` timed out), so nothing is merged and nothing written there.
+
+1. Test: `tools/eeepc/wifi-retrytest.sh 2` (its head says what it needs), over the cable. Expected at `miss=1`: "before" goes on losing frames, "fixed" loses none; at the last `miss=0` both send as at first.
+2. Merge the pull request, raise `PACKAGE_VERSION` there (7.3.4.2, also in the README) and thank @crazycusti in a comment, with the result.
+3. The same line in `third_party/brcmsmac/ampdu.c` and `ORIGIN.md`, a new `PACKAGE_VERSION`, `wifi-setup` on the EeePC, `LOG.md`; then merge into `next`.
+
 ## D1: what to do for the event, where the card may not join at all?
 
 | Option | What it means |

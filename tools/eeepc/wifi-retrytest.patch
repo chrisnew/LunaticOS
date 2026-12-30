@@ -1,0 +1,32 @@
+--- a/brcmsmac/ampdu.c
++++ b/brcmsmac/ampdu.c
+@@ -14,6 +14,7 @@
+  * CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+  */
+ #include <net/mac80211.h>
++#include <linux/module.h>
+ 
+ #include "rate.h"
+ #include "scb.h"
+@@ -798,6 +799,10 @@
+ 	}
+ }
+ 
++/* test: 1 = the first try of each frame is missed, 2 = every try */
++static int testmiss;
++module_param(testmiss, int, 0644);
++
+ static void
+ brcms_c_ampdu_dotxstatus_complete(struct ampdu_info *ampdu, struct scb *scb,
+ 			      struct sk_buff *p, struct tx_status *txs,
+@@ -921,6 +926,10 @@
+ 				     "tid %d seq %d, start_seq %d, bindex %d set %d, index %d\n",
+ 				     tid, seq, start_seq, bindex,
+ 				     block_acked, index);
++			if (testmiss == 2 || (testmiss == 1 &&
++			    tx_info->status.rates[0].count <= 1 &&
++			    !tx_info->status.rates[1].count))
++				block_acked = 0;
+ 			/* if acked then clear bit and free packet */
+ 			if (block_acked) {
+ 				ini->txretry[index] = 0;
