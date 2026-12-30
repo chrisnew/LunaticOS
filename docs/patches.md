@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 420 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 421 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -584,6 +584,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0068 | winex11, win32u: Xft's `antialias` and `rgba` are read once for each display, and a font keeps the glyph numbers of the last 128 characters. From upstream | no | maybe |
 | U0069 | win32u: 48 unused fonts are kept, not about 10, with at most 2 MB of glyphs beyond 5 sets, and a font added or removed is noticed at once. Beside L0004, which keeps the metrics of the non-client fonts (`tests/font-cache.c`). From upstream | yes | no |
 | U0070 | winex11: up to three segments of shared memory of released window surfaces, 20 MB in all, are kept for 30 seconds and used again when a window changes its size. From upstream | yes | no |
+| U0079 | kernelbase, mountmgr.sys: the mount manager counts the changes of the drives in a named section; a drive's type stands while that count does, its root is there, and for one second. XP's Explorer asks for every type more than a hundred times for each folder window, and each answer opened the root and asked the mount manager (`tests/remembered-answers.c`). U0071 builds on it. From upstream | yes | no |
 | U0071 | kernelbase: the answer of `GetVolumeInformation` for an optical drive stands for half a second or until the drives change. A folder window asked twice, 30 to 55 ms each, and the server answered nobody meanwhile. From upstream | yes | no |
 | U0072 | kernelbase: `GetLogicalDrives` gets the devices in one reply and not one by one, about 45 requests; XP's Explorer calls it six times when it starts. From upstream | no | good |
 | U0073 | gdiplus: drawing onto a bitmap of 24 or 32 bits blends a row at a time and not with two calls for each pixel; the pixels are the same. From upstream | no | good |
