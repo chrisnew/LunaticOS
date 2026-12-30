@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 373 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 374 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -430,6 +430,7 @@ comctl32 switching, 0130's and 0131's control checks, 0132's system icon loading
 | 0218 | comctl32: a Wizard97 page change repaints the sheet above its bottom line when the wizard has a watermark; only the header band was repainted, and the pages after XP's Add Network Place Wizard's welcome page kept strips of its watermark beside and below them. It belongs with 0001–0011 | no | maybe |
 | 0219 | urlmon: a UNC path to a server without dots (`\\laptop\Public`) is in the Local intranet zone while ZoneMap's `UNCAsIntranet` is on (the default; Wine registered it but did not read it); names with dots and addresses stay Internet. XP's My Network Places grouped such a place under "The Internet" (`tests/unc-zone.c`). It belongs with 0001–0011 | no | good |
 | L0095 | urlmon: a URL of a protocol without a handler gives `INET_E_UNKNOWN_PROTOCOL`, as documented, where Wine gave `MK_E_SYNTAX`. A browser window that gets it runs the program registered for the protocol: `sftp://nas/files` or `mailto:` in the address bar of XP's Explorer showed "The page cannot be displayed" (`tests/url-unknown-protocol.c`; [plan](../plans/network-folders.md)). It belongs with 0001–0011 | no | good |
+| L0096 | urlmon: an FTP folder that a browser window goes to (a path that ends in a slash or in a name without a dot, not a download) gives `INET_E_UNKNOWN_PROTOCOL` as well, so that the shell opens it with the program for `ftp`. Wine's FTP protocol knows files only, and the window stayed as it was (`tests/url-unknown-protocol.c`) | `WIN4WINE_EXTERNAL_SHELL` | no |
 
 ### XP's settings dialogs set up Linux (0220–; from upstream win4wine)
 

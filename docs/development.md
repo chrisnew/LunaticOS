@@ -256,7 +256,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/system-stores.c` | The names of the certificate stores, that the machine's Root is listed once (Wine patch L0081), that a changed property is saved (L0083) and that certificates are found by purpose (L0089). In the bench, headless is enough |
 | `tests/netbrowse.c` | Browsing as XP's shell does it (Wine patch 0175 and `lunaticnp.dll`): the workgroup, its computers, shares, what a path stands for and what holds it, connections without a drive letter. In the bench with `bench.sh smb` |
 | `tests/net-providers.c` | `mpr.dll` with several network providers (Wine patch L0094): whose error is reported, Cancel, and the list of connected drives, with two made-up providers from the same file, in both orders. Needs no session and no network |
-| `tests/url-unknown-protocol.c` | `urlmon.dll`'s answer for a URL of a protocol nobody handles (Wine patch L0095). Needs no server |
+| `tests/url-unknown-protocol.c` | `urlmon.dll`'s answer for a URL of a protocol nobody handles (Wine patch L0095), and for an FTP folder in the shell sessions (L0096; run it again with `WIN4WINE_EXTERNAL_SHELL=1`). Needs no server |
 | `tests/network_places.py` | My Network Places: names, URLs, mDNS, SSDP and UPnP descriptions (hostile ones too), the shortcuts per device, and which files are touched; the C watch with a local HTTP server and a stand-in Avahi on a private bus; no Wine, no network |
 | `tests/linuxcols.py` | The plain C part of XP Explorer's Linux columns: the permissions as `ls -l` writes them, user and group names, the paths left alone (host gcc; no Wine, no X) |
 | `tests/recovery_integration.py CONFIG.json` | Switching over when the shell crashes |
