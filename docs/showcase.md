@@ -736,6 +736,36 @@ While the other computer is away the drive shows as disconnected, and opening it
 
 *Bench, with a Samba server in a second container (`tools/bench/bench.sh smb`), 2026-11-28 (repo 8c99399).*
 
+## Folders on SFTP, WebDAV, FTP and NFS servers
+
+XP's network windows open the files of servers that are not Windows computers ([plans/network-folders.md](../plans/network-folders.md)).
+Those that announce themselves are in My Network Places as **Files on** and their name.
+
+<img src="images/showcase/servers-places.png" alt="My Network Places with Files on nas over FTP, NFS, SFTP and WebDAV, the computer laptop and SSH on nas" width="798" />
+
+**Entire Network** has a network for each protocol. XP itself had the Microsoft Windows Network and the Web Client Network, and NFS as an
+extra from Microsoft; the other two are ours, built the same way.
+
+<img src="images/showcase/servers-entire-network.png" alt="Entire Network with FTP Network, Microsoft Windows Network, NFS Network, SFTP Network and Web Client Network" width="798" />
+
+An address typed into the address bar or Run, here `sftp://visitor@nas/srv/files`, opens the folder with thumbnails and picture tasks.
+
+<img src="images/showcase/servers-folder.png" alt="A folder window on \\nas@SFTP\srv\files with thumbnails of pictures and XP's picture tasks" width="798" />
+
+**Map Network Drive** takes the addresses too.
+
+<img src="images/showcase/servers-map.png" alt="XP's Map Network Drive wizard with drive Y: and the folder sftp://visitor@nas/" width="447" />
+
+A server that this computer does not know is asked about first, with No as the default.
+
+<img src="images/showcase/servers-alert.png" alt="A Security Alert: this computer has not connected to nas before, the fingerprint of its key, and the question whether to trust it" width="600" />
+
+The drives come back at the next logon, as those on Windows computers do.
+
+<img src="images/showcase/servers-computer.png" alt="My Computer with five network drives, on WebDAV, SFTP, NFS, FTP and secure WebDAV folders of nas" width="798" />
+
+*Bench, with the servers in a second container (`tools/bench/bench.sh files`), 2026-12-30 (repo 47c298a1).*
+
 ## Encrypted USB drives
 
 Plugging in a LUKS-encrypted stick asks for its password, in XP's "Unlock Computer" layout. With the right one the stick

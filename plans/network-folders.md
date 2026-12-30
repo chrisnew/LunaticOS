@@ -1,12 +1,11 @@
 # Plan: network folders over SFTP, WebDAV, FTP and NFS
 
 Status (2026-12-30): in work on branch `network-folders` (made from `next`, merged back into it; the user confirmed `next`
-on 2026-12-29). Done on the bench: tasks 0 to 8 but for what the table says: Map Network Drive, My Network Places, Entire Network,
-Run and the address bar reach SFTP, WebDAV, FTP and NFS folders, with the Security Alert, the password box, Disconnect, reconnection at
-logon and the watch over servers that go away. Next: 7b (a look at Add a network place), the other protocols typed in the wizard, 8b
-(help), 10 (showcase), then the merge into `next`. Decisions D1 to D4 were answered by the user on 2026-12-06
-([Decisions](#decisions)); PR #4 is closed with a pointer here (task 9 is open to its author). Nothing is on the EeePC (not before the
-user's drive swap there is finished, and not without a yes), and nothing is pushed.
+on 2026-12-29). Tasks 0 to 8b are done on the bench: Map Network Drive, My Network Places, Entire Network, Run and the address bar reach
+SFTP, WebDAV, FTP and NFS folders, with the Security Alert, the password box, Disconnect, reconnection at logon and the watch over
+servers that go away; the help and the showcase have it. Next: the merge into `next`, and then task 10 on the EeePC (not before the
+user's drive swap there is finished, and not without a yes). Decisions D1 to D4 were answered by the user on 2026-12-06
+([Decisions](#decisions)); PR #4 is closed with a pointer here (task 9 is open to its author).
 
 Goal: XP's own network UI reaches servers that are not SMB the way it already reaches SMB ([plans/samba.md](samba.md)):
 
@@ -84,8 +83,8 @@ them. Whether XP's shell accepts such a server name (it may check it as a comput
 | `ftp://host:2121/pub` | `\\host@FTP@2121\pub` | `ftp://host:2121/pub` |
 | `nfs://host/export` | `\\host@NFS\export` | `nfs://host/export` |
 
-The user name never goes into the UNC name. `HKCU\Network\X\RemotePath` holds what was typed, the URL with its user: mpr writes it
-and hands it back at logon, so reconnecting works through the same `xptray.exe` code. The drive itself is on the UNC name.
+The user name never goes into the UNC name. `HKCU\Network\X\RemotePath` holds the UNC name as well (since 2026-12-30, Wine L0097;
+before, the URL as it was typed), and `net-connect` remembers as whom the server was connected last.
 
 **The start of a server** needs a share name, since a drive letter is on `\\server\share`: `SftpRoot` and `FtpRoot`, after
 WebDAV's `DavWWWRoot` (`ftp://host/` ↔ `\\host@FTP\FtpRoot`). `sftp://user@host` without a path means the user's home folder
@@ -150,15 +149,15 @@ Explorer. `http(s)://` stays the browser's: WebDAV over HTTP is only reached thr
 | 1b | Wine L0094: mpr keeps the answer of the provider that knew the name | done 2026-12-30 | bench | 131e8ee0 | `tests/net-providers.c`; since task 2 in the session too |
 | 2 | Providers per protocol, "Security Alert" | done 2026-12-30 | bench | the commit that says so | `tests/netfolders.c`; the Security Alert and the password box seen in the wizard |
 | 3 | SFTP: map, disconnect, reconnect at logon, netdrive-watch port, `openssh-client` in setup.sh | done 2026-12-30 | bench | the commit that says so | `tests/netdrive_watch.py`; [Findings](#findings) |
-| 4 | WebDAV (`dav`, `davs`) | done 2026-12-30 | bench | the commit that says so | the same probe; typed in the wizard only for SFTP so far |
-| 5 | FTP | done 2026-12-30 | bench | the commit that says so | the same probe; typed in the wizard only for SFTP so far |
-| 6 | NFS | done 2026-12-30 | bench | the commit that says so | the same probe; typed in the wizard only for SFTP so far |
+| 4 | WebDAV (`dav`, `davs`) | done 2026-12-30 | bench | the commit that says so | the same probe; typed in the wizard too |
+| 5 | FTP | done 2026-12-30 | bench | the commit that says so | the same probe; typed in the wizard too |
+| 6 | NFS | done 2026-12-30 | bench | the commit that says so | the same probe; typed in the wizard too |
 | 7 | Discovery: network-places.c kinds, Entire Network per provider, "Files on NAME" | done 2026-12-30 | bench | the commit that says so | [Findings](#discovery-and-typed-addresses-tasks-7-and-8-2026-12-30); `tests/network_places.py` |
-| 7b | Add a network place with these addresses | open | - | - | only a look at first |
+| 7b | Add a network place with these addresses | done 2026-12-30 (looked at) | bench | the commit that says so | takes the UNC names, not the addresses; [Findings](#add-a-network-place-and-names-after-a-logon-task-7b-2026-12-30) |
 | 8 | URL protocols for Run and the address bar | done 2026-12-30 | bench | the commit that says so | Wine L0095, L0096; `tests/url-unknown-protocol.c`; same findings |
-| 8b | Help and Support: a section on connecting to such servers; a line in `problems.htm` if a limit stays | open | - | - | with task 3 or 4 |
+| 8b | Help and Support: a page on connecting to such servers | done 2026-12-30 | bench | 47c298a1 | `servers.htm`, with a link in `sharing.htm`; the limits are on that page |
 | 9 | Server side (PR #4's idea, done the way "PR #4" below says) | open, for PR #4's author or later | - | - | D4 |
-| 10 | Showcase, architecture.md, IDEAS.md, EeePC deploy and timing | open | - | - | ask before the EeePC |
+| 10 | Showcase, architecture.md, EeePC deploy and timing | showcase and architecture.md done 2026-12-30; EeePC open | bench | the commit that says so | [showcase](../docs/showcase.md#folders-on-sftp-webdav-ftp-and-nfs-servers); ask before the EeePC |
 
 ### Task 0: probes on the bench
 
@@ -317,3 +316,16 @@ Left as they are:
   not ask for a connection there. `\\laptop\Public` first, then it works. The same holds for a deep WebDAV or NFS UNC name that
   is neither announced nor was connected before; its address (`davs://…`) works.
 - A program connected to a deep folder through its first one ends the connection by the deep name.
+
+### Add a network place, and names after a logon (task 7b, 2026-12-30)
+
+- **The wizard takes UNC names**, of a server's first folder whether it is connected or not (`\\nas@SFTP\home`), and of a deeper one once that
+  is connected. The places are in My Network Places and open after a logon with nothing connected, as the user of the last time.
+- **It takes no address**: "The folder you entered does not appear to be valid" for `sftp://`, and for `ftp://` and `https://` as well,
+  although its text names them. XP had Web Folders and FTP folders for those, which are not here. Left so: the help says to open
+  the address first and to use the name from the address bar.
+- **After a logon, drives were called "Network Drive (Y:)"** for good, all but the first to connect: the shell makes a remembered drive's
+  entry from `HKCU\Network` before it is connected, and makes no name of an address. Wine L0097 has mpr remember the UNC name.
+  Announcing the drive as gone and come back did not help.
+- The user of `sftp://visitor@nas` is lost with that, so `net-connect` keeps it (`network-folders`, `op=user`).
+- Wine's `net use` cannot map or disconnect (known, architecture.md).
