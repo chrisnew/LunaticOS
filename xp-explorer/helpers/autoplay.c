@@ -2,6 +2,7 @@
  *
  *   autoplay.exe E:             xptray.exe starts it for each USB stick, memory
  *                               card and mounted disc image that arrives
+ *   autoplay.exe D: --blank     for a blank disc in a burner
  *   autoplay.exe PATH [--disc]  the same for a folder, as if it were a stick
  *                               (or with --disc a CD), for trying it out
  *
@@ -15,16 +16,22 @@
  * stick or memory card: those are other people's, and Windows 7 stopped running
  * it from them for the same reason. Shift held while the drive arrives skips
  * both. Otherwise the drive's files are looked at, two folders deep, and XP's
- * dialog offers what fits; a disc with nothing it knows opens in a window. What
+ * dialog offers what fits; a disc with nothing it knows opens in a window. A blank disc's
+ * offers its folder, where files wait to be written (plans/disc-burning.md). A program in front
+ * that expects the disc itself is asked first (QueryCancelAutoPlay), as XP did: the CD Writing
+ * Wizard, or a setup program that wants its second disc. What
  * "Always do the selected action" keeps is in XP's own place for it,
  * UserChosenExecuteHandlers. Public Win32 APIs only. */
 #ifndef UNICODE
 #define UNICODE
 #endif
+#define COBJMACROS
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <commctrl.h>
+#include <ole2.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <shlwapi.h>
 #include <winioctl.h>
 #include <dbt.h>
@@ -37,6 +44,9 @@
  * label and an empty address bar, and keeps them. On the bench 2.6 s were too
  * short and 3.2 s enough. */
 #define SETTLE_MS 3500
+/* And after a blank disc went in: it looks after 5 s whether it can be written to, and at our answer
+ * to its own AutoPlay, so this program stays until then. */
+#define BLANK_SETTLE_MS 8000
 /* How long looking at the files may take: the dialog must not wait for a large stick. */
 #define SCAN_MS 700
 
@@ -44,6 +54,7 @@
 #define MUSIC    2
 #define VIDEO    4
 #define OTHER    8
+#define BLANK    16
 
 #define CHOSEN L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\AutoplayHandlers\\UserChosenExecuteHandlers"
 #define WMP_HANDLER L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\AutoplayHandlers\\Handlers\\MSPlayMediaOnArrival"
@@ -309,6 +320,13 @@ static void add_player(const WCHAR *file)
 
 static void build_actions(void)
 {
+    if (found == BLANK)
+    {
+        shell_action(OPEN_FOLDER, L"MSCDBurningOnArrival", 17169, L"Open writable CD folder",
+                     17170, L"Windows Explorer", 5);
+        shell_action(NOTHING, L"MSTakeNoAction", 17168, L"Take no action", 0, NULL, 338);
+        return;
+    }
     if (found == PICTURES)
         shell_action(SLIDESHOW, L"MSShowPicturesOnArrival", 17156, L"View a slideshow of the images",
                      17157, L"Windows Picture and Fax Viewer", 249);
@@ -359,12 +377,24 @@ static void start_slideshow(DWORD process)
     PostMessageW(viewer.window, WM_KEYUP, VK_F11, 0xc0000001);
 }
 
+/* Lets MS pass since the start. COM's calls come as messages. */
+static void settle(DWORD ms)
+{
+    ULONGLONG now;
+    MSG message;
+
+    while ((now = GetTickCount64()) - started < ms)
+    {
+        MsgWaitForMultipleObjects(0, NULL, FALSE, (DWORD)(started + ms - now), QS_ALLINPUT);
+        while (PeekMessageW(&message, NULL, 0, 0, PM_REMOVE)) DispatchMessageW(&message);
+    }
+}
+
 static void open_folder(void)
 {
     static const WCHAR explorer[] = L"C:\\xp\\xp-explorer.exe";
     WCHAR line[MAX_PATH + 40];
-    ULONGLONG waited = GetTickCount64() - started;
-    if (drive >= 0 && waited < SETTLE_MS) Sleep((DWORD)(SETTLE_MS - waited));
+    if (drive >= 0) settle(found == BLANK ? BLANK_SETTLE_MS : SETTLE_MS);
     /* XP's Explorer takes a quoted path as it is, with a backslash before the quote. */
     swprintf(line, ARRAYSIZE(line), L"\"%ls\" \"%ls\"", explorer, root);
     start_program(explorer, line);
@@ -470,11 +500,16 @@ static INT_PTR CALLBACK dialog_proc(HWND dialog, UINT message, WPARAM wparam, LP
         {
             const WCHAR *file = found == PICTURES ? first_picture : found == MUSIC ? first_music : first_video;
             SHFILEINFOW info = {0};
-            if (found == PICTURES) xp_string(17161, L"Pictures", type, ARRAYSIZE(type));
+            if (found == BLANK)
+            {
+                xp_string(17166, L"Blank CD", type, ARRAYSIZE(type));
+                SendDlgItemMessageW(dialog, ITEM_TYPE_ICON, STM_SETICON, (WPARAM)xp_icon(12, 16), 0);
+            }
+            else if (found == PICTURES) xp_string(17161, L"Pictures", type, ARRAYSIZE(type));
             else if (found == MUSIC) xp_string(17162, L"Music files", type, ARRAYSIZE(type));
             else xp_string(17163, L"Video files", type, ARRAYSIZE(type));
             SetDlgItemTextW(dialog, ITEM_TYPE_NAME, type);
-            if (SHGetFileInfoW(file, 0, &info, sizeof(info), SHGFI_ICON | SHGFI_SMALLICON))
+            if (found != BLANK && SHGetFileInfoW(file, 0, &info, sizeof(info), SHGFI_ICON | SHGFI_SMALLICON))
                 SendDlgItemMessageW(dialog, ITEM_TYPE_ICON, STM_SETICON, (WPARAM)info.hIcon, 0);
         }
         /* XP's list view shows the actions as tiles of two lines; here a list
@@ -538,7 +573,7 @@ static INT_PTR CALLBACK dialog_proc(HWND dialog, UINT message, WPARAM wparam, LP
 /* Asks which action to take; -1 for none. */
 static int ask(void)
 {
-    int id = found == PICTURES || found == MUSIC || found == VIDEO ? DIALOG_CONTENT : DIALOG_MIXED;
+    int id = found == PICTURES || found == MUSIC || found == VIDEO || found == BLANK ? DIALOG_CONTENT : DIALOG_MIXED;
     HRSRC resource = xp_shell ? FindResourceW(xp_shell, MAKEINTRESOURCEW(id), (LPCWSTR)RT_DIALOG) : NULL;
     const DLGTEMPLATE *template = resource ? LockResource(LoadResource(xp_shell, resource)) : NULL;
     if (!template) return -1;
@@ -546,11 +581,88 @@ static int ask(void)
     return chosen;
 }
 
+/* ---- who else has a say -------------------------------------------------- */
+
+/* XP's AutoPlay asks two ways whether it may: the window in front, with the message
+ * QueryCancelAutoPlay, and whoever has put an IQueryCancelAutoPlay into COM's table of running
+ * objects, as XP's CD Writing Wizard does while it is open. */
+
+static HRESULT WINAPI silence_QueryInterface(IQueryCancelAutoPlay *iface, REFIID id, void **out)
+{
+    *out = IsEqualIID(id, &IID_IUnknown) || IsEqualIID(id, &IID_IQueryCancelAutoPlay) ? iface : NULL;
+    return *out ? S_OK : E_NOINTERFACE;
+}
+
+static ULONG WINAPI silence_AddRef(IQueryCancelAutoPlay *iface) { (void)iface; return 2; }
+static ULONG WINAPI silence_Release(IQueryCancelAutoPlay *iface) { (void)iface; return 1; }
+
+static HRESULT WINAPI silence_AllowAutoPlay(IQueryCancelAutoPlay *iface, LPCWSTR path, DWORD content, LPCWSTR label,
+                                            DWORD serial)
+{
+    (void)iface; (void)content; (void)label; (void)serial;
+    /* Ours is for this drive only. */
+    return path && (path[0] | 0x20) - L'a' == drive ? S_FALSE : S_OK;
+}
+
+static IQueryCancelAutoPlayVtbl silence_methods =
+    {silence_QueryInterface, silence_AddRef, silence_Release, silence_AllowAutoPlay};
+static IQueryCancelAutoPlay silence = {&silence_methods};
+
+static BOOL cancelled(DWORD content)
+{
+    HWND front = GetForegroundWindow();
+    DWORD_PTR answer = 0;
+    IRunningObjectTable *table;
+    IMoniker *moniker;
+    IUnknown *object;
+    IQueryCancelAutoPlay *other;
+    BOOL no = FALSE;
+
+    if (front && SendMessageTimeoutW(front, RegisterWindowMessageW(L"QueryCancelAutoPlay"), drive, content,
+                                     SMTO_ABORTIFHUNG, 3000, &answer) && answer) return TRUE;
+    if (FAILED(GetRunningObjectTable(0, &table))) return FALSE;
+    if (SUCCEEDED(CreateClassMoniker(&CLSID_QueryCancelAutoPlay, &moniker)))
+    {
+        if (IRunningObjectTable_GetObject(table, moniker, &object) == S_OK)
+        {
+            no = TRUE; /* also if it cannot be asked */
+            if (SUCCEEDED(IUnknown_QueryInterface(object, &IID_IQueryCancelAutoPlay, (void **)&other)))
+            {
+                HRESULT hr = IQueryCancelAutoPlay_AllowAutoPlay(other, root, content, L"", 0);
+                no = hr == S_FALSE || FAILED(hr);
+                IQueryCancelAutoPlay_Release(other);
+            }
+            IUnknown_Release(object);
+        }
+        IMoniker_Release(moniker);
+    }
+    IRunningObjectTable_Release(table);
+    return no;
+}
+
+/* XP's shell opens a blank disc's folder by itself 5 s after it heard of the disc, unless this
+ * is there then: the dialog asks instead. */
+static void silence_shell(void)
+{
+    IRunningObjectTable *table;
+    IMoniker *moniker;
+    DWORD cookie;
+
+    if (FAILED(GetRunningObjectTable(0, &table))) return;
+    if (SUCCEEDED(CreateClassMoniker(&CLSID_QueryCancelAutoPlay, &moniker)))
+    {
+        IRunningObjectTable_Register(table, ROTFLAGS_REGISTRATIONKEEPSALIVE, (IUnknown *)&silence, moniker, &cookie);
+        IMoniker_Release(moniker);
+    }
+    IRunningObjectTable_Release(table);
+}
+
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, WCHAR *unused, int show)
 {
     INITCOMMONCONTROLSEX controls = {sizeof(controls), ICC_STANDARD_CLASSES | ICC_LISTVIEW_CLASSES};
     const WCHAR *event;
-    WCHAR **argv, kept[64] = L"";
+    WCHAR **argv, kept[64] = L"", line[MAX_PATH + 16];
+    BOOL blank;
     DWORD size = sizeof(kept);
     int argc, action = -1;
     (void)instance; (void)previous; (void)unused; (void)show;
@@ -575,31 +687,43 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, WCHAR *unused, int s
         stick = !disc;
     }
     if (GetAsyncKeyState(VK_SHIFT) & 0x8000) return 0;
-    if (!exists(root)) return 1;
+    blank = drive >= 0 && argc > 2 && !wcscmp(argv[2], L"--blank");
+    if (!blank && !exists(root)) return 1;
+    wcscpy(line, root);
+    wcscat(line, L"autorun.inf");
+    CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    if (drive >= 0 && cancelled(blank ? ARCONTENT_BLANKCD : exists(line) ? ARCONTENT_AUTORUNINF : ARCONTENT_UNKNOWNCONTENT)) return 0;
     InitCommonControlsEx(&controls);
     xp_shell = LoadLibraryExW(L"C:\\xp\\native\\shell32.dll", NULL, LOAD_LIBRARY_AS_DATAFILE);
 
-    if (disc && !stick && autorun()) return 0;
-    scan(root, 1);
+    if (!blank && disc && !stick && autorun()) return 0;
+    if (blank)
+    {
+        found = BLANK;
+        silence_shell();
+    }
+    else scan(root, 1);
     /* A disc with nothing to play or show: its window, which is what mounting it was for. */
-    if (disc && !stick && !(found & (PICTURES | MUSIC | VIDEO)))
+    if (!blank && disc && !stick && !(found & (PICTURES | MUSIC | VIDEO)))
     {
         open_folder();
         return 0;
     }
     build_actions();
     event = found == PICTURES ? L"ShowPicturesOnArrival" : found == MUSIC ? L"PlayMusicFilesOnArrival" :
-            found == VIDEO ? L"PlayVideoFilesOnArrival" : L"MixedContentOnArrival";
+            found == VIDEO ? L"PlayVideoFilesOnArrival" : found == BLANK ? L"HandleCDBurningOnArrival" :
+            L"MixedContentOnArrival";
     if (!RegGetValueW(HKEY_CURRENT_USER, CHOSEN, event, RRF_RT_REG_SZ, NULL, kept, &size))
         for (int i = 0; i < action_count; i++)
             if (!wcscmp(actions[i].handler, kept)) action = i;
     if (action < 0)
     {
-        if ((action = ask()) < 0) return 0;
-        if (always)
+        action = ask();
+        if (action >= 0 && always)
             RegSetKeyValueW(HKEY_CURRENT_USER, CHOSEN, event, REG_SZ, actions[action].handler,
                             (DWORD)(wcslen(actions[action].handler) + 1) * sizeof(WCHAR));
     }
-    perform(&actions[action]);
+    if (action >= 0) perform(&actions[action]);
+    if (blank) settle(BLANK_SETTLE_MS);
     return 0;
 }

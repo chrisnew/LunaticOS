@@ -13,7 +13,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
         gir1.2-glib-2.0 gir1.2-gtk-3.0 gir1.2-pango-1.0 gir1.2-gdkpixbuf-2.0 librsvg2-common \
         libxcb1-dev libxcb-composite0-dev libxcb-damage0-dev libxcb-shape0-dev libxcb-xtest0-dev libxcb-randr0-dev \
         libglib2.0-dev libgdk-pixbuf-2.0-dev libcairo2-dev libpango1.0-dev libx11-dev libxcursor-dev pkg-config \
-        cabextract p7zip-full locales dbus procps libgl1-mesa-dri mesa-utils udisks2 \
+        cabextract p7zip-full locales dbus procps libgl1-mesa-dri mesa-utils udisks2 xorriso \
         libglib2.0-bin gvfs gvfs-backends gvfs-fuse smbclient samba gnome-keyring libsecret-tools iproute2 \
         avahi-daemon avahi-utils cups cups-client printer-driver-cups-pdf network-manager-gnome \
         imagemagick gstreamer1.0-plugins-base gstreamer1.0-plugins-good pulseaudio pulseaudio-utils xdg-user-dirs bluez sane-utils ufw timeshift openssh-server unattended-upgrades \

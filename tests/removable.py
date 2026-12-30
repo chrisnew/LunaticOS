@@ -49,7 +49,7 @@ if sys.argv[2] == '--disk-in-use':
 if sys.argv[2] == '--not-formatted':
     open(os.path.join(directory, 'not-formatted'), 'a').write(sys.argv[3] + '\n')
     sys.exit(0)
-if sys.argv[2] in ('--disc', '--no-disc'):
+if sys.argv[2] in ('--disc', '--blank-disc', '--no-disc'):
     open(os.path.join(directory, 'discs'), 'a').write(' '.join(sys.argv[2:]) + '\n')
     sys.exit(0)
 base = os.path.join(directory, str(len([n for n in os.listdir(directory) if n.endswith('.args')]) + 1))
@@ -393,7 +393,7 @@ class Removable(unittest.TestCase):
         self.assertFalse(discs.exists())            # nothing happened yet
         told = []
         # Blank, out, another blank one, one with files right after it, out
-        for change, option in (((1,), '--disc'), ((0,), '--no-disc'), ((2,), '--disc'), ((3, False), '--disc'),
+        for change, option in (((1,), '--blank-disc'), ((0,), '--no-disc'), ((2,), '--blank-disc'), ((3, False), '--disc'),
                                ((0,), '--no-disc')):
             put_in(*change)
             told.append(f'{option} D:')

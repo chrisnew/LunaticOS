@@ -9,6 +9,21 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Writing CDs with XP's own wizard
+
+With a CD burner plugged in, XP writes CDs as it always did: a blank disc brings up AutoPlay's "Blank CD", files that are sent or copied
+to the drive wait in its folder, and "Write these files to CD" starts XP's CD Writing Wizard. A disc takes more files later, and a CD-RW
+can be erased. Behind the wizard is a server of ours for XP's burning interface, and Debian's `xorriso` writes the disc
+([how it works](architecture.md#writing-cds-xp-explorerhelpersimapic-sessiondisc-burnc), [plan](../plans/disc-burning.md)).
+
+<img src="images/showcase/cd-writing-folder.png" alt="The folder of the CD Garden 2004 (D:) with CD Writing Tasks on the left, two files under Files Ready to Be Written to the CD, and two folders and three files under Files Currently on the CD" width="800" />
+
+<img src="images/showcase/cd-writing-wizard.png" alt="CD Writing Wizard: Writing the data files to the CD, a progress bar three quarters full, Estimated time left: 15 seconds" width="503" />
+
+<img src="images/showcase/cd-writing-blank-cd.png" alt="AutoPlay for a Blank CD in CD Drive (D:): Open writable CD folder using Windows Explorer, or Take no action" width="347" />
+
+*Bench, 2026-12-30, with a stand-in for the burner.*
+
 ## Internet and E-mail follow Linux
 
 "Internet" and "E-mail" at the top of the Start menu are Linux's default web browser and mail program, and stay so when that is changed in Linux.

@@ -861,7 +861,7 @@ follows `WM_DEVICECHANGE` and uses Windows APIs only, so it treats sticks, cards
 ### AutoPlay and AutoRun (`xp-explorer/helpers/autoplay.c`)
 
 `xptray.exe` starts `autoplay.exe E:` for each drive that arrives. XP's own AutoPlay is the Shell Hardware Detection
-service (`shsvcs.dll`), which hears of drives through volume device interfaces; Wine's `mountmgr` publishes none, so it
+service (`shsvcs.dll`), which hears of drives through volume device interfaces; Wine's `mountmgr` publishes none of those, so it
 would hear nothing. Ours is built to look like it.
 
 - **AutoRun**: a disc image or CD with an `autorun.inf` runs its `open=` or `shellexecute=` line from its root, with no
@@ -880,7 +880,38 @@ would hear nothing. Ours is built to look like it.
 - **"Always do the selected action"** is kept where XP keeps it
   (`HKCU\...\Explorer\AutoplayHandlers\UserChosenExecuteHandlers`, one value per content type). With
   `"removable": {"forget_autoplay": true}` the session forgets it at each logon.
+- **A blank disc** (`--blank`, from `xptray.exe --blank-disc D:`) has XP's dialog for a "Blank CD", with "Open writable CD folder". XP's
+  shell would open D: by itself some seconds later, whatever is chosen; it asks the running object table first
+  (`IQueryCancelAutoPlay`), so ours says no there for this drive. Ours asks the same table and the window in front, as XP's does:
+  the CD Writing Wizard waits for a disc without an AutoPlay window over it.
 - `autoplay.exe PATH [--disc]` tries a folder as a stick (or a disc).
+
+### Writing CDs (`xp-explorer/helpers/imapi.c`, `session/disc-burn.c`)
+
+XP's own CD Writing Wizard, the folder "Files Ready to Be Written to the CD" and "Erase this CD-RW" ([plan](../plans/disc-burning.md)).
+XP's shell is only a client of the COM interface IMAPI 1, and Wine has no server for it. Ours burns with Debian's `xorriso`:
+
+```
+XP's shell ── IMAPI ──► C:\xp\bin\imapi.exe ── request ──► disc-burn ──► xorriso ──► /dev/sr0
+     ▲                                                          └──────► UDisks2 (unmount, eject)
+     └── WM_DEVICECHANGE ◄── xptray.exe --disc, --blank-disc, --no-disc ◄── removable (watches UDisks2)
+```
+
+- **Which drive writes** the shell finds out by itself, at logon and when a drive arrives: it lists the device interface
+  `{1186654D-47B8-48B9-BEB9-7DF113AE3C67}`, which XP's driver `imapi.sys` gives to burners. Wine's `mountmgr` makes it for drives that
+  UDisks2 calls writing (Wine L0101). The shell keeps the answer in the registry under the volume's GUID, so a burner's volume has a
+  GUID of its own. Without a burner no server is started.
+- **The drive is there without a disc**, and stays when one comes out (Wine L0100).
+- **Discs**: Wine tells programs of discs with files only. `session/removable.c` sees every change in a burner and has `xptray.exe` send
+  the shell the message; 5 s later the shell asks the server what disc it is.
+- **The server** starts with the first call and ends 10 s after its last client. The files are copied to `~/.cache/win4wine` first, as
+  XP copies them, and only then is the disc touched.
+- **`disc-burn`** checks for itself that the device is a CD drive, for the kernel and for UDisks2. It keeps the computer awake while a
+  disc is written or erased, also with the lid closed (logind's `Inhibit`), and reads the disc again afterwards.
+- **What waits** is in XP's place, `Local Settings\Application Data\Microsoft\CD Burning`. Files that come from the same drive letter are
+  hard links there, so they need no room; the wizard's last page empties the folder. Dragging a file from drive C: onto the
+  CD drive *moves* it, by XP's rule for one and the same drive; Send To, Copy and Paste, and dragging with Ctrl copy.
+- XP's last page says "CD software developed under license from Roxio, Inc.". That is XP's text; nothing of Roxio's writes here.
 
 ## Network drives and browsing (`xp-explorer/helpers/lunaticnp.c`, `session/net-connect.c`)
 

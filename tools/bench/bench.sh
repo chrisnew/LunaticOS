@@ -284,6 +284,7 @@ xdpyinfo >/dev/null 2>&1 || { rm -f /tmp/.X5-lock /tmp/.X11-unix/X5; setsid Xvfb
 for i in \$(seq 50); do xdpyinfo >/dev/null 2>&1 && break; sleep 0.1; done
 # A sound card for Wine: PulseAudio with a null sink, which plays in real time;
 # without one DirectShow's audio renderer fails and media players play nothing.
+gcc -shared -fPIC -O2 -o /tmp/open-drive.so tools/bench/open-drive.c -ldl
 if command -v pulseaudio >/dev/null && ! pulseaudio --check 2>/dev/null; then
     pulseaudio --daemonize=yes --exit-idle-time=-1 -n --load='module-null-sink sink_name=null' \
         --load=module-native-protocol-unix > ~/pulseaudio.log 2>&1 || echo 'no PulseAudio: see ~/pulseaudio.log'
@@ -291,7 +292,8 @@ fi
 EOF
     docker exec -d -u tester -w "$checkout" -e HOME=$home -e USER=tester -e LANG=en_US.UTF-8 \
         -e XDG_RUNTIME_DIR=$runtime -e DISPLAY=:5 -e WIN4WINE_SYS_BLOCK=/tmp/udisks-mock-loops/sys \
-        -e WIN4WINE_MOUNTS=/tmp/udisks-mock-loops/mounts "$name" \
+        -e WIN4WINE_MOUNTS=/tmp/udisks-mock-loops/mounts \
+        -e LD_PRELOAD=/tmp/open-drive.so "$name" \
         sh -c 'exec dbus-run-session -- sh -c "printf %s \"Secret ^1\" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
             exec .local/bridge/supervisor" > ~/supervisor.log 2>&1'
     as_user <<'EOF'

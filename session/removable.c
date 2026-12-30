@@ -41,8 +41,8 @@
  *
  * XP's shell asks a burner about its disc when it is told of one, and Wine's mountmgr tells
  * only of discs with files, not of a blank one. So whenever the disc in a burner changes,
- * "xptray.exe --disc D:" (or --no-disc) tells the shell: the CD Writing Wizard waits for
- * that when it has asked for another disc.
+ * "xptray.exe --disc D:" (--blank-disc, --no-disc) tells the shell: the CD Writing Wizard waits
+ * for that when it has asked for another disc. A blank disc also gets XP's AutoPlay that way.
  *
  * bridge-wm/build.sh builds it into .local/bridge/removable.
  */
@@ -413,7 +413,7 @@ static void look_at_discs(const GPtrArray *paths)
             char *device = text(path, BLOCK, "Device");
 
             say("%s in %s", *disc ? "Another disc" : "No disc", device);
-            run_xptray(*disc ? "--disc" : "--no-disc", device);
+            run_xptray(!*disc ? "--no-disc" : g_str_has_suffix(disc, " 1") ? "--blank-disc" : "--disc", device);
             g_free(device);
         }
         g_hash_table_replace(now, g_strdup(path), disc);

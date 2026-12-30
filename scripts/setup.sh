@@ -191,6 +191,8 @@ packages=(
     # without a password in the session; dosfstools (mkfs.fat) for Format on floppy
     # disks (session/floppy-format.c)
     udisks2 polkitd pkexec libpam-systemd dosfstools
+    # XP's CD Writing Wizard writes CDs with it (session/disc-burn.c, plans/disc-burning.md)
+    xorriso
     # Network drives over SMB, WebDAV, NFS, FTP and SFTP (gvfs, which runs ssh for the last), XP's
     # Sharing tab (Samba's usershares), see plans/samba.md and plans/network-folders.md; the keyring
     # holds their saved passwords

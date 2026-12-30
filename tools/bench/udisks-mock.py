@@ -7,6 +7,7 @@
   tools/bench/bench.sh usb NAME plug DRIVE --floppy    a floppy drive, with no disk in it
   tools/bench/bench.sh usb NAME media DRIVE in [--label TEXT] [--dir DIR] [--fs vfat|none] [--read-only]   a disk; none: a blank one
   tools/bench/bench.sh usb NAME plug DRIVE --optical   a CD and DVD burner, with no disc in it
+                                                      (--no-writing: a drive that only reads)
   tools/bench/bench.sh usb NAME media DRIVE in [--disc cd-r|cd-rw|dvd+r|cd|dvd] [--used [--label TEXT] [--dir DIR] [--closed]]   a
                                                       disc: blank, or with files, which takes more unless it is --closed
   tools/bench/bench.sh usb NAME media DRIVE in --again the disc that was in it last, with what was written to it
@@ -116,6 +117,7 @@ def interface_xml(name, properties, methods):
 # What a slim USB burner takes, and the medium that each --disc is.
 BURNER = ['optical_cd', 'optical_cd_r', 'optical_cd_rw', 'optical_dvd', 'optical_dvd_plus_r', 'optical_dvd_plus_rw',
           'optical_dvd_r', 'optical_dvd_rw']
+READER = ['optical_cd', 'optical_dvd']
 DISCS = {'cd-r': 'optical_cd_r', 'cd-rw': 'optical_cd_rw', 'dvd+r': 'optical_dvd_plus_r', 'cd': 'optical_cd', 'dvd': 'optical_dvd'}
 
 NODE = Gio.DBusNodeInfo.new_for_xml(
@@ -540,7 +542,8 @@ class Mock:
             return f'{name} is /dev/{disk}, with no disk in it'
         if options.get('optical'):
             # As UDisks2 has it: a block device of size 0 without a Filesystem; only MediaCompatibility says what it is.
-            self.change(drive, 'org.freedesktop.UDisks2.Drive', MediaCompatibility=BURNER, MediaAvailable=False, Size=0)
+            self.change(drive, 'org.freedesktop.UDisks2.Drive', MediaAvailable=False, Size=0,
+                        MediaCompatibility=READER if options.get('no_writing') else BURNER)
             # /dev/srN is a link to one of the nodes; session/disc-burn.c reads the kernel's type 5 (CD-ROM) in LOOPS/sys.
             node = next(f'sr{n}' for n in range(10) if BLOCKS + f'sr{n}' not in self.objects)
             stick['node'] = disk
@@ -556,7 +559,7 @@ class Mock:
             block['ReadOnly'] = True
             self.add(path, {'org.freedesktop.UDisks2.Block': block})
             self.write_disc(node, {'in': False})
-            return f'{name} is /dev/{node}, a burner with no disc in it'
+            return f'{name} is /dev/{node}, a {"drive" if options.get("no_writing") else "burner"} with no disc in it'
         try:
             self.media(name, True, disk)
         except Failed:
@@ -814,7 +817,7 @@ def main():
     for option in ('dir', 'label', 'fs', 'bus', 'vendor', 'model', 'serial', 'luks'):
         plug.add_argument('--' + option)
     plug.add_argument('--parts', type=int)
-    for flag in ('whole', 'no-power-off', 'iso9660', 'broken', 'floppy', 'optical'):
+    for flag in ('whole', 'no-power-off', 'iso9660', 'broken', 'floppy', 'optical', 'no-writing'):
         plug.add_argument('--' + flag, action='store_true')
     for verb in ('yank', 'detach', 'release'):
         verbs.add_parser(verb).add_argument('name')

@@ -13,7 +13,7 @@
  *                                         of each CD drive, as Explorer's windows do. The server has to get the disc anyway
  *   imapi-test.exe leave                  end in the middle, without releasing anything: the server has to end too
  *
- * IT WRITES TO A REAL DISC if there is one: use it on the bench (tools/bench/burn-prefix.sh) or in the virtual machine.
+ * IT WRITES TO A REAL DISC if there is one: use it on the bench (skill bench, "A CD burner") or in the virtual machine.
  * Exit code 0: all as expected. */
 #define COBJMACROS
 #include <windows.h>

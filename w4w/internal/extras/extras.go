@@ -77,7 +77,8 @@ Viewer (lunaticevents.dll, linux-events); XP's Scheduled Tasks and Backup;
 our Windows Firewall (firewall.cpl, firewall) and XP's Security Center and
 Automatic Updates (our wscui.cpl and wuaucpl.cpl, security; plans/control-panel.md);
 XP's Certificates, which changes Linux's too (lunaticcerts.dll, certificates;
-plans/certificates.md); and
+plans/certificates.md); XP's CD Writing Wizard on our IMAPI server (imapi.exe,
+disc-burn; plans/disc-burning.md); and
 lx, which runs Linux programs in the Command Prompt (lx.exe, lx-run; plans/lx.md). This applies them to a prefix made by w4w create, with
 w4w xp-prefix's own code, and again when they change.
 
@@ -117,7 +118,7 @@ var (
 		"lunaticnp-nfs.dll", "lunaticnp-sftp.dll", "lunaticnp-ftp.dll", "net-connect", "lunaticshare.dll",
 		"smb-share", "lunaticaccounts.dll", "account", "lunaticsynth.dll", "lunaticcompat.dll", "floppy-format",
 		"lunaticsvc.dll", "linux-services", "linux-services.msc", "linux-services.ico", "lunaticevents.dll", "linux-events", "firewall", "security",
-		"lunaticcerts.dll", "certificates",
+		"lunaticcerts.dll", "certificates", "imapi.exe", "imapips.dll", "disc-burn",
 		"system-restore"}
 	// The Python helpers that C programs took over, and smb-connect, which became
 	// net-connect, taken out of C:\xp\bin.
@@ -730,6 +731,38 @@ func securityRegistry() *xpprefix.Reg {
 	r.Add(key, `%SystemRoot%\system32\inetcpl.cpl`, "3,10")
 	r.Add(key, `%SystemRoot%\system32\wuaucpl.cpl`, "10")
 	r.Add(key, `%SystemRoot%\system32\wscui.cpl`, "4294967295", "REG_DWORD")
+	return r
+}
+
+// XP's CD burning (shell32): the class of its burning object, with the items in a CD
+// drive's menu, folder and Properties, and that of the folder where files wait.
+const (
+	cdBurn    = "{fbeb8a05-beee-4442-804e-409d6c4515e9}"
+	cdStaging = "{00da2f99-f2a6-40c2-b770-a920f8e44abc}"
+	// MSDiscMasterObj, which our IMAPI server serves (xp-explorer/helpers/imapi.c).
+	discMaster = "{520cca63-51a5-11d3-9144-00104ba11c5e}"
+	// The proxies that carry its calls between two programs.
+	discProxies = `C:\xp\bin\imapips.dll`
+)
+
+// burningRegistry is what XP's setup writes for burning CDs (HIVECLS.INF and HIVESFT.INF) and
+// shell32's own registration does not, and our IMAPI server (plans/disc-burning.md). All of it is
+// for 32-bit programs. Which drive is the recorder the shell finds out by itself.
+func burningRegistry() *xpprefix.Reg {
+	r := xpprefix.NewReg()
+	classes, software := `HKLM\Software\Wow6432Node\Classes\CLSID\`, `HKLM\Software\Wow6432Node\Microsoft\Windows\CurrentVersion\`
+	r.Add(classes+cdStaging+`\InprocServer32`, def, `C:\windows\system32\shell32.dll`)
+	r.Add(classes+cdStaging+`\InprocServer32`, "ThreadingModel", "Apartment")
+	for _, handlers := range []string{"ContextMenuHandlers", "PropertySheetHandlers", "FolderExtensions"} {
+		r.Add(`HKCR\Drive\shellex\`+handlers+`\`+cdBurn, def, "")
+	}
+	r.Add(`HKCR\Drive\shellex\FolderExtensions\`+cdBurn, "DriveMask", "32", "REG_DWORD") // 1 << DRIVE_CDROM
+	for _, system := range []string{"UDF", "CDUDF", "CDUDFRW", "UDFREADR", "UDF1.50"} {
+		r.Add(software+`Explorer\CD Burning\ExcludedFS`, system, "")
+	}
+	r.Add(software+"ShellServiceObjectDelayLoad", "CDBurn", cdBurn)
+	r.Add(classes+discMaster, def, "Microsoft IMAPI CD Burning")
+	r.Add(classes+discMaster+`\LocalServer32`, def, `C:\xp\bin\imapi.exe`)
 	return r
 }
 
@@ -2504,7 +2537,7 @@ func apply(prefix, wine string) error {
 	} else {
 		fmt.Printf("* Left out: %s, which Printers and Faxes needs, were not both extracted\n", strings.Join(printDLLs, " and "))
 	}
-	texts = append(texts, accountsRegistry().Text())
+	texts = append(texts, accountsRegistry().Text(), burningRegistry().Text())
 	if hasSearch(assets) {
 		texts = append(texts, searchRegistry().Text())
 	}
@@ -2536,6 +2569,7 @@ func apply(prefix, wine string) error {
 	// With the wineserver stopped (KnownDlls), XP's files go in place.
 	stop(wine, prefix)
 	Stage(prefix)
+	xputil.RegisterDLLs(e, wine, notRegistered, discProxies)
 	saveShortcuts := xpprefix.HoldShortcuts(wine, prefix, env(prefix))
 	// SHGetSetSettings writes the task pane setting where XP's shell32 reads it.
 	xputil.Run(e, false, 0, wine, `C:\xp\bin\startmenu.exe`, "webview")

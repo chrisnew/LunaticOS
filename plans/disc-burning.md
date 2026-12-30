@@ -1,6 +1,6 @@
 # Plan: burning CDs and DVDs with XP's own CD Writing Wizard
 
-Status (2026-12-30): **tasks 1 to 4 are done; task 5, the shell and the drive (recorder at logon and after plugging in), is next. D1 to D4 are answered** ([Decisions](#decisions)).
+Status (2026-12-30): **tasks 1 to 5 are done; of task 6 only the two runs of setup in the virtual machine are open. Then task 7, a real burner on the EeePC, which needs the user's yes. D1 to D4 are answered** ([Decisions](#decisions)).
 On the bench XP's own CD Writing Wizard, started from D:'s menu, writes, adds to and erases discs through our IMAPI server, with
 values in the registry that task 5 has to put there ([As built](#as-built-task-4)). No real burner has been used, and no real disc written.
 
@@ -23,8 +23,8 @@ Debian's `xorriso`. The whole user interface is XP's.
 | 2 | Test tools: an optical drive in the fake UDisks2; a virtual machine with an emulated burner | done 2026-12-28; no second session, no CD-RW there | bench, virtual machine |
 | 3 | `session/disc-burn.c`: the Linux helper that looks at, writes, erases and ejects a disc | done 2026-12-28; further sessions and erasing only tried with files | virtual machine |
 | 4 | `imapi.exe` and `imapips.dll`: our IMAPI server | done 2026-12-30 | bench (XP's wizard), virtual machine (real UDisks2 and `xorriso`) |
-| 5 | The shell knows the recorder and the disc in it, also after plugging in | open | bench |
-| 6 | Setup, Help and Support, docs, pictures | open | bench, virtual machine |
+| 5 | The shell knows the recorder and the disc in it, also after plugging in | done 2026-12-30 (Wine L0100, L0101; extras 116) | bench, with a fresh prefix |
+| 6 | Setup, Help and Support, docs, pictures | written 2026-12-30; open: setup in the virtual machine | bench, virtual machine |
 | 7 | With a real burner, on the EeePC | open; after 1 to 6, needs the user's yes | EeePC |
 | 8 | DVDs (D3: yes) | open | virtual machine, EeePC |
 | 9 | "Write image to disc" for `.iso` files (D4: yes) | open | virtual machine, EeePC |
@@ -38,17 +38,17 @@ Tasks 1 to 6 need neither a burner nor the EeePC. Only 1 needs a Wine build.
 - Done: task 1, Wine L0061. On `master`, `wine-12` and `next` since 2026-12-28, not on the EeePC.
 - Done: task 2, the test tools.
 - Done: task 3, `session/disc-burn.c`.
-- Done: task 4, the server. Next is task 5; read "For task 5" under task 4 first.
-  Commits `973cd7df` (discs are announced to XP's shell) and `8e6d20f9` (the server), in `next` since 2026-12-30. After the merge with
-  `next` the prebuilt bridge build (`bridge-wm/container-build.sh`) and `tests/disc_burn.py`, `removable.py`, `floppy_format.py` and
-  `wm_steps.py` passed; the wizard was tried before that merge, which changed only the WM and Wine patches. No question is open.
+- Done: task 4, the server. Commits `973cd7df` (discs are announced to XP's shell) and `8e6d20f9` (the server), in `next` since 2026-12-30.
+- Done: task 5, 2026-12-30: Wine L0100 and L0101, "extras: files can be dragged in Explorer", and "CD writing: XP's shell knows the burner"
+  (the commit with this text). What was tried and found is under "As built (task 5)".
+- Task 6: setup's part, the help, the docs and the pictures are in the same commit. **Next: setup in the virtual machine, on a fresh system and
+  once more on the finished install** (`tools/vm.sh setup --here`; the script and the skill `vm` are on branch `vm`, not on `next`).
 - Nothing has been changed on the EeePC.
 - The experiment's files are in `.local/burn-research/`.
-- The bench container `w4w-burn` is stopped and kept. Its prefix holds values set by hand, the stand-in server and its proxy DLL,
-  so it shows the experiment, not a clean install. `docker start w4w-burn`, then `tools/bench/bench.sh start w4w-burn`.
-- `w4w-disc` is a clean bench container with Wine L0061 and the new fake UDisks2, for finished work.
-- Task 4 was tried in `w4w-imapi`: `tools/bench/burn-prefix.sh NAME` makes any bench container ready for burning.
-  It is kept for task 5. The virtual machine's copy with our Wine and a prefix in it was deleted; its own disk is unchanged.
+- The bench container `w4w-burn` is stopped and kept: the experiment, with a prefix changed by hand. Task 4's is `w4w-imapi`, `w4w-disc` a clean one
+  from task 2.
+- Task 5 was tried in `w4w-burnfresh`, whose prefix `bench.sh up` made with extras 116 and nothing by hand. The image `w4w-bench:burn` has `xorriso`:
+  `export W4W_BENCH_IMAGE=w4w-bench:burn`, or build the image again.
 
 ## Decisions
 
@@ -280,8 +280,7 @@ Only with `stdio:` files: a second session (one file replaced, one added, the ot
 Open, small:
 
 - A file whose name differs only in upper and lower case from one on the disc is added beside it instead of replacing it.
-- Nothing keeps the computer from going to sleep, or a closed lid from suspending it, while a disc is written. Either would
-  spoil the disc. Look at it with task 5 (logind's inhibitor) at the latest.
+- Done 2026-12-30: `record` and `erase` keep the computer awake, also with the lid closed (logind's `Inhibit`).
 
 ## Task 4: the server
 
@@ -307,7 +306,7 @@ a CD-RW runs.
 ### As built (task 4)
 
 2026-12-30. `xp-explorer/helpers/imapi.c`, `imapi.idl`, `imapips.c`; built by `bridge-wm/build.sh` with the `widl` of our Wine
-install. `tests/imapi.c` calls the server as the shell does; `tools/bench/burn-prefix.sh` puts it into a bench prefix, and
+install. `tests/imapi.c` calls the server as the shell does, and
 `tools/bench/xorriso-mock.py` stands for the drive there.
 
 Seen in XP's wizard on the bench:
@@ -344,7 +343,7 @@ Different from the plan, or found on the way:
 
 ### For task 5
 
-- **What the registry needs is `tools/bench/burn.reg`**, tried on a new prefix with all of `w4w extras`. XP's classes for burning are there
+- **What the registry needs** (since task 5 `burningRegistry` in `w4w/internal/extras`) was tried on a new prefix with all of `w4w extras`. XP's classes for burning are there
   already, from shell32's registration. Missing are: the server of the staging folder's class (`{00da2f99-...}\InProcServer32`), the three
   handlers under `Drive\shellex`, `CD Burning\ExcludedFS`, the `CDBurn` entry of `ShellServiceObjectDelayLoad`, and our own server
   (32-bit, with `regsvr32 imapips.dll`). Without the handlers D: says "Please insert a disk" for a blank one.
@@ -363,8 +362,7 @@ Different from the plan, or found on the way:
 
 Needed: the shell knows the drive as a recorder at logon and after plugging it in, and knows the disc in it.
 
-1. Put what `tools/bench/burn.reg` has for the classes and our server in through `w4w/internal/registry` ("For task 5" under
-   task 4). Look at a logon with no burner: no error, no server started.
+1. Put the classes and our server in through `w4w/internal/extras` ("For task 5" under task 4). Look at a logon with no burner: no error, no server started.
 2. **Try first with task 1's Wine and nothing else.** The shell ignored our recorder in the experiment, so it may fill in `Current
    Media` by itself once it recognises it.
    Also fix mountmgr's lost letter when a used disc comes out (task 2, "A bug of Wine's"): a patch of its own.
@@ -381,6 +379,44 @@ Needed: the shell knows the drive as a recorder at logon and after plugging it i
 each show the right thing; dragging a file onto D: and "Send To" put it with the waiting files; the "Recording" tab in D:'s
 Properties opens and its speed setting arrives in `SetRecorderProperties`; a stick, a floppy drive and an `.iso` are as before.
 
+### As built (task 5)
+
+2026-12-30, on the bench, at the end with a prefix made by `w4w extras` alone.
+
+| Case | What happens |
+|---|---|
+| burner there at logon, or plugged in later (twice each) | the shell takes D: for the recorder, "CD Writing Tasks" are there |
+| no burner | no server is started |
+| a blank CD-R, CD-RW or DVD+R goes in | AutoPlay's "Blank CD"; OK opens one window |
+| a disc with files; a full one; a CD-RW | its window; for the CD-RW with "Erase this CD-RW" |
+| the disc comes out | D: and its window stay |
+| Send To, Copy and Paste, dragging with Ctrl | the files wait, the originals stay |
+| dragging from C: (the desktop) | moved: XP's rule for the same drive letter |
+| "Recording": 32X, eject off | `SetRecorderProperties: speed 32`, and `xorriso` gets `-speed 32xCD`; `RecordDisc` gets eject 0, but the disc comes out all the same (task 3) |
+| a second session on the same disc | the wizard suggests the disc's name; both groups are in the folder |
+| a drive that only reads, an `.iso`, sticks (`eject-check.sh`, 10 cases), a floppy drive | as before, no writing tasks |
+
+Different from the plan, or found on the way:
+
+- **The device interface is what the shell looks for** (step 3's first way), with the lower filter `imapi`. The shell then fills in `Drive Type`,
+  `CD Recorder Drive` and `Current Media` alone; `xptray.exe` writes nothing.
+- **The shell keeps `Drive Type` under the volume's GUID**, and mountmgr gave these out in the order of arrival. After a logon a reader could
+  have the burner's old GUID and pass for a burner. Burners have GUIDs of their own now (L0101).
+- **AutoPlay for a blank disc is ours**, but XP's shell would open D: some seconds later as well. It asks the running object table first
+  (`IQueryCancelAutoPlay`), and our dialog says no there.
+- **No file could be dropped anywhere in Explorer, and Send To was in no menu.** Neither had to do with CDs; `w4w extras` now has the values
+  for both.
+- **A `desktop.ini` with `DefaultDropEffect` in the waiting folder** would make dragging copy, but it counts as a waiting file and lands on the
+  disc. Left out; the help says to hold Ctrl.
+
+Open, small:
+
+- The wizard's name for a blank disc is empty: the shell shows the disc's own name and asks nobody for a date.
+- One drag of about ten, the first with Ctrl held, did nothing. All others worked, also as the first of a session.
+- "Desktop (create shortcut)", "Mail Recipient" and "My Documents" are missing in Send To: they are files in the SendTo folder.
+- Eject is refused without a message while a window shows the drive (an `.iso`). The same before task 5 (seen in `w4w-imapi`).
+- `tests/removable.py` failed once in one of its 36 tests when it ran beside four other suites, and passed in all runs since.
+
 ## Task 6: setup, help, docs
 
 - `xorriso` in `packages` in `scripts/setup.sh` with a comment, and in `tools/bench/Dockerfile`. The two programs, `disc-burn` and the classes
@@ -392,6 +428,10 @@ Properties opens and its speed setting arrives in `SetRecorderProperties`; a sti
   patch's row in [docs/patches.md](../docs/patches.md).
 - XP's last page says "CD software developed under license from Roxio, Inc.". That is XP's text and it stays, although our writing
   does not use Roxio's software; the docs say so.
+
+The result ([docs/showcase.md](../docs/showcase.md) has more):
+
+<img src="../docs/images/showcase/cd-writing-folder.png" alt="The CD's folder with waiting files and files on the CD" width="800" />
 
 ## Task 7: with a real burner
 

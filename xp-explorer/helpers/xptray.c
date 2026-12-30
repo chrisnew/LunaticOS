@@ -1176,6 +1176,7 @@ typedef struct
     BOOL sd;                /* on an SD bus */
     BOOL floppy;            /* a floppy drive or a floppy disk's image, A: or B: */
     BOOL image;             /* a disc image's drive (mountmgr.sys: a file's) */
+    BOOL optical;           /* a CD or DVD drive: there without a disc too */
     BOOL at_logon;          /* there before xptray, and not yet mounted */
     ULONGLONG unmounted;    /* when its volume went */
     WCHAR serial[128];      /* the drive's, the same for its partitions */
@@ -1188,6 +1189,7 @@ static WCHAR safe_serial[128];      /* the drive last said to be safe to remove,
 static ULONGLONG safe_time;         /* and when */
 static ULONGLONG balloon_until;     /* the Safely Remove icon stays for its balloon */
 static int new_hardware_stage;
+static ULONGLONG logon_until;       /* what is mounted until then was there at the logon */
 static ULONGLONG unlocking_until;   /* the next stick is one just unlocked: no sound */
 
 /* String ID of XP's FILE as it stands, with its %s, or FALLBACK. */
@@ -1218,6 +1220,7 @@ static BOOL query_drive(int index, DRIVE *drive)
     root[0] = L'A' + index;
     type = GetDriveTypeW(root);
     if (type != DRIVE_REMOVABLE && type != DRIVE_CDROM) return FALSE;
+    drive->optical = type == DRIVE_CDROM;
     drive->media = GetVolumeInformationW(root, NULL, 0, &serial, NULL, NULL, NULL, 0);
     if (!GetVolumeNameForVolumeMountPointW(root, volume, ARRAYSIZE(volume))) return TRUE;
     volume[wcslen(volume) - 1] = 0;
@@ -1241,6 +1244,7 @@ static BOOL query_drive(int index, DRIVE *drive)
         CloseHandle(device);
     }
     drive->floppy = (drive->stick || drive->image) && index < 2;
+    drive->optical &= !drive->stick && !drive->image;
     if (drive->stick && !drive->serial[0])
         swprintf(drive->serial, ARRAYSIZE(drive->serial), L"volume %08lx", serial);
     return TRUE;
@@ -1333,34 +1337,36 @@ static void device_sound(BOOL arrival)
     PlaySoundW(arrival ? L"DeviceConnect" : L"DeviceDisconnect", NULL, SND_ALIAS | SND_ASYNC | SND_NODEFAULT);
 }
 
-static void autoplay(int index)
+static void autoplay(int index, const WCHAR *option)
 {
     static const WCHAR program[] = L"C:\\xp\\bin\\autoplay.exe";
-    WCHAR line[64];
+    WCHAR line[80];
     STARTUPINFOW startup = {.cb = sizeof(startup)};
     PROCESS_INFORMATION process;
-    swprintf(line, ARRAYSIZE(line), L"\"%ls\" %c:", program, L'A' + index);
+    swprintf(line, ARRAYSIZE(line), L"\"%ls\" %c:%ls", program, L'A' + index, option);
     if (!CreateProcessW(program, line, NULL, NULL, FALSE, 0, NULL, NULL, &startup, &process)) return;
     CloseHandle(process.hThread);
     CloseHandle(process.hProcess);
 }
 
-static void drive_arrived(int index)
+static void drive_arrived(int index, UINT flags)
 {
     DRIVE drive;
     BOOL known = drives[index].listed, had_media = known && drives[index].media;
     /* Mounted again shortly after it was unmounted: an eject that failed. */
     BOOL again = known && drives[index].unmounted && GetTickCount64() - drives[index].unmounted < 10000;
 
-    /* Mounted by session/removable.c after the logon: no news. */
-    BOOL quiet = known && drives[index].at_logon;
+    /* Mounted by session/removable.c after the logon: no news. A CD drive that was empty then may
+     * get its first disc hours later. */
+    BOOL quiet = known && drives[index].at_logon && (!drives[index].optical || GetTickCount64() < logon_until);
 
     if (!query_drive(index, &drive)) return;
     /* Back again: the next eject is told of anew. */
     if (drive.serial[0] && !wcscmp(drive.serial, safe_serial)) safe_serial[0] = 0;
     drive.listed = TRUE;
-    /* A floppy drive arrives with or without a disk. Its disks come and go unannounced, as on XP. */
-    if (!drive.floppy) drive.media = TRUE;
+    /* A floppy drive arrives with or without a disk. Its disks come and go unannounced, as on XP.
+     * So does a CD drive, but its discs are told of. */
+    if (!drive.floppy && !(drive.optical && !(flags & DBTF_MEDIA))) drive.media = TRUE;
     KillTimer(window, TIMER_EJECTED + index);
     drives[index] = drive;
     if (!had_media)
@@ -1373,7 +1379,7 @@ static void drive_arrived(int index)
             else device_sound(TRUE);
             if (drive.stick) found_new_hardware(&drive);
         }
-        if (!again && !quiet && !ejecting[index] && !drive.floppy) autoplay(index);
+        if (!again && !quiet && !ejecting[index] && !drive.floppy && drive.media) autoplay(index, L"");
     }
     hotplug_icon();
 }
@@ -1573,6 +1579,8 @@ static void open_my_computer(void)
 static void scan_drives(void)
 {
     DWORD present = GetLogicalDrives();
+
+    logon_until = GetTickCount64() + 60000;
     for (int i = 0; i < 26; i++)
         if ((present & (1u << i)) && query_drive(i, &drives[i]))
         {
@@ -4048,7 +4056,7 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
         show_bluetooth();
         return 0;
     case WM_DRIVE:
-        if (LOWORD(lparam)) drive_arrived((int)wparam);
+        if (LOWORD(lparam)) drive_arrived((int)wparam, HIWORD(lparam));
         else drive_removed((int)wparam, HIWORD(lparam));
         return 0;
     case WM_EJECTED:
@@ -4235,7 +4243,8 @@ static BOOL CALLBACK tell_shell(HWND hwnd, LPARAM lparam)
     return TRUE;
 }
 
-/* "xptray.exe --disc D:" (session/removable.c): another disc is in burner D:, or "--no-disc D:". Five
+/* "xptray.exe --disc D:" (session/removable.c): another disc is in burner D:, a blank one with
+ * "--blank-disc D:", which gets XP's AutoPlay too, or none with "--no-disc D:". Five
  * seconds later XP's shell asks our IMAPI server what it is. The CD Writing Wizard waits for that when it
  * has asked for a disc. Wine's mountmgr tells the shell only of discs with files, and of a drive's first
  * one without DBTF_MEDIA, which the shell needs. */
@@ -4264,6 +4273,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, WCHAR *command_line,
     if (command_line && !wcsncmp(command_line, L"--unlock ", 9)) return unlock_drive(instance);
     if (command_line && !wcsncmp(command_line, L"--disk-in-use ", 14)) return disk_in_use();
     if (command_line && !wcsncmp(command_line, L"--disc ", 7)) return disc_changed(command_line[7], TRUE);
+    if (command_line && !wcsncmp(command_line, L"--blank-disc ", 13))
+    {
+        int status = disc_changed(command_line[13], TRUE);
+        if (!status) autoplay((command_line[13] | 0x20) - L'a', L" --blank");
+        return status;
+    }
     if (command_line && !wcsncmp(command_line, L"--no-disc ", 10)) return disc_changed(command_line[10], FALSE);
     CreateMutexW(NULL, TRUE, L"XPTrayHelperRunning");
     if (GetLastError() == ERROR_ALREADY_EXISTS)
