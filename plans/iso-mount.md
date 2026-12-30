@@ -33,7 +33,9 @@ How it works is in [docs/architecture.md](../docs/architecture.md#disc-images-se
   checked on the EeePC with an `.iso`: Explorer's watch on the folder kept the disc mounted. The window no longer stops Eject (**Wine L0113**), and a disc
   that a program uses gets XP's "is currently in use" (**L0114**, `xptray.exe`), as XP's shell ignores the answer to its request.
   Verified: Windows' lock fails with files open (Microsoft's documentation). Not verified: that real XP ejects a CD with its window open.
-  On the EeePC a disc also goes while `cmd.exe` is only in one of its folders, with no file open; "in use" comes only for open files, of Windows and of Linux programs.
+  A disc also goes while `cmd.exe` is only in one of its folders, with no file open (seen on the EeePC). That is Wine's own rule, not L0113's: it does not keep
+  the current directory open on a CD's file system (`RtlSetCurrentDirectory_U`). It does on a stick, and a Linux program's working directory stops the eject of a
+  disc too (virtual machine). The bench refuses `cmd.exe` as well, as its discs are folders on a tmpfs.
 - **Unmounting from Linux** leaves an empty drive; deleting the loop device removes it.
 - **Not tested:** a hybrid ISO (there is none on the machine).
 - **No AutoRun.** XP looks for `autorun.inf` but does not read it, whether the disc was there at logon or arrives. Setup

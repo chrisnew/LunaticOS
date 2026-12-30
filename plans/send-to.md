@@ -1,7 +1,7 @@
 # Plan: Send To is complete, and "E-mail this file" writes a mail
 
-Status (2026-12-30): built, and **on the EeePC and checked there** with real Outlook (tasks 1 to 5). Open: task 6, two names show their file
-extension. Nothing is left to decide.
+Status (2026-12-30): built, and **on the EeePC and checked there** with real Outlook (tasks 1 to 5). Task 6, two names that showed their file
+extension, is fixed on the bench (extras 118) and waits for the next deployment ([NEXT.md](../tools/eeepc/NEXT.md)). Nothing is left to decide.
 
 Goal (the user, 2026-12-30): "Desktop (create shortcut)", "Mail Recipient" and "My Documents" are in Send To, with XP's own names and
 icons. "Mail Recipient", and "E-mail this file" in a folder's task pane, open a new message in the default mail program with the
@@ -38,6 +38,8 @@ is none, the user is told so.
   the mail program ends.
 - Wine's `mapi32.dll` knew only the computer's standard program, not the user's choice. With Outlook chosen and a Linux mail program
   installed, the Linux one would have got the mail. Wine L0110 (`tests/mapi-default.c`).
+- `NeverShowExt` hides an entry's extension. `sendmail.dll` tries to enter it, but opened its class's key only for making subkeys, so it is
+  refused (registry trace). On XP it does not matter: setup's `HIVECLS.INF` has the value for both classes. `sendToRegistry` enters it now.
 - A folder is sent as a shortcut to it: that is what XP's `sendmail.dll` does.
 
 ## Tasks
@@ -49,7 +51,7 @@ is none, the user is told so.
 | 3 | Outlook: the user's choice reaches it (Wine L0110) | **done 2026-12-30** (bench, with a stand-in for Outlook's DLL) |
 | 4 | Help, showcase, docs | **done 2026-12-30** |
 | 5 | On the EeePC | **done 2026-12-30** ([LOG.md](../tools/eeepc/LOG.md)): shortcut, copy, and a message in Outlook with `Prüfung w4w.txt` attached. Not tried there: "E-mail this file", a photo |
-| 6 | Hide the extensions | open. Where Explorer shows file extensions (the EeePC), the menu says "Desktop (create shortcut).DeskLink" and "Mail Recipient.MAPIMail". Neither class has the value `NeverShowExt`: `sendmail.dll` does not enter it. Add it in `sendToRegistry` (`w4w/internal/extras/sendto.go`) for `{9E56BE60-…}` and `{9E56BE61-…}`, raise extras' `Version`; check on the bench with "Hide extensions for known file types" off, for all four entries |
+| 6 | Hide the extensions where Explorer shows them (the EeePC): the menu said "Desktop (create shortcut).DeskLink" and "Mail Recipient.MAPIMail" | **done 2026-12-30** (bench, extras 118): all four entries, with "Hide extensions for known file types" on and off, on a fresh prefix and one updated from extras 117. EeePC open |
 
 Checked on the bench: the names `it's $HOME`, `a,b 100%`, `$(touch RAN)`, `Grüße`, `Zażółć`, a folder `Žluť` with `日本.txt`, 60 files at once, a photo made
 smaller (1 MB to 36 KB), by mouse from the menu and the task pane, and all names once as Thunderbird gets them. Nothing in a name was run.

@@ -16,6 +16,8 @@ func TestSendToRegistry(t *testing.T) {
 		`[HKEY_CLASSES_ROOT\CLSID\` + documentsClass + `\shellex\DropHandler]`,
 		`[HKEY_CLASSES_ROOT\CLSID\` + documentsClass + `\InProcServer32]`,
 		`@="C:\\xp\\xp-explorer.exe,-103"`,
+		`[HKEY_CLASSES_ROOT\CLSID\` + mailSendTo + "]\r\n" + `"NeverShowExt"=""`,
+		`[HKEY_CLASSES_ROOT\CLSID\` + desktopSendTo + "]\r\n" + `"NeverShowExt"=""`,
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in:\n%s", want, text)
