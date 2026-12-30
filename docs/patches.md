@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 404 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 405 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -576,6 +576,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0060 | ntdll: a name that is not in a folder is looked for by reading the folder once, not twice, short names are made only when one is asked for, and a listing reads one attribute less for each file (`tests/find-file-names.c`). From upstream | no | good |
 | U0061 | server: the registry is not written 30 s after each start when nothing changed, and is written in about a third of the time. Nobody gets an answer from the server meanwhile. From upstream | no | good |
 | U0062 | win32u: the list of fonts is kept in the prefix (`.fonts-HASH.list`) and made again when a font, a folder or fontconfig's settings changed. Each program looked through all fonts when it started; upstream: 0.2 s with 632 fonts on a laptop that saves power. From upstream | no | maybe |
+| U0063 | wineboot: the desktop's `explorer.exe` starts beside the services and not after them, for a shorter logon. From upstream | yes | no |
 
 ## Order
 
