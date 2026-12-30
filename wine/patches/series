@@ -407,3 +407,4 @@ U0064-user32-external-copyimage-return-original.patch
 U0065-win32u-scroll-bar-arrows-when-changed.patch
 U0066-win32u-user32-external-transparent-blt-in-one-step.patch
 U0067-winex11-external-no-alpha-for-opaque-windows.patch
+U0068-winex11-win32u-remember-font-answers.patch
