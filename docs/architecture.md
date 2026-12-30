@@ -952,6 +952,10 @@ The Folder box of Map Network Drive also takes `sftp://user@host/path`, `https:/
 - **Upper and lower case**: XP's shortcuts keep a share's path in capitals, and the shell then writes `\\Nas@ftp\ftproot`, while NFS
   and WebDAV servers tell the cases apart. `net-connect` takes the spelling of the folders it knows (`op=spell`, asked by
   `NPGetResourceInformation`). An address (`nfs://…`) goes to the server as it was typed.
+- **Addresses in Run and in the address bar**: `w4w extras` registers `sftp`, `ftp`, `nfs`, `dav` and `davs` with
+  `linux-launch.exe --open-folder ADDRESS`, which connects without a drive letter, asks what there is to ask, and opens the UNC
+  folder. The address bar needs Wine patches L0095 and L0096 for it. `nfs://host` alone opens the list of what the server
+  announced. `http(s)://` stays the browser's.
 
 ### Browsing
 

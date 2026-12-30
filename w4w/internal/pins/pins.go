@@ -123,8 +123,9 @@ func registerClients(base []string, prefix, wine string) {
 		"[-"+clientsKey+`\Mail\Native Mail Client]`, "")
 	lines = append(lines, repairMail(base, prefix, wine)...)
 	// Links open in Linux's default browser through our stand-in. It is not
-	// entered itself: XP's explorer would take it for the user's browser.
-	for _, protocol := range []string{"http", "https", "ftp"} {
+	// entered itself: XP's explorer would take it for the user's browser. ftp
+	// links open a folder (w4w extras): browsers have no FTP any more.
+	for _, protocol := range []string{"http", "https"} {
 		lines = append(lines, `[HKEY_CLASSES_ROOT\`+protocol+`\shell\open\command]`,
 			`@="\"`+regString(iexplore)+`\" \"%1\""`, "")
 	}

@@ -573,6 +573,15 @@ func registry(language string) *xpprefix.Reg {
 		order = append(order, provider.dll)
 	}
 	r.Add(`HKLM\System\CurrentControlSet\Control\NetworkProvider\Order`, "ProviderOrder", strings.Join(order, ","))
+	// Their addresses, typed in Run or the address bar or clicked as a link.
+	// http and https stay the browser's, WebDAV or not.
+	for _, protocol := range []string{"sftp", "ftp", "nfs", "dav", "davs"} {
+		key := `HKCR\` + protocol
+		r.Add(key, def, "URL:"+strings.ToUpper(protocol)+" Protocol")
+		r.Add(key, "URL Protocol", "")
+		r.Add(key+`\DefaultIcon`, def, `C:\xp\native\shell32.dll,85`)
+		r.Add(key+`\shell\open\command`, def, `"C:\xp\bin\linux-launch.exe" --open-folder "%1"`)
+	}
 	if language == "ja" {
 		// Japanese text in a font without it (Notepad's FixedSys): Windows
 		// takes the characters from MS Gothic; Wine's Uniscribe, which edit

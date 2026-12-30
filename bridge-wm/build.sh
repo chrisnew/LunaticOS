@@ -237,7 +237,7 @@ compile "$root/.local/bridge/wallpaper-convert.exe" -municode "$root/prefix/wall
 # Its manifest asks for common controls 6: themed buttons in its message boxes.
 i686-w64-mingw32-windres -I "$root/session" "$root/session/linux-launch.rc" -O coff -o "$root/.local/bridge/linux-launch.res"
 compile "$root/.local/bridge/linux-launch.exe" "$root/session/linux-launch.c" "$root/.local/bridge/linux-launch.res" \
-    -mwindows -luser32 -lshell32
+    -mwindows -luser32 -lshell32 -lmpr
 rm -f "$root/.local/bridge/linux-launch.res"
 # Its helper for "Mount" on disc images (--mount-iso) is iso-mount above.
 # Linux programs in the Command Prompt: lx.exe, and lx-run above beside it. plans/lx.md
