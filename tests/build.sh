@@ -243,5 +243,6 @@ compile "$out/callback-context-test.exe" -municode -Wno-unused-parameter -std=gn
 compile "$out/shell-counters-test.exe" "$root/tests/shell-counters.c"
 compile "$out/find-file-names-test.exe" "$root/tests/find-file-names.c"
 compile "$out/scroll-bar-repaint-test.exe" "$root/tests/scroll-bar-repaint.c" -lgdi32 -luser32
+compile "$out/transparent-blt-targets-test.exe" "$root/tests/transparent-blt-targets.c" -lgdi32 -luser32
 
 for pid in "${started[@]}"; do wait "$pid"; done

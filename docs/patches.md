@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 407 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 408 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -579,6 +579,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0063 | wineboot: the desktop's `explorer.exe` starts beside the services and not after them, for a shorter logon. From upstream | yes | no |
 | U0064 | user32: `CopyImage` with `LR_COPYRETURNORG` returns an icon that already has the wanted size, also with `LR_COPYFROMRESOURCE`, as measured on XP. XP's shell asks so for each of about 200 icons at the logon, and each was loaded again. From upstream | yes | no |
 | U0065 | win32u, uxtheme: a scroll bar's arrows are drawn when they get enabled or disabled and not at each `SetScrollInfo`, as measured on XP; beside L0078, which leaves out calls that change nothing in an edit control (`tests/scroll-bar-repaint.c`). From upstream | no | good |
+| U0066 | win32u, user32: `TransparentBlt` onto 32-bit targets picks the pixels itself and writes them with one blit, and `FillRect` of an empty rectangle returns at once. XP's folder windows draw their task list so; the pictures are the same (`tests/transparent-blt-targets.c`). From upstream | yes | no |
 
 ## Order
 
