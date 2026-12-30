@@ -235,6 +235,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/print-changes.c` | the calls XP makes to change a printer or job (`SetPrinterW`, `SetJobW`, `SetDefaultPrinterW`, `DeletePrinter`), one at a time; changes things, so only on queues made for it |
 | `tests/print-list.c` | how long loading `winspool.drv` takes, and the printers, comments, states and the default right after it (Wine U0034, U0035) |
 | `tests/twain-probe.c` | Not a pass or fail test: the scanners a program sees (`list`, `select`) and a scan into a BMP file without (`scan`) or with (`ui`) the scanner's own window, with the time of each step (Wine L0070 to L0074; [plans/twain.md](../plans/twain.md)). 32-bit and 64-bit; on the bench with SANE's test device (`bench.sh scanner NAME on`), whose picture it must give pixel for pixel |
+| `tests/xmllite-utf16.c` | xmllite reads UTF-16 XML of 2 to 440 KB from memory, a file and a stream that cuts characters in two (Wine 0099); UTF-8 is the control |
 | `tests/many-apartments.c` | COM goes on after 150 apartments in turn and with twelve at once (Wine U0033); before, it hung from the 63rd on |
 | `tests/embedded-interface.c` | What follows an interface pointer in a structure or a list is read where it was written, also with the free-threaded marshaler (Wine L0079); before, it was read too early. Needs no session |
 | `tests/registry-saved.c` | a registry key created by its full path, and what is changed below it later, reach the prefix's file (Wine U0032); waits for the server's save, up to 70 s. Needs `WINEPREFIX` |
