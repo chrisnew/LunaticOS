@@ -8,6 +8,7 @@
 | [development.md](development.md) | How to develop: building in Docker or a chroot, the bench session, tests, installing by hand, updating an existing setup |
 | [ipx.md](ipx.md) | IPX for network games against old Windows machines: a sheet for the table at an event |
 | [wayland.md](wayland.md) | The Wayland session (in testing): the patched labwc, per-monitor scaling, how it differs from the X11 session |
+| [feedback.md](feedback.md) | What people said who saw it, and what we take from it |
 | [original-features.md](original-features.md) | Features XP does not have (off by default): window snapping (`window_snap`) |
 
 How to use and install it is in the repository's [README](../README.md) and [INSTALL.md](../INSTALL.md).
