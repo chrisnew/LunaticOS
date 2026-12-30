@@ -393,3 +393,4 @@ U0050-win32u-winex11-external-active-window-on-top.patch
 U0051-win32u-external-foreground-event.patch
 U0052-ntdll-battery-energy-units.patch
 U0053-quartz-vmr7-null-notify.patch
+U0054-quartz-reuse-spare-filters.patch

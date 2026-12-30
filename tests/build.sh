@@ -238,5 +238,6 @@ compile "$out/embedded-interface-test.exe" "$root/tests/embedded-interface.c" -l
 compile "$out/browser-host-test.exe" "$root/tests/browser-host.c" -lurlmon -lole32 -loleaut32 -luuid -luser32 -ladvapi32
 compile "$out/system-stores-test.exe" "$root/tests/system-stores.c" -lcrypt32 -ladvapi32
 compile "$out/dsa-test.exe" "$root/tests/dsa.c"
+compile "$out/graph-callback-test.exe" "$root/tests/graph-callback.c" -lole32 -loleaut32 -lstrmiids -luuid
 
 for pid in "${started[@]}"; do wait "$pid"; done
