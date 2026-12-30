@@ -279,9 +279,10 @@ static void run(const struct test *t)
     check(r == ERROR_BAD_NETPATH, "no such computer", r);
 
     r = map(letter, t->address, t->user, t->password, CONNECT_UPDATE_PROFILE | CONNECT_INTERACTIVE);
-    check(r == NO_ERROR && !wcscmp(remembered(), t->address), "remembered by its address", r);
+    check(r == NO_ERROR && !wcscmp(remembered(), t->remote), "remembered by its UNC name", r);
     r = WNetCancelConnection2W(letter, 0, FALSE);
     check(r == NO_ERROR && *remembered(), "disconnected, still remembered", r);
+    /* That says nothing of the user, but net-connect knows. */
     r = restore ? restore(NULL, letter) : ERROR_PROC_NOT_FOUND;
     check(r == NO_ERROR && exists(drive), "WNetRestoreConnection", r);
     WNetCancelConnection2W(letter, 0, FALSE);

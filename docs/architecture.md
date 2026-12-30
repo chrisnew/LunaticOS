@@ -938,8 +938,8 @@ The Folder box of Map Network Drive also takes `sftp://user@host/path`, `https:/
   | `ftp://host/` | `\\host@FTP\FtpRoot` (SFTP: `SftpRoot`) |
   | `nfs://host/export` | `\\host@NFS\export` |
 
-  Only `net-connect` translates; the providers pass on what was typed and get `unc/…` back. `HKCU\Network` keeps the address
-  with its user, so the drive reconnects at logon as it was made.
+  Only `net-connect` translates; the providers pass on what was typed and get `unc/…` back. `HKCU\Network` keeps the UNC name
+  (Wine patch L0097), as the shell names a remembered drive after it.
 - **Links** in `dosdevices/unc` are as deep as the mount: an SFTP or FTP server is mounted whole, so `unc/nas@SFTP/srv` is a
   link; WebDAV and NFS serve a folder, so `unc/nas@SSL/DavWWWRoot/dav` is. Several links and drives share one mount, which
   ends with the last of them.

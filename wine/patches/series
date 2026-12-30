@@ -208,6 +208,7 @@ U0014-winex11-external-pointer-leave.patch
 0174-ntdll-network-drives-no-stat.patch
 0175-mpr-network-browsing.patch
 L0094-mpr-several-providers.patch
+L0097-mpr-remembered-unc-name.patch
 0176-netapi32-local-shares.patch
 L0034-netapi32-external-share-visitors.patch
 0177-hnetcfg-no-firewall-services.patch
