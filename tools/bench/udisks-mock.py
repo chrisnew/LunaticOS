@@ -7,8 +7,10 @@
   tools/bench/bench.sh usb NAME plug DRIVE --floppy    a floppy drive, with no disk in it
   tools/bench/bench.sh usb NAME media DRIVE in [--label TEXT] [--dir DIR] [--fs vfat|none] [--read-only]   a disk; none: a blank one
   tools/bench/bench.sh usb NAME plug DRIVE --optical   a CD and DVD burner, with no disc in it
-  tools/bench/bench.sh usb NAME media DRIVE in [--disc cd-r|cd-rw|dvd+r|cd|dvd] [--used [--label TEXT] [--dir DIR]]   a disc: blank, or
-                                                      with files. media DRIVE out, or the drive's Eject: the disc comes out
+  tools/bench/bench.sh usb NAME media DRIVE in [--disc cd-r|cd-rw|dvd+r|cd|dvd] [--used [--label TEXT] [--dir DIR] [--closed]]   a
+                                                      disc: blank, or with files, which takes more unless it is --closed
+  tools/bench/bench.sh usb NAME media DRIVE in --again the disc that was in it last, with what was written to it
+                                                      media DRIVE out, or the drive's Eject: the disc comes out
   tools/bench/bench.sh usb NAME busy STICK on|off      make unmounting it fail
   tools/bench/bench.sh usb NAME detach STICK           unmount it as "umount -l" does while a program uses it: locking it fails,
                                                       and what was unlocked stays after "yank" until "release"
@@ -49,6 +51,9 @@ DRIVES = ROOT + '/drives/'
 CONTROL = 'org.lunaticos.UDisksMock'
 # What session/iso-mount.c reads in place of /sys/block and /proc/self/mounts (bench.sh start)
 LOOPS = '/tmp/udisks-mock-loops'
+# The discs of the burners srN, which xorriso-mock.py reads and writes: srN.iso, and srN.json for what kind of disc it is
+IMAGES = '/tmp/udisks-mock-discs'
+XORRISO = '/usr/bin/xorriso'
 MEDIA = '/media/tester'
 
 # Interface: properties (name: signature) and methods (name: (in, out)).
@@ -327,8 +332,11 @@ class Mock:
         shutil.rmtree(f'{LOOPS}/sys/{name}', ignore_errors=True)
         os.unlink('/dev/' + name)
 
-    def users(self, folder):
-        """A process that is in FOLDER or has a file of it open, or None."""
+    def users(self, folder, burner=False):
+        """A process that is in FOLDER or has a file of it open, or None.
+
+        Not wineserver for a disc in a BURNER: imapi.exe has Wine close the files of a disc before it is written, which
+        needs a device that can be opened. "imapi-test.exe eject watch" in the virtual machine (tools/burn-vm.sh) tries it."""
         folder = os.path.realpath(folder)
         # As the session's user: the root of a rootless container may not look.
         links = subprocess.run(
@@ -338,7 +346,14 @@ class Mock:
         for line in links.splitlines():
             link, _, target = line.partition('\t')
             if target == folder or target.startswith(folder + '/'):
-                return f'{link.split("/")[2]} ({target})'
+                process = link.split('/')[2]
+                try:
+                    with open(f'/proc/{process}/comm', encoding='utf-8') as file:
+                        if burner and file.read().strip() == 'wineserver':
+                            continue
+                except OSError:
+                    continue
+                return f'{process} ({target})'
         return None
 
     def unmount(self, path):
@@ -347,7 +362,7 @@ class Mock:
             raise Failed('Not mounted', 'NotMounted')
         point = filesystem['MountPoints'][0][:-1].decode()
         stick = self.stick_of(path)
-        user = self.users(point)
+        user = self.users(point, stick['options'].get('optical'))
         if stick.get('busy') or user:
             raise Failed(f'Error unmounting {point}: target is busy {user or ""}', 'DeviceBusy')
         os.unlink(point)
@@ -490,6 +505,7 @@ class Mock:
         used = {p.rsplit('/', 1)[1][:3] for s in self.sticks.values() for p in s['blocks']}
         # The kernel keeps the name of a disk that is gone while something is still on it.
         used |= {s['disk'] for s in self.stale.values()}
+        used |= {s['node'] for s in self.sticks.values() if 'node' in s}
         for node in sorted(glob.glob('/dev/sd[b-z]')):
             if node[5:] not in used:
                 return node[5:]
@@ -525,12 +541,22 @@ class Mock:
         if options.get('optical'):
             # As UDisks2 has it: a block device of size 0 without a Filesystem; only MediaCompatibility says what it is.
             self.change(drive, 'org.freedesktop.UDisks2.Drive', MediaCompatibility=BURNER, MediaAvailable=False, Size=0)
-            path = BLOCKS + disk
+            # /dev/srN is a link to one of the nodes; session/disc-burn.c reads the kernel's type 5 (CD-ROM) in LOOPS/sys.
+            node = next(f'sr{n}' for n in range(10) if BLOCKS + f'sr{n}' not in self.objects)
+            stick['node'] = disk
+            if os.path.lexists('/dev/' + node):
+                os.unlink('/dev/' + node)
+            os.symlink('/dev/' + disk, '/dev/' + node)
+            os.makedirs(f'{LOOPS}/sys/{node}/device', exist_ok=True)
+            with open(f'{LOOPS}/sys/{node}/device/type', 'w', encoding='utf-8') as file:
+                file.write('5\n')
+            path = BLOCKS + node
             stick['blocks'][path] = None
-            block = self.block(disk, stick, 0, '')
+            block = self.block(node, stick, 0, '')
             block['ReadOnly'] = True
             self.add(path, {'org.freedesktop.UDisks2.Block': block})
-            return f'{name} is /dev/{disk}, a burner with no disc in it'
+            self.write_disc(node, {'in': False})
+            return f'{name} is /dev/{node}, a burner with no disc in it'
         try:
             self.media(name, True, disk)
         except Failed:
@@ -564,13 +590,49 @@ class Mock:
             self.unlink_mount(path)
             self.change(path, 'org.freedesktop.UDisks2.Filesystem', MountPoints=[])
 
+    def write_disc(self, node, values):
+        """What xorriso-mock.py reads of the disc in the drive NODE; both change it."""
+        os.makedirs(IMAGES, exist_ok=True)
+        os.chmod(IMAGES, 0o777)
+        file = f'{IMAGES}/{node}.json'
+        try:
+            with open(file, encoding='utf-8') as old:
+                values = {**json.load(old), **values}
+        except OSError:
+            pass
+        with open(file, 'w', encoding='utf-8') as new:
+            json.dump(values, new)
+        os.chmod(file, 0o666)
+        return values
+
+    def last_disc(self, name, node, options):
+        """The disc that came out of NODE last, for "in --again": its options, with its files in a folder."""
+        image = f'{IMAGES}/{node}.iso'
+        if not os.path.isfile(image):
+            raise Failed(f'There was no disc in {name} yet')
+        kind = self.write_disc(node, {'in': True})['disc']
+        if not os.path.getsize(image):
+            return {'disc': kind}
+        folder = f'/tmp/udisks-mock/{name}-disc'
+        if os.path.isdir(folder):
+            subprocess.run(['chmod', '-R', 'u+w', folder], check=False)
+            shutil.rmtree(folder)
+        looks = subprocess.run([XORRISO, '-osirrox', 'on', '-indev', 'stdio:' + image, '-pvd_info', '-extract', '/', folder],
+                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, check=False).stdout
+        label = next((line.split(':', 1)[1].strip() for line in looks.splitlines() if line.startswith('Volume Id')), '')
+        return {'disc': kind, 'used': True, 'label': label or 'CDROM', 'dir': folder}
+
     def disc(self, name, options):
-        """A disc going into its burner (OPTIONS: --disc, --used, --label, --dir), or out (None)."""
+        """A disc going into its burner (OPTIONS: --disc, --used, --label, --dir, --closed, --again), or out (None)."""
         stick = self.sticks[name]
         path, = stick['blocks']
+        node = path.rsplit('/', 1)[1]
         filesystem = 'org.freedesktop.UDisks2.Filesystem'
         if options and self.objects[stick['drive']]['org.freedesktop.UDisks2.Drive']['MediaAvailable']:
             raise Failed(f'There is a disc in {name} already')
+        again = bool(options and options.get('again'))
+        if again:
+            options = self.last_disc(name, node, options)
         self.unlink_mount(path)
         used = bool(options and (options.get('used') or options.get('disc') in ('cd', 'dvd')))
         # A blank disc is one block long.
@@ -580,9 +642,27 @@ class Mock:
         if used:
             label = options.get('label') or 'DISC1'
             folder = options.get('dir') or f'/tmp/udisks-mock/{name}-{label}'
-            os.makedirs(folder, exist_ok=True)
+            if not os.path.isdir(folder):
+                # With a file, as XP's shell offers to erase a CD-RW only then.
+                os.makedirs(folder)
+                with open(folder + '/Read me.txt', 'w', encoding='utf-8') as file:
+                    file.write('On the disc already\r\n')
             stick['blocks'][path] = folder
             block.update(IdUsage='filesystem', IdType='iso9660', IdLabel=label, IdUUID='2026-12-28-02-02-28-00')
+        if options and not again:
+            image = f'{IMAGES}/{node}.iso'
+            kind = options.get('disc') or 'cd-r'
+            self.write_disc(node, {'in': True, 'disc': kind, 'touched': False,
+                                   'closed': bool(options.get('closed') or kind in ('cd', 'dvd'))})
+            with open(image, 'w', encoding='utf-8'):
+                pass
+            if used and os.path.exists(XORRISO):
+                subprocess.run([XORRISO, '-no_rc', '-outdev', 'stdio:' + image, '-joliet', 'on', '-volid', label,
+                                '-map', folder, '/', '-commit_eject', 'none'],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+            os.chmod(image, 0o666)
+        elif not options:
+            self.write_disc(node, {'in': False})
         self.change(stick['drive'], 'org.freedesktop.UDisks2.Drive', Optical=bool(options), OpticalBlank=bool(options and not used),
                     OpticalNumSessions=int(bool(options)), OpticalNumTracks=int(bool(options)), OpticalNumDataTracks=int(used),
                     Media=DISCS[options.get('disc') or 'cd-r'] if options else '', MediaAvailable=bool(options), Size=size)
@@ -688,6 +768,11 @@ class Mock:
             points += self.objects.get(path, {}).get('org.freedesktop.UDisks2.Filesystem', {}).get('MountPoints', [])
             self.remove(path)
         self.remove(stick['drive'])
+        if 'node' in stick:
+            node = next(iter(stick['blocks'])).rsplit('/', 1)[1]
+            self.write_disc(node, {'in': False})
+            shutil.rmtree(f'{LOOPS}/sys/{node}', ignore_errors=True)
+            os.unlink('/dev/' + node)
         if stick.get('held') and unlocked:
             # It cannot be closed: it stays, on a device that is gone, and nothing is said of it.
             disk = min(p.rsplit('/', 1)[1] for p in set(stick['blocks']) - set(unlocked))[:3]
@@ -742,6 +827,8 @@ def main():
                 sub.add_argument('--' + option)
             sub.add_argument('--disc', choices=DISCS, help='what kind of disc goes into a burner')
             sub.add_argument('--used', action='store_true', help='a disc with files')
+            sub.add_argument('--closed', action='store_true', help='a disc with files that takes no more')
+            sub.add_argument('--again', action='store_true', help='the disc that was in the burner last')
             sub.add_argument('--read-only', action='store_true', help='a write-protected floppy disk')
     args = parser.parse_args()
     if args.verb == 'serve':

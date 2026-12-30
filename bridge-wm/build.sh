@@ -315,6 +315,30 @@ compile "$root/.local/bridge/nusrmgr.cpl" -std=gnu11 -shared "$helpers/lunaticus
 # XP's Format dialog: shell32 loads fmifs.dll by name, and Wine has none (plans/floppy.md).
 compile "$root/.local/bridge/fmifs.dll" -std=gnu11 -shared "$helpers/fmifs.c" "$helpers/fmifs.def" \
     -Wl,--kill-at -static-libgcc
+# XP's CD Writing Wizard: our IMAPI server and the proxies that carry its calls. The interfaces
+# (imapi.idl) become C with the widl of our Wine install, which also has propidl.idl; its helper is
+# disc-burn, above (plans/disc-burning.md). What widl writes is not built with our warnings.
+wine=${WIN4WINE_WINE_INSTALL:-$root/.local/wine-install}
+if [ ! -x "$wine/bin/widl" ]; then
+    printf 'imapi.exe needs the Wine install in %s (wine/build.sh or wine/container-build.sh)\n' "$wine" >&2
+    exit 1
+fi
+interfaces=$(mktemp -d)
+include=$wine/include/wine/windows
+widl() { (cd "$interfaces" && "$wine/bin/widl" -m32 --win32 -I"$include" "$@"); }
+widl -h -o imapi.h "$helpers/imapi.idl"
+widl -u -o imapi_i.c "$helpers/imapi.idl"
+widl -p -o imapi_p.c "$helpers/imapi.idl"
+widl -p -o propidl_p.c "$include/propidl.idl"
+widl --dlldata-only -o dlldata.c imapi propidl
+compile "$root/.local/bridge/imapi.exe" -std=gnu11 -I"$interfaces" "$helpers/imapi.c" "$interfaces/imapi_i.c" \
+    -mwindows -static-libgcc -lole32 -loleaut32 -lrpcrt4 -luuid
+compile "$root/.local/bridge/imapips.dll" -std=gnu11 -w -shared -I"$interfaces" -D_WIN32_WINNT=0x600 -DREGISTER_PROXY_DLL \
+    '-DPROXY_CLSID_IS={0x7a3f1c52,0x9d0e,0x4b61,{0xa7,0x1b,0x2c,0x5e,0x88,0x10,0x4d,0x33}}' \
+    "$helpers/imapips.c" "$interfaces/imapi_p.c" "$interfaces/propidl_p.c" "$interfaces/dlldata.c" \
+    "$interfaces/imapi_i.c" "$helpers/imapips.def" -Wl,--enable-stdcall-fixup -static-libgcc \
+    -lrpcrt4 -lole32 -loleaut32 -luuid
+rm -rf -- "$interfaces"
 # Control Panel's Bluetooth Devices in XP's look, on Wine's Bluetooth API: our bthprops.cpl
 # (plans/bluetooth.md), which also forwards the API of Wine's own.
 i686-w64-mingw32-windres -I "$helpers" "$helpers/lunaticbt.rc" -O coff -o "$root/.local/bridge/lunaticbt.res"

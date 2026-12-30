@@ -46,17 +46,8 @@
 /* Where XP shows the provider, it shows this name. */
 #define PROVIDER L"Microsoft Windows Network"
 
-/* Wine's own requests to mountmgr.sys (include/ddk/mountmgr.h). */
+/* Wine's own request to mountmgr.sys to make a drive (include/ddk/mountmgr.h; linuxhelper.h has the other). */
 #define IOCTL_MOUNTMGR_DEFINE_UNIX_DRIVE CTL_CODE('m', 32, METHOD_BUFFERED, FILE_READ_ACCESS | FILE_WRITE_ACCESS)
-#define IOCTL_MOUNTMGR_QUERY_UNIX_DRIVE CTL_CODE('m', 33, METHOD_BUFFERED, FILE_READ_ACCESS)
-struct unix_drive
-{
-    ULONG size, type, fs_type;
-    DWORD serial;
-    ULONGLONG unix_dev;
-    WCHAR letter;
-    USHORT mount_point_offset, device_offset, label_offset;
-};
 
 /* A name of a server or a share, and a \\server\share path. */
 #define NAME_MAX_CHARS 256

@@ -164,6 +164,17 @@ compile "$out/windows-folder-comctl32-test.exe" -municode \
     "$root/tests/windows-folder-comctl32.c" "$out/windows-folder-comctl32-res.o" -lcomctl32 -luser32
 
 compile "$out/volume-name-test.exe" "$root/tests/volume-name.c"
+# 32-bit only, as our IMAPI server's proxies are; the interfaces come from the widl of our Wine install (bridge-wm/build.sh)
+wine=$root/.local/wine-install
+if [[ ${MINGW_CC:-i686} == *i686* && -x $wine/bin/widl ]]; then
+    mkdir -p "$out/imapi"
+    for made in '-h -o imapi.h' '-u -o imapi_i.c'; do
+        # shellcheck disable=SC2086
+        (cd "$out/imapi" && "$wine/bin/widl" -m32 --win32 -I"$wine/include/wine/windows" $made "$root/xp-explorer/helpers/imapi.idl")
+    done
+    compile "$out/imapi-test.exe" -std=gnu11 -municode -I"$out/imapi" "$root/tests/imapi.c" "$out/imapi/imapi_i.c" \
+        -lole32 -loleaut32 -lshlwapi -luuid
+fi
 "${MINGW_WINDRES:-i686-w64-mingw32-windres}" "$root/tests/version-index.rc" "$out/version-index-res.o"
 "${MINGW_WINDRES:-i686-w64-mingw32-windres}" "$root/tests/class-small-icon.rc" "$out/class-small-icon-res.o"
 compile "$out/class-small-icon-test.exe" -municode "$root/tests/class-small-icon.c" "$out/class-small-icon-res.o" -lgdi32 -luser32

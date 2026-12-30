@@ -1,8 +1,8 @@
 # Plan: burning CDs and DVDs with XP's own CD Writing Wizard
 
-Status (2026-12-28): **tasks 1 (Wine L0061), 2 (test tools) and 3 (the Linux helper) are done; task 4, the IMAPI server, is next. D1 to D4 are answered** ([Decisions](#decisions)). The way is proven on the bench: XP's
-own CD folder and CD Writing Wizard ran a whole burn there against a stand-in of ours that writes to no disc
-([Findings](#findings-2026-12-28)). No real burner has been used, and no real disc written.
+Status (2026-12-30): **tasks 1 to 4 are done; task 5, the shell and the drive (recorder at logon and after plugging in), is next. D1 to D4 are answered** ([Decisions](#decisions)).
+On the bench XP's own CD Writing Wizard, started from D:'s menu, writes, adds to and erases discs through our IMAPI server, with
+values in the registry that task 5 has to put there ([As built](#as-built-task-4)). No real burner has been used, and no real disc written.
 
 Goal: with a USB burner plugged in, burning goes as it did on XP:
 
@@ -22,7 +22,7 @@ Debian's `xorriso`. The whole user interface is XP's.
 | 1 | Wine: a volume's name from its device path (small patch) | done 2026-12-28 (Wine L0061) | bench |
 | 2 | Test tools: an optical drive in the fake UDisks2; a virtual machine with an emulated burner | done 2026-12-28; no second session, no CD-RW there | bench, virtual machine |
 | 3 | `session/disc-burn.c`: the Linux helper that looks at, writes, erases and ejects a disc | done 2026-12-28; further sessions and erasing only tried with files | virtual machine |
-| 4 | `imapi.exe` and `imapips.dll`: our IMAPI server | open | bench |
+| 4 | `imapi.exe` and `imapips.dll`: our IMAPI server | done 2026-12-30 | bench (XP's wizard), virtual machine (real UDisks2 and `xorriso`) |
 | 5 | The shell knows the recorder and the disc in it, also after plugging in | open | bench |
 | 6 | Setup, Help and Support, docs, pictures | open | bench, virtual machine |
 | 7 | With a real burner, on the EeePC | open; after 1 to 6, needs the user's yes | EeePC |
@@ -37,12 +37,14 @@ Tasks 1 to 6 need neither a burner nor the EeePC. Only 1 needs a Wine build.
 - Done: the research, this plan, and the user's answers to D1 to D4 (2026-12-28).
 - Done: task 1, Wine L0061. On `master`, `wine-12` and `next` since 2026-12-28, not on the EeePC.
 - Done: task 2, the test tools.
-- Done: task 3, `session/disc-burn.c`. Next is task 4; read "For task 4" under task 3 first.
+- Done: task 3, `session/disc-burn.c`.
+- Done: task 4, the server. Next is task 5; read "For task 5" under task 4 first.
 - Nothing has been changed on the EeePC.
 - The experiment's files are in `.local/burn-research/`.
 - The bench container `w4w-burn` is stopped and kept. Its prefix holds values set by hand, the stand-in server and its proxy DLL,
   so it shows the experiment, not a clean install. `docker start w4w-burn`, then `tools/bench/bench.sh start w4w-burn`.
 - `w4w-disc` is a clean bench container with Wine L0061 and the new fake UDisks2, for finished work.
+- Task 4 was tried in `w4w-imapi`: `tools/bench/burn-prefix.sh NAME` makes any bench container ready for burning.
 
 ## Decisions
 
@@ -298,12 +300,67 @@ builds them, with the `widl` of our Wine install.
 files were written, "write these files to another CD" works, Cancel works, each error of task 3 shows a fitting page, and erasing
 a CD-RW runs.
 
+### As built (task 4)
+
+2026-12-30. `xp-explorer/helpers/imapi.c`, `imapi.idl`, `imapips.c`; built by `bridge-wm/build.sh` with the `widl` of our Wine
+install. `tests/imapi.c` calls the server as the shell does; `tools/bench/burn-prefix.sh` puts it into a bench prefix, and
+`tools/bench/xorriso-mock.py` stands for the drive there.
+
+Seen in XP's wizard on the bench:
+
+| Case | What the wizard says |
+|---|---|
+| a blank CD-R | "You have successfully written your files to the CD."; the files on the disc are the same, with long names, umlauts and dates |
+| "Yes, write these files to another CD" | asks for a disc and goes on by itself 6 s after one goes in |
+| a used CD-R, from the menu of D:'s own window | written as a second session; the older file is still there |
+| Cancel while it writes | asks whether you are sure; then the disc is out and lost, and the files are kept: "The files are ready to be written, but the CD was ejected" |
+| writing fails, or the disc cannot be read afterwards | "There was an error in the writing process. The disc you have attempted to write may no longer be usable." |
+| no disc; a closed or pressed disc | "Insert a writable disc to continue", with the reason |
+| too many files | "This CD does not have enough free space", with the numbers |
+| "Erase this CD-RW" | "You have successfully erased the files"; files can be written to it at once |
+
+In the virtual machine, with our Wine, the real UDisks2 and the real `xorriso`: 40 MB written to a DVD+R through the server, the disc
+compared with the files, and a disc ejected while a Windows program watches its folder.
+
+Different from the plan, or found on the way:
+
+- **Why the wizard went back to its first page**: that was the experiment's own test program. In Explorer it does not.
+- **`AddData` copies in the calling program.** Our proxy DLL does it, over a small interface of our own (`ILunaticStash`), and the server only
+  makes and owns the folder. Wine's RPC cuts what crosses it into packets of 5,840 bytes: 383 MB in 2,000 files were not
+  done after 120 s, and take 0.4 to 1.8 s now.
+- **A program that has the disc open does not stop the burning.** D:'s own window watches the folder, so UDisks2 could not unmount the disc, and
+  "Erase this CD-RW" failed from exactly the window that offers it. When the helper says so (error 108) the server has Wine close
+  the disc's files (`FSCTL_DISMOUNT_VOLUME`) and tries once more. A Linux program that uses the disc still stops it.
+  The bench cannot show this, as its drives cannot be opened: `imapi-test.exe eject watch` in the virtual machine does.
+- **A failed write returns `IMAPI_E_GENERIC`.** For the obvious `IMAPI_E_CANNOT_WRITE_TO_MEDIA` the wizard says that the drive is slower than the disc.
+- `session/removable.c` watches burners and has `xptray.exe --disc D:` or `--no-disc D:` tell the shell of every change; the
+  server does so after erasing. See the next section.
+- The time the wizard estimates is XP's own, and far too long for many small files.
+- When the wizard's last page has the "Roxio" link in focus, Enter opens the link. That is XP's.
+
+### For task 5
+
+- **What the registry needs is `tools/bench/burn.reg`**, tried on a new prefix with all of `w4w extras`. XP's classes for burning are there
+  already, from shell32's registration. Missing are: the server of the staging folder's class (`{00da2f99-...}\InProcServer32`), the three
+  handlers under `Drive\shellex`, `CD Burning\ExcludedFS`, the `CDBurn` entry of `ShellServiceObjectDelayLoad`, and our own server
+  (32-bit, with `regsvr32 imapips.dll`). Without the handlers D: says "Please insert a disk" for a blank one.
+  A bench prefix whose `w4w extras` failed lacks the classes too, and then the wizard gives up at once: check that `.xp-extras` is there.
+- **The shell fills in `Current Media` by itself**, by asking our server, once `CD Recorder Drive` and `Drive Type` name the drive.
+  It looks at a disc only 5 s after `WM_DEVICECHANGE`, `DBT_DEVICEARRIVAL` with `DBTF_MEDIA`. Wine's mountmgr sends that for discs
+  with files only, and without the flag for a drive's first one, hence `xptray.exe --disc`.
+- `FreeBytes` and `TotalBytes` are what the disc's file system says plus the free blocks of our server. On the bench a used disc
+  seems to have the host's hundreds of gigabytes; a real ISO 9660 file system says 0 free.
+- "Erase this CD-RW" is in the menu only if the disc shows files.
+- Left to do: `CD Recorder Drive` and `Drive Type` at logon and after plugging in, and mountmgr's lost letter: D: goes from
+  My Computer when a used disc comes out, and with it D:'s window and a wizard that was opened from it (after Cancel).
+- Wine's patch IDs L0100 to L0109 are reserved for this plan.
+
 ## Task 5: the recorder and its disc
 
 Needed: the shell knows the drive as a recorder at logon and after plugging it in, and knows the disc in it.
 
-1. Put `cdburn.reg`'s classes in through `w4w/internal/registry` (32-bit). Look at a logon with no burner: no error, no server
-   started.
+1. Put what `tools/bench/burn.reg` has for the classes and our server in through `w4w/internal/registry` ("For task 5" under
+   task 4). Look at a logon with no burner: no error, no server started.
 2. **Try first with task 1's Wine and nothing else.** The shell ignored our recorder in the experiment, so it may fill in `Current
    Media` by itself once it recognises it.
    Also fix mountmgr's lost letter when a used disc comes out (task 2, "A bug of Wine's"): a patch of its own.

@@ -79,6 +79,7 @@ udisks() {
     docker exec "$name" sh -c "kill -0 \$(cat /run/udisks-mock.pid 2>/dev/null) 2>/dev/null && exit 0
         mkdir -p /run/dbus
         kill -0 \$(cat /run/dbus/pid 2>/dev/null) 2>/dev/null || { rm -f /run/dbus/pid; dbus-daemon --system --fork; }
+        install -m 755 $checkout/tools/bench/xorriso-mock.py /usr/local/bin/xorriso
         python3 -I $checkout/tools/bench/udisks-mock.py serve > /tmp/udisks-mock.log 2>&1 &
         echo \$! > /run/udisks-mock.pid
         for i in \$(seq 50); do grep -q serving /tmp/udisks-mock.log && exit 0; sleep 0.1; done

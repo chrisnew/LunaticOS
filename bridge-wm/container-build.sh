@@ -8,7 +8,8 @@
 #
 # It builds COMMIT (default HEAD), never uncommitted changes, into
 # .local/prebuilt. A part whose sources are the same as at the last build is
-# not built again.
+# not built again. The bridge needs this checkout's .local/wine-install
+# (wine/container-build.sh), for its widl and the interfaces that come with it.
 #
 #   --deploy HOST[:CHECKOUT]
 #                  copy .local/prebuilt over ssh to HOST's checkout (default
@@ -63,7 +64,13 @@ if ((${#parts[@]})); then
         # shellcheck disable=SC2046
         git -C "$root" archive "$commit" -- $("$root/bridge-wm/prebuilt.sh" paths "$part") | tar -x -C "$stage/$part"
         cp "$root/bridge-wm/prebuilt.sh" "$stage/$part/system.sh"
-        docker run --rm --init "${user[@]}" -e HOME=/tmp -v "$stage/$part:/win4wine" -w /win4wine "$image" \
+        tools=()
+        if [[ $part == bridge ]]; then
+            [[ -x $root/.local/wine-install/bin/widl ]] ||
+                { echo "No Wine in $root/.local/wine-install: run wine/container-build.sh first" >&2; exit 1; }
+            tools=(-v "$(realpath "$root/.local/wine-install"):/opt/wine:ro" -e WIN4WINE_WINE_INSTALL=/opt/wine)
+        fi
+        docker run --rm --init "${user[@]}" "${tools[@]}" -e HOME=/tmp -v "$stage/$part:/win4wine" -w /win4wine "$image" \
             sh -ec 'sh system.sh system > system; '"$([[ $part == w4w ]] && echo w4w || echo bridge-wm)/build.sh" \
             >"$stage/$part.log" 2>&1 &
         pids+=($!)

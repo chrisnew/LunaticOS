@@ -12,7 +12,6 @@
  * (https://github.com/microsoft/winfile, src/fmifs.h). */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#include <winioctl.h>
 #include <stdio.h>
 #include "linuxhelper.h"
 
@@ -33,43 +32,15 @@ enum media { Fm720 = 6, Fm1440 = 8, Fm2880 = 9, FmRemovable = 11, FmFixed = 12 }
 
 typedef BOOLEAN (WINAPI *format_callback)(enum packet, ULONG, void *);
 
-/* Wine's own request to mountmgr.sys (include/ddk/mountmgr.h): what a drive letter stands for. */
-#define IOCTL_MOUNTMGR_QUERY_UNIX_DRIVE CTL_CODE('m', 33, METHOD_BUFFERED, FILE_READ_ACCESS)
-struct unix_drive
-{
-    ULONG size, type, fs_type;
-    DWORD serial;
-    ULONGLONG unix_dev;
-    WCHAR letter;
-    USHORT mount_point_offset, device_offset, label_offset;
-};
-
 /* A request with the Unix device of the floppy drive NAME ("A:\") in it, or a Windows error. */
 static DWORD start_request(struct request *request, const char *op, const WCHAR *name)
 {
-    union
-    {
-        struct unix_drive drive;
-        char bytes[1024];
-    } out;
-    struct unix_drive in = {.size = sizeof(in)};
-    WCHAR device[256];
-    HANDLE manager;
-    DWORD read;
-    BOOL found;
+    WCHAR device[256], letter;
 
     if (!name || !name[0] || name[1] != ':' || (name[2] && wcscmp(name + 2, L"\\"))) return ERROR_ACCESS_DENIED;
-    in.letter = towupper(name[0]);
-    if (in.letter != 'A' && in.letter != 'B') return ERROR_ACCESS_DENIED;
-    manager = CreateFileW(L"\\\\.\\MountPointManager", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
-                          OPEN_EXISTING, 0, NULL);
-    if (manager == INVALID_HANDLE_VALUE) return ERROR_NOT_READY;
-    memset(&out, 0, sizeof(out));
-    found = DeviceIoControl(manager, IOCTL_MOUNTMGR_QUERY_UNIX_DRIVE, &in, sizeof(in), &out, sizeof(out) - 1, &read, NULL);
-    CloseHandle(manager);
-    if (!found || !out.drive.device_offset || out.drive.device_offset >= sizeof(out)) return ERROR_NOT_READY;
-    if (!MultiByteToWideChar(CP_UNIXCP, 0, out.bytes + out.drive.device_offset, -1, device, ARRAYSIZE(device)))
-        return ERROR_NOT_READY;
+    letter = towupper(name[0]);
+    if (letter != 'A' && letter != 'B') return ERROR_ACCESS_DENIED;
+    if (!unix_device(letter, device, ARRAYSIZE(device))) return ERROR_NOT_READY;
     memset(request, 0, sizeof(*request));
     request->length = sprintf(request->text, "op=%s\n", op);
     add_line(request, "device", device);
