@@ -953,6 +953,9 @@ The Folder box of Map Network Drive also takes `sftp://user@host/path`, `https:/
   only (a "share" of two names in a list even crashed it when it could not be connected). But a WebDAV or NFS server may serve nothing
   there, only `DavWWWRoot\dav`. So a request for `\\nas@SSL\DavWWWRoot` connects the folders below it that `net-connect` knows: those
   that are announced and those that were connected before, which it keeps in `~/.config/win4wine/network-folders` (100 at most).
+- **The user** is in that file too, since a UNC name has no place for one: a drive that reconnects at logon and a shortcut go to
+  the server as the user it was connected as last, and the password box starts with that name (`op=user`). An address without
+  a user is taken as it is.
 - **Upper and lower case**: XP's shortcuts keep a share's path in capitals, and the shell then writes `\\Nas@ftp\ftproot`, while NFS
   and WebDAV servers tell the cases apart. `net-connect` takes the spelling of the folders it knows (`op=spell`, asked by
   `NPGetResourceInformation`). An address (`nfs://…`) goes to the server as it was typed.

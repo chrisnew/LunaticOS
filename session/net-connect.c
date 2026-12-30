@@ -1337,7 +1337,8 @@ static void keep_trust(const Trust *trust)
     g_free(path);
 }
 
-/* The folders connected before, one line "nas@NFS/files" each, the latest last. */
+/* The folders connected before, the latest last: a line "nas@NFS/files" each, and as whom if that
+ * was somebody in particular, "nas@SFTP/srv/files<TAB>visitor". */
 static char *folders_file(void)
 {
     return g_build_filename(g_get_user_config_dir(), "win4wine/network-folders", NULL);
@@ -1358,27 +1359,53 @@ static void add_lines_of(const char *path, GPtrArray *found)
     g_free(text);
 }
 
-/* Keep the folder NAME, "nas@NFS/files", for spelling(). */
-static void remember_folder(const char *name)
+/* Keep the folder NAME, "nas@NFS/files", and the user it is connected as. */
+static void remember_folder(const char *name, const char *user)
 {
     char *path = folders_file(), *folder = g_path_get_dirname(path);
-    GPtrArray *names = g_ptr_array_new_with_free_func(g_free);
-    add_lines_of(path, names);
-    if (!names->len || strcmp(names->pdata[names->len - 1], name)) {
-        for (guint i = names->len; i-- > 0;)
-            if (same_folded(names->pdata[i], name))
-                g_ptr_array_remove_index(names, i);
-        g_ptr_array_add(names, g_strdup(name));
+    char *line = user && *user && !strchr(user, '\t') ? g_strdup_printf("%s\t%s", name, user) : g_strdup(name);
+    GPtrArray *lines = g_ptr_array_new_with_free_func(g_free);
+    add_lines_of(path, lines);
+    if (!lines->len || strcmp(lines->pdata[lines->len - 1], line)) {
+        for (guint i = lines->len; i-- > 0;) {
+            char *other = g_strndup(lines->pdata[i], strcspn(lines->pdata[i], "\t"));
+            if (same_folded(other, name))
+                g_ptr_array_remove_index(lines, i);
+            g_free(other);
+        }
+        g_ptr_array_add(lines, g_strdup(line));
         GString *text = g_string_new(NULL);
-        for (guint i = names->len > FOLDERS_KEPT ? names->len - FOLDERS_KEPT : 0; i < names->len; i++)
-            g_string_append_printf(text, "%s\n", (char *)names->pdata[i]);
+        for (guint i = lines->len > FOLDERS_KEPT ? lines->len - FOLDERS_KEPT : 0; i < lines->len; i++)
+            g_string_append_printf(text, "%s\n", (char *)lines->pdata[i]);
         g_mkdir_with_parents(folder, 0700);
         g_file_set_contents_full(path, text->str, text->len, G_FILE_SET_CONTENTS_CONSISTENT, 0600, NULL);
         g_string_free(text, TRUE);
     }
-    g_ptr_array_free(names, TRUE);
+    g_ptr_array_free(lines, TRUE);
+    g_free(line);
     g_free(folder);
     g_free(path);
+}
+
+/* As whom SERVER, "nas@SFTP", was connected last, or NULL. */
+static char *last_user(const char *server)
+{
+    char *path = folders_file(), *user = NULL;
+    GPtrArray *lines = g_ptr_array_new_with_free_func(g_free);
+    add_lines_of(path, lines);
+    for (guint i = lines->len; i-- > 0;) {
+        const char *line = lines->pdata[i], *tab = strchr(line, '\t');
+        char *name = g_strndup(line, strcspn(line, "/\t"));
+        bool found = same_folded(name, server);
+        g_free(name);
+        if (found) {
+            user = tab ? g_strdup(tab + 1) : NULL;
+            break;
+        }
+    }
+    g_ptr_array_free(lines, TRUE);
+    g_free(path);
+    return user;
 }
 
 /* The folders that were connected or are announced: "nas@NFS/files", or a server. */
@@ -1388,6 +1415,8 @@ static GPtrArray *known_folders(const char *prefix)
     GPtrArray *known = g_ptr_array_new_with_free_func(g_free);
     char *kept = folders_file();
     add_lines_of(kept, known);
+    for (guint i = 0; i < known->len; i++)
+        *strchrnul(known->pdata[i], '\t') = 0;   /* and the user */
     g_free(kept);
     for (size_t i = 0; i < G_N_ELEMENTS(lists); i++) {
         char *path = g_build_filename(prefix, "drive_c/xp/network-places", lists[i], NULL);
@@ -1436,6 +1465,20 @@ static char *spelling(const char *prefix, const char *text)
     g_strfreev(parts);
     g_ptr_array_free(known, TRUE);
     return result;
+}
+
+/* op=user: as whom the server was connected last, for the box that asks for its password. */
+static bool name_user(GHashTable *request, const char *prefix, char **reply, Refusal *why)
+{
+    (void)prefix;
+    Address address;
+    if (!parse_remote(request_text(request, "remote"), &address, why))
+        return false;
+    char *server = address_server(&address), *user = last_user(server);
+    *reply = user ? user : g_strdup("");
+    g_free(server);
+    address_clear(&address);
+    return true;
 }
 
 /* op=spell: "unc/nas@NFS/files". */
@@ -1528,13 +1571,16 @@ static bool connect_folder(GHashTable *request, const char *remote, const char *
     char *spelled = existing(unc, name), *server = g_build_filename(unc, spelled, NULL);
     /* A server is connected as one user, as a share is; without a name, as the
      * one it is connected as. */
-    char *login = connected_user(server);
+    char *login = connected_user(server), *last = NULL;
     bool ok = true;
     Login as = { 0 };
     if (user && *user && login && !same_folded(login, user))
         ok = refuse(why, SESSION_CREDENTIAL_CONFLICT, "\\\\%s is connected with another user name.", spelled);
     else if ((!user || !*user) && login)
         user = login;
+    /* A drive's or a shortcut's UNC name has no place for the user an address names. */
+    else if ((!user || !*user) && g_str_has_prefix(remote, "\\\\"))
+        user = last = last_user(spelled);
     char *host = server_name(address.host), *uri = folder_uri(&address, host, user, address.path);
     Mounted mounted = { 0 };
     Trust trust = { request_get(request, "trust"),
@@ -1595,7 +1641,7 @@ static bool connect_folder(GHashTable *request, const char *remote, const char *
             g_string_append_printf(relative, "/%s", (char *)rest->pdata[i]);
         *reply = g_string_free(relative, FALSE);
         if (ok && !find)
-            remember_folder(*reply + strlen("unc/"));
+            remember_folder(*reply + strlen("unc/"), user);
     }
     /* A mount that was made for nothing goes: the next connection would not be asked
      * for its password, and have none to keep. */
@@ -1610,6 +1656,7 @@ static bool connect_folder(GHashTable *request, const char *remote, const char *
     g_free(uri);
     g_free(host);
     g_free(login);
+    g_free(last);
     g_free(server);
     g_free(spelled);
     g_free(name);
@@ -1818,6 +1865,8 @@ static bool browse_folders(GHashTable *request, const char *prefix, char **reply
     if (address.protocol->whole) {
         char *unc = g_build_filename(prefix, "dosdevices/unc", NULL), *name = address_server(&address);
         char *server = g_build_filename(unc, name, NULL), *login = connected_user(server);
+        if (!login)
+            login = last_user(name);
         const char *user = *request_text(request, "user") ? request_text(request, "user")
                            : address.user ? address.user : login ? login : "";
         char *host = server_name(address.host), *uri = folder_uri(&address, host, user, NULL);
@@ -1864,6 +1913,7 @@ static bool answer(GHashTable *request, char **reply, Refusal *why)
         : !g_strcmp0(op, "unmount") ? (other ? unmount_folder : unmount_share)
         : !g_strcmp0(op, "list") ? (other ? browse_folders : browse)
         : !g_strcmp0(op, "name") && other ? name_folder
+        : !g_strcmp0(op, "user") && other ? name_user
         : !g_strcmp0(op, "spell") && other ? spell_folder : NULL;
     if (!operation) {
         char *shown = py_repr(op);

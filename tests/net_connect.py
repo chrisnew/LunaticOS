@@ -522,6 +522,30 @@ class Connections(unittest.TestCase):
         self.connect('https://nas/')
         self.assertEqual(self.calls[-1][1].rstrip('/'), 'davs://nas')
 
+    def test_last_user(self):
+        # The UNC name that HKCU\\Network and shortcuts keep does not say as whom.
+        kept = self.root / 'config/win4wine/network-folders'
+        again = lambda: shutil.rmtree(self.prefix / 'dosdevices/unc')
+        user = lambda remote: self.answer(op='user', remote=remote)[:2]
+        self.assertEqual(user(r'\\nas@SFTP\srv'), ['ok', ''])
+        self.connect('sftp://visitor@nas/srv/files')
+        self.assertEqual(kept.read_text(), 'nas@SFTP/srv/files\tvisitor\n')
+        again()
+        self.assertEqual(self.connect(r'\\NAS@SFTP\SRV\FILES')[1], 'unc/nas@SFTP/srv/files')
+        self.assertEqual(self.calls[-1][1:3], ['sftp://visitor@nas/srv/files', 'visitor'])
+        self.assertEqual(kept.read_text(), 'nas@SFTP/srv/files\tvisitor\n')
+        self.assertEqual(user(r'\\nas@SFTP\home'), ['ok', 'visitor'])
+        self.assertEqual(user('sftp://nas/'), ['ok', 'visitor'])
+        self.assertEqual(user(r'\\nas@FTP\FtpRoot'), ['ok', ''])
+        # One given with the name comes first, and is the last one then; an address says it all.
+        again()
+        self.connect(r'\\nas@SFTP\home', user='other', password='x')
+        self.assertEqual(user(r'\\nas@SFTP\srv'), ['ok', 'other'])
+        again()
+        self.connect('sftp://nas/srv')
+        self.assertEqual(self.calls[-1][1], 'sftp://nas/srv')
+        self.assertEqual(user(r'\\nas@SFTP\srv'), ['ok', ''])
+
     def test_folders_of_a_server(self):
         self.assertEqual(self.answer(op='list', remote=r'\\nas@SFTP'), ['ok', 'home\t', 'srv\t', ''])
         self.assertEqual(self.answer(op='list', remote=r'\\nas@NFS')[0], 'ok')

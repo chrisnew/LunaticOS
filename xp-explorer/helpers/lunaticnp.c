@@ -502,6 +502,20 @@ static void tell_changed(HWND owner, const WCHAR *host, const WCHAR *port)
     show_alert(owner, text, MB_OK);
 }
 
+/* As whom the server of REMOTE was connected last, or nothing: SMB's is not kept. */
+static void last_user(const WCHAR *remote, WCHAR *user, int size)
+{
+    struct request request = {0};
+    char reply[1024];
+
+    if (PROTOCOL == SMB) return;
+    request.length = sprintf(request.text, "op=user\n");
+    add_line(&request, "remote", remote);
+    if (run_helper(module, L"net-connect", &request, reply, sizeof(reply))) return;
+    reply[strcspn(reply, "\n")] = 0;
+    if (!MultiByteToWideChar(CP_UTF8, 0, reply, -1, user, size)) user[0] = 0;
+}
+
 /* connect_to, asking the user, if FLAGS allow it: for another user name and
  * password while the server refuses those given, and whether to trust a server
  * whose identity nobody vouches for. */
@@ -538,6 +552,7 @@ static DWORD connect_asking(HWND owner, const WCHAR *remote, BOOL list, const WC
         else if (error == ERROR_LOGON_FAILURE || error == ERROR_ACCESS_DENIED)
         {
             SecureZeroMemory(asked_password, sizeof(asked_password));
+            if (!asked_user[0]) last_user(remote, asked_user, ARRAYSIZE(asked_user));
             if ((error = ask_password(owner, host, asked_user, asked_password, &remember, again))) break;
             user = asked_user;
             password = asked_password;
