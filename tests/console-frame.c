@@ -4,7 +4,7 @@
  * look also under Luna, and no other window's; Windows 7 and the rest draw
  * them as other windows'. The text has a sunken edge around it and is light
  * grey on black in all of them. The window is never larger than its buffer,
- * maximized neither.
+ * maximized neither, and minimizing it does not change its size.
  *
  * Usage: start console-frame.exe SHELL RESULT.txt, SHELL one of xp, win7,
  * win2k, reactos (it needs a console window of its own). A visual style must
@@ -141,6 +141,21 @@ int wmain(int argc, WCHAR **argv)
     pump(700);
     GetWindowRect(console, &rect);
     check(EqualRect(&rect, &before), "restored: the place and size before");
+
+    /* Minimized, it keeps its columns and rows, and its size when it is back. */
+    GetWindowRect(console, &before);
+    GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &info);
+    window = info.srWindow;
+    ShowWindow(console, SW_MINIMIZE);
+    pump(700);
+    GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &info);
+    fprintf(result, "minimized: window %dx%d\n", info.srWindow.Right - info.srWindow.Left + 1,
+            info.srWindow.Bottom - info.srWindow.Top + 1);
+    check(!memcmp(&window, &info.srWindow, sizeof(window)), "minimized: the columns and rows before");
+    ShowWindow(console, SW_RESTORE);
+    pump(700);
+    GetWindowRect(console, &rect);
+    check(EqualRect(&rect, &before), "back from minimized: the place and size before");
 
     /* It does not grow over the buffer, but does with it. */
     SetWindowPos(console, 0, 0, 0, before.right - before.left + 100, before.bottom - before.top, SWP_NOMOVE | SWP_NOZORDER);

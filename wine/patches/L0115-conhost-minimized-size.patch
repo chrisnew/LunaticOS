@@ -1,0 +1,32 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] conhost: A minimized console keeps its columns and rows
+
+Purpose: a Command Prompt comes back from the taskbar as large as it was, and
+programs that write in the meantime have its width.
+Wine before: WM_SIZE of a minimized window has an empty client area. conhost
+took it for a new size and made the console 20 columns by 20 rows, its
+smallest. Its horizontal scroll bar was then still there when the window came
+back, which cost two rows (25 became 23, a maximized console's 45 became 43).
+Change: WM_SIZE with SIZE_MINIMIZED leaves the console's size alone.
+Evidence: tests/console-frame.c. Not measured on Windows.
+Scope: every session.
+Upstream: good: a minimized window's empty client area is no size; right for
+every console, and the probe's checks can become a test once they ran on Windows.
+---
+ programs/conhost/window.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/programs/conhost/window.c b/programs/conhost/window.c
+index 70bf012..0751e24 100644
+--- a/programs/conhost/window.c
++++ b/programs/conhost/window.c
+@@ -2441,7 +2441,8 @@ static LRESULT WINAPI window_proc( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lp
+         break;
+ 
+     case WM_SIZE:
+-        if (console->window && console->window->update_state != UPDATE_BUSY)
++        /* a minimized window has no client area: the console keeps its size */
++        if (console->window && wparam != SIZE_MINIMIZED && console->window->update_state != UPDATE_BUSY)
+             resize_window( console,
+                            max( LOWORD(lparam) / console->active->font.width, 20 ),
+                            max( HIWORD(lparam) / console->active->font.height, 20 ));
