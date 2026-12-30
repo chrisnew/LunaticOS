@@ -1,49 +1,39 @@
 From: Codex <codex@localhost>
-Subject: [PATCH] xmllite: read UTF-16 input longer than two buffers
+Subject: [PATCH] xmllite: a UTF-16 character that is only half read waits for
+ its other byte
 
-Purpose: read the user interface files of Windows 7's folder windows,
-which are longer than 16 KB.
-Windows behavior: IXmlReader reads a UTF-16 stream of any length; Windows
-7's DirectUI (explorerframe.dll) passes its UIFILE resources to it as
-UTF-16 in memory, with CreateXmlReaderInputWithEncodingName(L"UTF-16").
-Wine before: for UTF-16 input, reader_more copied the raw buffer to the
-UTF-16 buffer but did not empty it, as it does for other encodings. The
-first refill (after the XML declaration) was emptied by the caller; the
-second filled the raw buffer, and the third read nothing into the full
-buffer and copied the same 8 KB again. Text after it was read twice: an
-attribute value came out as "item.lisHost)" and the reader failed in
-explorerframe's UIFILE #a000 after "<LineScroller", so the folder window
-(Win+E) was destroyed before it showed.
-Change: after copying UTF-16 input, the copied bytes are removed from the
-raw buffer, keeping an odd last byte for the next read.
-Evidence: a probe reading that UIFILE as UTF-16 from a memory stream
-failed at 5:545 (0xc00cee3b) and read all 1589 nodes from a file stream;
-with this change both read all 1589 nodes. Wine's xmllite reader tests
-(2145) pass.
+Purpose: read UTF-16 documents of any length, such as the user interface
+files of Windows 7's folder windows, from streams of any kind.
+Wine before: reader_more copied all bytes of the raw buffer. When the stream
+had given an odd number of them, the last one was half a character, and
+everything after it was read shifted by a byte (0xc00cee24).
+Change: an odd last byte stays in the raw buffer for the next read.
+On Wine 11.0 this patch also emptied the raw buffer after copying UTF-16, as
+Wine did so for other encodings only. Wine 12 does it for all. Until
+2026-12-31 the patch still did it too: the bytes were taken out twice, and
+every UTF-16 document longer than the first buffer (some 8 KB) ended the
+program in readerinput_shrinkraw, a memmove with a negative length.
+Evidence: tests/xmllite-utf16.c, 32-bit and 64-bit, 2 to 440 KB from memory,
+from a file and from a stream with odd reads. 12.0-rc3 fails the odd reads,
+this patch's old form crashed in all three from 12 KB on, now all pass.
+Wine's xmllite reader tests (2145) pass, but do not reach any of this.
+Not covered: an odd number of bytes in the very first read, and a document
+that ends in the middle, for which Wine can return empty nodes without end.
 Scope: every program's UTF-16 input to xmllite.
+Upstream: good: a small fix of general reading, with a probe
 ---
- dlls/xmllite/reader.c | 8 ++++++++
- 1 file changed, 8 insertions(+)
+ dlls/xmllite/reader.c | 1 +
+ 1 file changed, 1 insertion(+)
 
 diff --git a/dlls/xmllite/reader.c b/dlls/xmllite/reader.c
-index 27d4fd0..b4acab2 100644
+index 88220d9..834d3cb 100644
 --- a/dlls/xmllite/reader.c
 +++ b/dlls/xmllite/reader.c
-@@ -1080,9 +1080,17 @@ static HRESULT reader_more(xmlreader *reader)
+@@ -1097,6 +1097,7 @@ static HRESULT reader_more(xmlreader *reader)
      /* just copy for UTF-16 case */
      if (cp == 1200)
      {
-+        int left;
-+
 +        len &= ~1;
          readerinput_grow(readerinput, len);
          memcpy(dest->data + dest->written, src->data + src->cur, len);
          dest->written += len;
-+        /* get rid of processed data, keeping a partly read character */
-+        left = src->written - src->cur - len;
-+        memmove(src->data, src->data + src->cur + len, left);
-+        src->written = left;
-+        src->cur = 0;
-     }
-     else
-     {
