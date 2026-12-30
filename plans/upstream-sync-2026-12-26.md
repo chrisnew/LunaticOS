@@ -4,6 +4,7 @@ Status (2026-12-26): **group A is finished on the bench** (steps 1 to 4, `6af6a0
 **On the EeePC since 2026-12-27, and checked in a session there the same day.** The bugs that the user wanted fixed first are done on the bench (2026-12-27, [bugs-2026-12-26.md](bugs-2026-12-26.md): three fixed, two not found). **Q1 answered on 2026-12-27: yes, deploy.** Installed the same day; the checks of step 5 passed (that plan's "Deployment"), only a wrong Wi-Fi key is left, for the user to try at the machine. The Status column of [group A](#a-fixes-for-what-a-visitor-or-the-user-can-run-into) and [As built](#as-built) have the details.
 **From C2 the Command Prompt's window (0426, 0468, 0469) is done on the bench since 2026-12-31**, for the next deployment ([C2](#c2-the-command-prompts-window)).
 The merge mark is not made, so `tools/upstream-sync.py list` still shows all of it.
+**What is open of B and C is sorted anew in [upstream-sync-2026-12-31.md](upstream-sync-2026-12-31.md)** (2026-12-31); C4 is being taken into the current deployment.
 
 Asked by the user on 2026-12-26 ("Can you do a sync with upstream? What's new? What's relevant for us?"). How: skill `upstream-sync`.
 Previous: [upstream-sync-2026-12-22.md](upstream-sync-2026-12-22.md).
