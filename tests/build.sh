@@ -240,5 +240,6 @@ compile "$out/system-stores-test.exe" "$root/tests/system-stores.c" -lcrypt32 -l
 compile "$out/dsa-test.exe" "$root/tests/dsa.c"
 compile "$out/graph-callback-test.exe" "$root/tests/graph-callback.c" -lole32 -loleaut32 -lstrmiids -luuid
 compile "$out/callback-context-test.exe" -municode -Wno-unused-parameter -std=gnu11 "$root/tests/callback-context.c" -luser32
+compile "$out/shell-counters-test.exe" "$root/tests/shell-counters.c"
 
 for pid in "${started[@]}"; do wait "$pid"; done

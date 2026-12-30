@@ -398,3 +398,4 @@ U0055-ddraw-surface-desc-without-draw-texture.patch
 U0056-winegstreamer-avi-decoded-formats.patch
 U0057-uxtheme-external-region-returns.patch
 U0058-wow64-cheaper-user-callbacks.patch
+U0059-kernelbase-shell-counters-in-shared-memory.patch
