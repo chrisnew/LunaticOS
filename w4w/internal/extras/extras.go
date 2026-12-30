@@ -318,7 +318,7 @@ var (
 	// File types that take XP's class, name and icon from its HIVECLS.INF.
 	// .bfc, .doc and .wav: the New menu lists Briefcase, WordPad Document and Wave
 	// Sound only with a named class (plans/accessories.md).
-	fileTypes = []string{".ani", ".bat", ".bfc", ".cmd", ".cur", ".dll", ".doc", ".drv", ".fon", ".hlp", ".ico", ".inf", ".ini",
+	fileTypes = []string{".ani", ".avi", ".bat", ".bfc", ".cmd", ".cur", ".dll", ".doc", ".drv", ".fon", ".hlp", ".ico", ".inf", ".ini",
 		".log", ".otf", ".pnf", ".reg", ".scr", ".sys", ".ttc", ".ttf", ".txt", ".wav"}
 	fileTypeIcons  = map[string]string{"ttffile": trueTypeIcon, "ttcfile": trueTypeIcon, "otffile": trueTypeIcon, "scrfile": "%1"}
 	perceivedTypes = []string{"audio", "video", "text"}
@@ -1535,6 +1535,60 @@ func addFileTypes(assets, prefix, wine string) {
 	}()
 	shell32 := reginst(filepath.Join(assets, "system32/shell32.dll"), "")
 	regedit(wine, prefix, fileTypesText(readINF(inf), shell32, present))
+	regedit(wine, prefix, mediaTypesText(present))
+}
+
+// mediaTypes are Windows Media Player's classes, which XP's unregmp2.exe
+// registers in code: those of a file's kind (audio, video) are for Explorer
+// alone, and ShellExecute found no program for the others' files. TITLE is the
+// number of the name in unregmp2.exe. (.avi, .mid and .wav have
+// HIVECLS.INF's.)
+var mediaTypes = []struct {
+	class, name string
+	title       int
+	extensions  []string
+}{
+	{"mp3file", "MP3 Format Sound", 9925, []string{".mp3"}},
+	{"m3ufile", "M3U file", 9926, []string{".m3u"}},
+	{"mpegfile", "Movie Clip", 9902, []string{".m1v", ".mp2", ".mp2v", ".mpa", ".mpe", ".mpeg", ".mpg", ".mpv2"}},
+	{"WMAFile", "Windows Media Audio file", 9912, []string{".wma"}},
+	{"WMVFile", "Windows Media Audio/Video file", 9914, []string{".wmv"}},
+	{"ASFFile", "Windows Media Audio/Video file", 9909, []string{".asf", ".wm"}},
+	{"ASXFile", "Windows Media Audio/Video playlist", 9910, []string{".asx", ".wmx"}},
+	{"WAXFile", "Windows Media Audio shortcut", 9911, []string{".wax"}},
+	{"WVXFile", "Windows Media Audio/Video playlist", 9913, []string{".wvx"}},
+	{"WPLFile", "Windows Media playlist", 9923, []string{".wpl"}},
+	{"AUFile", "AU Format Sound", 9904, []string{".au", ".snd"}},
+	{"AIFFFile", "AIFF Format Sound", 9903, []string{".aif", ".aifc", ".aiff"}},
+	{"CDAFile", "CD Audio Track", 9918, []string{".cda"}},
+}
+
+// mediaTypesText is the .reg text of mediaTypes. An extension that has a class
+// in PRESENT, an export of HKEY_CLASSES_ROOT, keeps it.
+func mediaTypesText(present string) string {
+	const root, folder = `HKEY_CLASSES_ROOT\`, `C:\Program Files\Windows Media Player\`
+	values := regValues(present)
+	r := xpprefix.NewReg()
+	for _, t := range mediaTypes {
+		for _, extension := range t.extensions {
+			line, _ := lookup(values, root+extension, noneName)
+			if class := strings.Trim(strings.TrimPrefix(line, "@="), `"`); class == "" {
+				r.Add(`HKCR\`+extension, def, t.class)
+			}
+		}
+		class := `HKCR\` + t.class
+		if _, ok := lookup(values, root+t.class+`\shell\play\command`, noneName); ok {
+			continue
+		}
+		r.Add(class, def, t.name)
+		r.Add(class, "FriendlyTypeName", fmt.Sprintf("@%sunregmp2.exe,-%d", folder, t.title))
+		r.Add(class+`\DefaultIcon`, def, folder+"wmplayer.exe,-120")
+		r.Add(class+`\shell`, def, "play")
+		for _, vo := range [][2]string{{"open", "/Open"}, {"play", "/Play"}} {
+			r.Add(class+`\shell\`+vo[0]+`\command`, def, `"`+folder+`wmplayer.exe" `+vo[1]+` "%L"`)
+		}
+	}
+	return r.Text()
 }
 
 func upperPrefix(line string, n int) string {
@@ -1705,6 +1759,18 @@ func installSearch(assets, prefix, wine string) {
 	xputil.Run(e, true, 0, wine, regsvr32, "/s", "/n", "/i", `C:\windows\srchasst\srchui.dll`)
 }
 
+// videoClip gives Video Clip (AVIFile, .avi) Play and Open with PLAYER, Windows
+// Media Player, as it does itself on XP.
+func videoClip(player string) string {
+	avi := xpprefix.NewReg()
+	avi.Add(`HKCR\AVIFile\DefaultIcon`, def, `%ProgramFiles%\Windows Media Player\wmplayer.exe,-120`, "REG_EXPAND_SZ")
+	avi.Add(`HKCR\AVIFile\shell`, def, "play")
+	for _, vo := range [][2]string{{"open", "/Open"}, {"play", "/Play"}} {
+		avi.Add(`HKCR\AVIFile\shell\`+vo[0]+`\command`, def, player+" "+vo[1]+` "%1"`, "REG_EXPAND_SZ")
+	}
+	return avi.Text()
+}
+
 // installComponents is XP's accessories and games, and the New menu (xp_components).
 func installComponents(assets, prefix, wine string) {
 	e := env(prefix)
@@ -1712,8 +1778,10 @@ func installComponents(assets, prefix, wine string) {
 	if hivecls := filepath.Join(assets, "inf/hivecls.inf"); pyshutil.IsFile(hivecls) {
 		texts = append(texts, shellNew(assets), xpreg.HiveEntries(readINF(hivecls), "HKCR", xpcomponents.Classes, xpreg.Options{}))
 	}
+	player := `"%ProgramFiles%\Windows Media Player\wmplayer.exe"`
 	links := func(text string) error {
-		regedits(wine, prefix, texts...)
+		// Last: the components' own class of .avi has Media Player 5.1's icon.
+		regedits(wine, prefix, append(texts, videoClip(player))...)
 		xputil.RegisterDLLs(e, wine, nil, dlls...)
 		linkEnv := winerun.Env(e, "WINEDLLOVERRIDES=winemenubuilder.exe=d")
 		out, errOut, status := xputil.Capture(linkEnv, 120*time.Second, &text, false, wine,
@@ -1740,7 +1808,6 @@ func installComponents(assets, prefix, wine string) {
 	// XP's Wave Sound class (SoundRec, for .wav) has only Record; on XP, Windows
 	// Media Player's unregmp2.exe adds Play and Open in code. The same verbs as
 	// xp-explorer's install_wmp gives the other media types.
-	player := `"%ProgramFiles%\Windows Media Player\wmplayer.exe"`
 	xpExplorer()
 	verbs := xpprefix.NewReg()
 	verbs.Add(`HKCR\SoundRec\shell`, def, "play")
