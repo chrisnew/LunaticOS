@@ -394,3 +394,4 @@ U0051-win32u-external-foreground-event.patch
 U0052-ntdll-battery-energy-units.patch
 U0053-quartz-vmr7-null-notify.patch
 U0054-quartz-reuse-spare-filters.patch
+U0055-ddraw-surface-desc-without-draw-texture.patch
