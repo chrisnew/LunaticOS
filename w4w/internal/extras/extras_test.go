@@ -1,6 +1,7 @@
 package extras
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -200,6 +201,22 @@ func TestRootStoreRegistry(t *testing.T) {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %s in:\n%s", want, text)
 		}
+	}
+}
+
+// Explorer: files can be dropped (180D of the machine's zones 0 to 4, as XP's
+// HIVESFT.INF has it), and Send To is in the menus.
+func TestDropAndSendTo(t *testing.T) {
+	text := registry("en").Text()
+	for zone, policy := range []int{0, 0, 0, 1, 1} {
+		_, rest, _ := strings.Cut(text, fmt.Sprintf(`Internet Settings\Zones\%d]`, zone))
+		section, _, _ := strings.Cut(rest, "[")
+		if want := fmt.Sprintf(`"180D"=dword:%08x`, policy); !strings.Contains(section, want) {
+			t.Errorf("zone %d: missing %s in:\n%s", zone, want, section)
+		}
+	}
+	if want := `ContextMenuHandlers\Send To]` + "\n" + `@="{7BA4C740`; !strings.Contains(strings.ReplaceAll(text, "\r", ""), want) {
+		t.Errorf("missing %s", want)
 	}
 }
 

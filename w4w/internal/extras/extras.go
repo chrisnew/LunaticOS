@@ -95,7 +95,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "115"
+const Version = "116"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -320,7 +320,7 @@ var (
 	fileTypeIcons  = map[string]string{"ttffile": trueTypeIcon, "ttcfile": trueTypeIcon, "otffile": trueTypeIcon, "scrfile": "%1"}
 	perceivedTypes = []string{"audio", "video", "text"}
 	webPageIcon    = `%ProgramFiles%\Internet Explorer\iexplore.exe,1`
-	shellZones     = [][3]int{{0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {1, 1, 0}, {3, 1, 0}}
+	shellZones     = [][4]int{{0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {1, 1, 0, 1}, {3, 1, 0, 1}}
 	// urlmon.dll's names of the security zones 0 to 4 (its REGINST's strings).
 	zoneNames = []string{"local", "intranet", "trusted", "internet", "untrusted"}
 	// Wine's languages of the prefix languages, for tz-names.exe.
@@ -459,13 +459,17 @@ func registry(language string) *xpprefix.Reg {
 	}
 	// Wine's zones lack these, and its urlmon fails the check without them. XP's
 	// shell32 asks before it opens a file system item such as the desktop's My
-	// Documents, and drops the click and the context menu without a word. HKCU,
-	// where Internet Options writes, still comes first.
+	// Documents, and drops the click and the context menu without a word. 180D
+	// (URLACTION_SHELL_SECURE_DRAGSOURCE, HIVESFT.INF) it asks when files are
+	// dropped, and drops those the same way: nothing could be dragged. HKCU, where
+	// Internet Options writes, still comes first.
 	for zone, policies := range shellZones {
-		for i, action := range []string{"1806", "1807", "1808"} {
+		for i, action := range []string{"1806", "1807", "1808", "180D"} {
 			r.Add(fmt.Sprintf(`%s\%d`, zonesKey, zone), action, fmt.Sprint(policies[i]), "REG_DWORD")
 		}
 	}
+	// shell32 has Send To, but its own registration puts it in no menu.
+	r.Add(`HKCR\AllFilesystemObjects\shellex\ContextMenuHandlers\Send To`, def, "{7BA4C740-9E81-11CF-99D3-00AA004AE837}")
 	// XP's task pane on the left of folder windows ("Use common tasks in folders").
 	r.Add(advanced, "WebView", "1", "REG_DWORD")
 	r.Add(advanced, "Start_ShowRun", "1", "REG_DWORD")
