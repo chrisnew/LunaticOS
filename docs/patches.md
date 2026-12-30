@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 417 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 418 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -589,6 +589,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0073 | gdiplus: drawing onto a bitmap of 24 or 32 bits blends a row at a time and not with two calls for each pixel; the pixels are the same. From upstream | no | good |
 | U0074 | gdiplus: scaled, rotated and tiled images are sampled without changing the processor's rounding mode for each pixel; a 640x480 image scaled in a 32-bit program took 148 ms and takes 20 (upstream's machine), with the same pixels. From upstream | no | good |
 | U0075 | user32, comctl32: a word-wrapped edit control adds up the widths of a long paragraph's parts and does not analyse all of its rest for each line; the lines break where they did. From upstream | no | good |
+| U0076 | ntdll, server: registry keys and values asked for again are answered in the process while no key changed (counts in a page that all processes share, `include/wine/shared_changes.h`). XP's Explorer asks for the same ones dozens of times for each folder window, over a thousand requests (`tests/remembered-answers.c`). From upstream | yes | no |
 
 ## Order
 
