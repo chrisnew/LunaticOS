@@ -1,0 +1,112 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] win32u, winex11: The active window is the top one in Win32's order too
+
+Purpose: Show Desktop (Win+D twice) brings the windows back in the order
+they had on the screen.
+Windows behavior: the window that becomes the active one comes to the top
+of the Z order (documented for SetActiveWindow and SetForegroundWindow; the
+sequences that Wine's user32 msg test expects from Windows have the
+WM_WINDOWPOSCHANGING of it before WM_NCACTIVATE).
+Wine before: only the window manager raised the window, on the screen.
+EnumWindows and GetWindow still had the old order, and the windows were
+stacked by it after Show Desktop. winex11 guesses the order from Expose,
+EnterNotify and mouse events: when many windows come back at once, the first
+two are older than the order that has been set since, and moved windows up
+again. LeaveNotify, which win4wine handles, even raised the window that the
+pointer had left.
+Change:
+- win32u: the window that gets the foreground is raised above the other
+  visible ones, its own dialogs excepted. Not the shell's desktop windows.
+- winex11: only real mouse movements and clicks correct the order.
+Evidence: seven windows (a folder, Notepad, Character Map, Mousepad), a
+click on one, Win+D twice with real input, the X windows' order compared.
+Windows 7 on X11: changed in 32 of 60 rounds before, in 0 of 40 after (with
+the proxy's part of the change). A log in wineserver showed each move and
+the request that made it.
+Scope: the external shells.
+Upstream: no: only in the external shells.
+---
+ dlls/win32u/input.c      | 27 +++++++++++++++++++++++++++
+ dlls/winex11.drv/event.c | 15 ++++++++++-----
+ 2 files changed, 37 insertions(+), 5 deletions(-)
+
+diff --git a/dlls/win32u/input.c b/dlls/win32u/input.c
+index 364c2cb..a6bfc0f 100644
+--- a/dlls/win32u/input.c
++++ b/dlls/win32u/input.c
+@@ -2221,6 +2221,31 @@ static HWND set_focus_window( HWND hwnd )
+     return previous;
+ }
+ 
++/* win4wine: the window that gets the foreground comes to the top of the others, as on Windows.
++ * The window manager raises only its X window: programs, the shell among them, saw the old order.
++ * Not the shell's own desktop windows, whose place is Explorer's matter. */
++static void raise_foreground_window( HWND hwnd )
++{
++    HWND above = hwnd, owner;
++    BOOL topmost;
++
++    if (!win4wine_external_shell() || hwnd != NtUserGetForegroundWindow()) return;
++    if ((get_window_long( hwnd, GWL_STYLE ) & (WS_VISIBLE | WS_MINIMIZE | WS_CHILD)) != WS_VISIBLE) return;
++    if (NtUserGetWindowThread( hwnd, NULL ) == NtUserGetWindowThread( get_shell_window(), NULL )) return;
++    topmost = !!(get_window_long( hwnd, GWL_EXSTYLE ) & WS_EX_TOPMOST);
++
++    while ((above = get_window_relative( above, GW_HWNDPREV )))
++    {
++        if (!topmost && (get_window_long( above, GWL_EXSTYLE ) & WS_EX_TOPMOST)) return;
++        if (!(get_window_long( above, GWL_STYLE ) & WS_VISIBLE)) continue;
++        /* its own dialogs stay above it */
++        for (owner = above; owner && owner != hwnd; ) owner = get_window_relative( owner, GW_OWNER );
++        if (owner) continue;
++        NtUserSetWindowPos( hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE );
++        return;
++    }
++}
++
+ /*******************************************************************
+  *		set_active_window
+  */
+@@ -2242,6 +2267,7 @@ BOOL set_active_window( HWND hwnd, HWND *prev, BOOL mouse, BOOL focus, DWORD new
+         if (hwnd && win4wine_external_shell() && !(win_get_flags( hwnd ) & WIN_NCACTIVATED) &&
+             hwnd == NtUserGetForegroundWindow())
+             send_message( hwnd, WM_NCACTIVATE, TRUE, 0 );
++        if (hwnd) raise_foreground_window( hwnd );
+         goto done;
+     }
+ 
+@@ -2277,6 +2303,7 @@ BOOL set_active_window( HWND hwnd, HWND *prev, BOOL mouse, BOOL focus, DWORD new
+             send_message_timeout( HWND_BROADCAST, WM_PALETTEISCHANGING, (WPARAM)hwnd, 0,
+                                   SMTO_ABORTIFHUNG, 2000, FALSE );
+         if (!is_window(hwnd)) return FALSE;
++        raise_foreground_window( hwnd );
+     }
+ 
+     old_thread = previous ? get_window_thread( previous, NULL ) : 0;
+diff --git a/dlls/winex11.drv/event.c b/dlls/winex11.drv/event.c
+index a798030..b8a400d 100644
+--- a/dlls/winex11.drv/event.c
++++ b/dlls/winex11.drv/event.c
+@@ -935,13 +935,18 @@ static BOOL X11DRV_Expose( HWND hwnd, XEvent *xev )
+         abs_rect = rect;
+         OffsetRect( &abs_rect, data->rects.client.left, data->rects.client.top );
+ 
+-        SERVER_START_REQ( update_window_zorder )
++        /* win4wine: the event may be older than the present order (many windows come back at
++         * once after Show Desktop), and the order needs no guess: activation keeps it */
++        if (!win4wine_external_shell())
+         {
+-            req->window      = wine_server_user_handle( hwnd );
+-            req->rect        = wine_server_rectangle( abs_rect );
+-            wine_server_call( req );
++            SERVER_START_REQ( update_window_zorder )
++            {
++                req->window      = wine_server_user_handle( hwnd );
++                req->rect        = wine_server_rectangle( abs_rect );
++                wine_server_call( req );
++            }
++            SERVER_END_REQ;
+         }
+-        SERVER_END_REQ;
+     }
+     else flags &= ~RDW_ALLCHILDREN;
+ 

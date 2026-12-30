@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 391 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 392 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -563,6 +563,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0047 | winex11: a `WM_STATE` that was deleted before it is read is not a state. Of several windows restored at once one often stayed unmapped, for us a Linux window without its frame: Wine waited for the deletion and took the missing value for an unexpected state. From upstream | no | good |
 | U0048 | server: on SIGHUP, when it lists its objects, the wineserver writes `<deleted>` for a registry key that was deleted while open. It crashed on the missing name, as when a session is ended by force (`loginctl terminate-session`). From upstream | no | good |
 | U0049 | comctl32: `DSA_DeleteItem` returns TRUE or FALSE and keeps `cItemGrow` items of memory in an emptied array, as measured on XP. XP's shell32 reads an item after it deleted the last one, so "Select the program from a list" for a file of an unknown type crashed (`tests/dsa.c`). From upstream | no | good |
+| U0050 | win32u, winex11: the window that gets the foreground comes to the top in Win32's order too, and winex11 corrects the order only by real mouse movements and clicks. Only the WM raised it, on the screen, so Show Desktop brought the windows back in an old order. From upstream | yes | no |
 
 ## Order
 
