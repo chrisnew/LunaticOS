@@ -371,6 +371,7 @@ L0054-kernelbase-console-desktop.patch
 L0055-conhost-scroll-beyond-buffer.patch
 U0042-conhost-shortcut-title-and-icon.patch
 U0043-conhost-external-classic-frame.patch
+U0044-conhost-external-menus-and-size.patch
 U0032-server-save-registry-keys-created-by-full-path.patch
 U0033-combase-one-endpoint-per-process.patch
 U0034-winspool-no-network-look-at-start.patch
