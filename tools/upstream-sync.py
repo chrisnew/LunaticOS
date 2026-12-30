@@ -8,16 +8,20 @@ skill upstream-sync (.claude/skills/upstream-sync/SKILL.md).
                                          imported are left out
   tools/upstream-sync.py numbers [REF]   their Wine patch IDs and ours, matched by the
                                          patch's name after the ID; "-" where one side
-                                         lacks it. Rows with an L or U ID are always shown:
+                                         lacks it, FOLDER/NAME for theirs without an ID. Rows with an L or U ID are always shown:
                                          "[ours, taken]" is an L patch of ours that upstream
                                          took (not to be taken back), "[theirs, taken]" a U
                                          patch we took from upstream
-  tools/upstream-sync.py take REF THEIRFILE [--after ID]
+  tools/upstream-sync.py take REF THEIRFILE [--after ID] [--wine DIR]
                                          copy upstream's patch THEIRFILE (e.g.
-                                         0412-winmm-what.patch) at REF to the next free U ID
+                                         sound/winmm-what.patch) at REF to the next free U ID
                                          under the same name (U0001-winmm-what.patch), add it
                                          to our series after ID (or at the end) and print its
-                                         file name. Numbers the patch cites are not rewritten
+                                         file name. Numbers the patch cites are not rewritten.
+                                         With --wine the diff is that of the commit with the
+                                         same subject in DIR, a clone of win4wine/wine at
+                                         win4wine-12.0 (their series ported to our Wine
+                                         version); it names the fixup! commits to fold in
   tools/upstream-sync.py delta COMMIT NAME
                                          what upstream's COMMIT changed in their patch
                                          NAME (its name without the number), as a diff
@@ -78,14 +82,15 @@ def list_commits(ref):
     print(f'{shown} of {len(lines)} commits are upstream\'s own', file=sys.stderr)
 
 
-PATCH = re.compile(r'([LU]?\d{4})-(.*\.patch)$')
+# Ours is ID-NAME.patch. Theirs was too until 2026-12-27; since then it is FOLDER/NAME.patch, without an ID.
+PATCH = re.compile(r'(?:[^/]+/)*(?:([LU]?\d{4})-)?([^/]+\.patch)$')
 
 
 def patches(ref=None):
     """{name after the ID, with .patch: ID} of the patches at REF, or in this checkout's wine/patches."""
-    names = git('ls-tree', '--name-only', f'{ref}:wine/patches').split() if ref else \
+    names = git('ls-tree', '-r', '--name-only', f'{ref}:wine/patches').split() if ref else \
         [p.name for p in (ROOT / 'wine/patches').glob('*.patch')]
-    return {m[2]: m[1] for n in names if (m := PATCH.match(n))}
+    return {m[2]: m[1] or n for n in names if (m := PATCH.match(n))}
 
 
 def numbers(ref):
@@ -94,7 +99,7 @@ def numbers(ref):
     for name in rows:
         a, b = theirs.get(name, '-'), ours.get(name, '-')
         mark = '  [ours, taken]' if b[0] == 'L' and a != '-' else '  [theirs, taken]' if b[0] == 'U' else ''
-        if a != b or mark:
+        if (a != b and not (a.endswith('.patch') and b[0] in '0123456789')) or mark:
             print(f'theirs {a}  ours {b}  {name}{mark}')
 
 
@@ -105,13 +110,40 @@ def their_patch(ref, name):
     return found[0] if found else None
 
 
-def take(ref, file, after=None):
+def subject(text):
+    """The Subject line of a patch or commit TEXT, unfolded and without "[PATCH]"."""
+    m = re.search(r'^Subject: (.*(?:\n[ \t].*)*)', text, re.M)
+    return re.sub(r'^\[PATCH[^]]*\] *', '', re.sub(r'\s+', ' ', m[1])).strip() if m else ''
+
+
+def from_wine(wine, text):
+    """TEXT, one of their patches, with the diff that it has in WINE, a clone of win4wine/wine at their branch."""
+    def wine_git(*args):
+        return subprocess.check_output(['git', '-C', wine, *args], text=True)
+    title, found, fixups = subject(text), [], []
+    for line in wine_git('log', '--format=%H\t%s').splitlines():
+        commit, _, name = line.partition('\t')
+        name = re.sub(r'\s+', ' ', name)
+        if name == title:
+            found.append(commit)
+        elif name == 'fixup! ' + title:
+            fixups.append(commit[:12])
+    if len(found) != 1:
+        sys.exit(f'{len(found)} commits in {wine} are called "{title}"')
+    if fixups:
+        print(f'fold in as well: {" ".join(reversed(fixups))}', file=sys.stderr)
+    return text.partition('\n---\n')[0] + '\n---\n' + wine_git('show', '--format=', found[0])
+
+
+def take(ref, file, after=None, wine=None):
     m = PATCH.match(file)
     if not m:
         sys.exit(f'{file}: not a patch file name of upstream\'s series')
     if m[2] in (ours := patches()):
         sys.exit(f'{m[2]}: we already have this name as {ours[m[2]]}; fold its changes in (delta) instead')
     text = git('show', f'{ref}:wine/patches/{file}')
+    if wine:
+        text = from_wine(wine, text)
     series_file = ROOT / 'wine/patches/series'
     lines = series_file.read_text().splitlines()
     used = [int(n[1:5]) for n in lines if re.match(r'U\d{4}-', n.strip())]
@@ -179,8 +211,9 @@ if __name__ == '__main__':
         list_commits(args[1] if len(args) == 2 else 'upstream/master')
     elif args[:1] == ['numbers'] and len(args) <= 2:
         numbers(args[1] if len(args) == 2 else 'upstream/master')
-    elif args[:1] == ['take'] and (len(args) == 3 or len(args) == 5 and args[3] == '--after'):
-        take(args[1], args[2], args[4] if len(args) == 5 else None)
+    elif args[:1] == ['take'] and len(args) in (3, 5, 7) and set(args[3::2]) <= {'--after', '--wine'}:
+        options = dict(zip(args[3::2], args[4::2]))
+        take(args[1], args[2], options.get('--after'), options.get('--wine'))
     elif args[:1] == ['delta'] and len(args) == 3:
         delta(args[1], args[2])
     elif args[:1] == ['verdict'] and len(args) == 3:

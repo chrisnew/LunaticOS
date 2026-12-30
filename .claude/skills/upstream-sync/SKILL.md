@@ -39,7 +39,9 @@ One commit of ours per commit of theirs (or per fix, when they made one fix in s
     `python3 tools/upstream-sync.py delta COMMIT NAME > d.diff` (NAME without the number), then `wine/patch-edit.py mark`, apply
     `d.diff` in `.local/wine-upstream` (`git apply --recount`, adapted to XP), `patch-edit.py make`, `fold ID` and `sync`. A patch that is a diff of
     another patch's context (e.g. their 0094 refreshed for 0049) may need only the one file's section spliced in.
-  - A new patch: `python3 tools/upstream-sync.py take upstream/master THEIRFILE --after ID` copies it as the next free
+  - Their patches for our Wine version are commits in [win4wine/wine](https://github.com/win4wine/wine), branch `win4wine-12.0`; DIR is a clone of it
+    (`git clone --depth 562 --branch win4wine-12.0`). Without `--wine` the patch is for the Wine that their `master` is on.
+  - A new patch: `python3 tools/upstream-sync.py take upstream/master FOLDER/NAME.patch --after ID --wine DIR` copies it as the next free
     `U0001-name.patch` and puts it into `series` after ID; then rewrite by hand the numbers it cites to ours (`numbers`), and
     name their number in the commit body and the sync's row. One that `numbers` marks `[ours, taken]` is our own L patch:
     don't take it, fold in its changes only (docs/patches.md, "Patch IDs").
