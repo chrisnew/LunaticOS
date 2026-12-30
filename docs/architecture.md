@@ -1560,6 +1560,12 @@ It shares structures with the kernel's `asus-wmi` module, so `dkms.conf` limits 
 ([ORIGIN.md](../third_party/eeepc-wmi/ORIGIN.md)); on any other the kernel's own driver stays. What both this and IPX need for DKMS is in
 `session/dkms-setup.h`.
 
+## The Eee PC's Wi-Fi
+
+Also with `scripts/setup.sh --eeepc`, where there is a Broadcom BCM4313 ([plans/wifi.md](../plans/wifi.md)). Linux's `brcmsmac` does not tell the rate control about frames that
+got lost, so it stays at the fastest rate when the connection gets worse. `third_party/brcmsmac` is that driver with a fix, for kernels 7.3
+([ORIGIN.md](../third_party/brcmsmac/ORIGIN.md)). `session/wifi-setup.c` installs it the same way.
+
 ## The Recycle Bin
 
 XP's own shell32 does all of it: a deleted file moves to `RECYCLER\<user SID>` on its drive under a new name (`D`, the drive's

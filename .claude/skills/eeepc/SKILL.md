@@ -80,6 +80,7 @@ and shows which Win32 call a cost comes from (`--children`); `CALLGRAPH=fp` give
 system-wide tracing there: give it the action as its workload, never start the action beside it.
 `tools/eeepc/battery.sh` measures the battery's draw on battery power (idle power, before and after a change to the
 kernel or the session); it runs there on its own with `nohup`, so leave the machine and ssh alone while it runs.
+The Wi-Fi driver ([plans/wifi.md](../../../plans/wifi.md)): `tools/eeepc/wifi-acktest.py` and `wifi-jointrace.sh`; work over the direct cable, as they cut the Wi-Fi.
 Power Options' AC or DC times are picked when the session starts: for a reading on battery, log on with the charger
 in, then unplug (logged on on battery, XP's default scheme goes to standby after 5 idle minutes).
 `/tmp` there is a tmpfs: the tools copied to `/tmp/w4w-*` are gone after a reboot.

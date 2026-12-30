@@ -239,6 +239,7 @@ sudo rm /usr/share/wayland-sessions/xp-shell-wayland.desktop /usr/local/bin/xp-s
 .local/bridge/linux-apps .local/prefix --wine .local/wine-install/bin/wine --remove   # remove the Start menu entries it made
 sudo .local/bridge/ipx-setup --undo   # remove IPX, its kernel module and its service (setup.sh --ipx)
 sudo .local/bridge/eeepc-setup --undo # remove the Eee PC's driver (setup.sh --eeepc); Linux's own from the next start on
+sudo .local/bridge/wifi-setup --undo  # the same for its Wi-Fi card's driver
 sudo rm -f /etc/X11/xorg.conf.d/20-win4wine-shadowfb.conf   # remove the virtual machine's X setting (from the next start of X)
 sudo .local/bridge/samba-setup --undo            # Samba's smb.conf as it was, without the polkit rule
 .local/bridge/smb-share --clear                   # the entries on the folders above shares (as the user)

@@ -43,6 +43,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | APT | `/etc/apt/sources.list.d/debian-backports.sources` (trixie-backports, main non-free-firmware) | The kernel | 2026-11-26 |
 | IPX | `setup.sh --ipx` (kept by later runs): `dkms`, `tcpdump`; the module `lunaticos-ipx/20251221` through DKMS from `/usr/src/lunaticos-ipx-20251221`; `win4wine-ipx.service` with `/usr/local/libexec/win4wine-ipx-bind 802.2` | IPX for network games against real Windows 9x machines | 2026-12-24 |
 | Fn keys | `setup.sh --eeepc` (kept by later runs): the module `lunaticos-eeepc-wmi/20261229` through DKMS from `/usr/src/lunaticos-eeepc-wmi-20261229`, in place of Debian's `eeepc-wmi` | Debian's does not load here ([plan](../../plans/acpi.md)); volume, mute and radio keys work with this one | 2026-12-29 |
+| Wi-Fi | `setup.sh --eeepc` (kept by later runs): the module `lunaticos-brcmsmac/20261230` through DKMS from `/usr/src/lunaticos-brcmsmac-20261230`, in place of Debian's `brcmsmac` | Debian's stays at the fastest rate when frames get lost ([plan](../../plans/wifi.md)) | 2026-12-30 |
 | X driver | `xserver-xorg-video-intel 2:2.99.917+git20210115-1+w4w1`, built by [xorg-intel/build.sh](xorg-intel/build.sh) with `sna-gen3-dri3.patch`; **held** with `apt-mark hold` | DRI3 on the GMA 3150, so OpenGL runs on the GPU instead of llvmpipe | 2026-11-26 |
 | X library | `libpciaccess0 0.17-3+w4w1`, built by [libpciaccess/build.sh](libpciaccess/build.sh) with upstream's reference count (0b8b5f2c); **held** with `apt-mark hold`; since 2026-12-13 also its `libpciaccess-dev` (held), which setup.sh's Wine build packages need here in place of Debian's | libdrm_intel, in Xorg through the intel driver, freed the server's PCI state; DPMS changes and the log off crashed Xorg | 2026-12-10 |
 | X config | `/etc/X11/xorg.conf.d/20-intel.conf`: `Driver "intel"`, `Option "DRI" "3"` | The patched driver gives gen3 DRI3 only when asked | 2026-11-26 |
@@ -109,6 +110,18 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-12-30: the patched Wi-Fi driver (branch `wifi-driver`)
+
+- **What:** `wifi-setup` (built here from `session/wifi-setup.c`) run with `sudo` on a copy of `third_party/brcmsmac`: `/usr/src/lunaticos-brcmsmac-20261230`, built and installed by DKMS as
+  `/lib/modules/7.3.4+deb13-amd64/updates/dkms/brcmsmac.ko.xz`. Then `rmmod brcmsmac; modprobe brcmsmac`, over the cable. The checkout was not touched. Before that, for the measurements, test builds were loaded by hand
+  from `/tmp`, and Wi-Fi and Bluetooth switched for moments; all of that is gone.
+- **Why:** Debian's `brcmsmac` stays at the fastest rate when frames get lost ([plans/wifi.md](../../plans/wifi.md)). It does not cure that the card could not join at the big event.
+- **Result:** the build took 147 s. The new module is loaded (`/sys/module/brcmsmac/taint` is `OE`), joined three times in 1.4 to 1.7 s, 60 of 60 pings to the router, 32 to 36 Mbit/s sent; no errors in the kernel log.
+  A restart has not been tried.
+- **Undo:** `sudo .local/bridge/wifi-setup --undo` (or `setup.sh --no-eeepc`, which also takes the special keys' module away), then a restart. Until the checkout has it: `sudo dkms remove
+  lunaticos-brcmsmac/20261230 --all`, and remove `/usr/src/lunaticos-brcmsmac-20261230`.
+- **Setup:** yes, `scripts/setup.sh --eeepc` runs `wifi-setup` where there is a BCM4313. `setup.sh` itself has not run there with it yet.
 
 ### 2026-12-30: the system moved from the hard disk to an SSD
 

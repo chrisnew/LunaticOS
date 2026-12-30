@@ -1,4 +1,4 @@
-/* What the set-up programs of kernel modules share (ipx-setup.c, eeepc-setup.c):
+/* What the set-up programs of kernel modules share (ipx-setup.c, eeepc-setup.c, wifi-setup.c):
  * files put in place as root, and a module's source in /usr/src that DKMS builds for
  * every kernel with headers. Include it once, after defining MODULE (the DKMS
  * package's name) and LABEL (what its messages start with). */

@@ -171,6 +171,8 @@ root_helper win4wine-ipx-bind session/ipx-bind.c
 helper ipx-setup session/ipx-setup.c glib-2.0
 # The Eee PC's hotkey driver (scripts/setup.sh --eeepc): its set-up. plans/acpi.md
 helper eeepc-setup session/eeepc-setup.c glib-2.0
+# The driver for its Wi-Fi card, also with --eeepc: its set-up. plans/wifi.md
+helper wifi-setup session/wifi-setup.c glib-2.0
 # Its shortcuts in My Network Places, written after each change.
 helper network-shortcuts session/network-shortcuts.c gio-2.0 -I"$root/session" "$root/session/w4w.c" -lm
 # XP's lock screen, its Welcome screen (greeter/welcome.c).

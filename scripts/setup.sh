@@ -54,8 +54,9 @@
 #   --eeepc        on an ASUS Eee PC whose special keys do nothing because Linux's driver
 #                  for them refuses to load (plans/acpi.md; seen on the 1015PEM): that
 #                  driver with a fix, built with DKMS. The keys and the switches for
-#                  Wi-Fi and Bluetooth are there after a restart. Kept in later runs;
-#                  --no-eeepc takes it back
+#                  Wi-Fi and Bluetooth are there after a restart. On a computer with its
+#                  Wi-Fi card (Broadcom BCM4313) also that card's driver with a fix
+#                  (plans/wifi.md). Kept in later runs; --no-eeepc takes both back
 #   --no-shadowfb  on a virtual machine whose graphics card X draws into directly
 #                  (QEMU's standard VGA, Hyper-V, VirtualBox's VBoxVGA/VBoxSVGA),
 #                  do not make X draw in memory first (see "Virtual machines" below)
@@ -491,8 +492,14 @@ if [[ $eeepc == yes ]]; then
         sudo "$local/bridge/eeepc-setup" ||
             printf "The Eee PC's driver is not complete (see above); the setup goes on without it\n" >&2
     fi
+    # And its Wi-Fi card's (session/wifi-setup.c), where that card is
+    if "$local/bridge/wifi-setup" --wanted && ! sudo "$local/bridge/wifi-setup" --check; then
+        sudo "$local/bridge/wifi-setup" ||
+            printf 'The Wi-Fi driver is not complete (see above); the setup goes on without it\n' >&2
+    fi
 elif [[ $eeepc == no ]]; then
     sudo "$local/bridge/eeepc-setup" --undo
+    sudo "$local/bridge/wifi-setup" --undo
 elif "$local/bridge/eeepc-setup" --wanted; then
     printf "Linux's driver for this Eee PC's special keys does not load: setup.sh --eeepc installs one that does\n"
 fi
