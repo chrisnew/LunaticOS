@@ -401,3 +401,4 @@ U0058-wow64-cheaper-user-callbacks.patch
 U0059-kernelbase-shell-counters-in-shared-memory.patch
 U0060-ntdll-read-a-folder-once-for-a-missing-name.patch
 U0061-server-write-the-registry-less-often-and-faster.patch
+U0062-win32u-list-of-fonts-in-a-file.patch
