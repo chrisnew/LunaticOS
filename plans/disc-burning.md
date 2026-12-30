@@ -39,12 +39,16 @@ Tasks 1 to 6 need neither a burner nor the EeePC. Only 1 needs a Wine build.
 - Done: task 2, the test tools.
 - Done: task 3, `session/disc-burn.c`.
 - Done: task 4, the server. Next is task 5; read "For task 5" under task 4 first.
+  Commits `973cd7df` (discs are announced to XP's shell) and `8e6d20f9` (the server), in `next` since 2026-12-30. After the merge with
+  `next` the prebuilt bridge build (`bridge-wm/container-build.sh`) and `tests/disc_burn.py`, `removable.py`, `floppy_format.py` and
+  `wm_steps.py` passed; the wizard was tried before that merge, which changed only the WM and Wine patches. No question is open.
 - Nothing has been changed on the EeePC.
 - The experiment's files are in `.local/burn-research/`.
 - The bench container `w4w-burn` is stopped and kept. Its prefix holds values set by hand, the stand-in server and its proxy DLL,
   so it shows the experiment, not a clean install. `docker start w4w-burn`, then `tools/bench/bench.sh start w4w-burn`.
 - `w4w-disc` is a clean bench container with Wine L0061 and the new fake UDisks2, for finished work.
 - Task 4 was tried in `w4w-imapi`: `tools/bench/burn-prefix.sh NAME` makes any bench container ready for burning.
+  It is kept for task 5. The virtual machine's copy with our Wine and a prefix in it was deleted; its own disk is unchanged.
 
 ## Decisions
 
