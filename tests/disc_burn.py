@@ -22,7 +22,7 @@ import time
 import unittest
 import warnings
 
-from gi.repository import GLib
+from gi.repository import Gio, GLib
 
 import removable
 from removable import BLOCK, DRIVE, DRIVES, FILESYSTEM, block, drive, v
@@ -99,6 +99,37 @@ class UDisks(removable.UDisks):
             invocation.return_dbus_error('org.freedesktop.UDisks2.Error.Failed', error)
         else:
             invocation.return_value(None)
+
+
+class Logind:
+    """Inhibit: notes what is asked, and "held" says whether the program still has the descriptor."""
+    XML = """<node><interface name="org.freedesktop.login1.Manager"><method name="Inhibit"><arg type="s" direction="in"/>
+        <arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/>
+        <arg type="h" direction="out"/></method></interface></node>"""
+
+    def __init__(self, bus):
+        self.asked, self.ends = [], []
+        bus.register_object('/org/freedesktop/login1', Gio.DBusNodeInfo.new_for_xml(self.XML).interfaces[0], self.on_call)
+        bus.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'RequestName',
+                      GLib.Variant('(su)', ('org.freedesktop.login1', 0)), None, 0, -1, None)
+
+    def on_call(self, connection, sender, path, interface, method, parameters, invocation):
+        mine, theirs = os.pipe()
+        os.set_blocking(mine, False)
+        self.asked.append(parameters.unpack())
+        self.ends.append(mine)
+        descriptors = Gio.UnixFDList.new_from_array([theirs])     # it closes theirs
+        invocation.return_value_with_unix_fd_list(GLib.Variant('(h)', (0,)), descriptors)
+
+    def held(self):
+        """For each time asked: read() finds an end only when nobody has the other one any more."""
+        out = []
+        for end in self.ends:
+            try:
+                out.append(os.read(end, 1) != b'')
+            except BlockingIOError:
+                out.append(True)
+        return out
 
 
 class Base(unittest.TestCase):
@@ -302,6 +333,24 @@ class Work(Base):
         for word in ('-outdev', '-blank', '-volid'):
             self.assertNotIn(word, words)
         self.assertEqual(self.calls(), ['Unmount', 'Eject'])
+
+    def test_awake(self):
+        """logind's block is there while xorriso writes, and gone afterwards; looking at a disc asks for none."""
+        self.plug()
+        logind = Logind(self.udisks.bus)
+        self.ask('query')
+        self.assertEqual(logind.asked, [])
+        self.says(write=(WRITING, 0, 2))
+        program = self.start('record', folder=self.root / 'files', label='NEW', eject=1, progress=self.progress)
+        for _ in range(100):
+            if 'write' in self.kinds():
+                break
+            time.sleep(0.1)
+        self.assertEqual(logind.held(), [True])
+        program.wait(timeout=30)
+        time.sleep(0.2)
+        self.assertEqual(logind.held(), [False])
+        self.assertEqual([(ask[0], ask[3]) for ask in logind.asked], [('sleep:handle-lid-switch', 'block')])
 
     def test_never_erases(self):
         self.plug()
