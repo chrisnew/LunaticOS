@@ -917,7 +917,8 @@ XP's shell ── IMAPI ──► C:\xp\bin\imapi.exe ── request ──► d
 - **Which drive writes** the shell finds out by itself, at logon and when a drive arrives: it lists the device interface
   `{1186654D-47B8-48B9-BEB9-7DF113AE3C67}`, which XP's driver `imapi.sys` gives to burners. Wine's `mountmgr` makes it for drives that
   UDisks2 calls writing (Wine L0101). The shell keeps the answer in the registry under the volume's GUID, so a burner's volume has a
-  GUID of its own. Without a burner no server is started.
+  GUID of its own. Without a burner no server is started. `w4w stage` forgets the noted burner before each logon
+  (`ForgetRecorder`): one that was missing at a logon would else be no burner when it is plugged in later.
 - **The drive is there without a disc**, and stays when one comes out (Wine L0100).
 - **Discs**: Wine tells programs of discs with files only. `session/removable.c` sees every change in a burner and has `xptray.exe` send
   the shell the message; 5 s later the shell asks the server what disc it is.
