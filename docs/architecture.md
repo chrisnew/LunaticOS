@@ -751,7 +751,8 @@ UDisks2); Wine does not read the file.
   drive keeps its letter (L0114); not while a program has the drive itself open, as one that writes a disc does.
 - **Eject with a window open** (L0113): Explorer watches each folder it shows, and the wineserver keeps the folder open for that. For an unmount
   `mountmgr` has the server close such folders, if nothing else is open on the drive, and open them again when the unmount
-  fails. A file or a working directory on the drive, of a Windows or a Linux program, still stops the eject. XP's shell ignores the answer for a
+  fails. A file or a working directory on the drive, of a Windows or a Linux program, still stops the eject;
+  only the current directory of a Windows program on a disc does not, as Wine does not keep it open there. XP's shell ignores the answer for a
   CD, so `mountmgr` broadcasts `DBT_DEVICEQUERYREMOVEFAILED` and `xptray.exe` shows XP's own "is currently in use" (shell32's text).
 - **Arrivals**: `mountmgr` announces a drive once, when it can be read, as a new drive (0163): Explorer adds it to My
   Computer and opens nothing; [AutoPlay](#autoplay-and-autorun-xp-explorerhelpersautoplayc) takes it from there, also for an
