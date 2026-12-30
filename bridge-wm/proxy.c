@@ -751,6 +751,43 @@ static void shell_events(void)
     previous_count = current_count;
 }
 
+/* The programs of the tasks in the last list. The windows of a program that is
+ * killed go without a WinEvent, and its button stayed until something else
+ * changed: the main loop waits for the end of these processes too. */
+static HANDLE task_process[MAXIMUM_WAIT_OBJECTS - 3]; /* besides the files, the geometry and the messages */
+static DWORD task_pid[ARRAYSIZE(task_process)];
+static unsigned task_process_count;
+
+static void forget_task_process(unsigned i)
+{
+    CloseHandle(task_process[i]);
+    --task_process_count;
+    task_process[i] = task_process[task_process_count];
+    task_pid[i] = task_pid[task_process_count];
+}
+
+static void watch_task_processes(void)
+{
+    BOOL used[ARRAYSIZE(task_process)] = { FALSE };
+    unsigned i, j;
+    for (i = 0; i < previous_count; ++i)
+    {
+        DWORD pid = 0;
+        HANDLE process;
+        if (!GetWindowThreadProcessId(previous[i], &pid) || pid == GetCurrentProcessId()) continue;
+        for (j = 0; j < task_process_count && task_pid[j] != pid; ++j) {}
+        if (j == task_process_count)
+        {
+            if (j == ARRAYSIZE(task_process) || !(process = OpenProcess(SYNCHRONIZE, FALSE, pid))) continue;
+            task_process[j] = process;
+            task_pid[j] = pid;
+            ++task_process_count;
+        }
+        used[j] = TRUE;
+    }
+    for (i = task_process_count; i--;) if (!used[i]) forget_task_process(i);
+}
+
 /* The WM exports bounded, little-endian ARGB pixels from public X11 icon
  * properties. These are client-owned images, never bundled theme assets. */
 HICON read_icon(const WCHAR *path, DWORD expected_size)
@@ -3783,6 +3820,7 @@ int wmain(int argc, WCHAR **argv)
             geometry_dirty = geometry_noticed = FALSE;
             snapshot();
             shell_events();
+            watch_task_processes();
             tray_sync();
         }
         if (notice_dirty)
@@ -3850,15 +3888,22 @@ int wmain(int argc, WCHAR **argv)
          * frame): taken now, the file is read once, not again in a pass of
          * its own. */
         {
-            HANDLE handles[2] = {changes, geometry_event};
-            DWORD count = geometry_view ? 2 : 1, woke;
+            HANDLE handles[2 + ARRAYSIZE(task_process)] = {changes, geometry_event};
+            DWORD own = geometry_view ? 2 : 1, count = own + task_process_count, woke;
+            memcpy(handles + own, task_process, task_process_count * sizeof(HANDLE));
             if (dirty || geometry_dirty || notice_dirty)
             {
                 if (dirty || notice_dirty || geometry_noticed) continue;
                 woke = WaitForMultipleObjects(count, handles, FALSE, 0);
             }
             else woke = MsgWaitForMultipleObjects(count, handles, FALSE, INFINITE, QS_ALLINPUT);
-            if (count == 2 && woke == WAIT_OBJECT_0 + 1)
+            if (woke >= WAIT_OBJECT_0 + own && woke < WAIT_OBJECT_0 + count)
+            {
+                forget_task_process(woke - WAIT_OBJECT_0 - own);
+                dirty = TRUE;
+                continue;
+            }
+            if (own == 2 && woke == WAIT_OBJECT_0 + 1)
             {
                 /* The FIFO's bytes for a text already read bring no pass. */
                 if (geometry_sequence() != geometry_seen) geometry_dirty = geometry_noticed = TRUE;
