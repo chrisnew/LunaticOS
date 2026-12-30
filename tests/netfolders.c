@@ -1,6 +1,6 @@
 /* Network folders over SFTP, WebDAV, FTP and NFS, as programs use them: mapping
  * by address and by name, the "Security Alert", listing, passwords, open files,
- * remembered connections. Needs the XP session with LunaticOS's network
+ * remembered connections, names in capitals. Needs the XP session with LunaticOS's network
  * providers (xp-explorer/helpers/lunaticnp.c, Wine patches 0171, 0175 and L0094)
  * and the server of tools/bench/files-peer.sh:
  *
@@ -51,6 +51,27 @@ static const WCHAR *remembered(void)
     if (RegGetValueW(HKEY_CURRENT_USER, key, L"RemotePath", RRF_RT_REG_SZ, NULL, remote, &size))
         remote[0] = 0;
     return remote;
+}
+
+/* What XP's shell learns about NAME in capitals, as its shortcuts have it: the name
+ * in the right case, and in *LEVELS the parts of what it is to connect to. */
+static const WCHAR *in_capitals(const WCHAR *name, unsigned int *levels)
+{
+    static WCHAR whole[MAX_PATH];
+    WCHAR capitals[MAX_PATH], *system = NULL, *p;
+    NETRESOURCEW resource = {.dwType = RESOURCETYPE_DISK, .lpRemoteName = capitals};
+    char buffer[2048];
+    DWORD size = sizeof(buffer);
+
+    wcscpy(capitals, name);
+    CharUpperW(capitals);
+    whole[0] = 0;
+    *levels = 0;
+    if (WNetGetResourceInformationW(&resource, buffer, &size, &system)) return whole;
+    wcscpy(whole, ((NETRESOURCEW *)buffer)->lpRemoteName);
+    for (p = whole + 2; *p; p++) *levels += *p == '\\';
+    if (system) wcscat(whole, system);
+    return whole;
 }
 
 /* The provider that lists the drive on REMOTE among the connected drives, and how many do. */
@@ -147,7 +168,8 @@ static void run(const struct test *t)
     WCHAR name[MAX_PATH], file[MAX_PATH], drive[MAX_PATH], written[MAX_PATH];
     char buffer[2048], text[32] = {0};
     const WCHAR *provider;
-    unsigned int times;
+    unsigned int times, levels;
+    WCHAR *rest;
     DWORD r, size, done;
     HANDLE handle;
     DWORD (WINAPI *restore)(HWND, LPCWSTR) =
@@ -212,6 +234,8 @@ static void run(const struct test *t)
         check(!strcmp(text, "written"), "read it back", done);
         check(DeleteFileW(written), "delete it", GetLastError());
     }
+    check(!wcsncmp(in_capitals(file, &levels), t->remote, wcslen(t->remote)), "a name in capitals gets its own case", 0);
+    check(levels == 1, "the share is the first folder: the shell finds its own way below it", levels);
     r = WNetCancelConnection2W(letter, 0, FALSE);
     check(r == NO_ERROR, "disconnect", r);
     check(GetDriveTypeW(root) == DRIVE_NO_ROOT_DIR, "the letter is free", GetDriveTypeW(root));
@@ -222,6 +246,20 @@ static void run(const struct test *t)
     r = map(letter, t->remote, t->user, t->password, 0);
     check(r == NO_ERROR && exists(drive), "map the UNC name", r);
     WNetCancelConnection2W(letter, 0, FALSE);
+    check(!wcscmp(in_capitals(t->remote, &levels), t->remote), "in its own case when it is not connected", levels);
+    wcscpy(name, t->remote);
+    CharUpperW(name);
+    r = map(letter, name, t->user, t->password, 0);
+    check(r == NO_ERROR && exists(drive), "map the UNC name in capitals", r);
+    WNetCancelConnection2W(letter, 0, FALSE);
+    /* XP's shell connects to the first name of a folder only. */
+    wcscpy(name, t->remote);
+    if ((rest = wcschr(wcschr(name + 2, '\\') + 1, '\\'))) *rest = 0;
+    r = map(NULL, name, t->user, t->password, 0);
+    check(r == NO_ERROR && exists(t->remote), "connect to its first folder", r);
+    WNetCancelConnection2W(name, 0, TRUE);
+    WNetCancelConnection2W(t->remote, 0, TRUE);
+    check(!exists(t->remote), "and end that", GetLastError());
     if (t->logs_on)
     {
         swprintf(name, MAX_PATH, L"nas\\%ls", t->user);

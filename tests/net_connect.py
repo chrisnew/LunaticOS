@@ -355,7 +355,7 @@ class Connections(unittest.TestCase):
         self.assertEqual(self.connect('sftp://visitor@nas')[1], 'unc/nas@SFTP/home/visitor')
         # By its UNC name, which has no user: the one it is connected as. In any case of letters.
         self.assertEqual(self.connect(r'\\NAS@sftp\SRV')[1], 'unc/nas@SFTP/srv')
-        self.assertEqual(self.calls[-1][1:3], ['sftp://visitor@NAS/SRV', 'visitor'])
+        self.assertEqual(self.calls[-1][1:3], ['sftp://visitor@nas/srv', 'visitor'])
         self.assertEqual(self.connect('sftp://visitor@nas/srv', user='somebody')[1], str(SESSION_CREDENTIAL_CONFLICT))
         # The server's root has a name of its own.
         self.assertEqual(self.connect('ftp://nas:2121/')[1], 'unc/nas@FTP@2121/home/visitor')
@@ -433,7 +433,7 @@ class Connections(unittest.TestCase):
         self.assertEqual(self.connect('sftp://nas')[:3], ['error', str(UNKNOWN_SERVER), key])
         self.assertEqual(self.connect('sftp://nas', trust='SHA256:' + 'x' * 43)[1], str(UNKNOWN_SERVER))
         self.assertEqual(self.connect('sftp://nas', trust=key)[0], 'ok')
-        self.assertFalse((self.root / 'config').exists())   # ssh keeps its own
+        self.assertFalse((self.root / 'config/win4wine/trusted-certificates').exists())   # ssh keeps its own
 
     def test_certificates(self):
         first, second = ' '.join(['89'] * 20), ' '.join(['AB'] * 20)
@@ -454,6 +454,73 @@ class Connections(unittest.TestCase):
         self.connect('https://nas/dav', trust=second)
         self.assertEqual(kept.read_text(), f'nas:8443 {first}\nnas:443 {second}\n')
         self.assertEqual(kept.stat().st_mode & 0o777, 0o600)
+
+    def test_name(self):
+        name = lambda remote: self.answer(op='name', remote=remote)[:2]
+        self.assertEqual(name('sftp://nas/srv')[0], 'error')   # not connected
+        self.connect('sftp://nas/srv')
+        self.assertEqual(name('sftp://nas/srv'), ['ok', 'unc/nas@SFTP/srv'])
+        # An NFS server is the list of its exports, and nothing to connect.
+        self.assertEqual(name('nfs://nas/'), ['ok', 'unc/nas@NFS'])
+        self.assertEqual(name('nfs://nas:2050'), ['ok', 'unc/nas@NFS@2050'])
+        self.assertEqual(name('nonsense')[0], 'error')
+
+    def test_spelling(self):
+        # XP's shortcuts have the path in capitals; NFS and WebDAV servers mind.
+        kept = self.root / 'config/win4wine/network-folders'
+        spell = lambda name: self.answer(op='spell', remote=name)
+        self.assertEqual(spell(r'\\NAS@NFS\EXPORT\FILES')[:2], ['ok', 'unc/NAS@NFS/EXPORT/FILES'])
+        self.connect('nfs://nas/export/files')
+        self.assertEqual(kept.read_text(), 'nas@NFS/export/files\n')
+        self.assertEqual(kept.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(spell(r'\\NAS@NFS\EXPORT\FILES\DEEP')[1], 'unc/nas@NFS/export/files/DEEP')
+        self.assertEqual(spell(r'\\Nas@nfs')[1], 'unc/nas@NFS')
+        self.assertEqual(spell(r'\\other@nfs\x')[1], 'unc/other@nfs/x')
+        shutil.rmtree(self.prefix / 'dosdevices/unc/nas@NFS')
+        self.assertEqual(self.connect(r'\\NAS@NFS\EXPORT\FILES')[1], 'unc/nas@NFS/export/files')
+        # Announced, and not connected yet.
+        lists = self.prefix / 'drive_c/xp/network-places'
+        lists.mkdir(parents=True)
+        (lists / 'web.txt').write_text('nas@SSL\tWebDAV on the NAS\tDavWWWRoot\\dav\nlone@SSL\t\n')
+        self.assertEqual(self.connect(r'\\NAS@SSL\DAVWWWROOT\DAV')[1], 'unc/nas@SSL/DavWWWRoot/dav')
+        self.assertEqual(spell(r'\\LONE@SSL\X')[1], 'unc/lone@SSL/X')
+        # Each once, the latest last; two that differ in more than the case are two.
+        self.connect('nfs://nas/export/files')
+        self.assertEqual(kept.read_text(), 'nas@SSL/DavWWWRoot/dav\nnas@NFS/export/files\n')
+        kept.write_text(''.join(f'nas@NFS/export/{i}\n' for i in range(150)))
+        self.connect('sftp://nas/srv')
+        self.assertEqual(kept.read_text().splitlines()[0], 'nas@NFS/export/51')
+        self.assertEqual(kept.read_text().splitlines()[-1], 'nas@SFTP/srv')
+        # An address goes to the server as the user typed it.
+        self.connect('nfs://nas/EXPORT/FILES')
+        self.assertIn('nfs://nas/EXPORT/FILES', [call[1] for call in self.calls])
+
+    def test_folder_above(self):
+        # XP's shell connects to a server's first name only: that connects what is known below it.
+        lists = self.prefix / 'drive_c/xp/network-places'
+        lists.mkdir(parents=True)
+        (lists / 'web.txt').write_text('nas@SSL\tWebDAV on the NAS\tDavWWWRoot\\dav\n')
+        (lists / 'nfs.txt').write_text('nas@NFS\t\texport\\files\nnas@NFS\t\texport\\filesystem\n')
+        self.assertEqual(self.connect(r'\\nas@SSL\DavWWWRoot')[1], 'unc/nas@SSL/DavWWWRoot')
+        self.assertEqual(self.calls[-1][1], 'davs://nas/dav')
+        self.assertTrue((self.prefix / 'dosdevices/unc/nas@SSL/DavWWWRoot/dav/Deep').is_dir())
+        self.assertEqual(self.connect(r'\\NAS@SSL\DAVWWWROOT')[1], 'unc/nas@SSL/DavWWWRoot')
+        # A folder that fails (here for its name) leaves the others.
+        before = len(self.calls)
+        self.assertEqual(self.connect('\\\\nas@NFS\\export\\')[1], 'unc/nas@NFS/export')
+        self.assertEqual([call[1] for call in self.calls[before:]], ['nfs://nas/export/files', 'nfs://nas/export/filesystem'])
+        self.assertEqual(os.listdir(self.prefix / 'dosdevices/unc/nas@NFS/export'), ['files'])
+        # The server's refusal is passed on, and it is not asked again for the next one.
+        shutil.rmtree(self.prefix / 'dosdevices/unc')
+        shutil.rmtree(self.root / 'gvfs')
+        self.refuse(LOGON_FAILURE, 'Password dialog cancelled')
+        before = len(self.calls)
+        self.assertEqual(self.connect(r'\\nas@NFS\export')[1], str(LOGON_FAILURE))
+        self.assertEqual(len(self.calls), before + 1)
+        # Half a name is none, and an address is taken as it is.
+        self.assertEqual(self.connect(r'\\nas@NFS\exp')[0], 'error')
+        self.connect('https://nas/')
+        self.assertEqual(self.calls[-1][1].rstrip('/'), 'davs://nas')
 
     def test_folders_of_a_server(self):
         self.assertEqual(self.answer(op='list', remote=r'\\nas@SFTP'), ['ok', 'home\t', 'srv\t', ''])

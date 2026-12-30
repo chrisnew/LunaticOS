@@ -11,6 +11,8 @@
  *
  *   op=mount, op=unmount, op=list or op=name (what op=mount would answer for a
  *                          folder that is connected; it connects nothing)
+ *   op=spell               remote=, a UNC name in any case, in the spelling its
+ *                          server has it in (spelling), as op=mount answers
  *   result=FILE            where the answer goes
  *   server=, share=        of an SMB share, \\server\share (a list has no share)
  *   remote=                of the others, as an address or as a UNC name (below)
@@ -28,6 +30,10 @@
  *   https://host/dav, davs://host/dav   \\host@SSL\DavWWWRoot\dav
  *   http://host:8080/dav                \\host@8080\DavWWWRoot\dav
  *   nfs://host/export                   \\host@NFS\export
+ *
+ * XP writes some of these names in capitals (a shortcut's), as its servers do not
+ * care. These do: ~/.config/win4wine/network-folders has the names of the folders
+ * that were connected, and network-shortcuts.c's lists the announced ones.
  *
  * WebDAV's are Windows' own, the rest follow their pattern. sftp://host is the
  * user's home folder there.
@@ -1331,6 +1337,120 @@ static void keep_trust(const Trust *trust)
     g_free(path);
 }
 
+/* The folders connected before, one line "nas@NFS/files" each, the latest last. */
+static char *folders_file(void)
+{
+    return g_build_filename(g_get_user_config_dir(), "win4wine/network-folders", NULL);
+}
+
+#define FOLDERS_KEPT 100
+
+static void add_lines_of(const char *path, GPtrArray *found)
+{
+    char *text = NULL;
+    if (g_file_get_contents(path, &text, NULL, NULL)) {
+        char **lines = g_strsplit(text, "\n", -1);
+        for (char **line = lines; *line; line++)
+            if (**line && g_utf8_validate(*line, -1, NULL))
+                g_ptr_array_add(found, g_strdup(*line));
+        g_strfreev(lines);
+    }
+    g_free(text);
+}
+
+/* Keep the folder NAME, "nas@NFS/files", for spelling(). */
+static void remember_folder(const char *name)
+{
+    char *path = folders_file(), *folder = g_path_get_dirname(path);
+    GPtrArray *names = g_ptr_array_new_with_free_func(g_free);
+    add_lines_of(path, names);
+    if (!names->len || strcmp(names->pdata[names->len - 1], name)) {
+        for (guint i = names->len; i-- > 0;)
+            if (same_folded(names->pdata[i], name))
+                g_ptr_array_remove_index(names, i);
+        g_ptr_array_add(names, g_strdup(name));
+        GString *text = g_string_new(NULL);
+        for (guint i = names->len > FOLDERS_KEPT ? names->len - FOLDERS_KEPT : 0; i < names->len; i++)
+            g_string_append_printf(text, "%s\n", (char *)names->pdata[i]);
+        g_mkdir_with_parents(folder, 0700);
+        g_file_set_contents_full(path, text->str, text->len, G_FILE_SET_CONTENTS_CONSISTENT, 0600, NULL);
+        g_string_free(text, TRUE);
+    }
+    g_ptr_array_free(names, TRUE);
+    g_free(folder);
+    g_free(path);
+}
+
+/* The folders that were connected or are announced: "nas@NFS/files", or a server. */
+static GPtrArray *known_folders(const char *prefix)
+{
+    static const char *const lists[] = { "web.txt", "sftp.txt", "ftp.txt", "nfs.txt" };
+    GPtrArray *known = g_ptr_array_new_with_free_func(g_free);
+    char *kept = folders_file();
+    add_lines_of(kept, known);
+    g_free(kept);
+    for (size_t i = 0; i < G_N_ELEMENTS(lists); i++) {
+        char *path = g_build_filename(prefix, "drive_c/xp/network-places", lists[i], NULL);
+        GPtrArray *lines = g_ptr_array_new_with_free_func(g_free);
+        add_lines_of(path, lines);
+        for (guint j = 0; j < lines->len; j++) {   /* server<TAB>comment[<TAB>folder] */
+            char **field = g_strsplit(lines->pdata[j], "\t", 3);
+            char *name = field[0] && field[1] && field[2] ? g_strdup_printf("%s/%s", field[0], field[2]) : g_strdup(field[0]);
+            g_strdelimit(name, "\\", '/');
+            g_ptr_array_add(known, name);
+            g_strfreev(field);
+        }
+        g_ptr_array_free(lines, TRUE);
+        g_free(path);
+    }
+    return known;
+}
+
+/* The UNC name TEXT in the spelling of the folder that was connected or is
+ * announced, as far as one agrees with it but for the case. */
+static char *spelling(const char *prefix, const char *text)
+{
+    GPtrArray *known = known_folders(prefix);
+    char **parts = g_strsplit(text + 2, "\\", -1);
+    guint best = 0;   /* names that agree, and then those that do to the letter */
+    char **spelled = NULL;
+    for (guint i = 0; i < known->len; i++) {
+        char **names = g_strsplit(known->pdata[i], "/", -1);
+        guint same = 0, exact = 0;
+        for (; parts[same] && *parts[same] && names[same] && same_folded(parts[same], names[same]); same++)
+            exact += !strcmp(parts[same], names[same]);
+        if (same * 1000 + exact > best) {
+            best = same * 1000 + exact;
+            g_strfreev(spelled);
+            spelled = names;
+        } else
+            g_strfreev(names);
+    }
+    for (guint i = 0; i < best / 1000; i++) {
+        g_free(parts[i]);
+        parts[i] = g_strdup(spelled[i]);
+    }
+    char *joined = g_strjoinv("\\", parts), *result = g_strconcat("\\\\", joined, NULL);
+    g_free(joined);
+    g_strfreev(spelled);
+    g_strfreev(parts);
+    g_ptr_array_free(known, TRUE);
+    return result;
+}
+
+/* op=spell: "unc/nas@NFS/files". */
+static bool spell_folder(GHashTable *request, const char *prefix, char **reply, Refusal *why)
+{
+    const char *remote = request_text(request, "remote");
+    if (!g_str_has_prefix(remote, "\\\\"))
+        return refuse(why, BAD_NET_NAME, "Not a UNC name: %s", remote);
+    char *spelled = spelling(prefix, remote);
+    g_strdelimit(spelled, "\\", '/');
+    *reply = g_strconcat("unc", spelled + 1, NULL);
+    g_free(spelled);
+    return true;
+}
+
 /* The names in PATH, "/a/b". */
 static GPtrArray *path_names(const char *path)
 {
@@ -1394,10 +1514,14 @@ static bool port_answers(const char *host, int port)
 
 /* The request's folder, mounted (or, with FIND, only if it is) and linked:
  * "unc/SERVER/...". */
-static bool connect_folder(GHashTable *request, const char *prefix, bool find, char **reply, Refusal *why)
+static bool connect_folder(GHashTable *request, const char *remote, const char *prefix, bool find, char **reply,
+                           Refusal *why)
 {
     Address address;
-    if (!parse_remote(request_text(request, "remote"), &address, why))
+    char *right = g_str_has_prefix(remote, "\\\\") ? spelling(prefix, remote) : g_strdup(remote);
+    bool parsed = parse_remote(right, &address, why);
+    g_free(right);
+    if (!parsed)
         return false;
     const char *user = *request_text(request, "user") ? request_text(request, "user") : address.user;
     char *unc = g_build_filename(prefix, "dosdevices/unc", NULL), *name = address_server(&address);
@@ -1470,6 +1594,8 @@ static bool connect_folder(GHashTable *request, const char *prefix, bool find, c
         for (guint i = 0; i < rest->len; i++)
             g_string_append_printf(relative, "/%s", (char *)rest->pdata[i]);
         *reply = g_string_free(relative, FALSE);
+        if (ok && !find)
+            remember_folder(*reply + strlen("unc/"));
     }
     /* A mount that was made for nothing goes: the next connection would not be asked
      * for its password, and have none to keep. */
@@ -1492,14 +1618,94 @@ static bool connect_folder(GHashTable *request, const char *prefix, bool find, c
     return ok;
 }
 
+static gint by_name(gconstpointer a, gconstpointer b)
+{
+    return strcmp(*(char *const *)a, *(char *const *)b);
+}
+
+/* The known folders below the UNC name REMOTE, as UNC names, when it is not one itself. XP's
+ * shell and its shortcuts connect to a server's first name ("\\\\nas@SSL\\DavWWWRoot"),
+ * but a WebDAV or NFS server may serve only what is deeper ("\\\\nas@SSL\\DavWWWRoot\\dav"). */
+static GPtrArray *folders_below(const char *prefix, const char *remote)
+{
+    GPtrArray *below = g_ptr_array_new_with_free_func(g_free);
+    Address address;
+    Refusal ignored = { 0 };
+    if (!g_str_has_prefix(remote, "\\\\") || !strchr(remote + 2, '\\') || !parse_remote(remote, &address, &ignored))
+        return below;
+    bool whole = address.protocol->whole;
+    address_clear(&address);
+    if (whole)
+        return below;
+    char *right = spelling(prefix, remote);
+    g_strdelimit(right, "\\", '/');
+    size_t length = strlen(right);
+    while (right[length - 1] == '/')
+        right[--length] = 0;
+    GPtrArray *known = known_folders(prefix);
+    bool itself = false;
+    for (guint i = 0; i < known->len; i++) {
+        const char *name = known->pdata[i];
+        itself = itself || !strcmp(name, right + 2);
+        if (g_str_has_prefix(name, right + 2) && name[length - 2] == '/' && name[length - 1]) {
+            char *unc = g_strconcat("\\\\", name, NULL);
+            g_strdelimit(unc, "/", '\\');
+            if (g_ptr_array_find_with_equal_func(below, unc, g_str_equal, NULL))
+                g_free(unc);
+            else
+                g_ptr_array_add(below, unc);
+        }
+    }
+    if (itself)
+        g_ptr_array_set_size(below, 0);
+    g_ptr_array_sort(below, by_name);   /* a folder before those in it */
+    g_ptr_array_free(known, TRUE);
+    g_free(right);
+    return below;
+}
+
 static bool mount_folder(GHashTable *request, const char *prefix, char **reply, Refusal *why)
 {
-    return connect_folder(request, prefix, false, reply, why);
+    const char *remote = request_text(request, "remote");
+    GPtrArray *below = folders_below(prefix, remote);
+    bool ok = false;
+    /* The first refusal is the one to tell; a server that asks something is asked no
+     * more until it has its answer. */
+    for (guint i = 0; i < below->len && (ok || !i || why->code == BAD_NET_NAME); i++) {
+        char *answer = NULL;
+        Refusal other = { 0 };
+        bool connected = connect_folder(request, below->pdata[i], prefix, false, &answer, ok || i ? &other : why);
+        ok = ok || connected;
+        g_free(answer);
+    }
+    if (ok) {
+        char *right = spelling(prefix, remote);
+        g_strdelimit(right, "\\", '/');
+        for (char *end = right + strlen(right); end[-1] == '/';)
+            *--end = 0;
+        *reply = g_strconcat("unc", right + 1, NULL);
+        g_free(right);
+    }
+    bool done = below->len > 0;
+    g_ptr_array_free(below, TRUE);
+    return done ? ok : connect_folder(request, remote, prefix, false, reply, why);
 }
 
 static bool name_folder(GHashTable *request, const char *prefix, char **reply, Refusal *why)
 {
-    return connect_folder(request, prefix, true, reply, why);
+    /* An NFS server has no folder of its own, only the list of those it exports. */
+    Address address;
+    if (parse_remote(request_text(request, "remote"), &address, why)) {
+        bool server = !address.path && !strcmp(address.protocol->scheme, "nfs");
+        char *name = address_server(&address);
+        address_clear(&address);
+        if (server)
+            *reply = g_strconcat("unc/", name, NULL);
+        g_free(name);
+        if (server)
+            return true;
+    }
+    return connect_folder(request, request_text(request, "remote"), prefix, true, reply, why);
 }
 
 /* Whether a drive other than LETTER is on RELATIVE, "unc/...", or in it. */
@@ -1531,7 +1737,7 @@ static bool unmount_folder(GHashTable *request, const char *prefix, char **reply
     else {
         /* An address: by the name it is connected as, after "unc/". */
         char *name = NULL;
-        if (!connect_folder(request, prefix, true, &name, why))
+        if (!connect_folder(request, remote, prefix, true, &name, why))
             return false;
         names = g_strsplit(name + strlen("unc/"), "/", -1);
         g_free(name);
@@ -1657,7 +1863,8 @@ static bool answer(GHashTable *request, char **reply, Refusal *why)
         !g_strcmp0(op, "mount") ? (other ? mount_folder : mount_share)
         : !g_strcmp0(op, "unmount") ? (other ? unmount_folder : unmount_share)
         : !g_strcmp0(op, "list") ? (other ? browse_folders : browse)
-        : !g_strcmp0(op, "name") && other ? name_folder : NULL;
+        : !g_strcmp0(op, "name") && other ? name_folder
+        : !g_strcmp0(op, "spell") && other ? spell_folder : NULL;
     if (!operation) {
         char *shown = py_repr(op);
         refuse(why, INVALID_PARAMETER, "Unknown request: %s", shown);
@@ -1669,7 +1876,8 @@ static bool answer(GHashTable *request, char **reply, Refusal *why)
     /* One at a time: two connections to one share, or one and the watch over
      * them (session/netdrive-watch.c), must not race on its link. A listing
      * touches no link: a server slow to answer holds up no drive. */
-    int lock = operation == browse || operation == browse_folders || operation == name_folder ? -1 : lock_runtime("win4wine-smb");
+    int lock = operation == browse || operation == browse_folders || operation == name_folder ||
+               operation == spell_folder ? -1 : lock_runtime("win4wine-smb");
     bool ok = operation(request, prefix, reply, why);
     unlock_runtime(lock);
     return ok;

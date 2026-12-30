@@ -943,6 +943,15 @@ The Folder box of Map Network Drive also takes `sftp://user@host/path`, `https:/
   fingerprint. The provider asks with a "Security Alert" (No is the default) and sends the request again with `trust=` and
   that fingerprint, so nothing else can be accepted by it. Without a user to ask, at logon, the drive stays disconnected. `ssh`
   keeps its keys, and `net-connect` the certificates, in `~/.config/win4wine/trusted-certificates`. A changed SSH key is refused.
+- **Entire Network** shows a network for each provider. The others than SMB have no workgroup: they hold their servers
+  (`C:\xp\network-places\sftp.txt` and so on), and those the folder they announced; an SFTP server is asked for its folders.
+- **The first folder stands for those below it**: XP's shell takes a server's first folder for its share and connects to that
+  only (a "share" of two names in a list even crashed it when it could not be connected). But a WebDAV or NFS server may serve nothing
+  there, only `DavWWWRoot\dav`. So a request for `\\nas@SSL\DavWWWRoot` connects the folders below it that `net-connect` knows: those
+  that are announced and those that were connected before, which it keeps in `~/.config/win4wine/network-folders` (100 at most).
+- **Upper and lower case**: XP's shortcuts keep a share's path in capitals, and the shell then writes `\\Nas@ftp\ftproot`, while NFS
+  and WebDAV servers tell the cases apart. `net-connect` takes the spelling of the folders it knows (`op=spell`, asked by
+  `NPGetResourceInformation`). An address (`nfs://…`) goes to the server as it was typed.
 
 ### Browsing
 

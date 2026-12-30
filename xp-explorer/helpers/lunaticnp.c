@@ -578,10 +578,21 @@ static BOOL known_name(const WCHAR *remote, WCHAR name[REMOTE_MAX_CHARS])
         return TRUE;
     }
     request.length = sprintf(request.text, "op=name\n");
-    add_remote(&request, remote);
+    add_line(&request, "remote", remote);
     if (run_helper(module, L"net-connect", &request, mount_point, sizeof(mount_point))) return FALSE;
     mount_point[strcspn(mount_point, "\n")] = 0;
     return unc_name(mount_point, name);
+}
+
+/* For linux-launch.exe --open-folder: known_name, of any provider's folder. A
+ * server that offers a list rather than one folder (NFS) is its list. */
+BOOL WINAPI NetworkFolderName(const WCHAR *remote, WCHAR *name, DWORD size)
+{
+    WCHAR known[REMOTE_MAX_CHARS];
+
+    if (!known_name(remote, known) || wcslen(known) >= size) return FALSE;
+    wcscpy(name, known);
+    return TRUE;
 }
 
 DWORD APIENTRY NPAddConnection3(HWND owner, NETRESOURCEW *resource, WCHAR *password, WCHAR *user, DWORD flags)
@@ -794,31 +805,47 @@ static BOOL add_item(struct enumeration *enumeration, DWORD display, const WCHAR
     return TRUE;
 }
 
-/* Adds the items of LINES, "name<TAB>comment" in UTF-8, which it takes apart:
- * a computer \\name each, or with SERVER a share \\SERVER\name. */
-static BOOL add_lines(struct enumeration *enumeration, char *lines, const WCHAR *server)
+/* Adds the items of LINES, "name<TAB>comment" and perhaps "<TAB>folder" in UTF-8,
+ * which it takes apart: a computer \\name each, or with SERVER a share
+ * \\SERVER\name. With FOLDERS the lines are of computers, and of those that are
+ * SERVER their folder is added, \\SERVER\folder. */
+static BOOL add_lines(struct enumeration *enumeration, char *lines, const WCHAR *server, BOOL folders)
 {
-    WCHAR name[NAME_MAX_CHARS], comment[NAME_MAX_CHARS], remote[REMOTE_MAX_CHARS];
-    char *line, *next, *tab, *end;
+    WCHAR name[NAME_MAX_CHARS], comment[NAME_MAX_CHARS], folder[NAME_MAX_CHARS], remote[REMOTE_MAX_CHARS];
+    char *line, *next, *tab, *second, *end;
 
     for (line = lines; line && *line; line = next)
     {
         if ((next = strchr(line, '\n'))) *next++ = 0;
         if ((end = strchr(line, '\r'))) *end = 0;
         if ((tab = strchr(line, '\t'))) *tab++ = 0;
+        if ((second = tab ? strchr(tab, '\t') : NULL)) *second++ = 0;
         if (!MultiByteToWideChar(CP_UTF8, 0, line, -1, name, ARRAYSIZE(name)) || !valid_name(name, wcslen(name)))
             continue;
         if (!tab || !MultiByteToWideChar(CP_UTF8, 0, tab, -1, comment, ARRAYSIZE(comment))) comment[0] = 0;
-        if (server) swprintf(remote, REMOTE_MAX_CHARS, L"\\\\%ls\\%ls", server, name);
+        if (folders)
+        {
+            if (_wcsicmp(name, server) || !second ||
+                !MultiByteToWideChar(CP_UTF8, 0, second, -1, folder, ARRAYSIZE(folder)) || !folder[0]) continue;
+            /* Only the first of its names is one to connect to (net-connect knows the rest):
+             * a share of two crashes XP's shell when it cannot be connected. */
+            folder[wcscspn(folder, L"\\")] = 0;
+            swprintf(remote, REMOTE_MAX_CHARS, L"\\\\%ls\\%ls", server, folder);
+        }
+        else if (server) swprintf(remote, REMOTE_MAX_CHARS, L"\\\\%ls\\%ls", server, name);
         else swprintf(remote, REMOTE_MAX_CHARS, L"\\\\%ls", name);
+        /* A computer with several folders has as many lines, one after the other. */
+        if (enumeration->count && !_wcsicmp(enumeration->items[enumeration->count - 1].remote, remote))
+            continue;
         if (!add_item(enumeration, server ? RESOURCEDISPLAYTYPE_SHARE : RESOURCEDISPLAYTYPE_SERVER, remote, comment))
             return FALSE;
     }
     return TRUE;
 }
 
-/* The computers that offer this protocol: what network-shortcuts last wrote. */
-static DWORD list_computers(struct enumeration *enumeration)
+/* The computers that offer this protocol, or with SERVER the folders that it
+ * announced: what network-shortcuts last wrote. */
+static DWORD list_computers(struct enumeration *enumeration, const WCHAR *server)
 {
     HANDLE file = CreateFileW(COMPUTERS, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
                               0, NULL);
@@ -831,7 +858,7 @@ static DWORD list_computers(struct enumeration *enumeration)
     {
         if (!ReadFile(file, text, ANSWER_BYTES - 1, &done, NULL)) done = 0;
         text[done] = 0;
-        if (!add_lines(enumeration, text, NULL)) error = WN_OUT_OF_MEMORY;
+        if (!add_lines(enumeration, text, server, server != NULL)) error = WN_OUT_OF_MEMORY;
         HeapFree(GetProcessHeap(), 0, text);
     }
     else error = WN_OUT_OF_MEMORY;
@@ -841,16 +868,22 @@ static DWORD list_computers(struct enumeration *enumeration)
 
 static DWORD list_shares(struct enumeration *enumeration, const WCHAR *server)
 {
-    char *reply = HeapAlloc(GetProcessHeap(), 0, ANSWER_BYTES);
+    char *reply;
     WCHAR remote[REMOTE_MAX_CHARS];
     DWORD error;
 
-    if (!reply) return WN_OUT_OF_MEMORY;
+    /* The folders a server announced; without any it is asked, which WebDAV and NFS
+     * servers answer with none. */
+    if (PROTOCOL != SMB && ((error = list_computers(enumeration, server)) || enumeration->count)) return error;
+    if (!(reply = HeapAlloc(GetProcessHeap(), 0, ANSWER_BYTES))) return WN_OUT_OF_MEMORY;
     /* As a guest, or with a password the keyring has: asking for one is
      * NPAddConnection3's. */
     swprintf(remote, REMOTE_MAX_CHARS, L"\\\\%ls", server);
     error = connect_to(remote, TRUE, NULL, NULL, NULL, FALSE, reply, ANSWER_BYTES, NULL);
-    if (!error && !add_lines(enumeration, reply, server)) error = WN_OUT_OF_MEMORY;
+    /* XP's shell then connects to the server, where NPAddConnection3 asks: it does so for
+     * a wrong logon only. */
+    if (error == UNKNOWN_SERVER || error == CHANGED_SERVER) error = ERROR_LOGON_FAILURE;
+    if (!error && !add_lines(enumeration, reply, server, FALSE)) error = WN_OUT_OF_MEMORY;
     HeapFree(GetProcessHeap(), 0, reply);
     return error;
 }
@@ -864,10 +897,10 @@ static DWORD list_container(struct enumeration *enumeration, const WCHAR *contai
 
     if (!container || !*container || !_wcsicmp(container, PROVIDER))
     {
-        if (PROTOCOL != SMB) return list_computers(enumeration);
+        if (PROTOCOL != SMB) return list_computers(enumeration, NULL);
         return add_item(enumeration, RESOURCEDISPLAYTYPE_DOMAIN, WORKGROUP, NULL) ? 0 : WN_OUT_OF_MEMORY;
     }
-    if (PROTOCOL == SMB && !_wcsicmp(container, WORKGROUP)) return list_computers(enumeration);
+    if (PROTOCOL == SMB && !_wcsicmp(container, WORKGROUP)) return list_computers(enumeration, NULL);
     if (!own_name(container)) return WN_BAD_NETNAME;
     if (!split_path(container, server, share, &rest)) return WN_BAD_NETNAME;
     if (share[0]) return WN_NOT_CONTAINER;
@@ -1015,11 +1048,41 @@ static DWORD give_resource(void *buffer, DWORD *size, DWORD display, const WCHAR
     return WN_SUCCESS;
 }
 
+/* NAME, a UNC name of ours, or its spelling in SPELLED if XP changed its case: a
+ * shortcut has the path in capitals ("\\\\NAS@FTP\\FTPROOT"), which the shell then
+ * makes pretty ("\\\\Nas@ftp\\ftproot"). net-connect knows the folders' own. */
+static const WCHAR *in_own_case(const WCHAR *name, WCHAR spelled[REMOTE_MAX_CHARS])
+{
+#if PROTOCOL != SMB
+    static const WCHAR *const canonical[] = {L"@SFTP", L"@FTP", L"@NFS", L"@SSL", L"\\SftpRoot", L"\\FtpRoot",
+                                             L"\\DavWWWRoot"};
+    struct request request = {0};
+    char reply[1024];
+    const WCHAR *at;
+    BOOL changed = TRUE;
+    size_t i;
+
+    for (at = name; *at; at++) if (IsCharLowerW(*at)) changed = FALSE;
+    for (i = 0; i < ARRAYSIZE(canonical) && !changed; i++)
+        for (at = name; *at && !changed; at++)
+            changed = begins(at, canonical[i]) && wcsncmp(at, canonical[i], wcslen(canonical[i]));
+    if (!changed || !is_unc(name)) return name;
+    request.length = sprintf(request.text, "op=spell\n");
+    add_remote(&request, name);
+    if (run_helper(module, L"net-connect", &request, reply, sizeof(reply))) return name;
+    reply[strcspn(reply, "\n")] = 0;
+    return unc_name(reply, spelled) ? spelled : name;
+#else
+    (void)spelled;
+    return name;
+#endif
+}
+
 /* XP's shell asks it about a name typed or browsed to. Nothing is looked up on
  * the network: a computer that is not there shows when it is opened. */
 DWORD APIENTRY NPGetResourceInformation(NETRESOURCEW *resource, void *buffer, DWORD *size, WCHAR **system)
 {
-    WCHAR server[NAME_MAX_CHARS], share[NAME_MAX_CHARS], remote[REMOTE_MAX_CHARS];
+    WCHAR server[NAME_MAX_CHARS], share[NAME_MAX_CHARS], remote[REMOTE_MAX_CHARS], spelled[REMOTE_MAX_CHARS];
     const WCHAR *name, *rest;
 
     if (!resource || !size) return ERROR_INVALID_PARAMETER;
@@ -1028,11 +1091,8 @@ DWORD APIENTRY NPGetResourceInformation(NETRESOURCEW *resource, void *buffer, DW
         return give_resource(buffer, size, RESOURCEDISPLAYTYPE_NETWORK, PROVIDER, NULL, system);
     if (PROTOCOL == SMB && !_wcsicmp(name, WORKGROUP))
         return give_resource(buffer, size, RESOURCEDISPLAYTYPE_DOMAIN, WORKGROUP, NULL, system);
+    if (own_name(name)) name = in_own_case(name, spelled);
     if (!own_name(name) || !split_path(name, server, share, &rest)) return WN_BAD_NETNAME;
-    /* WebDAV and NFS serve a folder that may be anywhere below their first one, and
-     * that alone cannot be connected: the whole name is what is to be connected. */
-    if ((PROTOCOL == WEB || PROTOCOL == NFS) && rest)
-        return give_resource(buffer, size, RESOURCEDISPLAYTYPE_SHARE, name, NULL, system);
     if (share[0]) swprintf(remote, REMOTE_MAX_CHARS, L"\\\\%ls\\%ls", server, share);
     else swprintf(remote, REMOTE_MAX_CHARS, L"\\\\%ls", server);
     return give_resource(buffer, size, share[0] ? RESOURCEDISPLAYTYPE_SHARE : RESOURCEDISPLAYTYPE_SERVER,
@@ -1051,15 +1111,6 @@ DWORD APIENTRY NPGetResourceParent(NETRESOURCEW *resource, void *buffer, DWORD *
     if (!own_name(name) || !split_path(name, server, share, &rest)) return WN_BAD_NETNAME;
     if (!share[0] && PROTOCOL != SMB)
         return give_resource(buffer, size, RESOURCEDISPLAYTYPE_NETWORK, PROVIDER, NULL, NULL);
-    if ((PROTOCOL == WEB || PROTOCOL == NFS) && rest && wcslen(name) < REMOTE_MAX_CHARS)
-    {
-        size_t length = wcslen(name);
-
-        while (name[length - 1] == '\\') length--;
-        while (name[length - 1] != '\\') length--;
-        lstrcpynW(remote, name, length);
-        return give_resource(buffer, size, RESOURCEDISPLAYTYPE_SHARE, remote, NULL, NULL);
-    }
     if (!share[0]) return give_resource(buffer, size, RESOURCEDISPLAYTYPE_DOMAIN, WORKGROUP, NULL, NULL);
     swprintf(remote, REMOTE_MAX_CHARS, L"\\\\%ls", server);
     return give_resource(buffer, size, RESOURCEDISPLAYTYPE_SERVER, remote, NULL, NULL);

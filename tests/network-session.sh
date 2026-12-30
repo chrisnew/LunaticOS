@@ -14,7 +14,7 @@ set +e
 export $(tr '\0' '\n' < /proc/$(pgrep -x supervisor | head -1)/environ | grep '^DBUS_SESSION_BUS_ADDRESS=')
 mkdir -p /tmp/probes
 for t in netfolders netdrive netbrowse; do
-    i686-w64-mingw32-gcc -std=c11 -O2 -o /tmp/probes/$t-test.exe tests/$t.c -lmpr -ladvapi32 &
+    i686-w64-mingw32-gcc -std=c11 -O2 -o /tmp/probes/$t-test.exe tests/$t.c -lmpr -ladvapi32 -luser32 &
 done
 wait
 gio mount -l | sed -n 's/^ *Mount([0-9]*): .* -> //p' | while read -r mount; do gio mount -u "$mount"; done

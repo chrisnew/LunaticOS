@@ -11,3 +11,4 @@ EXPORTS
     NPGetResourceParent@12
     NPFormatNetworkName@20
     ReconnectNetworkDrives@0
+    NetworkFolderName@12
