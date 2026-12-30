@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 399 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 400 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023, L0044) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0078, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0100, L0101, L0113, L0114, L0110, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, U0042, L0115, L0058, L0061, U0011, U0012, U0013, U0045, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075, L0076, L0079, L0085, L0086, L0087, L0081, L0083, L0089, L0094, L0095, L0097, L0084, L0090, L0070, L0071, L0072, L0073, L0074, L0077, U0047, U0048, U0049, U0052, U0053, U0054, U0055, U0056), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0078, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0100, L0101, L0113, L0114, L0110, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, U0042, L0115, L0058, L0061, U0011, U0012, U0013, U0045, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075, L0076, L0079, L0085, L0086, L0087, L0081, L0083, L0089, L0094, L0095, L0097, L0084, L0090, L0070, L0071, L0072, L0073, L0074, L0077, U0047, U0048, U0049, U0052, U0053, U0054, U0055, U0056, U0058), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -571,6 +571,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0055 | ddraw: `SetSurfaceDesc` works for formats that Direct3D cannot draw from, as creating such a surface does. Windows Media Player 9's visual effects use one with 8 bits per pixel. From upstream | no | good |
 | U0056 | winegstreamer: video in an AVI file that GStreamer decodes (MPEG-4, H.264, Motion JPEG) is offered in the other YUV and RGB formats too, as Wine's decodebin filter does; the video mixing renderer took none of the one format that was offered, and the file was sound only. From upstream | no | good |
 | U0057 | uxtheme: when a program takes its own window region away, the theme's round caption corners come back, as for Windows Media Player's title bar when it slides in. From upstream | yes | no |
+| U0058 | wow64, wow64cpu: a call from Wine's Unix side into a 32-bit window procedure needs five system calls fewer: the thread's own registers are read and written in place, and the jump back does not unwind. Upstream: 2.05 to 0.67 us a call, about 1200 calls for one folder window of XP's Explorer (`tests/callback-context.c`). From upstream | no | good |
 
 ## Order
 
@@ -735,7 +736,8 @@ The sorting so far:
     U0053 (a NULL notify is how a program takes its interface back; needs a test),
     U0054 (a filter that failed on one pin is tried again for the next, as measured on XP; the probe can become a test),
     U0055 (creating a surface with the format succeeds already; needs a test),
-    U0056 (what Wine's own decodebin filter does already; needs a test with such a file).
+    U0056 (what Wine's own decodebin filter does already; needs a test with such a file),
+    U0058 (three times as fast by Wine's own numbers of system calls; Wine's tests give the same results).
 - **Maybe:**
   - Wine's scanner source, general but a matter of taste: L0071 (Wine chose the document feeder on purpose), L0073 (the look and
     layout of the scanner's window), L0074 (scanners under another name, so that a remembered one is selected once more).
