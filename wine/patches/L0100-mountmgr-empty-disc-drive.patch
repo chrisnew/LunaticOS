@@ -1,0 +1,167 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] mountmgr: a CD drive stays when its disc comes out
+
+Purpose: a CD drive has its letter for as long as it is plugged in, with a disc or
+without one.
+Windows behavior: an empty CD drive is in My Computer. Taking the disc out sends
+DBT_DEVICEREMOVECOMPLETE with DBTF_MEDIA, and plugging an empty drive in
+DBT_DEVICEARRIVAL (documented: DEV_BROADCAST_VOLUME).
+Wine before: UDisks2 says InterfacesRemoved when the disc comes out, for the file
+system that was on it. mountmgr took that for the device's end: the letter went,
+and came back with the next disc only. A CD drive that was plugged in empty got
+a letter without anybody being told, so it was missing in My Computer.
+Change: InterfacesRemoved means the device's end only when
+org.freedesktop.UDisks2.Block is among the interfaces; else the device is looked at
+again. A device that is no drive any more after that (a loop device whose image
+was detached) goes. A CD drive without a disc is announced once, as an empty
+floppy drive is (L0026).
+Evidence: on the bench (tools/bench/README.md, "media burner"): a used disc out
+with its window open leaves D: and the window; the drive plugged in empty is in
+My Computer. An ISO image's drive still goes with the image.
+Scope: all programs; CD drives and loop devices that UDisks2 reports.
+Upstream: maybe: which interfaces went is right for every program and small; the
+arrival of an empty drive rests on 0163 and L0026
+---
+ dlls/mountmgr.sys/dbus.c     | 33 ++++++++++++++++++++++++++++++---
+ dlls/mountmgr.sys/device.c   |  5 +++--
+ dlls/mountmgr.sys/mountmgr.c |  2 +-
+ dlls/mountmgr.sys/unixlib.c  |  1 +
+ dlls/mountmgr.sys/unixlib.h  |  1 +
+ 5 files changed, 36 insertions(+), 6 deletions(-)
+
+diff --git a/dlls/mountmgr.sys/dbus.c b/dlls/mountmgr.sys/dbus.c
+index 0ab4926..1746575 100644
+--- a/dlls/mountmgr.sys/dbus.c
++++ b/dlls/mountmgr.sys/dbus.c
+@@ -355,7 +355,10 @@ static void udisks2_get_drive_info( const char *drive_name, DBusMessageIter *dic
+                 if (!strcmp( name, "Removable" ))
+                     p_dbus_message_iter_get_basic( &variant, removable );
+                 else if (!strcmp( name, "MediaCompatibility" ))
++                {
+                     *drive_type = udisks_parse_media_compatibility( &variant );
++                    hotplug->optical = *drive_type == DEVICE_CDROM || *drive_type == DEVICE_DVD;
++                }
+                 else if (!strcmp( name, "Id" ))
+                     p_dbus_message_iter_get_basic( &variant, serial );
+                 else if (!strcmp( name, "ConnectionBus" ))
+@@ -425,7 +428,7 @@ static void udisks2_add_device( const char *udi, DBusMessageIter *dict, DBusMess
+     const char *iface, *name;
+     int removable = FALSE, hint_ignore = FALSE, hint_system = FALSE;
+     enum device_type drive_type = DEVICE_UNKNOWN;
+-    struct hotplug_info hotplug = { NULL, NULL, "", NULL, NULL, NULL, NULL };
++    struct hotplug_info hotplug = { .bus = "" };
+     dbus_uint64_t size = 0;
+     BOOL stick, floppy, image, has_filesystem = FALSE;
+ 
+@@ -548,9 +551,10 @@ static void udisks2_add_device( const char *udi, DBusMessageIter *dict, DBusMess
+     if (device)
+     {
+         if (removable) queue_device_op( ADD_DOS_DEVICE, udi, device, mount_point, drive_type, guid_ptr, id, label,
+-                                        NULL, stick || floppy || image ? &hotplug : NULL );
++                                        NULL, stick || floppy || image || hotplug.optical ? &hotplug : NULL );
+         else if (guid_ptr) queue_device_op( ADD_VOLUME, udi, device, mount_point, DEVICE_HARDDISK_VOL, guid_ptr, id,
+                                             label, NULL, NULL );
++        else udisks_removed_device( udi );  /* it may have held a disc's image before */
+     }
+ }
+ 
+@@ -597,6 +601,24 @@ static BOOL udisks2_add_devices( const char *changed, BOOL mapped_only )
+     return TRUE;
+ }
+ 
++/* whether InterfacesRemoved says that the device itself is gone, not only a file system on it */
++static BOOL udisks2_is_device_gone( DBusMessage *msg )
++{
++    DBusMessageIter iter, names;
++
++    if (!p_dbus_message_iter_init( msg, &iter ) || !p_dbus_message_iter_next( &iter ) ||
++        p_dbus_message_iter_get_arg_type( &iter ) != DBUS_TYPE_ARRAY) return TRUE;
++    p_dbus_message_iter_recurse( &iter, &names );
++    while (p_dbus_message_iter_get_arg_type( &names ) == DBUS_TYPE_STRING)
++    {
++        const char *name;
++        p_dbus_message_iter_get_basic( &names, &name );
++        if (!strcmp( name, "org.freedesktop.UDisks2.Block" )) return TRUE;
++        p_dbus_message_iter_next( &names );
++    }
++    return FALSE;
++}
++
+ static DBusHandlerResult udisks_filter( DBusConnection *ctx, DBusMessage *msg, void *user_data )
+ {
+     char *path;
+@@ -630,7 +652,12 @@ static DBusHandlerResult udisks_filter( DBusConnection *ctx, DBusMessage *msg, v
+     else if (p_dbus_message_is_signal( msg, "org.freedesktop.DBus.ObjectManager", "InterfacesRemoved" ) &&
+              p_dbus_message_get_args( msg, &error, DBUS_TYPE_OBJECT_PATH, &path, DBUS_TYPE_INVALID ))
+     {
+-        udisks_removed_device( path );
++        TRACE( "removed %s\n", wine_dbgstr_a(path) );
++        /* A CD drive stays when the disc comes out: only its file system goes then. */
++        if (starts_with( path, "/org/freedesktop/UDisks2/block_devices/" ) && !udisks2_is_device_gone( msg ))
++            udisks2_add_devices( path, FALSE );
++        else
++            udisks_removed_device( path );
+         /* What was unlocked on it goes with it. UDisks2 says nothing of that
+          * one while a program keeps it from being closed. */
+         if (starts_with( path, "/org/freedesktop/UDisks2/block_devices/" )) udisks2_add_devices( NULL, TRUE );
+diff --git a/dlls/mountmgr.sys/device.c b/dlls/mountmgr.sys/device.c
+index 6778c46..3efd4f8 100644
+--- a/dlls/mountmgr.sys/device.c
++++ b/dlls/mountmgr.sys/device.c
+@@ -1451,9 +1451,9 @@ found:
+             event = DBT_DEVICEREMOVECOMPLETE;
+             flags = DBTF_MEDIA;
+         }
+-        else if (!mount_point && type == DEVICE_FLOPPY && hotplug && hotplug->bus && !drive->announced)
++        else if (!mount_point && hotplug && (hotplug->optical || (type == DEVICE_FLOPPY && hotplug->bus)) && !drive->announced)
+         {
+-            /* a floppy drive is there before a disk is; an image's comes with it */
++            /* a floppy or CD drive is there before a disk is; an image's comes with it */
+             event = DBT_DEVICEARRIVAL;
+             drive->announced = TRUE;
+         }
+@@ -1461,6 +1461,7 @@ found:
+     set_volume_info( volume, drive, unix_device, mount_point, type, guid, label, disk_serial );
+     if (udi)
+     {
++        if (hotplug && hotplug->optical) hotplug = NULL;  /* the rest is for sticks and floppy disks */
+         set_hotplug_info( volume->device, hotplug );
+         if (hotplug) set_hotplug_volume_info( volume, hotplug );
+     }
+diff --git a/dlls/mountmgr.sys/mountmgr.c b/dlls/mountmgr.sys/mountmgr.c
+index 64573a9..261009f 100644
+--- a/dlls/mountmgr.sys/mountmgr.c
++++ b/dlls/mountmgr.sys/mountmgr.c
+@@ -400,7 +400,7 @@ static void CALLBACK device_op( ULONG_PTR arg1, ULONG_PTR arg2, ULONG_PTR arg3 )
+     case ADD_DOS_DEVICE:
+         add_dos_device( -1, info.udi, info.device, info.mount_point,
+                         info.type, info.guid, info.serial, info.label, info.scsi_info,
+-                        info.hotplug.bus || info.hotplug.fs_type ? &info.hotplug : NULL );
++                        info.hotplug.bus || info.hotplug.fs_type || info.hotplug.optical ? &info.hotplug : NULL );
+         break;
+     case ADD_VOLUME:
+         add_volume( info.udi, info.device, info.mount_point, DEVICE_HARDDISK_VOL,
+diff --git a/dlls/mountmgr.sys/unixlib.c b/dlls/mountmgr.sys/unixlib.c
+index 2f30b7a..d7a7cf0 100644
+--- a/dlls/mountmgr.sys/unixlib.c
++++ b/dlls/mountmgr.sys/unixlib.c
+@@ -186,6 +186,7 @@ void queue_device_op( enum device_op op, const char *udi, const char *device,
+         ADD_STR_FROM(hotplug.product, hotplug->product);
+         ADD_STR_FROM(hotplug.fs_type, hotplug->fs_type);
+         ADD_STR_FROM(hotplug.fs_uuid, hotplug->fs_uuid);
++        info->hotplug.optical = hotplug->optical;
+     }
+ #undef ADD_STR
+ #undef ADD_STR_FROM
+diff --git a/dlls/mountmgr.sys/unixlib.h b/dlls/mountmgr.sys/unixlib.h
+index 16439f3..e42dc4e 100644
+--- a/dlls/mountmgr.sys/unixlib.h
++++ b/dlls/mountmgr.sys/unixlib.h
+@@ -39,6 +39,7 @@ struct hotplug_info
+     const char *product;
+     const char *fs_type;  /* "vfat", "exfat", ... */
+     const char *fs_uuid;  /* the file system's ID; "1234-ABCD" for FAT and exFAT */
++    BOOL        optical;  /* a CD or DVD drive, not a disc image */
+ };
+ 
+ struct device_info
