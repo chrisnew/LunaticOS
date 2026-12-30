@@ -1044,6 +1044,17 @@ static void show_volume(void)
     }
 }
 
+/* Windows tells every program when the power source or the battery's charge
+ * changes; Wine does not, and most programs read them again only then. */
+static void tell_power(void)
+{
+    static int last_battery = -2, last_ac, last_charging;
+    if (battery == last_battery && on_ac == last_ac && charging == last_charging) return;
+    if (last_battery != -2)
+        PostMessageW(HWND_BROADCAST, WM_POWERBROADCAST, PBT_APMPOWERSTATUSCHANGE, 0);
+    last_battery = battery; last_ac = on_ac; last_charging = charging;
+}
+
 static void show_power(void)
 {
     WCHAR tip[128];
@@ -2146,6 +2157,7 @@ static void poll(void)
 {
     static int last_up = -2;
     poll_power();
+    tell_power();
     show_power();
     /* nmcli for the SSID only every 10 seconds, or when the link changes. */
     poll_network(FALSE);
