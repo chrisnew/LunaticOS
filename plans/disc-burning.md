@@ -391,7 +391,7 @@ Properties opens and its speed setting arrives in `SetRecorderProperties`; a sti
 | a disc with files; a full one; a CD-RW | its window; for the CD-RW with "Erase this CD-RW" |
 | the disc comes out | D: and its window stay |
 | Send To, Copy and Paste, dragging with Ctrl | the files wait, the originals stay |
-| dragging from C: (the desktop) | moved: XP's rule for the same drive letter |
+| dragging from C: (the desktop) without a key | the file is **moved**; from another drive (H:) it is copied. Whether real XP moves it too is not known, see below |
 | "Recording": 32X, eject off | `SetRecorderProperties: speed 32`, and `xorriso` gets `-speed 32xCD`; `RecordDisc` gets eject 0, but the disc comes out all the same (task 3) |
 | a second session on the same disc | the wizard suggests the disc's name; both groups are in the folder |
 | a drive that only reads, an `.iso`, sticks (`eject-check.sh`, 10 cases), a floppy drive | as before, no writing tasks |
@@ -406,14 +406,33 @@ Different from the plan, or found on the way:
   (`IQueryCancelAutoPlay`), and our dialog says no there.
 - **No file could be dropped anywhere in Explorer, and Send To was in no menu.** Neither had to do with CDs; `w4w extras` now has the values
   for both.
-- **A `desktop.ini` with `DefaultDropEffect` in the waiting folder** would make dragging copy, but it counts as a waiting file and lands on the
-  disc. Left out; the help says to hold Ctrl.
+- **A `desktop.ini` with `DefaultDropEffect=1` in the waiting folder** makes a plain drag copy. It must be hidden and system, or it is shown and
+  written as a waiting file. (The first try had only "system": Wine's `attrib +h +s` keeps just the last of the two.) Even hidden, it alone brings up
+  "You have files waiting to be written to the CD" at every logon, so it is not in.
+
+#### Does dragging onto the CD drive copy or move? Not verified
+
+Here a plain drag from C: onto D: moves the file, because the waiting folder is on C: too. Then the original is gone from the desktop, and the wizard
+empties the waiting folder after writing: **the disc has the only copy**. XP's own `shell32.dll` decides this, but whether it decides the same on a
+real XP is open. Looked up on 2026-12-30:
+
+| Source | What it says |
+|---|---|
+| XP's help, `cdmedia.chm`, "Delete files and folders from the CD recorder temporary storage area" | "if you copied the files to the CD (recommended) instead of moving them. If you move the files to the CD, the files in the temporary storage area are actually the source files." So moving to the CD exists; it does not say that a drag does it |
+| XP's help, `filefldw.chm`, "Move files by dragging" | "If you drag an item to another disk, it is copied, not moved." Nothing on a CD drive |
+| Microsoft KB 279157 | "You can use a drag-and-drop operation to move the files to the CD burner icon", in a list headed "methods that you can use to copy files to the staging area" |
+| Guides: [Tech Ease](https://etc.usf.edu/techease/win/hardware/how-do-i-burn-a-cd-in-windows-xp/), [aumha.org](http://aumha.org/win5/a/xpcd.php), [Toshiba/Dynabook](https://support.dynabook.com/support/viewContentDetail?contentId=856433), [Ask Leo](https://askleo.com/how_do_i_burn_something_to_cd/) | dragging makes copies, the originals stay (the last one says it less directly) |
+| `DropEffect` = 2 (move) for the waiting folder in shell32's own registration | no evidence: with 1 a drag from C: moves all the same |
+
+**For the user to decide:** a drag on a real XP with a burner would settle it (copy a test file only), or one in a virtual machine. If XP copies, or if copying is
+wanted here anyway as the safer way, the balloon at logon is what is left to solve. Until then the help says to hold Ctrl, which is right for what happens now.
 
 Open, small:
 
 - The wizard's name for a blank disc is empty: the shell shows the disc's own name and asks nobody for a date.
 - One drag of about ten, the first with Ctrl held, did nothing. All others worked, also as the first of a session.
-- Eject is refused without a message while a window shows the drive (an `.iso`). The same before task 5 (seen in `w4w-imapi`).
+- Eject refused without a message while a window shows the drive has its own branch since 2026-12-30 (`eject-open-window`; the same before
+  task 5, seen with an `.iso`). The entries that were missing in Send To are there: [send-to.md](send-to.md).
 - `tests/removable.py` failed once in one of its 36 tests when it ran beside four other suites, and passed in all runs since.
 
 ## Task 6: setup, help, docs
