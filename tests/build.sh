@@ -246,5 +246,6 @@ compile "$out/scroll-bar-repaint-test.exe" "$root/tests/scroll-bar-repaint.c" -l
 compile "$out/transparent-blt-targets-test.exe" "$root/tests/transparent-blt-targets.c" -lgdi32 -luser32
 compile "$out/font-cache-test.exe" "$root/tests/font-cache.c" -municode -lgdi32 -luser32
 compile "$out/remembered-answers-test.exe" "$root/tests/remembered-answers.c" -luser32 -ladvapi32
+compile "$out/suspend-while-calling-test.exe" "$root/tests/suspend-while-calling.c"
 
 for pid in "${started[@]}"; do wait "$pid"; done
