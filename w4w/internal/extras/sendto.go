@@ -20,6 +20,7 @@ const (
 	// sends mail with the standard program's MAPI: for a Linux one that is our
 	// lunaticmapi.dll (session/linux-clients.c).
 	sendMail       = "sendmail.dll"
+	mailSendTo     = "{9E56BE60-C50F-11CF-9A2C-00A0C90A90CE}"
 	desktopSendTo  = "{9E56BE61-C50F-11CF-9A2C-00A0C90A90CE}"
 	documentsClass = "{ECF03A32-103D-11d2-854D-006008059367}" // mydocs.dll's MyDocs Drop Target
 	// It says that this prefix had the entries once: one that the user deleted
@@ -37,9 +38,15 @@ func sendToFolder(prefix string) string {
 // sendToRegistry is the class of "My Documents" out of mydocs.dll's REGINST,
 // whose other classes change the My Documents folder itself, and XP Explorer's
 // icon of the desktop: sendmail.dll enters explorer.exe's, which is Wine's here.
+// NeverShowExt is XP's too (HIVECLS.INF): sendmail.dll also writes it, but opened
+// its key without the right to set a value. Without it the menu shows ".DeskLink"
+// and ".MAPIMail" where Explorer shows the extensions of known file types.
 func sendToRegistry(assets string) []string {
 	r := xpprefix.NewReg()
 	r.Add(`HKCR\CLSID\`+desktopSendTo+`\DefaultIcon`, def, `C:\xp\xp-explorer.exe,-103`)
+	for _, class := range []string{mailSendTo, desktopSendTo} {
+		r.Add(`HKCR\CLSID\`+class, "NeverShowExt", "")
+	}
 	return []string{r.Text(), xpreg.HiveEntries(reginst(filepath.Join(assets, "system32/mydocs.dll"), ""), "HKCR",
 		[]string{`CLSID\` + documentsClass, ".mydocs"}, xpreg.Options{Extra: module("mydocs.dll")})}
 }

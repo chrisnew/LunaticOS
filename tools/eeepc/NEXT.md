@@ -16,7 +16,7 @@ what is installed.
 
 | What | Needs | Check there |
 |---|---|---|
-| (nothing at the moment) | | |
+| Send To shows "Desktop (create shortcut)" and "Mail Recipient" without ".DeskLink" and ".MAPIMail" ([plan](../../plans/send-to.md), task 6) | `setup.sh` (extras 118), a log-off; no new Wine, bridge or CD files | right click a file, Send To: four entries, none with an extension |
 
 **On a slow network** send the release build with `rsync -az --checksum --copy-dest=../wine-install .local/wine-install-release/ cr-eeepc:win4wine/.local/wine-install.rsync/` (1 MB in a minute; the full copy of
 `--deploy` ran at 90 kB/s at the event), check it with `rsync -anc --delete`, and rename it to `wine-install.incoming`. Always **before the checkout moves**, or setup builds Wine there.
