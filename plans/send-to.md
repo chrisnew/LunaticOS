@@ -1,7 +1,7 @@
 # Plan: Send To is complete, and "E-mail this file" writes a mail
 
 Status (2026-12-30): built, and **on the EeePC and checked there** with real Outlook (tasks 1 to 5). Task 6, two names that showed their file
-extension, is fixed on the bench (extras 118) and waits for the next deployment ([NEXT.md](../tools/eeepc/NEXT.md)). Nothing is left to decide.
+extension, is fixed (extras 118), on the EeePC and checked there too ([LOG.md](../tools/eeepc/LOG.md)). Finished.
 
 Goal (the user, 2026-12-30): "Desktop (create shortcut)", "Mail Recipient" and "My Documents" are in Send To, with XP's own names and
 icons. "Mail Recipient", and "E-mail this file" in a folder's task pane, open a new message in the default mail program with the

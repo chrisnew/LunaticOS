@@ -3,10 +3,10 @@
 What goes to the EeePC the next time the user is logged off there, so that one log-off covers all of it. When something is deployed,
 it leaves this file and gets its entry in [LOG.md](LOG.md).
 
-**On the EeePC now** (2026-12-30, 05:42): 9386b164, branch `next`, Wine 12.0-rc3 with digest 3d68213c… (up to L0114), prefix at extras 117. The checks
+**On the EeePC now** (2026-12-30, 22:53): 50e87856, branch `next`, Wine 12.0-rc3 with digest d3ec5dfe… (up to L0114), prefix at extras 118. The checks
 in a session are still open for the scanners ([plan](../../plans/twain.md), task 5), the tour ([plan](../../plans/tour.md), task 4 step 6) and the webcams ([plan](../../plans/webcam.md), task 4).
-What was deployed on 2026-12-30 is checked there ([LOG.md](LOG.md)), except what needs hardware or a server: Eject with a real stick and a real CD drive, and the folders on
-servers ([plan](../../plans/network-folders.md), task 10).
+What was deployed on 2026-12-30 is checked there ([LOG.md](LOG.md)), except what needs hardware or a server: a CD burner ([plan](../../plans/disc-burning.md), task 7, which needs a yes of its own; **Explorer hung once
+in a virtual machine with an emulated burner**, not explained), Eject with a real stick and a real CD drive, and the folders on servers ([plan](../../plans/network-folders.md), task 10).
 
 **Since 2026-12-28 the EeePC gets branch `next`**; `wine-12` holds only the move to Wine 12 (CLAUDE.md, "Git"). `next` is
 pushed to GitHub since 2026-12-29. **Do not check out `fork/wine-12` there any more:** it has no webcams, so it would be a step back from
@@ -16,8 +16,7 @@ what is installed.
 
 | What | Needs | Check there |
 |---|---|---|
-| Writing CDs with XP's wizard ([plan](../../plans/disc-burning.md), Wine L0100–L0102) | a new Wine install, a new bridge build, `setup.sh` (installs `xorriso`, extras 118 with the row below), a log-off. **Then the plan's task 7, the user's USB burner and some blanks, which needs a yes of its own**. **Known and unexplained:** in the virtual machine Explorer hung once (taskbar and folder windows dead, Linux windows fine) when a blank DVD went in after the emulated burner had crashed; not seen again in about 60 tries with discs ([what was found](../../plans/disc-burning.md#explorer-hung-once)). Whether it needs a burner is not known; it was only seen with one. `pkill -x proxy.exe` brings the shell back | without a burner: `pgrep -f imapi.exe` finds nothing after the logon, which is not slower than before; a file dragged from the desktop into a folder arrives; Send To is in a file's menu; dragging between two folders on C: still moves; sticks, `.iso` files and the floppy drive as before; Help and Support » USB sticks, CDs and disc images. With the burner: a file dragged from the desktop onto D: is still on the desktop, and the table of task 7; log off with the burner plugged in, log on without it, plug it in, blank disc, OK: D:'s window opens |
-| Send To shows "Desktop (create shortcut)" and "Mail Recipient" without ".DeskLink" and ".MAPIMail" ([plan](../../plans/send-to.md), task 6) | `setup.sh` (extras 118), a log-off; no new Wine, bridge or CD files | right click a file, Send To: four entries, none with an extension |
+| (nothing at the moment) | | |
 
 **On a slow network** send the release build with `rsync -az --checksum --copy-dest=../wine-install .local/wine-install-release/ cr-eeepc:win4wine/.local/wine-install.rsync/` (1 MB in a minute; the full copy of
 `--deploy` ran at 90 kB/s at the event), check it with `rsync -anc --delete`, and rename it to `wine-install.incoming`. Always **before the checkout moves**, or setup builds Wine there.

@@ -1,9 +1,8 @@
 # Plan: burning CDs and DVDs with XP's own CD Writing Wizard
 
-Status (2026-12-30): **tasks 1 to 6 are done and wait for the next collected deployment ([NEXT.md](../tools/eeepc/NEXT.md)). Then task 7, a real burner on the EeePC, which needs the user's own yes. D1 to D4 are answered** ([Decisions](#decisions)).
-**Open question to the user (2026-12-30, asked again 15:35, the event being over): may this go to the EeePC now?** It takes one more log-off of about 10 minutes and a logon (by the user, or
-with a temporary password). The Wine release (digest d3ec5dfe…) and the bridge are built from 9f3d5b23 in `.local/wine12`, not copied there yet. The one known risk is Explorer's hang in the virtual
-machine, which is not explained ([Explorer hung once](#explorer-hung-once)). Without a yes the EeePC stays on 9386b164. Task 7 is asked for separately.
+Status (2026-12-30): **tasks 1 to 6 are done and on the EeePC** since 22:53, with the user's yes, and checked there without a burner ([LOG.md](../tools/eeepc/LOG.md)). **Next: task 7, a real burner on the
+EeePC, which needs the user's own yes**, a USB burner and blanks. D1 to D4 are answered ([Decisions](#decisions)). If Explorer hangs there, look before restarting it: the one hang in the virtual
+machine is not explained ([Explorer hung once](#explorer-hung-once)).
 On the bench XP's own CD Writing Wizard, started from D:'s menu, writes, adds to and erases discs through our IMAPI server, with
 values in the registry that task 5 has to put there ([As built](#as-built-task-4)). No real burner has been used, and no real disc written.
 
@@ -47,7 +46,7 @@ Tasks 1 to 6 need neither a burner nor the EeePC. Only 1 needs a Wine build.
 - Done: task 6, 2026-12-30. Setup's part, the help, the docs and the pictures are in the same commit; the runs of setup are under
   "As built (task 6)". **Next: the deployment with the others, then task 7.** Both are the user's to decide.
 - **Open: Explorer hung once**, in the virtual machine, and never again in about 60 tries ("Explorer hung once" below).
-- Nothing has been changed on the EeePC.
+- On the EeePC since 2026-12-30 ([LOG.md](../tools/eeepc/LOG.md)); no burner has been plugged in there.
 - The experiment's files are in `.local/burn-research/`.
 - The bench container `w4w-burn` is stopped and kept: the experiment, with a prefix changed by hand. Task 4's is `w4w-imapi`, `w4w-disc` a clean one
   from task 2.
