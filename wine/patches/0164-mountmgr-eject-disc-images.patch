@@ -16,35 +16,40 @@ that cannot be unmounted (files open on it) gives STATUS_DEVICE_BUSY and
 stays. The drive goes because its device does (0163 announces it). Other
 devices, real drives among them, are answered as before.
 Wine 12 opens the Unix device when a program opens a CD drive, and hands the
-drive's CD requests to its cdrom code. A loop device belongs to root, so the
-drive of a disc image opens without it: this patch's requests and the
-properties (0211) work, those that need the device fail.
+drive's CD requests to its cdrom code. A loop device belongs to root, and so
+does a USB stick with a disc's file system (an installer written to it): the
+drive opens without the device, so this patch's requests, the label and the
+properties (0211) work, and those that need the device fail.
 Evidence: on the EeePC, XP Explorer's Eject on a mounted image.
 Scope: all programs; only loop devices that are CD or DVD drives.
 Upstream: no: it runs udisksctl on loop devices, a design made for our disc
 images.
 ---
- dlls/mountmgr.sys/cdrom.c  | 10 +++++++++-
+ dlls/mountmgr.sys/cdrom.c  | 14 +++++++++++--
  dlls/mountmgr.sys/device.c | 49 ++++++++++++++++++++++++++++++++++++++++++++++
- 2 files changed, 58 insertions(+), 1 deletion(-)
+ 2 files changed, 61 insertions(+), 2 deletions(-)
 
 diff --git a/dlls/mountmgr.sys/cdrom.c b/dlls/mountmgr.sys/cdrom.c
-index 42a1b8d..9807c9d 100644
+index 42a1b8d..2a919ee 100644
 --- a/dlls/mountmgr.sys/cdrom.c
 +++ b/dlls/mountmgr.sys/cdrom.c
-@@ -181,7 +181,15 @@ NTSTATUS cdrom_open( void *args )
+@@ -180,8 +180,18 @@ NTSTATUS cdrom_open( void *args )
+      * want it; instead it allows opening a device with no medium */
      if ((cdrom->fd = open( params->unix_device, access | O_NONBLOCK )) < 0)
      {
-         WARN( "failed to open %s: %s\n", params->unix_device, strerror(errno) );
+-        WARN( "failed to open %s: %s\n", params->unix_device, strerror(errno) );
 -        return errno_to_status( errno );
-+        /* The device of a disc image belongs to root. Its drive can be opened
-+         * all the same, for what needs no device: its properties, ejecting it.
-+         * The rest fails with EBADF. */
-+        if (!params->unix_device || strncmp( params->unix_device, "/dev/loop", 9 ))
++        int err = errno;
++
++        WARN( "failed to open %s: %s\n", params->unix_device, strerror(err) );
++        /* The device of a disc image, or of a stick with a disc's file system,
++         * belongs to root. Its drive can be opened all the same, for what needs
++         * no device: its label and properties, ejecting it. The rest fails with
++         * EBADF. */
++        if (err != EACCES)
 +        {
-+            NTSTATUS status = errno_to_status( errno );
 +            free( cdrom );
-+            return status;
++            return errno_to_status( err );
 +        }
      }
  
