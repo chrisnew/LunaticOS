@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 416 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 417 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023, L0044) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0078, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0100, L0101, L0113, L0114, L0110, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, U0042, L0115, L0058, L0061, U0011, U0012, U0013, U0045, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075, L0076, L0079, L0085, L0086, L0087, L0081, L0083, L0089, L0094, L0095, L0097, L0084, L0090, L0070, L0071, L0072, L0073, L0074, L0077, U0047, U0048, U0049, U0052, U0053, U0054, U0055, U0056, U0058, U0059, U0060, U0061, U0062, U0065, U0068, U0072, U0073, U0074), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0078, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0100, L0101, L0113, L0114, L0110, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, U0042, L0115, L0058, L0061, U0011, U0012, U0013, U0045, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075, L0076, L0079, L0085, L0086, L0087, L0081, L0083, L0089, L0094, L0095, L0097, L0084, L0090, L0070, L0071, L0072, L0073, L0074, L0077, U0047, U0048, U0049, U0052, U0053, U0054, U0055, U0056, U0058, U0059, U0060, U0061, U0062, U0065, U0068, U0072, U0073, U0074, U0075), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -588,6 +588,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0072 | kernelbase: `GetLogicalDrives` gets the devices in one reply and not one by one, about 45 requests; XP's Explorer calls it six times when it starts. From upstream | no | good |
 | U0073 | gdiplus: drawing onto a bitmap of 24 or 32 bits blends a row at a time and not with two calls for each pixel; the pixels are the same. From upstream | no | good |
 | U0074 | gdiplus: scaled, rotated and tiled images are sampled without changing the processor's rounding mode for each pixel; a 640x480 image scaled in a 32-bit program took 148 ms and takes 20 (upstream's machine), with the same pixels. From upstream | no | good |
+| U0075 | user32, comctl32: a word-wrapped edit control adds up the widths of a long paragraph's parts and does not analyse all of its rest for each line; the lines break where they did. From upstream | no | good |
 
 ## Order
 
@@ -759,7 +760,8 @@ The sorting so far:
     U0065 (measured on XP; the probe can become a test),
     U0072 (the same drives with fewer requests; needs no new test),
     U0073 (the same pixels in every case that was compared; needs no new test),
-    U0074 (the same pixels in every case that was compared; needs no new test).
+    U0074 (the same pixels in every case that was compared; needs no new test),
+    U0075 (the same line starts in every case that was compared; needs no new test).
 - **Maybe:**
   - Wine's scanner source, general but a matter of taste: L0071 (Wine chose the document feeder on purpose), L0073 (the look and
     layout of the scanner's window), L0074 (scanners under another name, so that a remembered one is selected once more).
