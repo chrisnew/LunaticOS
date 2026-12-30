@@ -242,5 +242,6 @@ compile "$out/graph-callback-test.exe" "$root/tests/graph-callback.c" -lole32 -l
 compile "$out/callback-context-test.exe" -municode -Wno-unused-parameter -std=gnu11 "$root/tests/callback-context.c" -luser32
 compile "$out/shell-counters-test.exe" "$root/tests/shell-counters.c"
 compile "$out/find-file-names-test.exe" "$root/tests/find-file-names.c"
+compile "$out/scroll-bar-repaint-test.exe" "$root/tests/scroll-bar-repaint.c" -lgdi32 -luser32
 
 for pid in "${started[@]}"; do wait "$pid"; done

@@ -404,3 +404,4 @@ U0061-server-write-the-registry-less-often-and-faster.patch
 U0062-win32u-list-of-fonts-in-a-file.patch
 U0063-wineboot-external-desktop-beside-services.patch
 U0064-user32-external-copyimage-return-original.patch
+U0065-win32u-scroll-bar-arrows-when-changed.patch
