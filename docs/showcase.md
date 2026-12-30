@@ -112,7 +112,7 @@ Flash movies with music and a narrator that fills the screen, or the one of page
 
 <img src="images/showcase/tour-animated.png" alt="The animated tour over the whole screen: the Windows XP logo and five coloured buttons, from Best for Business to Windows XP Basics, with To begin the Tour, click a button" width="800" />
 
-*Bench, 2026-12-28.*
+*The Start menu: bench, 2026-12-28. The others: EeePC, 2026-12-30 (repo 5a28267a).*
 
 ## The Whistler look
 
