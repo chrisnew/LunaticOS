@@ -42,10 +42,10 @@ Upstream: no: behind the opt-in, a tuning of when the external shell's windows s
  5 files changed, 98 insertions(+), 2 deletions(-)
 
 diff --git a/dlls/win32u/dce.c b/dlls/win32u/dce.c
-index 9d34962e..23cae112 100644
+index 55af4beac..360725c26 100644
 --- a/dlls/win32u/dce.c
 +++ b/dlls/win32u/dce.c
-@@ -49,6 +49,20 @@ struct dce
+@@ -50,6 +50,20 @@ struct dce
  
  static struct list dce_list = LIST_INIT(dce_list);
  
@@ -66,8 +66,8 @@ index 9d34962e..23cae112 100644
  #define DCE_CACHE_SIZE 64
  
  static struct list window_surfaces = LIST_INIT( window_surfaces );
-@@ -609,6 +623,64 @@ void *window_surface_get_color( struct window_surface *surface, BITMAPINFO *info
-     return gdi_bits.ptr;
+@@ -615,6 +629,64 @@ void window_surface_unlock( struct window_surface *surface )
+     pthread_mutex_unlock( &surface->mutex );
  }
  
 +/*******************************************************************
@@ -128,10 +128,10 @@ index 9d34962e..23cae112 100644
 +    return FALSE;
 +}
 +
- W32KAPI void window_surface_flush( struct window_surface *surface )
+ void window_surface_flush( struct window_surface *surface )
  {
      char color_buf[FIELD_OFFSET( BITMAPINFO, bmiColors[256] )];
-@@ -619,6 +691,9 @@ W32KAPI void window_surface_flush( struct window_surface *surface )
+@@ -625,6 +697,9 @@ void window_surface_flush( struct window_surface *surface )
      BOOL flushed = FALSE;
      void *color_bits;
  
@@ -142,11 +142,11 @@ index 9d34962e..23cae112 100644
  
      /* align bounds / dirty rect to help with 1bpp shape bitmap updates */
 diff --git a/dlls/win32u/win32u_private.h b/dlls/win32u/win32u_private.h
-index 99474bcc..edcb470e 100644
+index 543279558..c31612064 100644
 --- a/dlls/win32u/win32u_private.h
 +++ b/dlls/win32u/win32u_private.h
-@@ -49,6 +49,7 @@ extern void create_window_surface( HWND hwnd, BOOL create_layered, const RECT *s
- extern struct window_surface *get_driver_window_surface( struct window_surface *surface, UINT monitor_dpi );
+@@ -50,6 +50,7 @@ extern void create_window_surface( HWND hwnd, BOOL create_layered, const RECT *s
+ extern struct window_surface *get_driver_window_surface( struct window_surface *surface, struct ratio scale );
  extern void erase_now( HWND hwnd, UINT rdw_flags );
  extern void flush_window_surfaces( BOOL idle );
 +extern void hold_window_surface( struct window_surface *surface, HWND hwnd );
@@ -154,10 +154,10 @@ index 99474bcc..edcb470e 100644
  extern void move_window_bits_surface( HWND hwnd, const RECT *window_rect, struct window_surface *old_surface,
                                        const RECT *old_visible_rect, const RECT *valid_rects );
 diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
-index b7710ba4..1cdaecaa 100644
+index b0ad1b2a7..233ad2865 100644
 --- a/dlls/win32u/window.c
 +++ b/dlls/win32u/window.c
-@@ -2392,6 +2392,9 @@ static BOOL apply_window_pos( HWND hwnd, HWND insert_after, UINT swp_flags, stru
+@@ -2583,6 +2583,9 @@ static BOOL apply_window_pos( HWND hwnd, HWND insert_after, UINT swp_flags, stru
              new_surface != &dummy_surface && !is_layered && (swp_flags & SWP_SHOWWINDOW) &&
              !get_class_long_ptr( hwnd, GCLP_HBRBACKGROUND, FALSE ))
              copy_screen_to_new_surface( hwnd, &new_rects->window );
@@ -168,28 +168,28 @@ index b7710ba4..1cdaecaa 100644
          {
              if (valid_rects)
 diff --git a/dlls/winex11.drv/window.c b/dlls/winex11.drv/window.c
-index 99a2e5a9..7f19a99f 100644
+index 67d0ff84f..89c7fe37b 100644
 --- a/dlls/winex11.drv/window.c
 +++ b/dlls/winex11.drv/window.c
-@@ -547,7 +547,7 @@ static int get_window_attributes( struct x11drv_win_data *data, XSetWindowAttrib
+@@ -545,7 +545,7 @@ static int get_window_attributes( struct x11drv_win_data *data, XSetWindowAttrib
+     attr->bit_gravity       = NorthWestGravity;
      attr->backing_store     = NotUseful;
      attr->border_pixel      = 0;
-     attr->background_pixel  = 0;
 -    if (data->preserve_no_redraw) attr->background_pixmap = None;
 +    if (data->preserve_no_redraw || data->show_through) attr->background_pixmap = None;
      attr->event_mask        = (ExposureMask | KeyPressMask | KeyReleaseMask |
                                 FocusChangeMask | KeymapStateMask | StructureNotifyMask | PropertyChangeMask);
      /* for transparent windows, exclude mouse events to allow mouse pass-through */
-@@ -555,7 +555,7 @@ static int get_window_attributes( struct x11drv_win_data *data, XSetWindowAttrib
+@@ -553,7 +553,7 @@ static int get_window_attributes( struct x11drv_win_data *data, XSetWindowAttrib
                                                                ButtonReleaseMask | EnterWindowMask);
  
      return (CWSaveUnder | CWColormap | CWBorderPixel |
--            (data->preserve_no_redraw ? CWBackPixmap : CWBackPixel) |
-+            (data->preserve_no_redraw || data->show_through ? CWBackPixmap : CWBackPixel) |
+-            (data->preserve_no_redraw ? CWBackPixmap : 0) |
++            (data->preserve_no_redraw || data->show_through ? CWBackPixmap : 0) |
              CWEventMask | CWBitGravity | CWBackingStore);
  }
  
-@@ -3557,13 +3557,29 @@ BOOL X11DRV_WindowPosChanging( HWND hwnd, UINT swp_flags, BOOL shaped, const str
+@@ -3637,13 +3637,29 @@ BOOL X11DRV_WindowPosChanging( HWND hwnd, UINT swp_flags, BOOL shaped, const str
      data->no_redraw_rect = rects->visible;
      if (!(NtUserGetWindowLongW( hwnd, GWL_STYLE ) & WS_POPUP) ||
          (NtUserGetWindowLongW( hwnd, GWL_EXSTYLE ) & WS_EX_LAYERED))
@@ -220,12 +220,12 @@ index 99a2e5a9..7f19a99f 100644
      release_win_data( data );
  
 diff --git a/dlls/winex11.drv/x11drv.h b/dlls/winex11.drv/x11drv.h
-index c587f5f6..7e3bf6ad 100644
+index fd3d55c0b..021e5ac74 100644
 --- a/dlls/winex11.drv/x11drv.h
 +++ b/dlls/winex11.drv/x11drv.h
-@@ -697,6 +697,7 @@ struct x11drv_win_data
-     unsigned long configure_serial;    /* serial of last pending configure request */
+@@ -716,6 +716,7 @@ struct x11drv_win_data
      unsigned long net_wm_icon_serial;  /* serial of last pending _NET_WM_ICON request */
+     unsigned long state_locks;         /* X11 state requests lock while updating win32 state */
      BOOL preserve_no_redraw;          /* opt-in popup shown without redrawing */
 +    BOOL show_through;                /* opt-in popup: no X background */
      Window shadows[2];                /* opt-in drop shadow windows: right and bottom, or one for a region */

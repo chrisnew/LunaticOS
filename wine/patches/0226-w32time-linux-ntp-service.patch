@@ -62,42 +62,42 @@ Upstream: no: a new DLL and service that stand for the Linux NTP client through 
  9 files changed, 997 insertions(+)
 
 diff --git a/configure b/configure
-index df9ece5..e73a8e6 100644
+index 9406b91da..62c5f42ff 100755
 --- a/configure
 +++ b/configure
-@@ -1496,6 +1496,7 @@ enable_virtdisk
- enable_vssapi
- enable_vulkan_1
+@@ -1571,6 +1571,7 @@ enable_vulkan_1
+ enable_vwin32_vxd
  enable_w32skrnl
+ enable_w32sys
 +enable_w32time
  enable_wbemdisp
  enable_wbemprox
  enable_wdscore
-@@ -23135,6 +23136,8 @@ wine_fn_config_makefile dlls/vulkan-1 enable_vulkan_1
- wine_fn_config_makefile dlls/vulkan-1/tests enable_tests
- wine_fn_config_makefile dlls/vwin32.vxd enable_win16
+@@ -22905,6 +22906,8 @@ wine_fn_config_makefile dlls/vulkan-1/tests enable_tests
+ wine_fn_config_makefile dlls/vwin32.vxd enable_vwin32_vxd
  wine_fn_config_makefile dlls/w32skrnl enable_w32skrnl
+ wine_fn_config_makefile dlls/w32sys.dll16 enable_w32sys
 +wine_fn_config_makefile dlls/w32time enable_w32time
 +wine_fn_config_makefile dlls/w32time/tests enable_tests
- wine_fn_config_makefile dlls/w32sys.dll16 enable_win16
  wine_fn_config_makefile dlls/wbemdisp enable_wbemdisp
  wine_fn_config_makefile dlls/wbemdisp/tests enable_tests
+ wine_fn_config_makefile dlls/wbemprox enable_wbemprox
 diff --git a/configure.ac b/configure.ac
-index e69092e..b4bf20e 100644
+index b30d22f84..02acddfbb 100644
 --- a/configure.ac
 +++ b/configure.ac
-@@ -3274,6 +3274,8 @@ WINE_CONFIG_MAKEFILE(dlls/vulkan-1)
- WINE_CONFIG_MAKEFILE(dlls/vulkan-1/tests)
+@@ -3253,6 +3253,8 @@ WINE_CONFIG_MAKEFILE(dlls/vulkan-1/tests)
  WINE_CONFIG_MAKEFILE(dlls/vwin32.vxd)
  WINE_CONFIG_MAKEFILE(dlls/w32skrnl)
+ WINE_CONFIG_MAKEFILE(dlls/w32sys.dll16)
 +WINE_CONFIG_MAKEFILE(dlls/w32time)
 +WINE_CONFIG_MAKEFILE(dlls/w32time/tests)
- WINE_CONFIG_MAKEFILE(dlls/w32sys.dll16)
  WINE_CONFIG_MAKEFILE(dlls/wbemdisp)
  WINE_CONFIG_MAKEFILE(dlls/wbemdisp/tests)
+ WINE_CONFIG_MAKEFILE(dlls/wbemprox)
 diff --git a/dlls/w32time/Makefile.in b/dlls/w32time/Makefile.in
 new file mode 100644
-index 0000000..e2f9fb9
+index 000000000..e2f9fb9c5
 --- /dev/null
 +++ b/dlls/w32time/Makefile.in
 @@ -0,0 +1,5 @@
@@ -108,7 +108,7 @@ index 0000000..e2f9fb9
 +	main.c
 diff --git a/dlls/w32time/main.c b/dlls/w32time/main.c
 new file mode 100644
-index 0000000..4f0df94
+index 000000000..a6bbdcab3
 --- /dev/null
 +++ b/dlls/w32time/main.c
 @@ -0,0 +1,685 @@
@@ -799,7 +799,7 @@ index 0000000..4f0df94
 +}
 diff --git a/dlls/w32time/tests/Makefile.in b/dlls/w32time/tests/Makefile.in
 new file mode 100644
-index 0000000..ff430e9
+index 000000000..ff430e9f8
 --- /dev/null
 +++ b/dlls/w32time/tests/Makefile.in
 @@ -0,0 +1,5 @@
@@ -810,7 +810,7 @@ index 0000000..ff430e9
 +	w32time.c
 diff --git a/dlls/w32time/tests/w32time.c b/dlls/w32time/tests/w32time.c
 new file mode 100644
-index 0000000..3456f94
+index 000000000..3456f9450
 --- /dev/null
 +++ b/dlls/w32time/tests/w32time.c
 @@ -0,0 +1,223 @@
@@ -1039,7 +1039,7 @@ index 0000000..3456f94
 +}
 diff --git a/dlls/w32time/w32time.spec b/dlls/w32time/w32time.spec
 new file mode 100644
-index 0000000..b6588fb
+index 000000000..b6588fb46
 --- /dev/null
 +++ b/dlls/w32time/w32time.spec
 @@ -0,0 +1,29 @@
@@ -1073,10 +1073,10 @@ index 0000000..b6588fb
 +27 stub W32TimeVerifyUnjoinConfig
 +28 stdcall W32TmServiceMain(long ptr) SvchostEntry_W32Time
 diff --git a/loader/wine.inf.in b/loader/wine.inf.in
-index 7699b90..3f15cc0 100644
+index 70f9978ca..3be077b37 100644
 --- a/loader/wine.inf.in
 +++ b/loader/wine.inf.in
-@@ -147,6 +147,7 @@ AddService=PlugPlay,0x800,PlugPlayService
+@@ -148,6 +148,7 @@ AddService=PlugPlay,0x800,PlugPlayService
  AddService=FontCache3.0.0.0,0,WPFFontCacheService
  AddService=LanmanServer,0,LanmanServerService
  AddService=LanmanWorkstation,0x800,LanmanWorkstationService
@@ -1084,7 +1084,7 @@ index 7699b90..3f15cc0 100644
  AddService=FontCache,0,FontCacheService
  AddService=Schedule,0,TaskSchedulerService
  AddService=Winmgmt,0,WinmgmtService
-@@ -168,6 +169,7 @@ AddService=PlugPlay,0x800,PlugPlayService
+@@ -170,6 +171,7 @@ AddService=PlugPlay,0x800,PlugPlayService
  AddService=FontCache3.0.0.0,0,WPFFontCacheService
  AddService=LanmanServer,0,LanmanServerService
  AddService=LanmanWorkstation,0x800,LanmanWorkstationService
@@ -1092,7 +1092,7 @@ index 7699b90..3f15cc0 100644
  AddService=FontCache,0,FontCacheService
  AddService=Schedule,0,TaskSchedulerService
  AddService=Winmgmt,0,WinmgmtService
-@@ -189,6 +191,7 @@ AddService=PlugPlay,0x800,PlugPlayService
+@@ -192,6 +194,7 @@ AddService=PlugPlay,0x800,PlugPlayService
  AddService=FontCache3.0.0.0,0,WPFFontCacheService
  AddService=LanmanServer,0,LanmanServerService
  AddService=LanmanWorkstation,0x800,LanmanWorkstationService
@@ -1100,7 +1100,7 @@ index 7699b90..3f15cc0 100644
  AddService=FontCache,0,FontCacheService
  AddService=Schedule,0,TaskSchedulerService
  AddService=Winmgmt,0,WinmgmtService
-@@ -210,6 +213,7 @@ AddService=PlugPlay,0x800,PlugPlayService
+@@ -214,6 +217,7 @@ AddService=PlugPlay,0x800,PlugPlayService
  AddService=FontCache3.0.0.0,0,WPFFontCacheService
  AddService=LanmanServer,0,LanmanServerService
  AddService=LanmanWorkstation,0x800,LanmanWorkstationService
@@ -1108,7 +1108,7 @@ index 7699b90..3f15cc0 100644
  AddService=FontCache,0,FontCacheService
  AddService=Schedule,0,TaskSchedulerService
  AddService=Winmgmt,0,WinmgmtService
-@@ -324,6 +328,10 @@ HKLM,System\CurrentControlSet\Control\Class\{745a17a0-74d3-11d0-b6fe-00a0c90f57d
+@@ -331,6 +335,10 @@ HKLM,System\CurrentControlSet\Control\Class\{745a17a0-74d3-11d0-b6fe-00a0c90f57d
  HKLM,System\CurrentControlSet\Control\Class\{745a17a0-74d3-11d0-b6fe-00a0c90f57da},"Class",,"HIDClass"
  
  [CurrentVersion]
@@ -1118,8 +1118,8 @@ index 7699b90..3f15cc0 100644
 +HKLM,%CurrentVersion%\DateTime\Servers,"1",2,"time.windows.com"
  HKCU,%CurrentVersion%\Explorer\Advanced,,16
  HKCU,%CurrentVersion%\Explorer\FileExts,,16
- HKCU,%CurrentVersion%\Run,,16
-@@ -1084,6 +1092,26 @@ ErrorControl=1
+ HKCU,%CurrentVersion%\ImmersiveShell,"TabletMode",0x10003,0
+@@ -1114,6 +1122,26 @@ ErrorControl=1
  HKR,Parameters,"ServiceDll",,"%11%\srvsvc.dll"
  HKLM,%CurrentVersionNT%\SvcHost,"LocalServiceNetworkRestricted",0x00010008,"LanmanWorkstation"
  
@@ -1147,10 +1147,10 @@ index 7699b90..3f15cc0 100644
  AddReg=FontCacheServiceKeys
  Description="Windows Font Cache Service"
 diff --git a/programs/services/services.c b/programs/services/services.c
-index 04bb2ba..39dd35a 100644
+index 8b696d2c5..529a088df 100644
 --- a/programs/services/services.c
 +++ b/programs/services/services.c
-@@ -1090,6 +1090,23 @@ found:
+@@ -1124,6 +1124,23 @@ found:
              RtlInitUnicodeString( &value, val );
              RtlSetEnvironmentVariable( (WCHAR **)&environment, &name, &value );
          }

@@ -7,7 +7,7 @@ does not answer, and put back when it does.
 It runs .local/bridge/netdrive-watch (bridge-wm/build.sh), or
 $WIN4WINE_NETDRIVE_WATCH, a step for each line on its input (--steps). The
 server is 127.0.0.1 under the name "laptop" (--hosts), its SMB ports two
-local ones that this test opens and closes (--ports), and smb-connect a
+local ones that this test opens and closes (--ports), and net-connect a
 stand-in that records what it is asked (--connect).
 """
 import os
@@ -21,7 +21,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 WATCH = os.environ.get('WIN4WINE_NETDRIVE_WATCH', str(ROOT / '.local/bridge/netdrive-watch'))
 
-# smb-connect's stand-in: it answers a mount when the folder "alive" names exists.
+# net-connect's stand-in: it answers a mount when the folder "alive" names exists.
 CONNECT = r'''
 import os, sys
 from pathlib import Path
@@ -29,11 +29,13 @@ here = Path(__file__).parent
 request = dict(line.split('=', 1) for line in Path(sys.argv[1]).read_text().splitlines() if '=' in line)
 os.unlink(sys.argv[1])
 with open(here / 'mounts.log', 'a') as log:
-    log.write(' '.join(f'{k}={request.get(k, "")}' for k in ('op', 'server', 'share', 'user', 'domain', 'password'))
+    log.write(' '.join(f'{k}={request.get(k, "")}' for k in ('op', 'server', 'share', 'remote', 'user', 'domain', 'password')
+                       if k != 'remote' or k in request)
               + '\n')
 target = (here / 'target').read_text()
 if os.path.isdir(target):
-    link = Path(os.environ['WINEPREFIX'], 'dosdevices/unc', request['server'], request['share'])
+    names = request['remote'].strip('\\').split('\\') if 'remote' in request else [request['server'], request['share']]
+    link = Path(os.environ['WINEPREFIX'], 'dosdevices/unc', *names)
     link.symlink_to(target)
     answer = 'ok\nunc/x/y\n'
 else:
@@ -186,9 +188,13 @@ class Watching(unittest.TestCase):
         self.step()
         self.assertEqual(self.mounts(), ['op=mount server=laptop share=Public user= domain= password='])
         self.assertFalse(self.link.is_symlink())
-        # Tried again, until it works.
+        # Tried again, less and less often, until it works.
+        for _ in range(8):
+            self.step()
+        self.assertEqual(len(self.mounts()), 4)   # after 1, 1, 2 and 4 steps
         self.target.mkdir()
-        self.step()
+        for _ in range(7):
+            self.step()
         self.assertTrue(self.link.is_symlink())
 
     def test_mount_gone_with_a_user(self):
@@ -203,6 +209,47 @@ class Watching(unittest.TestCase):
         user.rmdir()
         self.step()
         self.assertEqual(self.mounts(), ['op=mount server=laptop share=Public user=Jürgen domain=HOME password='])
+
+    def folder(self, server, path, target, letter=None, below=''):
+        """A linked folder of another protocol, on the port that is up."""
+        link = self.prefix / 'dosdevices/unc' / server.format(self.ports[0]) / path
+        link.parent.mkdir(parents=True, exist_ok=True)
+        (self.dir / 'gvfs' / target).mkdir(parents=True)
+        link.symlink_to(self.dir / 'gvfs' / target)
+        if letter:
+            (self.prefix / 'dosdevices' / f'{letter}:').symlink_to(link.relative_to(self.prefix / 'dosdevices') / below)
+        return link
+
+    def test_other_protocols(self):
+        sftp = self.folder('laptop@SFTP@{}', 'srv', 'sftp:host=laptop,user=cr/srv', 's', 'files')
+        web = self.folder('laptop@SSL@{}', 'DavWWWRoot/dav', 'dav:host=laptop,ssl=true,user=J%C3%BCrgen,prefix=%2Fdav', 'w')
+        plain = self.folder('laptop@{}', 'DavWWWRoot/deep/er', 'dav:host=laptop,prefix=%2Fdeep%2Fer')
+        # On their own ports, where nothing ever answered: left alone.
+        other = [self.folder('laptop@NFS', 'files', 'nfs:host=laptop'), self.folder('laptop@FTP@1', 'pub', 'ftp:host=laptop')]
+        self.step()
+        self.set_up(False)
+        self.step()
+        self.assertFalse(sftp.is_symlink() or web.is_symlink() or plain.is_symlink())
+        self.assertTrue(all(link.is_symlink() for link in other))
+        self.set_up(True)
+        # The mount of one is gone, and one's drive was disconnected meanwhile.
+        (self.dir / 'gvfs/dav:host=laptop,ssl=true,user=J%C3%BCrgen,prefix=%2Fdav').rmdir()
+        (self.prefix / 'dosdevices/s:').unlink()
+        self.step()
+        self.assertFalse(sftp.is_symlink())
+        self.assertTrue(plain.is_symlink())
+        self.assertTrue(web.is_symlink())
+        self.assertEqual(self.mounts(), [f'op=mount server= share= remote=\\\\laptop@SSL@{self.ports[0]}\\DavWWWRoot\\dav '
+                                         'user=Jürgen domain= password='])
+
+    def test_web_beside_smb(self):
+        # \\laptop\DavWWWRoot is WebDAV on port 80, which nothing answers here.
+        web = self.folder('laptop', 'DavWWWRoot/dav', 'dav:host=laptop,prefix=%2Fdav')
+        self.step()
+        self.set_up(False)
+        self.step()
+        self.assertTrue(web.is_symlink())
+        self.assertFalse(self.link.is_symlink())
 
     def test_without_a_letter(self):
         self.drive.unlink()

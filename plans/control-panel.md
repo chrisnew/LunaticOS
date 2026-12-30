@@ -1,8 +1,8 @@
 # Plan: the Control Panel entries that lead nowhere
 
 Status (2026-12-26): **tasks 0 to 8 are done on the bench, and so is Automatic Updates of task 9** (extras 97, 332 Wine patches). D1 to D7
-are answered. The work goes on in the worktree `.local/control-panel` (its own `.local/wine-*`), on branch `control-panel`, so that it does not
-mix with other sessions in the main checkout. **Tasks 1 to 5 were tried by the user on the EeePC, and work there but for two faults, both
+are answered. The work goes on on branch `next` (worktree `.local/wine12`; CLAUDE.md, "Git"); its own worktree and branch `control-panel` were merged long
+ago and removed on 2026-12-28. **Tasks 1 to 5 were tried by the user on the EeePC, and work there but for two faults, both
 fixed here** (task 10). **The EeePC has everything since 2026-12-26** (extras 97, Wine up to L0054), not yet looked at in a session.
 **Next here: the rest of task 9.**
 

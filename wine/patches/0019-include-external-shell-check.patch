@@ -25,20 +25,20 @@ Upstream: no: the opt-in itself, our own mechanism
  2 files changed, 151 insertions(+)
 
 diff --git a/include/Makefile.in b/include/Makefile.in
-index e0987ce..71af5b6 100644
+index 0f4d2670c..10c350a3b 100644
 --- a/include/Makefile.in
 +++ b/include/Makefile.in
-@@ -996,6 +996,7 @@ SOURCES = \
+@@ -1154,6 +1154,7 @@ SOURCES = \
  	wine/vulkan.h \
  	wine/vulkan_driver.h \
  	wine/wgl.h \
 +	wine/win4wine.h \
  	wine/winbase16.h \
  	wine/windef16.h \
- 	wine/wine_common_ver.rc \
+ 	wine/winebth.h \
 diff --git a/include/wine/win4wine.h b/include/wine/win4wine.h
 new file mode 100644
-index 0000000..b45e616
+index 000000000..b45e61608
 --- /dev/null
 +++ b/include/wine/win4wine.h
 @@ -0,0 +1,150 @@

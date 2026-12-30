@@ -1,0 +1,7 @@
+# The EeePC's SSD (Samsung 860 EVO, since 2026-12-30): no I/O scheduler (about 15 % more random
+# reads and 12 % less CPU per read than mq-deadline on the Atom) and 256 kB of read-ahead instead
+# of 128 (900 of Wine's files, cold: 1.37 s instead of 1.70 s; 512 and 1024 gain nothing more).
+# Measured with ssd-bench.py. Internal SSDs only; spinning disks have 61-lunaticos-readahead.rules.
+# Install as /etc/udev/rules.d/62-lunaticos-ssd.rules; it applies from the next boot,
+# or after "udevadm control --reload" and "udevadm trigger --action=change /sys/block/sda".
+ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_BUS}=="ata", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="none", ATTR{queue/read_ahead_kb}="256"

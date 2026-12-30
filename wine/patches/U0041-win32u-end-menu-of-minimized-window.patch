@@ -17,15 +17,15 @@ Scope: external shells.
 Upstream: no: behind the opt-in; which window's minimizing ends a menu was seen on Windows 7 only
 ---
  dlls/win32u/menu.c           | 17 +++++++++++++++++
- dlls/win32u/window.c         |  4 ++++
  dlls/win32u/win32u_private.h |  1 +
+ dlls/win32u/window.c         |  4 ++++
  3 files changed, 22 insertions(+)
 
 diff --git a/dlls/win32u/menu.c b/dlls/win32u/menu.c
-index f23ca66..1d4e8ae 100644
+index 9454d84e0..d14a1706e 100644
 --- a/dlls/win32u/menu.c
 +++ b/dlls/win32u/menu.c
-@@ -4189,6 +4189,23 @@ void end_menu( HWND hwnd )
+@@ -4193,6 +4193,23 @@ void end_menu( HWND hwnd )
      if (call_end) NtUserEndMenu();
  }
  
@@ -49,11 +49,23 @@ index f23ca66..1d4e8ae 100644
  /***********************************************************************
   *           menu_mouse_move
   *
+diff --git a/dlls/win32u/win32u_private.h b/dlls/win32u/win32u_private.h
+index 681995987..439799cd6 100644
+--- a/dlls/win32u/win32u_private.h
++++ b/dlls/win32u/win32u_private.h
+@@ -123,6 +123,7 @@ extern NTSTATUS send_hardware_input( HWND hwnd, UINT flags, const INPUT *input,
+ /* menu.c */
+ extern UINT draw_nc_menu_bar( HDC hdc, RECT *rect, HWND hwnd );
+ extern void end_menu( HWND hwnd );
++extern void end_minimized_menu( HWND hwnd );
+ extern HMENU get_menu( HWND hwnd );
+ extern UINT get_menu_bar_height( HWND hwnd, UINT width, INT org_x, INT org_y );
+ extern void reset_menu_fonts(void);
 diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
-index e1273df..e819dfe 100644
+index 4d8e107ee..953c7f626 100644
 --- a/dlls/win32u/window.c
 +++ b/dlls/win32u/window.c
-@@ -5846,6 +5846,10 @@ static BOOL show_window( HWND hwnd, INT cmd )
+@@ -5744,6 +5744,10 @@ static BOOL show_window( HWND hwnd, INT cmd )
              NtUserNotifyWinEvent( EVENT_SYSTEM_MINIMIZEEND, hwnd, OBJID_WINDOW, 0 );
      }
  
@@ -64,15 +76,3 @@ index e1273df..e819dfe 100644
      /* win4wine: as on Windows, minimizing the active window activates the next
       * window in the Z order (the taskbar button of the active window, its
       * Minimize button); Wine left the minimized window active and the
-diff --git a/dlls/win32u/win32u_private.h b/dlls/win32u/win32u_private.h
-index c6b0bc6..8f3c052 100644
---- a/dlls/win32u/win32u_private.h
-+++ b/dlls/win32u/win32u_private.h
-@@ -134,6 +134,7 @@ extern USHORT map_scan_to_kbd_vkey( USHORT scan, HKL layout );
- /* menu.c */
- extern UINT draw_nc_menu_bar( HDC hdc, RECT *rect, HWND hwnd );
- extern void end_menu( HWND hwnd );
-+extern void end_minimized_menu( HWND hwnd );
- extern HMENU get_menu( HWND hwnd );
- extern UINT get_menu_bar_height( HWND hwnd, UINT width, INT org_x, INT org_y );
- extern void reset_menu_fonts(void);

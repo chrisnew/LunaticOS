@@ -11,13 +11,14 @@
  *   {"source": "upnp", "location", "ip", "description": {"friendlyName", ...}}
  *
  * It keeps one shortcut per device and service in the user's Network Shortcuts
- * folder: web pages, printers, SSH, computers with shares, and computers that
- * announce nothing else. A web page opens in the Linux browser (XP Explorer's
+ * folder: web pages, printers, files over WebDAV, SFTP, FTP or NFS, SSH, computers
+ * with shares, and computers that announce nothing else. A web page opens in the Linux browser (XP Explorer's
  * iexplore.exe stand-in), SSH opens a terminal, a computer with SMB shares opens
- * as \\HOST in XP's folder window, and what cannot be opened shows XP's "not
+ * as \\HOST in XP's folder window, files as \\HOST@SFTP and the like, and what cannot be opened shows XP's "not
  * accessible" message. The computers with shares are also listed in
  * C:\xp\network-places\computers.txt, where the network provider
- * (xp-explorer/helpers/linuxnp.c) takes the workgroup's computers from.
+ * (xp-explorer/helpers/lunaticnp.c) takes the workgroup's computers from, and those
+ * with files in web.txt, sftp.txt, ftp.txt and nfs.txt, for the other providers.
  *
  * Names and addresses come from the network and are not trusted: only private and
  * link-local addresses count, file names are cleaned, URLs are rebuilt from the
@@ -56,13 +57,14 @@
 #define WRITER "network-links.exe"
 #define MAX_COMPUTERS 200
 
-static const char *const KINDS[] = { "web", "printer", "ssh", "computer" };
+static const char *const KINDS[] = { "web", "printer", "files", "ssh", "computer" };
 
 /* XP's icons in shell32.dll. */
 static int icon_index(const char *icon)
 {
     static const struct { const char *name; int index; } icons[] = {
         { "web", 13 }, { "computer", 15 }, { "printer", 16 }, { "router", 18 }, { "ssh", 24 }, { "media", 40 },
+        { "files", 85 },
     };
     for (size_t i = 0; i < G_N_ELEMENTS(icons); i++)
         if (!strcmp(icons[i].name, icon))
@@ -78,10 +80,35 @@ static const char *service_kind(const char *kind_of)
         { "_pdl-datastream._tcp", "printer" },
         { "_ssh._tcp", "ssh" }, { "_sftp-ssh._tcp", "ssh" },
         { "_workstation._tcp", "computer" }, { "_smb._tcp", "computer" },
+        { "_webdav._tcp", "files" }, { "_webdavs._tcp", "files" }, { "_ftp._tcp", "files" }, { "_nfs._tcp", "files" },
     };
     for (size_t i = 0; i < G_N_ELEMENTS(types); i++)
         if (!strcmp(types[i][0], kind_of))
             return types[i][1];
+    return NULL;
+}
+
+/* The services that offer files, better ones first; how the server is named in UNC
+ * (session/net-connect.c), the first folder there, and the provider's list. An SSH
+ * server that announces SFTP is one too. */
+typedef struct {
+    const char *type, *tag, *root, *label, *list;
+    long port;
+} FileType;
+
+static const FileType FILE_TYPES[] = {
+    { "_webdavs._tcp", "@SSL", "DavWWWRoot", "WebDAV", "web.txt", 443 },
+    { "_webdav._tcp", "", "DavWWWRoot", "WebDAV", "web.txt", 80 },
+    { "_sftp-ssh._tcp", "@SFTP", "", "SFTP", "sftp.txt", 22 },
+    { "_ftp._tcp", "@FTP", "FtpRoot", "FTP", "ftp.txt", 21 },
+    { "_nfs._tcp", "@NFS", "", "NFS", "nfs.txt", 2049 },
+};
+
+static const FileType *file_type(const char *type)
+{
+    for (size_t i = 0; i < G_N_ELEMENTS(FILE_TYPES); i++)
+        if (!strcmp(FILE_TYPES[i].type, type))
+            return &FILE_TYPES[i];
     return NULL;
 }
 
@@ -95,6 +122,8 @@ static char *word_name(const char *key, const char *name)
         return JAPANESE ? g_strdup_printf("%s のプリンタ", name) : g_strdup_printf("Printer on %s", name);
     if (!strcmp(key, "web"))
         return JAPANESE ? g_strdup_printf("%s の Web ページ", name) : g_strdup_printf("Web page on %s", name);
+    if (!strcmp(key, "files"))
+        return JAPANESE ? g_strdup_printf("%s のファイル", name) : g_strdup_printf("Files on %s", name);
     return JAPANESE ? g_strdup_printf("%s の SSH", name) : g_strdup_printf("SSH on %s", name);
 }
 
@@ -664,6 +693,8 @@ typedef struct {
     char *source, *kind, *ip, *url, *host, *name, *icon;
     long port;
     bool smb;
+    /* Files: the service's type (of FILE_TYPES), or "", and the folder, "DavWWWRoot\\dav". */
+    char *files, *folder;
 } Service;
 
 static void service_free(Service *s)
@@ -677,6 +708,8 @@ static void service_free(Service *s)
     g_free(s->host);
     g_free(s->name);
     g_free(s->icon);
+    g_free(s->files);
+    g_free(s->folder);
     g_free(s);
 }
 
@@ -694,6 +727,31 @@ static char *txt_value(char **txt, const char *key)
             return g_strdup(eq + 1);
     }
     return NULL;
+}
+
+/* The UNC folder of an announced PATH, "/dav/x" below TYPE's root, or NULL where a
+ * part of it cannot be in a UNC name. */
+static char *unc_folder(const FileType *type, const char *path)
+{
+    GString *folder = g_string_new(NULL);
+    char **parts = g_strsplit(path ? path : "", "/", -1);
+    bool ok = !path || (g_utf8_validate(path, -1, NULL) && strlen(path) <= 200);
+    int count = 0;
+    for (char **part = parts; ok && *part; part++) {
+        if (!**part)
+            continue;
+        for (const char *c = *part; *c; c++)
+            ok = ok && (unsigned char)*c >= ' ' && *c != 0x7f && !strchr("\\:*?\"<>|", *c);
+        ok = ok && strcmp(*part, ".") && strcmp(*part, "..");
+        g_string_append_printf(folder, "%s%s", count++ ? "\\" : "", *part);
+    }
+    g_strfreev(parts);
+    /* WebDAV's root is part of every name, FTP's only of the server's own. */
+    if (*type->root && (!count || !strcmp(type->root, "DavWWWRoot"))) {
+        g_string_prepend(folder, count ? "\\" : "");
+        g_string_prepend(folder, type->root);
+    }
+    return ok ? g_string_free(folder, FALSE) : (g_string_free(folder, TRUE), NULL);
 }
 
 /* A resolved DNS-SD service, or NULL. */
@@ -724,7 +782,17 @@ static Service *mdns_service(const char *kind_of, const char *name, const char *
             url = rebase_url(admin, ip, NULL);
         }
         g_free(admin);
-    } else if (!strcmp(kind, "ssh") && (port <= 0 || port >= 65536)) {
+    } else if ((!strcmp(kind, "ssh") || !strcmp(kind, "files")) && (port <= 0 || port >= 65536)) {
+        g_free(url);
+        g_free(ip);
+        return NULL;
+    }
+    const FileType *type = file_type(kind_of);
+    char *path = type ? txt_value(txt, "path") : NULL, *folder = type ? unc_folder(type, path) : NULL;
+    g_free(path);
+    /* An NFS server's exports cannot be listed: without a path there is nothing to open. */
+    if (type && !strcmp(kind, "files") && (!folder || (!*folder && !strcmp(kind_of, "_nfs._tcp")))) {
+        g_free(folder);
         g_free(url);
         g_free(ip);
         return NULL;
@@ -744,6 +812,8 @@ static Service *mdns_service(const char *kind_of, const char *name, const char *
     s->name = g_strdup(name);
     s->icon = g_strdup("");
     s->smb = !strcmp(kind_of, "_smb._tcp");
+    s->files = g_strdup(folder ? kind_of : "");
+    s->folder = folder ? folder : g_strdup("");
     return s;
 }
 
@@ -774,6 +844,8 @@ static Service *upnp_service(GHashTable *description, const char *location, cons
     s->host = g_strdup("");
     s->name = g_strdup(name ? name : "");
     s->icon = g_strdup(icon);
+    s->files = g_strdup("");
+    s->folder = g_strdup("");
     g_free(device);
     return s;
 }
@@ -952,8 +1024,48 @@ static bool shared_computer(GPtrArray *members, char **name, char **comment)
     return true;
 }
 
+/* The name of the server that S is, in UNC: "nas@SFTP@2222". */
+static char *files_server(const Service *s, const FileType *type)
+{
+    const char *host = !compare_folded(s->host, "localhost") || !host_label(s->host) ? s->ip : s->host;
+    char port[24] = "";
+    if (s->port != type->port)
+        g_snprintf(port, sizeof(port), "@%ld", s->port);
+    return g_strconcat(host, type->tag, port, NULL);
+}
+
+/* The servers of MEMBERS that offer files, those of FILE_TYPES's first first; of WebDAV with
+ * and without encryption the encrypted one. */
+static GPtrArray *files_offered(GPtrArray *members)
+{
+    GPtrArray *found = g_ptr_array_new();
+    for (size_t t = 0; t < G_N_ELEMENTS(FILE_TYPES); t++) {
+        GPtrArray *these = g_ptr_array_new();
+        for (guint i = 0; i < members->len; i++)
+            if (!strcmp(((Service *)members->pdata[i])->files, FILE_TYPES[t].type))
+                g_ptr_array_add(these, members->pdata[i]);
+        g_ptr_array_sort(these, compare_offers);
+        for (guint i = 0; i < these->len; i++) {
+            Service *s = these->pdata[i];
+            bool known = false;
+            for (guint k = 0; k < found->len && !known; k++) {
+                Service *other = found->pdata[k];
+                known = !strcmp(file_type(other->files)->label, FILE_TYPES[t].label) &&
+                        !compare_folded(other->folder, s->folder) &&
+                        (other->port == s->port || (other->port == file_type(other->files)->port &&
+                                                    s->port == FILE_TYPES[t].port));
+            }
+            if (!known)
+                g_ptr_array_add(found, s);
+        }
+        g_ptr_array_free(these, TRUE);
+    }
+    return found;
+}
+
+/* A line of a provider's list: a computer, and for files the folder it announced. */
 typedef struct {
-    char *name, *comment;
+    char *name, *comment, *folder;
 } Computer;
 
 static gint compare_computers(gconstpointer a, gconstpointer b)
@@ -963,6 +1075,8 @@ static gint compare_computers(gconstpointer a, gconstpointer b)
     if (c)
         return c;
     c = strcmp(x->name, y->name);
+    if (!c)
+        c = compare_folded(x->folder, y->folder);
     return c ? c : strcmp(x->comment, y->comment);
 }
 
@@ -970,19 +1084,38 @@ static void computer_free(Computer *c)
 {
     g_free(c->name);
     g_free(c->comment);
+    g_free(c->folder);
     g_free(c);
 }
 
-/* The computers with shares, one per name. */
-static GPtrArray *computers(GPtrArray *services)
+/* The computers with shares, one per name; or with LIST, "web.txt" ..., those with
+ * files for that provider, one per name and folder. */
+static GPtrArray *computers(GPtrArray *services, const char *list)
 {
     GPtrArray *found = devices(services), *all = g_ptr_array_new_with_free_func((GDestroyNotify)computer_free);
     for (guint i = 0; i < found->len; i++) {
-        Computer *c = g_new0(Computer, 1);
-        if (shared_computer(found->pdata[i], &c->name, &c->comment))
+        if (!list) {
+            Computer *c = g_new0(Computer, 1);
+            c->folder = g_strdup("");
+            if (shared_computer(found->pdata[i], &c->name, &c->comment))
+                g_ptr_array_add(all, c);
+            else
+                computer_free(c);
+            continue;
+        }
+        GPtrArray *offers = files_offered(found->pdata[i]);
+        for (guint k = 0; k < offers->len; k++) {
+            Service *s = offers->pdata[k];
+            const FileType *type = file_type(s->files);
+            if (strcmp(type->list, list))
+                continue;
+            Computer *c = g_new0(Computer, 1);
+            c->name = files_server(s, type);
+            c->comment = compare_folded(s->name, s->host) ? clean(s->name) : g_strdup("");
+            c->folder = g_strdup(s->folder);
             g_ptr_array_add(all, c);
-        else
-            g_free(c);
+        }
+        g_ptr_array_free(offers, TRUE);
     }
     devices_free(found);
     g_ptr_array_sort(all, compare_computers);
@@ -990,7 +1123,8 @@ static GPtrArray *computers(GPtrArray *services)
     GHashTable *seen = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     for (guint i = 0; i < all->len && result->len < MAX_COMPUTERS; i++) {
         Computer *c = all->pdata[i];
-        char *key = casefold(c->name);
+        char *both = g_strconcat(c->name, "\\", c->folder, NULL), *key = casefold(both);
+        g_free(both);
         if (g_hash_table_contains(seen, key)) {
             g_free(key);
             continue;
@@ -999,6 +1133,7 @@ static GPtrArray *computers(GPtrArray *services)
         Computer *copy = g_new0(Computer, 1);
         copy->name = g_strdup(c->name);
         copy->comment = g_strdup(c->comment);
+        copy->folder = g_strdup(c->folder);
         g_ptr_array_add(result, copy);
     }
     g_hash_table_destroy(seen);
@@ -1235,6 +1370,37 @@ static GPtrArray *device_entries(GPtrArray *members, const char *terminal)
         g_free(base);
     }
     g_ptr_array_free(pages, TRUE);
+    GPtrArray *offers = files_offered(members);
+    for (guint i = 0; i < offers->len; i++) {
+        Service *s = offers->pdata[i];
+        const FileType *type = file_type(s->files);
+        char *title = word_name("files", name), *server = files_server(s, type), *label;
+        /* How, where there is a choice. */
+        if (offers->len == 1)
+            label = g_strdup(title);
+        else if (s->port == type->port)
+            label = g_strdup_printf("%s (%s)", title, type->label);
+        else
+            label = g_strdup_printf("%s (%s %ld)", title, type->label, s->port);
+        char *target = g_strconcat("\\\\", server, *s->folder ? "\\" : "", s->folder, NULL);
+        /* XP's shell connects to a server or its first folders, not to one below
+         * them ("\\\\nas@SSL\\DavWWWRoot\\dav"): the launcher does that. */
+        char **open = strv_new("--open-folder", target, NULL);
+        add_entry(result, name, label, "files", "files", NULL, open, target);
+        g_strfreev(open);
+        if (!strchr(s->folder, '\\')) {
+            Entry *last = result->pdata[result->len - 1];
+            g_free(last->target);
+            g_free(last->arguments);
+            last->target = g_strdup(target);
+            last->arguments = g_strdup("");
+        }
+        g_free(target);
+        g_free(label);
+        g_free(server);
+        g_free(title);
+    }
+    g_ptr_array_free(offers, TRUE);
     if (terminal) {
         GPtrArray *ssh = of_kind(members, "ssh"), *ports = g_ptr_array_new();
         GHashTable *ips = g_hash_table_new(g_direct_hash, g_direct_equal);
@@ -1350,7 +1516,7 @@ static GPtrArray *shortcuts(GPtrArray *services, const char *terminal, char **sh
 /* The shortcuts in the prefix -------------------------------------------------------- */
 
 typedef struct {
-    char *prefix, *wine, *links, *windows_links, *state_dir, *state_file, *computers_file;
+    char *prefix, *wine, *links, *windows_links, *state_dir, *state_file;
 } Folder;
 
 static void folder_init(Folder *f, const char *prefix, const char *wine, const char *user)
@@ -1366,7 +1532,6 @@ static void folder_init(Folder *f, const char *prefix, const char *wine, const c
     f->windows_links = g_strconcat("C:\\", backslashed, NULL);
     f->state_dir = g_build_filename(prefix, STATE, NULL);
     f->state_file = g_build_filename(f->state_dir, "state.json", NULL);
-    f->computers_file = g_build_filename(f->state_dir, "computers.txt", NULL);
     g_free(backslashed);
     g_free(relative);
 }
@@ -1446,23 +1611,39 @@ static void folder_save(const Folder *f, const Links *l)
     g_string_free(out, TRUE);
 }
 
-/* The list of computers with shares, in one piece. */
-static void folder_write_computers(const Folder *f, GPtrArray *found)
+/* A list of computers for a provider, NAME in the state folder, in one piece: lines of
+ * "computer<TAB>comment", and for files "<TAB>folder". Without any, no file. */
+static void folder_write_list(const Folder *f, const char *name, GPtrArray *found)
 {
+    char *file = g_build_filename(f->state_dir, name, NULL);
     if (!found || !found->len) {
-        unlink(f->computers_file);
+        unlink(file);
+        g_free(file);
         return;
     }
     GString *text = g_string_new(NULL);
     for (guint i = 0; i < found->len; i++) {
         Computer *c = found->pdata[i];
-        g_string_append_printf(text, "%s\t%s\n", c->name, c->comment);
+        g_string_append_printf(text, "%s\t%s%s%s\n", c->name, c->comment, *c->folder ? "\t" : "", c->folder);
     }
     g_mkdir_with_parents(f->state_dir, 0777);
     char *temporary = g_build_filename(f->state_dir, "computers.tmp", NULL);
-    write_atomic(f->computers_file, text->str, temporary);
+    write_atomic(file, text->str, temporary);
     g_free(temporary);
     g_string_free(text, TRUE);
+    g_free(file);
+}
+
+/* All the lists, of SERVICES or, without them, none. */
+static void folder_write_lists(const Folder *f, GPtrArray *services)
+{
+    static const char *const lists[] = { NULL, "web.txt", "sftp.txt", "ftp.txt", "nfs.txt" };
+    for (size_t i = 0; i < G_N_ELEMENTS(lists); i++) {
+        GPtrArray *found = services ? computers(services, lists[i]) : NULL;
+        folder_write_list(f, lists[i] ? lists[i] : "computers.txt", found);
+        if (found)
+            g_ptr_array_free(found, TRUE);
+    }
 }
 
 static void unlink_link(const Folder *f, const char *name)
@@ -1474,7 +1655,7 @@ static void unlink_link(const Folder *f, const char *name)
 
 static int folder_remove_all(const Folder *f)
 {
-    folder_write_computers(f, NULL);
+    folder_write_lists(f, NULL);
     Links old = folder_load(f);
     for (guint i = 0; i < old.names->len; i++)
         unlink_link(f, old.names->pdata[i]);
@@ -1868,12 +2049,12 @@ static char **options(const char *text, long *limit, const char **problem)
             for (size_t i = 0; i < G_N_ELEMENTS(KINDS); i++)
                 strv_append(&show, KINDS[i]);
         else if (list->type != J_ARRAY)
-            *problem = "network_places \"show\" is a list of web, printer, ssh, computer";
+            *problem = "network_places \"show\" is a list of web, printer, files, ssh, computer";
         else
             for (guint i = 0; i < list->items->len && !*problem; i++) {
                 Json *kind = list->items->pdata[i];
                 if (kind->type != J_STRING || kind_index(kind->string) == (int)G_N_ELEMENTS(KINDS))
-                    *problem = "network_places \"show\" is a list of web, printer, ssh, computer";
+                    *problem = "network_places \"show\" is a list of web, printer, files, ssh, computer";
                 else
                     strv_append(&show, kind->string);
             }
@@ -1937,7 +2118,14 @@ static void dump_service(GString *out, const Service *s)
     quote_points(out, s->name);
     g_string_append(out, ", \"icon\": ");
     quote_points(out, s->icon);
-    g_string_append_printf(out, ", \"smb\": %s}", s->smb ? "true" : "false");
+    g_string_append_printf(out, ", \"smb\": %s", s->smb ? "true" : "false");
+    if (*s->files) {
+        g_string_append(out, ", \"files\": ");
+        quote_points(out, s->files);
+        g_string_append(out, ", \"folder\": ");
+        quote_points(out, s->folder);
+    }
+    g_string_append_c(out, '}');
 }
 
 static void dump_entries(GString *out, GPtrArray *entries)
@@ -1987,6 +2175,8 @@ static Service *service_of_dict(const Json *v)
     Json *port = json_get(v, "port");
     s->port = port && port->type == J_NUMBER ? (long)port->number : 0;
     s->smb = json_truthy(v, "smb", false);
+    s->files = g_strdup(file_type(json_str(v, "files", "")) ? json_str(v, "files", "") : "");
+    s->folder = g_strdup(json_str(v, "folder", ""));
     return s;
 }
 
@@ -2124,7 +2314,7 @@ static void check_call(const Json *call, GString *out)
         g_ptr_array_free(services, TRUE);
     } else if (!strcmp(f, "computers")) {
         GPtrArray *services = services_of_list(arg(args, 0));
-        GPtrArray *found = computers(services);
+        GPtrArray *found = computers(services, arg_str(args, 1));
         g_string_append_c(out, '[');
         for (guint i = 0; i < found->len; i++) {
             Computer *c = found->pdata[i];
@@ -2132,6 +2322,10 @@ static void check_call(const Json *call, GString *out)
             quote_points(out, c->name);
             g_string_append(out, ", ");
             quote_points(out, c->comment);
+            if (*c->folder) {
+                g_string_append(out, ", ");
+                quote_points(out, c->folder);
+            }
             g_string_append_c(out, ']');
         }
         g_string_append_c(out, ']');
@@ -2165,18 +2359,10 @@ static void check_call(const Json *call, GString *out)
             g_ptr_array_free(entries, TRUE);
         } else if (!g_strcmp0(what, "remove_all"))
             g_string_append_printf(out, "%d", folder_remove_all(&folder));
-        else if (!g_strcmp0(what, "write_computers")) {
-            GPtrArray *found = g_ptr_array_new_with_free_func((GDestroyNotify)computer_free);
-            const Json *list = arg(args, 3);
-            for (guint i = 0; list && list->type == J_ARRAY && i < list->items->len; i++) {
-                Json *pair = list->items->pdata[i];
-                Computer *c = g_new0(Computer, 1);
-                c->name = g_strdup(arg_str(pair, 0) ? arg_str(pair, 0) : "");
-                c->comment = g_strdup(arg_str(pair, 1) ? arg_str(pair, 1) : "");
-                g_ptr_array_add(found, c);
-            }
-            folder_write_computers(&folder, found);
-            g_ptr_array_free(found, TRUE);
+        else if (!g_strcmp0(what, "write_lists")) {
+            GPtrArray *services = services_of_list(arg(args, 3));
+            folder_write_lists(&folder, services);
+            g_ptr_array_free(services, TRUE);
             g_string_append(out, "null");
         } else
             g_string_append(out, "null");
@@ -2292,9 +2478,7 @@ int main(int argc, char **argv)
             g_ptr_array_add(services, s);
     }
     free(line);
-    GPtrArray *found = computers(services);
-    folder_write_computers(&folder, found);
-    g_ptr_array_free(found, TRUE);
+    folder_write_lists(&folder, services);
     GPtrArray *entries = shortcuts(services, terminal, show, limit);
     int written, removed;
     folder_sync(&folder, entries, &written, &removed);

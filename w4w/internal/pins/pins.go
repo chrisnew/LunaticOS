@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"win4wine/w4w/internal/argparse"
 	"win4wine/w4w/internal/exit"
@@ -29,9 +28,9 @@ const description = `Fill the left column of XP's Start menu.
 On XP the top of the left column holds "Internet" and "E-mail": the Start
 Menu Internet Applications registered under Software\Clients\StartMenuInternet
 and Software\Clients\Mail (https://learn.microsoft.com/windows/win32/shell/start-menu-reg).
-They are registered here as the Linux desktop's web browser (xdg-settings) and
-mailto handler (xdg-mime), started through linux-launch.exe with their own
-icons. A Windows mail program (Outlook) stays registered, and stays "E-mail"
+The Linux web browsers and mail programs are registered there by linux-apps,
+which also keeps the standard ones and Linux's defaults the same during the
+session. A Windows mail program (Outlook) stays registered, and stays "E-mail"
 if it was. Below them, as on XP, come the most used programs, XP's own list: a
 new user's starts with a few KDE essentials, recorded as used once in XP's
 usage data. To pin programs of your own, list desktop file IDs in pins.txt
@@ -45,8 +44,6 @@ func root() string { return filepath.Join(winerun.Root(), "xp-explorer") }
 
 const (
 	programs = `C:\ProgramData\Microsoft\Windows\Start Menu\Programs`
-	state    = `C:\xp\linux-apps`
-	launch   = state + `\linux-launch.exe`
 	// Where startmenu.exe recent kept the programs it pinned in place of XP's
 	// most used programs, which XP Explorer left empty before version 68 of
 	// w4w extras.
@@ -54,7 +51,6 @@ const (
 	// XP's usage data, whose names are ROT13 coded.
 	userAssist = `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist\` +
 		`{75048700-EF1F-11D0-9888-006097DEACF9}\Count`
-	icons = `C:\xp\linux-apps\icons`
 	// Our stand-in (helpers/iexplore.c), which opens the Linux browser; the real
 	// Internet Explorer 6 stays in Program Files for the desktop's Internet icon.
 	iexplore = `C:\xp\bin\iexplore.exe`
@@ -68,42 +64,13 @@ var (
 		{"org.kde.kate.desktop", "org.kde.kwrite.desktop", "org.gnome.TextEditor.desktop"},
 		{"systemsettings.desktop", "kdesystemsettings.desktop"},
 	}
-	browsers = []string{"firefox.desktop", "chromium.desktop", "google-chrome.desktop", "org.kde.falkon.desktop"}
-	mailers  = []string{"org.mozilla.Thunderbird.desktop", "thunderbird.desktop", "org.kde.kmail2.desktop",
-		"org.gnome.Evolution.desktop", "geary.desktop"}
 )
 
 func must(err error) { xputil.Must(err) }
 
-func xdgDefault(env []string, args ...string) string {
-	var b strings.Builder
-	o := winerun.Opts{Env: env, Timeout: 10 * time.Second, Stdout: &b, Stderr: winerun.Discard}
-	if _, err := winerun.Run(o, args...); err != nil {
-		return "" // OSError, SubprocessError (TimeoutExpired)
-	}
-	return pystr.Strip(decode(b.String()))
-}
-
-// decode is text=True's strict UTF-8 decoding, universal newlines.
-func decode(s string) string {
-	if !utf8.ValidString(s) {
-		panic(&textenc.DecodeError{Codec: "utf-8", End: 1, Reason: "invalid utf-8"})
-	}
-	return textenc.Universal(s)
-}
-
 func contains(links *pyjson.Object, id string) bool {
 	_, ok := links.Get(id)
 	return ok
-}
-
-func pick(links *pyjson.Object, preferred string, fallbacks []string) string {
-	for _, i := range append([]string{preferred}, fallbacks...) {
-		if i != "" && contains(links, i) {
-			return i
-		}
-	}
-	return ""
 }
 
 func pinned() []string {
@@ -146,131 +113,31 @@ func field(o *pyjson.Object, key string) string {
 	return s
 }
 
-// windowsStem is PureWindowsPath(LINK).stem.
-func windowsStem(link string) string {
-	name := link
-	if i := strings.LastIndexAny(name, `\/`); i >= 0 {
-		name = name[i+1:]
-	} else if len(name) >= 2 && name[1] == ':' {
-		name = name[2:]
-	}
-	if i := strings.LastIndex(name, "."); 0 < i && i < len(name)-1 {
-		return name[:i]
-	}
-	return name
-}
-
-func nameOf(e *pyjson.Object, fileID string) string {
-	if e != nil && e.Len() > 0 {
-		return windowsStem(field(e, "link"))
-	}
-	return fileID
-}
-
-// clientKeys are the registry lines of one Start Menu Internet Application.
-func clientKeys(root, key string, e *pyjson.Object, fileID, command string) []string {
-	name := strings.ReplaceAll(nameOf(e, fileID), `"`, "")
-	icon := icons + `\` + fileID + ".ico,0"
-	base := "[" + root + `\` + key + "]"
-	command = strings.ReplaceAll(strings.ReplaceAll(command, `\`, `\\`), `"`, `\"`)
-	return []string{base, `@="` + name + `"`, `"LocalizedString"="` + name + `"`, "",
-		"[" + root + `\` + key + `\DefaultIcon]`, `@="` + strings.ReplaceAll(icon, `\`, `\\`) + `"`, "",
-		"[" + root + `\` + key + `\shell\open\command]`, `@="` + command + `"`, "",
-		// Set Program Access and Computer Defaults: the icons are shown.
-		"[" + root + `\` + key + `\InstallInfo]`, `"IconsVisible"=dword:00000001`, ""}
-}
-
-func contains2(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
-}
-
-func registerClients(base []string, prefix, wine string, links *pyjson.Object) (string, string) {
-	browser := pick(links, xdgDefault(base, "xdg-settings", "get", "default-web-browser"), browsers)
-	mailer := pick(links, xdgDefault(base, "xdg-mime", "query", "default", "x-scheme-handler/mailto"), mailers)
+// registerClients prepares Software\Clients and has the session's helper enter
+// the Linux browsers and mail programs there (session/linux-apps.c).
+func registerClients(base []string, prefix, wine string) {
 	lines := []string{"Windows Registry Editor Version 5.00", ""}
-	clients := `HKEY_LOCAL_MACHINE\Software\Clients`
-	// Start over: earlier registrations (Wine's winebrowser.exe among them).
-	lines = append(lines, "[-"+clients+`\StartMenuInternet]`, "")
-	mail := readMail(base, prefix, wine)
-	for _, key := range mail.stale {
-		lines = append(lines, "[-"+clients+`\Mail\`+key+"]", "")
-	}
-	lines = append(lines, mail.repair...)
-	if browser != "" {
-		// XP's explorer realigns the Internet item with the program that opens
-		// http links; both are our stand-in (also named iexplore.exe), which
-		// opens this browser.
-		lines = append(lines, "["+clients+`\StartMenuInternet]`, `@="IEXPLORE.EXE"`, "")
-		lines = append(lines, clientKeys(clients+`\StartMenuInternet`, "IEXPLORE.EXE", entry(links, browser), browser,
-			`"`+iexplore+`"`)...)
-		for _, protocol := range []string{"http", "https", "ftp"} {
-			lines = append(lines, `[HKEY_CLASSES_ROOT\`+protocol+`\shell\open\command]`,
-				`@="\"`+strings.ReplaceAll(iexplore, `\`, `\\`)+`\" \"%1\""`, "")
-		}
-	}
-	if mailer != "" {
-		key := strings.TrimSuffix(mailer, ".desktop")
-		// A mail client opens its inbox; a browser handling mailto opens a new message.
-		// Through the mailer's own launcher, so that it is not also counted as
-		// a most used program.
-		e := entry(links, mailer)
-		program := launch
-		if v, ok := e.Get("launcher"); ok && truthy(v) {
-			program = state + `\apps\` + fmt.Sprint(v)
-		}
-		var command string
-		if contains2(mailers, mailer) || mailer != browser {
-			command = `"` + program + `" ` + field(e, "arguments")
-		} else {
-			command = `"` + launch + `" xdg-open mailto:`
-		}
-		lines = append(lines, clientKeys(clients+`\Mail`, key, e, mailer, command)...)
-	}
-	standard := mail.standard(strings.TrimSuffix(mailer, ".desktop"))
-	if standard != "" {
-		lines = append(lines, "["+clients+`\Mail]`, `@="`+regString(standard)+`"`, "")
-	} else {
-		lines = append(lines, "["+clients+`\Mail]`, `@=-`, "")
+	// XP's explorer enters the program that opens http links (Wine's
+	// winebrowser.exe), and wine.inf a mail program that opens nothing.
+	lines = append(lines, "[-"+clientsKey+`\StartMenuInternet\WINEBROWSER.EXE]`, "",
+		"[-"+clientsKey+`\Mail\Native Mail Client]`, "")
+	lines = append(lines, repairMail(base, prefix, wine)...)
+	// Links open in Linux's default browser through our stand-in. It is not
+	// entered itself: XP's explorer would take it for the user's browser. ftp
+	// links open a folder (w4w extras): browsers have no FTP any more.
+	for _, protocol := range []string{"http", "https"} {
+		lines = append(lines, `[HKEY_CLASSES_ROOT\`+protocol+`\shell\open\command]`,
+			`@="\"`+regString(iexplore)+`\" \"%1\""`, "")
 	}
 	// XP's full right column. StartMenuInit: XP's first logon would clear the
 	// usage data and the pins.
 	advanced := `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced`
 	lines = append(lines, "["+advanced+"]", `"Start_ShowNetPlaces"=dword:00000001`,
 		`"StartMenuInit"=dword:00000002`, "")
-	// The user's choice wins over the machine's on XP: leave none behind, unless
-	// it is a Windows mail program that is still there.
-	lines = append(lines, `[-HKEY_CURRENT_USER\Software\Clients\StartMenuInternet]`, "")
-	if !mail.keepUser {
-		lines = append(lines, `[-HKEY_CURRENT_USER\Software\Clients\Mail]`, "")
-	}
 	env := winerun.Env(base, "WINEPREFIX="+prefix, "WINEDEBUG=-all")
 	// The 32-bit view, which XP Explorer reads.
 	xputil.Regedit(wine, env, "clients.reg", nil, strings.Join(lines, "\r\n")+"\r\n")
-	return browser, standard
-}
-
-func truthy(v any) bool {
-	switch x := v.(type) {
-	case nil:
-		return false
-	case string:
-		return x != ""
-	case bool:
-		return x
-	}
-	return true
-}
-
-func or(s, def string) string {
-	if s == "" {
-		return def
-	}
-	return s
+	xputil.Run(env, true, 0, filepath.Join(winerun.Root(), ".local/bridge/linux-apps"), prefix, "--wine", wine, "--clients")
 }
 
 // Run is main() with BASE as os.environ (nil: this process's).
@@ -306,8 +173,7 @@ func Run(args []string, base []string) int {
 	if links == nil {
 		return exit.Report("", exit.Fail("Run .local/bridge/linux-apps first"))
 	}
-	browser, mailer := registerClients(base, prefix, wine, links)
-	fmt.Printf("Internet: %s, E-mail: %s\n", or(browser, "none"), or(mailer, "none"))
+	registerClients(base, prefix, wine)
 	env := winerun.Env(base, "WINEPREFIX="+prefix, "WINEDEBUG=-all")
 	out, _, _ := xputil.Capture(env, 0, nil, false, wine, `C:\xp\bin\startmenu.exe`, "list")
 	current := pystr.Lower(out)

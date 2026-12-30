@@ -1,0 +1,108 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] twain: the source managers have a version, that of Windows XP
+
+Purpose: programs that ask how old the TWAIN source manager is can scan, such
+as Microsoft Photo Editor (Office XP).
+XP behavior: C:\windows\twain_32.dll is version 1.7.1.1 and the 16-bit
+twain.dll 1.7.0.0 (Service Pack 3).
+Wine before: neither had a version resource. Photo Editor asks both for their
+version (WINEDEBUG=+ver), and said "TWAIN Version Not Supported. Photo Editor
+has detected an older version of TWAIN" instead of scanning.
+Change: version resources with XP's numbers.
+Evidence: Photo Editor on the bench (2026-12-28) lists the scanners of SANE's
+test device and scans. It also wants to see XP's twunk_16.exe and
+twunk_32.exe, which setup takes from the XP CD (w4w extract, group "scan").
+Scope: every program that uses TWAIN from 32 or 16 bits; 64-bit programs have
+twaindsm.dll only.
+Upstream: good: Wine's DLLs have version resources, and programs check these.
+---
+ dlls/twain.dll16/Makefile.in |  3 ++-
+ dlls/twain.dll16/version.rc  | 25 +++++++++++++++++++++++++
+ dlls/twain_32/Makefile.in    |  3 ++-
+ dlls/twain_32/version.rc     | 25 +++++++++++++++++++++++++
+ 4 files changed, 54 insertions(+), 2 deletions(-)
+
+diff --git a/dlls/twain.dll16/Makefile.in b/dlls/twain.dll16/Makefile.in
+index 1ef927e..1e0fbf9 100644
+--- a/dlls/twain.dll16/Makefile.in
++++ b/dlls/twain.dll16/Makefile.in
+@@ -3,4 +3,5 @@ ENABLE_ARCHS = $(WIN16_ARCH)
+ EXTRADLLFLAGS = -m16 -Wb,--main-module,twain_32.dll
+ 
+ SOURCES = \
+-	twain.c
++	twain.c \
++	version.rc
+diff --git a/dlls/twain.dll16/version.rc b/dlls/twain.dll16/version.rc
+new file mode 100644
+index 0000000..8f33f31
+--- /dev/null
++++ b/dlls/twain.dll16/version.rc
+@@ -0,0 +1,25 @@
++/*
++ * Version information for twain.dll
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++/* Programs ask for the version and refuse a source manager that is older than theirs, or has none. */
++#define VER_FILEDESCRIPTION_STR "Twain Source Manager (Image Acquisition Interface)"
++#define VER_INTERNALNAME_STR "twain.dll"
++#define VER_FILEVERSION 1,7,0,0
++#define VER_FILEVERSION_STR "1,7,0,0"
++
++#include "common.ver"
+diff --git a/dlls/twain_32/Makefile.in b/dlls/twain_32/Makefile.in
+index 16259d1..f228df2 100644
+--- a/dlls/twain_32/Makefile.in
++++ b/dlls/twain_32/Makefile.in
+@@ -3,4 +3,5 @@ ENABLE_ARCHS = i386
+ EXTRADLLFLAGS = -Wb,--data-only
+ 
+ SOURCES = \
+-	twain_32.spec
++	twain_32.spec \
++	version.rc
+diff --git a/dlls/twain_32/version.rc b/dlls/twain_32/version.rc
+new file mode 100644
+index 0000000..7bad09a
+--- /dev/null
++++ b/dlls/twain_32/version.rc
+@@ -0,0 +1,25 @@
++/*
++ * Version information for twain_32.dll
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++/* Programs ask for the version and refuse a source manager that is older than theirs, or has none. */
++#define VER_FILEDESCRIPTION_STR "Twain_32 Source Manager (Image Acquisition Interface)"
++#define VER_INTERNALNAME_STR "twain_32.dll"
++#define VER_FILEVERSION 1,7,1,1
++#define VER_FILEVERSION_STR "1,7,1,1"
++
++#include "common.ver"

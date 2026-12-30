@@ -1,5 +1,6 @@
 /* Keep the Start menu's Linux applications up to date: run a command at the
- * start and again after every change to the application directories.
+ * start and again after every change to the application directories or to
+ * Linux's default programs.
  *
  *   linux-apps-watch -- COMMAND [ARGS...]
  *
@@ -8,7 +9,9 @@
  * watch stays for the session.
  * It follows, with inotify, the "applications" directories of the XDG data
  * directories ($XDG_DATA_HOME, $XDG_DATA_DIRS) and their subdirectories, and for
- * one that does not exist yet its nearest existing parent. Package managers
+ * one that does not exist yet its nearest existing parent; and mimeapps.list,
+ * where Linux keeps the user's default programs, in $XDG_CONFIG_HOME (the web
+ * browser and the mail program are in the Start menu too). Package managers
  * write several files: COMMAND runs once two seconds pass without another
  * change. A COMMAND that fails is logged and run again at the next change.
  *
@@ -17,6 +20,7 @@
 #include <errno.h>
 #include <glib.h>
 #include <poll.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -30,6 +34,7 @@
 
 static int fd;
 static GHashTable *watches; /* path: watch descriptor */
+static int config = -1;      /* the watch of the configuration directory */
 
 /* PATH and the directories under it; a link to a directory is watched, not followed. */
 static void add_tree(GHashTable *wanted, const char *path)
@@ -105,11 +110,32 @@ static void refresh(void)
     g_hash_table_unref(wanted);
 }
 
-static void drain(void)
+/* mimeapps.list is replaced by a new file, so its directory is watched. */
+static void watch_defaults(void)
 {
-    char buffer[65536];
-    while (read(fd, buffer, sizeof buffer) > 0)
-        ;
+    char *directory = g_strdup(g_get_user_config_dir());
+    g_mkdir_with_parents(directory, 0700);
+    config = inotify_add_watch(fd, directory, IN_CLOSE_WRITE | IN_MOVED_FROM | IN_MOVED_TO | IN_DELETE);
+    if (config < 0)
+        fprintf(stderr, "linux-apps-watch: %s: %s\n", directory, strerror(errno));
+    g_free(directory);
+}
+
+/* Read what is there: whether it was a change that counts, not that of another
+ * file in the configuration directory. */
+static bool drain(void)
+{
+    char buffer[65536] __attribute__((aligned(__alignof__(struct inotify_event))));
+    ssize_t length;
+    bool counts = false;
+    while ((length = read(fd, buffer, sizeof buffer)) > 0)
+        for (char *p = buffer; p < buffer + length;) {
+            const struct inotify_event *event = (const void *)p;
+            /* Also the desktop's own, xp-shell-mimeapps.list. */
+            counts |= event->wd != config || (event->len && g_str_has_suffix(event->name, "mimeapps.list"));
+            p += sizeof *event + event->len;
+        }
+    return counts;
 }
 
 /* Block until a change, then until QUIET_MS pass without another. */
@@ -117,9 +143,10 @@ static void wait_for_changes(void)
 {
     struct pollfd p = {.fd = fd, .events = POLLIN};
 
-    while (poll(&p, 1, -1) < 0 && errno == EINTR)
-        ;
-    drain();
+    do {
+        while (poll(&p, 1, -1) < 0 && errno == EINTR)
+            ;
+    } while (!drain());
     while (poll(&p, 1, QUIET_MS) > 0)
         drain();
 }
@@ -153,6 +180,7 @@ int main(int argc, char **argv)
     }
     watches = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     refresh();
+    watch_defaults();
     for (;;) {
         run(argv + 2);
         wait_for_changes();

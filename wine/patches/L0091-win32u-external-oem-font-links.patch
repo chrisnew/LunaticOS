@@ -1,0 +1,31 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] win32u: in the XP session, OEM bitmap fonts keep their linked fonts
+
+Purpose: Linux programs run with lx in the Command Prompt also print characters that XP's raster font lacks
+(quotation marks, dashes, other alphabets). They stay readable.
+Windows behavior: an OEM font has no linked fonts, and XP's console converts such characters to the
+OEM code page first. Wine's conhost keeps them as they are.
+Wine before: the font counted as DEFAULT_CHARSET and had linked fonts. With L0090 it is OEM_CHARSET,
+which has none: these characters were blank.
+Change: with the opt-in the fallback fonts are also linked to an OEM bitmap font. The font's own
+characters come from it as before.
+Evidence: on the bench, lx printing characters outside code page 437, with and without this patch.
+Scope: opt-in, OEM bitmap fonts.
+Upstream: no: made for LunaticOS's lx, Windows does not do it
+---
+ dlls/win32u/font.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/dlls/win32u/font.c b/dlls/win32u/font.c
+index 0a8a8a7..c70bdf9 100644
+--- a/dlls/win32u/font.c
++++ b/dlls/win32u/font.c
+@@ -2788,7 +2788,7 @@ static void create_child_font_list( struct gdi_font *font )
+      * fallbacks for fonts. We also include Tahoma and its fonts
+      * as a backup.
+      */
+-    if (font->charset != SYMBOL_CHARSET && font->charset != OEM_CHARSET)
++    if (font->charset != SYMBOL_CHARSET && (font->charset != OEM_CHARSET || win4wine_external_shell()))
+     {
+         if (facename_compare( font_name, microsoft_sans_serifW, -1 ) != 0)
+         {

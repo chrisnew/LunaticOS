@@ -11,26 +11,26 @@ workgroup shown in the details pane), samcli.dll (the Net* user and group
 functions that netapi32 also exports) and ntshrui.dll (IsPathSharedW,
 GetNetResourceFromLocalPathW and GetLocalPathFromNetResourceW, which
 linkinfo.dll delay-loads too).
-Wine before: ieframe had no ordinals 158 and 159; Wine had no dsrole,
-samcli and ntshrui. Each call ended in Wine's delay load failure stub, and
+Wine before: ieframe had no ordinals 158 and 159; Wine had no samcli and
+ntshrui (nor dsrole, which Wine 12 has). Each call ended in Wine's delay load failure stub, and
 the shell then called a null pointer.
 Change: ieframe exports 158 and 159 as SHRestricted2A and SHRestricted2W,
-which return 0 (no restriction), as Wine's shdocvw ones do. New builtin
-dsrole.dll and samcli.dll forward to netapi32's functions. New builtin
+which return 0 (no restriction), as Wine's shdocvw ones do. A new builtin
+samcli.dll forwards to netapi32's functions. New builtin
 ntshrui.dll answers that no path is shared and no network resource names
 a local path (Wine shares no folders); its class factory has no sharing
-pages. configure and configure.ac add the three libraries.
+pages. configure and configure.ac add the two libraries.
 Evidence: Windows 7 SP1 x64 shdocvw.dll, shell32.dll and linkinfo.dll
 import and export tables. With this change Win+E shows the Computer
 folder with its navigation pane, drives and details pane (workgroup,
 memory and processor).
 Scope: new exports and new libraries; programs that did not find them
 before now get these answers.
+Upstream: maybe: stubs and new DLLs for Windows 7's shell; one function at a
+time, for a program that needs it.
 ---
- configure                   |  6 ++++
- configure.ac                |  3 ++
- dlls/dsrole/Makefile.in     |  1 +
- dlls/dsrole/dsrole.spec     | 14 ++++++++
+ configure                   |  4 +++
+ configure.ac                |  2 ++
  dlls/ieframe/ieframe.spec   |  2 ++
  dlls/ieframe/ieframe_main.c | 20 +++++++++++
  dlls/ntshrui/Makefile.in    |  4 +++
@@ -38,21 +38,13 @@ before now get these answers.
  dlls/ntshrui/ntshrui.spec   | 15 ++++++++
  dlls/samcli/Makefile.in     |  1 +
  dlls/samcli/samcli.spec     | 35 +++++++++++++++++++
- 11 files changed, 184 insertions(+)
+ 9 files changed, 166 insertions(+)
 
 diff --git a/configure b/configure
-index df4c4a9..df9ece5 100755
+index 770c34ec2..9406b91da 100755
 --- a/configure
 +++ b/configure
-@@ -1141,6 +1141,7 @@ enable_drmclien
- enable_dsdmo
- enable_dsound
- enable_dsquery
-+enable_dsrole
- enable_dssenh
- enable_dsuiext
- enable_dswave
-@@ -1355,6 +1356,7 @@ enable_ntdll
+@@ -1401,6 +1401,7 @@ enable_ntdll
  enable_ntdsapi
  enable_ntoskrnl_exe
  enable_ntprint
@@ -60,23 +52,15 @@ index df4c4a9..df9ece5 100755
  enable_objsel
  enable_odbc32
  enable_odbcbcp
-@@ -1407,6 +1409,7 @@ enable_rsaenh
- enable_rstrtmgr
+@@ -1463,6 +1464,7 @@ enable_rstrtmgr
+ enable_rtscom
  enable_rtutils
  enable_rtworkq
 +enable_samcli
  enable_samlib
  enable_sane_ds
  enable_sapi
-@@ -22568,6 +22571,7 @@ wine_fn_config_makefile dlls/dsdmo/tests enable_tests
- wine_fn_config_makefile dlls/dsound enable_dsound
- wine_fn_config_makefile dlls/dsound/tests enable_tests
- wine_fn_config_makefile dlls/dsquery enable_dsquery
-+wine_fn_config_makefile dlls/dsrole enable_dsrole
- wine_fn_config_makefile dlls/dssenh enable_dssenh
- wine_fn_config_makefile dlls/dssenh/tests enable_tests
- wine_fn_config_makefile dlls/dsuiext enable_dsuiext
-@@ -22897,6 +22901,7 @@ wine_fn_config_makefile dlls/ntoskrnl.exe enable_ntoskrnl_exe
+@@ -22664,6 +22666,7 @@ wine_fn_config_makefile dlls/ntoskrnl.exe enable_ntoskrnl_exe
  wine_fn_config_makefile dlls/ntoskrnl.exe/tests enable_tests
  wine_fn_config_makefile dlls/ntprint enable_ntprint
  wine_fn_config_makefile dlls/ntprint/tests enable_tests
@@ -84,7 +68,7 @@ index df4c4a9..df9ece5 100755
  wine_fn_config_makefile dlls/objsel enable_objsel
  wine_fn_config_makefile dlls/odbc32 enable_odbc32
  wine_fn_config_makefile dlls/odbc32/tests enable_tests
-@@ -22987,6 +22992,7 @@ wine_fn_config_makefile dlls/rstrtmgr enable_rstrtmgr
+@@ -22755,6 +22758,7 @@ wine_fn_config_makefile dlls/rtscom enable_rtscom
  wine_fn_config_makefile dlls/rtutils enable_rtutils
  wine_fn_config_makefile dlls/rtworkq enable_rtworkq
  wine_fn_config_makefile dlls/rtworkq/tests enable_tests
@@ -93,18 +77,10 @@ index df4c4a9..df9ece5 100755
  wine_fn_config_makefile dlls/sane.ds enable_sane_ds
  wine_fn_config_makefile dlls/sapi enable_sapi
 diff --git a/configure.ac b/configure.ac
-index b8ae3db..e69092e 100644
+index 1ff176726..b30d22f84 100644
 --- a/configure.ac
 +++ b/configure.ac
-@@ -2710,6 +2710,7 @@ WINE_CONFIG_MAKEFILE(dlls/dsdmo/tests)
- WINE_CONFIG_MAKEFILE(dlls/dsound)
- WINE_CONFIG_MAKEFILE(dlls/dsound/tests)
- WINE_CONFIG_MAKEFILE(dlls/dsquery)
-+WINE_CONFIG_MAKEFILE(dlls/dsrole)
- WINE_CONFIG_MAKEFILE(dlls/dssenh)
- WINE_CONFIG_MAKEFILE(dlls/dssenh/tests)
- WINE_CONFIG_MAKEFILE(dlls/dsuiext)
-@@ -3039,6 +3040,7 @@ WINE_CONFIG_MAKEFILE(dlls/ntoskrnl.exe)
+@@ -3014,6 +3014,7 @@ WINE_CONFIG_MAKEFILE(dlls/ntoskrnl.exe)
  WINE_CONFIG_MAKEFILE(dlls/ntoskrnl.exe/tests)
  WINE_CONFIG_MAKEFILE(dlls/ntprint)
  WINE_CONFIG_MAKEFILE(dlls/ntprint/tests)
@@ -112,7 +88,7 @@ index b8ae3db..e69092e 100644
  WINE_CONFIG_MAKEFILE(dlls/objsel)
  WINE_CONFIG_MAKEFILE(dlls/odbc32)
  WINE_CONFIG_MAKEFILE(dlls/odbc32/tests)
-@@ -3129,6 +3131,7 @@ WINE_CONFIG_MAKEFILE(dlls/rstrtmgr)
+@@ -3105,6 +3106,7 @@ WINE_CONFIG_MAKEFILE(dlls/rtscom)
  WINE_CONFIG_MAKEFILE(dlls/rtutils)
  WINE_CONFIG_MAKEFILE(dlls/rtworkq)
  WINE_CONFIG_MAKEFILE(dlls/rtworkq/tests)
@@ -120,35 +96,8 @@ index b8ae3db..e69092e 100644
  WINE_CONFIG_MAKEFILE(dlls/samlib)
  WINE_CONFIG_MAKEFILE(dlls/sane.ds)
  WINE_CONFIG_MAKEFILE(dlls/sapi)
-diff --git a/dlls/dsrole/Makefile.in b/dlls/dsrole/Makefile.in
-new file mode 100644
-index 0000000..648a582
---- /dev/null
-+++ b/dlls/dsrole/Makefile.in
-@@ -0,0 +1 @@
-+MODULE    = dsrole.dll
-diff --git a/dlls/dsrole/dsrole.spec b/dlls/dsrole/dsrole.spec
-new file mode 100644
-index 0000000..5966390
---- /dev/null
-+++ b/dlls/dsrole/dsrole.spec
-@@ -0,0 +1,14 @@
-+@ stub DsRoleAbortDownlevelServerUpgrade
-+@ stub DsRoleCancel
-+@ stub DsRoleDcAsDc
-+@ stub DsRoleDcAsReplica
-+@ stub DsRoleDemoteDc
-+@ stub DsRoleDnsNameToFlatName
-+@ stdcall DsRoleFreeMemory(ptr) netapi32.DsRoleFreeMemory
-+@ stub DsRoleGetDatabaseFacts
-+@ stub DsRoleGetDcOperationProgress
-+@ stub DsRoleGetDcOperationResults
-+@ stdcall DsRoleGetPrimaryDomainInformation(wstr long ptr) netapi32.DsRoleGetPrimaryDomainInformation
-+@ stub DsRoleIfmHandleFree
-+@ stub DsRoleServerSaveStateForUpgrade
-+@ stub DsRoleUpgradeDownlevelServer
 diff --git a/dlls/ieframe/ieframe.spec b/dlls/ieframe/ieframe.spec
-index 8205ea5..107e734 100644
+index 8205ea519..107e73439 100644
 --- a/dlls/ieframe/ieframe.spec
 +++ b/dlls/ieframe/ieframe.spec
 @@ -1,5 +1,7 @@
@@ -160,7 +109,7 @@ index 8205ea5..107e734 100644
  @ stdcall -private DllCanUnloadNow()
  @ stdcall -private DllGetClassObject(ptr ptr ptr)
 diff --git a/dlls/ieframe/ieframe_main.c b/dlls/ieframe/ieframe_main.c
-index 8775e24..8af51fb 100644
+index 8775e244d..8af51fbe2 100644
 --- a/dlls/ieframe/ieframe_main.c
 +++ b/dlls/ieframe/ieframe_main.c
 @@ -268,6 +268,26 @@ HRESULT WINAPI IEGetWriteableHKCU(HKEY *pkey)
@@ -192,7 +141,7 @@ index 8775e24..8af51fb 100644
   */
 diff --git a/dlls/ntshrui/Makefile.in b/dlls/ntshrui/Makefile.in
 new file mode 100644
-index 0000000..e3ea372
+index 000000000..e3ea372f7
 --- /dev/null
 +++ b/dlls/ntshrui/Makefile.in
 @@ -0,0 +1,4 @@
@@ -202,7 +151,7 @@ index 0000000..e3ea372
 +	main.c
 diff --git a/dlls/ntshrui/main.c b/dlls/ntshrui/main.c
 new file mode 100644
-index 0000000..4000769
+index 000000000..400076903
 --- /dev/null
 +++ b/dlls/ntshrui/main.c
 @@ -0,0 +1,83 @@
@@ -291,7 +240,7 @@ index 0000000..4000769
 +}
 diff --git a/dlls/ntshrui/ntshrui.spec b/dlls/ntshrui/ntshrui.spec
 new file mode 100644
-index 0000000..58d6ec1
+index 000000000..58d6ec165
 --- /dev/null
 +++ b/dlls/ntshrui/ntshrui.spec
 @@ -0,0 +1,15 @@
@@ -312,14 +261,14 @@ index 0000000..58d6ec1
 +@ stub ShowShareFolderUI
 diff --git a/dlls/samcli/Makefile.in b/dlls/samcli/Makefile.in
 new file mode 100644
-index 0000000..9d8025b
+index 000000000..9d8025b14
 --- /dev/null
 +++ b/dlls/samcli/Makefile.in
 @@ -0,0 +1 @@
 +MODULE    = samcli.dll
 diff --git a/dlls/samcli/samcli.spec b/dlls/samcli/samcli.spec
 new file mode 100644
-index 0000000..cf30614
+index 000000000..cf30614cf
 --- /dev/null
 +++ b/dlls/samcli/samcli.spec
 @@ -0,0 +1,35 @@

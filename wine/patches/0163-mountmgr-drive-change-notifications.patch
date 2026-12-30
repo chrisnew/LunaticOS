@@ -28,15 +28,17 @@ from a test program, without DBTF_MEDIA, took a stale drive out of My Computer
 and put a missing one back.
 Scope: all programs; dynamic volumes only (those UDisks, UDisks2 and the
 like report).
+Upstream: good: volume arrival and removal with DBTF_MEDIA, as documented; not
+measured on Windows.
 ---
  dlls/mountmgr.sys/device.c | 38 +++++++++++++++++++++++++++++++-------
  1 file changed, 31 insertions(+), 7 deletions(-)
 
 diff --git a/dlls/mountmgr.sys/device.c b/dlls/mountmgr.sys/device.c
-index 733d48a..938c895 100644
+index 0bb5c5ca1..f9cb46aae 100644
 --- a/dlls/mountmgr.sys/device.c
 +++ b/dlls/mountmgr.sys/device.c
-@@ -93,6 +93,7 @@ struct dos_drive
+@@ -109,6 +109,7 @@ struct dos_drive
      struct volume        *volume;      /* volume for this drive */
      int                   drive;       /* drive letter (0 = A: etc.) */
      struct mount_point   *mount;       /* DosDevices mount point */
@@ -44,7 +46,7 @@ index 733d48a..938c895 100644
  };
  
  static struct list drives_list = LIST_INIT(drives_list);
-@@ -120,7 +121,7 @@ static const GUID *get_default_uuid( int letter )
+@@ -136,7 +137,7 @@ static const GUID *get_default_uuid( int letter )
  }
  
  /* send notification about a change to a given drive */
@@ -53,7 +55,7 @@ index 733d48a..938c895 100644
  {
      DEV_BROADCAST_VOLUME info;
  
-@@ -128,7 +129,7 @@ static void send_notify( int drive, int code )
+@@ -144,7 +145,7 @@ static void send_notify( int drive, int code )
      info.dbcv_devicetype = DBT_DEVTYP_VOLUME;
      info.dbcv_reserved   = 0;
      info.dbcv_unitmask   = 1 << drive;
@@ -62,7 +64,7 @@ index 733d48a..938c895 100644
      BroadcastSystemMessageW( BSF_FORCEIFHUNG|BSF_QUERY, NULL,
                               WM_DEVICECHANGE, code, (LPARAM)&info );
  }
-@@ -790,6 +791,7 @@ static NTSTATUS create_dos_device( struct volume *volume, const char *udi, int l
+@@ -815,6 +816,7 @@ static NTSTATUS create_dos_device( struct volume *volume, const char *udi, int l
      if (!(drive = malloc( sizeof(*drive) ))) return STATUS_NO_MEMORY;
      drive->drive = letter;
      drive->mount = NULL;
@@ -70,7 +72,7 @@ index 733d48a..938c895 100644
  
      if (volume)
      {
-@@ -1254,7 +1256,7 @@ NTSTATUS add_dos_device( int letter, const char *udi, const char *device,
+@@ -1281,7 +1283,7 @@ NTSTATUS add_dos_device( int letter, const char *udi, const char *unix_device,
      NTSTATUS status = STATUS_SUCCESS;
      struct dos_drive *drive, *next;
      struct volume *volume;
@@ -79,7 +81,7 @@ index 733d48a..938c895 100644
      char dosdev[] = "a::";
  
      EnterCriticalSection( &device_section );
-@@ -1305,6 +1307,25 @@ found:
+@@ -1332,6 +1334,25 @@ found:
          struct set_dosdev_symlink_params params = { dosdev, mount_point };
          MOUNTMGR_CALL( set_dosdev_symlink, &params );
      }
@@ -88,7 +90,7 @@ index 733d48a..938c895 100644
 +     * afterwards the change is to what is in it (DBTF_MEDIA). */
 +    if (udi)
 +    {
-+        const char *old = volume->device->unix_mount;
++        const char *old = volume->unix_mount;
 +
 +        if (mount_point && (!old || strcmp( mount_point, old )))
 +        {
@@ -102,10 +104,10 @@ index 733d48a..938c895 100644
 +            flags = DBTF_MEDIA;
 +        }
 +    }
-     set_volume_info( volume, drive, device, mount_point, type, guid, label, NULL );
+     set_volume_info( volume, drive, unix_device, mount_point, type, guid, label, NULL );
  
      TRACE( "added device %c: udi %s for %s on %s type %u\n",
-@@ -1327,13 +1348,13 @@ found:
+@@ -1354,13 +1375,13 @@ found:
          RegCloseKey( hkey );
      }
  
@@ -121,11 +123,11 @@ index 733d48a..938c895 100644
      return status;
  }
  
-@@ -1371,14 +1392,17 @@ NTSTATUS remove_dos_device( int letter, const char *udi )
+@@ -1398,14 +1419,17 @@ NTSTATUS remove_dos_device( int letter, const char *udi )
              RegCloseKey( hkey );
          }
  
--        if (udi && drive->volume->device->unix_mount) notify = drive->drive;
+-        if (udi && drive->volume->unix_mount) notify = drive->drive;
 +        /* The letter goes: also for a volume that was unmounted first. */
 +        if (udi) notify = drive->drive;
  

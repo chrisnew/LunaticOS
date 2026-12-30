@@ -26,19 +26,22 @@ has a Unix fd for. The new system call has number 0x102; the 32-bit
 NtWow64* calls after it move up by one.
 Evidence: tests/stat-lx-probe.c compared with stat(1).
 Scope: all programs; only adds what was refused or missing before.
+Upstream: maybe: a Windows 10 API with a new system call; check upstream's own
+first.
 ---
  dlls/ntdll/ntdll.spec       |   2 +
- dlls/ntdll/ntsyscalls.h     |  16 +++--
+ dlls/ntdll/ntsyscalls.h     |  42 ++++++------
  dlls/ntdll/signal_arm64ec.c |   1 +
  dlls/ntdll/unix/file.c      | 163 ++++++++++++++++++++++++++++++++++++++------
  dlls/wow64/file.c           |  22 ++++++
  include/winternl.h          |  27 ++++++++
- 6 files changed, 203 insertions(+), 28 deletions(-)
+ 6 files changed, 216 insertions(+), 41 deletions(-)
+
 diff --git a/dlls/ntdll/ntdll.spec b/dlls/ntdll/ntdll.spec
-index c0f345a..07dd7f4 100644
+index 52c2adf66..c85323f4b 100644
 --- a/dlls/ntdll/ntdll.spec
 +++ b/dlls/ntdll/ntdll.spec
-@@ -314,6 +314,7 @@
+@@ -324,6 +324,7 @@
  @ stdcall -syscall NtQueryFullAttributesFile(ptr ptr)
  @ stdcall -syscall NtQueryInformationAtom(long long ptr long ptr)
  @ stdcall -syscall=0x0011 NtQueryInformationFile(long ptr ptr long long)
@@ -46,7 +49,7 @@ index c0f345a..07dd7f4 100644
  @ stdcall -syscall NtQueryInformationJobObject(long long ptr long ptr)
  # @ stub NtQueryInformationPort
  @ stdcall -syscall=0x0019 NtQueryInformationProcess(long long ptr long ptr)
-@@ -1391,6 +1392,7 @@
+@@ -1411,6 +1412,7 @@
  @ stdcall -private ZwQueryEvent(long long ptr long ptr) NtQueryEvent
  @ stdcall -private ZwQueryFullAttributesFile(ptr ptr) NtQueryFullAttributesFile
  @ stdcall -private ZwQueryInformationAtom(long long ptr long ptr) NtQueryInformationAtom
@@ -55,44 +58,70 @@ index c0f345a..07dd7f4 100644
  @ stdcall -private ZwQueryInformationJobObject(long long ptr long ptr) NtQueryInformationJobObject
  # @ stub ZwQueryInformationPort
 diff --git a/dlls/ntdll/ntsyscalls.h b/dlls/ntdll/ntsyscalls.h
-index 30a07ab..280080a 100644
+index 2c77a91f6..7f7c935de 100644
 --- a/dlls/ntdll/ntsyscalls.h
 +++ b/dlls/ntdll/ntsyscalls.h
-@@ -259,12 +259,13 @@
-     SYSCALL_ENTRY( 0x00ff, NtWaitForAlertByThreadId, 8 ) \
-     SYSCALL_ENTRY( 0x0100, NtWaitForDebugEvent, 16 ) \
-     SYSCALL_ENTRY( 0x0101, NtWaitForKeyedEvent, 16 ) \
--    SYSCALL_ENTRY( 0x0102, NtWow64AllocateVirtualMemory64, 28 ) \
--    SYSCALL_ENTRY( 0x0103, NtWow64GetNativeSystemInformation, 16 ) \
--    SYSCALL_ENTRY( 0x0104, NtWow64IsProcessorFeaturePresent, 4 ) \
--    SYSCALL_ENTRY( 0x0105, NtWow64QueryInformationProcess64, 20 ) \
--    SYSCALL_ENTRY( 0x0106, NtWow64ReadVirtualMemory64, 28 ) \
--    SYSCALL_ENTRY( 0x0107, NtWow64WriteVirtualMemory64, 28 )
+@@ -259,19 +259,20 @@
+     SYSCALL_ENTRY( 0x00ff, NtTestAlert, 0 ) \
+     SYSCALL_ENTRY( 0x0100, NtTraceControl, 24 ) \
+     SYSCALL_ENTRY( 0x0101, NtUnloadDriver, 4 ) \
+-    SYSCALL_ENTRY( 0x0102, NtUnloadKey, 4 ) \
+-    SYSCALL_ENTRY( 0x0103, NtUnlockFile, 20 ) \
+-    SYSCALL_ENTRY( 0x0104, NtUnlockVirtualMemory, 16 ) \
+-    SYSCALL_ENTRY( 0x0105, NtUnmapViewOfSectionEx, 12 ) \
+-    SYSCALL_ENTRY( 0x0106, NtWaitForAlertByThreadId, 8 ) \
+-    SYSCALL_ENTRY( 0x0107, NtWaitForDebugEvent, 16 ) \
+-    SYSCALL_ENTRY( 0x0108, NtWaitForKeyedEvent, 16 ) \
+-    SYSCALL_ENTRY( 0x0109, NtWow64AllocateVirtualMemory64, 28 ) \
+-    SYSCALL_ENTRY( 0x010a, NtWow64GetNativeSystemInformation, 16 ) \
+-    SYSCALL_ENTRY( 0x010b, NtWow64IsProcessorFeaturePresent, 4 ) \
+-    SYSCALL_ENTRY( 0x010c, NtWow64QueryInformationProcess64, 20 ) \
+-    SYSCALL_ENTRY( 0x010d, NtWow64ReadVirtualMemory64, 28 ) \
+-    SYSCALL_ENTRY( 0x010e, NtWow64WriteVirtualMemory64, 28 )
 +    SYSCALL_ENTRY( 0x0102, NtQueryInformationByName, 20 ) \
-+    SYSCALL_ENTRY( 0x0103, NtWow64AllocateVirtualMemory64, 28 ) \
-+    SYSCALL_ENTRY( 0x0104, NtWow64GetNativeSystemInformation, 16 ) \
-+    SYSCALL_ENTRY( 0x0105, NtWow64IsProcessorFeaturePresent, 4 ) \
-+    SYSCALL_ENTRY( 0x0106, NtWow64QueryInformationProcess64, 20 ) \
-+    SYSCALL_ENTRY( 0x0107, NtWow64ReadVirtualMemory64, 28 ) \
-+    SYSCALL_ENTRY( 0x0108, NtWow64WriteVirtualMemory64, 28 )
++    SYSCALL_ENTRY( 0x0103, NtUnloadKey, 4 ) \
++    SYSCALL_ENTRY( 0x0104, NtUnlockFile, 20 ) \
++    SYSCALL_ENTRY( 0x0105, NtUnlockVirtualMemory, 16 ) \
++    SYSCALL_ENTRY( 0x0106, NtUnmapViewOfSectionEx, 12 ) \
++    SYSCALL_ENTRY( 0x0107, NtWaitForAlertByThreadId, 8 ) \
++    SYSCALL_ENTRY( 0x0108, NtWaitForDebugEvent, 16 ) \
++    SYSCALL_ENTRY( 0x0109, NtWaitForKeyedEvent, 16 ) \
++    SYSCALL_ENTRY( 0x010a, NtWow64AllocateVirtualMemory64, 28 ) \
++    SYSCALL_ENTRY( 0x010b, NtWow64GetNativeSystemInformation, 16 ) \
++    SYSCALL_ENTRY( 0x010c, NtWow64IsProcessorFeaturePresent, 4 ) \
++    SYSCALL_ENTRY( 0x010d, NtWow64QueryInformationProcess64, 20 ) \
++    SYSCALL_ENTRY( 0x010e, NtWow64ReadVirtualMemory64, 28 ) \
++    SYSCALL_ENTRY( 0x010f, NtWow64WriteVirtualMemory64, 28 )
  #ifdef _WIN64
  #define ALL_SYSCALLS \
      SYSCALL_ENTRY( 0x0000, NtAccessCheck, 64 ) \
-@@ -524,7 +525,8 @@
-     SYSCALL_ENTRY( 0x00fe, NtUnmapViewOfSectionEx, 24 ) \
-     SYSCALL_ENTRY( 0x00ff, NtWaitForAlertByThreadId, 16 ) \
-     SYSCALL_ENTRY( 0x0100, NtWaitForDebugEvent, 32 ) \
--    SYSCALL_ENTRY( 0x0101, NtWaitForKeyedEvent, 32 )
-+    SYSCALL_ENTRY( 0x0101, NtWaitForKeyedEvent, 32 ) \
-+    SYSCALL_ENTRY( 0x0102, NtQueryInformationByName, 40 )
+@@ -532,13 +533,14 @@
+     SYSCALL_ENTRY( 0x00ff, NtTestAlert, 0 ) \
+     SYSCALL_ENTRY( 0x0100, NtTraceControl, 48 ) \
+     SYSCALL_ENTRY( 0x0101, NtUnloadDriver, 8 ) \
+-    SYSCALL_ENTRY( 0x0102, NtUnloadKey, 8 ) \
+-    SYSCALL_ENTRY( 0x0103, NtUnlockFile, 40 ) \
+-    SYSCALL_ENTRY( 0x0104, NtUnlockVirtualMemory, 32 ) \
+-    SYSCALL_ENTRY( 0x0105, NtUnmapViewOfSectionEx, 24 ) \
+-    SYSCALL_ENTRY( 0x0106, NtWaitForAlertByThreadId, 16 ) \
+-    SYSCALL_ENTRY( 0x0107, NtWaitForDebugEvent, 32 ) \
+-    SYSCALL_ENTRY( 0x0108, NtWaitForKeyedEvent, 32 )
++    SYSCALL_ENTRY( 0x0102, NtQueryInformationByName, 40 ) \
++    SYSCALL_ENTRY( 0x0103, NtUnloadKey, 8 ) \
++    SYSCALL_ENTRY( 0x0104, NtUnlockFile, 40 ) \
++    SYSCALL_ENTRY( 0x0105, NtUnlockVirtualMemory, 32 ) \
++    SYSCALL_ENTRY( 0x0106, NtUnmapViewOfSectionEx, 24 ) \
++    SYSCALL_ENTRY( 0x0107, NtWaitForAlertByThreadId, 16 ) \
++    SYSCALL_ENTRY( 0x0108, NtWaitForDebugEvent, 32 ) \
++    SYSCALL_ENTRY( 0x0109, NtWaitForKeyedEvent, 32 )
  #else
  #define ALL_SYSCALLS ALL_SYSCALLS32
  #endif
 diff --git a/dlls/ntdll/signal_arm64ec.c b/dlls/ntdll/signal_arm64ec.c
-index 97ad705..3a06107 100644
+index bde0a4486..949e0baa4 100644
 --- a/dlls/ntdll/signal_arm64ec.c
 +++ b/dlls/ntdll/signal_arm64ec.c
-@@ -484,6 +484,7 @@ DEFINE_SYSCALL(NtQueryEaFile, (HANDLE handle, IO_STATUS_BLOCK *io, void *buffer,
+@@ -511,6 +511,7 @@ DEFINE_SYSCALL(NtQueryEaFile, (HANDLE handle, IO_STATUS_BLOCK *io, void *buffer,
  DEFINE_SYSCALL(NtQueryEvent, (HANDLE handle, EVENT_INFORMATION_CLASS class, void *info, ULONG len, ULONG *ret_len))
  DEFINE_SYSCALL(NtQueryFullAttributesFile, (const OBJECT_ATTRIBUTES *attr, FILE_NETWORK_OPEN_INFORMATION *info))
  DEFINE_SYSCALL(NtQueryInformationAtom, (RTL_ATOM atom, ATOM_INFORMATION_CLASS class, void *ptr, ULONG size, ULONG *retsize))
@@ -101,10 +130,10 @@ index 97ad705..3a06107 100644
  DEFINE_SYSCALL(NtQueryInformationJobObject, (HANDLE handle, JOBOBJECTINFOCLASS class, void *info, ULONG len, ULONG *ret_len))
  DEFINE_SYSCALL(NtQueryInformationProcess, (HANDLE handle, PROCESSINFOCLASS class, void *info, ULONG size, ULONG *ret_len))
 diff --git a/dlls/ntdll/unix/file.c b/dlls/ntdll/unix/file.c
-index ac9e247..5374250 100644
+index c0f9f2da8..b805e62ad 100644
 --- a/dlls/ntdll/unix/file.c
 +++ b/dlls/ntdll/unix/file.c
-@@ -2120,6 +2120,50 @@ static NTSTATUS fill_file_info( const struct stat *st, ULONG attr, void *ptr,
+@@ -1813,6 +1813,50 @@ static NTSTATUS fill_file_info( const struct stat *st, ULONG attr, void *ptr,
  }
  
  
@@ -155,7 +184,7 @@ index ac9e247..5374250 100644
  static unsigned int server_get_unix_name( HANDLE handle, char **unix_name )
  {
      data_size_t size = 1024;
-@@ -4883,6 +4927,96 @@ NTSTATUS WINAPI NtQueryAttributesFile( const OBJECT_ATTRIBUTES *attr, FILE_BASIC
+@@ -4627,6 +4671,96 @@ NTSTATUS WINAPI NtQueryAttributesFile( const OBJECT_ATTRIBUTES *attr, FILE_BASIC
  }
  
  
@@ -252,7 +281,7 @@ index ac9e247..5374250 100644
  /******************************************************************************
   *              NtQueryInformationFile   (NTDLL.@)
   */
-@@ -4961,7 +5095,7 @@ NTSTATUS WINAPI NtQueryInformationFile( HANDLE handle, IO_STATUS_BLOCK *io,
+@@ -4705,7 +4839,7 @@ NTSTATUS WINAPI NtQueryInformationFile( HANDLE handle, IO_STATUS_BLOCK *io,
          0,                                             /* FileDesiredStorageClassInformation */
          sizeof(FILE_STAT_INFORMATION),                 /* FileStatInformation */
          0,                                             /* FileMemoryPartitionInformation */
@@ -261,7 +290,7 @@ index ac9e247..5374250 100644
          0,                                             /* FileCaseSensitiveInformation */
          0,                                             /* FileLinkInformationEx */
          0,                                             /* FileLinkInformationExBypassAccessCheck */
-@@ -5111,26 +5245,13 @@ NTSTATUS WINAPI NtQueryInformationFile( HANDLE handle, IO_STATUS_BLOCK *io,
+@@ -4855,26 +4989,13 @@ NTSTATUS WINAPI NtQueryInformationFile( HANDLE handle, IO_STATUS_BLOCK *io,
          else if (!S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode))
              status = STATUS_INVALID_INFO_CLASS;
          else
@@ -296,10 +325,10 @@ index ac9e247..5374250 100644
      default:
          FIXME("Unsupported class (%d)\n", class);
 diff --git a/dlls/wow64/file.c b/dlls/wow64/file.c
-index 09a455e..b44e47b 100644
+index b7e57587d..cfda970d2 100644
 --- a/dlls/wow64/file.c
 +++ b/dlls/wow64/file.c
-@@ -620,6 +620,28 @@ NTSTATUS WINAPI wow64_NtQueryFullAttributesFile( UINT *args )
+@@ -619,6 +619,28 @@ NTSTATUS WINAPI wow64_NtQueryFullAttributesFile( UINT *args )
  }
  
  
@@ -329,10 +358,10 @@ index 09a455e..b44e47b 100644
   *           wow64_NtQueryInformationFile
   */
 diff --git a/include/winternl.h b/include/winternl.h
-index 80c295f..046dc5d 100644
+index d33319568..157791462 100644
 --- a/include/winternl.h
 +++ b/include/winternl.h
-@@ -1797,6 +1797,32 @@ typedef struct _FILE_STAT_INFORMATION {
+@@ -1777,6 +1777,32 @@ typedef struct _FILE_STAT_INFORMATION {
      ULONG EffectiveAccess;
  } FILE_STAT_INFORMATION, *PFILE_STAT_INFORMATION;
  
@@ -365,7 +394,7 @@ index 80c295f..046dc5d 100644
  typedef struct _FILE_IO_COMPLETION_NOTIFICATION_INFORMATION {
      ULONG Flags;
  } FILE_IO_COMPLETION_NOTIFICATION_INFORMATION, *PFILE_IO_COMPLETION_NOTIFICATION_INFORMATION;
-@@ -4712,6 +4738,7 @@ NTSYSAPI NTSTATUS  WINAPI NtQueryEaFile(HANDLE,PIO_STATUS_BLOCK,PVOID,ULONG,BOOL
+@@ -4946,6 +4972,7 @@ NTSYSAPI NTSTATUS  WINAPI NtQueryEaFile(HANDLE,PIO_STATUS_BLOCK,PVOID,ULONG,BOOL
  NTSYSAPI NTSTATUS  WINAPI NtQueryEvent(HANDLE,EVENT_INFORMATION_CLASS,PVOID,ULONG,PULONG);
  NTSYSAPI NTSTATUS  WINAPI NtQueryFullAttributesFile(const OBJECT_ATTRIBUTES*,FILE_NETWORK_OPEN_INFORMATION*);
  NTSYSAPI NTSTATUS  WINAPI NtQueryInformationAtom(RTL_ATOM,ATOM_INFORMATION_CLASS,PVOID,ULONG,ULONG*);

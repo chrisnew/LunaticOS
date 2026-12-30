@@ -21,6 +21,8 @@ Evidence: tests/workarea.py on its own Xvfb display and prefix; a
 maximized Notepad and Mousepad follow the Windows 7 taskbar between 30
 and 40 pixels.
 Scope: only with WIN4WINE_EXTERNAL_SHELL.
+Upstream: no: behind the opt-in, for the work area of our session's window
+manager.
 Old patches: 0039.
 ---
  dlls/win32u/message.c        |  3 +++
@@ -32,13 +34,13 @@ Old patches: 0039.
  6 files changed, 118 insertions(+), 1 deletion(-)
 
 diff --git a/dlls/win32u/message.c b/dlls/win32u/message.c
-index 53a9794..00cceac 100644
+index e823d4943..8d04f8f24 100644
 --- a/dlls/win32u/message.c
 +++ b/dlls/win32u/message.c
-@@ -2258,6 +2258,9 @@ static LRESULT handle_internal_message( HWND hwnd, UINT msg, WPARAM wparam, LPAR
-     case WM_WINE_UPDATEWINDOWSTATE:
-         update_window_state( hwnd );
-         return 0;
+@@ -2283,6 +2283,9 @@ static LRESULT handle_internal_message( HWND hwnd, UINT msg, WPARAM wparam, LPAR
+         return destroy_opengl_swapchain( hwnd, wparam );
+     case WM_WINE_SWAPCHAIN_INVALIDATE:
+         return invalidate_opengl_swapchains( hwnd, (HWND)wparam );
 +    case WM_WINE_REFIT_MAXIMIZED:
 +        refit_maximized_window( hwnd );
 +        return 0;
@@ -46,10 +48,10 @@ index 53a9794..00cceac 100644
          set_window_pixel_format( hwnd, wparam, lparam );
          return 0;
 diff --git a/dlls/win32u/sysparams.c b/dlls/win32u/sysparams.c
-index eee8149..3d85f0f 100644
+index a79d7adba..9c3cf0ab0 100644
 --- a/dlls/win32u/sysparams.c
 +++ b/dlls/win32u/sysparams.c
-@@ -36,6 +36,7 @@
+@@ -35,6 +35,7 @@
  #include "d3dkmdt.h"
  #include "wine/wingdi16.h"
  #include "wine/server.h"
@@ -59,13 +61,13 @@ index eee8149..3d85f0f 100644
  
 @@ -295,6 +296,7 @@ union sysparam_all_entry
  
- static UINT system_dpi;
+ UINT system_dpi;
  static RECT work_area;
 +static BOOL work_area_explicit;
  static DWORD process_layout = ~0u;
  
  static HDC display_dc;
-@@ -6302,6 +6304,7 @@ BOOL WINAPI NtUserSystemParametersInfo( UINT action, UINT val, void *ptr, UINT w
+@@ -6475,6 +6477,7 @@ BOOL WINAPI NtUserSystemParametersInfo( UINT action, UINT val, void *ptr, UINT w
          if (!ptr) return FALSE;
          spi_idx = SPI_SETWORKAREA_IDX;
          work_area = *(RECT*)ptr;
@@ -73,7 +75,7 @@ index eee8149..3d85f0f 100644
          spi_loaded[spi_idx] = TRUE;
          ret = TRUE;
          break;
-@@ -6314,7 +6317,8 @@ BOOL WINAPI NtUserSystemParametersInfo( UINT action, UINT val, void *ptr, UINT w
+@@ -6487,7 +6490,8 @@ BOOL WINAPI NtUserSystemParametersInfo( UINT action, UINT val, void *ptr, UINT w
          if (!ptr) return FALSE;
  
          spi_idx = SPI_SETWORKAREA_IDX;
@@ -83,7 +85,7 @@ index eee8149..3d85f0f 100644
          {
              struct monitor *monitor;
  
-@@ -7470,6 +7474,29 @@ ULONG_PTR WINAPI NtUserCallNoParam( ULONG code )
+@@ -7651,6 +7655,29 @@ ULONG_PTR WINAPI NtUserCallNoParam( ULONG code )
          display_mode_changed( FALSE );
          return TRUE;
  
@@ -114,10 +116,10 @@ index eee8149..3d85f0f 100644
      case NtUserExitingThread:
          exiting_thread_id = GetCurrentThreadId();
 diff --git a/dlls/win32u/win32u_private.h b/dlls/win32u/win32u_private.h
-index 71b4976..39d9c00 100644
+index 67bd4974f..9a1820cd3 100644
 --- a/dlls/win32u/win32u_private.h
 +++ b/dlls/win32u/win32u_private.h
-@@ -296,6 +296,7 @@ extern LONG_PTR set_window_long( HWND hwnd, INT offset, UINT size, LONG_PTR newv
+@@ -343,6 +343,7 @@ extern void set_window_normal_placement( HWND hwnd, RECT rect );
  extern BOOL set_window_pos( WINDOWPOS *winpos, int parent_x, int parent_y );
  extern UINT set_window_style_bits( HWND hwnd, UINT set_bits, UINT clear_bits );
  extern void update_window_state( HWND hwnd );
@@ -126,10 +128,10 @@ index 71b4976..39d9c00 100644
  extern HWND get_shell_window(void);
  extern HWND get_progman_window(void);
 diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
-index 16a82a2..44ed14d 100644
+index 9368dcc1b..e9220af36 100644
 --- a/dlls/win32u/window.c
 +++ b/dlls/win32u/window.c
-@@ -4725,6 +4725,32 @@ void update_window_state( HWND hwnd )
+@@ -5042,6 +5042,32 @@ void update_window_state( HWND hwnd )
      set_thread_dpi_awareness_context( context );
  }
  
@@ -163,7 +165,7 @@ index 16a82a2..44ed14d 100644
   *              show_window
   *
 diff --git a/dlls/winex11.drv/event.c b/dlls/winex11.drv/event.c
-index fdb6b63..195f2f0 100644
+index 09415b798..a8c84d4cc 100644
 --- a/dlls/winex11.drv/event.c
 +++ b/dlls/winex11.drv/event.c
 @@ -44,6 +44,7 @@
@@ -174,7 +176,7 @@ index fdb6b63..195f2f0 100644
  
  WINE_DEFAULT_DEBUG_CHANNEL(event);
  WINE_DECLARE_DEBUG_CHANNEL(xdnd);
-@@ -1332,6 +1333,61 @@ static void handle_net_active_window( XPropertyEvent *event )
+@@ -1213,6 +1214,61 @@ static void handle_net_active_window( XPropertyEvent *event )
      net_active_window_notify( event->serial, window, event->time );
  }
  
@@ -236,7 +238,7 @@ index fdb6b63..195f2f0 100644
  /***********************************************************************
   *           X11DRV_PropertyNotify
   */
-@@ -1348,6 +1404,8 @@ static BOOL X11DRV_PropertyNotify( HWND hwnd, XEvent *xev )
+@@ -1229,6 +1285,8 @@ static BOOL X11DRV_PropertyNotify( HWND hwnd, XEvent *xev )
      if (event->atom == x11drv_atom(WM_NORMAL_HINTS)) handle_wm_normal_hints_notify( hwnd, event );
      if (event->atom == x11drv_atom(_NET_SUPPORTED)) handle_net_supported_notify( event );
      if (event->atom == x11drv_atom(_NET_ACTIVE_WINDOW)) handle_net_active_window( event );
@@ -246,12 +248,12 @@ index fdb6b63..195f2f0 100644
      return TRUE;
  }
 diff --git a/include/ntuser.h b/include/ntuser.h
-index ce1b18f..aed152e 100644
+index 85cbf2b97..be85b2f43 100644
 --- a/include/ntuser.h
 +++ b/include/ntuser.h
-@@ -650,6 +650,7 @@ enum wine_internal_message
-     WM_WINE_UPDATEWINDOWSTATE,
-     WM_WINE_TRACKMOUSEEVENT,
+@@ -644,6 +644,7 @@ enum wine_internal_message
+     WM_WINE_SWAPCHAIN_DESTROY,
+     WM_WINE_SWAPCHAIN_INVALIDATE,
      WM_WINE_SETPIXELFORMAT,
 +    WM_WINE_REFIT_MAXIMIZED,
      WM_WINE_FIRST_DRIVER_MSG = 0x80001000,  /* range of messages reserved for the USER driver */

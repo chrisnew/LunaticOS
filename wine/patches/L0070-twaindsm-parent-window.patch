@@ -1,0 +1,33 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] twaindsm: the Select Source window belongs to the program that opened it
+
+Purpose: Select Source opens over the program, as a window of it, and the
+scanner's messages reach the program's window.
+Windows behavior: DAT_PARENT / MSG_OPENDSM takes a pointer to the window
+handle (TWAIN specification).
+Wine before: the pointer itself was taken for the handle, which is never a
+window: Select Source had no owner, opened in the corner of the screen and got
+a taskbar button of its own.
+Change: the handle is read from where the pointer points to, 32 bits of it,
+which is all that a window handle has.
+Evidence: tests/twain-probe.c select on the bench (2026-12-28), 32-bit.
+Scope: every program that uses TWAIN.
+Upstream: good: the documented meaning of the argument.
+---
+ dlls/twaindsm/dsm_ctrl.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/twaindsm/dsm_ctrl.c b/dlls/twaindsm/dsm_ctrl.c
+index d033c94..0bae58a 100644
+--- a/dlls/twaindsm/dsm_ctrl.c
++++ b/dlls/twaindsm/dsm_ctrl.c
+@@ -679,7 +679,8 @@ TW_UINT16 TWAIN_OpenDSM (pTW_IDENTITY pOrigin, TW_MEMREF pData)
+ 		DSM_twCC = TWCC_SEQERROR;
+ 		twRC = TWRC_FAILURE;
+ 	}
+-        DSM_parent = (HWND)pData;
++        /* a pointer to the window handle; some 64-bit applications have only its 32 bits there */
++        DSM_parent = pData ? LongToHandle(*(LONG *)pData) : NULL;
+ 	return twRC;
+ }
+ 

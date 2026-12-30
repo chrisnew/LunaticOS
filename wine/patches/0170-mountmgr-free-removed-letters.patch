@@ -19,15 +19,17 @@ Evidence: tools/bench/udisks-mock.py in the XP session on the bench: sticks
 plugged and pulled out, and leftover links made by hand before a start.
 Scope: all programs; drives UDisks reports, and leftover links of removable
 drives.
+Upstream: no: clean-up by the device and mount paths of our session, on top of
+0168.
 ---
  dlls/mountmgr.sys/device.c | 71 +++++++++++++++++++++++++++++++++++++++++++---
  1 file changed, 67 insertions(+), 4 deletions(-)
 
 diff --git a/dlls/mountmgr.sys/device.c b/dlls/mountmgr.sys/device.c
-index db70ed3..ac79744 100644
+index 40581765a..e8ff1bf4f 100644
 --- a/dlls/mountmgr.sys/device.c
 +++ b/dlls/mountmgr.sys/device.c
-@@ -1069,6 +1069,40 @@ static void set_drive_info( struct dos_drive *drive, int letter, struct volume *
+@@ -1098,6 +1098,40 @@ static void set_drive_info( struct dos_drive *drive, int letter, struct volume *
      }
  }
  
@@ -68,7 +70,7 @@ index db70ed3..ac79744 100644
  /* create devices for mapped drives */
  static void create_drive_devices(void)
  {
-@@ -1090,11 +1124,36 @@ static void create_drive_devices(void)
+@@ -1119,11 +1153,36 @@ static void create_drive_devices(void)
  
          dosdev[0] = 'a' + i;
          dosdev[2] = 0;
@@ -91,8 +93,8 @@ index db70ed3..ac79744 100644
          dosdev[2] = ':';
          params.dest = unix_dev;
          params.size = sizeof(unix_dev);
-         if (!MOUNTMGR_CALL( get_dosdev_symlink, &params )) device = unix_dev;
-+        if (device && stale_mount_point( link ))
+         if (!MOUNTMGR_CALL( get_dosdev_symlink, &params )) unix_device = unix_dev;
++        if (unix_device && stale_mount_point( link ))
 +        {
 +            struct set_dosdev_symlink_params remove = { dosdev, NULL };
 +
@@ -106,7 +108,7 @@ index db70ed3..ac79744 100644
  
          drive_type = i < 2 ? DEVICE_FLOPPY : DEVICE_HARDDISK_VOL;
          if (drives_key)
-@@ -1102,7 +1161,6 @@ static void create_drive_devices(void)
+@@ -1131,7 +1190,6 @@ static void create_drive_devices(void)
              WCHAR buffer[32];
              DWORD j, type, size = sizeof(buffer);
  
@@ -114,7 +116,7 @@ index db70ed3..ac79744 100644
              if (!RegQueryValueExW( drives_key, driveW, NULL, &type, (BYTE *)buffer, &size ) &&
                  type == REG_SZ)
              {
-@@ -1436,8 +1494,13 @@ NTSTATUS remove_dos_device( int letter, const char *udi )
+@@ -1465,8 +1523,13 @@ NTSTATUS remove_dos_device( int letter, const char *udi )
              RegCloseKey( hkey );
          }
  

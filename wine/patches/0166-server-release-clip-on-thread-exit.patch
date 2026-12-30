@@ -25,26 +25,23 @@ prefix); this patch was found while looking for it.
 Scope: all programs; only when the foreground thread's input goes away.
 Upstream: good: a general wineserver fix with no opt-in, small, with a probe that also runs on Windows.
 ---
- server/queue.c | 9 ++++++++-
- 1 file changed, 8 insertions(+), 1 deletion(-)
+ server/queue.c | 4 ++++
+ 1 file changed, 4 insertions(+)
 
 diff --git a/server/queue.c b/server/queue.c
-index 3e8ab2e..bf41921 100644
+index a671562ed..a57dccff2 100644
 --- a/server/queue.c
 +++ b/server/queue.c
-@@ -1374,7 +1374,14 @@ static void thread_input_destroy( struct object *obj )
-     empty_msg_list( &input->msg_list );
-     if ((desktop = input->desktop))
+@@ -1421,8 +1421,12 @@ static void thread_input_destroy( struct object *obj )
      {
--        if (desktop->foreground_input == input) desktop->foreground_input = NULL;
-+        if (desktop->foreground_input == input)
-+        {
+         if (desktop->foreground_input == input)
+         {
 +            /* The foreground thread ended without handing the foreground on, so
 +             * nobody else releases its cursor clip: do it as set_foreground_input
 +             * does, which also tells the desktop thread to undo the driver's grab. */
-+            desktop->foreground_input = NULL;
+             desktop->foreground_input = NULL;
+             desktop->foreground_pid = 0;
 +            set_clip_rectangle( desktop, NULL, SET_CURSOR_NOCLIP, 1 );
-+        }
+         }
          release_object( desktop );
      }
-     if (input->shared) free_shared_object( input->shared );

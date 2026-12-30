@@ -19,7 +19,7 @@ Upstream: good: documented functions that are stubs; the probe can become a test
  1 file changed, 361 insertions(+), 8 deletions(-)
 
 diff --git a/dlls/kernel32/tape.c b/dlls/kernel32/tape.c
-index 4d15a11..5b6796c 100644
+index eccf3dde8..841b9ec51 100644
 --- a/dlls/kernel32/tape.c
 +++ b/dlls/kernel32/tape.c
 @@ -21,6 +21,7 @@
@@ -29,8 +29,8 @@ index 4d15a11..5b6796c 100644
 +#include <stddef.h>
  
  #include "ntstatus.h"
- #define WIN32_NO_STATUS
-@@ -43,6 +44,135 @@ static DWORD set_error_from_status( NTSTATUS status )
+ #include "windef.h"
+@@ -42,6 +43,135 @@ static DWORD set_error_from_status( NTSTATUS status )
      return error;
  }
  
@@ -166,7 +166,7 @@ index 4d15a11..5b6796c 100644
  /************************************************************************
   *		BackupRead  (KERNEL32.@)
   *
-@@ -51,10 +181,63 @@ static DWORD set_error_from_status( NTSTATUS status )
+@@ -50,10 +180,63 @@ static DWORD set_error_from_status( NTSTATUS status )
  BOOL WINAPI BackupRead( HANDLE file, LPBYTE buffer, DWORD to_read,
      LPDWORD read, BOOL abort, BOOL security, LPVOID *context )
  {
@@ -233,7 +233,7 @@ index 4d15a11..5b6796c 100644
  }
  
  
-@@ -66,13 +249,86 @@ BOOL WINAPI BackupRead( HANDLE file, LPBYTE buffer, DWORD to_read,
+@@ -65,13 +248,86 @@ BOOL WINAPI BackupRead( HANDLE file, LPBYTE buffer, DWORD to_read,
  BOOL WINAPI BackupSeek( HANDLE file, DWORD seek_low, DWORD seek_high,
      LPDWORD seeked_low, LPDWORD seeked_high, LPVOID *context )
  {
@@ -322,7 +322,7 @@ index 4d15a11..5b6796c 100644
  /************************************************************************
   *		BackupWrite  (KERNEL32.@)
   *
-@@ -81,10 +337,107 @@ BOOL WINAPI BackupSeek( HANDLE file, DWORD seek_low, DWORD seek_high,
+@@ -80,10 +336,107 @@ BOOL WINAPI BackupSeek( HANDLE file, DWORD seek_low, DWORD seek_high,
  BOOL WINAPI BackupWrite( HANDLE file, LPBYTE buffer, DWORD to_write,
      LPDWORD written, BOOL abort, BOOL security, LPVOID *context )
  {

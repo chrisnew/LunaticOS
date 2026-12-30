@@ -8,7 +8,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-LGPL--2.1--or--later-blue?style=flat" alt="License: LGPL-2.1-or-later"></a>
   <img src="https://img.shields.io/badge/based%20on-Debian%2013-A81D33?style=flat" alt="Based on Debian 13">
-  <img src="https://img.shields.io/badge/Wine-11.0-8B0000?style=flat" alt="Wine 11.0">
+  <img src="https://img.shields.io/badge/Wine-12.0--rc3-8B0000?style=flat" alt="Wine 12.0-rc3">
   <img src="https://img.shields.io/badge/status-experimental-orange?style=flat" alt="Status: experimental">
 </p>
 
@@ -23,10 +23,10 @@ It is tuned on an Asus EeePC 1015PEM (Atom N550, 2 GB RAM, 1024x600).
 - Linux windows in XP frames, Linux programs in All Programs, Linux tray icons beside XP's network, battery and volume flyouts, Linux notifications as XP's balloons.
 - Linux permissions and owners in XP's folder windows, Recycle Bin, private folders and XP's administrator prompt.
 - ISO images, USB sticks (also encrypted ones) and network drives as XP drives; folder sharing through Samba; printers
-  through CUPS.
+  through CUPS, and scanners through SANE.
 - Bluetooth through Linux's stack (BlueZ): XP's Bluetooth Devices, Add Bluetooth Device Wizard and notification icon pair
   and manage speakers, headphones, keyboards and mice; a speaker plays as soon as it is added.
-- Windows programs on WoW64 Wine 11.0: installers land in the Start menu, and hung programs get XP's End Program.
+- Windows programs on WoW64 Wine 12.0-rc3: installers land in the Start menu, and hung programs get XP's End Program.
 
 Everything in pictures: [docs/showcase.md](docs/showcase.md).
 
@@ -53,7 +53,7 @@ a faster machine can be passed with `--wine-install DIR`). All options: [INSTALL
 ```text
 LightDM ─ XP Welcome greeter (greeter/)
    └─ XP Shell session (session/supervisor.c)
-        ├─ Wine 11.0 + patches (wine/patches/)
+        ├─ Wine 12.0-rc3 + patches (wine/patches/)
         │    └─ XP's explorer.exe, shell32.dll, … (extracted from your ISO)
         ├─ bridge-wm: an X11 WM + Win32 proxy windows (bridge-wm/)
         └─ tray and notification bridges (bridge-wm/tray.c, session/notify.c)
@@ -76,7 +76,8 @@ LunaticOS is a fork of [win4wine](https://github.com/mikuta0407/win4wine) and ke
 ## License and trademarks
 
 [LGPL-2.1-or-later](LICENSE), as Wine, for the code and patches in this repository, except `wayland/patches/labwc/`
-(GPL-2.0-only), `wayland/patches/wlroots/` (MIT) and `third_party/ipx/` (GPL-2.0, Linux's former IPX code). Use at your own risk.
+(GPL-2.0-only), `wayland/patches/wlroots/` (MIT), `third_party/ipx/` (GPL-2.0, Linux's former IPX code) and
+`third_party/eeepc-wmi/` (GPL-2.0 or later, a Linux driver with a fix). Use at your own risk.
 
 LunaticOS is unofficial and not affiliated with or endorsed by Microsoft, the Debian Project or the Wine project. Windows and
 Windows XP are trademarks of Microsoft Corporation; Debian is a registered trademark of Software in the Public Interest, Inc.

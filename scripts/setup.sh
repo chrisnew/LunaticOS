@@ -51,6 +51,11 @@
 #                  default), 802.3, EtherII or SNAP
 #   --ipx-device D only this network card (or a layer 2 VPN's, such as tap0); "auto" for
 #                  the wired card that has a cable (the default)
+#   --eeepc        on an ASUS Eee PC whose special keys do nothing because Linux's driver
+#                  for them refuses to load (plans/acpi.md; seen on the 1015PEM): that
+#                  driver with a fix, built with DKMS. The keys and the switches for
+#                  Wi-Fi and Bluetooth are there after a restart. Kept in later runs;
+#                  --no-eeepc takes it back
 #   --no-shadowfb  on a virtual machine whose graphics card X draws into directly
 #                  (QEMU's standard VGA, Hyper-V, VirtualBox's VBoxVGA/VBoxSVGA),
 #                  do not make X draw in memory first (see "Virtual machines" below)
@@ -79,6 +84,7 @@ shadowfb=yes
 mono=yes
 ipx=
 ipx_options=()
+eeepc=
 while (($#)); do
     case $1 in
         --media) media=${2:?--media needs a path}; shift 2 ;;
@@ -95,6 +101,8 @@ while (($#)); do
         --no-mono) mono=no; shift ;;
         --ipx) ipx=yes; shift ;;
         --no-ipx) ipx=no; shift ;;
+        --eeepc) eeepc=yes; shift ;;
+        --no-eeepc) eeepc=no; shift ;;
         --ipx-frame) ipx_options+=(--frame "${2:?--ipx-frame needs 802.2, 802.3, EtherII or SNAP}"); shift 2 ;;
         --ipx-device) ipx_options+=(--device "${2:?--ipx-device needs a network card or auto}"); shift 2 ;;
         --wine-install) prebuilt=$(realpath -e -- "${2:?--wine-install needs a directory}"); shift 2 ;;
@@ -112,6 +120,8 @@ done
     { printf -- '--wpf-rendering is hardware or software\n' >&2; exit 2; }
 # IPX once set up stays (session/ipx-setup.c keeps its frame type and card too)
 [[ -n $ipx || ! -e /etc/systemd/system/win4wine-ipx.service ]] || ipx=yes
+# So does the Eee PC's driver (session/eeepc-setup.c)
+[[ -n $eeepc ]] || ! compgen -G '/usr/src/lunaticos-eeepc-wmi-*' >/dev/null || eeepc=yes
 [[ ${#ipx_options[@]} -eq 0 || $ipx == yes ]] || { printf -- '--ipx-frame and --ipx-device need --ipx\n' >&2; exit 2; }
 [[ -z $media ]] || media=$(realpath -e -- "$media")
 [[ $EUID -ne 0 ]] || { printf 'Run this as the user who will log in, not as root\n' >&2; exit 2; }
@@ -147,6 +157,12 @@ packages=(
     libx11-dev libxext-dev libxrender-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libxcomposite-dev
     # (libpulse-dev: Wine plays through PipeWire or PulseAudio and sets the system volume, Wine 0223)
     libfreetype-dev libfontconfig-dev libgnutls28-dev libgl-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev libcups2-dev
+    # (Wine reads webcams through libv4l2, which turns their pictures into the kind Wine takes)
+    libv4l-dev
+    # (scanners: SANE for Wine's sane.ds, through which programs scan (TWAIN); sane-airscan adds
+    # those that need no driver of their own, over the network; libsane-hpaio HP's printers with a scanner;
+    # sane-utils: "scanimage -L" shows whether Linux itself sees a scanner that programs do not list)
+    libsane-dev sane-airscan libsane-hpaio sane-utils
     # (GStreamer: winegstreamer, where Wine's DirectShow has its WAVE, AVI and MPEG
     # readers and decoders; without it Windows Media Player 9 plays no .wav, .mp3 or .avi)
     libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
@@ -175,9 +191,12 @@ packages=(
     # without a password in the session; dosfstools (mkfs.fat) for Format on floppy
     # disks (session/floppy-format.c)
     udisks2 polkitd pkexec libpam-systemd dosfstools
-    # Network drives over SMB and sftp (gvfs), XP's Sharing tab (Samba's usershares),
-    # see plans/samba.md; the keyring holds their saved passwords
-    gvfs gvfs-backends gvfs-fuse smbclient samba gnome-keyring libpam-gnome-keyring
+    # XP's CD Writing Wizard writes CDs with it (session/disc-burn.c, plans/disc-burning.md)
+    xorriso
+    # Network drives over SMB, WebDAV, NFS, FTP and SFTP (gvfs, which runs ssh for the last), XP's
+    # Sharing tab (Samba's usershares), see plans/samba.md and plans/network-folders.md; the keyring
+    # holds their saved passwords
+    gvfs gvfs-backends gvfs-fuse openssh-client smbclient samba gnome-keyring libpam-gnome-keyring
     # Control Panel's Windows Firewall (session/firewall-root.c). It stays off until someone
     # turns it on there, as Debian's package leaves it
     ufw
@@ -232,10 +251,12 @@ if command -v pulseaudio >/dev/null && ! command -v pipewire-pulse >/dev/null; t
 else
     packages+=(libspa-0.2-bluetooth)
 fi
-if [[ $ipx == yes ]]; then
-    # The IPX module is built for this kernel and for later ones (DKMS); tcpdump shows
-    # which frame type the other computers use (docs/ipx.md), also where there is no internet
-    packages+=(dkms tcpdump)
+# tcpdump shows which frame type the other computers use (docs/ipx.md), also where there
+# is no internet
+[[ $ipx != yes ]] || packages+=(tcpdump)
+if [[ $ipx == yes || $eeepc == yes ]]; then
+    # The modules are built for this kernel and for later ones (DKMS)
+    packages+=(dkms)
     [[ -e /lib/modules/$(uname -r)/build ]] || sudo apt-get update
     # Their headers, in the version of the installed kernel: the meta package of the
     # kernel's own suite (backports), which then follows its upgrades
@@ -393,6 +414,7 @@ if [[ -n $prebuilt ]]; then
     [[ $(cat "$prebuilt/win4wine-patches" 2>/dev/null) == "$patches" ]] ||
         printf 'Warning: %s was not built with the patches of this checkout\n' "$prebuilt" >&2
 elif [[ -x $wine && -f $local/wine-install/lib/wine/x86_64-windows/win4wine-controls.dll &&
+        -f $local/wine-install/lib/wine/x86_64-unix/sane.so && # built before setup had libsane-dev: no scanners
         $(cat "$local/wine-install/win4wine-patches" 2>/dev/null) == "$patches" ]]; then
     # Kept whatever its kind: a rebuild takes hours on a slow machine.
     kind=$(cat "$local/wine-install/win4wine-build" 2>/dev/null || echo debug)
@@ -401,7 +423,7 @@ elif [[ -x $wine && -f $local/wine-install/lib/wine/x86_64-windows/win4wine-cont
         printf 'For a release, smaller and faster to start, delete .local/wine-install and run this again\n'
 else
     if [[ -x $wine ]]; then
-        printf 'The patches changed since the last build; rebuilding what they touch\n'
+        printf 'The patches or the libraries Wine is built with changed; rebuilding what they touch\n'
     fi
     printf 'Building Wine with %s jobs (log: .local/wine-build.log); this takes a long time\n' "$jobs"
     # Optimised, without debug symbols (wine/build.sh)
@@ -421,7 +443,8 @@ elif ! "$root/scripts/wine-mono.sh"; then
 fi
 
 step 'Bridge'
-"$root/bridge-wm/build.sh" || { printf 'Building .local/bridge failed\n' >&2; exit 1; }
+# With this Wine's widl
+WIN4WINE_WINE_INSTALL=${wine%/bin/wine} "$root/bridge-wm/build.sh" || { printf 'Building .local/bridge failed\n' >&2; exit 1; }
 printf 'Built .local/bridge\n'
 
 # Only folders shared from XP, visitors acting as an account of their own, and
@@ -436,7 +459,10 @@ fi
 # polkit runs after an administrator's password; and Shared Folders lists the
 # visitors through win4wine-shares (session/shares-root.c), and Windows Firewall
 # switches UFW through win4wine-firewall (session/firewall-root.c), and System
-# Restore is Timeshift, through win4wine-restore (session/restore-root.c). account-setup
+# Restore is Timeshift, through win4wine-restore (session/restore-root.c). XP's
+# Certificates changes the certificates that Linux trusts through
+# win4wine-certificates (session/certificates-root.c), and a hook of
+# update-ca-certificates has Chromium follow them. account-setup
 # (session/account-setup.c) installs them, now that they are built.
 if ! sudo "$local/bridge/account-setup" --user "$(id -un)" --check; then
     sudo "$local/bridge/account-setup" --user "$(id -un)"
@@ -457,6 +483,18 @@ if [[ $ipx == yes ]]; then
     fi
 elif [[ $ipx == no ]]; then
     sudo "$local/bridge/ipx-setup" --undo
+fi
+# The Eee PC's special keys (--eeepc; session/eeepc-setup.c, "--undo" takes it back).
+# The session does not need it either.
+if [[ $eeepc == yes ]]; then
+    if ! sudo "$local/bridge/eeepc-setup" --check; then
+        sudo "$local/bridge/eeepc-setup" ||
+            printf "The Eee PC's driver is not complete (see above); the setup goes on without it\n" >&2
+    fi
+elif [[ $eeepc == no ]]; then
+    sudo "$local/bridge/eeepc-setup" --undo
+elif "$local/bridge/eeepc-setup" --wanted; then
+    printf "Linux's driver for this Eee PC's special keys does not load: setup.sh --eeepc installs one that does\n"
 fi
 # polkit 126 and later (Arch Linux) have no setuid helper; the permission prompt
 # (greeter/permission.c) asks the helper through polkit's socket instead. The
@@ -545,12 +583,12 @@ fi
 # left column, XP's database components (ADO and Jet 4.0, for programs
 # with an Access database), Wine Mono's registration and Regional and Language
 # Options, whose input languages start as the system's keyboard layout. Again when they change or after
-# a Wine build.
+# a Wine build (--if-needed: after a change of our help pages alone it only copies files).
 if ! "$w4w" extras "$prefix" --check "$wine"; then
     printf 'Adding the XP Explorer additions (log: .local/prefix.log)\n'
     WINEPREFIX=$prefix "$(dirname "$wine")/wineserver" -k 2>/dev/null || true
     xvfb-run -a -s '-screen 0 1280x800x24' bash -c '
-        "$1/.local/bin/w4w" extras "$2" --wine "$3" &&
+        "$1/.local/bin/w4w" extras "$2" --wine "$3" --if-needed &&
         "$1/.local/bridge/linux-apps" "$2" --wine "$3" &&
         "$1/.local/bin/w4w" pins "$2" --wine "$3"' _ "$root" "$prefix" "$wine" \
         >> "$local/prefix.log" 2>&1 ||

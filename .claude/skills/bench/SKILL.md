@@ -167,11 +167,36 @@ $B usb w4w-usb media fd in --label DISK1         # a disk (--fs none: a blank on
 A stick's files are in `/tmp/udisks-mock/NAME` in the container (`--dir DIR` for another folder); mounting links
 `/media/tester/LABEL` to them. `start` runs the mock before the session, since mountmgr looks for UDisks2 only when it starts.
 `tests/hotplug-probe.c` shows the drives, the `WM_DEVICECHANGE` messages and ejects as a program sees them.
-After a change to mountmgr's drives or Eject run `tools/bench/eject-check.sh w4w-usb` (25 s): sticks mounted, in use, unmounted, encrypted,
-and (`usb NAME detach STICK`, `release STICK`) held by a program after they were unmounted or pulled out.
+After a change to mountmgr's drives or Eject run `tools/bench/eject-check.sh w4w-usb` (50 s; or only the parts `sticks`, `encrypted`, `watched`,
+`discs`): sticks mounted, in use, unmounted, encrypted, (`usb NAME detach STICK`, `release STICK`) held by a program after they were unmounted
+or pulled out, and watched as Explorer's windows do; a disc image and a CD drive. D: must be free; a session killed with a drive in leaves its
+links in `dosdevices`. `plug burner --optical --strict`: the wineserver's open files keep a disc mounted too, as with the real UDisks2.
 What the real UDisks2 and the kernel do when a floppy is changed is tried in a virtual machine: `tools/floppy-vm.sh`.
-A CD burner: `$B usb w4w-usb plug burner --optical`, then `media burner in` (a blank CD-R; `--disc cd-rw|dvd+r`, `--used --label TEXT`
-for one with files) and `media burner out`. A burner that `xorriso` can write to, emulated by CDEmu: `tools/burn-vm.sh`.
+A CD burner: `$B usb w4w-usb plug burner --optical` (`--no-writing`: a drive that only reads), then `media burner in` (a blank CD-R;
+`--disc cd-rw|dvd+r`, `--used --label TEXT` for one with files, `--closed` when it takes no more, `--again` for the disc that was in last)
+and `media burner out`. XP's shell knows it some seconds after the drive or the disc came: files go onto D: with Send To or by dragging, and
+"Write these files to CD" is in D:'s menu. They wait in `C:\users\tester\Local Settings\Application Data\Microsoft\CD Burning`.
+Which drives the shell takes for burners: `tests/recorder-probe.c`. `xorriso` is
+`tools/bench/xorriso-mock.py` there: a disc is `/tmp/udisks-mock-discs/sr0.iso`, and files beside it make writing slow or fail
+(its head). `bench.sh start` keeps Wine from opening the host's own `/dev/sr0` (`tools/bench/open-drive.c`).
+The same server without the wizard: `tests/imapi.c`. A burner that the real `xorriso` can write to, emulated by
+CDEmu: `tools/burn-vm.sh`; with a Wine and a prefix copied into it `imapi-test.exe` runs there too.
+
+## Mail
+
+`tools/bench/mail-server.py` is a POP3 and SMTP server inside the container (its head has the start command): any user name and password, two
+messages to fetch, and what a program sends is in `/tmp/sent-N.eml`. Both servers are `127.0.0.1` in the account wizard.
+
+`tools/bench/mail-program.py install [link|thunderbird] --default` makes a pretend mail program Linux's default: it only writes down what it was
+started with (`last` shows it). `remove` takes it away. For "Mail Recipient" with difficult names: `tests/send-to.c` ([plan](../../../plans/send-to.md)).
+
+## Scanners
+
+`bench.sh scanner NAME on` gives programs started afterwards two pretend scanners, SANE's test device with a colour pattern; `off` gives none (a
+program that already looked for scanners keeps its list). `tests/twain-probe.c` lists them and scans, headless too
+(`twain-probe.exe scan - 'Z:\tmp\out.bmp' color`). Compare the picture with SANE's own: `scanimage -d test:0 --mode Color > ref.pnm`, then
+`compare -metric AE out.bmp ref.pnm null:` prints 0. A container needs `sane-utils` (images made before 2026-12-28 lack it).
+A worktree whose build needs other packages than the other checkouts sets `WIN4WINE_BUILD_IMAGE` and `W4W_BENCH_IMAGE` to names of its own.
 
 ## Bluetooth
 
@@ -210,6 +235,19 @@ remove` the rest), or it reports "not found".
 
 `tools/bench/pe_resources.py` lists the icons, strings and dialog templates of an XP file.
 
+## Camera
+
+`tools/bench/camera.sh start` films a moving test pattern into a pretend camera of this computer's kernel, `/dev/video9`; its
+head has the two `sudo` commands that make the device, which **the user** runs after each boot. A container gets it only when it
+is made: `W4W_BENCH_CAMERA=/dev/video9 tools/bench/bench.sh up w4w-webcam` (without the device that container does not start again).
+
+`tests/camera.c` (`camera-test.exe [N SECONDS [WIDTHxHEIGHT] [OUT.bmp]]`) lists the cameras a program sees through DirectShow, or runs one and
+prints its frames, its CPU time and how long Stop took. `camera.sh stop` in the middle of a run is a camera that went silent.
+`tests/wia.c` asks XP's image service instead ([plans/webcam.md](../../../plans/webcam.md)). `tests/wia-needs.c` checks what that service, the camera folder
+and the wizard need of COM and `shell32`; it needs no camera. A second camera to plug in and pull out: `docker exec -u 0 NAME ln -s video9 /dev/video3`,
+and `rm -f /dev/video3`. Never film with this computer's real
+camera without the user's yes.
+
 ## Network shares
 
 `bench.sh smb NAME` starts a second computer, `laptop`, with Samba on a network with NAME (`tools/bench/smb-peer.sh`):
@@ -244,6 +282,11 @@ takes no password needs `</dev/null`: the stand-in reads its whole stdin, as a s
 A computer that goes away: `docker network disconnect NAME-net NAME-laptop`, and back with
 `docker network connect --alias laptop NAME-net NAME-laptop` (the log is `netdrives.log`). `docker pause` is another case:
 its SMB port still answers, so the drive stays connected and every access to it blocks.
+
+**Servers that are not SMB** ([plans/network-folders.md](../../../plans/network-folders.md)): `bench.sh files NAME` starts another
+computer, `nas`, with the same folder over SFTP (22 and 2222), WebDAV (http and https, self-signed), FTP and NFS, announced over
+mDNS (`tools/bench/files-peer.sh`; its head has the addresses). User `visitor`, password `Visitor ^1`. Its image is made the first time.
+With `smb` running too, `bench.sh sh NAME < tests/network-session.sh` runs all the probes of network drives at once (20 s).
 
 ## The permission prompt and polkit
 
@@ -300,6 +343,8 @@ Explorer holds a balloon back while the user is idle: `drive NAME move 500 300 m
 
 ## Kernel modules: two virtual machines
 
-A container shares this machine's kernel, so a kernel module is never tried on the bench. `tools/ipx-vm.sh` (usage in its head)
-runs two Debian 13 machines in QEMU, joined by a private cable, with this checkout's Wine as a read-only share. It was made for IPX
+A container shares this machine's kernel, so a kernel module is never tried on the bench. `tools/eeepc-vm.sh` runs one machine with the
+firmware that the Eee PC's driver looks for ([plans/acpi.md](../../../plans/acpi.md)). It also has what Xvfb lacks, a real X server's DPMS and a second
+screen to plug in: `tools/eeepc-vm.sh bench NAME` copies a (stopped) bench into it and starts its session there, with a keyboard
+that has the Eee PC's special keys (usage in the head of `tools/eeepc-vm-bench.sh`). `tools/ipx-vm.sh` (usage in its head) runs two Debian 13 machines in QEMU, joined by a private cable, with this checkout's Wine as a read-only share. It was made for IPX
 ([plans/ipx.md](../../../plans/ipx.md)). `clone` gives both a clean disk again in seconds.

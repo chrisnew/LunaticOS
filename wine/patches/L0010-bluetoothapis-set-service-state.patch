@@ -44,7 +44,7 @@ Upstream: maybe: it fills a documented stub on winebth's own pattern (an IOCTL t
  12 files changed, 193 insertions(+), 3 deletions(-)
 
 diff --git a/dlls/bluetoothapis/bluetoothapis.spec b/dlls/bluetoothapis/bluetoothapis.spec
-index 9d171a1..4c94080 100644
+index 6a4af0ad3..38df425ce 100644
 --- a/dlls/bluetoothapis/bluetoothapis.spec
 +++ b/dlls/bluetoothapis/bluetoothapis.spec
 @@ -62,7 +62,7 @@
@@ -57,7 +57,7 @@ index 9d171a1..4c94080 100644
  @ stdcall BluetoothUnregisterAuthentication(long)
  @ stub BluetoothUpdateDeviceRecord
 diff --git a/dlls/bluetoothapis/main.c b/dlls/bluetoothapis/main.c
-index 318bc80..7b8993f 100644
+index 318bc8074..7b8993fc4 100644
 --- a/dlls/bluetoothapis/main.c
 +++ b/dlls/bluetoothapis/main.c
 @@ -1199,6 +1199,56 @@ DWORD WINAPI BluetoothRemoveDevice( BLUETOOTH_ADDRESS *addr )
@@ -118,7 +118,7 @@ index 318bc80..7b8993f 100644
  {
      TRACE( "(%p, %lu, %p)\n", inst, reason, reserved );
 diff --git a/dlls/bthprops.cpl/bthprops.cpl.spec b/dlls/bthprops.cpl/bthprops.cpl.spec
-index 37b52b7..6ff8caa 100644
+index 37b52b7f3..6ff8caad4 100644
 --- a/dlls/bthprops.cpl/bthprops.cpl.spec
 +++ b/dlls/bthprops.cpl/bthprops.cpl.spec
 @@ -54,7 +54,7 @@
@@ -131,10 +131,10 @@ index 37b52b7..6ff8caa 100644
  @ stub BluetoothUpdateDeviceRecord
  @ stub BthpEnableAllServices
 diff --git a/dlls/winebth.sys/dbus.c b/dlls/winebth.sys/dbus.c
-index 0bc03d2..682a8bf 100644
+index ba25d4ee9..903d81d2d 100644
 --- a/dlls/winebth.sys/dbus.c
 +++ b/dlls/winebth.sys/dbus.c
-@@ -1288,6 +1288,59 @@ NTSTATUS bluez_device_disconnect( void *connection, const char *device_path )
+@@ -1679,6 +1679,59 @@ NTSTATUS bluez_device_disconnect( void *connection, const char *device_path )
      return STATUS_SUCCESS;
  }
  
@@ -191,10 +191,10 @@ index 0bc03d2..682a8bf 100644
 +    return STATUS_SUCCESS;
 +}
 +
- static BOOL bluez_event_list_queue_new_event( struct list *event_list,
-                                               enum winebluetooth_watcher_event_type event_type,
-                                               union winebluetooth_watcher_event_data event );
-@@ -2530,6 +2583,11 @@ NTSTATUS bluez_device_disconnect( void *connection, const char *device_path )
+ static void bluez_device_pair_callback( DBusPendingCall *pending, void *param )
+ {
+     struct bluez_async_req_data *data = param;
+@@ -2768,6 +2821,11 @@ NTSTATUS bluez_device_disconnect( void *connection, const char *device_path )
  {
      return STATUS_NOT_SUPPORTED;
  }
@@ -207,10 +207,10 @@ index 0bc03d2..682a8bf 100644
  {
      return STATUS_NOT_SUPPORTED;
 diff --git a/dlls/winebth.sys/unixlib.c b/dlls/winebth.sys/unixlib.c
-index 8db70b8..26917bb 100644
+index cda33695b..bc508ca8e 100644
 --- a/dlls/winebth.sys/unixlib.c
 +++ b/dlls/winebth.sys/unixlib.c
-@@ -254,6 +254,14 @@ static NTSTATUS bluetooth_device_disconnect( void *args )
+@@ -253,6 +253,14 @@ static NTSTATUS bluetooth_device_disconnect( void *args )
      return bluez_device_disconnect( dbus_connection, params->device->str );
  }
  
@@ -225,7 +225,7 @@ index 8db70b8..26917bb 100644
  static NTSTATUS bluetooth_device_start_pairing( void *args )
  {
      struct bluetooth_device_start_pairing_params *params = args;
-@@ -302,6 +310,7 @@ const unixlib_entry_t __wine_unix_call_funcs[] = {
+@@ -323,6 +331,7 @@ const unixlib_entry_t __wine_unix_call_funcs[] = {
      bluetooth_device_dup,
      bluetooth_device_disconnect,
      bluetooth_device_start_pairing,
@@ -234,10 +234,10 @@ index 8db70b8..26917bb 100644
      bluetooth_auth_agent_enable_incoming,
      bluetooth_auth_send_response,
 diff --git a/dlls/winebth.sys/unixlib.h b/dlls/winebth.sys/unixlib.h
-index 765003a..2c696ae 100644
+index 909a47577..48d64f4ce 100644
 --- a/dlls/winebth.sys/unixlib.h
 +++ b/dlls/winebth.sys/unixlib.h
-@@ -79,6 +79,13 @@ struct bluetooth_device_disconnect_params
+@@ -95,6 +95,13 @@ struct bluetooth_device_disconnect_params
      unix_name_t device;
  };
  
@@ -251,7 +251,7 @@ index 765003a..2c696ae 100644
  struct bluetooth_adapter_get_unique_name_params
  {
      unix_name_t adapter;
-@@ -148,6 +155,7 @@ enum bluetoothapis_funcs
+@@ -170,6 +177,7 @@ enum bluetoothapis_funcs
      unix_bluetooth_device_dup,
      unix_bluetooth_device_disconnect,
      unix_bluetooth_device_start_pairing,
@@ -260,10 +260,10 @@ index 765003a..2c696ae 100644
      unix_bluetooth_auth_agent_enable_incoming,
      unix_bluetooth_auth_send_response,
 diff --git a/dlls/winebth.sys/unixlib_priv.h b/dlls/winebth.sys/unixlib_priv.h
-index 2ee0272..5a179e3 100644
+index b0c2059d5..cff4516b2 100644
 --- a/dlls/winebth.sys/unixlib_priv.h
 +++ b/dlls/winebth.sys/unixlib_priv.h
-@@ -62,6 +62,8 @@ extern NTSTATUS bluez_auth_agent_send_response( void *auth_agent, struct unix_na
+@@ -59,6 +59,8 @@ extern NTSTATUS bluez_auth_agent_send_response( void *auth_agent, struct unix_na
                                                  BLUETOOTH_AUTHENTICATION_METHOD method, UINT32 numeric_or_passkey,
                                                  BOOL negative, BOOL *authenticated );
  extern NTSTATUS bluez_device_disconnect( void *connection, const char *device_path );
@@ -271,12 +271,12 @@ index 2ee0272..5a179e3 100644
 +                                                BOOL enable );
  extern NTSTATUS bluez_device_start_pairing( void *dbus_connection, void *watcher_ctx, struct unix_name *device, IRP *irp );
  extern NTSTATUS bluez_watcher_init( void *connection, void **ctx );
- extern void bluez_watcher_close( void *connection, void *ctx );
+ extern void bluez_gatt_characteristic_value_move( struct winebluetooth_gatt_characteristic_value *value, BYTE *buf );
 diff --git a/dlls/winebth.sys/winebluetooth.c b/dlls/winebth.sys/winebluetooth.c
-index 3da8d76..55fe5d0 100644
+index 5bab7230f..ff23aa04a 100644
 --- a/dlls/winebth.sys/winebluetooth.c
 +++ b/dlls/winebth.sys/winebluetooth.c
-@@ -146,6 +146,17 @@ NTSTATUS winebluetooth_device_disconnect( winebluetooth_device_t device )
+@@ -144,6 +144,17 @@ NTSTATUS winebluetooth_device_disconnect( winebluetooth_device_t device )
      return UNIX_BLUETOOTH_CALL( bluetooth_device_disconnect, &args );
  }
  
@@ -295,10 +295,10 @@ index 3da8d76..55fe5d0 100644
                                                const struct winebluetooth_device_properties *props,
                                                BTH_DEVICE_INFO *info )
 diff --git a/dlls/winebth.sys/winebth.c b/dlls/winebth.sys/winebth.c
-index fb2d900..b1308ab 100644
+index 21bcdaa0b..6b11fa97e 100644
 --- a/dlls/winebth.sys/winebth.c
 +++ b/dlls/winebth.sys/winebth.c
-@@ -595,6 +595,48 @@ static NTSTATUS bluetooth_radio_dispatch( DEVICE_OBJECT *device, struct bluetoot
+@@ -720,6 +720,48 @@ static NTSTATUS bluetooth_radio_dispatch( DEVICE_OBJECT *device, struct bluetoot
          }
          break;
      }
@@ -348,7 +348,7 @@ index fb2d900..b1308ab 100644
          FIXME( "Unimplemented IOCTL code: %#lx\n", code );
          break;
 diff --git a/dlls/winebth.sys/winebth_priv.h b/dlls/winebth.sys/winebth_priv.h
-index 765fe1d..024f708 100644
+index d2d8c4477..7a73aa421 100644
 --- a/dlls/winebth.sys/winebth_priv.h
 +++ b/dlls/winebth.sys/winebth_priv.h
 @@ -244,6 +244,7 @@ void winebluetooth_device_properties_to_info( winebluetooth_device_props_mask_t
@@ -360,7 +360,7 @@ index 765fe1d..024f708 100644
  NTSTATUS winebluetooth_auth_send_response( winebluetooth_device_t device, BLUETOOTH_AUTHENTICATION_METHOD method,
                                             UINT32 numeric_or_passkey, BOOL negative, BOOL *authenticated );
 diff --git a/include/bluetoothapis.h b/include/bluetoothapis.h
-index a21e2f1..b87e8e6 100644
+index a21e2f185..b87e8e6ba 100644
 --- a/include/bluetoothapis.h
 +++ b/include/bluetoothapis.h
 @@ -274,7 +274,7 @@ BOOL  WINAPI BluetoothSelectDevices(BLUETOOTH_SELECT_DEVICE_PARAMS *);
@@ -373,7 +373,7 @@ index a21e2f1..b87e8e6 100644
  DWORD WINAPI BluetoothUpdateDeviceRecord(BLUETOOTH_DEVICE_INFO *);
  
 diff --git a/include/wine/winebth.h b/include/wine/winebth.h
-index 572be91..5113580 100644
+index c41f0362f..51bc87453 100644
 --- a/include/wine/winebth.h
 +++ b/include/wine/winebth.h
 @@ -35,6 +35,8 @@
@@ -385,7 +385,7 @@ index 572be91..5113580 100644
  
  /* Get all primary GATT services for the LE device. */
  #define IOCTL_WINEBTH_LE_DEVICE_GET_GATT_SERVICES CTL_CODE(FILE_DEVICE_BLUETOOTH, 0xc0, METHOD_BUFFERED, FILE_ANY_ACCESS)
-@@ -65,6 +67,13 @@ struct winebth_authentication_request
+@@ -68,6 +70,13 @@ struct winebth_authentication_request
      ULONG numeric_value_or_passkey;
  };
  

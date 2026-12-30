@@ -53,7 +53,7 @@ Upstream: good: it fills documented authentication methods on winebth's own desi
  9 files changed, 231 insertions(+), 52 deletions(-)
 
 diff --git a/dlls/bluetoothapis/main.c b/dlls/bluetoothapis/main.c
-index 7b8993f..f25e620 100644
+index 7b8993fc4..f25e620b5 100644
 --- a/dlls/bluetoothapis/main.c
 +++ b/dlls/bluetoothapis/main.c
 @@ -1010,11 +1010,18 @@ DWORD WINAPI BluetoothSendAuthenticationResponseEx( HANDLE handle_radio, BLUETOO
@@ -92,10 +92,10 @@ index 7b8993f..f25e620 100644
  
      if (!DeviceIoControl( handle_radio, IOCTL_WINEBTH_RADIO_SEND_AUTH_RESPONSE, &params, sizeof( params ),
 diff --git a/dlls/winebth.sys/dbus.c b/dlls/winebth.sys/dbus.c
-index 682a8bf..c29bde3 100644
+index 903d81d2d..8f5c2dc41 100644
 --- a/dlls/winebth.sys/dbus.c
 +++ b/dlls/winebth.sys/dbus.c
-@@ -887,6 +887,11 @@ enum bluez_pairing_session_status
+@@ -1233,6 +1233,11 @@ enum bluez_pairing_session_status
      BLUEZ_PAIRING_SESSION_PENDING_REPLY,
      /* The authentication request has been cancelled by BlueZ. */
      BLUEZ_PAIRING_SESSION_CANCELLED,
@@ -107,7 +107,7 @@ index 682a8bf..c29bde3 100644
  };
  
  struct bluez_auth_agent_ctx
-@@ -940,6 +945,99 @@ void bluez_dbus_free( void *connection )
+@@ -1369,6 +1374,99 @@ void bluez_dbus_free( void *connection )
      p_dbus_connection_unref( connection );
  }
  
@@ -207,7 +207,7 @@ index 682a8bf..c29bde3 100644
  static struct bluez_auth_agent_ctx *bluez_auth_agent_ctx_incref( struct bluez_auth_agent_ctx *ctx )
  {
      InterlockedIncrement( &ctx->refcnt );
-@@ -951,16 +1049,7 @@ static void bluez_auth_agent_ctx_decref( struct bluez_auth_agent_ctx *ctx )
+@@ -1380,16 +1478,7 @@ static void bluez_auth_agent_ctx_decref( struct bluez_auth_agent_ctx *ctx )
      if (InterlockedDecrement( &ctx->refcnt ))
          return;
  
@@ -225,7 +225,7 @@ index 682a8bf..c29bde3 100644
      pthread_mutex_destroy( &ctx->lock );
      free( ctx );
  }
-@@ -979,16 +1068,48 @@ static DBusHandlerResult bluez_auth_agent_vtable_message_handler( DBusConnection
+@@ -1408,16 +1497,48 @@ static DBusHandlerResult bluez_auth_agent_vtable_message_handler( DBusConnection
      if (!prealloc_send)
          return DBUS_HANDLER_RESULT_NEED_MEMORY;
  
@@ -278,9 +278,9 @@ index 682a8bf..c29bde3 100644
 +        }
 +        if (!success)
          {
-             ERR( "Failed to get message args: %s: %s\n", debugstr_a( error.name ), debugstr_a( error.message ) );
+             ERR( "Failed to get message args: %s\n", dbgstr_dbus_error( &error ) );
              p_dbus_error_free( &error );
-@@ -996,26 +1117,22 @@ static DBusHandlerResult bluez_auth_agent_vtable_message_handler( DBusConnection
+@@ -1425,26 +1546,22 @@ static DBusHandlerResult bluez_auth_agent_vtable_message_handler( DBusConnection
              return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
          }
          p_dbus_error_free( &error );
@@ -321,7 +321,7 @@ index 682a8bf..c29bde3 100644
      }
      if (p_dbus_message_is_method_call( message, BLUEZ_INTERFACE_AGENT, "AuthorizeService" ))
          /* Services are handled by BlueZ and other services, so we can just allow them here, as
-@@ -1027,12 +1144,11 @@ static DBusHandlerResult bluez_auth_agent_vtable_message_handler( DBusConnection
+@@ -1456,12 +1573,11 @@ static DBusHandlerResult bluez_auth_agent_vtable_message_handler( DBusConnection
          if (ctx->status == BLUEZ_PAIRING_SESSION_INCOMING || ctx->status == BLUEZ_PAIRING_SESSION_PENDING_REPLY)
          {
              TRACE( "Cancelling authentication request from device %s\n", debugstr_a( ctx->device->str ) );
@@ -337,7 +337,7 @@ index 682a8bf..c29bde3 100644
          pthread_mutex_unlock( &ctx->lock );
          reply = p_dbus_message_new_method_return( message );
      }
-@@ -1042,6 +1158,7 @@ static DBusHandlerResult bluez_auth_agent_vtable_message_handler( DBusConnection
+@@ -1471,6 +1587,7 @@ static DBusHandlerResult bluez_auth_agent_vtable_message_handler( DBusConnection
          reply = p_dbus_message_new_error( message, "org.bluez.Error.Rejected", "" );
      }
  
@@ -345,7 +345,7 @@ index 682a8bf..c29bde3 100644
      if (!reply)
      {
          p_dbus_connection_free_preallocated_send( connection, prealloc_send );
-@@ -1203,14 +1320,25 @@ NTSTATUS bluez_auth_agent_request_default( void *connection )
+@@ -1595,14 +1712,25 @@ NTSTATUS bluez_auth_agent_request_default( void *connection )
      return STATUS_SUCCESS;
  }
  
@@ -373,7 +373,7 @@ index 682a8bf..c29bde3 100644
  
      pthread_mutex_lock( &ctx->lock );
      switch (ctx->status)
-@@ -1218,31 +1346,56 @@ NTSTATUS bluez_auth_agent_send_response( void *auth_agent, struct unix_name *dev
+@@ -1610,31 +1738,56 @@ NTSTATUS bluez_auth_agent_send_response( void *auth_agent, struct unix_name *dev
      case BLUEZ_PAIRING_SESSION_PENDING_REPLY:
      {
          DBusMessage *reply;
@@ -433,7 +433,7 @@ index 682a8bf..c29bde3 100644
      case BLUEZ_PAIRING_SESSION_CANCELLED:
          ret = STATUS_CANCELLED;
          break;
-@@ -2458,13 +2611,14 @@ static BOOL bluez_auth_agent_ctx_have_event( struct bluez_auth_agent_ctx *ctx,
+@@ -2731,13 +2884,14 @@ static BOOL bluez_auth_agent_ctx_have_event( struct bluez_auth_agent_ctx *ctx,
      BOOL have_event = FALSE;
  
      pthread_mutex_lock( &ctx->lock );
@@ -451,10 +451,10 @@ index 682a8bf..c29bde3 100644
      }
      pthread_mutex_unlock( &ctx->lock );
 diff --git a/dlls/winebth.sys/unixlib.c b/dlls/winebth.sys/unixlib.c
-index 26917bb..aa4b987 100644
+index bc508ca8e..95a616060 100644
 --- a/dlls/winebth.sys/unixlib.c
 +++ b/dlls/winebth.sys/unixlib.c
-@@ -243,7 +243,8 @@ static NTSTATUS bluetooth_auth_send_response( void *args )
+@@ -242,7 +242,8 @@ static NTSTATUS bluetooth_auth_send_response( void *args )
  
      if (!dbus_connection) return STATUS_NOT_SUPPORTED;
      return bluez_auth_agent_send_response( bluetooth_auth_agent, params->device, params->method,
@@ -465,10 +465,10 @@ index 26917bb..aa4b987 100644
  
  static NTSTATUS bluetooth_device_disconnect( void *args )
 diff --git a/dlls/winebth.sys/unixlib.h b/dlls/winebth.sys/unixlib.h
-index 2c696ae..fc4336a 100644
+index 48d64f4ce..377eefd90 100644
 --- a/dlls/winebth.sys/unixlib.h
 +++ b/dlls/winebth.sys/unixlib.h
-@@ -123,6 +123,7 @@ struct bluetooth_auth_send_response_params
+@@ -139,6 +139,7 @@ struct bluetooth_auth_send_response_params
      unix_name_t device;
      BLUETOOTH_AUTHENTICATION_METHOD method;
      UINT32 numeric_or_passkey;
@@ -477,10 +477,10 @@ index 2c696ae..fc4336a 100644
      BOOL *authenticated;
  };
 diff --git a/dlls/winebth.sys/unixlib_priv.h b/dlls/winebth.sys/unixlib_priv.h
-index 5a179e3..b02db63 100644
+index cff4516b2..51ecc2d77 100644
 --- a/dlls/winebth.sys/unixlib_priv.h
 +++ b/dlls/winebth.sys/unixlib_priv.h
-@@ -60,7 +60,7 @@ extern NTSTATUS bluez_auth_agent_start( void *connection, void **ctx );
+@@ -57,7 +57,7 @@ extern NTSTATUS bluez_auth_agent_start( void *connection, void **ctx );
  extern NTSTATUS bluez_auth_agent_stop( void *connection, void *ctx );
  extern NTSTATUS bluez_auth_agent_send_response( void *auth_agent, struct unix_name *device,
                                                  BLUETOOTH_AUTHENTICATION_METHOD method, UINT32 numeric_or_passkey,
@@ -490,10 +490,10 @@ index 5a179e3..b02db63 100644
  extern NTSTATUS bluez_device_set_service_state( void *connection, const char *device_path, const GUID *service,
                                                  BOOL enable );
 diff --git a/dlls/winebth.sys/winebluetooth.c b/dlls/winebth.sys/winebluetooth.c
-index 55fe5d0..3c03124 100644
+index ff23aa04a..5483daca0 100644
 --- a/dlls/winebth.sys/winebluetooth.c
 +++ b/dlls/winebth.sys/winebluetooth.c
-@@ -191,7 +191,8 @@ void winebluetooth_device_properties_to_info( winebluetooth_device_props_mask_t
+@@ -189,7 +189,8 @@ void winebluetooth_device_properties_to_info( winebluetooth_device_props_mask_t
  }
  
  NTSTATUS winebluetooth_auth_send_response( winebluetooth_device_t device, BLUETOOTH_AUTHENTICATION_METHOD method,
@@ -503,7 +503,7 @@ index 55fe5d0..3c03124 100644
  {
      struct bluetooth_auth_send_response_params args = {0};
  
-@@ -200,6 +201,9 @@ NTSTATUS winebluetooth_auth_send_response( winebluetooth_device_t device, BLUETO
+@@ -198,6 +199,9 @@ NTSTATUS winebluetooth_auth_send_response( winebluetooth_device_t device, BLUETO
      args.device = device.handle;
      args.method = method;
      args.numeric_or_passkey = numeric_or_passkey;
@@ -514,10 +514,10 @@ index 55fe5d0..3c03124 100644
      args.authenticated = authenticated;
      return UNIX_BLUETOOTH_CALL( bluetooth_auth_send_response, &args );
 diff --git a/dlls/winebth.sys/winebth.c b/dlls/winebth.sys/winebth.c
-index b1308ab..58fe782 100644
+index 6b11fa97e..e558a7049 100644
 --- a/dlls/winebth.sys/winebth.c
 +++ b/dlls/winebth.sys/winebth.c
-@@ -501,7 +501,8 @@ static NTSTATUS bluetooth_radio_dispatch( DEVICE_OBJECT *device, struct bluetoot
+@@ -626,7 +626,8 @@ static NTSTATUS bluetooth_radio_dispatch( DEVICE_OBJECT *device, struct bluetoot
              {
                  BOOL authenticated = FALSE;
                  status = winebluetooth_auth_send_response( device->device, params->method,
@@ -528,7 +528,7 @@ index b1308ab..58fe782 100644
                  params->authenticated = !!authenticated;
                  break;
 diff --git a/dlls/winebth.sys/winebth_priv.h b/dlls/winebth.sys/winebth_priv.h
-index 024f708..42b1aba 100644
+index 7a73aa421..ecbb91c41 100644
 --- a/dlls/winebth.sys/winebth_priv.h
 +++ b/dlls/winebth.sys/winebth_priv.h
 @@ -247,7 +247,8 @@ NTSTATUS winebluetooth_device_disconnect( winebluetooth_device_t device );
@@ -542,10 +542,10 @@ index 024f708..42b1aba 100644
  
  void winebluetooth_gatt_service_free( winebluetooth_gatt_service_t service );
 diff --git a/include/wine/winebth.h b/include/wine/winebth.h
-index 5113580..f933fe7 100644
+index 51bc87453..eba78dd75 100644
 --- a/include/wine/winebth.h
 +++ b/include/wine/winebth.h
-@@ -79,6 +79,9 @@ struct winebth_radio_send_auth_response_params
+@@ -82,6 +82,9 @@ struct winebth_radio_send_auth_response_params
      BTH_ADDR address;
      BLUETOOTH_AUTHENTICATION_METHOD method;
      UINT32 numeric_value_or_passkey;

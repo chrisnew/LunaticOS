@@ -1,0 +1,128 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] urlmon: Answer what XP's mshtml asks before it makes a page's control
+
+Purpose: Outlook XP's page Outlook Today gets its date, appointments, tasks
+and message counts from a script and a control in the page.
+Windows behavior: IInternetSecurityManagerEx::ProcessUrlActionEx (XP SP2) is
+ProcessUrlAction with one more result; CompatFlagsFromClsid reads a class's
+flags ("kill bit") below "ActiveX Compatibility"; CoGetClassObjectFromURL gives
+the class object of an installed class and downloads others (all documented).
+Wine before: ProcessUrlActionEx was not implemented, which XP's mshtml takes for
+a no to every script and control; CompatFlagsFromClsid did not exist, and the
+call of it ended the program; CoGetClassObjectFromURL always failed.
+Change: ProcessUrlActionEx asks ProcessUrlAction. CompatFlagsFromClsid reads the
+two values, and a class without them has 0. CoGetClassObjectFromURL gets the
+class object of an installed class, also by its MIME type; nothing is
+downloaded.
+Evidence: tests/browser-host.c compares ProcessUrlActionEx with ProcessUrlAction,
+sets a kill bit and reads it, and gets an installed class: all failed before.
+Scope: every program. XP's mshtml, where it runs with Wine's urlmon, now
+follows the zones' policies for scripts and controls instead of refusing all.
+Upstream: good: three documented functions; the probe can become a test in urlmon's tests
+---
+ dlls/urlmon/sec_mgr.c     | 37 +++++++++++++++++++++++++++++++++++--
+ dlls/urlmon/urlmon.spec   |  1 +
+ dlls/urlmon/urlmon_main.c | 25 +++++++++++++++++++++----
+ 3 files changed, 57 insertions(+), 6 deletions(-)
+
+diff --git a/dlls/urlmon/sec_mgr.c b/dlls/urlmon/sec_mgr.c
+index 21f1b9e..751fc82 100644
+--- a/dlls/urlmon/sec_mgr.c
++++ b/dlls/urlmon/sec_mgr.c
+@@ -1100,9 +1100,15 @@ static HRESULT WINAPI SecManagerImpl_ProcessUrlActionEx(IInternetSecurityManager
+         DWORD dwFlags, DWORD dwReserved, DWORD *pdwOutFlags)
+ {
+     SecManagerImpl *This = impl_from_IInternetSecurityManagerEx2(iface);
+-    FIXME("(%p)->(%s %08lx %p %ld %p %ld %08lx %08lx %p) stub\n", This, debugstr_w(pwszUrl), dwAction, pPolicy, cbPolicy,
++
++    TRACE("(%p)->(%s %08lx %p %ld %p %ld %08lx %08lx %p)\n", This, debugstr_w(pwszUrl), dwAction, pPolicy, cbPolicy,
+           pContext, cbContext, dwFlags, dwReserved, pdwOutFlags);
+-    return E_NOTIMPL;
++
++    if(pdwOutFlags)
++        *pdwOutFlags = 0;
++
++    return IInternetSecurityManagerEx2_ProcessUrlAction(iface, pwszUrl, dwAction, pPolicy, cbPolicy,
++            pContext, cbContext, dwFlags, dwReserved);
+ }
+ 
+ static HRESULT WINAPI SecManagerImpl_MapUrlToZoneEx2(IInternetSecurityManagerEx2 *iface,
+@@ -2066,3 +2072,30 @@ BOOL WINAPI IsInternetESCEnabledLocal(void)
+ 
+     return esc_enabled;
+ }
++
++/***********************************************************************
++ *           CompatFlagsFromClsid (URLMON.@)
++ *
++ * The flags that "ActiveX Compatibility" has for a control, 0 without an entry.
++ */
++HRESULT WINAPI CompatFlagsFromClsid(CLSID *clsid, DWORD *compat_flags, DWORD *misc_status_flags)
++{
++    WCHAR path[ARRAY_SIZE(L"Software\\Microsoft\\Internet Explorer\\ActiveX Compatibility\\") + 39] =
++        L"Software\\Microsoft\\Internet Explorer\\ActiveX Compatibility\\";
++    DWORD size;
++
++    TRACE("(%s %p %p)\n", debugstr_guid(clsid), compat_flags, misc_status_flags);
++
++    if(!clsid || !compat_flags)
++        return E_INVALIDARG;
++
++    StringFromGUID2(clsid, path + lstrlenW(path), 39);
++
++    size = sizeof(DWORD);
++    if(RegGetValueW(HKEY_LOCAL_MACHINE, path, L"Compatibility Flags", RRF_RT_DWORD, NULL, compat_flags, &size))
++        *compat_flags = 0;
++    size = sizeof(DWORD);
++    if(misc_status_flags && RegGetValueW(HKEY_LOCAL_MACHINE, path, L"MiscStatus Flags", RRF_RT_DWORD, NULL, misc_status_flags, &size))
++        *misc_status_flags = 0;
++    return S_OK;
++}
+diff --git a/dlls/urlmon/urlmon.spec b/dlls/urlmon/urlmon.spec
+index 4be72c5..3e32504 100644
+--- a/dlls/urlmon/urlmon.spec
++++ b/dlls/urlmon/urlmon.spec
+@@ -28,6 +28,7 @@
+ @ stdcall CoInternetQueryInfo(wstr long long ptr long ptr long)
+ @ stdcall CoInternetSetFeatureEnabled(long long long)
+ @ stdcall CompareSecurityIds(ptr long ptr long long)
++@ stdcall CompatFlagsFromClsid(ptr ptr ptr)
+ @ stdcall CopyBindInfo(ptr ptr)
+ @ stdcall CopyStgMedium(ptr ptr)
+ @ stdcall CreateAsyncBindCtx(long ptr ptr ptr)
+diff --git a/dlls/urlmon/urlmon_main.c b/dlls/urlmon/urlmon_main.c
+index 6901dc8..bc399a4 100644
+--- a/dlls/urlmon/urlmon_main.c
++++ b/dlls/urlmon/urlmon_main.c
+@@ -539,10 +539,27 @@ HRESULT WINAPI CoGetClassObjectFromURL( REFCLSID rclsid, LPCWSTR szCodeURL, DWOR
+                                         LPBINDCTX pBindCtx, DWORD dwClsContext, LPVOID pvReserved,
+                                         REFIID riid, LPVOID *ppv )
+ {
+-    FIXME("(%s %s %ld %ld %s %p %ld %p %s %p) Stub!\n", debugstr_guid(rclsid), debugstr_w(szCodeURL),
+-	dwFileVersionMS, dwFileVersionLS, debugstr_w(szContentType), pBindCtx, dwClsContext, pvReserved,
+-	debugstr_guid(riid), ppv);
+-    return E_NOINTERFACE;
++    CLSID clsid;
++    HRESULT hres;
++
++    TRACE("(%s %s %ld %ld %s %p %ld %p %s %p)\n", debugstr_guid(rclsid), debugstr_w(szCodeURL),
++          dwFileVersionMS, dwFileVersionLS, debugstr_w(szContentType), pBindCtx, dwClsContext, pvReserved,
++          debugstr_guid(riid), ppv);
++
++    if(!rclsid || IsEqualGUID(rclsid, &CLSID_NULL)) {
++        if(!szContentType)
++            return E_INVALIDARG;
++        hres = GetClassFileOrMime(pBindCtx, NULL, NULL, 0, szContentType, 0, &clsid);
++        if(FAILED(hres))
++            return hres;
++    }else {
++        clsid = *rclsid;
++    }
++
++    hres = CoGetClassObject(&clsid, dwClsContext, NULL, riid, ppv);
++    if(FAILED(hres) && szCodeURL)
++        FIXME("Installing %s from %s is not supported\n", debugstr_guid(&clsid), debugstr_w(szCodeURL));
++    return hres;
+ }
+ 
+ /***********************************************************************

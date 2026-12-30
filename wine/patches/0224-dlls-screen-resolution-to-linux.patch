@@ -38,10 +38,10 @@ Upstream: no: the kept mode is recorded through our settings helper (WIN4WINE_SE
  2 files changed, 42 insertions(+), 1 deletion(-)
 
 diff --git a/dlls/user32/sysparams.c b/dlls/user32/sysparams.c
-index 41b23728..625ff6b5 100644
+index 5b9a5a913..09973d3f1 100644
 --- a/dlls/user32/sysparams.c
 +++ b/dlls/user32/sysparams.c
-@@ -616,6 +616,34 @@ LONG WINAPI ChangeDisplaySettingsExA( LPCSTR devname, LPDEVMODEA devmode, HWND h
+@@ -615,6 +615,34 @@ LONG WINAPI ChangeDisplaySettingsExA( LPCSTR devname, LPDEVMODEA devmode, HWND h
  }
  
  
@@ -76,7 +76,7 @@ index 41b23728..625ff6b5 100644
  /***********************************************************************
   *		ChangeDisplaySettingsExW (USER32.@)
   */
-@@ -623,8 +651,12 @@ LONG WINAPI ChangeDisplaySettingsExW( LPCWSTR devname, LPDEVMODEW devmode, HWND
+@@ -622,8 +650,12 @@ LONG WINAPI ChangeDisplaySettingsExW( LPCWSTR devname, LPDEVMODEW devmode, HWND
                                        DWORD flags, LPVOID lparam )
  {
      UNICODE_STRING str;
@@ -91,18 +91,18 @@ index 41b23728..625ff6b5 100644
  
  
 diff --git a/dlls/win32u/sysparams.c b/dlls/win32u/sysparams.c
-index 094407dd..322ba9e3 100644
+index e7a8ac8b5..4ee92a7ee 100644
 --- a/dlls/win32u/sysparams.c
 +++ b/dlls/win32u/sysparams.c
-@@ -297,6 +297,7 @@ union sysparam_all_entry
- static UINT system_dpi;
+@@ -303,6 +303,7 @@ union sysparam_all_entry
+ UINT system_dpi;
  static RECT work_area;
  static BOOL work_area_explicit;
 +static RECT work_area_monitor;  /* the primary monitor's rect when the work area was set */
  static DWORD process_layout = ~0u;
  
  static HDC display_dc;
-@@ -6350,6 +6351,7 @@ BOOL WINAPI NtUserSystemParametersInfo( UINT action, UINT val, void *ptr, UINT w
+@@ -6610,6 +6611,7 @@ BOOL WINAPI NtUserSystemParametersInfo( UINT action, UINT val, void *ptr, UINT w
          spi_idx = SPI_SETWORKAREA_IDX;
          work_area = *(RECT*)ptr;
          work_area_explicit = TRUE;
@@ -110,7 +110,7 @@ index 094407dd..322ba9e3 100644
          spi_loaded[spi_idx] = TRUE;
          ret = TRUE;
          break;
-@@ -6362,6 +6364,13 @@ BOOL WINAPI NtUserSystemParametersInfo( UINT action, UINT val, void *ptr, UINT w
+@@ -6622,6 +6624,13 @@ BOOL WINAPI NtUserSystemParametersInfo( UINT action, UINT val, void *ptr, UINT w
          if (!ptr) return FALSE;
  
          spi_idx = SPI_SETWORKAREA_IDX;

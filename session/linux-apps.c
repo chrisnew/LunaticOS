@@ -1,6 +1,7 @@
 /* Show the Linux desktop's applications in the shell's Start menu.
  *
- *   linux-apps PREFIX [--wine WINE] [--remove]
+ *   linux-apps PREFIX [--wine WINE] [--remove] [--clients]
+ *   linux-apps PREFIX --choose browser|mail KEY
  *
  * Reads the desktop entries of the XDG data directories (freedesktop.org Desktop
  * Entry Specification) and keeps one shortcut per shown application in the
@@ -18,6 +19,15 @@
  * relaunch.tsv, beside state.json, gives the proxy (bridge-wm/proxy.c) the
  * application a Linux window belongs to (Windows 7's jump lists and pinning).
  *
+ * XP's Start menu has its "Internet" and "E-mail" from here too: every shown
+ * application that opens https or mailto links is entered with XP
+ * (session/linux-clients.c), and the standard ones follow Linux's defaults
+ * (mimeapps.list, which linux-apps-watch follows). clients.tsv has what XP was
+ * told last; nothing is written while that stays the same (--clients: always).
+ * --choose is the other way: the user chose KEY under Customize Start Menu
+ * (bridge-wm/proxy.c calls it), which becomes Linux's default if it is one of
+ * these applications.
+ *
  * For tests: linux-apps --wanted prints the shortcuts it would make (JSON),
  * --icon NAME FILE writes an icon, --split-exec TEXT prints Exec's arguments.
  *
@@ -28,6 +38,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <gdk-pixbuf/gdk-pixbuf.h>
+#include <gio/gdesktopappinfo.h>
 #include <gio/gio.h>
 #include <math.h>
 #include <stdio.h>
@@ -1157,9 +1168,8 @@ typedef struct {
  * from a window (AppUserModel Relaunch*: the jump list's title, pinning).
  * Keys in order of trust: StartupWMClass, the desktop file ID, the ID's last
  * dotted part, the program's name. */
-static void save_relaunch(const Menu *m, GHashTable *links)
+static void save_relaunch(const Menu *m, GHashTable *links, GHashTable *found)
 {
-    GHashTable *found = entries();
     GPtrArray *ids = sorted_keys(links), *rows = g_ptr_array_new();
     for (guint i = 0; i < ids->len; i++) {
         const char *file_id = ids->pdata[i];
@@ -1241,7 +1251,6 @@ static void save_relaunch(const Menu *m, GHashTable *links)
     }
     g_ptr_array_free(rows, TRUE);
     g_ptr_array_free(ids, TRUE);
-    g_hash_table_destroy(found);
 }
 
 static bool same_contents(const char *a, const char *b)
@@ -1353,9 +1362,10 @@ static void communicated(GObject *source, GAsyncResult *result, gpointer data)
     r->done = true;
 }
 
-/* Run linux-links.exe with LINES on its input: the links that failed (a "*"
- * for all), the empty set when all were written. */
-static GHashTable *write_links(const Menu *m, const char *lines)
+/* Run PROGRAM (linux-links.exe, linux-clients.exe) with LINES on its input:
+ * what failed (a "*" for all), the empty set when all was written. OUTPUT, if
+ * not NULL, is what it printed. */
+static GHashTable *write_links(const Menu *m, const char *program, const char *lines, char **output)
 {
     GHashTable *failed = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     char **env = g_get_environ();
@@ -1368,7 +1378,7 @@ static GHashTable *write_links(const Menu *m, const char *lines)
     env = g_environ_setenv(env, "WINEDLLOVERRIDES", value, TRUE);
     g_free(value);
     env = g_environ_unsetenv(env, "WINEARCH");
-    char *helper = g_build_filename(checkout_root(), ".local/bridge/linux-links.exe", NULL);
+    char *helper = g_build_filename(checkout_root(), ".local/bridge", program, NULL);
     GSubprocessLauncher *launcher = g_subprocess_launcher_new(G_SUBPROCESS_FLAGS_STDIN_PIPE |
                                                               G_SUBPROCESS_FLAGS_STDOUT_PIPE |
                                                               G_SUBPROCESS_FLAGS_STDERR_PIPE);
@@ -1389,7 +1399,7 @@ static GHashTable *write_links(const Menu *m, const char *lines)
             g_source_remove(timer);
         if (!r.ok) {
             g_subprocess_force_exit(process);
-            fprintf(stderr, "linux-apps: linux-links.exe did not finish\n");
+            fprintf(stderr, "linux-apps: %s did not finish\n", program);
             g_hash_table_add(failed, g_strdup("*"));
         } else {
             out = r.out;
@@ -1416,11 +1426,13 @@ static GHashTable *write_links(const Menu *m, const char *lines)
     if (process && !g_hash_table_size(failed) && out &&
         (!g_subprocess_get_if_exited(process) || g_subprocess_get_exit_status(process))) {
         size_t n = err ? strlen(err) : 0;
-        fprintf(stderr, "linux-apps: linux-links.exe failed %d %s\n",
+        fprintf(stderr, "linux-apps: %s failed %d %s\n", program,
                 g_subprocess_get_if_exited(process) ? g_subprocess_get_exit_status(process) : -1,
                 err ? err + (n > 2000 ? n - 2000 : 0) : "");
         g_hash_table_add(failed, g_strdup("*"));
     }
+    if (output)
+        *output = g_strdup(out ? out : "");
     g_free(out);
     g_free(err);
     if (process)
@@ -1431,9 +1443,216 @@ static GHashTable *write_links(const Menu *m, const char *lines)
     return failed;
 }
 
+/* The Start menu's "Internet" and "E-mail" --------------------------------------- */
+
+static const struct {
+    const char *kind, *scheme;
+} KINDS[] = { { "browser", "x-scheme-handler/https" }, { "mail", "x-scheme-handler/mailto" } };
+
+static bool opens(GHashTable *entry, const char *type)
+{
+    char **types = strings(entry, "MimeType");
+    bool found = g_strv_contains((const char *const *)types, type);
+    g_strfreev(types);
+    return found;
+}
+
+/* A desktop file ID without ".desktop": the program's key in XP's registry. */
+static char *client_key(const char *file_id)
+{
+    size_t n = strlen(file_id);
+    return g_str_has_suffix(file_id, ".desktop") ? g_strndup(file_id, n - 8) : g_strdup(file_id);
+}
+
+/* Linux's default for links of the type SCHEME: its key, "" without one, and
+ * its name if NAME is not NULL. */
+static char *linux_default(const char *scheme, char **name)
+{
+    GAppInfo *app = g_app_info_get_default_for_type(scheme, FALSE);
+    const char *id = app ? g_app_info_get_id(app) : NULL;
+    char *key = id ? client_key(id) : g_strdup("");
+    if (name)
+        *name = g_strdup(app ? g_app_info_get_name(app) : "");
+    g_clear_object(&app);
+    return key;
+}
+
+/* The third field of the line of TEXT that starts with the words WORD and KIND, or NULL. */
+static char *told_default(const char *text, const char *kind)
+{
+    char *start = g_strdup_printf("default\t%s\t", kind), *result = NULL;
+    char **lines = g_strsplit(text ? text : "", "\n", -1);
+    for (char **l = lines; *l && !result; l++)
+        if (g_str_has_prefix(*l, start))
+            result = g_strndup(*l + strlen(start), strcspn(*l + strlen(start), "\t"));
+    g_strfreev(lines);
+    g_free(start);
+    return result;
+}
+
+/* Whether TEXT has a program KEY of this kind. */
+static bool has_client(const char *text, const char *kind, const char *key)
+{
+    char *start = g_strdup_printf("client\t%s\t%s\t", kind, key);
+    char *inside = g_strconcat("\n", start, NULL);
+    bool found = text && (g_str_has_prefix(text, start) || strstr(text, inside));
+    g_free(inside);
+    g_free(start);
+    return found;
+}
+
+static void write_told(const Menu *m, const char *text)
+{
+    char *target = g_build_filename(m->state_dir, "clients.tsv", NULL);
+    char *temporary = g_build_filename(m->state_dir, "clients.tmp", NULL);
+    write_atomic(target, text, temporary);
+    g_free(temporary);
+    g_free(target);
+}
+
+static char *read_told(const Menu *m)
+{
+    char *path = g_build_filename(m->state_dir, "clients.tsv", NULL);
+    char *text = g_file_test(path, G_FILE_TEST_IS_REGULAR) ? read_text(path) : NULL;
+    g_free(path);
+    return text;
+}
+
+/* Tell XP the browsers and mail programs among LINKS and Linux's defaults, if
+ * they are not what it was told last, or if ALWAYS. */
+static void sync_clients(const Menu *m, GHashTable *links, GHashTable *found, bool always)
+{
+    char *old = read_told(m);
+    GString *told = g_string_new(NULL), *lines = g_string_new(NULL);
+    GPtrArray *ids = sorted_keys(links);
+    for (size_t k = 0; k < G_N_ELEMENTS(KINDS); k++) {
+        const char *kind = KINDS[k].kind;
+        char *first = NULL, *namesake = NULL, *default_name;
+        char *now = linux_default(KINDS[k].scheme, &default_name), *before = told_default(old, kind);
+        for (guint i = 0; i < ids->len; i++) {
+            const char *file_id = ids->pdata[i];
+            Item *item = g_hash_table_lookup(links, file_id);
+            Found *f = g_hash_table_lookup(found, file_id);
+            if (!f || !opens(f->entry, KINDS[k].scheme) || strpbrk(item->arguments, "\t\n") ||
+                strpbrk(file_id, "\\\t\n"))
+                continue;
+            char *key = client_key(file_id), *base = g_strdup(strrchr(item->link, '\\') ? strrchr(item->link, '\\') + 1
+                                                                                       : item->link);
+            base[strlen(base) - 4] = 0; /* .lnk */
+            /* A mail program opens its inbox; a browser that takes mailto links a new
+             * message. Through the application's own launcher, so that the Start menu does
+             * not list it among the most used programs too. */
+            bool writes = k == 1 && opens(f->entry, KINDS[0].scheme);
+            g_string_append_printf(told, "client\t%s\t%s\t%s\t%s\\icons\\%s.ico,0\t\"%s\\apps\\%s\" %s%s\n", kind, key,
+                                   base, WINDOWS_STATE, file_id, WINDOWS_STATE, item->launcher, item->arguments,
+                                   writes ? " mailto:" : "");
+            if (!first)
+                first = g_strdup(key);
+            char *name = localized(f->entry, "Name");
+            if (!namesake && !g_strcmp0(name, default_name))
+                namesake = g_strdup(key);
+            g_free(name);
+            g_free(base);
+            g_free(key);
+        }
+        if (!has_client(told->str, kind, now)) {
+            /* None, or one the menu does not show: often a second, hidden entry of a
+             * program that it does show (com.google.Chrome beside google-chrome). */
+            g_free(now);
+            now = g_strdup(namesake ? namesake : first ? first : "");
+        }
+        /* Changed in Linux: another one, although the last one is still there. */
+        bool changed = before && *before && *now && strcmp(before, now) && has_client(told->str, kind, before);
+        g_string_append_printf(lines, "default\t%s\t%s\t%d\n", kind, now, changed);
+        g_string_append_printf(told, "default\t%s\t%s\n", kind, now);
+        g_free(before);
+        g_free(now);
+        g_free(first);
+        g_free(namesake);
+        g_free(default_name);
+    }
+    if (always || g_strcmp0(old, told->str)) {
+        /* The programs' lines, then the defaults with whether they changed. */
+        char **rows = g_strsplit(told->str, "\n", -1);
+        for (char **r = rows; *r; r++)
+            if (g_str_has_prefix(*r, "client\t"))
+                g_string_append_printf(lines, "%s\n", *r);
+        g_strfreev(rows);
+        char *output = NULL;
+        GHashTable *failed = write_links(m, "linux-clients.exe", lines->str, &output);
+        if (!g_hash_table_size(failed)) {
+            write_told(m, told->str);
+            char **out = g_strsplit(output, "\n", -1);
+            for (char **o = out; *o; o++) {
+                g_strchomp(*o);
+                if (g_str_has_prefix(*o, "ok "))
+                    printf("linux-apps: XP's standard %s\n", *o + 3);
+            }
+            g_strfreev(out);
+        }
+        g_free(output);
+        g_hash_table_destroy(failed);
+    }
+    g_ptr_array_free(ids, TRUE);
+    g_string_free(lines, TRUE);
+    g_string_free(told, TRUE);
+    g_free(old);
+}
+
+/* The user chose KEY in XP: Linux's default from now on. A Windows program
+ * (Outlook) is no news for Linux. */
+static int choose(const Menu *m, const char *kind, const char *key)
+{
+    char *old = read_told(m);
+    size_t k = !strcmp(kind, "mail");
+    int status = 0;
+    if (strcmp(kind, KINDS[k].kind)) {
+        fprintf(stderr, "linux-apps: %s: browser or mail\n", kind);
+        status = 2;
+    } else if (has_client(old, kind, key)) {
+        char *now = linux_default(KINDS[k].scheme, NULL);
+        if (strcmp(now, key)) {
+            /* First what XP has now, so that the change of mimeapps.list below is
+             * no change made in Linux for linux-apps-watch's next run. */
+            char *before = told_default(old, kind);
+            char *from = g_strdup_printf("default\t%s\t%s\n", kind, before ? before : "");
+            char *to = g_strdup_printf("default\t%s\t%s\n", kind, key);
+            char **parts = g_strsplit(old, from, 2);
+            char *text = g_strjoinv(to, parts);
+            write_told(m, text);
+            char *id = g_strconcat(key, ".desktop", NULL);
+            GDesktopAppInfo *app = g_desktop_app_info_new(id);
+            static const char *const web[] = { "x-scheme-handler/https", "x-scheme-handler/http", "text/html",
+                                               "application/xhtml+xml", NULL };
+            static const char *const mail[] = { "x-scheme-handler/mailto", NULL };
+            GError *error = NULL;
+            for (const char *const *type = k ? mail : web; app && *type && !error; type++)
+                g_app_info_set_as_default_for_type(G_APP_INFO(app), *type, &error);
+            if (!app || error) {
+                fprintf(stderr, "linux-apps: %s: %s\n", id, error ? error->message : "not found");
+                write_told(m, old);
+                status = 1;
+            } else
+                printf("linux-apps: Linux's default %s: %s\n", kind, key);
+            g_clear_error(&error);
+            g_clear_object(&app);
+            g_free(id);
+            g_free(text);
+            g_strfreev(parts);
+            g_free(to);
+            g_free(from);
+            g_free(before);
+        }
+        g_free(now);
+    }
+    g_free(old);
+    return status;
+}
+
 /* Bring the shortcuts up to date, or with REMOVE take out all of them; the
- * numbers written and removed. */
-static void sync_menu(const Menu *m, bool remove, int *written, int *removed)
+ * numbers written and removed. CLIENTS: 0 leaves XP's "Internet" and "E-mail"
+ * alone (another shell), 1 brings them up to date, 2 writes them anyway. */
+static void sync_menu(const Menu *m, bool remove, int clients, int *written, int *removed)
 {
     char *icons = g_build_filename(m->state_dir, "icons", NULL);
     g_mkdir_with_parents(m->state_dir, 0777);
@@ -1526,7 +1745,7 @@ static void sync_menu(const Menu *m, bool remove, int *written, int *removed)
         g_hash_table_add(pending, (char *)file_id);
         (*written)++;
     }
-    GHashTable *failed = lines->len ? write_links(m, lines->str)
+    GHashTable *failed = lines->len ? write_links(m, "linux-links.exe", lines->str, NULL)
                                     : g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     for (guint i = 0; i < ids->len; i++) {
         const char *file_id = ids->pdata[i];
@@ -1539,7 +1758,11 @@ static void sync_menu(const Menu *m, bool remove, int *written, int *removed)
         g_free(link);
     }
     save(m, done, folders);
-    save_relaunch(m, done);
+    GHashTable *found = entries();
+    save_relaunch(m, done, found);
+    if (clients)
+        sync_clients(m, done, found, clients == 2);
+    g_hash_table_destroy(found);
     g_hash_table_destroy(failed);
     g_string_free(lines, TRUE);
     g_ptr_array_free(ids, TRUE);
@@ -1573,7 +1796,8 @@ static void print_wanted(void)
 
 static int usage(void)
 {
-    fputs("usage: linux-apps PREFIX [--wine WINE] [--remove]\n", stderr);
+    fputs("usage: linux-apps PREFIX [--wine WINE] [--remove] [--clients]\n"
+          "       linux-apps PREFIX --choose browser|mail KEY\n", stderr);
     return 2;
 }
 
@@ -1597,18 +1821,26 @@ int main(int argc, char **argv)
         return 0;
     }
     const char *prefix_arg = NULL, *wine = g_getenv("WINE") ? g_getenv("WINE") : "wine";
-    bool remove = false;
+    const char *chosen_kind = NULL, *chosen = NULL;
+    bool remove = false, clients = false;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--remove"))
             remove = true;
-        else if (!strcmp(argv[i], "--wine") && i + 1 < argc)
+        else if (!strcmp(argv[i], "--clients"))
+            clients = true;
+        else if (!strcmp(argv[i], "--choose") && i + 2 < argc) {
+            chosen_kind = argv[++i];
+            chosen = argv[++i];
+        } else if (!strcmp(argv[i], "--wine") && i + 1 < argc)
             wine = argv[++i];
         else if (g_str_has_prefix(argv[i], "--wine="))
             wine = argv[i] + 7;
         else if (!strcmp(argv[i], "-h") || !strcmp(argv[i], "--help")) {
-            fputs("usage: linux-apps PREFIX [--wine WINE] [--remove]\n\n"
+            fputs("usage: linux-apps PREFIX [--wine WINE] [--remove] [--clients]\n"
+                  "       linux-apps PREFIX --choose browser|mail KEY\n\n"
                   "Show the Linux desktop's applications in the shell's Start menu; --remove\n"
-                  "removes the shortcuts and folders made here.\n", stdout);
+                  "removes the shortcuts and folders made here. --clients enters the browsers and\n"
+                  "mail programs with XP again; --choose makes one of them Linux's default.\n", stdout);
             return 0;
         } else if (argv[i][0] == '-' || prefix_arg)
             return usage();
@@ -1622,11 +1854,12 @@ int main(int argc, char **argv)
         fprintf(stderr, "linux-apps: %s: %s\n", prefix_arg, strerror(errno));
         return 1;
     }
-    bool marked = false;
+    bool marked = false, xp = false;
     const char *markers[] = { "xp-shell.json", "reactos-shell.json", "win7-shell.json" };
     for (int i = 0; i < 3; i++) {
         char *marker = g_build_filename(real, markers[i], NULL);
         marked |= is_file(marker);
+        xp |= i == 0 && is_file(marker);
         g_free(marker);
     }
     if (!marked) {
@@ -1635,8 +1868,10 @@ int main(int argc, char **argv)
     }
     Menu m = { real, (char *)wine, g_build_filename(real, PROGRAMS, NULL), g_build_filename(real, STATE, NULL), NULL };
     m.state_file = g_build_filename(m.state_dir, "state.json", NULL);
+    if (chosen)
+        return choose(&m, chosen_kind, chosen);
     int written, removed;
-    sync_menu(&m, remove, &written, &removed);
+    sync_menu(&m, remove, !xp ? 0 : clients ? 2 : 1, &written, &removed);
     if (remove)
         printf("linux-apps: %d removed\n", removed);
     else if (written || removed)

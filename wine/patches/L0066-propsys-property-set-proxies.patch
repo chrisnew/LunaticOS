@@ -1,0 +1,150 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] propsys: proxies for the property set interfaces
+
+Purpose: XP's camera folder shows the live picture.
+Wine before: IPropertyStorage, IPropertySetStorage, IEnumSTATPROPSTG and
+IEnumSTATPROPSETSTG had no proxies: marshalling one failed with E_NOINTERFACE.
+XP's WIA hands a camera's properties to the program as such an interface.
+Change: propsys.dll builds the proxies of propidl.idl and registers them. The
+two enumerators' Next has the usual wrapper that leaves out the count.
+Evidence: tests/wia-needs.c, "enum", fails before and passes after. XP's
+IWiaVideo shows the picture and takes one (bench, 2026-12-28).
+Scope: every program; an existing prefix gets them with the update that a new
+Wine brings (checked with wineboot -u).
+Upstream: maybe: the proxies are missing for every program, but they may
+belong in another DLL than propsys.
+---
+ dlls/propsys/Makefile.in         |  4 ++-
+ dlls/propsys/propsys_propidl.idl | 32 +++++++++++++++++++
+ dlls/propsys/usrmarshal.c        | 69 ++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 104 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/propsys/Makefile.in b/dlls/propsys/Makefile.in
+index 6d59c69..2f062c9 100644
+--- a/dlls/propsys/Makefile.in
++++ b/dlls/propsys/Makefile.in
+@@ -9,8 +9,10 @@ SOURCES = \
+ 	propstore.c \
+ 	propsys_classes.idl \
+ 	propsys_main.c \
++	propsys_propidl.idl \
+ 	propsys_store.idl \
+-	propvar.c
++	propvar.c \
++	usrmarshal.c
+ 
+ dlldata_EXTRADEFS = -DENTRY_PREFIX=PROPSYS_ -DWINE_REGISTER_DLL -DPROXY_DELEGATION \
+ 		-DPROXY_CLSID_IS="{0xF562A2C8,0xE850,0x4F05,{0x8E,0x7A,0xE7,0x19,0x2E,0x4E,0x6C,0x23}}"
+diff --git a/dlls/propsys/propsys_propidl.idl b/dlls/propsys/propsys_propidl.idl
+new file mode 100644
+index 0000000..1fcf275
+--- /dev/null
++++ b/dlls/propsys/propsys_propidl.idl
+@@ -0,0 +1,32 @@
++/*
++ * Copyright 2026 the LunaticOS authors
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++/* proxies for the property set interfaces of propidl.idl */
++
++#pragma makedep proxy
++#pragma makedep register
++
++cpp_quote("#if 0    /* the header would come twice */")
++#include "propidl.idl"
++cpp_quote("#endif")
++
++[
++    threading(both),
++    uuid(F562A2C8-E850-4F05-8E7A-E7192E4E6C23)
++]
++coclass PSFactoryBuffer { interface IPSFactoryBuffer; }
+diff --git a/dlls/propsys/usrmarshal.c b/dlls/propsys/usrmarshal.c
+new file mode 100644
+index 0000000..094267f
+--- /dev/null
++++ b/dlls/propsys/usrmarshal.c
+@@ -0,0 +1,69 @@
++/*
++ * Copyright 2026 the LunaticOS authors
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++#include <stdarg.h>
++
++#define COBJMACROS
++#include "windef.h"
++#include "winbase.h"
++#include "objbase.h"
++#include "propidl.h"
++#include "wine/debug.h"
++
++WINE_DEFAULT_DEBUG_CHANNEL(propsys);
++
++HRESULT __RPC_STUB IEnumSTATPROPSTG_RemoteNext_Proxy( IEnumSTATPROPSTG *, ULONG, STATPROPSTG *, ULONG * );
++HRESULT __RPC_STUB IEnumSTATPROPSETSTG_RemoteNext_Proxy( IEnumSTATPROPSETSTG *, ULONG, STATPROPSETSTG *, ULONG * );
++
++HRESULT CALLBACK IEnumSTATPROPSTG_Next_Proxy( IEnumSTATPROPSTG *This, ULONG celt, STATPROPSTG *rgelt, ULONG *fetched )
++{
++    ULONG count;
++
++    TRACE("(%p)->(%ld, %p, %p)\n", This, celt, rgelt, fetched);
++    return IEnumSTATPROPSTG_RemoteNext_Proxy(This, celt, rgelt, fetched ? fetched : &count);
++}
++
++HRESULT __RPC_STUB IEnumSTATPROPSTG_Next_Stub( IEnumSTATPROPSTG *This, ULONG celt, STATPROPSTG *rgelt, ULONG *fetched )
++{
++    HRESULT hr;
++
++    TRACE("(%p)->(%ld, %p, %p)\n", This, celt, rgelt, fetched);
++    *fetched = 0;
++    hr = IEnumSTATPROPSTG_Next(This, celt, rgelt, fetched);
++    if (hr == S_OK) *fetched = celt;
++    return hr;
++}
++
++HRESULT CALLBACK IEnumSTATPROPSETSTG_Next_Proxy( IEnumSTATPROPSETSTG *This, ULONG celt, STATPROPSETSTG *rgelt, ULONG *fetched )
++{
++    ULONG count;
++
++    TRACE("(%p)->(%ld, %p, %p)\n", This, celt, rgelt, fetched);
++    return IEnumSTATPROPSETSTG_RemoteNext_Proxy(This, celt, rgelt, fetched ? fetched : &count);
++}
++
++HRESULT __RPC_STUB IEnumSTATPROPSETSTG_Next_Stub( IEnumSTATPROPSETSTG *This, ULONG celt, STATPROPSETSTG *rgelt, ULONG *fetched )
++{
++    HRESULT hr;
++
++    TRACE("(%p)->(%ld, %p, %p)\n", This, celt, rgelt, fetched);
++    *fetched = 0;
++    hr = IEnumSTATPROPSETSTG_Next(This, celt, rgelt, fetched);
++    if (hr == S_OK) *fetched = celt;
++    return hr;
++}

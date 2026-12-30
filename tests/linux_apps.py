@@ -8,8 +8,11 @@ new, discarded prefix on an owned Xvfb: a second pass changes nothing, a
 shortcut started through Wine's start.exe runs its Linux command (without the
 session's WINEDEBUG), and linux-apps-watch (session/linux-apps-watch.c) runs it
 again for an added and a removed entry, which removes only its own shortcuts
-and the folders it made, as --remove does. Build first: bridge-wm/build.sh
-(linux-apps, linux-launch.exe, linux-links.exe, linux-apps-watch).
+and the folders it made, as --remove does. Then the Start menu's Internet and
+E-mail: the browsers and mail programs entered with XP, Linux's defaults
+followed there, a choice made in XP passed on to Linux, and a Windows mail
+program left alone (session/linux-clients.c). Build first: bridge-wm/build.sh
+(linux-apps, linux-launch.exe, linux-links.exe, linux-clients.exe, linux-apps-watch).
 """
 import argparse
 import json
@@ -149,7 +152,8 @@ def check_watch(base):
     (data / 'home').mkdir(parents=True)
     (data / 'system/applications/sub').mkdir(parents=True)
     runs = data / 'runs'
-    env = dict(os.environ, XDG_DATA_HOME=str(data / 'home/share'), XDG_DATA_DIRS=str(data / 'system'))
+    env = dict(os.environ, XDG_DATA_HOME=str(data / 'home/share'), XDG_DATA_DIRS=str(data / 'system'),
+               XDG_CONFIG_HOME=str(data / 'config'))
     watcher = subprocess.Popen([str(watch), '--', 'sh', '-c', f'echo run >> {runs}'], env=env)
 
     def count():
@@ -166,57 +170,153 @@ def check_watch(base):
         wait_for(lambda: count() == 3, 'one run for several changes', 10)
         time.sleep(3)
         assert count() == 3, count()
+        (data / 'config/other.conf').write_text('x\n')
+        time.sleep(3)
+        assert count() == 3, 'a run for another configuration file'
+        (data / 'config/new').write_text('[Default Applications]\n')
+        (data / 'config/new').rename(data / 'config/mimeapps.list')
+        wait_for(lambda: count() == 4, 'a run for the default programs', 10)
     finally:
         watcher.terminate()
         watcher.wait(timeout=10)
     print('linux-apps: linux-apps-watch runs once per burst of changes, also in new directories')
 
 
-def check_wine(base, wine, system, marker):
-    prefix = base / 'prefix'
-    env = dict(os.environ, WINEPREFIX=str(prefix), WINEARCH='win64', WINEDEBUG='-all',
-               WINEDLLOVERRIDES='mscoree,mshtml=')
-    read_fd, write_fd = os.pipe()
-    with (base / 'xvfb.log').open('w') as log:
-        xvfb = subprocess.Popen(['Xvfb', '-displayfd', str(write_fd), '-screen', '0', '1024x768x24',
-                                 '-nolisten', 'tcp'], pass_fds=(write_fd,), stdout=log, stderr=log)
-    os.close(write_fd)
-    watcher = None
+def check_clients(base, prefix, wine, system, env):
+    """The Start menu's Internet and E-mail and Linux's defaults."""
+    config = base / 'config'
+    config.mkdir()
+    os.environ['XDG_CONFIG_HOME'] = str(config)
+    apps = system / 'applications'
+    web = 'MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;'
+    entry(apps, 'web-a.desktop', f'Name=Web A\nExec=true a %U\n{web}\n')
+    entry(apps, 'web-b.desktop', f'Name=Web B\nExec=true b %U\n{web}x-scheme-handler/mailto;\n')
+    entry(apps, 'org.example.Mail.desktop', 'Name=Mail\nExec=true mail %u\nMimeType=x-scheme-handler/mailto;\n')
+    entry(apps, 'post.desktop', 'Name=Post\nExec=true post %u\nMimeType=x-scheme-handler/mailto;\n')
+
+    def defaults(browser, mail):
+        (config / 'mimeapps.list').write_text(
+            f'[Default Applications]\nx-scheme-handler/https={browser}.desktop\nx-scheme-handler/mailto={mail}.desktop\n')
+
+    def reg(*args):
+        return subprocess.run([str(wine), 'C:\\windows\\syswow64\\reg.exe', *args], env=env, timeout=60,
+                              capture_output=True, encoding='cp932', errors='replace').stdout
+
+    def value(key):
+        lines = [line for line in reg('query', key, '/ve').splitlines() if 'REG_SZ' in line]
+        text = lines[0].split('REG_SZ')[1].strip() if lines else ''
+        return text if text and text != '(値の設定なし)' else None  # "(value not set)"
+
+    def standard(kind):
+        return value(f'HKCU\\Software\\Clients\\{kind}') or value(f'HKLM\\Software\\Clients\\{kind}')
+
+    def keys(kind):
+        root = f'HKEY_LOCAL_MACHINE\\Software\\Clients\\{kind}\\'.lower()
+        lines = reg('query', f'HKLM\\Software\\Clients\\{kind}').lower().replace('wow6432node\\', '').splitlines()
+        return sorted(line.strip()[len(root):] for line in lines if line.startswith(root))
+
+    def state():
+        return standard('StartMenuInternet'), standard('Mail')
+
+    def choose(kind, key, name):
+        """As the user does under Customize Start Menu, and what the proxy then runs."""
+        reg('add', f'HKCU\\Software\\Clients\\{name}', '/ve', '/f', '/d', key)
+        return linux_apps(str(prefix), '--choose', kind, key).stdout
+
+    reg('delete', 'HKLM\\Software\\Clients\\StartMenuInternet', '/f')
+    defaults('web-a', 'post')
+    out = linux_apps(str(prefix), '--wine', str(wine)).stdout
+    assert "XP's standard browser web-a" in out and "XP's standard mail post" in out, out
+    assert keys('StartMenuInternet') == ['web-a', 'web-b'], keys('StartMenuInternet')
+    assert set(keys('Mail')) >= {'org.example.mail', 'post', 'web-b'}, keys('Mail')
+    root = 'HKLM\\Software\\Clients\\'
+    launcher = 'C:\\xp\\linux-apps\\apps\\'
+    assert value(root + 'StartMenuInternet\\web-b\\shell\\open\\command') == f'"{launcher}web-b.exe" true b'
+    assert value(root + 'Mail\\web-b\\shell\\open\\command') == f'"{launcher}web-b.exe" true b mailto:'
+    assert value(root + 'Mail\\post\\shell\\open\\command') == f'"{launcher}post.exe" true post'
+    assert value(root + 'Mail\\post') == 'Post (Linux)'
+    # What Windows programs send mail through (plans/send-to.md)
+    assert 'C:\\xp\\bin\\lunaticmapi.dll' in reg('query', root + 'Mail\\post', '/v', 'DLLPath')
+    assert 'lunaticmapi' not in reg('query', root + 'StartMenuInternet\\web-a', '/v', 'DLLPath')
+    assert "XP's" not in linux_apps(str(prefix), '--wine', str(wine)).stdout, 'told again without a change'
+    # Chosen in Linux.
+    defaults('web-b', 'org.example.Mail')
+    linux_apps(str(prefix), '--wine', str(wine))
+    assert state() == ('web-b', 'org.example.Mail'), state()
+    # Chosen in XP, which is no change made in Linux for the next run.
+    assert "Linux's default browser: web-a" in choose('browser', 'web-a', 'StartMenuInternet')
+    choose('mail', 'post', 'Mail')
+    text = (config / 'mimeapps.list').read_text()
+    for line in ('x-scheme-handler/https=web-a.desktop', 'x-scheme-handler/http=web-a.desktop',
+                 'text/html=web-a.desktop', 'x-scheme-handler/mailto=post.desktop'):
+        assert line in text, text
+    assert "XP's" not in linux_apps(str(prefix), '--wine', str(wine)).stdout, 'the choice came back'
+    assert state() == ('web-a', 'post'), state()
+    # And then changed in Linux again.
+    defaults('web-b', 'post')
+    linux_apps(str(prefix), '--wine', str(wine))
+    assert state() == ('web-b', 'post'), state()
+    # A Windows mail program: Linux keeps its own, setup leaves the choice, a change in Linux wins.
+    reg('add', root + 'Mail\\Microsoft Outlook\\shell\\open\\command', '/ve', '/f', '/d', 'outlook.exe')
+    text = (config / 'mimeapps.list').read_text()
+    assert choose('mail', 'Microsoft Outlook', 'Mail') == ''
+    assert (config / 'mimeapps.list').read_text() == text
+    entry(apps, 'web-c.desktop', f'Name=Web C\nExec=true c %U\n{web}\n')
+    linux_apps(str(prefix), '--wine', str(wine), '--clients')
+    assert state() == ('web-b', 'Microsoft Outlook'), state()
+    assert 'web-c' in keys('StartMenuInternet')
+    defaults('web-b', 'org.example.Mail')
+    linux_apps(str(prefix), '--wine', str(wine))
+    assert state() == ('web-b', 'org.example.Mail'), state()
+    # Linux's default is a hidden second entry of a program in the menu.
+    entry(apps, 'com.example.C.desktop', f'Name=Web C\nExec=true c %U\nNoDisplay=true\n{web}\n')
+    defaults('com.example.C', 'org.example.Mail')
+    linux_apps(str(prefix), '--wine', str(wine))
+    assert state() == ('web-c', 'org.example.Mail'), state()
+    # Uninstalled: the next browser, and the Windows program without a Linux one for mail.
+    defaults('web-a', 'org.example.Mail')
+    for name in ('web-b', 'org.example.Mail', 'post'):
+        (apps / f'{name}.desktop').unlink()
+    linux_apps(str(prefix), '--wine', str(wine))
+    assert state() == ('web-a', 'Microsoft Outlook'), state()
+    assert keys('StartMenuInternet') == ['web-a', 'web-c'], keys('StartMenuInternet')
+    linux_apps(str(prefix), '--wine', str(wine), '--remove')
+    assert keys('StartMenuInternet') == [], keys('StartMenuInternet')
+    assert standard('StartMenuInternet') is None, standard('StartMenuInternet')
+    assert state()[1] == 'Microsoft Outlook', state()
+    print("linux-apps: Internet and E-mail follow Linux's defaults and XP's choices")
+
+
+def check_menu(prefix, wine, system, marker, env):
+    """The shortcuts, and linux-apps-watch following the entries."""
+    programs = prefix / PROGRAMS
+    mine = programs / 'アクセサリ' / 'mine.txt'
+    before = set(programs.rglob('*'))
+    assert sync(prefix, wine) == (7, 0)
+    links = sorted(str(p.relative_to(programs)) for p in programs.rglob('*.lnk'))
+    assert len(links) == 7 and 'アクセサリ/エディター (Linux).lnk' in links, links
+    assert (prefix / STATE / 'icons/editor.desktop.ico').is_file()
+    # The applications of Linux windows for the proxy (Windows 7's jump lists and pinning)
+    rows = {line.split('\t')[0]: line.split('\t')[1:] for line in
+            (prefix / STATE / 'relaunch.tsv').read_text(encoding='utf-8').splitlines()}
+    launch = 'C:\\xp\\linux-apps\\linux-launch.exe'
+    assert rows['editorwindow'] == ['エディター', f'{launch} true',
+                                    'C:\\xp\\linux-apps\\icons\\editor.desktop.ico,0'], rows
+    assert rows['editor'] == rows['editorwindow'], rows
+    assert rows['browser'] == ['Browser', f'{launch} true --name=Browser', ''], rows
+    assert 'hidden' not in rows and 'missing' not in rows, rows
+    assert sync(prefix, wine) == (0, 0)
+    # A shortcut opened through the Windows shell runs its Linux command.
+    subprocess.run([str(wine), 'start', 'C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\'
+                    'アクセサリ\\Launch (Linux).lnk'], env=env, check=True, timeout=60)
+    wait_for(marker.is_file, 'the launched Linux command')
+    assert marker.read_text().strip() == 'unset', marker.read_text()
+    print('linux-apps: shortcuts written once; a shortcut starts its Linux program')
+    # A file of the user's own in a folder made here keeps that folder.
+    mine.write_text('kept\n')
+    watcher = subprocess.Popen([str(ROOT / '.local/bridge/linux-apps-watch'), '--', str(LINUX_APPS),
+                                str(prefix), '--wine', str(wine)], env=env)
     try:
-        with os.fdopen(read_fd) as number:
-            env['DISPLAY'] = ':' + number.readline().strip()
-        subprocess.run([str(wine), 'wineboot', '-i'], env=env, check=True, timeout=300,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        env.pop('WINEARCH')
-        (prefix / 'xp-shell.json').write_text('{}\n')
-        programs = prefix / PROGRAMS
-        mine = programs / 'アクセサリ' / 'mine.txt'
-        os.environ.update(WINEPREFIX=str(prefix), WINEDEBUG='-all', DISPLAY=env['DISPLAY'])
-        before = set(programs.rglob('*'))
-        assert sync(prefix, wine) == (7, 0)
-        links = sorted(str(p.relative_to(programs)) for p in programs.rglob('*.lnk'))
-        assert len(links) == 7 and 'アクセサリ/エディター (Linux).lnk' in links, links
-        assert (prefix / STATE / 'icons/editor.desktop.ico').is_file()
-        # The applications of Linux windows for the proxy (Windows 7's jump lists and pinning)
-        rows = {line.split('\t')[0]: line.split('\t')[1:] for line in
-                (prefix / STATE / 'relaunch.tsv').read_text(encoding='utf-8').splitlines()}
-        launch = 'C:\\xp\\linux-apps\\linux-launch.exe'
-        assert rows['editorwindow'] == ['エディター', f'{launch} true',
-                                        'C:\\xp\\linux-apps\\icons\\editor.desktop.ico,0'], rows
-        assert rows['editor'] == rows['editorwindow'], rows
-        assert rows['browser'] == ['Browser', f'{launch} true --name=Browser', ''], rows
-        assert 'hidden' not in rows and 'missing' not in rows, rows
-        assert sync(prefix, wine) == (0, 0)
-        # A shortcut opened through the Windows shell runs its Linux command.
-        subprocess.run([str(wine), 'start', 'C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\'
-                        'アクセサリ\\Launch (Linux).lnk'], env=env, check=True, timeout=60)
-        wait_for(marker.is_file, 'the launched Linux command')
-        assert marker.read_text().strip() == 'unset', marker.read_text()
-        print('linux-apps: shortcuts written once; a shortcut starts its Linux program')
-        # A file of the user's own in a folder made here keeps that folder.
-        mine.write_text('kept\n')
-        watcher = subprocess.Popen([str(ROOT / '.local/bridge/linux-apps-watch'), '--', str(LINUX_APPS),
-                                    str(prefix), '--wine', str(wine)], env=env)
         entry(system / 'applications', 'added.desktop', 'Name=Added\nExec=true\nCategories=Office;\n')
         wait_for((programs / 'オフィス' / 'Added (Linux).lnk').is_file, 'the added entry')
         for name in ('added.desktop', 'kde/sub.desktop', 'editor.desktop', 'launch.desktop'):
@@ -227,17 +327,37 @@ def check_wine(base, wine, system, marker):
         assert sorted(json.loads((prefix / STATE / 'state.json').read_text())['links']) == \
             ['browser.desktop', 'plain.desktop', 'top.desktop', 'twin.desktop']
         print('linux-apps: linux-apps-watch follows added and removed entries')
+    finally:
         watcher.terminate()
         watcher.wait(timeout=10)
-        watcher = None
-        assert sync(prefix, wine, '--remove') == (0, 4)
-        left = sorted(str(p.relative_to(programs)) for p in set(programs.rglob('*')) - before)
-        assert left == ['アクセサリ', 'アクセサリ/mine.txt'], left
-        print('linux-apps: --remove leaves only what it did not make')
+    assert sync(prefix, wine, '--remove') == (0, 4)
+    left = sorted(str(p.relative_to(programs)) for p in set(programs.rglob('*')) - before)
+    assert left == ['アクセサリ', 'アクセサリ/mine.txt'], left
+    print('linux-apps: --remove leaves only what it did not make')
+
+
+def check_wine(base, wine, system, marker, part):
+    prefix = base / 'prefix'
+    env = dict(os.environ, WINEPREFIX=str(prefix), WINEARCH='win64', WINEDEBUG='-all',
+               WINEDLLOVERRIDES='mscoree,mshtml=')
+    read_fd, write_fd = os.pipe()
+    with (base / 'xvfb.log').open('w') as log:
+        xvfb = subprocess.Popen(['Xvfb', '-displayfd', str(write_fd), '-screen', '0', '1024x768x24',
+                                 '-nolisten', 'tcp'], pass_fds=(write_fd,), stdout=log, stderr=log)
+    os.close(write_fd)
+    try:
+        with os.fdopen(read_fd) as number:
+            env['DISPLAY'] = ':' + number.readline().strip()
+        subprocess.run([str(wine), 'wineboot', '-i'], env=env, check=True, timeout=300,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        env.pop('WINEARCH')
+        (prefix / 'xp-shell.json').write_text('{}\n')
+        os.environ.update(WINEPREFIX=str(prefix), WINEDEBUG='-all', DISPLAY=env['DISPLAY'])
+        if part != 'clients':
+            check_menu(prefix, wine, system, marker, env)
+        if part != 'menu':
+            check_clients(base, prefix, wine, system, env)
     finally:
-        if watcher:
-            watcher.terminate()
-            watcher.wait(timeout=10)
         subprocess.run([str(wine.parent / 'wineserver'), '-k'], env=env, timeout=30, check=False)
         xvfb.terminate()
         xvfb.wait(timeout=10)
@@ -246,13 +366,16 @@ def check_wine(base, wine, system, marker):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--wine', type=Path, help='the patched Wine, to also write and start shortcuts')
+    parser.add_argument('--part', choices=('menu', 'clients'), help='only the shortcuts, or only Internet and '
+                        'E-mail; the two can run at the same time')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='linux-apps-', dir=ROOT / '.local') as directory:
         base = Path(directory).resolve()
         system, marker = check_offline(base)
-        check_watch(base)
+        if args.part != 'clients':
+            check_watch(base)
         if args.wine:
-            check_wine(base, args.wine.resolve(), system, marker)
+            check_wine(base, args.wine.resolve(), system, marker, args.part)
     print('linux-apps: PASS')
 
 

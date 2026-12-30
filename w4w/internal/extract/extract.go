@@ -60,7 +60,7 @@ var files = concat(
 	group("windows", "explorer.exe"),
 	fromKeys(keys("shell32.dll", "browseui.dll", "shdocvw.dll", "shlwapi.dll",
 		"browselc.dll", "shdoclc.dll", "msgina.dll", "comctl32.dll", "linkinfo.dll", "uxtheme.dll", "shellstyle.dll", "explorer.exe.manifest",
-		// Only the icons of My Documents and My Pictures are read from mydocs.dll.
+		// The icons of My Documents and My Pictures, and Send To's "My Documents".
 		"mydocs.dll",
 		// The login screen reads images and strings from these (greeter/).
 		"logonui.exe", "winlogon.exe",
@@ -141,6 +141,9 @@ var files = concat(
 	group("shell", "photowiz.dll"),
 	// shell32 shows no Format dialog without it (`w4w extras`, plans/floppy.md).
 	group("shell", "diskcopy.dll"),
+	// Send To's "Desktop (create shortcut)" and "Mail Recipient", which is also the
+	// task pane's "E-mail this file" (`w4w extras`, plans/send-to.md).
+	group("shell", "sendmail.dll"),
 	// XP's Windows Classic theme for Display Properties (CLASSIC.THE_ on the CD).
 	group("themes", "classic.the"),
 	fromKeys(keys("tahoma.ttf", "tahomabd.ttf", "msgothic.ttc", "marlett.ttf",
@@ -196,11 +199,12 @@ var files = concat(
 		"agt0409.dll", "agt0407.dll", "agt0411.dll"), "agent"),
 	// XP's Management Console, which shows our Linux Services (`w4w extras`,
 	// plans/mmc.md), and XP's snap-ins that work here: Services and Shared
-	// Folders (filemgmt.dll, with shrpubw.exe, the wizard behind New File Share)
-	// and Event Viewer (els.dll). aclui.dll is its page
+	// Folders (filemgmt.dll, with shrpubw.exe, the wizard behind New File Share),
+	// Event Viewer (els.dll) and Certificates (certmgr.dll, with certcli.dll, which it
+	// links to). aclui.dll is Shared Folders' page
 	// of permissions: Wine's shows no check boxes and changes nothing.
 	fromKeys(keys("mmc.exe", "mmcbase.dll", "mmcndmgr.dll", "mfc42u.dll", "filemgmt.dll", "els.dll", "aclui.dll",
-		"shrpubw.exe"), "mmc"),
+		"shrpubw.exe", "certmgr.dll", "certcli.dll"), "mmc"),
 	// Scheduled Tasks, the folder and its wizard, on Wine's scheduler (`w4w
 	// extras`, plans/control-panel.md).
 	fromKeys(keys("mstask.dll"), "tasks"),
@@ -210,6 +214,13 @@ var files = concat(
 	// The icon of System Restore, which our rstrui.exe gets (`w4w extras`,
 	// xp-explorer/helpers/restore.c).
 	fromKeys(keys("rstrui.exe"), "restore"),
+	// Windows Image Acquisition, whose service and folder show the cameras in
+	// My Computer (`w4w extras`, plans/webcam.md).
+	fromKeys(keys("sti.dll", "wiaservc.dll", "wiavusd.dll", "wiavideo.dll", "wiadefui.dll", "wiashext.dll", "wiaacmgr.exe",
+		"camocx.dll", "wiasf.ax"), "camera"),
+	// TWAIN's helper programs: Office XP's Photo Editor scans only where they are
+	// (`w4w extras`, plans/twain.md).
+	fromKeys(keys("twunk_16.exe", "twunk_32.exe"), "scan"),
 	// The Windows XP Tour's start window; its movies and pages are tourFiles.
 	fromKeys(keys("tourstrt.exe"), "tour"),
 	// XP's Security Center window, which our wscui.cpl opens and answers
@@ -250,7 +261,7 @@ var languageFiles = map[string][]file{
 // them to an earlier extraction (--only).
 var AddedGroups = []string{"cpl", "tray", "ie", "wmp", "inf", "shell", "media", "duser", "intl", "themes",
 	"screensavers", "com", "network", "credui", "print", "data", "accessories", "midi", "settings", "fonts", "search", "agent",
-	"directplay", "mmc", "tasks", "security", "backup", "restore", "tour"}
+	"directplay", "mmc", "tasks", "security", "backup", "restore", "tour", "camera", "scan"}
 
 // mediaFiles are XP's sounds: what LAYOUT.INF installs into %windir%\Media
 // (directory 26).
@@ -367,7 +378,7 @@ func missingGroups(output string) []string {
 		"tray": {"tray/hotplug.dll", "tray/winsrv.dll", "tray/win32k.sys", "tray/netcfgx.dll", "tray/nettcpip.inf",
 			"tray/irprops.cpl"},
 		"ie": {"ie/iexplore.exe", "ie/mshta.exe"}, "wmp": {"wmp/wmplayer.exe"}, "inf": {"inf/hivecls.inf"},
-		"shell": {"shell/shimgvw.dll", "shell/photowiz.dll", "shell/diskcopy.dll"},
+		"shell": {"shell/shimgvw.dll", "shell/photowiz.dll", "shell/diskcopy.dll", "shell/sendmail.dll"},
 		"media": {"media"}, "duser": {"system32/duser.dll"}, "intl": {"intl/input.dll"},
 		"themes": {"themes/Windows Classic.theme"}, "screensavers": {"screensavers/ssstars.scr"},
 		"com": {"com/actxprxy.dll"}, "network": {"network/ntshrui.dll"}, "credui": {"credui/credui.dll"},
@@ -381,15 +392,20 @@ func missingGroups(output string) []string {
 			"search/msxml3.dll"},
 		"agent": {"agent/agentsvr.exe", "agent/agentdpv.dll"},
 		"accessories": {"accessories/accessor.inf", "accessories/mspaint.exe", "accessories/appwiz.cpl",
-			"accessories/synceng.dll", "accessories/banana.ani", "accessories/cmd.exe"},
+			"accessories/synceng.dll", "accessories/banana.ani", "accessories/cmd.exe",
+			"accessories/more.com", "accessories/ulib.dll",
+			"accessories/msoe50.inf", "accessories/msimn.exe", "accessories/wab.exe", "accessories/msident.dll"},
 		"midi":       {"midi/gm.dls"},
 		"directplay": {"directplay/dplayx.dll", "directplay/dpwsockx.dll", "directplay/dplaysvr.exe"},
 		"mmc": {"mmc/mmc.exe", "mmc/mmcbase.dll", "mmc/mmcndmgr.dll", "mmc/mfc42u.dll",
-			"mmc/filemgmt.dll", "mmc/els.dll", "mmc/aclui.dll", "mmc/shrpubw.exe"},
+			"mmc/filemgmt.dll", "mmc/els.dll", "mmc/aclui.dll", "mmc/shrpubw.exe",
+			"mmc/certmgr.dll", "mmc/certcli.dll"},
 		"tasks":    {"tasks/mstask.dll"},
 		"security": {"security/wscui.cpl", "security/wuaucpl.cpl"},
 		"backup":   {"backup/ntbackup.exe", "backup/ntmsapi.dll", "mmc/mfc42u.dll"},
 		"restore":  {"restore/rstrui.exe"},
+		"camera":   {"camera/wiaservc.dll", "camera/wiashext.dll", "camera/wiasf.ax"},
+		"scan":     {"scan/twunk_16.exe", "scan/twunk_32.exe"},
 		"tour":     {"tour/tourstart.exe", "tour/mmTour/tour.exe", "tour/mmTour/intro.swf", "tour/htmlTour/default.htm"},
 	}
 	var out []string

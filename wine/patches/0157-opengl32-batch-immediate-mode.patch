@@ -29,6 +29,8 @@ driver's share of the render thread up from about 37% to 60%.
 tools/eeepc/glbench.c draws the same image with and without it.
 Scope: all programs; only how the listed calls reach the Unix side
 changes.
+Upstream: no: a tuning for slow processors, with an environment variable of
+ours to turn it off.
 ---
  dlls/opengl32/make_opengl    |  22 +++++-
  dlls/opengl32/private.h      |  51 +++++++++++++
@@ -40,10 +42,10 @@ changes.
  7 files changed, 297 insertions(+), 3 deletions(-)
 
 diff --git a/dlls/opengl32/make_opengl b/dlls/opengl32/make_opengl
-index e44e729..4d32d9e 100755
+index dd3283794..169e3bdd3 100755
 --- a/dlls/opengl32/make_opengl
 +++ b/dlls/opengl32/make_opengl
-@@ -1328,12 +1328,27 @@ print OUT "    unsigned int num_formats;\n";
+@@ -1830,6 +1830,20 @@ print OUT "    unsigned int num_formats;\n";
  print OUT "    unsigned int num_onscreen_formats;\n";
  print OUT "};\n\n";
  
@@ -64,14 +66,15 @@ index e44e729..4d32d9e 100755
  print OUT "enum unix_funcs\n";
  print OUT "{\n";
  print OUT "    unix_process_attach,\n";
- print OUT "    unix_thread_attach,\n";
- print OUT "    unix_process_detach,\n";
+@@ -1838,6 +1852,7 @@ print OUT "    unix_process_detach,\n";
+ print OUT "    unix_thread_detach,\n";
+ print OUT "    unix_set_root_context,\n";
  print OUT "    unix_get_pixel_formats,\n";
 +print OUT "    unix_gl_batch,\n";
  foreach (sort keys %wgl_functions)
  {
      next if defined $manual_win_functions{$_};
-@@ -1366,7 +1381,7 @@ print OUT "    UINT32 length;\n";
+@@ -1870,7 +1885,7 @@ print OUT "    UINT32 length;\n";
  print OUT "    char message[1];\n";
  print OUT "};\n\n";
  
@@ -80,43 +83,48 @@ index e44e729..4d32d9e 100755
  
  print OUT "#endif /* __WINE_OPENGL32_UNIXLIB_H */\n";
  close OUT;
-@@ -1530,6 +1545,7 @@ print OUT "    process_attach,\n";
- print OUT "    thread_attach,\n";
- print OUT "    process_detach,\n";
+@@ -2089,6 +2104,7 @@ print OUT "    process_detach,\n";
+ print OUT "    thread_detach,\n";
+ print OUT "    set_root_context,\n";
  print OUT "    get_pixel_formats,\n";
 +print OUT "    gl_batch,\n";
  foreach (sort keys %wgl_functions)
  {
      next if defined $manual_win_functions{$_};
-@@ -1552,7 +1568,8 @@ print OUT "C_ASSERT(ARRAYSIZE(__wine_unix_call_funcs) == funcs_count);\n\n";
- print OUT "#ifdef _WIN64\n\n";
- print OUT "extern NTSTATUS wow64_thread_attach( void *args );\n";
+@@ -2113,7 +2129,8 @@ print OUT "extern NTSTATUS wow64_thread_attach( void *args );\n";
  print OUT "extern NTSTATUS wow64_process_detach( void *args );\n";
+ print OUT "extern NTSTATUS wow64_thread_detach( void *args );\n";
+ print OUT "extern NTSTATUS wow64_set_root_context( void *args );\n\n";
 -print OUT "extern NTSTATUS wow64_get_pixel_formats( void *args );\n\n";
 +print OUT "extern NTSTATUS wow64_get_pixel_formats( void *args );\n";
 +print OUT "extern NTSTATUS wow64_gl_batch( void *args );\n\n";
  
  foreach (sort keys %wgl_functions)
  {
-@@ -1577,6 +1594,7 @@ print OUT "    process_attach,\n";
- print OUT "    wow64_thread_attach,\n";
- print OUT "    wow64_process_detach,\n";
+@@ -2140,6 +2157,7 @@ print OUT "    wow64_process_detach,\n";
+ print OUT "    wow64_thread_detach,\n";
+ print OUT "    wow64_set_root_context,\n";
  print OUT "    wow64_get_pixel_formats,\n";
 +print OUT "    wow64_gl_batch,\n";
  foreach (sort keys %wgl_functions)
  {
      next if defined $manual_win_functions{$_};
 diff --git a/dlls/opengl32/private.h b/dlls/opengl32/private.h
-index f40b6a2..449497d 100644
+index ca7132def..9606e663e 100644
 --- a/dlls/opengl32/private.h
 +++ b/dlls/opengl32/private.h
-@@ -28,8 +28,59 @@
- #include "winternl.h"
- #include "wingdi.h"
+@@ -29,6 +29,8 @@
+ #include "wine/opengl_driver.h"
+ #include "thunks.h"
  
 +#include "unixlib.h"
 +
- extern const void *extension_procs[];
+ struct registry_entry
+ {
+     const char *name;      /* name of the extension */
+@@ -38,6 +40,55 @@ struct registry_entry
+     enum opengl_extension extensions[4];
+ };
  
 +/* glReserved1 slot holding the thread's batch while it has calls waiting to be sent */
 +#define WINE_GL_RESERVED_BATCH_PENDING 6
@@ -168,53 +176,53 @@ index f40b6a2..449497d 100644
 +}
 +
  extern int WINAPI wglDescribePixelFormat( HDC hdc, int ipfd, UINT cjpfd, PIXELFORMATDESCRIPTOR *ppfd );
- 
- #endif /* __WINE_OPENGL32_PRIVATE_H */
+ extern BOOL get_pbuffer_from_handle( HPBUFFERARB handle, HPBUFFERARB *obj );
+ extern BOOL get_context_from_handle( HGLRC handle, HGLRC *obj );
 diff --git a/dlls/opengl32/unix_private.h b/dlls/opengl32/unix_private.h
-index ffae783..3cb6391 100644
+index 5acf70e57..a8acd6c27 100644
 --- a/dlls/opengl32/unix_private.h
 +++ b/dlls/opengl32/unix_private.h
-@@ -88,6 +88,7 @@ extern NTSTATUS process_attach( void *args );
- extern NTSTATUS thread_attach( void *args );
- extern NTSTATUS process_detach( void *args );
+@@ -91,6 +91,7 @@ extern NTSTATUS process_detach( void *args );
+ extern NTSTATUS thread_detach( void *args );
+ extern NTSTATUS set_root_context( void *args );
  extern NTSTATUS get_pixel_formats( void *args );
 +extern NTSTATUS gl_batch( void *args );
- extern void set_context_attribute( TEB *teb, GLenum name, const void *value, size_t size );
  extern void set_current_fbo( TEB *teb, GLenum target, GLuint framebuffer );
  extern GLuint get_default_fbo( TEB *teb, GLenum target );
+ extern void push_default_fbo( TEB *teb );
 diff --git a/dlls/opengl32/unix_thunks.c b/dlls/opengl32/unix_thunks.c
-index cac9ef8..accb4b9 100644
+index 3e89a5f9e..0e6213475 100644
 --- a/dlls/opengl32/unix_thunks.c
 +++ b/dlls/opengl32/unix_thunks.c
-@@ -30513,6 +30513,7 @@ const unixlib_entry_t __wine_unix_call_funcs[] =
-     thread_attach,
-     process_detach,
+@@ -27935,6 +27935,7 @@ const unixlib_entry_t __wine_unix_call_funcs[] =
+     thread_detach,
+     set_root_context,
      get_pixel_formats,
 +    gl_batch,
-     wgl_wglCopyContext,
-     wgl_wglCreateContext,
      wgl_wglDeleteContext,
-@@ -33620,6 +33621,7 @@ C_ASSERT(ARRAYSIZE(__wine_unix_call_funcs) == funcs_count);
- extern NTSTATUS wow64_thread_attach( void *args );
- extern NTSTATUS wow64_process_detach( void *args );
+     wgl_wglGetPixelFormat,
+     wgl_wglSetPixelFormat,
+@@ -31037,6 +31038,7 @@ extern NTSTATUS wow64_thread_detach( void *args );
+ extern NTSTATUS wow64_set_root_context( void *args );
+ 
  extern NTSTATUS wow64_get_pixel_formats( void *args );
 +extern NTSTATUS wow64_gl_batch( void *args );
  
- static NTSTATUS wow64_wgl_wglCopyContext( void *args )
+ static NTSTATUS wow64_wgl_wglDeleteContext( void *args )
  {
-@@ -86868,6 +86870,7 @@ const unixlib_entry_t __wine_unix_call_wow64_funcs[] =
-     wow64_thread_attach,
-     wow64_process_detach,
+@@ -81589,6 +81591,7 @@ const unixlib_entry_t __wine_unix_call_wow64_funcs[] =
+     wow64_thread_detach,
+     wow64_set_root_context,
      wow64_get_pixel_formats,
 +    wow64_gl_batch,
-     wow64_wgl_wglCopyContext,
-     wow64_wgl_wglCreateContext,
      wow64_wgl_wglDeleteContext,
+     wow64_wgl_wglGetPixelFormat,
+     wow64_wgl_wglSetPixelFormat,
 diff --git a/dlls/opengl32/unix_wgl.c b/dlls/opengl32/unix_wgl.c
-index ee899b1..8196566 100644
+index 8b938b8e8..28a3942e1 100644
 --- a/dlls/opengl32/unix_wgl.c
 +++ b/dlls/opengl32/unix_wgl.c
-@@ -2155,8 +2155,49 @@ NTSTATUS get_pixel_formats( void *args )
+@@ -1237,8 +1237,49 @@ NTSTATUS get_pixel_formats( void *args )
      return STATUS_SUCCESS;
  }
  
@@ -261,14 +269,14 @@ index ee899b1..8196566 100644
 +    return replay_batch( __wine_unix_call_wow64_funcs, ULongToPtr(params32->data), params32->size );
 +}
 +
- struct wow64_string_entry
- {
-     const char *str;
+ static pthread_mutex_t wgl_lock = PTHREAD_MUTEX_INITIALIZER;
+ 
+ NTSTATUS return_wow64_string( const void *str, PTR32 *wow64_str )
 diff --git a/dlls/opengl32/unixlib.h b/dlls/opengl32/unixlib.h
-index 2791b00..7e9a9e8 100644
+index a17c3d7c1..97a799b45 100644
 --- a/dlls/opengl32/unixlib.h
 +++ b/dlls/opengl32/unixlib.h
-@@ -25850,12 +25850,27 @@ struct get_pixel_formats_params
+@@ -25782,6 +25782,20 @@ struct get_pixel_formats_params
      unsigned int num_onscreen_formats;
  };
  
@@ -289,14 +297,15 @@ index 2791b00..7e9a9e8 100644
  enum unix_funcs
  {
      unix_process_attach,
-     unix_thread_attach,
-     unix_process_detach,
+@@ -25790,6 +25804,7 @@ enum unix_funcs
+     unix_thread_detach,
+     unix_set_root_context,
      unix_get_pixel_formats,
 +    unix_gl_batch,
-     unix_wglCopyContext,
-     unix_wglCreateContext,
      unix_wglDeleteContext,
-@@ -28970,6 +28985,6 @@ struct gl_debug_message_callback_params
+     unix_wglGetPixelFormat,
+     unix_wglSetPixelFormat,
+@@ -28896,6 +28911,6 @@ struct gl_debug_message_callback_params
      char message[1];
  };
  
@@ -305,7 +314,7 @@ index 2791b00..7e9a9e8 100644
  
  #endif /* __WINE_OPENGL32_UNIXLIB_H */
 diff --git a/dlls/opengl32/wgl.c b/dlls/opengl32/wgl.c
-index e18c5ee..b9f9671 100644
+index 2e07ccfdd..4c08b6674 100644
 --- a/dlls/opengl32/wgl.c
 +++ b/dlls/opengl32/wgl.c
 @@ -21,6 +21,7 @@
@@ -316,7 +325,7 @@ index e18c5ee..b9f9671 100644
  #include <math.h>
  
  #include "ntstatus.h"
-@@ -48,6 +49,163 @@ static const MAT2 identity = { {0,1},{0,0},{0,0},{0,1} };
+@@ -47,6 +48,163 @@ static const MAT2 identity = { {0,1},{0,0},{0,0},{0,1} };
  #define WINE_GL_RESERVED_FORMATS_PTR      3
  #define WINE_GL_RESERVED_FORMATS_NUM      4
  #define WINE_GL_RESERVED_FORMATS_ONSCREEN 5
@@ -478,11 +487,11 @@ index e18c5ee..b9f9671 100644
 +    return STATUS_SUCCESS;
 +}
  
- #ifndef _WIN64
- 
-@@ -1718,10 +1876,14 @@ BOOL WINAPI DllMain( HINSTANCE hinst, DWORD reason, LPVOID reserved )
-         .call_gl_debug_message_callback = (UINT_PTR)call_gl_debug_message_callback,
+ static CRITICAL_SECTION wgl_cs;
+ static CRITICAL_SECTION_DEBUG wgl_cs_debug = {
+@@ -3292,10 +3450,14 @@ BOOL WINAPI DllMain( HINSTANCE hinst, DWORD reason, LPVOID reserved )
      };
+     struct context *context;
      NTSTATUS status;
 +    char batch_env[8];
  
@@ -495,9 +504,9 @@ index e18c5ee..b9f9671 100644
          if ((status = __wine_init_unix_call()) ||
              (status = UNIX_CALL( process_attach, &params )))
          {
-@@ -1747,6 +1909,9 @@ BOOL WINAPI DllMain( HINSTANCE hinst, DWORD reason, LPVOID reserved )
-         /* fallthrough */
-     case DLL_THREAD_DETACH:
+@@ -3321,6 +3483,9 @@ BOOL WINAPI DllMain( HINSTANCE hinst, DWORD reason, LPVOID reserved )
+         UNIX_CALL( thread_detach, NULL );
+         if ((context = get_current_context())) context->base.current_tid = 0;
          free( NtCurrentTeb()->glReserved1[WINE_GL_RESERVED_FORMATS_PTR] );
 +        free( NtCurrentTeb()->glReserved1[WINE_GL_RESERVED_BATCH_BUFFER] );
 +        NtCurrentTeb()->glReserved1[WINE_GL_RESERVED_BATCH_BUFFER] = NULL;

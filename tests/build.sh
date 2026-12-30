@@ -5,7 +5,19 @@ root=$(cd -- "$(dirname -- "$0")/.." && pwd)
 # x86_64 too, e.g. to check the patches from 64-bit applications.
 out=${WIN4WINE_PROBES:-$root/.local/bridge}
 mkdir -p "$out"
+# The probes do not depend on each other: JOBS (default: the number of CPUs)
+# compile at once. A failure ends the script at the next compile, or at the end;
+# with KEEP_GOING=1 it only says so, for tests/compare-wines.sh.
+jobs=${JOBS:-$(nproc)}
 compile() {
+    while (($(jobs -rp | wc -l) >= jobs)); do wait -n; done
+    { compile_one "$@" || failed "$(basename "$1")"; } &
+    started+=($!)
+}
+started=()
+failed() { echo "Not built or failed: $1" >&2; [[ ${KEEP_GOING:-} == 1 ]]; }
+trap wait EXIT  # so that a failure leaves no half-written files
+compile_one() {
     local target=$1 temporary
     shift
     temporary=$(mktemp "$target.XXXXXX")
@@ -23,8 +35,11 @@ compile() {
 for name in shellhook title-change wine-restore exit-windows shell-activation shell-layout-sync wine-maximize workarea no-redraw button-size system-menu rebar print-window foreign-icons mono-advance text-vcenter taskbar-fonts nc-context-menu marlett-caption frame-control default-position ui-state screen-capture text-mask; do
     compile "$out/$name-test.exe" -municode "$root/tests/$name.c" -luser32 -lgdi32
 done
+# 32-bit only: it reads 32-bit loader data (Wine L0080)
+[[ ${MINGW_CC:-i686} != *i686* ]] || compile "$out/window-program-test.exe" -municode "$root/tests/window-program.c" -luser32 -lntdll
 compile "$out/size-move-snap-test.exe" "$root/tests/size-move-snap.c" -luser32
 compile "$out/file-acl-test.exe" -municode "$root/tests/file-acl.c" -ladvapi32
+compile "$out/twain-probe.exe" -municode "$root/tests/twain-probe.c" -luser32
 compile "$out/accounts-test.exe" -municode "$root/tests/accounts.c" -ladvapi32 -lnetapi32
 compile "$out/accounts-provider-test.exe" -municode "$root/tests/accounts-provider.c" -ladvapi32 -lnetapi32
 compile "$out/service-manager-test.exe" "$root/tests/service-manager.c" -ladvapi32
@@ -46,10 +61,16 @@ compile "$out/alt-tab-test.exe" -municode "$root/tests/alt-tab.c" -luser32
 compile "$out/console-scroll-test.exe" "$root/tests/console-scroll.c"
 compile "$out/show-cursor-test.exe" "$root/tests/show-cursor.c" -luser32 -lgdi32
 compile "$out/midi-synth-test.exe" "$root/tests/midi-synth.c" -lwinmm
+compile "$out/mapi-default-test.exe" "$root/tests/mapi-default.c" -ladvapi32
+# Run it as startmenu.exe, which gets XP's shell32 in the prefix
+compile "$out/send-to-test.exe" -municode "$root/tests/send-to.c" -lole32 -lshell32 -luuid -luser32
 compile "$out/ipx-test.exe" "$root/tests/ipx.c" -lws2_32
 # The mstask.h of MinGW has the documented API (Task Scheduler 1.0).
 compile "$out/scheduled-tasks-test.exe" "$root/tests/scheduled-tasks.c" -lole32 -luuid -ladvapi32
 compile "$out/directplay-test.exe" "$root/tests/directplay.c" -lole32 -luser32
+compile "$out/camera-test.exe" "$root/tests/camera.c" -lole32 -loleaut32 -lstrmiids
+compile "$out/wia-test.exe" "$root/tests/wia.c" -lole32 -loleaut32 -luuid -luser32
+compile "$out/wia-needs-test.exe" "$root/tests/wia-needs.c" -lole32 -loleaut32 -luuid -ladvapi32
 compile "$out/bluetooth-radio-test.exe" "$root/tests/bluetooth-radio.c" -lbthprops
 compile "$out/bluetooth-service-test.exe" "$root/tests/bluetooth-service.c" -lbthprops
 compile "$out/bluetooth-services-test.exe" "$root/tests/bluetooth-services.c" -lbthprops
@@ -59,6 +80,7 @@ compile "$out/part-black-test.exe" "$root/tests/part-black.c" -luxtheme -lgdi32 
 compile "$out/notify-icon-test.exe" "$root/tests/notify-icon.c" -luxtheme -lshell32 -lgdi32 -luser32
 compile "$out/tray-blink-test.exe" "$root/tests/tray-blink.c" -lshell32 -lgdi32 -luser32
 compile "$out/nonclient-metrics-test.exe" "$root/tests/nonclient-metrics.c" -luser32
+compile "$out/edit-scrollbar-test.exe" -municode "$root/tests/edit-scrollbar.c" -luser32 -lgdi32
 compile "$out/notification-balloon-test.exe" "$root/tests/notification-balloon.c" -lshell32 -luser32
 compile "$out/theme-threads-test.exe" "$root/tests/theme-threads.c" -luxtheme -lgdi32 -luser32
 compile "$out/menu-layout-test.exe" "$root/tests/menu-layout.c" -luser32 -lgdi32
@@ -93,16 +115,23 @@ compile "$out/caption-ncactivate-test.exe" "$root/tests/caption-ncactivate.c" -l
 compile "$out/cleartype-test.exe" -municode "$root/tests/cleartype.c" -luser32 -lgdi32 -ladvapi32
 compile "$out/icon-alpha-test.exe" "$root/tests/icon-alpha.c" -luser32 -lgdi32
 compile "$out/gl-perf-test.exe" "$root/tests/gl-perf.c" -lopengl32 -lgdi32 -luser32
+compile "$out/saver-preview-test.exe" "$root/tests/saver-preview.c" -luser32
 compile "$out/gl-child-test.exe" "$root/tests/gl-child.c" -lopengl32 -lgdi32 -luser32
 compile "$out/direct-drawing-test.exe" "$root/tests/direct-drawing.c" -lopengl32 -lgdi32 -luser32
 compile "$out/hung-window-test.exe" -municode "$root/tests/hung-window.c" -luser32 -lgdi32
 # NtCurrentTeb() reads %gs:0x30, which GCC takes for a read near address zero.
 compile "$out/gs-base-test.exe" -Wno-unused-parameter -Wno-array-bounds "$root/tests/gs-base.c"
 compile "$out/region-child-paint-test.exe" "$root/tests/region-child-paint.c" -lgdi32 -luser32
+compile "$out/oem-font-test.exe" "$root/tests/oem-font.c" -lgdi32 -luser32
 compile "$out/clip-exit-test.exe" "$root/tests/clip-exit.c" -luser32 -lgdi32
 compile "$out/shreg-set-path-test.exe" "$root/tests/shreg-set-path.c" -lshlwapi -ladvapi32
 compile "$out/netdrive-test.exe" "$root/tests/netdrive.c" -lmpr -ladvapi32
 compile "$out/netbrowse-test.exe" "$root/tests/netbrowse.c" -lmpr
+compile "$out/netfolders-test.exe" "$root/tests/netfolders.c" -lmpr -ladvapi32
+compile "$out/net-providers-test.exe" -municode "$root/tests/net-providers.c" -lmpr -ladvapi32
+compile "$out/net-provider-a.dll" -shared -Wl,--kill-at -DNAME='"a"' "$root/tests/net-providers.c"
+compile "$out/net-provider-b.dll" -shared -Wl,--kill-at -DNAME='"b"' "$root/tests/net-providers.c"
+compile "$out/url-unknown-protocol-test.exe" -municode "$root/tests/url-unknown-protocol.c" -lurlmon -lole32 -luuid
 compile "$out/netshare-test.exe" "$root/tests/netshare.c" -lnetapi32 -ladvapi32 -lole32 -loleaut32
 compile "$out/inherit-source-test.exe" "$root/tests/inherit-source.c" -ladvapi32
 compile "$out/home-rights-test.exe" -municode "$root/tests/home-rights.c" -ladvapi32
@@ -145,7 +174,20 @@ compile "$out/windows-folder-comctl32-test.exe" -municode \
     "$root/tests/windows-folder-comctl32.c" "$out/windows-folder-comctl32-res.o" -lcomctl32 -luser32
 
 compile "$out/volume-name-test.exe" "$root/tests/volume-name.c"
+# 32-bit only, as our IMAPI server's proxies are; the interfaces come from the widl of our Wine install (bridge-wm/build.sh)
+wine=$root/.local/wine-install
+if [[ ${MINGW_CC:-i686} == *i686* && -x $wine/bin/widl ]]; then
+    mkdir -p "$out/imapi"
+    for made in '-h -o imapi.h' '-u -o imapi_i.c'; do
+        # shellcheck disable=SC2086
+        (cd "$out/imapi" && "$wine/bin/widl" -m32 --win32 -I"$wine/include/wine/windows" $made "$root/xp-explorer/helpers/imapi.idl")
+    done
+    compile "$out/imapi-test.exe" -std=gnu11 -municode -I"$out/imapi" "$root/tests/imapi.c" "$out/imapi/imapi_i.c" \
+        -lole32 -loleaut32 -lshlwapi -luuid
+fi
 "${MINGW_WINDRES:-i686-w64-mingw32-windres}" "$root/tests/version-index.rc" "$out/version-index-res.o"
+"${MINGW_WINDRES:-i686-w64-mingw32-windres}" "$root/tests/class-small-icon.rc" "$out/class-small-icon-res.o"
+compile "$out/class-small-icon-test.exe" -municode "$root/tests/class-small-icon.c" "$out/class-small-icon-res.o" -lgdi32 -luser32
 compile "$out/perm-layers-test.exe" -municode "$root/tests/perm-layers.c" -ladvapi32
 compile "$out/version-index-test.exe" -municode "$root/tests/version-index.c" "$out/version-index-res.o"
 compile "$out/compat-version-test.exe" -municode "$root/tests/compat-version.c" -ladvapi32
@@ -165,7 +207,7 @@ compile "$out/print-changes-test.exe" "$root/tests/print-changes.c" -lwinspool
 compile "$out/print-list-test.exe" "$root/tests/print-list.c"
 
 # Synthetic strings exercise the source parser without reading theme assets.
-python3 "$root/tests/font_parser.py"
+python3 "$root/tests/font_parser.py" || failed font_parser.py
 
 # Self-authored activation manifest selects the public v6 Button API on XP.
 "${MINGW_WINDRES:-i686-w64-mingw32-windres}" -I "$root/tests" \
@@ -189,3 +231,8 @@ compile "$out/stretch-centres-test.exe" "$root/tests/stretch-centres.c" -lgdi32
 compile "$out/setupapi-delreg-test.exe" "$root/tests/setupapi-delreg.c" -lsetupapi -luser32 -ladvapi32
 compile "$out/registry-saved-test.exe" "$root/tests/registry-saved.c" -ladvapi32
 compile "$out/many-apartments-test.exe" "$root/tests/many-apartments.c" -lole32 -luuid
+compile "$out/embedded-interface-test.exe" "$root/tests/embedded-interface.c" -lrpcrt4 -lole32 -luuid
+compile "$out/browser-host-test.exe" "$root/tests/browser-host.c" -lurlmon -lole32 -loleaut32 -luuid -luser32 -ladvapi32
+compile "$out/system-stores-test.exe" "$root/tests/system-stores.c" -lcrypt32 -ladvapi32
+
+for pid in "${started[@]}"; do wait "$pid"; done

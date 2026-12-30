@@ -17,41 +17,43 @@ in 3 of 3 runs of both builds (32-bit within 10000 rounds, 64-bit at once);
 after, PASS in 3 of 3 of both. SimCity 2000 Special Edition's setup crashed
 every time before and reaches its 32-bit installer after.
 Scope: all x86-64 processes.
+Upstream: good: a race of every x86-64 processor without FSGSBASE; tests/gs-
+base.c shows it.
 ---
  dlls/ntdll/unix/signal_x86_64.c | 9 ++++++---
  1 file changed, 6 insertions(+), 3 deletions(-)
 
 diff --git a/dlls/ntdll/unix/signal_x86_64.c b/dlls/ntdll/unix/signal_x86_64.c
-index 62be480..fa89ec0 100644
+index ab01119a4..0af6e17f6 100644
 --- a/dlls/ntdll/unix/signal_x86_64.c
 +++ b/dlls/ntdll/unix/signal_x86_64.c
-@@ -2296,7 +2296,7 @@ static BOOL handle_syscall_trap( ucontext_t *sigcontext, siginfo_t *siginfo )
+@@ -2182,7 +2182,7 @@ static BOOL handle_syscall_trap( struct thread_data *data, ucontext_t *sigcontex
   *
   * Check for fault caused by invalid %gs value (some copy protection schemes mess with it).
   */
--static inline BOOL check_invalid_gsbase( ucontext_t *ucontext )
-+static inline BOOL check_invalid_gsbase( ucontext_t *ucontext, ULONG_PTR addr )
+-static inline BOOL check_invalid_gsbase( struct thread_data *data, ucontext_t *ucontext )
++static inline BOOL check_invalid_gsbase( struct thread_data *data, ucontext_t *ucontext, ULONG_PTR addr )
  {
      extern const void *__wine_syscall_dispatcher_gs_load_ptr;
      extern const void *__wine_unix_call_dispatcher_gs_load_ptr;
-@@ -2322,7 +2322,10 @@ static inline BOOL check_invalid_gsbase( ucontext_t *ucontext )
+@@ -2209,7 +2209,10 @@ static inline BOOL check_invalid_gsbase( struct thread_data *data, ucontext_t *u
      /* init_handler() has already reset GSBASE, we can't determine what it was before the signal */
  #endif
  
--    if (cur_gsbase == (ULONG_PTR)teb) return FALSE;
+-    if (cur_gsbase == (ULONG_PTR)data->teb) return FALSE;
 +    /* A correct base does not make an address as low as this, so the base was wrong when the
 +     * instruction ran.  The kernel can have restored it since: without FSGSBASE it does so when it
 +     * switches back to a thread that has a null selector in %gs. */
-+    if (cur_gsbase == (ULONG_PTR)teb && addr >= sizeof(TEB)) return FALSE;
++    if (cur_gsbase == (ULONG_PTR)data->teb && addr >= sizeof(TEB)) return FALSE;
  
      if (rip != __wine_syscall_dispatcher_gs_load_ptr && rip != __wine_unix_call_dispatcher_gs_load_ptr)
      {
-@@ -2432,7 +2435,7 @@ static void segv_handler( int signal, siginfo_t *siginfo, void *sigcontext )
-         rec.NumberParameters = 2;
-         rec.ExceptionInformation[0] = (ERROR_sig(ucontext) >> 1) & 0x09;
+@@ -2515,7 +2518,7 @@ static void segv_handler( int signal, siginfo_t *siginfo, void *_sigcontext )
+         rec.ExceptionInformation[0] = (ERROR_sig(sigcontext) >> 1) & 0x09;
          rec.ExceptionInformation[1] = (ULONG_PTR)siginfo->si_addr;
--        if (!virtual_handle_fault( &rec, (void *)RSP_sig(ucontext) ) || check_invalid_gsbase( ucontext ))
-+        if (!virtual_handle_fault( &rec, (void *)RSP_sig(ucontext) ) || check_invalid_gsbase( ucontext, (ULONG_PTR)siginfo->si_addr ))
+         if (!virtual_handle_fault( data, &rec, (void *)RSP_sig(sigcontext) ) ||
+-            check_invalid_gsbase( data, sigcontext ))
++            check_invalid_gsbase( data, sigcontext, (ULONG_PTR)siginfo->si_addr ))
          {
-             leave_handler( ucontext );
+             leave_handler( data, sigcontext );
              return;

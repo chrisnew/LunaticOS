@@ -3,7 +3,6 @@ package pins
 import (
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 )
@@ -39,38 +38,13 @@ const before = `Windows Registry Editor Version 5.00
 @="Outlook Express"
 `
 
-func TestParseMail(t *testing.T) {
-	m := parseMail(strings.ReplaceAll(before, "\n", "\r\n"))
-	if m.current != outlook || !m.opens || !reflect.DeepEqual(m.programs, []string{outlook, "Outlook Express"}) ||
-		!reflect.DeepEqual(m.stale, []string{nativeClient, "thunderbird"}) {
-		t.Errorf("parseMail = %+v", m)
+func TestOutlookOpens(t *testing.T) {
+	if !outlookOpens(strings.ReplaceAll(before, "\n", "\r\n")) {
+		t.Error("Outlook's program is not found")
 	}
-	// What the old step and Outlook's own start left: a name that opens nothing.
-	m = parseMail("[" + clientsKey + "\\Mail]\n@=\"Microsoft Outlook\"\n\n[" + clientsKey + "\\Mail\\Microsoft Outlook\\Protocols]\n")
-	if m.current != outlook || m.opens || m.programs != nil || m.stale != nil {
-		t.Errorf("parseMail of the remains = %+v", m)
-	}
-}
-
-func TestStandard(t *testing.T) {
-	const express = "Outlook Express"
-	both := []string{express, outlook}
-	for _, c := range []struct {
-		current, ours string
-		programs      []string
-		want          string
-	}{
-		{outlook, "thunderbird", both, outlook},
-		{express, "thunderbird", both, express},
-		{"thunderbird", "thunderbird", both, "thunderbird"},
-		{"thunderbird", "", both, outlook}, // uninstalled
-		{nativeClient, "", both[:1], ""},   // it has no program to open
-		{outlook, "", nil, ""},
-		{"", "", nil, ""},
-	} {
-		if got := (mailClients{programs: c.programs, current: c.current}).standard(c.ours); got != c.want {
-			t.Errorf("%q, %q, %q: standard = %q, want %q", c.current, c.ours, c.programs, got, c.want)
-		}
+	// What the step before 2026-12-29 and Outlook's own start left: a name that opens nothing.
+	if outlookOpens("[" + clientsKey + "\\Mail]\n@=\"Microsoft Outlook\"\n\n[" + clientsKey + "\\Mail\\Microsoft Outlook\\Protocols]\n@=\"\"\n") {
+		t.Error("a name without a program opens")
 	}
 }
 

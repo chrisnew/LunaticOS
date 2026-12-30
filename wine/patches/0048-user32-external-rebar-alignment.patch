@@ -10,17 +10,19 @@ clipping the address band; an explicit CCS_TOP starts at y=0
 Change: add the documented default CCS_TOP before creating a named child
 ReBarWindow32 whose style has no alignment; explicit styles are kept.
 Scope: only with WIN4WINE_EXTERNAL_SHELL.
+Upstream: no: behind the opt-in, a workaround for the native rebar in XP's
+shell.
 Old patches: 0011.
 ---
  dlls/user32/win.c | 10 ++++++++++
  1 file changed, 10 insertions(+)
 
 diff --git a/dlls/user32/win.c b/dlls/user32/win.c
-index cef0bee..fa43b4e 100644
+index bcf88ee21..b066c0cc3 100644
 --- a/dlls/user32/win.c
 +++ b/dlls/user32/win.c
-@@ -22,10 +22,12 @@
- #define WIN32_NO_STATUS
+@@ -21,10 +21,12 @@
+ #include "ntstatus.h"
  #include "user_private.h"
  #include "controls.h"
 +#include "commctrl.h"
@@ -32,7 +34,7 @@ index cef0bee..fa43b4e 100644
  
  WINE_DEFAULT_DEBUG_CHANNEL(win);
  
-@@ -308,6 +310,14 @@ HWND WIN_CreateWindowEx( CREATESTRUCTW *cs, LPCWSTR className, HINSTANCE module,
+@@ -286,6 +288,14 @@ HWND WIN_CreateWindowEx( CREATESTRUCTW *cs, LPCWSTR className, HINSTANCE module,
            cs->hwndParent, cs->hMenu, cs->hInstance, cs->lpCreateParams );
      if(TRACE_ON(win)) dump_window_styles( cs->style, cs->dwExStyle );
  

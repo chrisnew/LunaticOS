@@ -42,6 +42,12 @@
  * session/security.c): /usr/local/libexec/win4wine-updates and
  * /usr/share/polkit-1/actions/org.lunaticos.updates.policy.
  *
+ * And for the computer's certificates in XP's Certificates console
+ * (session/certificates-root.c, session/certificates.c): /usr/local/libexec/win4wine-certificates,
+ * /usr/share/polkit-1/actions/org.lunaticos.certificates.policy, and the hook
+ * /etc/ca-certificates/update.d/lunaticos-chromium, by which Chromium follows Debian's
+ * list. After a change the hook's program runs once, for what is in the list already.
+ *
  * An earlier version also wrote
  * /etc/polkit-1/rules.d/50-lunaticos-accounts.rules, which let USER change
  * accounts without a password: applying removes it, and so does --undo. USER
@@ -83,6 +89,13 @@
 
 #define UPDATES_HELPER "usr/local/libexec/win4wine-updates"
 #define UPDATES_ACTION "usr/share/polkit-1/actions/org.lunaticos.updates.policy"
+
+#define CERTIFICATES_HELPER "usr/local/libexec/win4wine-certificates"
+#define CERTIFICATES_ACTION "usr/share/polkit-1/actions/org.lunaticos.certificates.policy"
+/* (run-parts takes only names without a dot) */
+#define CERTIFICATES_HOOK "etc/ca-certificates/update.d/lunaticos-chromium"
+/* What the hook's program writes. */
+#define CERTIFICATES_POLICY "etc/chromium/policies/managed/lunaticos-certificates.json"
 
 #define POLICY_START \
     "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" \
@@ -153,6 +166,18 @@ static const char UPDATES_ACTION_TEXT[] =
            "Authentication is required to change Automatic Updates", "自動更新を変更するには認証が必要です",
            "/usr/local/libexec/win4wine-updates");
 
+static const char CERTIFICATES_ACTION_TEXT[] =
+    POLICY("org.lunaticos.certificates", "Change which certificates this computer trusts, from XP's Certificates",
+           "XP の [証明書] からこのコンピューターが信頼する証明書を変更します",
+           "Authentication is required to change which certificates this computer trusts",
+           "このコンピューターが信頼する証明書を変更するには認証が必要です",
+           "/usr/local/libexec/win4wine-certificates");
+static const char CERTIFICATES_HOOK_TEXT[] =
+    "#!/bin/sh\n"
+    "# LunaticOS: Chromium follows the certificates of update-ca-certificates\n"
+    "# (session/certificates-root.c).\n"
+    "[ ! -x /usr/local/libexec/win4wine-certificates ] || exec /usr/local/libexec/win4wine-certificates follow\n";
+
 /* The programs, each with the action it is run by. */
 static const struct {
     const char *path, *program, *action, *text;
@@ -163,8 +188,10 @@ static const struct {
     { FIREWALL_HELPER, "win4wine-firewall", FIREWALL_ACTION, FIREWALL_ACTION_TEXT },
     { RESTORE_HELPER, "win4wine-restore", RESTORE_ACTION, RESTORE_ACTION_TEXT },
     { UPDATES_HELPER, "win4wine-updates", UPDATES_ACTION, UPDATES_ACTION_TEXT },
+    { CERTIFICATES_HELPER, "win4wine-certificates", CERTIFICATES_ACTION, CERTIFICATES_ACTION_TEXT },
 };
-#define FILES (2 * G_N_ELEMENTS(PROGRAMS))
+/* Two for each program, and the hook. */
+#define FILES (2 * G_N_ELEMENTS(PROGRAMS) + 1)
 
 static const char *root_dir = "/";
 
@@ -216,6 +243,7 @@ static void wanted(const char *helpers, Wanted files[FILES])
         g_free(source);
         files[i * 2 + 1] = (Wanted){ PROGRAMS[i].action, g_strdup(PROGRAMS[i].text), strlen(PROGRAMS[i].text), 0644 };
     }
+    files[FILES - 1] = (Wanted){ CERTIFICATES_HOOK, g_strdup(CERTIFICATES_HOOK_TEXT), strlen(CERTIFICATES_HOOK_TEXT), 0755 };
 }
 
 static bool holds(const Wanted *file)
@@ -303,6 +331,8 @@ static void undo(void)
         remove_file(PROGRAMS[i].path);
         remove_file(PROGRAMS[i].action);
     }
+    remove_file(CERTIFICATES_HOOK);
+    remove_file(CERTIFICATES_POLICY);
     remove_file(OLD_RULE);
 }
 
@@ -355,6 +385,13 @@ int main(int argc, char **argv)
     if (!apply(files)) {
         puts("Accounts: set up already");
         return 0;
+    }
+    /* What is in the list of certificates already, for Chromium. */
+    if (!strcmp(root_dir, "/")) {
+        char *follow[] = { (char *)"/" CERTIFICATES_HELPER, (char *)"follow", NULL };
+        int status = 0;
+        if (!g_spawn_sync(NULL, follow, NULL, G_SPAWN_DEFAULT, NULL, NULL, NULL, NULL, &status, NULL) || status)
+            fputs("Certificates: Chromium's policy could not be written\n", stderr);
     }
     /* polkit reads its rules and actions again on its own: nothing to restart. */
     puts("Accounts: XP's User Accounts changes accounts, and Network Connections repairs a connection, "

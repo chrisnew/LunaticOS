@@ -120,6 +120,8 @@ Taken by the user on 2026-12-06:
 
 ### Classic logon
 
+Moved to [domain.md](domain.md), stage 1, on 2026-12-29. What was written here before:
+
 - User Accounts' "Use the Welcome screen" writes `LogonType` in the user's prefix; the greeter runs as LightDM's user and
   reads `/etc/win4wine/greeter.json`. Changing it needs administrator rights in XP too, so a small root helper, through the
   permission prompt, copies the choice to `greeter.json`. With `LogonType` = 0 the greeter shows "Press Ctrl+Alt+Delete to
@@ -141,7 +143,7 @@ Taken by the user on 2026-12-06:
 | 8 | Guest account with reset at log off | parked |
 | 9 | `wtsapi32` patch; XP's Task Manager with the Users tab (Disconnect, Connect, Log Off, Send Message) | parked |
 | 10 | Shut down and restart with others logged on: XP's warning, logind's polkit actions through the permission prompt | parked |
-| 11 | Classic logon (`LogonType` = 0): Ctrl+Alt+Del and "Log On to Windows" in the greeter, the setting copied by a root helper | parked |
+| 11 | Classic logon (`LogonType` = 0) | moved to [domain.md](domain.md), stage 1 (2026-12-29) |
 | 12 | Only if switching to the greeter is too slow on the EeePC: the greeter in C, sharing `xp-lock.c`'s drawing | parked |
 | 13 | Docs (architecture.md, design.md), showcase pictures from the EeePC, BUGS.md | parked |
 

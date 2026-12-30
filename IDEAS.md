@@ -34,6 +34,8 @@ File and Folder Tasks » "E-mail this file" (and Send To » Mail Recipient) only
 (Thunderbird, or whatever `xdg-email` picks) with the file attached: `xdg-email --attach FILE`, started from notimpl.c's
 Mail Recipient drop target.
 
+Done another way, on the bench 2026-12-30: [plans/send-to.md](plans/send-to.md) (XP's own `sendmail.dll`, and a mail provider of ours).
+
 ## Print pictures with a small preview tool
 
 Picture Tasks » "Print pictures" only said "Not implemented yet": XP's photo printing wizard needs mshtml
@@ -87,6 +89,13 @@ XP's own Compatibility tab in a program's Properties, and one of ours beside it:
 desktop, and processor features to hide or emulate (.NET 11 on the Atom).
 
 Planned, not built: [plans/compatibility-tab.md](plans/compatibility-tab.md).
+
+## Joining a domain, group policies and the classic logon
+
+LunaticOS as a member of an Active Directory domain that obeys its group policies, and XP's classic logon
+(Ctrl+Alt+Del, "Log On to Windows") for those who turn the Welcome screen off.
+
+Evaluated and specified, not built: [plans/domain.md](plans/domain.md).
 
 ## Linux Services
 

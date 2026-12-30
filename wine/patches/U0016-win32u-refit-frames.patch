@@ -36,10 +36,10 @@ Upstream: maybe: refitting every open window on SPI_SETNONCLIENTMETRICS is measu
  5 files changed, 68 insertions(+), 1 deletion(-)
 
 diff --git a/dlls/win32u/menu.c b/dlls/win32u/menu.c
-index 772139a..68f3add 100644
+index 67ea6999a..9454d84e0 100644
 --- a/dlls/win32u/menu.c
 +++ b/dlls/win32u/menu.c
-@@ -1955,9 +1955,18 @@ INT WINAPI NtUserTranslateAccelerator( HWND hwnd, HACCEL accel, MSG *msg )
+@@ -1984,9 +1984,18 @@ INT WINAPI NtUserTranslateAccelerator( HWND hwnd, HACCEL accel, MSG *msg )
      return (i < count);
  }
  
@@ -60,10 +60,10 @@ index 772139a..68f3add 100644
      HFONT ret = bold ? menu_font_bold : menu_font;
  
 diff --git a/dlls/win32u/message.c b/dlls/win32u/message.c
-index 681d75b..59b1a0d 100644
+index 5b60e2da5..3f83ab71e 100644
 --- a/dlls/win32u/message.c
 +++ b/dlls/win32u/message.c
-@@ -2302,6 +2302,9 @@ static LRESULT handle_internal_message( HWND hwnd, UINT msg, WPARAM wparam, LPAR
+@@ -2318,6 +2318,9 @@ static LRESULT handle_internal_message( HWND hwnd, UINT msg, WPARAM wparam, LPAR
      case WM_WINE_DESKWALLPAPER:
          reload_desk_wallpaper( hwnd );
          return 0;
@@ -74,10 +74,10 @@ index 681d75b..59b1a0d 100644
          reload_sys_colors();
          return 0;
 diff --git a/dlls/win32u/sysparams.c b/dlls/win32u/sysparams.c
-index 73cb444..a172ced 100644
+index defef9be3..97bb71fa7 100644
 --- a/dlls/win32u/sysparams.c
 +++ b/dlls/win32u/sysparams.c
-@@ -6062,6 +6062,56 @@ void reload_desk_wallpaper( HWND hwnd )
+@@ -6294,6 +6294,56 @@ void reload_desk_wallpaper( HWND hwnd )
      NtUserRedrawWindow( hwnd, NULL, 0, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN );
  }
  
@@ -134,7 +134,7 @@ index 73cb444..a172ced 100644
  /***********************************************************************
   *	     NtUserSystemParametersInfoForDpi   (win32u.@)
   */
-@@ -6360,6 +6410,8 @@ BOOL WINAPI NtUserSystemParametersInfo( UINT action, UINT val, void *ptr, UINT w
+@@ -6592,6 +6642,8 @@ BOOL WINAPI NtUserSystemParametersInfo( UINT action, UINT val, void *ptr, UINT w
                    set_entry( &entry_SMCAPTIONLOGFONT, 0, &nm->lfSmCaptionFont, winini ) &&
                    set_entry( &entry_STATUSLOGFONT, 0, &nm->lfStatusFont, winini ) &&
                    set_entry( &entry_MESSAGELOGFONT, 0, &nm->lfMessageFont, winini );
@@ -144,10 +144,10 @@ index 73cb444..a172ced 100644
          break;
      }
 diff --git a/dlls/win32u/win32u_private.h b/dlls/win32u/win32u_private.h
-index f0a55b0..4434f91 100644
+index 80d5e03f8..681995987 100644
 --- a/dlls/win32u/win32u_private.h
 +++ b/dlls/win32u/win32u_private.h
-@@ -113,6 +113,7 @@ extern UINT draw_nc_menu_bar( HDC hdc, RECT *rect, HWND hwnd );
+@@ -125,6 +125,7 @@ extern UINT draw_nc_menu_bar( HDC hdc, RECT *rect, HWND hwnd );
  extern void end_menu( HWND hwnd );
  extern HMENU get_menu( HWND hwnd );
  extern UINT get_menu_bar_height( HWND hwnd, UINT width, INT org_x, INT org_y );
@@ -155,19 +155,19 @@ index f0a55b0..4434f91 100644
  extern BOOL get_menu_info( HMENU handle, MENUINFO *info );
  extern INT get_menu_item_count( HMENU handle );
  extern UINT get_menu_state( HMENU handle, UINT item_id, UINT flags );
-@@ -160,6 +161,7 @@ extern DWORD get_dialog_base_units(void);
+@@ -176,6 +177,7 @@ extern DWORD get_dialog_base_units(void);
  extern LONG get_char_dimensions( HDC hdc, TEXTMETRICW *metric, int *height );
  extern HBITMAP get_display_bitmap(void);
  extern void reload_desk_wallpaper( HWND hwnd );
 +extern void reload_nc_metrics( HWND hwnd );
  extern INT get_display_depth( UNICODE_STRING *name );
  extern RECT get_display_rect( const WCHAR *display );
- extern UINT get_win_monitor_dpi( HWND hwnd, UINT *raw_dpi );
+ extern UINT get_win_monitor_dpi( HWND hwnd );
 diff --git a/include/ntuser.h b/include/ntuser.h
-index b681ba1..f93e637 100644
+index 68fb868b0..f53db64fc 100644
 --- a/include/ntuser.h
 +++ b/include/ntuser.h
-@@ -694,6 +694,7 @@ enum wine_internal_message
+@@ -689,6 +689,7 @@ enum wine_internal_message
      WM_WINE_SETWINDOWPLACEMENT,
      WM_WINE_DESKWALLPAPER,
      WM_WINE_SYSCOLORS,

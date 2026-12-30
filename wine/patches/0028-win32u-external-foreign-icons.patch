@@ -28,26 +28,29 @@ the other architecture's build (all four pairs pass; the class icon checks
 failed before).
 Scope: only with WIN4WINE_EXTERNAL_SHELL; the server protocol changes, so
 wineserver, ntdll and win32u must come from the same build.
+Upstream: no: behind the opt-in, and a server protocol of our own for the
+pixels of other processes' icons.
 Old patches: 0025.
 ---
- dlls/win32u/class.c            |  42 +++++-
+ dlls/win32u/class.c            |  24 +++-
  dlls/win32u/cursoricon.c       | 294 ++++++++++++++++++++++++++++++++++++++++-
  dlls/win32u/message.c          |  10 +-
- dlls/win32u/ntuser_private.h   |   2 +
- dlls/win32u/window.c           |   2 +
- include/wine/server_protocol.h |  51 ++++++-
- server/class.c                 |  23 +++-
- server/protocol.def            |  32 +++++
- server/request_handlers.h      |  11 ++
+ dlls/win32u/ntuser_private.h   |   1 +
+ dlls/win32u/window.c           |   1 +
+ include/wine/server_protocol.h |  54 +++++++-
+ server/class.c                 |   4 +
+ server/protocol.def            |  35 +++++
+ server/request_handlers.h      |  13 +-
  server/request_trace.h         |  24 ++++
  server/user.c                  |  83 +++++++++++-
- 11 files changed, 564 insertions(+), 10 deletions(-)
+ tools/make_requests            |   2 +-
+ 12 files changed, 533 insertions(+), 12 deletions(-)
 
 diff --git a/dlls/win32u/class.c b/dlls/win32u/class.c
-index dc1a42b..0252e30 100644
+index 3ebef66c4..9a2a7a592 100644
 --- a/dlls/win32u/class.c
 +++ b/dlls/win32u/class.c
-@@ -32,6 +32,7 @@
+@@ -31,6 +31,7 @@
  #include "ntuser_private.h"
  #include "wine/server.h"
  #include "wine/debug.h"
@@ -55,79 +58,66 @@ index dc1a42b..0252e30 100644
  
  WINE_DEFAULT_DEBUG_CHANNEL(class);
  WINE_DECLARE_DEBUG_CHANNEL(win);
-@@ -53,6 +54,8 @@ typedef struct tagCLASS
-     HICON        hIcon;         /* Default icon */
-     HICON        hIconSm;       /* Default small icon */
-     HICON        hIconSmIntern; /* Internal small icon, derived from hIcon */
-+    HICON        shared_icon;   /* class icons last given to the server (external shell) */
-+    HICON        shared_icon_sm;
-     HCURSOR      hCursor;       /* Default cursor */
-     HBRUSH       hbrBackground; /* Default background */
-     struct client_menu_name menu_name; /* Default menu name */
-@@ -818,6 +821,33 @@ static BOOL set_server_info( HWND hwnd, INT offset, LONG_PTR newval, UINT size,
+@@ -637,6 +638,7 @@ ATOM WINAPI NtUserRegisterClassExWOW( const WNDCLASSEXW *wc, UNICODE_STRING *nam
+             .instance   = wine_server_client_ptr( instance ),
+             .wndproc    = wine_server_client_ptr( wndproc ),
+             .menu_name  = wine_server_client_ptr( menu_name ),
++            .icon_internal = wine_server_user_handle( icon_internal ),
+         };
+         wine_server_add_data( req, &info, sizeof(info) );
+         req->client_ptr = wine_server_client_ptr( class );
+@@ -958,6 +960,12 @@ static ULONG_PTR set_class_long_size( HWND hwnd, INT offset, LONG_PTR newval, UI
+ 
+         NtUserDestroyCursor( class->icon_internal, 0 );
+         class->icon_internal = icon_small ? 0 : create_small_icon( icon );
++        if (win4wine_external_shell())
++        {
++            ULONG_PTR old;
++            server_set_class_info( hwnd, CLASS_ICON_INTERNAL, HandleToUlong( class->icon_internal ),
++                                   sizeof(LONG_PTR), &old, ansi );
++        }
+     }
+ 
+     release_class_ptr( class );
+@@ -992,7 +1000,7 @@ static ULONG_PTR get_class_long_size( HWND hwnd, INT offset, UINT size, BOOL ans
+ {
+     struct object_lock lock = OBJECT_LOCK_INIT;
+     const class_shm_t *class_shm;
+-    ULONG_PTR ret = 0;
++    ULONG_PTR ret = 0, internal = 0;
+     BOOL valid = TRUE;
+     NTSTATUS status;
+     CLASS *class;
+@@ -1008,7 +1016,10 @@ static ULONG_PTR get_class_long_size( HWND hwnd, INT offset, UINT size, BOOL ans
+         case GCL_CBWNDEXTRA:     ret = class_shm->info.win_extra; break;
+         case GCLP_HMODULE:       ret = class_shm->info.instance; break;
+         case GCLP_HICON:         ret = class_shm->info.icon; break;
+-        case GCLP_HICONSM:       ret = class_shm->info.icon_small; break;
++        case GCLP_HICONSM:
++            ret = class_shm->info.icon_small;
++            internal = class_shm->info.icon_internal;
++            break;
+         case GCLP_HCURSOR:       ret = class_shm->info.cursor; break;
+         case GCLP_HBRBACKGROUND: ret = class_shm->info.background; break;
+         case GCLP_MENUNAME:      ret = (ULONG_PTR)wine_server_get_ptr( class_shm->info.menu_name ); break;
+@@ -1033,8 +1044,13 @@ static ULONG_PTR get_class_long_size( HWND hwnd, INT offset, UINT size, BOOL ans
+     if (offset == GCLP_WNDPROC) return (ULONG_PTR)get_winproc( (WNDPROC)ret, ansi );
+     if (offset == GCLP_HICONSM && !ret && (class = get_class_ptr( hwnd, FALSE )))
+     {
+-        ret = (UINT_PTR)class->icon_internal;
+-        release_class_ptr( class );
++        if (class != OBJ_OTHER_PROCESS)
++        {
++            ret = (UINT_PTR)class->icon_internal;
++            release_class_ptr( class );
++        }
++        /* As on Windows, the XP taskbar gets the small icon that the owner made of the large one. */
++        else if (win4wine_external_shell()) ret = internal;
+     }
      return ret;
  }
- 
-+/* With an external shell, give the class icons to the server, so that the
-+ * XP taskbar in another process reads them with GetClassLongPtr as on
-+ * Windows; it otherwise finds an application's file through its PEB, which
-+ * a 32-bit taskbar cannot read in a 64-bit process. CLASS is the window's
-+ * local class, or NULL to look it up. Called without the user lock. */
-+void share_class_icons( HWND hwnd, CLASS *class )
-+{
-+    HICON icon, small_icon;
-+    ULONG_PTR old;
-+
-+    if (!win4wine_external_shell()) return;
-+    if (class) user_lock();
-+    else if (!(class = get_class_ptr( hwnd, FALSE )) || class == OBJ_OTHER_PROCESS) return;
-+    icon = class->hIcon;
-+    small_icon = class->hIconSm ? class->hIconSm : class->hIconSmIntern;
-+    if (icon == class->shared_icon && small_icon == class->shared_icon_sm)
-+    {
-+        release_class_ptr( class );
-+        return;
-+    }
-+    class->shared_icon = icon;
-+    class->shared_icon_sm = small_icon;
-+    release_class_ptr( class );
-+    set_server_info( hwnd, GCLP_HICON, HandleToUlong( icon ), sizeof(LONG_PTR), &old );
-+    set_server_info( hwnd, GCLP_HICONSM, HandleToUlong( small_icon ), sizeof(LONG_PTR), &old );
-+}
-+
- static ULONG_PTR set_class_long_size( HWND hwnd, INT offset, LONG_PTR newval, UINT size, BOOL ansi )
- {
-     ULONG_PTR retval = 0;
-@@ -926,6 +956,7 @@ static ULONG_PTR set_class_long_size( HWND hwnd, INT offset, LONG_PTR newval, UI
-         break;
-     }
-     release_class_ptr( class );
-+    if (offset == GCLP_HICON || offset == GCLP_HICONSM) share_class_icons( hwnd, NULL );
-     return retval;
- }
- 
-@@ -1022,10 +1053,17 @@ static ULONG_PTR get_class_long_size( HWND hwnd, INT offset, UINT size, BOOL ans
-             {
-                 switch (offset)
-                 {
--                case GCLP_HBRBACKGROUND:
--                case GCLP_HCURSOR:
-                 case GCLP_HICON:
-                 case GCLP_HICONSM:
-+                    /* Shared by share_class_icons in the owner. */
-+                    if (win4wine_external_shell())
-+                    {
-+                        retvalue = reply->info;
-+                        break;
-+                    }
-+                    /* fall through */
-+                case GCLP_HBRBACKGROUND:
-+                case GCLP_HCURSOR:
-                 case GCLP_WNDPROC:
-                 case GCLP_MENUNAME:
-                     FIXME( "offset %d not supported on other process window %p\n", offset, hwnd );
 diff --git a/dlls/win32u/cursoricon.c b/dlls/win32u/cursoricon.c
-index 8865400..217ac59 100644
+index 1dfcb6e23..8360a55cd 100644
 --- a/dlls/win32u/cursoricon.c
 +++ b/dlls/win32u/cursoricon.c
 @@ -33,6 +33,7 @@
@@ -156,9 +146,9 @@ index 8865400..217ac59 100644
 +static struct list foreign_icons = LIST_INIT( foreign_icons );
 +static unsigned int foreign_count;
  
- static struct cursoricon_object *get_icon_ptr( HICON handle )
- {
-@@ -74,6 +81,288 @@ static struct cursoricon_object *get_icon_ptr( HICON handle )
+ static LONG has_set_cursor = 0;
+ 
+@@ -76,6 +83,288 @@ static struct cursoricon_object *get_icon_ptr( HICON handle )
      return obj;
  }
  
@@ -447,7 +437,7 @@ index 8865400..217ac59 100644
  BOOL process_wine_setcursor( HWND hwnd, HWND window, HCURSOR handle )
  {
      TRACE( "hwnd %p, window %p, hcursor %p\n", hwnd, window, handle );
-@@ -163,7 +452,7 @@ static struct cursoricon_object *get_icon_frame_ptr( HICON handle, UINT step )
+@@ -169,7 +458,7 @@ static struct cursoricon_object *get_icon_frame_ptr( HICON handle, UINT step )
  {
      struct cursoricon_object *obj, *ret;
  
@@ -456,7 +446,7 @@ index 8865400..217ac59 100644
      if (!obj->is_ani) return obj;
      if (step >= obj->ani.num_steps)
      {
-@@ -342,6 +631,7 @@ BOOL WINAPI NtUserSetCursorIconData( HCURSOR cursor, UNICODE_STRING *module, UNI
+@@ -348,6 +637,7 @@ BOOL WINAPI NtUserSetCursorIconData( HCURSOR cursor, UNICODE_STRING *module, UNI
          }
      }
  
@@ -464,7 +454,7 @@ index 8865400..217ac59 100644
      release_user_handle_ptr( obj );
      return TRUE;
  }
-@@ -480,7 +770,7 @@ BOOL WINAPI NtUserGetIconInfo( HICON icon, ICONINFO *info, UNICODE_STRING *modul
+@@ -487,7 +777,7 @@ BOOL WINAPI NtUserGetIconInfo( HICON icon, ICONINFO *info, UNICODE_STRING *modul
      struct cursoricon_object *obj, *frame_obj;
      BOOL ret = TRUE;
  
@@ -474,10 +464,10 @@ index 8865400..217ac59 100644
          RtlSetLastWin32Error( ERROR_INVALID_CURSOR_HANDLE );
          return FALSE;
 diff --git a/dlls/win32u/message.c b/dlls/win32u/message.c
-index 58eeb04..4cc7dd2 100644
+index f974ccbeb..9036b1369 100644
 --- a/dlls/win32u/message.c
 +++ b/dlls/win32u/message.c
-@@ -37,6 +37,7 @@
+@@ -36,6 +36,7 @@
  #include "dde.h"
  #include "immdev.h"
  #include "wine/debug.h"
@@ -485,7 +475,7 @@ index 58eeb04..4cc7dd2 100644
  
  WINE_DEFAULT_DEBUG_CHANNEL(msg);
  WINE_DECLARE_DEBUG_CHANNEL(key);
-@@ -934,6 +935,9 @@ static BOOL unpack_message( HWND hwnd, UINT message, WPARAM *wparam, LPARAM *lpa
+@@ -933,6 +934,9 @@ static BOOL unpack_message( HWND hwnd, UINT message, WPARAM *wparam, LPARAM *lpa
      case WM_NOTIFY:
          /* WM_NOTIFY cannot be sent across processes (MSDN) */
          return FALSE;
@@ -495,7 +485,7 @@ index 58eeb04..4cc7dd2 100644
      case WM_NCPAINT:
          if (*wparam <= 1) return TRUE;
          FIXME( "WM_NCPAINT hdc unpacking not supported\n" );
-@@ -961,7 +965,6 @@ static BOOL unpack_message( HWND hwnd, UINT message, WPARAM *wparam, LPARAM *lpa
+@@ -960,7 +964,6 @@ static BOOL unpack_message( HWND hwnd, UINT message, WPARAM *wparam, LPARAM *lpa
      case WM_PAINTCLIPBOARD:
      case WM_SIZECLIPBOARD:
      /* these contain HICON */
@@ -503,7 +493,7 @@ index 58eeb04..4cc7dd2 100644
      case WM_SETICON:
      case WM_QUERYDRAGICON:
      case WM_QUERYPARKICON:
-@@ -1286,6 +1289,10 @@ static size_t pack_message( HWND hwnd, UINT message, WPARAM wparam, LPARAM lpara
+@@ -1285,6 +1288,10 @@ static size_t pack_message( HWND hwnd, UINT message, WPARAM wparam, LPARAM lpara
          push_data( data, (LPVOID)h_extra->lparam, sizeof(MSLLHOOKSTRUCT) );
          return 0;
      }
@@ -514,7 +504,7 @@ index 58eeb04..4cc7dd2 100644
      case WM_NCPAINT:
          if (wparam <= 1) return 0;
          FIXME( "WM_NCPAINT hdc packing not supported yet\n" );
-@@ -1314,7 +1321,6 @@ static size_t pack_message( HWND hwnd, UINT message, WPARAM wparam, LPARAM lpara
+@@ -1313,7 +1320,6 @@ static size_t pack_message( HWND hwnd, UINT message, WPARAM wparam, LPARAM lpara
      case WM_PAINTCLIPBOARD:
      case WM_SIZECLIPBOARD:
      /* these contain HICON */
@@ -523,18 +513,10 @@ index 58eeb04..4cc7dd2 100644
      case WM_QUERYDRAGICON:
      case WM_QUERYPARKICON:
 diff --git a/dlls/win32u/ntuser_private.h b/dlls/win32u/ntuser_private.h
-index ec6cf02..77480ae 100644
+index 3a9dfa2f3..415c499a7 100644
 --- a/dlls/win32u/ntuser_private.h
 +++ b/dlls/win32u/ntuser_private.h
-@@ -186,6 +186,7 @@ WNDPROC alloc_winproc( WNDPROC func, BOOL ansi );
- BOOL is_winproc_unicode( WNDPROC proc, BOOL def_val );
- DWORD get_class_long( HWND hwnd, INT offset, BOOL ansi );
- WNDPROC get_class_winproc( struct tagCLASS *class );
-+void share_class_icons( HWND hwnd, struct tagCLASS *class );
- ULONG_PTR get_class_long_ptr( HWND hwnd, INT offset, BOOL ansi );
- WORD get_class_word( HWND hwnd, INT offset );
- DLGPROC get_dialog_proc( DLGPROC proc, BOOL ansi );
-@@ -233,6 +234,7 @@ void *free_user_handle( HANDLE handle, unsigned short type );
+@@ -227,6 +227,7 @@ void *free_user_handle( HANDLE handle, unsigned short type );
  void *get_user_handle_ptr( HANDLE handle, unsigned short type );
  void release_user_handle_ptr( void *ptr );
  void *next_thread_user_object( UINT tid, HANDLE *handle, unsigned short type );
@@ -543,10 +525,10 @@ index ec6cf02..77480ae 100644
  
  static inline UINT win_get_flags( HWND hwnd )
 diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
-index 4bceb90..16a82a2 100644
+index 1238cff28..9368dcc1b 100644
 --- a/dlls/win32u/window.c
 +++ b/dlls/win32u/window.c
-@@ -245,6 +245,7 @@ static void set_user_handle_ptr( HANDLE handle, void *ptr )
+@@ -263,6 +263,7 @@ static void set_user_handle_ptr( HANDLE handle, void *ptr )
  void release_user_handle_ptr( void *ptr )
  {
      assert( ptr && ptr != OBJ_OTHER_PROCESS );
@@ -554,16 +536,8 @@ index 4bceb90..16a82a2 100644
      user_unlock();
  }
  
-@@ -5534,6 +5535,7 @@ static WND *create_window_handle( HWND parent, HWND owner, UNICODE_STRING *name,
-         }
-     }
- 
-+    if (class) share_class_icons( handle, class );
-     user_lock();
- 
-     win->handle     = handle;
 diff --git a/include/wine/server_protocol.h b/include/wine/server_protocol.h
-index dc1ceeb..380d0ac 100644
+index 68a40492a..26194d92d 100644
 --- a/include/wine/server_protocol.h
 +++ b/include/wine/server_protocol.h
 @@ -58,6 +58,21 @@ struct request_max_size
@@ -588,7 +562,18 @@ index dc1ceeb..380d0ac 100644
  union debug_event_data
  {
      int code;
-@@ -6159,6 +6174,34 @@ struct d3dkmt_mutex_release_reply
+@@ -1057,7 +1072,10 @@ struct class_info
+     mod_handle_t         instance;
+     client_ptr_t         wndproc;
+     client_ptr_t         menu_name;
++    user_handle_t        icon_internal;
++    int                  __pad;
+ };
++#define CLASS_ICON_INTERNAL (-1000)
+ 
+ typedef volatile struct
+ {
+@@ -6269,6 +6287,34 @@ struct alpc_create_port_reply
  };
  
  
@@ -623,95 +608,53 @@ index dc1ceeb..380d0ac 100644
  enum request
  {
      REQ_new_process,
-@@ -6467,6 +6510,8 @@ enum request
-     REQ_d3dkmt_object_open_name,
-     REQ_d3dkmt_mutex_acquire,
-     REQ_d3dkmt_mutex_release,
+@@ -6578,6 +6624,8 @@ enum request
+     REQ_d3dkmt_sync_wait,
+     REQ_d3dkmt_sync_signal,
+     REQ_alpc_create_port,
 +    REQ_set_shared_icon,
 +    REQ_get_shared_icon,
      REQ_NB_REQUESTS
  };
  
-@@ -6780,6 +6825,8 @@ union generic_request
-     struct d3dkmt_object_open_name_request d3dkmt_object_open_name_request;
-     struct d3dkmt_mutex_acquire_request d3dkmt_mutex_acquire_request;
-     struct d3dkmt_mutex_release_request d3dkmt_mutex_release_request;
+@@ -6892,6 +6940,8 @@ union generic_request
+     struct d3dkmt_sync_wait_request d3dkmt_sync_wait_request;
+     struct d3dkmt_sync_signal_request d3dkmt_sync_signal_request;
+     struct alpc_create_port_request alpc_create_port_request;
 +    struct set_shared_icon_request set_shared_icon_request;
 +    struct get_shared_icon_request get_shared_icon_request;
  };
  union generic_reply
  {
-@@ -7091,8 +7138,10 @@ union generic_reply
-     struct d3dkmt_object_open_name_reply d3dkmt_object_open_name_reply;
-     struct d3dkmt_mutex_acquire_reply d3dkmt_mutex_acquire_reply;
-     struct d3dkmt_mutex_release_reply d3dkmt_mutex_release_reply;
+@@ -7204,8 +7254,10 @@ union generic_reply
+     struct d3dkmt_sync_wait_reply d3dkmt_sync_wait_reply;
+     struct d3dkmt_sync_signal_reply d3dkmt_sync_signal_reply;
+     struct alpc_create_port_reply alpc_create_port_reply;
 +    struct set_shared_icon_reply set_shared_icon_reply;
 +    struct get_shared_icon_reply get_shared_icon_reply;
  };
  
--#define SERVER_PROTOCOL_VERSION 930
-+#define SERVER_PROTOCOL_VERSION 931
+-#define SERVER_PROTOCOL_VERSION 993
++#define SERVER_PROTOCOL_VERSION 994
  
  #endif /* __WINE_WINE_SERVER_PROTOCOL_H */
 diff --git a/server/class.c b/server/class.c
-index 64c789f..235248b 100644
+index 33ba1aec2..b3fe7261f 100644
 --- a/server/class.c
 +++ b/server/class.c
-@@ -49,6 +49,8 @@ struct window_class
-     atom_t              atom;            /* class atom for versioned class */
-     client_ptr_t        client_ptr;      /* pointer to class in client address space */
-     class_shm_t        *shared;          /* class in session shared memory */
-+    user_handle_t       icon;            /* class icons, set by the owner for other processes */
-+    user_handle_t       icon_small;
- };
- 
- C_ASSERT( sizeof(class_shm_t) == offsetof(class_shm_t, extra[0]) );
-@@ -63,6 +65,7 @@ static struct window_class *create_class( struct process *process, int local, st
-     class->process = (struct process *)grab_object( process );
-     class->count = 0;
-     class->local = local;
-+    class->icon = class->icon_small = 0;
- 
-     if (!(class->shared = alloc_shared_object( offsetof(class_shm_t, extra[cls_extra]) ))) goto failed;
-     SHARED_WRITE_BEGIN( class->shared, class_shm_t )
-@@ -311,6 +314,14 @@ DECL_HANDLER(set_class_info)
-             reply->old_info = shared->instance;
-             shared->instance = req->new_info;
+@@ -371,6 +371,10 @@ DECL_HANDLER(set_class_info)
+             reply->old_info = shared->info.icon_small;
+             shared->info.icon_small = req->new_info;
              break;
-+        case GCLP_HICON:
-+            reply->old_info = class->icon;
-+            class->icon = req->new_info;
++        case CLASS_ICON_INTERNAL:
++            reply->old_info = shared->info.icon_internal;
++            shared->info.icon_internal = req->new_info;
 +            break;
-+        case GCLP_HICONSM:
-+            reply->old_info = class->icon_small;
-+            class->icon_small = req->new_info;
-+            break;
-         default:
-             if (req->size > sizeof(req->new_info) || req->offset < 0 ||
-                 req->offset > class->shared->cls_extra - (int)req->size)
-@@ -336,10 +347,18 @@ DECL_HANDLER(get_class_info)
- 
-     switch (req->offset)
-     {
--    case GCLP_HBRBACKGROUND:
--    case GCLP_HCURSOR:
-     case GCLP_HICON:
-     case GCLP_HICONSM:
-+        /* Only owners that shared their class icons answer; otherwise as before. */
-+        if (class->icon || class->icon_small)
-+        {
-+            reply->info = req->offset == GCLP_HICON ? class->icon : class->icon_small;
-+            break;
-+        }
-+        set_win32_error( ERROR_INVALID_HANDLE );
-+        break;
-+    case GCLP_HBRBACKGROUND:
-+    case GCLP_HCURSOR:
-     case GCLP_WNDPROC:
-     case GCLP_MENUNAME:
-         /* not supported */
+         case GCLP_MENUNAME:
+             reply->old_info = shared->info.menu_name;
+             shared->info.menu_name = req->new_info;
 diff --git a/server/protocol.def b/server/protocol.def
-index 0ac6429..72a8766 100644
+index 69e348b5b..2f4079434 100644
 --- a/server/protocol.def
 +++ b/server/protocol.def
 @@ -73,6 +73,21 @@ struct request_max_size
@@ -736,9 +679,20 @@ index 0ac6429..72a8766 100644
  /* debug event data */
  union debug_event_data
  {
-@@ -4271,3 +4286,20 @@ enum inproc_sync_type
-     data_size_t         runtime_size;   /* size of client runtime data */
-     VARARG(runtime,bytes);              /* client runtime data */
+@@ -1073,7 +1088,10 @@ struct class_info
+     mod_handle_t         instance;           /* module instance */
+     client_ptr_t         wndproc;            /* class window proc */
+     client_ptr_t         menu_name;          /* pointer to menu name in client address space */
++    user_handle_t        icon_internal;      /* small icon that the owner derived from icon */
++    int                  __pad;
+ };
++#define CLASS_ICON_INTERNAL (-1000)  /* offset of icon_internal in set_class_info, beside GCLP_* */
+ 
+ typedef volatile struct
+ {
+@@ -4375,3 +4393,20 @@ struct fd_desc
+ @REPLY
+     obj_handle_t        handle;         /* handle to the ALPC port */
  @END
 +
 +
@@ -758,31 +712,40 @@ index 0ac6429..72a8766 100644
 +    VARARG(data,bytes);
 +@END
 diff --git a/server/request_handlers.h b/server/request_handlers.h
-index 42eb7da..ca45db8 100644
+index 5b83f7da8..5f74fe71e 100644
 --- a/server/request_handlers.h
 +++ b/server/request_handlers.h
-@@ -313,6 +313,8 @@ DECL_HANDLER(d3dkmt_share_objects);
- DECL_HANDLER(d3dkmt_object_open_name);
- DECL_HANDLER(d3dkmt_mutex_acquire);
- DECL_HANDLER(d3dkmt_mutex_release);
+@@ -314,6 +314,8 @@ DECL_HANDLER(d3dkmt_mutex_release);
+ DECL_HANDLER(d3dkmt_sync_wait);
+ DECL_HANDLER(d3dkmt_sync_signal);
+ DECL_HANDLER(alpc_create_port);
 +DECL_HANDLER(set_shared_icon);
 +DECL_HANDLER(get_shared_icon);
  
  typedef void (*req_handler)( const void *req, void *reply );
  static const req_handler req_handlers[REQ_NB_REQUESTS] =
-@@ -623,6 +625,8 @@ static const req_handler req_handlers[REQ_NB_REQUESTS] =
-     (req_handler)req_d3dkmt_object_open_name,
-     (req_handler)req_d3dkmt_mutex_acquire,
-     (req_handler)req_d3dkmt_mutex_release,
+@@ -625,6 +627,8 @@ static const req_handler req_handlers[REQ_NB_REQUESTS] =
+     (req_handler)req_d3dkmt_sync_wait,
+     (req_handler)req_d3dkmt_sync_signal,
+     (req_handler)req_alpc_create_port,
 +    (req_handler)req_set_shared_icon,
 +    (req_handler)req_get_shared_icon,
  };
  
  C_ASSERT( sizeof(abstime_t) == 8 );
-@@ -2373,3 +2377,10 @@ C_ASSERT( offsetof(struct d3dkmt_mutex_release_request, key_value) == 20 );
- C_ASSERT( offsetof(struct d3dkmt_mutex_release_request, fence_value) == 24 );
- C_ASSERT( offsetof(struct d3dkmt_mutex_release_request, runtime_size) == 32 );
- C_ASSERT( sizeof(struct d3dkmt_mutex_release_request) == 40 );
+@@ -646,7 +650,7 @@ C_ASSERT( sizeof(object_id_t) == 8 );
+ C_ASSERT( sizeof(process_id_t) == 4 );
+ C_ASSERT( sizeof(short int) == 2 );
+ C_ASSERT( sizeof(struct async_data) == 40 );
+-C_ASSERT( sizeof(struct class_info) == 56 );
++C_ASSERT( sizeof(struct class_info) == 64 );
+ C_ASSERT( sizeof(struct context_data) == 1712 );
+ C_ASSERT( sizeof(struct cursor_pos) == 24 );
+ C_ASSERT( sizeof(struct fd_desc) == 24 );
+@@ -2386,3 +2390,10 @@ C_ASSERT( offsetof(struct alpc_create_port_request, max_msg_len) == 16 );
+ C_ASSERT( sizeof(struct alpc_create_port_request) == 24 );
+ C_ASSERT( offsetof(struct alpc_create_port_reply, handle) == 8 );
+ C_ASSERT( sizeof(struct alpc_create_port_reply) == 16 );
 +C_ASSERT( offsetof(struct set_shared_icon_request, handle) == 12 );
 +C_ASSERT( sizeof(struct set_shared_icon_request) == 16 );
 +C_ASSERT( offsetof(struct get_shared_icon_request, handle) == 12 );
@@ -791,11 +754,11 @@ index 42eb7da..ca45db8 100644
 +C_ASSERT( offsetof(struct get_shared_icon_reply, size) == 12 );
 +C_ASSERT( sizeof(struct get_shared_icon_reply) == 16 );
 diff --git a/server/request_trace.h b/server/request_trace.h
-index ec36688..579e256 100644
+index dfe8f3e98..33454364c 100644
 --- a/server/request_trace.h
 +++ b/server/request_trace.h
-@@ -3508,6 +3508,24 @@ static void dump_d3dkmt_mutex_release_request( const struct d3dkmt_mutex_release
-     dump_varargs_bytes( ", runtime=", cur_size );
+@@ -3530,6 +3530,24 @@ static void dump_alpc_create_port_reply( const struct alpc_create_port_reply *re
+     fprintf( stderr, " handle=%04x", req->handle );
  }
  
 +static void dump_set_shared_icon_request( const struct set_shared_icon_request *req )
@@ -819,38 +782,38 @@ index ec36688..579e256 100644
  typedef void (*dump_func)( const void *req );
  
  static const dump_func req_dumpers[REQ_NB_REQUESTS] =
-@@ -3818,6 +3836,8 @@ static const dump_func req_dumpers[REQ_NB_REQUESTS] =
-     (dump_func)dump_d3dkmt_object_open_name_request,
-     (dump_func)dump_d3dkmt_mutex_acquire_request,
-     (dump_func)dump_d3dkmt_mutex_release_request,
+@@ -3841,6 +3859,8 @@ static const dump_func req_dumpers[REQ_NB_REQUESTS] =
+     (dump_func)dump_d3dkmt_sync_wait_request,
+     (dump_func)dump_d3dkmt_sync_signal_request,
+     (dump_func)dump_alpc_create_port_request,
 +    (dump_func)dump_set_shared_icon_request,
 +    (dump_func)dump_get_shared_icon_request,
  };
  
  static const dump_func reply_dumpers[REQ_NB_REQUESTS] =
-@@ -4128,6 +4148,8 @@ static const dump_func reply_dumpers[REQ_NB_REQUESTS] =
-     (dump_func)dump_d3dkmt_object_open_name_reply,
-     (dump_func)dump_d3dkmt_mutex_acquire_reply,
+@@ -4152,6 +4172,8 @@ static const dump_func reply_dumpers[REQ_NB_REQUESTS] =
+     (dump_func)dump_d3dkmt_sync_wait_reply,
      NULL,
+     (dump_func)dump_alpc_create_port_reply,
 +    NULL,
 +    (dump_func)dump_get_shared_icon_reply,
  };
  
  static const char * const req_names[REQ_NB_REQUESTS] =
-@@ -4438,6 +4460,8 @@ static const char * const req_names[REQ_NB_REQUESTS] =
-     "d3dkmt_object_open_name",
-     "d3dkmt_mutex_acquire",
-     "d3dkmt_mutex_release",
+@@ -4463,6 +4485,8 @@ static const char * const req_names[REQ_NB_REQUESTS] =
+     "d3dkmt_sync_wait",
+     "d3dkmt_sync_signal",
+     "alpc_create_port",
 +    "set_shared_icon",
 +    "get_shared_icon",
  };
  
  static const struct
 diff --git a/server/user.c b/server/user.c
-index a4a0645..9880a14 100644
+index e87b30b07..02e03c114 100644
 --- a/server/user.c
 +++ b/server/user.c
-@@ -36,6 +36,15 @@ static void *server_objects[MAX_USER_HANDLES];
+@@ -35,6 +35,15 @@ static void *server_objects[MAX_USER_HANDLES];
  static mem_size_t freelist = -1;
  static int nb_handles;
  
@@ -866,7 +829,7 @@ index a4a0645..9880a14 100644
  static void *get_server_object( const user_entry_t *entry )
  {
      const user_entry_t *handles = shared_session->user_entries;
-@@ -106,6 +115,10 @@ static void free_user_entry( user_entry_t *entry )
+@@ -105,6 +114,10 @@ static void free_user_entry( user_entry_t *entry )
      user_entry_t *handles = shared_session->user_entries;
      size_t index = entry - handles;
  
@@ -877,7 +840,7 @@ index a4a0645..9880a14 100644
      WriteRelease64( &entry->uniq, MAKELONG(0, entry->generation) );
      entry->offset = freelist;
      freelist = index;
-@@ -232,7 +245,75 @@ DECL_HANDLER(free_user_handle)
+@@ -231,7 +244,75 @@ DECL_HANDLER(free_user_handle)
      user_entry_t *entry;
  
      if ((entry = handle_to_entry( req->handle )) && entry->type == req->type)
@@ -954,3 +917,16 @@ index a4a0645..9880a14 100644
 +        else set_reply_data( icon->data, icon->size );
 +    }
 +}
+diff --git a/tools/make_requests b/tools/make_requests
+index 27d97ee27..36417a56d 100755
+--- a/tools/make_requests
++++ b/tools/make_requests
+@@ -68,7 +68,7 @@ my %formats =
+     "struct thread_info"       => [ 40, 8 ],
+     "union udp_endpoint"       => [ 32, 4 ],
+     "struct user_apc"          => [ 40, 8 ],
+-    "struct class_info"        => [ 56, 8 ],
++    "struct class_info"        => [ 64, 8 ],
+     "struct ratio"             => [  8, 4 ],
+     "struct fd_desc"           => [ 24, 8 ],
+ );

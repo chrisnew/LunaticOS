@@ -1,0 +1,52 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] mpr: A drive connected by an address is remembered by its UNC name
+
+Purpose: A drive on https://nas/dav keeps its name in My Computer after the
+next logon (plans/network-folders.md).
+XP behavior: The shell makes a remembered drive's entry from the list of
+remembered connections, before the drive is connected, and takes the name
+("dav on 'nas@SSL\DavWWWRoot'") from a UNC name in it. From anything else it
+makes "Network Drive (Y:)", and keeps that once the drive is connected.
+Wine before: HKCU\Network\Y had the address as it was typed. mpr also never
+took such a drive for one that still is connected, as it compares that value
+with the drive's UNC name.
+Change: When the remote name is not a UNC name, RemotePath gets what
+WNetGetConnection gives for the drive.
+Evidence: On the bench with drives on https, ftp and nfs addresses, a logoff
+and logon: two of three were "Network Drive" before; all of five are named now.
+tests/netfolders.c checks the value for each protocol, and that
+WNetRestoreConnection connects by it.
+Scope: Network providers that take addresses; Wine has none of its own. The
+provider has to find a user name that was part of the address by itself.
+Upstream: maybe: small and general, but what Windows writes for WebDAV addresses was not measured, and no provider in Wine takes them
+---
+ dlls/mpr/wnet.c | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/dlls/mpr/wnet.c b/dlls/mpr/wnet.c
+index f80f19a..35fbaa6 100644
+--- a/dlls/mpr/wnet.c
++++ b/dlls/mpr/wnet.c
+@@ -2160,14 +2160,20 @@ static DWORD wnet_use_connection( struct use_connection_context *ctxt )
+             {
+                 DWORD dword_arg = RESOURCETYPE_DISK;
+                 DWORD len = (lstrlenW(provider->name) + 1) * sizeof(WCHAR);
++                WCHAR remote[MAX_PATH], *path = remote;
++                DWORD size = ARRAY_SIZE(remote);
+ 
+                 RegSetValueExW(network, L"ConnectionType", 0, REG_DWORD, (const BYTE *)&dword_arg,
+                                sizeof(DWORD));
+                 RegSetValueExW(network, L"ProviderName", 0, REG_SZ, (const BYTE *)provider->name, len);
+                 RegSetValueExW(network, L"ProviderType", 0, REG_DWORD,
+                                (const BYTE *)&provider->dwNetType, sizeof(DWORD));
+-                len = (lstrlenW(netres.lpRemoteName) + 1) * sizeof(WCHAR);
+-                RegSetValueExW(network, L"RemotePath", 0, REG_SZ, (const BYTE *)netres.lpRemoteName, len);
++                /* an address (https://server/folder) by the name of the folder it was connected to */
++                if (!wcsncmp(netres.lpRemoteName, L"\\\\", 2) ||
++                    WNetGetConnectionW(netres.lpLocalName, remote, &size) != WN_SUCCESS)
++                    path = netres.lpRemoteName;
++                len = (lstrlenW(path) + 1) * sizeof(WCHAR);
++                RegSetValueExW(network, L"RemotePath", 0, REG_SZ, (const BYTE *)path, len);
+                 if (ctxt->userid)
+                     RegSetValueExW(network, L"UserName", 0, REG_SZ, (const BYTE *)ctxt->userid,
+                                    (lstrlenW(ctxt->userid) + 1) * sizeof(WCHAR));

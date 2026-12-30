@@ -9,6 +9,98 @@ Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or 
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## Send To, and files by e-mail
+
+Send To has XP's entries again: a shortcut on the desktop, My Documents, and "Mail Recipient", which opens a new message in the default mail
+program, Linux's or Outlook, with the files attached. "E-mail this file" in the task pane does the same, and XP offers to make pictures
+smaller first ([plan](../plans/send-to.md)).
+
+<img src="images/showcase/send-to-menu.png" alt="The menu of a text file with Send To open: Compressed (zipped) Folder, Desktop (create shortcut), Mail Recipient and My Documents, each with XP's icon" width="610" />
+
+*Bench, 2026-12-30.*
+
+## Writing CDs with XP's own wizard
+
+With a CD burner plugged in, XP writes CDs as it always did: a blank disc brings up AutoPlay's "Blank CD", files that are sent or copied
+to the drive wait in its folder, and "Write these files to CD" starts XP's CD Writing Wizard. A disc takes more files later, and a CD-RW
+can be erased. Behind the wizard is a server of ours for XP's burning interface, and Debian's `xorriso` writes the disc
+([how it works](architecture.md#writing-cds-xp-explorerhelpersimapic-sessiondisc-burnc), [plan](../plans/disc-burning.md)).
+
+<img src="images/showcase/cd-writing-folder.png" alt="The folder of the CD Garden 2004 (D:) with CD Writing Tasks on the left, two files under Files Ready to Be Written to the CD, and two folders and three files under Files Currently on the CD" width="800" />
+
+<img src="images/showcase/cd-writing-wizard.png" alt="CD Writing Wizard: Writing the data files to the CD, a progress bar three quarters full, Estimated time left: 15 seconds" width="503" />
+
+<img src="images/showcase/cd-writing-blank-cd.png" alt="AutoPlay for a Blank CD in CD Drive (D:): Open writable CD folder using Windows Explorer, or Take no action" width="347" />
+
+*Bench, 2026-12-30, with a stand-in for the burner.*
+
+## Internet and E-mail follow Linux
+
+"Internet" and "E-mail" at the top of the Start menu are Linux's default web browser and mail program, and stay so when that is changed in Linux.
+Customize Start Menu lists every one that is installed (right click Start, Properties, Customize), and what is chosen there becomes Linux's default
+([plan](../plans/default-programs.md)).
+
+<img src="images/showcase/default-programs-start.png" alt="The top of the Start menu: Internet is Chromium Web Browser (Linux), E-mail is Microsoft Outlook, each with its own icon" width="190" />
+
+<img src="images/showcase/default-programs-customize.png" alt="Customize Start Menu: under Show on Start menu, the open list beside Internet offers Firefox (Linux) and Google Chrome (Linux)" width="404" />
+
+*EeePC, 2026-12-29 (repo 4239ab03); the list on the bench, 2026-12-29, with the menu entries of these programs only.*
+
+## Linux windows grouped by program
+
+When the taskbar groups its buttons, the windows of one Linux program get a group of their own, with the program's name and icon, as Windows
+programs do. Before, all Linux windows shared one group called "proxy"
+([how it works](architecture.md#the-taskbars-groups-of-linux-windows)).
+
+<img src="images/showcase/taskbar-linux-groups.png" alt="Terminal windows and xeyes on the XP desktop: the taskbar has buttons for xeyes and xclock and a group &quot;6 xterm&quot; with the terminal's icon, whose open menu lists the six windows" width="640" />
+
+*EeePC, 2026-12-29 (repo 4239ab03).*
+
+## Microsoft Outlook XP and Outlook Express
+
+Outlook from Office XP starts, with its mail folders, calendar and contacts, and sends and receives mail. It needs Outlook Express, which now comes
+with the Address Book from the user's XP CD, as on a real XP ([plan](../plans/outlook.md),
+[how it works](architecture.md#outlook-express-and-microsoft-outlook-xp)). On the Atom it opens in 2 to 3 seconds, or 11 the first time after a start of the
+computer.
+
+<img src="images/showcase/outlook-calendar.png" alt="Microsoft Outlook with the calendar for December 29, 2026: the day's hours, two months, the TaskPad and the Outlook Shortcuts bar with Outlook Today and Calendar" width="768" />
+
+*EeePC, 2026-12-29 (repo cb79de02).*
+
+## A laptop's special keys
+
+The keys that turn off the touchpad, the screen or the wireless network, switch to another monitor and open Task Manager work as on XP with
+the maker's own program, and answer with XP's balloons and icons. On the Eee PC they are Fn+F2, F3, F7, F8 and F9
+([plan](../plans/acpi.md), [how it works](architecture.md#keyboard)).
+
+<img src="images/showcase/keys-touchpad-off.png" alt="A balloon at a mouse icon next to the clock: Touchpad turned off. To turn it on again, press the same key." width="384" />
+
+*EeePC, 2026-12-29 (repo e02d65bd).*
+
+## Cameras in My Computer
+
+A webcam appears in My Computer as soon as it is plugged in. Its folder is XP's own, with the live picture and **Take a new picture**, and
+**Get pictures** opens XP's Scanner and Camera Wizard, all unmodified from the user's CD; the picture comes from Linux
+([plan](../plans/webcam.md), [how it works](architecture.md#cameras)). The camera in these pictures is a pretend one that films a test pattern.
+
+<img src="images/showcase/camera-my-computer.png" alt="My Computer with a group Scanners and Cameras and XP's video camera icon named Test Camera, selected; Details says 2 pictures taken" width="798" />
+
+<img src="images/showcase/camera-folder.png" alt="The camera's folder: a live test pattern, two pictures taken below it, and Camera Tasks with Take a new picture and Delete all pictures on camera" width="798" />
+
+<img src="images/showcase/camera-wizard.png" alt="Scanner and Camera Wizard, Take and Select Pictures to Copy, with the live preview on the left and three pictures with check marks on the right" width="564" />
+
+*Bench, 2026-12-28.*
+
+## Scanners
+
+A Windows program scans through Linux's scanner drivers (SANE): **Select Source** lists the scanners by their model, and **Acquire** opens the
+scanner's window with its resolution, colours and area. Here IrfanView has scanned a page and is about to scan another
+([plan](../plans/twain.md), [how it works](architecture.md#scanners)).
+
+<img src="images/showcase/scanner-irfanview.png" alt="IrfanView with a scanned pattern of coloured squares, and over it the scanner's window with tabs, lists and sliders in the XP look" width="776" />
+
+*Bench, 2026-12-28, with the pretend scanner that SANE has for tests: "Noname frontend-tester" is its model, and the pattern is what it scans.*
+
 ## The Windows XP Tour
 
 Start » All Programs » Accessories » **Tour Windows XP** opens XP's own tour, unmodified from the user's CD: the animated one, a set of
@@ -125,6 +217,16 @@ user's own programs under Application. Linux decides who may read them: members 
 <img src="images/showcase/administrative-tools.png" alt="The folder Administrative Tools of XP's Control Panel with Event Viewer, Services and Shared Folders" width="640" />
 
 *EeePC, 2026-12-25 (repo 3b317ce8); the wizard on the bench, 2026-12-25.*
+
+## Certificates that Linux trusts, in XP's console
+
+Certificates, also in Administrative Tools, is XP's own console for the certificates of the computer, and here that computer is Linux
+([plan](../plans/certificates.md)). An authority imported into Trusted Root Certification Authorities is trusted by Linux programs and by
+Chromium, which takes it over while it is running. Deleting one ends that, for Debian's own too. An authority added in a terminal shows up in the console.
+
+<img src="images/showcase/certificates-console.png" alt="XP's Certificates console for the local computer: Trusted Root Certification Authorities with Debian's certificates and, selected, LunaticOS Test Authority, which was imported there" width="800" />
+
+*EeePC, 2026-12-29 (repo 4239ab03).*
 
 ## Linux Services in XP's Management Console
 
@@ -333,7 +435,7 @@ files works again in the older pane too ([plan](../plans/search-companion.md)).
 ## 3D screen savers in the preview
 
 Display Properties » **Screen Saver** shows XP's OpenGL screen savers (3D Pipes, 3D Flying Objects, 3D Text) running in its
-little monitor. Wine is now built with XComposite, taken from upstream win4wine, and Wine 0244 puts the picture on the
+little monitor. Wine is now built with XComposite, taken from upstream win4wine, and Wine 0244 (in Wine itself since 12) puts the picture on the
 preview, which the screen saver's own process draws into
 ([plans/upstream-followup-2026-12-13.md](../plans/upstream-followup-2026-12-13.md)).
 
@@ -394,6 +496,15 @@ banner and `ver`. Taken from upstream win4wine ([plans/accessories.md](../plans/
 <img src="images/showcase/command-prompt.png" alt="Command Prompt window C:\windows\system32\cmd.exe: Microsoft Windows XP [Version 5.1.2600], the output of ver and of dir C:\ with Program Files, ProgramData, users, windows and xp" width="668" />
 
 *EeePC, 2026-12-13 (repo d3a65e3).*
+
+## Linux programs in the Command Prompt: lx
+
+`lx` before its name runs a Linux program in XP's Command Prompt as if it belonged there: `cmd.exe` pipes to and from it, waits for it
+and gets its exit code, and what is typed reaches it, with Ctrl+C and Ctrl+Z ([plans/lx.md](../plans/lx.md)).
+
+<img src="images/showcase/lx.png" alt="Command Prompt window: ver says Microsoft Windows XP [Version 5.1.2600], lx grep PRETTY /etc/os-release says Debian GNU/Linux 13 (trixie), lx uname -r the kernel 7.3.4, lx grep finds the Intel Atom N550 in /proc/cpuinfo, and dir /b | lx sort -r lists a folder backwards" width="664" />
+
+*EeePC, 2026-12-29 (repo 4239ab03).*
 
 ## XP's settings applets set up Linux
 
@@ -649,6 +760,36 @@ While the other computer is away the drive shows as disconnected, and opening it
 <img src="images/showcase/netdrive-disconnect.png" alt="XP's Disconnect Network Drives dialog listing Y: on \\laptop\Public" width="456" />
 
 *Bench, with a Samba server in a second container (`tools/bench/bench.sh smb`), 2026-11-28 (repo 8c99399).*
+
+## Folders on SFTP, WebDAV, FTP and NFS servers
+
+XP's network windows open the files of servers that are not Windows computers ([plans/network-folders.md](../plans/network-folders.md)).
+Those that announce themselves are in My Network Places as **Files on** and their name.
+
+<img src="images/showcase/servers-places.png" alt="My Network Places with Files on nas over FTP, NFS, SFTP and WebDAV, the computer laptop and SSH on nas" width="798" />
+
+**Entire Network** has a network for each protocol. XP itself had the Microsoft Windows Network and the Web Client Network, and NFS as an
+extra from Microsoft; the other two are ours, built the same way.
+
+<img src="images/showcase/servers-entire-network.png" alt="Entire Network with FTP Network, Microsoft Windows Network, NFS Network, SFTP Network and Web Client Network" width="798" />
+
+An address typed into the address bar or Run, here `sftp://visitor@nas/srv/files`, opens the folder with thumbnails and picture tasks.
+
+<img src="images/showcase/servers-folder.png" alt="A folder window on \\nas@SFTP\srv\files with thumbnails of pictures and XP's picture tasks" width="798" />
+
+**Map Network Drive** takes the addresses too.
+
+<img src="images/showcase/servers-map.png" alt="XP's Map Network Drive wizard with drive Y: and the folder sftp://visitor@nas/" width="447" />
+
+A server that this computer does not know is asked about first, with No as the default.
+
+<img src="images/showcase/servers-alert.png" alt="A Security Alert: this computer has not connected to nas before, the fingerprint of its key, and the question whether to trust it" width="600" />
+
+The drives come back at the next logon, as those on Windows computers do.
+
+<img src="images/showcase/servers-computer.png" alt="My Computer with five network drives, on WebDAV, SFTP, NFS, FTP and secure WebDAV folders of nas" width="798" />
+
+*Bench, with the servers in a second container (`tools/bench/bench.sh files`), 2026-12-30 (repo 47c298a1).*
 
 ## Encrypted USB drives
 

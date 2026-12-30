@@ -25,13 +25,14 @@ tests/theme-part-pixels.c prints partial=1 for Toolbar under TrayNotify,
 part 0. tests/notify-icon.c compares a transparent notification icon's
 button with the TrayNotify background.
 Scope: only with WIN4WINE_EXTERNAL_SHELL.
+Upstream: no: behind the opt-in, for the windows of XP's taskbar.
 Old patches: 0016.
 ---
- dlls/uxtheme/draw.c | 57 ++++++++++++++++++++++++++++++++++++++++++++++++
+ dlls/uxtheme/draw.c | 57 +++++++++++++++++++++++++++++++++++++++++++++++++++++
  1 file changed, 57 insertions(+)
 
 diff --git a/dlls/uxtheme/draw.c b/dlls/uxtheme/draw.c
-index c04f166..df5595e 100644
+index 69b5da08b..342b4e9f3 100644
 --- a/dlls/uxtheme/draw.c
 +++ b/dlls/uxtheme/draw.c
 @@ -95,6 +95,59 @@ BOOL WINAPI IsThemeDialogTextureEnabled(HWND hwnd)
@@ -96,13 +97,13 @@ index c04f166..df5595e 100644
   */
 @@ -107,6 +160,7 @@ HRESULT WINAPI DrawThemeParentBackground(HWND hwnd, HDC hdc, RECT *prc)
      int hasClip = -1;
-     
+ 
      TRACE("(%p,%p,%p)\n", hwnd, hdc, prc);
 +    if (external_shell_taskbar_background(hwnd, hdc, prc)) return S_OK;
      hParent = GetParent(hwnd);
      if(!hParent)
-         hParent = hwnd;
-@@ -2482,6 +2536,9 @@ BOOL WINAPI IsThemeBackgroundPartiallyTransparent(HTHEME hTheme, int iPartId,
+         return S_OK;
+@@ -2503,6 +2557,9 @@ BOOL WINAPI IsThemeBackgroundPartiallyTransparent(HTHEME hTheme, int iPartId,
  
      GetThemeEnumValue(hTheme, iPartId, iStateId, TMT_BGTYPE, &bgtype);
  

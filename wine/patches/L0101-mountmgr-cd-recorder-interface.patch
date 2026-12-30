@@ -1,0 +1,252 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] mountmgr: a drive that writes CDs has the interface of CD recorders
+
+Purpose: XP's shell knows that a drive writes CDs, at logon and when it is plugged in.
+Windows behavior: XP's imapi.sys is a lower filter of the CDROM class and registers
+the device interface {1186654d-47b8-48b9-beb9-7df113ae3c67} for drives that write.
+Traces of the shell's public API calls: it lists that interface's devices with
+SetupDiGetClassDevs, wants "imapi" in the device's LowerFilters, opens the
+interface's path, asks IOCTL_STORAGE_GET_DEVICE_NUMBER, and finds the letter
+with GetVolumeNameForVolumeMountPoint (L0061). Only then does it ask the IMAPI
+service.
+Wine before: no device had the interface. The shell took every drive for one that
+only reads and never asked the IMAPI service.
+Change: a CD drive whose MediaCompatibility in UDisks2 holds media that end in _r
+or _rw gets a link \??\SCSI#CdRom&Recorder#N#{...} to its device, a key in Enum with
+the CDROM class and the filter, and one in DeviceClasses. All go with the drive;
+the keys are volatile. Its volume has a GUID that no other drive gets and that stays
+with every disc: the shell keeps the kind of a drive under the volume's GUID, over a
+logon too, and took a drive that only reads for a burner that had its letter before,
+and the other way round.
+Evidence: tests/recorder-probe.c lists the drive with its letter; a drive that only
+reads and an ISO image are not in it. On the bench the shell writes "Drive Type" 2
+and "CD Recorder Drive" for a burner that is there at logon and for one plugged in
+later, and has "Write these files to CD" on D:.
+Scope: all programs; CD drives that UDisks2 reports as writing.
+Upstream: no: the interface belongs to imapi.sys, and it is made here without that
+driver, from UDisks2's list of media
+---
+ dlls/mountmgr.sys/dbus.c    |  18 ++++++++
+ dlls/mountmgr.sys/device.c  | 108 +++++++++++++++++++++++++++++++++++++++++++-
+ dlls/mountmgr.sys/unixlib.c |   1 +
+ dlls/mountmgr.sys/unixlib.h |   1 +
+ 4 files changed, 127 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/mountmgr.sys/dbus.c b/dlls/mountmgr.sys/dbus.c
+index 1746575..0b15668 100644
+--- a/dlls/mountmgr.sys/dbus.c
++++ b/dlls/mountmgr.sys/dbus.c
+@@ -161,6 +161,23 @@ static const char *udisks_next_dict_entry( DBusMessageIter *iter, DBusMessageIte
+     return name;
+ }
+ 
++/* whether a drive writes discs, by the media it is compatible with */
++static BOOL udisks2_is_recorder( DBusMessageIter *iter )
++{
++    DBusMessageIter media;
++
++    p_dbus_message_iter_recurse( iter, &media );
++    while (p_dbus_message_iter_get_arg_type( &media ) == DBUS_TYPE_STRING)
++    {
++        const char *type, *end;
++        p_dbus_message_iter_get_basic( &media, &type );
++        if (starts_with( type, "optical_" ) && (end = strrchr( type, '_' )) && (!strcmp( end, "_r" ) || !strcmp( end, "_rw" )))
++            return TRUE;
++        p_dbus_message_iter_next( &media );
++    }
++    return FALSE;
++}
++
+ static enum device_type udisks_parse_media_compatibility( DBusMessageIter *iter )
+ {
+     DBusMessageIter media;
+@@ -358,6 +375,7 @@ static void udisks2_get_drive_info( const char *drive_name, DBusMessageIter *dic
+                 {
+                     *drive_type = udisks_parse_media_compatibility( &variant );
+                     hotplug->optical = *drive_type == DEVICE_CDROM || *drive_type == DEVICE_DVD;
++                    hotplug->recorder = udisks2_is_recorder( &variant );
+                 }
+                 else if (!strcmp( name, "Id" ))
+                     p_dbus_message_iter_get_basic( &variant, serial );
+diff --git a/dlls/mountmgr.sys/device.c b/dlls/mountmgr.sys/device.c
+index 3efd4f8..45efc48 100644
+--- a/dlls/mountmgr.sys/device.c
++++ b/dlls/mountmgr.sys/device.c
+@@ -88,6 +88,7 @@ struct disk_device
+     char                 *disk_serial; /* disk serial number */
+     struct hotplug_info   hotplug;     /* of a stick or memory card, strings of our own */
+     struct volume        *volume;      /* associated volume */
++    int                   recorder;    /* number of its device interface as a CD recorder, or 0 */
+ };
+ 
+ struct volume
+@@ -137,6 +138,17 @@ static const GUID *get_default_uuid( int letter )
+     return &guid;
+ }
+ 
++/* A recorder's volume keeps its GUID with every disc, and no other drive gets it: XP's shell
++ * remembers by it what kind of drive it is, also when it is plugged in after the next logon. */
++static const GUID *get_recorder_uuid( int letter )
++{
++    static GUID guid;
++
++    guid.Data4[6] = 1;
++    guid.Data4[7] = 'A' + letter;
++    return &guid;
++}
++
+ /* send notification about a change to a given drive */
+ static void send_notify( int drive, int code, int flags )
+ {
+@@ -677,6 +689,7 @@ static NTSTATUS create_disk_device( enum device_type type, struct disk_device **
+         device->unix_device    = NULL;
+         device->symlink.Buffer = NULL;
+         device->volume         = volume;
++        device->recorder       = 0;
+ 
+         if (link_format)
+         {
+@@ -751,10 +764,98 @@ static void set_hotplug_info( struct disk_device *device, const struct hotplug_i
+     device->hotplug.fs_uuid = info->fs_uuid ? strdup( info->fs_uuid ) : NULL;
+ }
+ 
++/* The device interface of drives that write CDs. XP's shell opens the drive through it. */
++#define RECORDER_CLASS L"{1186654d-47b8-48b9-beb9-7df113ae3c67}"
++#define RECORDER_ID    L"SCSI\\CdRom&Recorder\\%u"
++#define RECORDER_LINK  L"SCSI#CdRom&Recorder#%u#" RECORDER_CLASS
++
++static HKEY create_volatile_key( HKEY root, const WCHAR *name )
++{
++    HKEY key;
++
++    if (RegCreateKeyExW( root, name, 0, NULL, REG_OPTION_VOLATILE, KEY_ALL_ACCESS, NULL, &key, NULL )) return 0;
++    return key;
++}
++
++static void set_string( HKEY key, const WCHAR *name, const WCHAR *value )
++{
++    RegSetValueExW( key, name, 0, REG_SZ, (const BYTE *)value, (wcslen(value) + 1) * sizeof(WCHAR) );
++}
++
++/* Present a CD recorder as Windows does: a device of the CDROM class with the filter driver
++ * "imapi", which has the interface of drives that write. The keys are volatile, as the drive is. */
++static void add_recorder( struct disk_device *device, const struct hotplug_info *info )
++{
++    static const WCHAR filters[] = L"imapi\0";
++    static int count;
++    WCHAR id[64], link[128], path[256], name[256];
++    UNICODE_STRING symlink;
++    HKEY key, subkey;
++    DWORD linked = 1;
++    int number = count + 1;
++
++    if (device->recorder) return;
++
++    swprintf( id, ARRAY_SIZE(id), RECORDER_ID, number );
++    swprintf( link, ARRAY_SIZE(link), L"\\??\\" RECORDER_LINK, number );
++    RtlInitUnicodeString( &symlink, link );
++    if (IoCreateSymbolicLink( &symlink, &device->name )) return;
++    device->recorder = count = number;
++
++    swprintf( path, ARRAY_SIZE(path), L"System\\CurrentControlSet\\Enum\\%s", id );
++    if ((key = create_volatile_key( HKEY_LOCAL_MACHINE, path )))
++    {
++        swprintf( name, ARRAY_SIZE(name), L"%hs %hs", info->vendor ? info->vendor : "", info->product ? info->product : "" );
++        name[ARRAY_SIZE(name) - 1] = 0;
++        set_string( key, L"ClassGUID", L"{4d36e965-e325-11ce-bfc1-08002be10318}" );
++        set_string( key, L"Class", L"CDROM" );
++        set_string( key, L"DeviceDesc", L"CD-ROM Drive" );
++        set_string( key, L"FriendlyName", name );
++        RegSetValueExW( key, L"LowerFilters", 0, REG_MULTI_SZ, (const BYTE *)filters, sizeof(filters) );
++        RegCloseKey( key );
++    }
++
++    swprintf( path, ARRAY_SIZE(path), L"System\\CurrentControlSet\\Control\\DeviceClasses\\" RECORDER_CLASS L"\\##?#" RECORDER_LINK, number );
++    if ((key = create_volatile_key( HKEY_LOCAL_MACHINE, path )))
++    {
++        set_string( key, L"DeviceInstance", id );
++        if ((subkey = create_volatile_key( key, L"#" )))
++        {
++            link[1] = '\\';  /* \\?\ */
++            set_string( subkey, L"SymbolicLink", link );
++            RegCloseKey( subkey );
++        }
++        if ((subkey = create_volatile_key( key, L"#\\Control" )))
++        {
++            RegSetValueExW( subkey, L"Linked", 0, REG_DWORD, (const BYTE *)&linked, sizeof(linked) );
++            RegCloseKey( subkey );
++        }
++        RegCloseKey( key );
++    }
++    TRACE( "%s is recorder %u\n", debugstr_w(device->name.Buffer), number );
++}
++
++static void remove_recorder( struct disk_device *device )
++{
++    WCHAR link[128], path[256];
++    UNICODE_STRING symlink;
++
++    if (!device->recorder) return;
++    swprintf( link, ARRAY_SIZE(link), L"\\??\\" RECORDER_LINK, device->recorder );
++    RtlInitUnicodeString( &symlink, link );
++    IoDeleteSymbolicLink( &symlink );
++    swprintf( path, ARRAY_SIZE(path), L"System\\CurrentControlSet\\Control\\DeviceClasses\\" RECORDER_CLASS L"\\##?#" RECORDER_LINK, device->recorder );
++    RegDeleteTreeW( HKEY_LOCAL_MACHINE, path );
++    swprintf( path, ARRAY_SIZE(path), L"System\\CurrentControlSet\\Enum\\" RECORDER_ID, device->recorder );
++    RegDeleteTreeW( HKEY_LOCAL_MACHINE, path );
++    device->recorder = 0;
++}
++
+ /* delete the disk device for a given drive */
+ static void delete_disk_device( struct disk_device *device )
+ {
+     TRACE( "deleting device %s\n", debugstr_w(device->name.Buffer) );
++    remove_recorder( device );
+     if (device->symlink.Buffer)
+     {
+         IoDeleteSymbolicLink( &device->symlink );
+@@ -1423,6 +1524,7 @@ NTSTATUS add_dos_device( int letter, const char *udi, const char *unix_device,
+     if ((status = create_dos_device( volume, udi, letter, type, &drive ))) goto done;
+ 
+ found:
++    if (hotplug && hotplug->recorder) guid = get_recorder_uuid( drive->drive );
+     if (!guid && !volume) guid = get_default_uuid( letter );
+     if (!volume) volume = grab_volume( drive->volume );
+     set_drive_info( drive, letter, volume );
+@@ -1461,7 +1563,11 @@ found:
+     set_volume_info( volume, drive, unix_device, mount_point, type, guid, label, disk_serial );
+     if (udi)
+     {
+-        if (hotplug && hotplug->optical) hotplug = NULL;  /* the rest is for sticks and floppy disks */
++        if (hotplug && hotplug->optical)
++        {
++            if (hotplug->recorder) add_recorder( volume->device, hotplug );
++            hotplug = NULL;  /* the rest is for sticks and floppy disks */
++        }
+         set_hotplug_info( volume->device, hotplug );
+         if (hotplug) set_hotplug_volume_info( volume, hotplug );
+     }
+diff --git a/dlls/mountmgr.sys/unixlib.c b/dlls/mountmgr.sys/unixlib.c
+index d7a7cf0..09e8c3b 100644
+--- a/dlls/mountmgr.sys/unixlib.c
++++ b/dlls/mountmgr.sys/unixlib.c
+@@ -187,6 +187,7 @@ void queue_device_op( enum device_op op, const char *udi, const char *device,
+         ADD_STR_FROM(hotplug.fs_type, hotplug->fs_type);
+         ADD_STR_FROM(hotplug.fs_uuid, hotplug->fs_uuid);
+         info->hotplug.optical = hotplug->optical;
++        info->hotplug.recorder = hotplug->recorder;
+     }
+ #undef ADD_STR
+ #undef ADD_STR_FROM
+diff --git a/dlls/mountmgr.sys/unixlib.h b/dlls/mountmgr.sys/unixlib.h
+index e42dc4e..3487bb5 100644
+--- a/dlls/mountmgr.sys/unixlib.h
++++ b/dlls/mountmgr.sys/unixlib.h
+@@ -40,6 +40,7 @@ struct hotplug_info
+     const char *fs_type;  /* "vfat", "exfat", ... */
+     const char *fs_uuid;  /* the file system's ID; "1234-ABCD" for FAT and exFAT */
+     BOOL        optical;  /* a CD or DVD drive, not a disc image */
++    BOOL        recorder; /* one that writes */
+ };
+ 
+ struct device_info

@@ -18,7 +18,7 @@ To just use LunaticOS, `scripts/setup.sh` from [INSTALL.md](../INSTALL.md) is en
 | `wine/` | The Wine it is based on (`upstream.env`), the patches (`patches/` and `series`), the build (`build.sh`) |
 | `bridge-wm/` | The X11 WM (`wm.c`), the Win32 proxy (`proxy.c`), the tray broker (`tray.c`), a tool for investigations (`inspect.c`) |
 | `wayland/` | The Wayland session: labwc and wlroots versions (`upstream.env`), patches (`patches/`), the build (`build.sh`), labwc's configuration (`labwc/`), startup (`session.sh`) |
-| `session/` | Starting and watching the session (`supervisor.c`; Linux notifications in `notify.c`; screen savers and the lock screen in `screen.c`), the resident helpers in C (`*.c`, built by `bridge-wm/build.sh`), the Start menu of Linux apps (`linux-apps.c`), My Network Places (`network-places.c`, which runs `network-shortcuts.c`), mounting USB sticks (`removable.c`), `win4wine-wine` for use outside the session (`wine.c`; the Wine environment is `shells.c`, the supervisor's too), registering the session |
+| `session/` | Starting and watching the session (`supervisor.c`; Linux notifications in `notify.c`; screen savers and the lock screen in `screen.c`), the resident helpers in C (`*.c`, built by `bridge-wm/build.sh`), the Start menu of Linux apps (`linux-apps.c`), My Network Places (`network-places.c`, which runs `network-shortcuts.c`), mounting USB sticks (`removable.c`), `win4wine-wine` for use outside the session (`wine.c`; the Wine environment is `shells.c`, with SANE's settings from `scanners.c`, the supervisor's too), registering the session |
 | `w4w/` | The tools in Go, `w4w` (built by `w4w/build.sh` as `.local/bin/w4w`): taking only the needed files from the ISO (`w4w extract`), detecting the XP language (`w4w media`), creating the prefix (`w4w create`), updating it (`w4w stage`), the additions (`w4w extras`), appearance and DPI (`w4w display`), registry settings (registry profiles), applying the patches (`w4w patch-state`), the pre-commit check (`w4w check-staged`) and tools used by hand (`w4w dacl-backup`, `w4w show-rights`, `w4w share-rights`). More in [w4w/README.md](../w4w/README.md) |
 | `prefix/` | Helpers that run in the prefix (`theme-settings.c` and others, built by `bridge-wm/build.sh`) |
 | `greeter/` | The XP Welcome screen for LightDM, the log on/log off screens, XP's cursors |
@@ -47,6 +47,7 @@ as the EeePC, so what is built here runs there.
 wine/container-build.sh                         # Wine into .local/wine-install (the first build takes long, later ones
                                                 # recompile only what changed patches touch)
 wine/container-build.sh --deploy HOST           # the same, then copy the install to HOST's checkout over ssh
+bridge-wm/container-build.sh --deploy HOST      # the bridge and w4w of HEAD, built here and copied to HOST's checkout
 tools/bench/bench.sh up NAME                    # a container with this checkout, the bridge built and a new prefix
 tools/bench/bench.sh start NAME                 # Xvfb at 1024x600 and the whole XP session in it
 tools/bench/bench.sh shot NAME OUT.png          # a screenshot; drive NAME ACTION... types, clicks and presses keys
@@ -55,6 +56,12 @@ tools/bench/bench.sh sync NAME                  # after a change: copy the check
 
 - `wine/container-build.sh` makes the image `win4wine-wine-build:trixie` the first time; `tools/bench/bench.sh image` builds
   the bench's image on top of it. The bench needs `.local/wine-install` and `.local/assets` (`w4w extract`).
+- `bridge-wm/container-build.sh` builds the bridge and `w4w` of a commit (never uncommitted changes) in the bench's image into
+  `.local/prebuilt`, in about 40 s instead of the 9 minutes the EeePC needs. On the machine it is copied to, `bridge-wm/build.sh` and
+  `w4w/build.sh` (so `scripts/setup.sh` too) take these files when they were built from exactly the sources of the checkout there
+  and for the same Debian, and compile otherwise (`bridge-wm/prebuilt.sh`). The same sources give the same files, byte for byte,
+  wherever they are built. A new folder that `bridge-wm/build.sh` reads from goes into the list in `prebuilt.sh`; without it the
+  container build stops.
 - `bench.sh --help` lists all its commands (`sh NAME < SCRIPT` runs a script in the session, `logs`, `stop`, `rm`). The bench
   is for seeing and testing a change; speed is only measured on the EeePC.
 - Tests that need X but no session run in a throwaway bench container on a copy of the checkout, for example the WM's:
@@ -120,7 +127,16 @@ export DISPLAY=:95 WINE=/work/.local/wine-install/bin/wine
 ## Patches
 
 ```sh
-.local/bin/w4w patch-state SOURCE wine/patches --apply   # do they all apply to an unmodified Wine 11.0?
+.local/bin/w4w patch-state SOURCE wine/patches --apply   # do they all apply to an unmodified Wine 12.0-rc3?
+```
+
+For a move to another Wine version ([plans/wine-12.md](../plans/wine-12.md)):
+
+```sh
+wine/series-trial.py DIR OLD NEW                  # which patches still go on, as commits in a repository of its own
+wine/series-export.py TREE BASE                   # the ported commits back into wine/patches/
+wine/container-build.sh --unpatched               # Wine without our patches, in .local/wine-install-unpatched
+tests/compare-wines.sh OUT NAME=INSTALL...        # the probes on several Wines, side by side
 ```
 
 The labwc and wlroots patches can be checked with the same tool (`.local/bin/w4w patch-state SOURCE wayland/patches/labwc --apply`;
@@ -144,9 +160,11 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/owned-dialog.py [--nested]` | A GTK 3 window with dialogs transient for it (and a dialog's dialog): minimizing it hides them, restoring brings them back (plans/wm-owned-windows.md); in a session, on the bench or the EeePC |
 | `xvfb-run -a python3 tests/xsettings.py` | The session's XSETTINGS (the cursor theme). With GTK 3's Python bindings, also that XSETTINGS wins over settings.ini |
 | `tests/hung-window.c MODE [SECONDS] [TITLE]` | A program that stops answering (at once, at a click, a key, while dragged, with its menu open, when asked to close, with a modal dialog) for SECONDS or for good: the taskbar, Alt+Tab, ghost windows and "End Program" ([architecture.md](architecture.md), "Programs that do not answer"); in the bench (skill `bench`) |
+| `tests/window-program.c` | The program that a taskbar finds behind a window, read from a second process as XP's taskbar does (Wine L0080; 32-bit only). In a running session; PASS or FAIL per case |
 | `tests/computer-name.c` | The names and workgroup that XP's Computer Name tab checks (`NetValidateName`, `I_NetNameValidate`, `DnsNameCompareEx_W`) against the answers measured on XP SP3 (Wine 0225); PASS on XP too |
 | `tests/os-edition.c` | The edition the prefix reports: `GetVersionEx`'s product type and suite mask and `IsOS`'s answers (PASS for XP Professional) |
 | `tests/region-child-paint.c` | Whether a child window that paints while its window is being restored or maximized (Office XP's toolbars) shows completely; needs a visual style (PASS/FAIL) |
+| `tests/oem-font.c` | Whether the Command Prompt's raster font (Terminal) has the OEM code page's characters: its charset, umlauts, block characters (PASS/FAIL per case; exit code 2 without the font; runs on XP too) |
 | `tests/nc-activate-flash.c [ROUNDS]` with `tests/nc-activate-flash.py [SECONDS]` | Whether a classic frame ever reaches the screen while a window's activation or title changes: run the first in the session, the second beside it on the same display (PASS/FAIL) |
 | `tests/alt-tab.c` | Windows for the proxy's Alt+Tab rules (modal dialog, hidden owner, tool window) in a running session; its header says which are listed |
 | `tests/console-scroll.c` | `ScrollConsoleScreenBuffer` with regions beyond the screen buffer, as `cls` in XP's `cmd.exe` uses it (PASS or FAIL per case) |
@@ -168,19 +186,25 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tools/bench/polkit-test.sh [SHOTS]` | The same agent against the real polkit in a throwaway container: passwords right and wrong, who may call it, two requests at once, polkitd restarted, and that a prompt's word alone approves nothing; then the real prompt on Xvfb with polkit's own helper, and no password left in `/tmp` or `/var/log` (skill `bench`) |
 | `tests/permission_prompt.py ASSETS...` | What the permission prompt (`greeter/permission.c`, `.local/bridge/xp-permission`) draws, through its previews of XP's files: polkit's texts drawn as plain text in their places, every state, the sizes at 96 to 144 DPI, the dimmed screen, and missing files; no X |
 | `tests/permission_drive.py ASSETS` | The prompt's input and its talk with polkit's helper, driven through lines: the keyboard, the pointer, every end of an attempt with a made-up helper, and that the password goes nowhere but into the helper's stdin; no X. In the bench, `tools/bench/helper-mock.py` stands in for the helper |
-| `tests/linux_apps.py` | The Start menu of Linux apps |
+| `tests/compose_mail.py` | New messages with files attached (`session/compose-mail.c`), against the pretend mail program `tools/bench/mail-program.py`: file names with quotes, `%`, `$(…)` and umlauts, long texts, copies of temporary files, and the errors; no Wine, no X |
+| `tests/linux_apps.py` | The Start menu of Linux apps; with `--wine`, also the shortcuts and "Internet" and "E-mail" in step with Linux's defaults (`--part menu` and `--part clients` can run at the same time) |
 | `tests/logoff.py` | What a log off ends beside the session's own parts (`session/logoff.c`): whose login session may be ended, and real processes that end, ignore SIGTERM, are spared or pass it on to a child; no Wine, no X, no logind |
 | `tests/iso_mount.py` | Mounting a CD's or floppy disk's image (`session/iso-mount.c`) with a stand-in for `udisksctl`; no Wine, no loop devices |
 | `tests/settings_helper.py` | The settings helper (`session/settings.c`) that XP's settings dialogs reach Linux through: its commands against stand-in `timedatectl` and the other tools, without root or Wine |
 | `tests/wifi_connect.py` | The wireless commands of the settings helper (`wifi-connect`, `wifi-disconnect`, `wifi-active`), which the Wireless Network Connection window asks, with a stand-in for `nmcli`: a wrong key told in seconds, a slow network that keeps its profile, saved profiles by their UUID; no NetworkManager, no radio |
 | `tests/removable.py` | Mounting sticks and cards as they come (`session/removable.c`): which file systems are mounted and when, unlocking and locking, with a stand-in UDisks2 on a private bus and a made-up `xptray.exe` |
 | `tests/floppy_format.py` | Formatting floppy disks (`session/floppy-format.c`): every drive that must be refused, labels, errors, progress and Cancel, with a stand-in UDisks2 on a private bus; nothing is erased |
+| `tests/lx_run.py` | The Linux half of `lx` (`session/lx-run.c`, [plans/lx.md](../plans/lx.md)), with the test in the place of `lx.exe`: pipes, the pseudo-terminal, Ctrl+C, end of input, exit codes, keys given back, a slow reader; no Wine |
+| `tests/scanners.py` | Which of SANE's settings the session's programs get changed, so that looking for scanners does not take 8 seconds (`session/scanners.c`), and that addresses entered by hand stay |
 | `tests/disc_burn.py [Refusals\|Work\|RealXorriso]` | Writing and erasing CDs and DVDs (`session/disc-burn.c`): every drive and disc that must be refused, what is asked of `xorriso`, progress, Cancel and errors, with a stand-in UDisks2 and `xorriso`; `RealXorriso` has the real one write several sessions to a file. The emulated burner is `tools/burn-vm.sh` |
+| `tests/imapi.c` | Our IMAPI server (`imapi.exe`) as XP's shell calls it, without the shell: the order of the calls and their errors (`rules`), the recorders and discs (`info`), writing a folder with every callback, Cancel, erasing and ejecting, also while a program watches the disc's folder (`watch`). **It writes to a real disc if there is one**: only on the bench, or in the virtual machine (`tools/burn-vm.sh`) |
+| `tests/recorder-probe.c` | The drives that write CDs, found as XP's shell finds them (Wine L0101): the device interface, its filter `imapi`, and the drive letter with the same device number. A drive that only reads and an ISO image must not be in it |
 | `tests/format-probe.c` | `fmifs.dll` as XP's Format dialog calls it (`query DRIVE`, `erase DRIVE LABEL [full]`). **It erases the disk**: only in the virtual machine (`tools/floppy-vm.sh`) or the bench |
-| `tests/hotplug-probe.c` | The removable drives, `WM_DEVICECHANGE` messages and eject as a Windows program sees them; in the bench with `tools/bench/udisks-mock.py` (skill `bench`). `tools/bench/eject-check.sh NAME` ejects sticks in every state with it |
-| `tests/smb_connect.py` | Mounting a network share and listing a computer's shares (`session/smb-connect.c`): requests, names, error codes, the links in the prefix, waiting for a share to answer and the list's lines, with a stand-in for gvfs |
-| `tests/netdrive_watch.py` | Taking network drives off line and back (`session/netdrive-watch.c`) with made-up servers; no Wine, no network |
+| `tests/hotplug-probe.c` | The removable drives, `WM_DEVICECHANGE` messages and eject as a Windows program sees them; in the bench with `tools/bench/udisks-mock.py` (skill `bench`). `tools/bench/eject-check.sh NAME` ejects sticks in every state, a disc image and a CD drive with it |
+| `tests/net_connect.py` | Connecting network folders and listing a computer's shares (`session/net-connect.c`): requests, names and addresses, error codes, the links in the prefix, unknown keys and certificates, waiting for a share to answer and the list's lines, with a stand-in for gvfs |
+| `tests/netdrive_watch.py` | Taking network drives of all protocols off line and back (`session/netdrive-watch.c`) with made-up servers; no Wine, no network |
 | `tests/netdrive.c` | Network drives as a Windows program sees them (Wine patch 0171 and `lunaticnp.dll`): mapping, universal names, passwords, open files, remembered drives. In the bench with `bench.sh smb` (skill `bench`) |
+| `tests/netfolders.c`, `tests/network-session.sh` | Folders over SFTP, WebDAV, FTP and NFS as a Windows program sees them (`lunaticnp.c`, Wine L0094): mapping by address and by UNC name, the Security Alert, universal names, passwords, open files, remembered drives. The script runs it for all protocols at once, with `netdrive.c` and `netbrowse.c`, in the bench with `bench.sh smb` and `files` (skill `bench`) |
 | `tests/smb_share.py` | Sharing a folder (`session/smb-share.c`): names, folders, what `net usershare` refuses, Samba started with a share and stopped with the last, the entries that visitors pass through on the folders above (task 9), the visitors and their open files, with stand-ins for `net`, `systemctl`, `pkexec` and `smbstatus`; real folders and ACLs in a temporary folder, so in the bench |
 | `tests/linux_services.py` | The helper of Linux Services (`session/linux-services.c`): the list, every service that must not be changed, the names it takes, errors, and Cancel in the prompt, with a stand-in for `systemctl` |
 | `tests/linux_events.py` | The helper of Event Viewer and the page Log (`session/linux-events.c`): what goes into which log, types, texts of several lines, the limits, and the refusal outside the groups `systemd-journal` and `adm`, with a stand-in for `journalctl` |
@@ -197,8 +221,10 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/account_setup.py` | Its set-up (`session/account-setup.c`): the helpers' copies and the polkit actions, the removal of an earlier version's rule, `--check` and `--undo`, on a made-up root folder |
 | `tests/firewall_root.sh` | The root helper of Windows Firewall (`session/firewall-root.c`) with the real UFW: every word and every refusal, ssh let in first, and which ports a second computer (a network namespace) then reaches. It starts a throwaway container of the bench's image for it |
 | `tests/firewall_polkit.sh` | Its two polkit actions with the real polkit: the status without a password, changes only with one. In a throwaway container too |
+| `tests/certificates_root.sh` | The root helper of XP's Certificates (`session/certificates-root.c`) with Debian's real `update-ca-certificates`: add, remove, Debian's own off and on, every refusal, a failure taken back, what openssl then trusts, and Chromium's policy. It starts a throwaway container of the bench's image for it |
 | `tests/bluetooth_setup.py` | The set-up for Bluetooth controllers that do not start (`session/bluetooth-setup.c`): the program's copy, the unit and the udev rule, files changed by hand put right, `--check` and `--undo`, on a made-up root folder; and `win4wine-bt-retry`'s answer to wrong arguments and to a controller that is not there |
 | `tests/ipx_setup.py` | The set-up for IPX (`session/ipx-setup.c`): the module's source, the program's copy and the unit, the frame type and card kept by a later run, an older version removed, `--check` and `--undo`, on a made-up root folder; and `win4wine-ipx-bind`'s answer to wrong arguments. The real thing runs in virtual machines (`tools/ipx-vm.sh`) |
+| `tests/eeepc_setup.py` | The set-up for the Eee PC's driver (`session/eeepc-setup.c`): the driver's source, an older version removed, `--undo`, on which computers and kernels it applies. The driver itself: `tools/eeepc-vm.sh`, a virtual machine with a made-up firmware table (`tests/eeepc-acpi.asl`) and two screens |
 | `tests/surrogate.c` | A class that runs in a DLL surrogate (Wine patch 0192): the HRESULT of `CoCreateInstance` with `CLSCTX_LOCAL_SERVER` and whether a new `dllhost.exe` ran; compare two builds of Wine. 32-bit and 64-bit; it writes to `HKCR` for the call, so bench only |
 | `tests/accounts.c` | XP's User Accounts' calls through netapi32 and advapi32 (Wine patches 0179 and 0181) into the account provider: the lists, the groups, the SIDs and names, the changes with `WIN4WINE_ACCOUNT_TEST=1` (real accounts: bench only). In the bench, headless is enough |
 | `tests/accounts-provider.c` | XP's User Accounts through LunaticOS's account provider (`xp-explorer/helpers/lunaticaccounts.c`), called directly: the lists, the information, the groups, the SIDs, and the changes with `WIN4WINE_ACCOUNT_TEST=1` (real accounts: bench only). In the bench, headless is enough |
@@ -207,7 +233,9 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/print-jobs.c` | `EnumJobsW`, `EnumJobsA`, `GetJobW`, `GetJobA` and `SetJobW` for a CUPS queue's jobs (Wine patch 0196): the size asked for with no buffer, with it and with one byte less, levels 1, 2 and a wrong one, `FirstJob` and `NoJobs`, every job through `GetJobW`, a job that is not there. `print-jobs-test.exe QUEUE [COUNT]` prints PASS or FAIL for each check and exits 0 if all pass; `COUNT` is the number of jobs the queue must have. 32-bit and 64-bit, in the bench with the queue `Laser` ([skill `bench`](../.claude/skills/bench/SKILL.md), "Printers") |
 | `tests/print-changes.c` | the calls XP makes to change a printer or job (`SetPrinterW`, `SetJobW`, `SetDefaultPrinterW`, `DeletePrinter`), one at a time; changes things, so only on queues made for it |
 | `tests/print-list.c` | how long loading `winspool.drv` takes, and the printers, comments, states and the default right after it (Wine U0034, U0035) |
+| `tests/twain-probe.c` | Not a pass or fail test: the scanners a program sees (`list`, `select`) and a scan into a BMP file without (`scan`) or with (`ui`) the scanner's own window, with the time of each step (Wine L0070 to L0074; [plans/twain.md](../plans/twain.md)). 32-bit and 64-bit; on the bench with SANE's test device (`bench.sh scanner NAME on`), whose picture it must give pixel for pixel |
 | `tests/many-apartments.c` | COM goes on after 150 apartments in turn and with twelve at once (Wine U0033); before, it hung from the 63rd on |
+| `tests/embedded-interface.c` | What follows an interface pointer in a structure or a list is read where it was written, also with the free-threaded marshaler (Wine L0079); before, it was read too early. Needs no session |
 | `tests/registry-saved.c` | a registry key created by its full path, and what is changed below it later, reach the prefix's file (Wine U0032); waits for the server's save, up to 70 s. Needs `WINEPREFIX` |
 | `tests/version-index.c` | `VerQueryValueIndexW` (Wine patch L0015), which XP's Version tab calls: the entries of a version resource by number, the ends of its blocks, and a 16-bit program's resource. With another `version.dll` as its argument, such as XP's, it checks that one |
 | `tests/volume-name.c` | `GetVolumeNameForVolumeMountPointW` with a volume's device path (Wine patch L0061): the same name as for its drive letter, for every drive, and an error for a device that is not there |
@@ -226,9 +254,14 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/net11/` | Two .NET 11 programs, `hello` (console) and `form` (a window), for L0021 on a processor without SSE4.1, SSE4.2 and `POPCNT`. `tests/net11/build.sh` builds them in Microsoft's SDK image, `tools/bench/old-cpu/old-cpu.sh` runs them on an emulated PC |
 | `tests/jet.c` | XP's database components ([plans/jet.md](../plans/jet.md)): creates an `.mdb` with ADOX over the Jet 4.0 provider, writes rows and reads them back through an ADO Recordset; `--read FILE` counts the rows of an existing database's tables. 32-bit; in the bench or on the EeePC |
 | `tests/directplay.c` | DirectPlay sessions over TCP/IP or IPX between two computers, as games of the 1990s make them: one hosts, the other finds, joins and gets an answer ([plans/ipx.md](../plans/ipx.md)) |
+| `tests/mapi-default.c` | Which mail program `mapi32.dll` takes: the user's choice before the computer's (Wine L0110); it changes nothing in the registry |
+| `tests/send-to.c` | Drops files on XP's Send To targets (mail, desktop, My Documents) as the menu does; run it as `startmenu.exe`, with `tools/bench/mail-program.py` for the mail ([plans/send-to.md](../plans/send-to.md)) |
 | `tests/ipx.c`, `tests/ipx-packets.c` | IPX packets between two computers, through Winsock on Wine and on Linux without Wine; both need the IPX kernel module (`tools/ipx-vm.sh` runs two virtual machines for it) |
 | `tests/netshare.c` | Folder sharing as XP's Sharing tab does it (Wine patches 0176–0178, `lunaticshare.dll`): shares and their access, lists of access that a share cannot keep, the firewall and the guest question it asks. In the bench (`bench.sh start` sets Samba up) |
+| `tests/system-stores.c` | The names of the certificate stores, that the machine's Root is listed once (Wine patch L0081), that a changed property is saved (L0083) and that certificates are found by purpose (L0089). In the bench, headless is enough |
 | `tests/netbrowse.c` | Browsing as XP's shell does it (Wine patch 0175 and `lunaticnp.dll`): the workgroup, its computers, shares, what a path stands for and what holds it, connections without a drive letter. In the bench with `bench.sh smb` |
+| `tests/net-providers.c` | `mpr.dll` with several network providers (Wine patch L0094): whose error is reported, Cancel, and the list of connected drives, with two made-up providers from the same file, in both orders. Needs no session and no network |
+| `tests/url-unknown-protocol.c` | `urlmon.dll`'s answer for a URL of a protocol nobody handles (Wine patch L0095), and for an FTP folder in the shell sessions (L0096; run it again with `WIN4WINE_EXTERNAL_SHELL=1`). Needs no server |
 | `tests/network_places.py` | My Network Places: names, URLs, mDNS, SSDP and UPnP descriptions (hostile ones too), the shortcuts per device, and which files are touched; the C watch with a local HTTP server and a stand-in Avahi on a private bus; no Wine, no network |
 | `tests/linuxcols.py` | The plain C part of XP Explorer's Linux columns: the permissions as `ls -l` writes them, user and group names, the paths left alone (host gcc; no Wine, no X) |
 | `tests/recovery_integration.py CONFIG.json` | Switching over when the shell crashes |
@@ -241,12 +274,13 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/direct-drawing.c` | GDI drawing in a window with OpenGL is on the screen when the program goes idle (Wine patch L0013), read by a second process: `direct-drawing-test.exe` prints PASS; 32-bit and 64-bit, with and without the opt-in |
 | `tests/dotnet-framework.cs` | A Windows Forms program for the .NET Framework, for Wine Mono (`scripts/wine-mono.sh`): a window, or with a file name PASS and the runtime's version in that file. Compiled with Wine Mono's own `csc.exe` (its head has the command) |
 | `tests/stat-lx-probe.c` | `NtQueryInformationByName` (Wine patch 0160) in the session's Wine, to compare with `stat`; 32-bit and 64-bit |
-| `tests/ole-clipboard-thread.c` | The OLE clipboard after the thread that used it first has ended (Wine patch 0161): `ole-clipboard-thread-test.exe` prints PASS; 32-bit and 64-bit |
+| `tests/ole-clipboard-thread.c` | The OLE clipboard after the thread that used it first has ended (Wine patch 0161, in Wine itself since 12): `ole-clipboard-thread-test.exe` prints PASS; 32-bit and 64-bit |
 | `tests/uniscribe-thread.c` | Threads making Uniscribe's font caches at the same time (Wine patch 0165): `uniscribe-thread-test.exe` prints PASS; 32-bit and 64-bit |
 | `tests/clip-exit.c` | The cursor clip after a program that held it was ended or exited (Wine patch 0166): `clip-exit-test.exe` prints PASS twice; 32-bit and 64-bit |
 | `tests/shreg-set-path.c` | `SHRegSetPathA` and `SHRegSetPathW` store the whole path (Wine patch 0167): `shreg-set-path-test.exe` prints PASS |
 | `tests/file-icons.c` | In the session's prefix, run as `startmenu.exe` with an output file: the icon Explorer shows for each registered file type, and whether its `DefaultIcon` loads |
 | `tests/screen-saver.c` | The screen saver setting, its `system.ini` mapping and `LockWorkStation`, in the session's prefix |
+| `tests/saver-preview.c` | A screen saver's preview ends when it is closed (Wine patch L0092): `saver-preview-test.exe C:\windows\syswow64\sspipes.scr next 200` starts it as Display Properties does, closes it 200 ms after it was idle and prints PASS |
 | `tests/midi-synth.c` | MIDI through a software synth (Wine patch 0207 and `lunaticsynth.dll`): lists the MIDI output devices, opens the software synth (prints how long it took) and plays a chord, a GS variation, a drum and a SysEx, then the same through the MIDI Mapper; PASS or FAIL. `--hold N` plays the chord for N seconds. The bench has no sound card: to see that sound comes out, write `pcm.!default { type file; slave.pcm "null"; file "/tmp/midi.raw"; format "raw" }` to the container's `~/.asoundrc` before `start`; the file grows while music plays |
 | `tests/*.c` | Probes of public APIs. The same program runs on Wine and on a real XP and the numbers are compared (DPI: `dpi-metrics.c`, `char-widths-dpi.c`, `caption-glyph-dpi.c`, `text-bits-dpi.c`) |
 
@@ -266,7 +300,7 @@ The launcher scripts that `session/install.sh` installs point at this checkout, 
 ## Updating an existing setup
 
 Running `scripts/setup.sh` again with the same options is the general way to update: it adds missing packages, the files
-that `w4w extract` gained, the prefix additions of a raised `VERSION` and the system settings, and skips everything else.
+that `w4w extract` gained, the prefix additions of a raised `Version`, changed help pages and the system settings, and skips everything else.
 So everything a fix needs on the machine, including what a third-party program needs, goes into it, never only into one
 machine ("Every fix reaches a fresh install" in [CLAUDE.md](../CLAUDE.md)). By hand, step by step:
 

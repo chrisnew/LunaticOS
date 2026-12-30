@@ -45,8 +45,10 @@ wine/patch-edit.py sync                      # checks that the series gives the 
   unrelated one ("Patch series validation failed: 0015 …"). Fold the change into the patch it belongs to first, then build.
   It applies a patch of the series again when its change is taken out of the source: for a control build without a patch,
   compile the module with `patch-edit.py make` and copy it into `.local/wine-install` by hand, then restore both.
-- For a move to another Wine version, `wine/series-trial.py DIR OLD NEW` tells which patches still go on, in a repository of its own
-  ([plans/wine-12.md](../../../plans/wine-12.md)).
+- For a move to another Wine version, `wine/series-trial.py DIR OLD NEW` tells which patches still go on, in a repository of its own.
+  The patches are ported there as commits, and `wine/series-export.py TREE BASE` writes them back into `wine/patches/`.
+  `wine/container-build.sh --unpatched` builds Wine without our patches, and `tests/compare-wines.sh` runs the probes on several
+  Wines side by side. All of it is on branch `wine-12` ([plans/wine-12.md](../../../plans/wine-12.md)).
 - Then the docs, in the same commit: the patch's header (Purpose, Wine before, Change, Evidence, Scope, Upstream), its row in
   the table of [docs/patches.md](../../../docs/patches.md), the count at the top ("holds N patches") and the opt-in ranges if it
   needs none.

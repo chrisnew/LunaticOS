@@ -10,7 +10,7 @@
  *            show the icon; its menu runs our bthprops.cpl
  *   security Security Center's red shield and its balloon, for what someone
  *            ticked in "Change the way Security Center alerts me"
- * and shows XP's own icons, flyouts and the Network Connections panel, from
+ * (and it tells XP's imaging service of cameras that come and go) and shows XP's own icons, flyouts and the Network Connections panel, from
  * the user's ISO extracted into C:\xp\tray.
  *
  * The icons are sent to XP's Shell_TrayWnd in XP's own WM_COPYDATA format,
@@ -58,6 +58,7 @@
 #define WM_BLUETOOTH (WM_APP + 10) /* a radio came or went */
 #define WM_EJECT     (WM_APP + 11) /* from linuxcols.dll's menu; wParam: the drive */
 #define WM_SECURITY  (WM_APP + 12) /* wParam: the FLAG_ALERT_... of what is wrong */
+#define WM_DISC_IN_USE (WM_APP + 13) /* XP's Eject could not take a disc out; wParam: the drive */
 #define TIMER_NEW_HARDWARE 8
 #define TIMER_BALLOON 9
 #define TIMER_DRIVES 10
@@ -1176,6 +1177,7 @@ typedef struct
     BOOL sd;                /* on an SD bus */
     BOOL floppy;            /* a floppy drive or a floppy disk's image, A: or B: */
     BOOL image;             /* a disc image's drive (mountmgr.sys: a file's) */
+    BOOL optical;           /* a CD or DVD drive: there without a disc too */
     BOOL at_logon;          /* there before xptray, and not yet mounted */
     ULONGLONG unmounted;    /* when its volume went */
     WCHAR serial[128];      /* the drive's, the same for its partitions */
@@ -1188,6 +1190,7 @@ static WCHAR safe_serial[128];      /* the drive last said to be safe to remove,
 static ULONGLONG safe_time;         /* and when */
 static ULONGLONG balloon_until;     /* the Safely Remove icon stays for its balloon */
 static int new_hardware_stage;
+static ULONGLONG logon_until;       /* what is mounted until then was there at the logon */
 static ULONGLONG unlocking_until;   /* the next stick is one just unlocked: no sound */
 
 /* String ID of XP's FILE as it stands, with its %s, or FALLBACK. */
@@ -1218,6 +1221,7 @@ static BOOL query_drive(int index, DRIVE *drive)
     root[0] = L'A' + index;
     type = GetDriveTypeW(root);
     if (type != DRIVE_REMOVABLE && type != DRIVE_CDROM) return FALSE;
+    drive->optical = type == DRIVE_CDROM;
     drive->media = GetVolumeInformationW(root, NULL, 0, &serial, NULL, NULL, NULL, 0);
     if (!GetVolumeNameForVolumeMountPointW(root, volume, ARRAYSIZE(volume))) return TRUE;
     volume[wcslen(volume) - 1] = 0;
@@ -1241,6 +1245,7 @@ static BOOL query_drive(int index, DRIVE *drive)
         CloseHandle(device);
     }
     drive->floppy = (drive->stick || drive->image) && index < 2;
+    drive->optical &= !drive->stick && !drive->image;
     if (drive->stick && !drive->serial[0])
         swprintf(drive->serial, ARRAYSIZE(drive->serial), L"volume %08lx", serial);
     return TRUE;
@@ -1333,34 +1338,36 @@ static void device_sound(BOOL arrival)
     PlaySoundW(arrival ? L"DeviceConnect" : L"DeviceDisconnect", NULL, SND_ALIAS | SND_ASYNC | SND_NODEFAULT);
 }
 
-static void autoplay(int index)
+static void autoplay(int index, const WCHAR *option)
 {
     static const WCHAR program[] = L"C:\\xp\\bin\\autoplay.exe";
-    WCHAR line[64];
+    WCHAR line[80];
     STARTUPINFOW startup = {.cb = sizeof(startup)};
     PROCESS_INFORMATION process;
-    swprintf(line, ARRAYSIZE(line), L"\"%ls\" %c:", program, L'A' + index);
+    swprintf(line, ARRAYSIZE(line), L"\"%ls\" %c:%ls", program, L'A' + index, option);
     if (!CreateProcessW(program, line, NULL, NULL, FALSE, 0, NULL, NULL, &startup, &process)) return;
     CloseHandle(process.hThread);
     CloseHandle(process.hProcess);
 }
 
-static void drive_arrived(int index)
+static void drive_arrived(int index, UINT flags)
 {
     DRIVE drive;
     BOOL known = drives[index].listed, had_media = known && drives[index].media;
     /* Mounted again shortly after it was unmounted: an eject that failed. */
     BOOL again = known && drives[index].unmounted && GetTickCount64() - drives[index].unmounted < 10000;
 
-    /* Mounted by session/removable.c after the logon: no news. */
-    BOOL quiet = known && drives[index].at_logon;
+    /* Mounted by session/removable.c after the logon: no news. A CD drive that was empty then may
+     * get its first disc hours later. */
+    BOOL quiet = known && drives[index].at_logon && (!drives[index].optical || GetTickCount64() < logon_until);
 
     if (!query_drive(index, &drive)) return;
     /* Back again: the next eject is told of anew. */
     if (drive.serial[0] && !wcscmp(drive.serial, safe_serial)) safe_serial[0] = 0;
     drive.listed = TRUE;
-    /* A floppy drive arrives with or without a disk. Its disks come and go unannounced, as on XP. */
-    if (!drive.floppy) drive.media = TRUE;
+    /* A floppy drive arrives with or without a disk. Its disks come and go unannounced, as on XP.
+     * So does a CD drive, but its discs are told of. */
+    if (!drive.floppy && !(drive.optical && !(flags & DBTF_MEDIA))) drive.media = TRUE;
     KillTimer(window, TIMER_EJECTED + index);
     drives[index] = drive;
     if (!had_media)
@@ -1373,7 +1380,7 @@ static void drive_arrived(int index)
             else device_sound(TRUE);
             if (drive.stick) found_new_hardware(&drive);
         }
-        if (!again && !quiet && !ejecting[index] && !drive.floppy) autoplay(index);
+        if (!again && !quiet && !ejecting[index] && !drive.floppy && drive.media) autoplay(index, L"");
     }
     hotplug_icon();
 }
@@ -1573,6 +1580,8 @@ static void open_my_computer(void)
 static void scan_drives(void)
 {
     DWORD present = GetLogicalDrives();
+
+    logon_until = GetTickCount64() + 60000;
     for (int i = 0; i < 26; i++)
         if ((present & (1u << i)) && query_drive(i, &drives[i]))
         {
@@ -1581,11 +1590,8 @@ static void scan_drives(void)
         }
 }
 
-/* Closes the shell's folder windows that show a folder on one of the drives
- * in LETTERS (bit 0 is A:), as XP's do when their drive is removed. Their
- * change notifications hold the folder open, and the drive could not be
- * unmounted while one was there. */
-static void close_folder_windows(DWORD letters)
+/* Calls ACT for each of the shell's folder windows. */
+static void each_folder_window(void (*act)(IWebBrowser2 *browser, const WCHAR *url, DWORD data), DWORD data)
 {
     IShellWindows *windows;
     long count = 0;
@@ -1606,20 +1612,104 @@ static void close_folder_windows(DWORD letters)
         if (FAILED(IShellWindows_Item(windows, item, &dispatch)) || !dispatch) continue;
         if (SUCCEEDED(IDispatch_QueryInterface(dispatch, &IID_IWebBrowser2, (void **)&browser)))
         {
-            /* file:///E:/... */
-            if (SUCCEEDED(IWebBrowser2_get_LocationURL(browser, &url)) && url && wcslen(url) >= 10 &&
-                !_wcsnicmp(url, L"file:///", 8) && url[9] == L':')
-            {
-                WCHAR letter = towupper(url[8]);
-                if (letter >= L'A' && letter <= L'Z' && (letters & (1u << (letter - L'A'))))
-                    IWebBrowser2_Quit(browser);
-            }
+            if (SUCCEEDED(IWebBrowser2_get_LocationURL(browser, &url))) act(browser, url ? url : L"", data);
             SysFreeString(url);
             IWebBrowser2_Release(browser);
         }
         IDispatch_Release(dispatch);
     }
     IShellWindows_Release(windows);
+}
+
+static void close_if_on_drive(IWebBrowser2 *browser, const WCHAR *url, DWORD letters)
+{
+    WCHAR letter;
+    /* file:///E:/... */
+    if (wcslen(url) < 10 || _wcsnicmp(url, L"file:///", 8) || url[9] != L':') return;
+    letter = towupper(url[8]);
+    if (letter >= L'A' && letter <= L'Z' && (letters & (1u << (letter - L'A')))) IWebBrowser2_Quit(browser);
+}
+
+/* Closes the shell's folder windows that show a folder on one of the drives
+ * in LETTERS (bit 0 is A:), as XP's do when their drive is removed. Their
+ * change notifications hold the folder open, and the drive could not be
+ * unmounted while one was there. */
+static void close_folder_windows(DWORD letters)
+{
+    each_folder_window(close_if_on_drive, letters);
+}
+
+/* A camera that is plugged in or out while the session runs. Wine's setupapi gives the Linux system's
+ * cameras (/dev/videoN) to a program that lists XP's imaging devices. XP's imaging service does so at its
+ * start, and again on the control that tells it of a newly installed device. */
+#define STI_REFRESH 128
+static DWORD video_devices(void)
+{
+    WIN32_FIND_DATAW node;      /* GetFileAttributesW refuses a device */
+    HANDLE find = FindFirstFileW(L"\\\\?\\unix\\dev\\video*", &node);
+    DWORD found = 0;
+    if (find == INVALID_HANDLE_VALUE) return 0;
+    do if (iswdigit(node.cFileName[5])) found |= 1u << (_wtoi(node.cFileName + 5) & 31);
+    while (FindNextFileW(find, &node));
+    FindClose(find);
+    return found;
+}
+
+static void refresh_my_computer(IWebBrowser2 *browser, const WCHAR *url, DWORD unused)
+{
+    WCHAR computer[64];
+    BSTR name = NULL;
+    (void)unused;
+    if (*url || FAILED(IWebBrowser2_get_LocationName(browser, &name)) || !name) return;     /* it has no URL */
+    xp_string(L"C:\\xp\\native\\shell32.dll", 9216, L"My Computer", computer, ARRAYSIZE(computer));
+    if (!wcscmp(name, computer)) IWebBrowser2_Refresh(browser);
+    SysFreeString(name);
+}
+
+static void cameras_changed(void)
+{
+    SC_HANDLE manager = OpenSCManagerW(NULL, NULL, SC_MANAGER_CONNECT), service = NULL;
+    SERVICE_STATUS status;
+    BOOL told;
+    if (manager) service = OpenServiceW(manager, L"StiSvc", SERVICE_USER_DEFINED_CONTROL);
+    told = service && ControlService(service, STI_REFRESH, &status);
+    if (service) CloseServiceHandle(service);
+    if (manager) CloseServiceHandle(manager);
+    if (!told) return;      /* not running: it will look when it starts */
+    Sleep(1000);            /* its list is made by a thread of its own */
+    /* Wine's SHChangeNotify does not reach another process. */
+    if (FAILED(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED))) return;
+    each_folder_window(refresh_my_computer, 0);
+    CoUninitialize();
+}
+
+static DWORD WINAPI cameras_thread(void *unused)
+{
+    HANDLE change = FindFirstChangeNotificationW(L"\\\\?\\unix\\dev", FALSE, FILE_NOTIFY_CHANGE_FILE_NAME);
+    DWORD known = video_devices(), now;
+    (void)unused;
+    if (change == INVALID_HANDLE_VALUE) return 0;
+    while (!WaitForSingleObject(change, INFINITE))
+    {
+        /* A camera brings several nodes, and udev gives the user access to them a moment later. */
+        do if (!FindNextChangeNotification(change)) return 0;
+        while (!WaitForSingleObject(change, 1000));
+        if ((now = video_devices()) == known) continue;
+        known = now;
+        cameras_changed();
+    }
+    return 0;
+}
+
+static void watch_cameras(void)
+{
+    HANDLE thread;
+    HKEY key;
+    /* XP's camera driver (wiavusd.dll), if the prefix has it. */
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"Software\\Classes\\CLSID\\{0527d1d0-88c2-11d2-82c7-00c04f8ec183}", 0,
+                      KEY_READ, &key)) return;
+    RegCloseKey(key);
+    if ((thread = CreateThread(NULL, 0, cameras_thread, NULL, 0, NULL))) CloseHandle(thread);
 }
 
 /* Ejects a drive as XP's Eject does. In a thread of its own: unmounting writes
@@ -1653,6 +1743,29 @@ static DWORD WINAPI eject_thread(void *parameter)
     }
     PostMessageW(window, WM_EJECTED, index, error);
     return 0;
+}
+
+/* XP's own Eject of a CD drive, which mountmgr.sys refused as a program uses the disc. XP's shell does not
+ * look at the answer: on a real XP a CD comes out whatever is open on it. So this says what the shell says
+ * of a stick then. */
+static void disc_in_use(int index)
+{
+    static BOOL showing;
+    WCHAR root[] = L"A:\\", label[64], name[96], title[128], format[512], text[640];
+    DWORD_PTR arguments[] = {(DWORD_PTR)name};
+
+    if (showing) return;
+    root[0] = L'A' + index;
+    if (!GetVolumeInformationW(root, label, ARRAYSIZE(label), NULL, NULL, NULL, NULL, 0) || !label[0])
+        lstrcpynW(label, own_text(L"CD Drive", L"CD ドライブ"), ARRAYSIZE(label));
+    swprintf(name, ARRAYSIZE(name), L"%ls (%c:)", label, root[0]);
+    xp_string(L"C:\\xp\\native\\shell32.dll", 33319, L"Cannot Eject Volume", title, ARRAYSIZE(title));
+    xp_string(L"C:\\xp\\native\\shell32.dll", 33318, L"'%1!ls!' is currently in use.", format, ARRAYSIZE(format));
+    if (!FormatMessageW(FORMAT_MESSAGE_FROM_STRING | FORMAT_MESSAGE_ARGUMENT_ARRAY, format, 0, 0, text,
+                        ARRAYSIZE(text), (va_list *)arguments)) return;
+    showing = TRUE;
+    MessageBoxW(NULL, text, title, MB_OK | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST);
+    showing = FALSE;
 }
 
 static void eject(int index)
@@ -3955,6 +4068,9 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
             for (int i = 0; i < 26; i++)
                 if (volume->dbcv_unitmask & (1u << i))
                     PostMessageW(hwnd, WM_DRIVE, i, MAKELPARAM(wparam == DBT_DEVICEARRIVAL, volume->dbcv_flags));
+        if (wparam == DBT_DEVICEQUERYREMOVEFAILED && volume && volume->dbcv_devicetype == DBT_DEVTYP_VOLUME)
+            for (int i = 0; i < 26; i++)
+                if (volume->dbcv_unitmask & (1u << i)) PostMessageW(hwnd, WM_DISC_IN_USE, i, 0);
         if ((wparam == DBT_DEVICEARRIVAL || wparam == DBT_DEVICEREMOVECOMPLETE) && radio &&
             radio->dbcc_devicetype == DBT_DEVTYP_DEVICEINTERFACE &&
             IsEqualGUID(&radio->dbcc_classguid, &bthport_interface))
@@ -3967,7 +4083,7 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
         show_bluetooth();
         return 0;
     case WM_DRIVE:
-        if (LOWORD(lparam)) drive_arrived((int)wparam);
+        if (LOWORD(lparam)) drive_arrived((int)wparam, HIWORD(lparam));
         else drive_removed((int)wparam, HIWORD(lparam));
         return 0;
     case WM_EJECTED:
@@ -3990,6 +4106,9 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
     }
     case WM_EJECT:
         if (wparam < 26 && removable(&drives[wparam])) eject((int)wparam);
+        return 0;
+    case WM_DISC_IN_USE:
+        if (wparam < 26) disc_in_use((int)wparam);
         return 0;
     case WM_NOT_FORMATTED:
     {
@@ -4142,6 +4261,35 @@ static int disk_in_use(void)
     return 0;
 }
 
+/* The shell's windows only: for others, and for our own AutoPlay, a blank disc is no drive that came. */
+static BOOL CALLBACK tell_shell(HWND hwnd, LPARAM lparam)
+{
+    DEV_BROADCAST_VOLUME *volume = (DEV_BROADCAST_VOLUME *)lparam;
+    DWORD process, shell;
+
+    if (GetWindowThreadProcessId(GetShellWindow(), &shell) && GetWindowThreadProcessId(hwnd, &process) && process == shell)
+        SendMessageTimeoutW(hwnd, WM_DEVICECHANGE, volume->dbcv_reserved ? DBT_DEVICEARRIVAL : DBT_DEVICEREMOVECOMPLETE,
+                            lparam, SMTO_ABORTIFHUNG, 3000, NULL);
+    return TRUE;
+}
+
+/* "xptray.exe --disc D:" (session/removable.c): another disc is in burner D:, a blank one with
+ * "--blank-disc D:", which gets XP's AutoPlay too, or none with "--no-disc D:". Five
+ * seconds later XP's shell asks our IMAPI server what it is. The CD Writing Wizard waits for that when it
+ * has asked for a disc. Wine's mountmgr tells the shell only of discs with files, and of a drive's first
+ * one without DBTF_MEDIA, which the shell needs. */
+static int disc_changed(WCHAR drive, BOOL in)
+{
+    DEV_BROADCAST_VOLUME volume = {.dbcv_size = sizeof(volume), .dbcv_devicetype = DBT_DEVTYP_VOLUME,
+                                   .dbcv_reserved = in, .dbcv_flags = DBTF_MEDIA};
+
+    drive |= 0x20;
+    if (drive < 'a' || drive > 'z') return 2;
+    volume.dbcv_unitmask = 1u << (drive - 'a');
+    EnumWindows(tell_shell, (LPARAM)&volume);
+    return 0;
+}
+
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, WCHAR *command_line, int show)
 {
     WNDCLASSW main_class = {.lpfnWndProc = window_proc, .hInstance = instance, .lpszClassName = L"XPTrayHelper"};
@@ -4154,6 +4302,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, WCHAR *command_line,
 
     if (command_line && !wcsncmp(command_line, L"--unlock ", 9)) return unlock_drive(instance);
     if (command_line && !wcsncmp(command_line, L"--disk-in-use ", 14)) return disk_in_use();
+    if (command_line && !wcsncmp(command_line, L"--disc ", 7)) return disc_changed(command_line[7], TRUE);
+    if (command_line && !wcsncmp(command_line, L"--blank-disc ", 13))
+    {
+        int status = disc_changed(command_line[13], TRUE);
+        if (!status) autoplay((command_line[13] | 0x20) - L'a', L" --blank");
+        return status;
+    }
+    if (command_line && !wcsncmp(command_line, L"--no-disc ", 10)) return disc_changed(command_line[10], FALSE);
     CreateMutexW(NULL, TRUE, L"XPTrayHelperRunning");
     if (GetLastError() == ERROR_ALREADY_EXISTS)
     {
@@ -4205,6 +4361,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, WCHAR *command_line,
     }
     scan_drives();
     reconnect_network_drives();
+    watch_cameras();
     if (open_connections) PostMessageW(window, WM_OPEN_CONNECTIONS, 0, 0);
     if (open_wireless) PostMessageW(window, WM_OPEN_WIRELESS, 0, 0);
     SetTimer(window, TIMER_FIND, 500, NULL);

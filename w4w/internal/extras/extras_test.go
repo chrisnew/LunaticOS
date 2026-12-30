@@ -1,6 +1,7 @@
 package extras
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -180,12 +181,42 @@ func TestConsole(t *testing.T) {
 	}
 	// The other consoles are made from it.
 	for _, c := range consoles {
-		text := consoleFile(string(console), c.title, c.snapin, c.id)
+		text := consoleFile(string(console), c.title, c.snapin, c.id, c.state)
 		if strings.Contains(text, servicesSnapin) || strings.Contains(text, "Linux") || !strings.Contains(text, ">"+c.title+"<") ||
-			strings.Count(text, c.snapin) != 2 || strings.Count(text, c.id) != 1 ||
+			strings.Count(text, c.snapin) != 2+min(len(c.state), 1) || !strings.Contains(text, c.state) || strings.Count(text, c.id) != 1 ||
 			strings.Count(text, "<Extensions/></Snapin>") != 2 {
 			t.Errorf("not a console of its own:\n%s", text)
 		}
+	}
+}
+
+// Certificates: our provider, and the stores that every XP has, for the user and the computer.
+func TestRootStoreRegistry(t *testing.T) {
+	text := rootStoreRegistry()
+	for _, want := range []string{
+		`"RootStoreProvider"="C:\\xp\\bin\\lunaticcerts.dll"`,
+		`[HKEY_LOCAL_MACHINE\Software\Microsoft\SystemCertificates\Root]`,
+		`[HKEY_CURRENT_USER\Software\Microsoft\SystemCertificates\TrustedPublisher]`,
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %s in:\n%s", want, text)
+		}
+	}
+}
+
+// Explorer: files can be dropped (180D of the machine's zones 0 to 4, as XP's
+// HIVESFT.INF has it), and Send To is in the menus.
+func TestDropAndSendTo(t *testing.T) {
+	text := registry("en").Text()
+	for zone, policy := range []int{0, 0, 0, 1, 1} {
+		_, rest, _ := strings.Cut(text, fmt.Sprintf(`Internet Settings\Zones\%d]`, zone))
+		section, _, _ := strings.Cut(rest, "[")
+		if want := fmt.Sprintf(`"180D"=dword:%08x`, policy); !strings.Contains(section, want) {
+			t.Errorf("zone %d: missing %s in:\n%s", zone, want, section)
+		}
+	}
+	if want := `ContextMenuHandlers\Send To]` + "\n" + `@="{7BA4C740`; !strings.Contains(strings.ReplaceAll(text, "\r", ""), want) {
+		t.Errorf("missing %s", want)
 	}
 }
 
@@ -221,6 +252,21 @@ func TestTasks(t *testing.T) {
 	}
 	for _, api := range []string{`{148BD520`, `{148BD52A`} {
 		if want := `CLSID\` + api + `-A2AB-11CE-B11F-00AA00530503}\InprocServer32]` + "\r\n" + `@="mstask.dll"`; !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+}
+
+// XP's camera service in place of Wine's of that name, in a 32-bit host, and its folder in
+// My Computer (plans/webcam.md).
+func TestCamera(t *testing.T) {
+	text := cameraRegistry().Text()
+	for _, want := range []string{
+		`"ImagePath"="C:\\windows\\syswow64\\svchost.exe -k imgsvc"`,
+		`Services\StiSvc\Parameters]` + "\r\n" + `"ServiceDll"="C:\\windows\\syswow64\\wiaservc.dll"`,
+		`"imgsvc"=hex(7):`, `DelegateFolders\` + camerasFolder + `]`,
+	} {
+		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in:\n%s", want, text)
 		}
 	}
@@ -273,5 +319,45 @@ func TestFileTypesWebPages(t *testing.T) {
 		if strings.Contains(got, not) {
 			t.Errorf("%q in %q", not, got)
 		}
+	}
+}
+
+// The marker's lines: the version and Wine build, then our help pages, which
+// an older marker has not.
+func TestMarkerLines(t *testing.T) {
+	checkout, err := filepath.Abs("../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("W4W_ROOT", checkout)
+	prefix := t.TempDir()
+	marker := filepath.Join(prefix, Marker)
+	if State(prefix) != "" || pages(prefix) != "" {
+		t.Error("a state without a marker")
+	}
+	for _, c := range [][3]string{{"107 build\n", "107 build", ""}, {"107 build\nhelp 12\n", "107 build", "help 12"}} {
+		if err := os.WriteFile(marker, []byte(c[0]), 0o666); err != nil {
+			t.Fatal(err)
+		}
+		if State(prefix) != c[1] || pages(prefix) != c[2] {
+			t.Errorf("%q: state %q, pages %q", c[0], State(prefix), pages(prefix))
+		}
+	}
+	if state := pagesState(); !strings.HasPrefix(state, "help ") || strings.Contains(state, "\n") || state != pagesState() {
+		t.Errorf("pagesState = %q", state)
+	}
+}
+
+// Word is switched off as Outlook's editor, unless Outlook's options say something already.
+func TestOutlookEditor(t *testing.T) {
+	const options = "[Software\\\\Microsoft\\\\Office\\\\10.0\\\\Outlook\\\\Options\\\\"
+	for name, userReg := range map[string]string{"no Outlook": "", "no choice": options + "Mail] 1\n#time=1\n\"Other\"=dword:00000001\n\n",
+		"another key's": options + "Mail] 1\n\n" + options + "Other] 1\n\"EditorPreference\"=dword:00020001\n"} {
+		if text := outlookEditor(userReg); !strings.Contains(text, `"EditorPreference"=dword:00020000`) {
+			t.Errorf("%s: %q", name, text)
+		}
+	}
+	if text := outlookEditor(options + "Mail] 1\n#time=1\n\"EditorPreference\"=dword:00020001\n"); text != "" {
+		t.Errorf("Word was chosen: %q", text)
 	}
 }

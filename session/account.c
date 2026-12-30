@@ -4,7 +4,7 @@
  *
  * LunaticOS's account provider (xp-explorer/helpers/lunaticaccounts.c) runs it as
  * C:\xp\bin\account. REQUEST is a file of "key=value" lines, as
- * session/smb-connect.c's (request.h), with result=FILE; it is deleted as soon
+ * session/net-connect.c's (request.h), with result=FILE; it is deleted as soon
  * as it is read, since it may hold a password, which never goes on a command
  * line:
  *

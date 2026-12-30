@@ -1,0 +1,67 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] shlwapi: Add the two add-on functions that XP's Internet Explorer calls by ordinal
+
+Purpose: programs in which XP's mshtml runs with Wine's shlwapi, such as
+Outlook XP, do not crash when a page has a control.
+Windows behavior: XP SP2's and SP3's shlwapi has SHCoExtensionCollectStats as
+ordinal 558 and SHCoExtensionAllowed as 564, without names (names and versions:
+Geoff Chappell's list of shlwapi's ordinals). A probe that calls them on XP's
+shlwapi and looks at the stack: 12 and 8 bytes of parameters, and both return 1.
+Wine before: winebuild gives the free numbers to functions that are exported by
+name, so 564 was IntlStrEqWorkerA and 558 ColorHLSToRGB. mshtml asked whether a
+control may run and got a comparison of strings, which read from address 1.
+Change: both exist under their numbers. Every add-on is allowed: there is no
+management of add-ons here, and the zone's policy is asked besides.
+Evidence: tests/browser-host.c. With L0086 and without this patch Outlook XP
+crashes when it shows Outlook Today.
+Scope: every program.
+Upstream: maybe: undocumented ordinals of XP SP2 and SP3 only; their parameters were found with a probe
+---
+ dlls/shlwapi/ordinal.c    | 23 +++++++++++++++++++++++
+ dlls/shlwapi/shlwapi.spec |  2 ++
+ 2 files changed, 25 insertions(+)
+
+diff --git a/dlls/shlwapi/ordinal.c b/dlls/shlwapi/ordinal.c
+index 4a00c6f..3a83cb0 100644
+--- a/dlls/shlwapi/ordinal.c
++++ b/dlls/shlwapi/ordinal.c
+@@ -4568,3 +4568,26 @@ DWORD WINAPI SHGetObjectCompatFlags(IUnknown *pUnk, const CLSID *clsid)
+ 
+     return ret;
+ }
++
++/*************************************************************************
++ * SHCoExtensionCollectStats [SHLWAPI.558]
++ *
++ * Internet Explorer reports here that a page used an add-on (Windows XP SP2 and SP3).
++ */
++BOOL WINAPI SHCoExtensionCollectStats(REFCLSID clsid, DWORD arg2, DWORD arg3)
++{
++    TRACE("%s, %#lx, %#lx\n", debugstr_guid(clsid), arg2, arg3);
++    return TRUE;
++}
++
++/*************************************************************************
++ * SHCoExtensionAllowed [SHLWAPI.564]
++ *
++ * Internet Explorer asks here whether an add-on may run (Windows XP SP2 and SP3). There is no
++ * management of add-ons, so all of them may; the page's security zone still decides as usual.
++ */
++BOOL WINAPI SHCoExtensionAllowed(REFCLSID clsid, DWORD flags)
++{
++    TRACE("%s, %#lx\n", debugstr_guid(clsid), flags);
++    return TRUE;
++}
+diff --git a/dlls/shlwapi/shlwapi.spec b/dlls/shlwapi/shlwapi.spec
+index 853a938..a6e52e8 100644
+--- a/dlls/shlwapi/shlwapi.spec
++++ b/dlls/shlwapi/shlwapi.spec
+@@ -545,6 +545,8 @@
+ 549 stdcall -noname SHCoCreateInstanceAC(ptr ptr long ptr ptr)
+ 550 stub -noname GetTemplateInfoFromHandle
+ 551 stub -noname IShellFolder_CompareIDs
++558 stdcall -noname SHCoExtensionCollectStats(ptr long long)
++564 stdcall -noname SHCoExtensionAllowed(ptr long)
+ 
+ @ stdcall AssocCreate(int128 ptr ptr)
+ @ stdcall AssocGetPerceivedType(wstr ptr ptr ptr)

@@ -1,0 +1,46 @@
+<html>
+<head>
+<title>Certificates</title>
+<link rel="stylesheet" type="text/css" href="help.css" />
+</head>
+<body class="page">
+<div class="page">
+<h1>Certificates</h1>
+<p>A certificate shows a program that a web site or a server is what it claims to be. The computer trusts those that come from
+the authorities on its list. If your company or your own server has an authority of its own, you can add it to the list.</p>
+<p class="note">Add only an authority that you know. Whoever holds it can pass off any web site as genuine on this computer.</p>
+<h2>To trust an authority</h2>
+<ol>
+<li>Click <b>Start</b>, <b>Control Panel</b>, <b>Performance and Maintenance</b>, <b>Administrative Tools</b>, and then
+<b>Certificates</b>.</li>
+<li>Click the plus sign beside <b>Trusted Root Certification Authorities</b>.</li>
+<li>Right click <b>Certificates</b> below it, point to <b>All Tasks</b>, and then click <b>Import</b>.</li>
+<li>Follow the wizard. It asks for the file with the certificate, often one that ends in .cer, .crt or .pem.</li>
+<li>Type an administrator's password when you are asked for it.</li>
+</ol>
+<p>The Linux programs trust it too. The web browser does so after a few seconds; other programs that are already running may need to be
+started again.</p>
+<h2>To stop trusting an authority</h2>
+<p>Click it in the same list, press DELETE, and click <b>Yes</b>. Web sites with a certificate from it are then reported as not secure.</p>
+<p>To trust it again, import its file again. The files of the authorities that came with the computer are in
+<b>/usr/share/ca-certificates/mozilla</b>.</p>
+<h2>To trust an authority in Windows programs only</h2>
+<p>Click <b>Start</b>, <b>Run</b>, type <b>certmgr.msc</b> and click <b>OK</b>. What you import there counts for your own Windows programs, and
+no password is needed. The list shows the computer's certificates too. Deleting one of those changes the whole computer, and asks for the
+password.</p>
+<h2>If it does not work</h2>
+<ul>
+<li><b>"The import failed" or "Operation canceled by user" appears.</b> The password was wrong or was not typed. Nothing was changed; try
+again.</li>
+<li><b>"Access denied" appears when you delete a certificate.</b> A few of Microsoft's belong to the system that runs Windows programs, and
+cannot be deleted.</li>
+<li><b>A certificate added in Linux is not in the list.</b> Click <b>Certificates</b> on the left and press F5.</li>
+<li><b>The web browser says that it is managed by your organization.</b> This is normal once the list is not the original one any more:
+that is how the browser is told about it.</li>
+<li><b>"Call not implemented" appears.</b> In the console's <b>View</b> menu, click <b>Options</b> and clear <b>Physical certificate stores</b>. That view
+does not work yet.</li>
+<li><b>Firefox</b> has a list of its own. Add the certificate in its settings.</li>
+</ul>
+</div>
+</body>
+</html>

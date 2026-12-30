@@ -24,7 +24,14 @@
  * autoplay.exe for it). PATH is the
  * rest of the command line, as for --terminal. iso-mount beside this program
  * (session/iso-mount.c) asks UDisks2 and writes what came of it into a file;
- * Wine's mountmgr.sys, which follows UDisks2, gives the disc a drive letter. */
+ * Wine's mountmgr.sys, which follows UDisks2, gives the disc a drive letter.
+ *
+ * linux-launch.exe --open-folder ADDRESS connects to the folder on another
+ * computer that ADDRESS (sftp://, ftp://, nfs://, dav:// or davs://) names, asking
+ * for a password where one is needed, and opens it: what typing such an address in
+ * Run or in the address bar does (w4w extras registers the protocols). Our network
+ * providers (xp-explorer/helpers/lunaticnp.c) do the work, as for Map Network
+ * Drive. */
 #ifndef UNICODE
 #define UNICODE
 #endif
@@ -32,6 +39,7 @@
 #include <windows.h>
 #include <winioctl.h>
 #include <shellapi.h>
+#include <winnetwk.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <wchar.h>
@@ -58,30 +66,38 @@ static BOOL japanese(void)
  * computer that does not answer, with the system's text of the error. */
 #define IDS_NOT_ACCESSIBLE 4225
 
-static int unreachable(const WCHAR *name)
+/* Says that PLACE cannot be opened, and why: the system's text of WHY. */
+static void not_accessible(const WCHAR *place, DWORD why)
 {
-    WCHAR title[96], message[1024], format[512], error[256];
+    WCHAR message[1024], format[512], error[256];
     HMODULE shell32 = LoadLibraryExW(L"C:\\xp\\native\\shell32.dll", NULL, LOAD_LIBRARY_AS_DATAFILE);
     DWORD_PTR inserts[2];
 
-    _snwprintf(title, 96, L"\\\\%ls", name);
-    title[95] = 0;
-    if (!FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, ERROR_BAD_NETPATH, 0,
+    if (!FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, why, 0,
                         error, ARRAYSIZE(error), NULL))
         wcscpy(error, L"The network path was not found.");
     inserts[0] = (DWORD_PTR)error;
-    inserts[1] = (DWORD_PTR)title;
+    inserts[1] = (DWORD_PTR)place;
     if (!shell32 || !LoadStringW(shell32, IDS_NOT_ACCESSIBLE, format, ARRAYSIZE(format)) ||
         !FormatMessageW(FORMAT_MESSAGE_FROM_STRING | FORMAT_MESSAGE_ARGUMENT_ARRAY, format, 0, 0, message,
                         ARRAYSIZE(message), (va_list *)inserts))
     {
-        _snwprintf(message, 1024, L"%ls is not accessible. You might not have permission to use this network "
+        _snwprintf(message, 1024, L"%.400ls is not accessible. You might not have permission to use this network "
                    L"resource. Contact the administrator of this server to find out if you have access "
-                   L"permissions.\n\n%ls", title, error);
+                   L"permissions.\n\n%ls", place, error);
         message[1023] = 0;
     }
     if (shell32) FreeLibrary(shell32);
-    MessageBoxW(NULL, message, title, MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
+    MessageBoxW(NULL, message, place, MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
+}
+
+static int unreachable(const WCHAR *name)
+{
+    WCHAR title[96];
+
+    _snwprintf(title, 96, L"\\\\%ls", name);
+    title[95] = 0;
+    not_accessible(title, ERROR_BAD_NETPATH);
     return 0;
 }
 
@@ -452,11 +468,48 @@ static int mount_iso(WCHAR *path)
     return not_mounted(message);
 }
 
+typedef BOOL (WINAPI *network_folder_name)(const WCHAR *, WCHAR *, DWORD);
+
+/* Connect to the folder at ADDRESS, without a drive letter, and open it. */
+static int open_address(WCHAR *address)
+{
+    NETRESOURCEW resource = {.dwType = RESOURCETYPE_DISK, .lpRemoteName = unquoted(address)};
+    network_folder_name get_name;
+    WCHAR folder[MAX_PATH];
+    HMODULE provider;
+    DWORD error;
+
+    /* Any of the providers knows the names of all. */
+    if (!(provider = LoadLibraryW(L"C:\\xp\\bin\\lunaticnp.dll")) ||
+        !(get_name = (network_folder_name)(void *)GetProcAddress(provider, "NetworkFolderName")))
+        error = ERROR_NO_NETWORK;
+    else
+    {
+        error = WNetUseConnectionW(NULL, &resource, NULL, NULL, CONNECT_INTERACTIVE, NULL, NULL, NULL);
+        /* A server without a folder of its own (NFS): the name is the server's, and what
+         * it offers is listed. */
+        if ((!error || error == ERROR_BAD_NET_NAME) &&
+            !get_name(resource.lpRemoteName, folder, ARRAYSIZE(folder)))
+            error = ERROR_BAD_NET_NAME;
+        else if (error == ERROR_BAD_NET_NAME && !wcschr(folder + 2, '\\')) error = 0;
+    }
+    /* The user has seen what there is to say about it. */
+    if (error == ERROR_CANCELLED) return 1;
+    if (error)
+    {
+        not_accessible(resource.lpRemoteName, error);
+        return 1;
+    }
+    open_folder(folder);
+    return 0;
+}
+
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, WCHAR *unused, int show)
 {
     static const WCHAR unreachable_option[] = L"--unreachable ";
     static const WCHAR terminal_option[] = L"--terminal ";
     static const WCHAR mount_option[] = L"--mount-iso ";
+    static const WCHAR folder_option[] = L"--open-folder ";
     /* The XP session's debug channels are for its own logs, not for Linux programs. */
     static const WCHAR prefix[] = L"/usr/bin/env -u WINEDEBUG ";
     WCHAR *rest = arguments(GetCommandLineW()), *line;
@@ -469,6 +522,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, WCHAR *unused, int s
         return terminal(rest + wcslen(terminal_option));
     if (!wcsncmp(rest, mount_option, wcslen(mount_option)))
         return mount_iso(rest + wcslen(mount_option));
+    if (!wcsncmp(rest, folder_option, wcslen(folder_option)))
+        return open_address(rest + wcslen(folder_option));
     if (!*rest || !(line = malloc(length * sizeof(WCHAR)))) return 2;
     wcscpy(line, prefix);
     wcscat(line, rest);

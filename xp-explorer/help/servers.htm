@@ -1,0 +1,56 @@
+<html>
+<head>
+<title>Folders on servers</title>
+<link rel="stylesheet" type="text/css" href="help.css" />
+</head>
+<body class="page">
+<div class="page">
+<h1>Folders on servers</h1>
+<p>Besides the shared folders of a Windows network, folder windows open the files of servers that use SFTP (most Linux computers), WebDAV
+(many network drives and online storage), FTP and NFS.</p>
+<h2>To open a folder on a server</h2>
+<ul>
+<li>Open <b>My Network Places</b>. Servers nearby that announce themselves are there as <b>Files on</b> and their name.</li>
+<li>For any other, click <b>Start</b>, <b>Run</b>, and type the address of the folder. The address bar of a folder window takes it too.</li>
+</ul>
+<table class="keys">
+<tr><td class="key">SFTP</td><td><b>sftp://anna@server</b> for Anna's own folder, <b>sftp://anna@server/srv/music</b> for another one</td></tr>
+<tr><td class="key">WebDAV</td><td><b>davs://server/folder</b>, or <b>dav://server/folder</b> if the server has no secure connections</td></tr>
+<tr><td class="key">FTP</td><td><b>ftp://server/folder</b></td></tr>
+<tr><td class="key">NFS</td><td><b>nfs://server/folder</b></td></tr>
+</table>
+<p>If the server does not use its usual port, add it to the name: <b>sftp://anna@server:2222</b>.</p>
+<h2>To give it a drive letter</h2>
+<ol>
+<li>In a folder window, click <b>Tools</b>, and then <b>Map Network Drive</b>.</li>
+<li>Type the address into <b>Folder</b>. A WebDAV address can begin with <b>https://</b> here.</li>
+<li>Leave <b>Reconnect at logon</b> ticked to have the drive again the next time. The password is then kept for you.</li>
+</ol>
+<h2>To keep it in My Network Places</h2>
+<ol>
+<li>Open the folder as above, and copy what the address bar shows, such as <b>\\server@SFTP\home\anna</b>.</li>
+<li>In <b>My Network Places</b>, click <b>Add a network place</b>, and then <b>Next</b> until you are asked for the address.</li>
+<li>Paste it there. The wizard does not take the address that begins with sftp:// or the like.</li>
+</ol>
+<h2>When a Security Alert appears</h2>
+<p>The first time you connect to a server with SFTP, or to one with WebDAV whose certificate is not from a known authority, this computer
+cannot tell whether it is the right one, and shows you its fingerprint. Compare it with the one that the server's owner gives you. Click
+<b>Yes</b> only if they are the same, or if the server is your own and on your own network. You are not asked again.</p>
+<p>If the alert says that the server <b>does not have the key that it had</b>, no connection is made. Ask the owner whether the server was
+set up anew. If so, the alert tells you what to type in a Linux terminal to accept it.</p>
+<h2>If it does not work</h2>
+<ul>
+<li><b>Windows cannot find a name that begins with \\.</b> Type the address instead, or first open the server's shared folder and then the
+folder in it.</li>
+<li><b>The folder is empty or files are missing.</b> <b>Files on</b> a server with SFTP begins at the top of its disk. Your own files are in
+<b>home</b>, in the folder with your name.</li>
+<li><b>Upper and lower case count</b> in the names of folders on most of these servers.</li>
+<li><b>An NFS server refuses the connection.</b> It has to allow programs that are not the system's own: the folder needs the option
+<b>insecure</b> in the server's list of exports.</li>
+<li><b>My Computer shows a Disconnected Network Drive.</b> The server cannot be reached. The drive comes back by itself a few seconds after the server does.</li>
+<li><b>A web address opens the browser.</b> Begin it with davs:// to see the folder's files instead.</li>
+</ul>
+<p>For the shared folders of Windows computers, see <a href="sharing.htm">Sharing files with the network</a>.</p>
+</div>
+</body>
+</html>

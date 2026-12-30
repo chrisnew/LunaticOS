@@ -17,7 +17,9 @@ import io
 import os
 from pathlib import Path
 import shlex
+import shutil
 import signal
+import socket
 import struct
 import subprocess
 import sys
@@ -168,7 +170,7 @@ def dump(step):
         states = sorted(d.get_atom_name(s) for s in prop(w, '_NET_WM_STATE'))
         print(n, ['unmapped', 'unviewable', 'viewable'][a.map_state], (g.x, g.y, g.width, g.height, g.border_width),
               'WM_STATE', prop(w, 'WM_STATE'), 'state', states, 'extents', prop(w, '_NET_FRAME_EXTENTS'))
-    for file in ('windows.tsv', 'owners.tsv', 'geometry.tsv', 'shellkeys.tsv', 'hung.tsv'):
+    for file in ('windows.tsv', 'owners.tsv', 'programs.tsv', 'geometry.tsv', 'shellkeys.tsv', 'hung.tsv'):
         print(file, repr(ipc_text(file)))
     for path in sorted(ipc.glob('icon-*.argb')):
         n = path.name
@@ -702,6 +704,69 @@ try:
     xtest.fake_input(d, X.ButtonRelease, 1)
     dump('a window closes while it is dragged')
     print('pointer', 'held' if held else 'free')
+
+    # programs.tsv: the process a window belongs to, which the taskbar groups by.
+    # A process of this test with a name longer than the kernel keeps (15 bytes);
+    # without a PID that can be used, WM_CLASS's instance.
+    folder = tempfile.mkdtemp()
+    script = Path(folder) / 'a-program-with-a-long-name'
+    script.write_text('#!/bin/sh\necho; read line\n')
+    script.chmod(0o755)
+    program = subprocess.Popen([script], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    program.stdout.readline()
+    gone = subprocess.Popen(['true'])
+    gone.wait()
+    for title, pid, machine in (('program-pid', program.pid, None), ('program-here', program.pid, socket.gethostname()),
+                                ('program-remote', program.pid, 'elsewhere'), ('program-gone', gone.pid, None),
+                                ('program-root', 1 if os.getuid() else 0, None), ('program-class', None, None)):
+        w = make(title, 100, 100, 200, 100, mapped=False)
+        w.set_wm_class('instance', 'Class')
+        if pid is not None:
+            w.change_property(atom('_NET_WM_PID'), Xatom.CARDINAL, 32, [pid])
+        if machine:
+            w.set_wm_client_machine(machine)
+        w.map()
+    settle()
+    dump('programs of new windows')
+    program.communicate()
+    shutil.rmtree(folder)
+
+    # Several Linux windows get their first place in one pass. The proxy hears of a
+    # frame's move from X and reads its client's place then: it must be there already.
+    # With the old one, the proxy put the frame back and the window opened at 0,0.
+    proxy_lock = open(ipc / 'proxy.lock', 'w')
+    fcntl.lockf(proxy_lock, fcntl.LOCK_EX, 1, 0)
+    late = 0
+    for turn in range(5):
+        new = [make(f'new-{turn}-{i}', 0, 0, 160, 120) for i in range(6)]
+        settle()
+        around = {make(f'new-frame-{turn}-{i}', -4, -30, 168, 154, 'Win4WineProxy', hwnd=0x600 + i).id: w
+                  for i, w in enumerate(new)}
+        settle()
+        while d.pending_events():
+            d.next_event()
+        frames(''.join(f'{0x600 + i:x} {w.id:x} 4 4 30 4 0 0\n' for i, w in enumerate(new)))
+        end = time.monotonic() + 1
+        moved = 0
+        while time.monotonic() < end and moved < len(new):
+            if not d.pending_events():
+                time.sleep(0.0001)
+                continue
+            e = d.next_event()
+            if e.type != X.ConfigureNotify or e.window.id not in around or (e.x, e.y) == (-4, -30):
+                continue  # (at its old place: only restacked)
+            places = {line.split()[0]: line.split()[1:3] for line in geometry_text().splitlines()}
+            moved += 1
+            late += places[f'{around[e.window.id].id:x}'] != [str(e.x + 4), str(e.y + 30)]
+        if moved < len(new):
+            print('only', moved, 'frames moved')
+        for w in new + [d.create_resource_object('window', i) for i in around]:
+            w.destroy()
+            del names[w.id]
+        settle()
+    proxy_lock.close()
+    print('== new windows placed in one pass')
+    print('frames that moved before their client\'s place was known:', late)
 finally:
     wm.terminate()
     wm.wait()

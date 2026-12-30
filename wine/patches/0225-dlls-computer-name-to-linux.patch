@@ -30,7 +30,8 @@ not exist, Tcpip\Linkage was empty, the workgroup was "DOMAIN" and the
 computer's name was its flat domain name, and services.exe started a new
 svchost.exe for each service of a shared group.
 Change: the functions above, as XP answers them; DsRole levels 2 and 3
-(Wine's tests no longer todo). SetComputerNameExW for the DNS host name
+(Wine's tests no longer todo; in dsrole, and the workgroup and
+NetGetJoinInformation in wkscli, where Wine 12 has them). SetComputerNameExW for the DNS host name
 runs the session's settings helper ("hostname", WIN4WINE_SETTINGS; it asks
 systemd-hostnamed, polkit asks for a password) unless the name is
 already the registry's, and fails with ERROR_INVALID_COMPUTERNAME
@@ -54,36 +55,40 @@ Upstream: maybe: the name checks (measured on XP SP3, tests/computer-name.c), th
 ---
  dlls/advapi32/lsa.c           |   9 +-
  dlls/dnsapi/dnsapi.spec       |   8 +-
- dlls/dnsapi/name.c            |  92 +++++++-
+ dlls/dnsapi/name.c            |  92 ++++++++++++-
+ dlls/dsrole/Makefile.in       |   2 +-
+ dlls/dsrole/dsrole.c          |  47 ++++---
  dlls/kernelbase/kernelbase.h  |   1 +
- dlls/kernelbase/locale.c      |  18 +-
- dlls/kernelbase/registry.c    |  21 ++
+ dlls/kernelbase/locale.c      |  18 ++-
+ dlls/kernelbase/registry.c    |  21 +++
  dlls/msvcp60/msvcp60.spec     |   8 +-
- dlls/msvcp60/string.c         |  17 ++
- dlls/netapi32/netapi32.c      | 381 ++++++++++++++++++++++++++++++----
+ dlls/msvcp60/string.c         |  17 +++
+ dlls/netapi32/netapi32.c      | 294 +++++++++++++++++++++++++++++++++++++++++-
  dlls/netapi32/netapi32.spec   |   6 +-
  dlls/netapi32/tests/ds.c      |   4 +-
  dlls/ntdll/ntdll.spec         |   6 +-
- dlls/ntdll/rtl.c              |  33 +++
+ dlls/ntdll/rtl.c              |  33 +++++
  dlls/setupapi/setupapi.spec   |   1 +
- dlls/srvsvc/srvsvc.c          |  57 +++--
+ dlls/srvsvc/srvsvc.c          |  57 +++++---
  dlls/userenv/userenv.spec     |   2 +
- dlls/userenv/userenv_main.c   |  23 ++
+ dlls/userenv/userenv_main.c   |  23 ++++
+ dlls/wkscli/Makefile.in       |   2 +-
+ dlls/wkscli/wkscli.c          |  53 +++++++-
  include/lmerr.h               |   2 +
- include/lmjoin.h              |  45 ++++
+ include/lmjoin.h              |  45 +++++++
  include/lmserver.h            |   5 +
  include/userenv.h             |   3 +
- loader/wine.inf.in            |  20 ++
- programs/services/services.c  |  50 +++++
+ loader/wine.inf.in            |  20 +++
+ programs/services/services.c  |  50 +++++++
  programs/wineboot/Makefile.in |   2 +-
- programs/wineboot/wineboot.c  |  39 ++++
- 25 files changed, 773 insertions(+), 80 deletions(-)
+ programs/wineboot/wineboot.c  |  39 ++++++
+ 29 files changed, 788 insertions(+), 82 deletions(-)
 
 diff --git a/dlls/advapi32/lsa.c b/dlls/advapi32/lsa.c
-index 8c349a41..10bf6c15 100644
+index 5ca7273eb..9c0593a97 100644
 --- a/dlls/advapi32/lsa.c
 +++ b/dlls/advapi32/lsa.c
-@@ -120,13 +120,14 @@ static void* ADVAPI_GetDomainName(unsigned sz, unsigned ofs)
+@@ -119,13 +119,14 @@ static void* ADVAPI_GetDomainName(unsigned sz, unsigned ofs)
      }
      if (!ptr)
      {
@@ -103,7 +108,7 @@ index 8c349a41..10bf6c15 100644
      return ptr;
  }
 diff --git a/dlls/dnsapi/dnsapi.spec b/dlls/dnsapi/dnsapi.spec
-index a8ffa40a..4fe8f5bd 100644
+index f4c6af5a1..9dfcfb8e2 100644
 --- a/dlls/dnsapi/dnsapi.spec
 +++ b/dlls/dnsapi/dnsapi.spec
 @@ -70,9 +70,9 @@
@@ -119,20 +124,20 @@ index a8ffa40a..4fe8f5bd 100644
  @ stdcall DnsNameCompare_W(wstr wstr)
  @ stub DnsNameCopy
  @ stub DnsNameCopyAllocate
-@@ -111,7 +111,7 @@
- @ stub DnsServiceNotificationRegister_UTF8
- @ stub DnsServiceNotificationRegister_W
+@@ -119,7 +119,7 @@
+ @ stdcall DnsServiceResolve(ptr ptr)
+ @ stdcall DnsServiceResolveCancel(ptr)
  @ stub DnsSetMaxNumberOfAddressesToRegister
 -@ stub DnsStatusString
 +@ cdecl DnsStatusString(long)
+ @ stdcall DnsStartMulticastQuery(ptr ptr)
+ @ stdcall DnsStopMulticastQuery(ptr)
  @ stub DnsStringCopyAllocateEx
- @ stub DnsUnicodeToUtf8
- @ stub DnsUpdate
 diff --git a/dlls/dnsapi/name.c b/dlls/dnsapi/name.c
-index 0f9875f1..03b81871 100644
+index 383219962..20d91d0a3 100644
 --- a/dlls/dnsapi/name.c
 +++ b/dlls/dnsapi/name.c
-@@ -75,6 +75,95 @@ BOOL WINAPI DnsNameCompare_W( PCWSTR name1, PCWSTR name2 )
+@@ -75,6 +75,95 @@ BOOL WINAPI DnsNameCompare_W( const WCHAR *name1, const WCHAR *name2 )
      return CompareStringOrdinal( name1, p - name1, name2, q - name2, TRUE ) == CSTR_EQUAL;
  }
  
@@ -228,7 +233,7 @@ index 0f9875f1..03b81871 100644
  /******************************************************************************
   * DnsValidateName_A              [DNSAPI.@]
   *
-@@ -149,7 +238,8 @@ DNS_STATUS WINAPI DnsValidateName_W( PCWSTR name, DNS_NAME_FORMAT format )
+@@ -149,7 +238,8 @@ DNS_STATUS WINAPI DnsValidateName_W( const WCHAR *name, DNS_NAME_FORMAT format )
  
          if (j > 62) state |= HAS_LONG_LABEL;
  
@@ -238,8 +243,106 @@ index 0f9875f1..03b81871 100644
          else if ((unsigned)*p > 127) state |= HAS_EXTENDED;
          else if (*p == ' ') state |= HAS_SPACE;
          else if (*p == '_') state |= HAS_UNDERSCORE;
+diff --git a/dlls/dsrole/Makefile.in b/dlls/dsrole/Makefile.in
+index b0bc5f303..4a1b052cb 100644
+--- a/dlls/dsrole/Makefile.in
++++ b/dlls/dsrole/Makefile.in
+@@ -1,5 +1,5 @@
+ MODULE    = dsrole.dll
+-IMPORTS   = advapi32
++IMPORTS   = wkscli netutils
+ 
+ SOURCES = \
+ 	dsrole.c
+diff --git a/dlls/dsrole/dsrole.c b/dlls/dsrole/dsrole.c
+index f3aef1d7b..a3fa2144c 100644
+--- a/dlls/dsrole/dsrole.c
++++ b/dlls/dsrole/dsrole.c
+@@ -28,6 +28,7 @@
+ #include "windef.h"
+ #include "winbase.h"
+ #include "ntsecapi.h"
++#include "lm.h"
+ 
+ #include "dsrole.h"
+ #include "wine/debug.h"
+@@ -52,7 +53,7 @@ DWORD WINAPI DsRoleGetPrimaryDomainInformation(
+ {
+     DWORD ret;
+ 
+-    FIXME("(%p, %d, %p) stub\n", lpServer, InfoLevel, Buffer);
++    TRACE("(%p, %d, %p)\n", lpServer, InfoLevel, Buffer);
+ 
+     /* Check some input parameters */
+ 
+@@ -64,45 +65,41 @@ DWORD WINAPI DsRoleGetPrimaryDomainInformation(
+     {
+         case DsRolePrimaryDomainInfoBasic:
+         {
+-            LSA_OBJECT_ATTRIBUTES ObjectAttributes;
+-            LSA_HANDLE PolicyHandle;
+-            PPOLICY_ACCOUNT_DOMAIN_INFO DomainInfo;
+-            NTSTATUS NtStatus;
+-            int logon_domain_sz;
+-            DWORD size;
++            /* win4wine: as Windows XP, the workgroup, not the computer's name */
+             PDSROLE_PRIMARY_DOMAIN_INFO_BASIC basic;
++            NETSETUP_JOIN_STATUS status;
++            WCHAR *workgroup;
++            DWORD size;
+ 
+-            ZeroMemory(&ObjectAttributes, sizeof(ObjectAttributes));
+-            NtStatus = LsaOpenPolicy(NULL, &ObjectAttributes,
+-             POLICY_VIEW_LOCAL_INFORMATION, &PolicyHandle);
+-            if (NtStatus != STATUS_SUCCESS)
+-            {
+-                TRACE("LsaOpenPolicyFailed with NT status %lx\n",
+-                    LsaNtStatusToWinError(NtStatus));
+-                return ERROR_OUTOFMEMORY;
+-            }
+-            LsaQueryInformationPolicy(PolicyHandle,
+-             PolicyAccountDomainInformation, (PVOID*)&DomainInfo);
+-            logon_domain_sz = lstrlenW(DomainInfo->DomainName.Buffer) + 1;
+-            LsaClose(PolicyHandle);
+-
+-            size = sizeof(DSROLE_PRIMARY_DOMAIN_INFO_BASIC) +
+-             logon_domain_sz * sizeof(WCHAR);
++            if ((ret = NetGetJoinInformation(NULL, &workgroup, &status))) return ret;
++            size = sizeof(DSROLE_PRIMARY_DOMAIN_INFO_BASIC) + (lstrlenW(workgroup) + 1) * sizeof(WCHAR);
+             basic = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, size);
+             if (basic)
+             {
+                 basic->MachineRole = DsRole_RoleStandaloneWorkstation;
+                 basic->DomainNameFlat = (LPWSTR)((LPBYTE)basic +
+                  sizeof(DSROLE_PRIMARY_DOMAIN_INFO_BASIC));
+-                lstrcpyW(basic->DomainNameFlat, DomainInfo->DomainName.Buffer);
++                lstrcpyW(basic->DomainNameFlat, workgroup);
+                 ret = ERROR_SUCCESS;
+             }
+             else
+                 ret = ERROR_OUTOFMEMORY;
+             *Buffer = (PBYTE)basic;
+-            LsaFreeMemory(DomainInfo);
++            NetApiBufferFree(workgroup);
+         }
+         break;
++    case DsRoleUpgradeStatus:
++        /* win4wine: as Windows XP, no upgrade going on */
++        if (!(*Buffer = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(DSROLE_UPGRADE_STATUS_INFO))))
++            return ERROR_OUTOFMEMORY;
++        ret = ERROR_SUCCESS;
++        break;
++    case DsRoleOperationState:
++        /* win4wine: as Windows XP, idle */
++        if (!(*Buffer = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(DSROLE_OPERATION_STATE_INFO))))
++            return ERROR_OUTOFMEMORY;
++        ret = ERROR_SUCCESS;
++        break;
+     default:
+         ret = ERROR_CALL_NOT_IMPLEMENTED;
+     }
 diff --git a/dlls/kernelbase/kernelbase.h b/dlls/kernelbase/kernelbase.h
-index e46ca0f6..72cc0396 100644
+index e46ca0f62..72cc0396d 100644
 --- a/dlls/kernelbase/kernelbase.h
 +++ b/dlls/kernelbase/kernelbase.h
 @@ -38,6 +38,7 @@ extern void init_startup_info( RTL_USER_PROCESS_PARAMETERS *params );
@@ -251,10 +354,10 @@ index e46ca0f6..72cc0396 100644
  extern const WCHAR windows_dir[];
  extern const WCHAR system_dir[];
 diff --git a/dlls/kernelbase/locale.c b/dlls/kernelbase/locale.c
-index f4be8e77..a4678be1 100644
+index 41f0aaf9c..f2d44693d 100644
 --- a/dlls/kernelbase/locale.c
 +++ b/dlls/kernelbase/locale.c
-@@ -7263,16 +7263,17 @@ BOOL WINAPI DECLSPEC_HOTPATCH SetThreadPreferredUILanguages( DWORD flags, PCZZWS
+@@ -7406,16 +7406,17 @@ BOOL WINAPI DECLSPEC_HOTPATCH SetThreadPreferredUILanguages( DWORD flags, PCZZWS
  
  
  /* win4wine: the session's settings helper (WIN4WINE_SETTINGS), which makes the
@@ -276,7 +379,7 @@ index f4be8e77..a4678be1 100644
      WideCharToMultiByte( CP_UTF8, 0, value, -1, utf8, len, NULL, NULL );
      argv[0] = helper;
      argv[1] = (char *)arg;
-@@ -7280,7 +7281,14 @@ static BOOL linux_setting( const char *arg, const WCHAR *value )
+@@ -7423,7 +7424,14 @@ static BOOL linux_setting( const char *arg, const WCHAR *value )
      argv[3] = NULL;
      status = __wine_unix_spawnvp( argv, TRUE );
      HeapFree( GetProcessHeap(), 0, utf8 );
@@ -293,10 +396,10 @@ index f4be8e77..a4678be1 100644
  
  static BOOL settings_helper(void)
 diff --git a/dlls/kernelbase/registry.c b/dlls/kernelbase/registry.c
-index 238da3f7..7970df04 100644
+index 2bfcecad2..7eb4928d8 100644
 --- a/dlls/kernelbase/registry.c
 +++ b/dlls/kernelbase/registry.c
-@@ -3417,6 +3417,26 @@ BOOL WINAPI DECLSPEC_HOTPATCH SetComputerNameExA( COMPUTER_NAME_FORMAT type, con
+@@ -3416,6 +3416,26 @@ BOOL WINAPI DECLSPEC_HOTPATCH SetComputerNameExA( COMPUTER_NAME_FORMAT type, con
  }
  
  
@@ -323,7 +426,7 @@ index 238da3f7..7970df04 100644
  /***********************************************************************
   * SetComputerNameExW   (kernelbase.@)
   */
-@@ -3433,6 +3453,7 @@ BOOL WINAPI DECLSPEC_HOTPATCH SetComputerNameExW( COMPUTER_NAME_FORMAT type, con
+@@ -3432,6 +3452,7 @@ BOOL WINAPI DECLSPEC_HOTPATCH SetComputerNameExW( COMPUTER_NAME_FORMAT type, con
      {
      case ComputerNameDnsHostname:
      case ComputerNamePhysicalDnsHostname:
@@ -332,7 +435,7 @@ index 238da3f7..7970df04 100644
                                 0, NULL, 0, KEY_ALL_ACCESS, NULL, &key, NULL );
          if (ret) break;
 diff --git a/dlls/msvcp60/msvcp60.spec b/dlls/msvcp60/msvcp60.spec
-index fabb9592..74ecdede 100644
+index bdffa3fdf..99da664a5 100644
 --- a/dlls/msvcp60/msvcp60.spec
 +++ b/dlls/msvcp60/msvcp60.spec
 @@ -3138,12 +3138,12 @@
@@ -353,7 +456,7 @@ index fabb9592..74ecdede 100644
  @ cdecl -arch=win64 ?assign@?$char_traits@G@std@@SAXAEAGAEBG@Z(ptr ptr) msvcp90.?assign@?$char_traits@G@std@@SAXAEAGAEBG@Z
  @ cdecl -arch=arm ?at@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAAAADI@Z(ptr long) MSVCP_basic_string_char_at
 diff --git a/dlls/msvcp60/string.c b/dlls/msvcp60/string.c
-index 253b13b7..beebd8a9 100644
+index f4cc07797..d057882be 100644
 --- a/dlls/msvcp60/string.c
 +++ b/dlls/msvcp60/string.c
 @@ -135,6 +135,15 @@ char* CDECL MSVCP_char_traits_char_assignn(char *str, size_t num, char c)
@@ -388,10 +491,10 @@ index 253b13b7..beebd8a9 100644
          basic_string_char *this, const char *ptr)
  {
 diff --git a/dlls/netapi32/netapi32.c b/dlls/netapi32/netapi32.c
-index 78e37e3d..929a7627 100644
+index 575f48023..02da58b55 100644
 --- a/dlls/netapi32/netapi32.c
 +++ b/dlls/netapi32/netapi32.c
-@@ -215,6 +215,146 @@ NET_API_STATUS WINAPI NetServerDiskEnum(
+@@ -214,6 +214,146 @@ NET_API_STATUS WINAPI NetServerDiskEnum(
  /************************************************************
   *                NetServerGetInfo  (NETAPI32.@)
   */
@@ -538,7 +641,7 @@ index 78e37e3d..929a7627 100644
  NET_API_STATUS WINAPI NetServerGetInfo(LMSTR servername, DWORD level, LPBYTE* bufptr)
  {
      NET_API_STATUS ret;
-@@ -250,13 +390,14 @@ NET_API_STATUS WINAPI NetServerGetInfo(LMSTR servername, DWORD level, LPBYTE* bu
+@@ -249,13 +389,14 @@ NET_API_STATUS WINAPI NetServerGetInfo(LMSTR servername, DWORD level, LPBYTE* bu
          {
              DWORD computerNameLen, size;
              WCHAR computerName[MAX_COMPUTERNAME_LENGTH + 1];
@@ -555,7 +658,7 @@ index 78e37e3d..929a7627 100644
              ret = NetApiBufferAllocate(size, (LPVOID *)bufptr);
              if (ret == NERR_Success)
              {
-@@ -276,8 +417,9 @@ NET_API_STATUS WINAPI NetServerGetInfo(LMSTR servername, DWORD level, LPBYTE* bu
+@@ -275,8 +416,9 @@ NET_API_STATUS WINAPI NetServerGetInfo(LMSTR servername, DWORD level, LPBYTE* bu
                  info->sv101_type = SV_TYPE_NT;
                  info->sv101_comment = (LMSTR)(*bufptr + sizeof(SERVER_INFO_101)
                                                + computerNameLen * sizeof(WCHAR));
@@ -566,7 +669,7 @@ index 78e37e3d..929a7627 100644
              break;
          }
  
-@@ -1022,8 +1164,38 @@ NET_API_STATUS WINAPI I_NetNameCompare(LPVOID p1, LPWSTR wkgrp, LPWSTR comp,
+@@ -1061,8 +1203,38 @@ NET_API_STATUS WINAPI I_NetNameCompare(LPVOID p1, LPWSTR wkgrp, LPWSTR comp,
      return ERROR_INVALID_PARAMETER;
  }
  
@@ -606,7 +709,7 @@ index 78e37e3d..929a7627 100644
  
  NET_API_STATUS WINAPI I_NetNameValidate(LPVOID p1, LPWSTR wkgrp, LPVOID p3,
   LPVOID p4)
-@@ -1039,6 +1211,18 @@ NET_API_STATUS WINAPI I_NetNameValidate(LPVOID p1, LPWSTR wkgrp, LPVOID p3,
+@@ -1078,6 +1250,18 @@ NET_API_STATUS WINAPI I_NetNameValidate(LPVOID p1, LPWSTR wkgrp, LPVOID p3,
              if (*p < ' ') return ERROR_INVALID_NAME;
          return NERR_Success;
      }
@@ -625,66 +728,8 @@ index 78e37e3d..929a7627 100644
      FIXME("(%p %s %p %p): stub\n", p1, debugstr_w(wkgrp), p3, p4);
      return ERROR_INVALID_PARAMETER;
  }
-@@ -1140,28 +1324,160 @@ NET_API_STATUS WINAPI NetWkstaGetInfo( LMSTR servername, DWORD level,
+@@ -1179,6 +1363,108 @@ NET_API_STATUS WINAPI NetWkstaGetInfo( LMSTR servername, DWORD level,
      return ret;
- }
- 
-+/* win4wine: the workgroup this computer is in (the LSA's primary domain, kept
-+ * as Windows 9x did, HKLM\System\CurrentControlSet\Services\VxD\VNETSUP),
-+ * in a buffer from NetApiBufferAllocate. */
-+static NET_API_STATUS get_workgroup( WCHAR **name )
-+{
-+    LSA_OBJECT_ATTRIBUTES attributes = {0};
-+    POLICY_PRIMARY_DOMAIN_INFO *info;
-+    LSA_HANDLE policy;
-+    NET_API_STATUS ret;
-+    NTSTATUS status;
-+
-+    if ((status = LsaOpenPolicy( NULL, &attributes, POLICY_VIEW_LOCAL_INFORMATION, &policy )))
-+        return LsaNtStatusToWinError( status );
-+    status = LsaQueryInformationPolicy( policy, PolicyPrimaryDomainInformation, (void **)&info );
-+    LsaClose( policy );
-+    if (status) return LsaNtStatusToWinError( status );
-+    if (!(ret = NetApiBufferAllocate( info->Name.Length + sizeof(WCHAR), (void **)name )))
-+    {
-+        memcpy( *name, info->Name.Buffer, info->Name.Length );
-+        (*name)[info->Name.Length / sizeof(WCHAR)] = 0;
-+    }
-+    LsaFreeMemory( info );
-+    return ret;
-+}
-+
- /************************************************************
-  *                NetGetJoinInformation (NETAPI32.@)
-+ *
-+ * win4wine: the workgroup that System Properties' Computer Name set, not a
-+ * fixed "Workgroup"; never a domain.
-  */
- NET_API_STATUS NET_API_FUNCTION NetGetJoinInformation(
-     LPCWSTR Server,
-     LPWSTR *Name,
-     PNETSETUP_JOIN_STATUS type)
- {
--    static const WCHAR workgroupW[] = L"Workgroup";
-+    NET_API_STATUS ret;
- 
--    FIXME("Semi-stub %s %p %p\n", wine_dbgstr_w(Server), Name, type);
-+    TRACE("%s %p %p\n", wine_dbgstr_w(Server), Name, type);
- 
-     if (!Name || !type)
-         return ERROR_INVALID_PARAMETER;
--
--    NetApiBufferAllocate(sizeof(workgroupW), (LPVOID *)Name);
--    lstrcpyW(*Name, workgroupW);
-+    if (!NETAPI_IsLocalComputer(Server))
-+    {
-+        FIXME("remote computers not supported\n");
-+        return ERROR_NOT_SUPPORTED;
-+    }
-+    if ((ret = get_workgroup(Name))) return ret;
-     *type = NetSetupWorkgroupName;
--
-     return NERR_Success;
  }
  
 +/* Whether NAME has digits and dots only, with a digit (DNS_ERROR_NUMERIC_NAME). */
@@ -792,82 +837,8 @@ index 78e37e3d..929a7627 100644
  /************************************************************
   *                NetUserGetGroups (NETAPI32.@)
   */
-@@ -2435,7 +2751,7 @@ DWORD WINAPI DsRoleGetPrimaryDomainInformation(
- {
-     DWORD ret;
- 
--    FIXME("(%p, %d, %p) stub\n", lpServer, InfoLevel, Buffer);
-+    TRACE("(%p, %d, %p)\n", lpServer, InfoLevel, Buffer);
- 
-     /* Check some input parameters */
- 
-@@ -2447,45 +2763,40 @@ DWORD WINAPI DsRoleGetPrimaryDomainInformation(
-     {
-         case DsRolePrimaryDomainInfoBasic:
-         {
--            LSA_OBJECT_ATTRIBUTES ObjectAttributes;
--            LSA_HANDLE PolicyHandle;
--            PPOLICY_ACCOUNT_DOMAIN_INFO DomainInfo;
--            NTSTATUS NtStatus;
--            int logon_domain_sz;
--            DWORD size;
-+            /* win4wine: as Windows XP, the workgroup, not the computer's name */
-             PDSROLE_PRIMARY_DOMAIN_INFO_BASIC basic;
-+            WCHAR *workgroup;
-+            DWORD size;
- 
--            ZeroMemory(&ObjectAttributes, sizeof(ObjectAttributes));
--            NtStatus = LsaOpenPolicy(NULL, &ObjectAttributes,
--             POLICY_VIEW_LOCAL_INFORMATION, &PolicyHandle);
--            if (NtStatus != STATUS_SUCCESS)
--            {
--                TRACE("LsaOpenPolicyFailed with NT status %lx\n",
--                    LsaNtStatusToWinError(NtStatus));
--                return ERROR_OUTOFMEMORY;
--            }
--            LsaQueryInformationPolicy(PolicyHandle,
--             PolicyAccountDomainInformation, (PVOID*)&DomainInfo);
--            logon_domain_sz = lstrlenW(DomainInfo->DomainName.Buffer) + 1;
--            LsaClose(PolicyHandle);
--
--            size = sizeof(DSROLE_PRIMARY_DOMAIN_INFO_BASIC) +
--             logon_domain_sz * sizeof(WCHAR);
-+            if ((ret = get_workgroup(&workgroup))) return ret;
-+            size = sizeof(DSROLE_PRIMARY_DOMAIN_INFO_BASIC) + (lstrlenW(workgroup) + 1) * sizeof(WCHAR);
-             basic = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, size);
-             if (basic)
-             {
-                 basic->MachineRole = DsRole_RoleStandaloneWorkstation;
-                 basic->DomainNameFlat = (LPWSTR)((LPBYTE)basic +
-                  sizeof(DSROLE_PRIMARY_DOMAIN_INFO_BASIC));
--                lstrcpyW(basic->DomainNameFlat, DomainInfo->DomainName.Buffer);
-+                lstrcpyW(basic->DomainNameFlat, workgroup);
-                 ret = ERROR_SUCCESS;
-             }
-             else
-                 ret = ERROR_OUTOFMEMORY;
-             *Buffer = (PBYTE)basic;
--            LsaFreeMemory(DomainInfo);
-+            NetApiBufferFree(workgroup);
-         }
-         break;
-+    case DsRoleUpgradeStatus:
-+        /* win4wine: as Windows XP, no upgrade going on */
-+        if (!(*Buffer = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(DSROLE_UPGRADE_STATUS_INFO))))
-+            return ERROR_OUTOFMEMORY;
-+        ret = ERROR_SUCCESS;
-+        break;
-+    case DsRoleOperationState:
-+        /* win4wine: as Windows XP, idle */
-+        if (!(*Buffer = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(DSROLE_OPERATION_STATE_INFO))))
-+            return ERROR_OUTOFMEMORY;
-+        ret = ERROR_SUCCESS;
-+        break;
-     default:
-         ret = ERROR_CALL_NOT_IMPLEMENTED;
-     }
 diff --git a/dlls/netapi32/netapi32.spec b/dlls/netapi32/netapi32.spec
-index 454bd7b2..9f796ec9 100644
+index b2030630e..7d566f2b8 100644
 --- a/dlls/netapi32/netapi32.spec
 +++ b/dlls/netapi32/netapi32.spec
 @@ -109,6 +109,7 @@
@@ -900,9 +871,9 @@ index 454bd7b2..9f796ec9 100644
  @ stdcall NetShareSetInfo(wstr wstr long ptr ptr)
  @ stdcall NetStatisticsGet(wstr wstr long long ptr)
 +@ stdcall NetUnjoinDomain(wstr wstr wstr long)
- @ stdcall NetUseAdd(wstr long ptr ptr)
- @ stdcall NetUseDel(wstr wstr long)
- @ stdcall NetUseEnum(wstr long ptr long ptr ptr ptr)
+ @ stdcall NetUseAdd(wstr long ptr ptr) wkscli.NetUseAdd
+ @ stdcall NetUseDel(wstr wstr long) wkscli.NetUseDel
+ @ stdcall NetUseEnum(wstr long ptr long ptr ptr ptr) wkscli.NetUseEnum
 @@ -218,6 +221,7 @@
  @ stub NetUserModalsSet
  @ stub NetUserSetGroups
@@ -912,7 +883,7 @@ index 454bd7b2..9f796ec9 100644
  @ stdcall NetValidatePasswordPolicyFree(ptr)
  @ stdcall NetWkstaGetInfo(wstr long ptr)
 diff --git a/dlls/netapi32/tests/ds.c b/dlls/netapi32/tests/ds.c
-index 5208cd72..9c936555 100644
+index 5208cd720..9c9365559 100644
 --- a/dlls/netapi32/tests/ds.c
 +++ b/dlls/netapi32/tests/ds.c
 @@ -61,12 +61,12 @@ static void test_get(void)
@@ -931,10 +902,10 @@ index 5208cd72..9c936555 100644
  }
  
 diff --git a/dlls/ntdll/ntdll.spec b/dlls/ntdll/ntdll.spec
-index 1b800927..5aa6754d 100644
+index 07bbbceaf..78269842c 100644
 --- a/dlls/ntdll/ntdll.spec
 +++ b/dlls/ntdll/ntdll.spec
-@@ -772,7 +772,7 @@
+@@ -782,7 +782,7 @@
  @ stdcall RtlGetSaclSecurityDescriptor(ptr ptr ptr ptr)
  @ stdcall RtlGetSearchPath(ptr)
  # @ stub RtlGetSecurityDescriptorRMControl
@@ -943,7 +914,7 @@ index 1b800927..5aa6754d 100644
  @ stdcall RtlGetSystemPreferredUILanguages(long long ptr ptr ptr)
  @ stdcall -ret64 RtlGetSystemTimePrecise()
  @ stdcall RtlGetThreadErrorMode()
-@@ -889,7 +889,7 @@
+@@ -899,7 +899,7 @@
  @ stdcall RtlLocateExtendedFeature(ptr long ptr)
  @ stdcall RtlLocateExtendedFeature2(ptr long ptr ptr)
  @ stdcall RtlLocateLegacyContext(ptr ptr)
@@ -952,7 +923,7 @@ index 1b800927..5aa6754d 100644
  @ stdcall RtlLockHeap(long)
  # @ stub RtlLockMemoryStreamRegion
  # @ stub RtlLogStackBackTrace
-@@ -1091,7 +1091,7 @@
+@@ -1101,7 +1101,7 @@
  @ stdcall RtlUnicodeToOemN(ptr long ptr ptr long)
  @ stdcall RtlUnicodeToUTF8N(ptr long ptr ptr long)
  @ stdcall RtlUniform(ptr)
@@ -962,10 +933,10 @@ index 1b800927..5aa6754d 100644
  # @ stub RtlUnlockMemoryStreamRegion
  @ stdcall -norelay RtlUnwind(ptr ptr ptr ptr)
 diff --git a/dlls/ntdll/rtl.c b/dlls/ntdll/rtl.c
-index ca77e82a..2afbaa44 100644
+index fbd3a8f36..8818b9f59 100644
 --- a/dlls/ntdll/rtl.c
 +++ b/dlls/ntdll/rtl.c
-@@ -1709,3 +1709,36 @@ void WINAPI RtlRunDecodeUnicodeString( UCHAR seed, UNICODE_STRING *str )
+@@ -1707,3 +1707,36 @@ void WINAPI RtlRunDecodeUnicodeString( UCHAR seed, UNICODE_STRING *str )
      TRACE( "seed %#x, %s\n", seed, debugstr_us( str ) );
      run_xor_unicode_string( &seed, str );
  }
@@ -1003,10 +974,10 @@ index ca77e82a..2afbaa44 100644
 +    return STATUS_INVALID_HANDLE;
 +}
 diff --git a/dlls/setupapi/setupapi.spec b/dlls/setupapi/setupapi.spec
-index 45341249..226bfa3a 100644
+index c2dd05bd1..6e9dd96eb 100644
 --- a/dlls/setupapi/setupapi.spec
 +++ b/dlls/setupapi/setupapi.spec
-@@ -590,6 +590,7 @@
+@@ -586,6 +586,7 @@
  @ stub pSetupAppendStringToMultiSz
  @ stub pSetupDestroyRunOnceNodeList
  @ stub pSetupDirectoryIdToPath
@@ -1015,7 +986,7 @@ index 45341249..226bfa3a 100644
  @ stdcall pSetupGetField(ptr long)
  @ stdcall pSetupGetGlobalFlags()
 diff --git a/dlls/srvsvc/srvsvc.c b/dlls/srvsvc/srvsvc.c
-index 3b2b563b..e317e1aa 100644
+index 3b2b563bc..e317e1aa1 100644
 --- a/dlls/srvsvc/srvsvc.c
 +++ b/dlls/srvsvc/srvsvc.c
 @@ -1,5 +1,5 @@
@@ -1120,7 +1091,7 @@ index 3b2b563b..e317e1aa 100644
 +    TRACE("Exiting %s\n", debugstr_w(service->name));
  }
 diff --git a/dlls/userenv/userenv.spec b/dlls/userenv/userenv.spec
-index 6395bba1..250c4f2d 100644
+index 6395bba19..250c4f2d4 100644
 --- a/dlls/userenv/userenv.spec
 +++ b/dlls/userenv/userenv.spec
 @@ -2,6 +2,8 @@
@@ -1133,10 +1104,10 @@ index 6395bba1..250c4f2d 100644
  @ stdcall EnterCriticalPolicySection(long)
  @ stdcall ExpandEnvironmentStringsForUserA(ptr str ptr long)
 diff --git a/dlls/userenv/userenv_main.c b/dlls/userenv/userenv_main.c
-index 2d9f245f..ba5b9512 100644
+index 6070ec1e6..02f871c1d 100644
 --- a/dlls/userenv/userenv_main.c
 +++ b/dlls/userenv/userenv_main.c
-@@ -697,3 +697,26 @@ HRESULT WINAPI CreateAppContainerProfile(PCWSTR container_name, PCWSTR display_n
+@@ -725,3 +725,26 @@ HRESULT WINAPI CreateAppContainerProfile(PCWSTR container_name, PCWSTR display_n
  
      return E_NOTIMPL;
  }
@@ -1163,8 +1134,104 @@ index 2d9f245f..ba5b9512 100644
 +    SetLastError( ERROR_ACCESS_DENIED );
 +    return FALSE;
 +}
+diff --git a/dlls/wkscli/Makefile.in b/dlls/wkscli/Makefile.in
+index 40516b96f..61d89ef05 100644
+--- a/dlls/wkscli/Makefile.in
++++ b/dlls/wkscli/Makefile.in
+@@ -1,6 +1,6 @@
+ MODULE    = wkscli.dll
+ IMPORTLIB = wkscli
+-IMPORTS   = netutils
++IMPORTS   = netutils advapi32
+ 
+ SOURCES = \
+ 	wkscli.c
+diff --git a/dlls/wkscli/wkscli.c b/dlls/wkscli/wkscli.c
+index 016a751a9..a5a91e40c 100644
+--- a/dlls/wkscli/wkscli.c
++++ b/dlls/wkscli/wkscli.c
+@@ -20,6 +20,7 @@
+ #include "ntstatus.h"
+ #include "windef.h"
+ #include "winbase.h"
++#include "ntsecapi.h"
+ 
+ #include "lm.h"
+ 
+@@ -27,25 +28,65 @@
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(wkscli);
+ 
++static BOOL is_local_computer( const WCHAR *name )
++{
++    WCHAR computer[MAX_COMPUTERNAME_LENGTH + 1];
++    DWORD size = ARRAY_SIZE(computer);
++
++    if (!name || !name[0]) return TRUE;
++    if (name[0] == '\\' && name[1] == '\\') name += 2;
++    return GetComputerNameW( computer, &size ) && !wcsicmp( name, computer );
++}
++
++/* win4wine: the workgroup this computer is in (the LSA's primary domain, kept
++ * as Windows 9x did, HKLM\System\CurrentControlSet\Services\VxD\VNETSUP),
++ * in a buffer from NetApiBufferAllocate. */
++static NET_API_STATUS get_workgroup( WCHAR **name )
++{
++    LSA_OBJECT_ATTRIBUTES attributes = {0};
++    POLICY_PRIMARY_DOMAIN_INFO *info;
++    LSA_HANDLE policy;
++    NET_API_STATUS ret;
++    NTSTATUS status;
++
++    if ((status = LsaOpenPolicy( NULL, &attributes, POLICY_VIEW_LOCAL_INFORMATION, &policy )))
++        return LsaNtStatusToWinError( status );
++    status = LsaQueryInformationPolicy( policy, PolicyPrimaryDomainInformation, (void **)&info );
++    LsaClose( policy );
++    if (status) return LsaNtStatusToWinError( status );
++    if (!(ret = NetApiBufferAllocate( info->Name.Length + sizeof(WCHAR), (void **)name )))
++    {
++        memcpy( *name, info->Name.Buffer, info->Name.Length );
++        (*name)[info->Name.Length / sizeof(WCHAR)] = 0;
++    }
++    LsaFreeMemory( info );
++    return ret;
++}
++
+ /************************************************************
+  *                NetGetJoinInformation (wkscli.@)
++ *
++ * win4wine: the workgroup that System Properties' Computer Name set, not a
++ * fixed "Workgroup"; never a domain.
+  */
+ NET_API_STATUS NET_API_FUNCTION NetGetJoinInformation(
+     LPCWSTR Server,
+     LPWSTR *Name,
+     PNETSETUP_JOIN_STATUS type)
+ {
+-    static const WCHAR workgroupW[] = L"Workgroup";
++    NET_API_STATUS ret;
+ 
+-    FIXME("Semi-stub %s %p %p\n", wine_dbgstr_w(Server), Name, type);
++    TRACE("%s %p %p\n", wine_dbgstr_w(Server), Name, type);
+ 
+     if (!Name || !type)
+         return ERROR_INVALID_PARAMETER;
+-
+-    NetApiBufferAllocate(sizeof(workgroupW), (LPVOID *)Name);
+-    lstrcpyW(*Name, workgroupW);
++    if (!is_local_computer(Server))
++    {
++        FIXME("remote computers not supported\n");
++        return ERROR_NOT_SUPPORTED;
++    }
++    if ((ret = get_workgroup(Name))) return ret;
+     *type = NetSetupWorkgroupName;
+-
+     return NERR_Success;
+ }
+ 
 diff --git a/include/lmerr.h b/include/lmerr.h
-index 47b869ce..eb3da09d 100644
+index 47b869ce2..eb3da09d5 100644
 --- a/include/lmerr.h
 +++ b/include/lmerr.h
 @@ -312,6 +312,8 @@
@@ -1177,7 +1244,7 @@ index 47b869ce..eb3da09d 100644
  #define MAX_NERR                          (NERR_BASE + 899)
  
 diff --git a/include/lmjoin.h b/include/lmjoin.h
-index 6bf97105..cecc4515 100644
+index 6bf97105c..cecc4515c 100644
 --- a/include/lmjoin.h
 +++ b/include/lmjoin.h
 @@ -35,6 +35,23 @@ typedef enum tagNETSETUP_JOIN_STATUS
@@ -1240,7 +1307,7 @@ index 6bf97105..cecc4515 100644
      LPCWSTR pcszTenantId,
      PDSREG_JOIN_INFO *ppJoinInfo);
 diff --git a/include/lmserver.h b/include/lmserver.h
-index 08b09a74..1483e631 100644
+index 08b09a743..1483e631a 100644
 --- a/include/lmserver.h
 +++ b/include/lmserver.h
 @@ -39,9 +39,14 @@ typedef struct _SERVER_INFO_101 {
@@ -1259,7 +1326,7 @@ index 08b09a74..1483e631 100644
  
  #define SV_TYPE_WORKSTATION       0x00000001
 diff --git a/include/userenv.h b/include/userenv.h
-index a518de83..f87050f2 100644
+index a518de83a..f87050f2f 100644
 --- a/include/userenv.h
 +++ b/include/userenv.h
 @@ -81,6 +81,9 @@ extern "C" {
@@ -1273,10 +1340,10 @@ index a518de83..f87050f2 100644
  USERENVAPI BOOL WINAPI ExpandEnvironmentStringsForUserA(HANDLE,LPCSTR,LPSTR,DWORD);
  USERENVAPI BOOL WINAPI ExpandEnvironmentStringsForUserW(HANDLE,LPCWSTR,LPWSTR,DWORD);
 diff --git a/loader/wine.inf.in b/loader/wine.inf.in
-index 80a4a062..7699b90f 100644
+index 3ca8f7b6a..70f9978ca 100644
 --- a/loader/wine.inf.in
 +++ b/loader/wine.inf.in
-@@ -146,6 +146,7 @@ AddService=TermService,0,TerminalServices
+@@ -147,6 +147,7 @@ AddService=TermService,0,TerminalServices
  AddService=PlugPlay,0x800,PlugPlayService
  AddService=FontCache3.0.0.0,0,WPFFontCacheService
  AddService=LanmanServer,0,LanmanServerService
@@ -1284,7 +1351,7 @@ index 80a4a062..7699b90f 100644
  AddService=FontCache,0,FontCacheService
  AddService=Schedule,0,TaskSchedulerService
  AddService=Winmgmt,0,WinmgmtService
-@@ -166,6 +167,7 @@ AddService=TermService,0,TerminalServices
+@@ -168,6 +169,7 @@ AddService=TermService,0,TerminalServices
  AddService=PlugPlay,0x800,PlugPlayService
  AddService=FontCache3.0.0.0,0,WPFFontCacheService
  AddService=LanmanServer,0,LanmanServerService
@@ -1292,7 +1359,7 @@ index 80a4a062..7699b90f 100644
  AddService=FontCache,0,FontCacheService
  AddService=Schedule,0,TaskSchedulerService
  AddService=Winmgmt,0,WinmgmtService
-@@ -186,6 +188,7 @@ AddService=TermService,0,TerminalServices
+@@ -189,6 +191,7 @@ AddService=TermService,0,TerminalServices
  AddService=PlugPlay,0x800,PlugPlayService
  AddService=FontCache3.0.0.0,0,WPFFontCacheService
  AddService=LanmanServer,0,LanmanServerService
@@ -1300,7 +1367,7 @@ index 80a4a062..7699b90f 100644
  AddService=FontCache,0,FontCacheService
  AddService=Schedule,0,TaskSchedulerService
  AddService=Winmgmt,0,WinmgmtService
-@@ -206,6 +209,7 @@ AddService=TermService,0,TerminalServices
+@@ -210,6 +213,7 @@ AddService=TermService,0,TerminalServices
  AddService=PlugPlay,0x800,PlugPlayService
  AddService=FontCache3.0.0.0,0,WPFFontCacheService
  AddService=LanmanServer,0,LanmanServerService
@@ -1308,7 +1375,7 @@ index 80a4a062..7699b90f 100644
  AddService=FontCache,0,FontCacheService
  AddService=Schedule,0,TaskSchedulerService
  AddService=Winmgmt,0,WinmgmtService
-@@ -1064,6 +1068,22 @@ ErrorControl=1
+@@ -1094,6 +1098,22 @@ ErrorControl=1
  HKR,Parameters,"ServiceDll",,"%11%\srvsvc.dll"
  HKLM,%CurrentVersionNT%\SvcHost,"netsvcs",0x00010008,"lanmanserver"
  
@@ -1332,10 +1399,10 @@ index 80a4a062..7699b90f 100644
  AddReg=FontCacheServiceKeys
  Description="Windows Font Cache Service"
 diff --git a/programs/services/services.c b/programs/services/services.c
-index b3e542e9..04bb2ba4 100644
+index 403874766..8b696d2c5 100644
 --- a/programs/services/services.c
 +++ b/programs/services/services.c
-@@ -865,6 +865,33 @@ static struct process_entry *get_winedevice_process(struct service_entry *servic
+@@ -899,6 +899,33 @@ static struct process_entry *get_winedevice_process(struct service_entry *servic
      return NULL;
  }
  
@@ -1369,7 +1436,7 @@ index b3e542e9..04bb2ba4 100644
  static DWORD add_winedevice_service(const struct service_entry *service, WCHAR *path, BOOL is_wow64,
                                      struct service_entry **entry)
  {
-@@ -1012,6 +1039,29 @@ found:
+@@ -1046,6 +1073,29 @@ found:
          return ERROR_SUCCESS;
      }
  
@@ -1400,30 +1467,30 @@ index b3e542e9..04bb2ba4 100644
      {
          WINE_ERR("failed to create process object for %s, error = %lu\n",
 diff --git a/programs/wineboot/Makefile.in b/programs/wineboot/Makefile.in
-index d346b898..02ca207d 100644
+index 6e0c91dba..222aee2fa 100644
 --- a/programs/wineboot/Makefile.in
 +++ b/programs/wineboot/Makefile.in
 @@ -1,6 +1,6 @@
  MODULE    = wineboot.exe
- IMPORTS   = uuid advapi32 ws2_32 kernelbase
+ IMPORTS   = uuid rpcrt4 advapi32 ws2_32 kernelbase
 -DELAYIMPORTS = shell32 shlwapi version user32 gdi32 setupapi newdev wininet
 +DELAYIMPORTS = shell32 shlwapi version user32 gdi32 setupapi newdev wininet iphlpapi
+ ENABLE_ARCHS = $(HOST_ARCH)
  
  EXTRADLLFLAGS = -mconsole
- 
 diff --git a/programs/wineboot/wineboot.c b/programs/wineboot/wineboot.c
-index 3fb13f46..a07b6e01 100644
+index 3cd8badf7..aa6e8f2f5 100644
 --- a/programs/wineboot/wineboot.c
 +++ b/programs/wineboot/wineboot.c
-@@ -65,6 +65,7 @@
- #define WIN32_NO_STATUS
+@@ -64,6 +64,7 @@
+ #include <ntstatus.h>
  #include <windows.h>
  #include <ws2tcpip.h>
 +#include <iphlpapi.h>
  #include <winternl.h>
  #include <ddk/wdm.h>
  #include <sddl.h>
-@@ -864,6 +865,43 @@ static void create_computer_name_keys(void)
+@@ -886,6 +887,43 @@ static void create_computer_name_keys(void)
      RegCloseKey( key );
  }
  
@@ -1467,11 +1534,11 @@ index 3fb13f46..a07b6e01 100644
  static void create_volatile_environment_registry_key(void)
  {
      WCHAR path[MAX_PATH];
-@@ -1910,6 +1948,7 @@ int __cdecl main( int argc, char *argv[] )
+@@ -2058,6 +2096,7 @@ int __cdecl main( int argc, char *argv[] )
      if (init || update) update_wineprefix( update );
  
      create_volatile_environment_registry_key();
 +    create_tcpip_linkage();
      create_known_dlls();
      initialize_internet();
- 
+     create_sqmclient_registry_key();

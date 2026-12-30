@@ -1,0 +1,66 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] rpcrt4: Write an embedded interface pointer with the size reserved for it
+
+Purpose: Outlook XP fetches and sends mail without crashing.
+Windows behavior: what follows a structure or a list with interface pointers
+arrives, whatever marshaler the objects have.
+Wine before: NdrComplexArrayMarshall and NdrComplexStructMarshall compute where
+the data behind the structure starts with the buffer size functions, and for an
+interface pointer these give an upper limit (CoGetMarshalSizeMax). The pointer
+itself was written with its real size, and the other side goes by that. With an
+object that has a marshaler of its own, such as the free-threaded one, the
+limit is above the real size: everything behind the structure, ordinary
+pointers in it included, was read from the wrong place. Outlook's list of
+IEnumCallbackInfo::Next ends with the number of its entries, written at offset
+188 and read at 100: it ran over the end of its list.
+Change: inside a complex structure or array, the size stored in front of an
+interface pointer is the reserved one, and the rest of it is zero. The reader
+skips a pointer by that size. Pointers that are parameters stay as they were.
+Evidence: tests/embedded-interface.c marshals structures and lists with
+interface pointers, with and without ordinary pointers, and a number behind
+them: with the free-threaded marshaler all four failed before, 32- and 64-bit.
+Outlook XP: 15 of 18 Send/Receive runs crashed before, none of 10 now. Wine's
+own marshalling tests (rpcrt4, ole32, oleaut32) give the same results as before.
+Scope: every program.
+Upstream: good: a plain bug between Wine's own writer and reader; the probe can become a test in ndr_marshall.c
+---
+ dlls/rpcrt4/ndr_ole.c | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+diff --git a/dlls/rpcrt4/ndr_ole.c b/dlls/rpcrt4/ndr_ole.c
+index aa7ca1a..5d1dc60 100644
+--- a/dlls/rpcrt4/ndr_ole.c
++++ b/dlls/rpcrt4/ndr_ole.c
+@@ -279,6 +279,7 @@ unsigned char * WINAPI NdrInterfacePointerMarshall(PMIDL_STUB_MESSAGE pStubMsg,
+                                                   PFORMAT_STRING pFormat)
+ {
+   const IID *riid = get_ip_iid(pStubMsg, pMemory, pFormat);
++  ULONG max_size = 0;
+   LPSTREAM stream;
+   HRESULT hr;
+ 
+@@ -291,6 +292,24 @@ unsigned char * WINAPI NdrInterfacePointerMarshall(PMIDL_STUB_MESSAGE pStubMsg,
+         hr = CoMarshalInterface(stream, riid, (IUnknown *)pMemory,
+                                 pStubMsg->dwDestContext, pStubMsg->pvDestContext,
+                                 MSHLFLAGS_NORMAL);
++      if (hr == S_OK && pMemory && pStubMsg->PointerBufferMark)
++      {
++        /* The place of the pointer data behind a complex structure or array was
++         * computed with the maximum size, see NdrInterfacePointerBufferSize().
++         * The other side goes by the size stored here, so use all of it. */
++        DWORD *stored_size = (DWORD *)pStubMsg->Buffer;
++        unsigned char *data = pStubMsg->Buffer + sizeof(DWORD);
++
++        CoGetMarshalSizeMax(&max_size, riid, (IUnknown *)pMemory,
++                            pStubMsg->dwDestContext, pStubMsg->pvDestContext,
++                            MSHLFLAGS_NORMAL);
++        if (max_size > *stored_size &&
++            data + max_size <= (unsigned char *)pStubMsg->RpcMsg->Buffer + pStubMsg->BufferLength)
++        {
++          memset(data + *stored_size, 0, max_size - *stored_size);
++          *stored_size = max_size;
++        }
++      }
+       IStream_Release(stream);
+     }
+ 

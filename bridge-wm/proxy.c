@@ -822,6 +822,167 @@ static void client_icon(struct client *c)
     notify(HSHELL_REDRAW, c->hwnd);
 }
 
+/* The taskbar's groups ("3 xterm"). XP groups the buttons of one program and
+ * names a group after the program's file, whose path its taskbar reads from
+ * the loader data of the window's process: for every Linux window proxy.exe.
+ * Wine L0080 lets it read the loader data that a window's Win4WineProgram
+ * property points to instead. Here that is a copy of the proxy's own entry,
+ * one per Linux program, which names PROGRAMS\NAME.exe: a file that holds only
+ * the program's icon (in .ico format), for the group's button. */
+#define PROGRAMS L"C:\\xp\\linux-programs"
+struct program
+{
+    BYTE *loader_data; /* first: what Win4WineProgram points to, in the place of PEB.Ldr */
+    BYTE data[0x40], entry[0x80]; /* PEB_LDR_DATA, LDR_DATA_TABLE_ENTRY (32-bit) */
+    WCHAR path[MAX_PATH];
+    struct program *next;
+    WCHAR name[80];
+};
+
+/* The program NAME; made at its first window and kept, as the taskbar may read it at any time. */
+static struct program *find_program(const WCHAR *name)
+{
+    static struct program *programs;
+    static const unsigned lists[] = {0x0c, 0x14, 0x1c}; /* load, memory and initialization order */
+    struct program *p;
+    const BYTE *(WINAPI *current_peb)(void) = (void *)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetCurrentPeb");
+    const BYTE *own;
+    unsigned i;
+    USHORT length;
+    for (p = programs; p; p = p->next) if (!wcsicmp(p->name, name)) return p;
+    if (!current_peb || !(p = calloc(1, sizeof(*p)))) return NULL;
+    lstrcpynW(p->name, name, ARRAYSIZE(p->name));
+    swprintf(p->path, MAX_PATH, PROGRAMS L"\\%ls.exe", p->name);
+    own = *(BYTE *const *)(current_peb() + 0x0c);
+    memcpy(p->data, own, 0x24);
+    memcpy(p->entry, *(BYTE *const *)(own + 0x0c), sizeof(p->entry));
+    for (i = 0; i < ARRAYSIZE(lists); ++i)
+    {
+        /* Each list holds this entry alone. */
+        void **head = (void **)(p->data + lists[i]), **link = (void **)(p->entry + i * 8);
+        head[0] = head[1] = link;
+        link[0] = link[1] = head;
+    }
+    length = wcslen(p->path) * sizeof(WCHAR);
+    *(USHORT *)(p->entry + 0x24) = length; /* FullDllName */
+    *(USHORT *)(p->entry + 0x26) = length + sizeof(WCHAR);
+    *(WCHAR **)(p->entry + 0x28) = p->path;
+    length -= (ARRAYSIZE(PROGRAMS L"\\") - 1) * sizeof(WCHAR);
+    *(USHORT *)(p->entry + 0x2c) = length; /* BaseDllName */
+    *(USHORT *)(p->entry + 0x2e) = length + sizeof(WCHAR);
+    *(WCHAR **)(p->entry + 0x30) = p->path + ARRAYSIZE(PROGRAMS L"\\") - 1;
+    p->loader_data = p->data;
+    p->next = programs;
+    return programs = p;
+}
+
+/* A client's icon file (read_icon) as an image of an .ico file: its size, 0 without one. */
+static DWORD ico_image(const struct client *c, const WCHAR *suffix, BYTE *image, DWORD size, DWORD *side)
+{
+    static BYTE file[12 + 64 * 64 * 4];
+    WCHAR path[MAX_PATH + 40];
+    BITMAPINFOHEADER *header = (BITMAPINFOHEADER *)image;
+    DWORD bytes = 0, width, height, stride, x, y;
+    HANDLE handle;
+    swprintf(path, MAX_PATH + 40, L"%ls\\icon-%lx%ls.argb", directory, c->xid, suffix);
+    handle = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                         OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (handle == INVALID_HANDLE_VALUE) return 0;
+    if (!ReadFile(handle, file, sizeof(file), &bytes, NULL)) bytes = 0;
+    CloseHandle(handle);
+    if (bytes < 12 || memcmp(file, "W4I1", 4)) return 0;
+    width = ((DWORD *)file)[1]; height = ((DWORD *)file)[2];
+    if (!width || width != height || width > 64 || bytes != 12 + width * height * 4) return 0;
+    stride = (width + 31) / 32 * 4;
+    if (sizeof(*header) + width * height * 4 + stride * height > size) return 0;
+    memset(image, 0, sizeof(*header) + width * height * 4 + stride * height);
+    header->biSize = sizeof(*header);
+    header->biWidth = width;
+    header->biHeight = height * 2; /* with the mask */
+    header->biPlanes = 1;
+    header->biBitCount = 32;
+    for (y = 0; y < height; ++y) /* bottom-up */
+    {
+        const DWORD *from = (const DWORD *)(file + 12) + (height - 1 - y) * width;
+        BYTE *mask = image + sizeof(*header) + width * height * 4 + y * stride;
+        memcpy(image + sizeof(*header) + y * width * 4, from, width * 4);
+        for (x = 0; x < width; ++x) if (!(from[x] >> 24)) mask[x / 8] |= 0x80 >> (x % 8);
+    }
+    *side = width;
+    return sizeof(*header) + width * height * 4 + stride * height;
+}
+
+/* PROGRAMS\NAME.exe with the icon of C, a new window of P; an empty file, for
+ * XP's own icon of a program, when it has none. Written only when it changes. */
+static void program_icon(const struct program *p, const struct client *c)
+{
+    static BYTE file[6 + 2 * 16 + 2 * (sizeof(BITMAPINFOHEADER) + 64 * 64 * 4 + 64 * 8)], old[sizeof(file) + 1];
+    static const WCHAR *const suffixes[] = {L"", L"-small"};
+    WCHAR temporary[MAX_PATH];
+    DWORD size = 6 + 2 * 16, side, length, bytes = 0, i;
+    WORD *header = (WORD *)file;
+    BOOL same;
+    HANDLE handle;
+    memset(file, 0, size);
+    header[1] = 1;
+    for (i = 0; i < ARRAYSIZE(suffixes); ++i)
+    {
+        BYTE *entry = file + 6 + header[2] * 16;
+        if (!(length = ico_image(c, suffixes[i], file + size, sizeof(file) - size, &side))) continue;
+        entry[0] = entry[1] = side;
+        *(WORD *)(entry + 4) = 1;
+        *(WORD *)(entry + 6) = 32;
+        *(DWORD *)(entry + 8) = length;
+        *(DWORD *)(entry + 12) = size;
+        size += length;
+        header[2]++;
+    }
+    if (!header[2]) size = 0;
+    handle = CreateFileW(p->path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                         OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (handle != INVALID_HANDLE_VALUE)
+    {
+        same = ReadFile(handle, old, sizeof(old), &bytes, NULL) && (!size || (bytes == size && !memcmp(old, file, size)));
+        CloseHandle(handle);
+        if (same) return; /* also: an icon from an earlier window stays */
+    }
+    else CreateDirectoryW(PROGRAMS, NULL);
+    swprintf(temporary, MAX_PATH, PROGRAMS L"\\%ls.tmp", p->name);
+    handle = CreateFileW(temporary, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (handle == INVALID_HANDLE_VALUE) return;
+    same = WriteFile(handle, file, size, &bytes, NULL) && bytes == size;
+    CloseHandle(handle);
+    if (!same || !MoveFileExW(temporary, p->path, MOVEFILE_REPLACE_EXISTING)) DeleteFileW(temporary);
+}
+
+/* Tells the taskbar the program of C's new frame, from programs.tsv (XID TAB
+ * NAME). Without a name (labwc writes no such file) it stays the proxy's. */
+static void set_program(const struct client *c)
+{
+    WCHAR path[MAX_PATH + 32], name[80];
+    char line[512];
+    struct program *p;
+    FILE *file;
+    unsigned long xid;
+    int offset;
+    WCHAR *s;
+    swprintf(path, MAX_PATH + 32, L"%ls\\programs.tsv", directory);
+    if (!(file = _wfopen(path, L"rb"))) return;
+    while (fgets(line, sizeof(line), file))
+    {
+        offset = 0;
+        if (sscanf(line, "%lx\t%n", &xid, &offset) != 1 || !offset || xid != c->xid) continue;
+        line[strcspn(line, "\r\n")] = 0;
+        if (!MultiByteToWideChar(CP_UTF8, 0, line + offset, -1, name, ARRAYSIZE(name)) || !name[0]) break;
+        for (s = name; *s; ++s) if (*s < ' ' || wcschr(L"\\/:*?\"<>|", *s)) *s = '_';
+        if (!(p = find_program(name))) break;
+        program_icon(p, c);
+        SetPropW(c->hwnd, L"Win4WineProgram", (HANDLE)p);
+        break;
+    }
+    fclose(file);
+}
+
 static void place_frame(struct client *c)
 {
     RECT outer, inner, wanted;
@@ -1295,6 +1456,7 @@ static void snapshot(void)
                 if (!c->hwnd) { c->xid = 0; lower_client_top(); continue; }
                 c->fixed = 0;
                 set_frame_fixed(c, fixed);
+                if (!owner_frame) set_program(c); /* before the taskbar sees it */
                 client_icon(c);
                 place_new_frame(c);
                 ShowWindow(c->hwnd, SW_SHOWNOACTIVATE);
@@ -3423,6 +3585,55 @@ static DWORD WINAPI keyboard_watch(void *script)
     return 1;
 }
 
+/* The Start menu's Internet and E-mail programs chosen in XP (Customize Start
+ * Menu, which writes HKCU\Software\Clients) become Linux's default ones: each
+ * change runs "linux-apps PREFIX --choose browser|mail KEY" (session/linux-apps.c),
+ * which knows whether KEY is a Linux program. A thread of its own, as
+ * keyboard_watch. ARGUMENTS: the program and the prefix, Unix paths. */
+static DWORD WINAPI clients_watch(void *arguments)
+{
+    static const struct { const WCHAR *kind, *path; } kinds[] = {
+        { L"browser", L"Software\\Clients\\StartMenuInternet" }, { L"mail", L"Software\\Clients\\Mail" } };
+    WCHAR **argv = arguments, last[2][256], current[256], line[2048];
+    HANDLE changed = CreateEventW(NULL, FALSE, FALSE, NULL);
+    BOOL first = TRUE;
+    HKEY key;
+
+    if (changed && !RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Clients", 0, NULL, 0, KEY_NOTIFY | KEY_READ, NULL,
+                                    &key, NULL))
+    {
+        while (!RegNotifyChangeKeyValue(key, TRUE, REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET, changed, TRUE))
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                STARTUPINFOW startup = {.cb = sizeof(startup)};
+                PROCESS_INFORMATION process;
+                DWORD length = sizeof(current);
+                if (RegGetValueW(HKEY_CURRENT_USER, kinds[i].path, NULL, RRF_RT_REG_SZ, NULL, current, &length))
+                    *current = 0;
+                if (!first && *current && wcscmp(current, last[i]) && !wcschr(current, '"') &&
+                    swprintf(line, ARRAYSIZE(line), L"/usr/bin/env -u WINEDEBUG \"%ls\" \"%ls\" --choose %ls \"%ls\"",
+                             argv[0], argv[1], kinds[i].kind, current) > 0 &&
+                    CreateProcessW(L"Z:\\usr\\bin\\env", line, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL,
+                                   &startup, &process))
+                {
+                    WaitForSingleObject(process.hProcess, 30000);
+                    CloseHandle(process.hThread);
+                    CloseHandle(process.hProcess);
+                }
+                wcscpy(last[i], current);
+            }
+            first = FALSE;
+            WaitForSingleObject(changed, INFINITE);
+            Sleep(200); /* both programs are written in a row */
+        }
+        RegCloseKey(key);
+    }
+    if (changed) CloseHandle(changed);
+    fprintf(stderr, "the Internet and E-mail programs are no longer followed\n");
+    return 1;
+}
+
 int wmain(int argc, WCHAR **argv)
 {
     WNDCLASSW cls = {0};
@@ -3432,7 +3643,7 @@ int wmain(int argc, WCHAR **argv)
     static DWORD notes[4096];
     WCHAR path[MAX_PATH + 32];
     UINT_PTR layout_timer = 0;
-    if ((argc != 2 && argc != 3) || wcslen(argv[1]) >= MAX_PATH) return 2;
+    if ((argc != 2 && argc != 3 && argc != 5) || wcslen(argv[1]) >= MAX_PATH) return 2;
     wcscpy(directory, argv[1]);
     shell_message = RegisterWindowMessageW(L"SHELLHOOK");
     default_icon = LoadIconW(NULL, IDI_APPLICATION);
@@ -3487,12 +3698,19 @@ int wmain(int argc, WCHAR **argv)
     snap_compositor_events(TRUE);
     hung_start(directory);
     geometry_attach();
-    /* In the session, the Unix path of the keyboard program (session/keyboard.c) comes too. */
-    if (argc == 3)
+    /* In the session, the Unix path of the keyboard program (session/keyboard.c) comes too,
+     * and that of linux-apps with the prefix. */
+    if (argc >= 3)
     {
         HANDLE thread = CreateThread(NULL, 0, keyboard_watch, argv[2], 0, NULL);
         if (thread) CloseHandle(thread);
         else fprintf(stderr, "keyboard layouts are not followed: %lu\n", GetLastError());
+    }
+    if (argc == 5)
+    {
+        HANDLE thread = CreateThread(NULL, 0, clients_watch, argv + 3, 0, NULL);
+        if (thread) CloseHandle(thread);
+        else fprintf(stderr, "the Internet and E-mail programs are not followed: %lu\n", GetLastError());
     }
     for (;;)
     {

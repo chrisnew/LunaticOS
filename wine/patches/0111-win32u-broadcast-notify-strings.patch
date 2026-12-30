@@ -26,17 +26,19 @@ converted ANSI string); Apply in the taskbar's properties switches
 between small and large icons and between combined and labelled
 buttons at once.
 Scope: all processes (Windows behavior).
+Upstream: good: a broadcast with its string, measured on Windows 7; that an
+ANSI string arrives converted must be said.
 ---
  dlls/win32u/message.c | 36 ++++++++++++++++++++++++++++++++----
  1 file changed, 32 insertions(+), 4 deletions(-)
 
 diff --git a/dlls/win32u/message.c b/dlls/win32u/message.c
-index 16779fc..b87c436 100644
+index 44e5f15aa..733c5951f 100644
 --- a/dlls/win32u/message.c
 +++ b/dlls/win32u/message.c
-@@ -2380,7 +2380,10 @@ static LRESULT call_window_proc( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpar
- 
-     if (!is_current_thread_window( hwnd )) return 0;
+@@ -2411,7 +2411,10 @@ static LRESULT call_window_proc( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpar
+     prev_source = thread_info->client_info->msg_source;
+     thread_info->client_info->msg_source = msg_source_unavailable;
  
 -    packed_size = user_message_size( hwnd, msg, wparam, lparam, type == MSG_OTHER_PROCESS, ansi, &reply_size );
 +    /* A notify message's string (a broadcast WM_SETTINGCHANGE) was unpacked into a buffer of
@@ -46,7 +48,7 @@ index 16779fc..b87c436 100644
  
      /* first the WH_CALLWNDPROC hook */
      cwp.lParam  = lparam;
-@@ -4132,6 +4135,8 @@ static BOOL is_message_broadcastable( UINT msg )
+@@ -4313,6 +4316,8 @@ static BOOL is_message_broadcastable( UINT msg )
      return msg < WM_USER || msg >= 0xc000;
  }
  
@@ -55,7 +57,7 @@ index 16779fc..b87c436 100644
  /***********************************************************************
   *           broadcast_message
   */
-@@ -4162,9 +4167,13 @@ static BOOL broadcast_message( struct send_message_info *info, DWORD_PTR *res_pt
+@@ -4343,9 +4348,13 @@ static BOOL broadcast_message( struct send_message_info *info, DWORD_PTR *res_pt
                                        info->flags, info->timeout, TRUE );
                  break;
              case MSG_NOTIFY:
@@ -71,7 +73,7 @@ index 16779fc..b87c436 100644
              case MSG_CALLBACK:
                  {
                      struct send_message_callback_params params =
-@@ -4680,16 +4689,35 @@ LRESULT send_message( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam )
+@@ -4881,16 +4890,35 @@ LRESULT send_message( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam )
      return send_message_timeout( hwnd, msg, wparam, lparam, SMTO_NORMAL, 0, FALSE );
  }
  

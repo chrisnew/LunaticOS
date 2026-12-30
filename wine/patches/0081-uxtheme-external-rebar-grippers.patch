@@ -18,6 +18,7 @@ Evidence: tests/rebar-theme.c, tests/rebar-gripper.c, tests/rebar-tail.c
 compare with direct theme drawing, translated print DCs, native input and
 disabling the override.
 Scope: only with WIN4WINE_EXTERNAL_SHELL and the Taskbar theme.
+Upstream: no: behind the opt-in, for the rebar of XP's taskbar.
 Old patches: 0021, 0029, 0038.
 ---
  dlls/uxtheme/Makefile.in  |   1 +
@@ -27,20 +28,20 @@ Old patches: 0021, 0029, 0038.
  4 files changed, 158 insertions(+)
 
 diff --git a/dlls/uxtheme/Makefile.in b/dlls/uxtheme/Makefile.in
-index 1e29b12..e16c2e7 100644
+index 66f5ddd31..a79bbfb7e 100644
 --- a/dlls/uxtheme/Makefile.in
 +++ b/dlls/uxtheme/Makefile.in
-@@ -14,6 +14,7 @@ SOURCES = \
+@@ -16,6 +16,7 @@ SOURCES = \
  	metric.c \
  	msstyles.c \
  	property.c \
 +	rebar.c \
+ 	rsrc.rc \
  	scrollbar.c \
  	stylemap.c \
- 	system.c \
 diff --git a/dlls/uxtheme/rebar.c b/dlls/uxtheme/rebar.c
 new file mode 100644
-index 0000000..286d301
+index 000000000..286d301d3
 --- /dev/null
 +++ b/dlls/uxtheme/rebar.c
 @@ -0,0 +1,155 @@
@@ -200,10 +201,10 @@ index 0000000..286d301
 +    { RemovePropW(hwnd, rebar_property); HeapFree(GetProcessHeap(), 0, rebar); }
 +}
 diff --git a/dlls/uxtheme/system.c b/dlls/uxtheme/system.c
-index 6251226..4eb7f9b 100644
+index aedd7feec..03274174b 100644
 --- a/dlls/uxtheme/system.c
 +++ b/dlls/uxtheme/system.c
-@@ -732,6 +732,7 @@ HRESULT WINAPI SetWindowTheme(HWND hwnd, LPCWSTR pszSubAppName,
+@@ -737,6 +737,7 @@ HRESULT WINAPI SetWindowTheme(HWND hwnd, LPCWSTR pszSubAppName,
      if(SUCCEEDED(hr))
          hr = UXTHEME_SetWindowProperty(hwnd, atSubIdList, pszSubIdList);
      if (SUCCEEDED(hr)) UXTHEME_InstallExternalClock(hwnd, pszSubAppName, pszSubIdList);
@@ -212,7 +213,7 @@ index 6251226..4eb7f9b 100644
      {
          /* XP's comctl32 v6 controls keep the change number from wParam and
 diff --git a/dlls/uxtheme/uxthemedll.h b/dlls/uxtheme/uxthemedll.h
-index 8529472..7b13893 100644
+index 852947280..7b13893c4 100644
 --- a/dlls/uxtheme/uxthemedll.h
 +++ b/dlls/uxtheme/uxthemedll.h
 @@ -26,6 +26,7 @@

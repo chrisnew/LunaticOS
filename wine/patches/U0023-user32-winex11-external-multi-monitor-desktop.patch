@@ -36,7 +36,7 @@ Upstream: no: only acts in the external shell
  3 files changed, 52 insertions(+), 17 deletions(-)
 
 diff --git a/dlls/user32/desktop.c b/dlls/user32/desktop.c
-index 7c8a98c..f7bdf15 100644
+index 7c8a98c7d..f7bdf15a7 100644
 --- a/dlls/user32/desktop.c
 +++ b/dlls/user32/desktop.c
 @@ -127,6 +127,25 @@ LRESULT WINAPI DesktopWndProcW( HWND hwnd, UINT message, WPARAM wParam, LPARAM l
@@ -123,13 +123,13 @@ index 7c8a98c..f7bdf15 100644
  }
  
 diff --git a/dlls/winex11.drv/window.c b/dlls/winex11.drv/window.c
-index bab34d4..7974261 100644
+index 834bbe4ff..7916be34b 100644
 --- a/dlls/winex11.drv/window.c
 +++ b/dlls/winex11.drv/window.c
-@@ -1757,6 +1757,13 @@ static void window_set_config( struct x11drv_win_data *data, RECT rect, BOOL abo
-     BOOL old_above = data->pending_state.above;
+@@ -1784,6 +1784,13 @@ static void window_set_config( struct x11drv_win_data *data, RECT rect, BOOL abo
      XWindowChanges changes;
      RECT *new_rect = &rect;
+     UINT mask = 0;
 +    POINT origin = virtual_screen_to_root( 0, 0 );
 +    /* win4wine: when the outputs are arranged again, the virtual screen's
 +     * corner moves in the root while the windows keep their places on their
@@ -138,18 +138,18 @@ index bab34d4..7974261 100644
 +    BOOL moved = win4wine_external_shell() && data->whole_window != root_window && !data->embedded &&
 +                 (origin.x != data->config_origin.x || origin.y != data->config_origin.y);
  
-     /* The companion WM delegates maximized geometry to the Wine owner thread.
-      * Other WMs retain the usual managed-window resize policy. */
-@@ -1774,7 +1781,7 @@ static void window_set_config( struct x11drv_win_data *data, RECT rect, BOOL abo
-     data->desired_state.rect = *new_rect;
+     /* only the size is allowed to change for the desktop window or systray docked windows */
+     if (data->whole_window == root_window || data->embedded)
+@@ -1795,7 +1802,7 @@ static void window_set_config( struct x11drv_win_data *data, RECT rect, BOOL abo
      data->desired_state.above = above;
+     if (data->state_locks) return; /* win32 state is being updated, delay the change */
      if (!data->whole_window) return; /* no window, nothing to update */
 -    if (EqualRect( old_rect, new_rect ) && (old_above || !above || data->managed)) return; /* rects are the same, no need to be raised, nothing to update */
 +    if (EqualRect( old_rect, new_rect ) && !moved && (old_above || !above || data->managed)) return; /* rects are the same, no need to be raised, nothing to update */
      /* a shadow copies what was under the window where it was shown */
      if (!EqualRect( old_rect, new_rect )) destroy_drop_shadow( data );
      if (window_needs_config_change_delay( data ))
-@@ -1800,7 +1807,7 @@ static void window_set_config( struct x11drv_win_data *data, RECT rect, BOOL abo
+@@ -1821,7 +1828,7 @@ static void window_set_config( struct x11drv_win_data *data, RECT rect, BOOL abo
          new_rect->bottom = new_rect->top + old_rect->bottom - old_rect->top;
      }
  
@@ -158,7 +158,7 @@ index bab34d4..7974261 100644
      {
          POINT pt = virtual_screen_to_root( new_rect->left, new_rect->top );
          changes.x = pt.x;
-@@ -1820,6 +1827,7 @@ static void window_set_config( struct x11drv_win_data *data, RECT rect, BOOL abo
+@@ -1841,6 +1848,7 @@ static void window_set_config( struct x11drv_win_data *data, RECT rect, BOOL abo
  
      data->pending_state.rect = *new_rect;
      data->pending_state.above = above;
@@ -166,7 +166,7 @@ index bab34d4..7974261 100644
      data->configure_serial = NextRequest( data->display );
      TRACE( "window %p/%lx, requesting config %s mask %#x above %u, serial %lu\n", data->hwnd, data->whole_window,
             wine_dbgstr_rect(new_rect), mask, above, data->configure_serial );
-@@ -2831,6 +2839,7 @@ static void create_whole_window( struct x11drv_win_data *data )
+@@ -2869,6 +2877,7 @@ static void create_whole_window( struct x11drv_win_data *data )
      else if (cy > 65535) cy = 65535;
  
      pos = virtual_screen_to_root( data->rects.visible.left, data->rects.visible.top );
@@ -175,14 +175,14 @@ index bab34d4..7974261 100644
                                          cx, cy, 0, data->vis.depth, InputOutput,
                                          data->vis.visual, mask, &attr );
 diff --git a/dlls/winex11.drv/x11drv.h b/dlls/winex11.drv/x11drv.h
-index f5519fb..d19ed02 100644
+index 2f3d9ce75..34117ebcc 100644
 --- a/dlls/winex11.drv/x11drv.h
 +++ b/dlls/winex11.drv/x11drv.h
-@@ -696,6 +696,7 @@ struct x11drv_win_data
+@@ -714,6 +714,7 @@ struct x11drv_win_data
      unsigned long mwm_hints_serial;    /* serial of last pending _MOTIF_WM_HINTS request */
      unsigned long wm_normal_hints_serial;/* serial of last pending WM_NORMAL_HINTS request */
      unsigned long configure_serial;    /* serial of last pending configure request */
 +    POINT          config_origin;      /* win4wine: the virtual screen's corner in the root at the last request */
      unsigned long net_wm_icon_serial;  /* serial of last pending _NET_WM_ICON request */
+     unsigned long state_locks;         /* X11 state requests lock while updating win32 state */
      BOOL preserve_no_redraw;          /* opt-in popup shown without redrawing */
-     BOOL show_through;                /* opt-in popup: no X background */

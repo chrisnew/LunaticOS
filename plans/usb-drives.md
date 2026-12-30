@@ -4,7 +4,8 @@ Status (2026-11-28): phases 1 to 4 are built, **on the EeePC and confirmed worki
 still to be tried: read [As built](#as-built-2026-11-28) first, the sections after it are
 the plan as it was made. [Encrypted drives](#encrypted-drives-luks-built-first-tried-on-the-eeepc) are installed there and partly tried.
 **2026-12-27:** Eject of a stick that is unmounted, gone or held no longer fails, and the password dialog changed
-([below](#left-over-sticks-and-the-password-dialog-2026-12-27)): done on the bench, **not yet on the EeePC**.
+([below](#left-over-sticks-and-the-password-dialog-2026-12-27)): done on the bench and installed
+on the EeePC, **not yet tried there with a real stick**.
 
 Goal: plugging a USB stick (or an SD card into the card reader) into the EeePC goes the way it went on XP:
 
@@ -143,7 +144,23 @@ As built (Wine 0169, `removable.c`, `xptray.c`; how it works: [docs/architecture
 
 Checked on the bench: `tools/bench/eject-check.sh` (9 of 9), `tests/removable.py` (34 of 34), Explorer's Eject, the tray menu, a disc image's Eject.
 
-**Next:** the EeePC. It runs the branch `wine-12`, so the fix has to be merged there and that Wine built. To check with the real stick: a command prompt in its folder, Eject (busy), pull it out, plug it in again.
+On Wine 12.0-rc3 (branch `wine-12`, 0169 ported: `unix_mount` is the volume's there, and a real CD drive's Eject stays Wine's own): the same 9 of 9 and 34 of 34, and the disc image's Eject.
+
+**On the EeePC since 2026-12-27, 21:22** (branch `wine-12`, repo 1e07b46d, extras 100; [LOG.md](../tools/eeepc/LOG.md)), installed without errors. The user logged on at 21:25:
+the desktop, the taskbar and the notification area are there, `removable` and `xptray` run, no crash in the logs. No stick was plugged in by 21:30.
+
+**The first try with the encrypted stick, 21:32: the stick is dead** (confirmed by the user the same evening) (8644:800a, 1 GB, label Weltbild; read only, nothing was written by the checks):
+
+- 21:32 plugged in; it called itself "USB  7ash Disk" instead of "USB Flash Disk". The dialog came and it unlocked at 21:33, but its ext4 was damaged ("orphan file block 0: bad magic"), so it was not mounted.
+- 21:34 pulled out: UDisks2 removed `dm-0`, nothing was left over. Plugged in at 21:34 and 21:38: the kernel sees the disk but no partition, so UDisks2 knows nothing encrypted and there is no dialog.
+- 21:41, sampled: noise in all 60 places and in sector 0 (no partition table, no LUKS magic in the first 4 MB, where the table was read at 21:32); at 144 MB two reads gave different data, without an I/O error.
+- It worked at 17:59, 18:05 and 18:12, before this deploy, and was pulled out while in use that afternoon. Whether that broke it is not known.
+
+**Open:** the four checks with another stick (an encrypted one for the password dialog). What the user saw of "Show password" and Enter. **Gap found:** a stick without any readable content shows
+nothing at all in the session; to be checked on the bench whether it gets a letter (XP shows the drive and says it is not formatted).
+
+**Next, by the user with a real stick** (an encrypted one shows the most): a command prompt in its folder, Eject (must say it is in use), pull it out, Eject again (the letter must go), plug it in again
+and unlock it; in the password dialog "Show password", and Enter as OK. If Enter still cancels: the exact steps, as it was never reproduced.
 
 ### The plan
 

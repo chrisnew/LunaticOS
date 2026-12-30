@@ -20,7 +20,8 @@
  * Meanwhile FILE has one line, "PHASE DONE TOTAL": prepare, write (in blocks of
  * 2 KB), close and check, or erase (in percent). FILE.stop, made by the server,
  * cancels, and so does SIGTERM; a disc that is being written is lost then, as on
- * XP. record and erase answer "ejected=0" or "ejected=1".
+ * XP. record and erase answer "ejected=0" or "ejected=1", and keep the computer
+ * from going to sleep until they are done.
  *
  * It writes to discs, so it does not trust the caller's idea of the drive. The
  * device must be a CD-ROM device for the kernel, /dev/srN of SCSI type 5, and an
@@ -40,6 +41,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <gio/gunixfdlist.h>
 #include <glib-unix.h>
 #include <signal.h>
 #include <stdlib.h>
@@ -150,6 +152,31 @@ static bool lock_drive(const Drive *drive, bool alone, Refusal *why)
          tries++)
         g_usleep(200000);
     return out || refuse(why, ERROR_BUSY, "%s is being written or erased", drive->device);
+}
+
+/* Keep the computer awake until the program ends, also with its lid closed: sleep
+ * would spoil the disc. The user may ask logind that without a password. Where
+ * there is no logind, the disc is written all the same. */
+static void stay_awake(void)
+{
+    GError *error = NULL;
+    GUnixFDList *descriptors = NULL;
+    GVariant *reply = g_dbus_connection_call_with_unix_fd_list_sync(
+        udisks_bus(), "org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "Inhibit",
+        g_variant_new("(ssss)", "sleep:handle-lid-switch", "LunaticOS", "A disc is being written", "block"),
+        G_VARIANT_TYPE("(h)"), G_DBUS_CALL_FLAGS_NONE, 5000, NULL, &descriptors, NULL, &error);
+    gint32 index;
+
+    if (!reply) {
+        fprintf(stderr, "The computer may go to sleep: %s\n", error->message);
+        g_error_free(error);
+        return;
+    }
+    g_variant_get(reply, "(h)", &index);
+    if (!descriptors || g_unix_fd_list_get(descriptors, index, NULL) < 0)     /* held until the program ends */
+        fprintf(stderr, "The computer may go to sleep\n");
+    g_clear_object(&descriptors);
+    g_variant_unref(reply);
 }
 
 /* ---- xorriso -------------------------------------------------------------- */
@@ -741,6 +768,8 @@ static bool answer(GHashTable *request, char **reply, Refusal *why)
         return false;
     if (!strcmp(op, "query"))
         return query(&drive, reply, why);
+    if (changes)
+        stay_awake();
     if (!strcmp(op, "record"))
         return record(&drive, request, reply, why);
     if (!strcmp(op, "erase"))

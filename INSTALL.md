@@ -53,6 +53,8 @@ scripts/setup.sh --media /path/to/WindowsXPSP3.iso --greeter
 | `--ipx-frame F` | with `--ipx`, the frame type, the same as on the other machines: `802.2` (default), `802.3`, `EtherII` or `SNAP` |
 | `--ipx-device D` | with `--ipx`, only this network card, or a layer 2 VPN's (`tap0`); `auto` (default) takes the wired card with a cable |
 | `--no-ipx` | take IPX back |
+| `--eeepc` | on an ASUS Eee PC whose special keys do nothing because Linux's driver for them refuses to load (seen on the 1015PEM; setup says so when it finds one): installs `dkms`, the kernel headers and that driver with a fix. It is loaded after a restart. Only for Debian 13's kernels 6.12 and 7.3; others keep their own. Kept in later runs |
+| `--no-eeepc` | take that driver back |
 | `--no-shadowfb` | on a virtual machine, leave the way X draws as it is (step 9 of "2. What the script does") |
 
 If it fails, just run it again: finished steps are skipped. Everything it builds stays in `.local/` of this checkout.
@@ -82,7 +84,7 @@ once. Setup rewrites the session and replaces a Python Welcome screen with the C
    With XP before SP3, or another Windows, setup stops here. If an earlier setup used such an ISO, it says which
    folders to move away first.
 3. Generates the locale of that language (`ja_JP.UTF-8` or `en_US.UTF-8`).
-4. Fetches Wine 11.0, applies the patches and builds it (`.local/wine-install`; about 90 minutes on 4 cores; log in `.local/wine-build.log`).
+4. Fetches Wine 12.0-rc3, applies the patches and builds it (`.local/wine-install`; about 90 minutes on 4 cores; log in `.local/wine-build.log`).
    It builds a release: optimised, without debug symbols (about 420 MB installed, in `.local/wine-build-release`). An
    install whose patches are up to date is kept as it is, also a development build with debug symbols; to replace that with
    a release, delete `.local/wine-install` and run the script again.
@@ -170,7 +172,7 @@ Restart the display manager (or reboot).
 | `input_method` | `fcitx5` (none for English XP) | the input method; leave it out to start none |
 | `linux_font` | `MS UI Gothic` (`Tahoma` for English XP) | font of Linux applications; `null` leaves it alone |
 | `linux_menu` | `true` | list Linux applications in the Start menu |
-| `network_places` | `true` | show the local network's web pages, printers, SSH servers and computers in My Network Places (XP shell; mDNS needs `avahi-daemon`). `false` turns it off; `{"show": ["web", "printer"], "limit": 10}` shows only some kinds (`web`, `printer`, `ssh`, `computer`) or fewer entries (30 by default), `"grace"` is the seconds a device that left stays (60) |
+| `network_places` | `true` | show the local network's web pages, printers, file servers, SSH servers and computers in My Network Places (XP shell; mDNS needs `avahi-daemon`). `false` turns it off; `{"show": ["web", "printer"], "limit": 10}` shows only some kinds (`web`, `printer`, `files`, `ssh`, `computer`) or fewer entries (30 by default), `"grace"` is the seconds a device that left stays (60) |
 | `removable` | `true` | mount USB sticks and memory cards as they are plugged in, and show them in My Computer, asking for the password of LUKS-encrypted ones (XP shell; needs `udisks2`). `false` leaves them unmounted; `{"forget_autoplay": true}` also drops at each logon what AutoPlay's "Always do the selected action" kept |
 | `welcome_screen` | `true` | show XP's screens after login and while logging off |
 | `screen_saver` | `true` | start the screen saver chosen in XP's Display Properties after its wait time (XP shell, X11) |
@@ -236,6 +238,7 @@ sudo rm /usr/share/xsessions/xp-shell.desktop /usr/local/bin/xp-shell-session   
 sudo rm /usr/share/wayland-sessions/xp-shell-wayland.desktop /usr/local/bin/xp-shell-wayland-session   # and the Wayland one
 .local/bridge/linux-apps .local/prefix --wine .local/wine-install/bin/wine --remove   # remove the Start menu entries it made
 sudo .local/bridge/ipx-setup --undo   # remove IPX, its kernel module and its service (setup.sh --ipx)
+sudo .local/bridge/eeepc-setup --undo # remove the Eee PC's driver (setup.sh --eeepc); Linux's own from the next start on
 sudo rm -f /etc/X11/xorg.conf.d/20-win4wine-shadowfb.conf   # remove the virtual machine's X setting (from the next start of X)
 sudo .local/bridge/samba-setup --undo            # Samba's smb.conf as it was, without the polkit rule
 .local/bridge/smb-share --clear                   # the entries on the folders above shares (as the user)

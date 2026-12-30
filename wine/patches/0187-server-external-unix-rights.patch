@@ -52,6 +52,8 @@ folder stays 0700. tests/file_acl.py case C28, and XP's Sharing tab on the
 bench: "Make this folder private" stays ticked.
 Scope: only the XP shell session (win4wine_shell() == XP). Everywhere else the
 old code runs. A stored list still wins over the mode until task 13 (W9).
+Upstream: no: only in the XP session; how Linux permissions follow a list is
+our policy.
 ---
  server/change.c |  35 ++--
  server/fd.c     | 181 ++++++++++++++++++-
@@ -60,10 +62,10 @@ old code runs. A stored list still wins over the mode until task 13 (W9).
  4 files changed, 758 insertions(+), 35 deletions(-)
 
 diff --git a/server/change.c b/server/change.c
-index 4ad9705..0896692 100644
+index dd1bddad8..887678127 100644
 --- a/server/change.c
 +++ b/server/change.c
-@@ -345,15 +345,14 @@ static struct security_descriptor *dir_get_sd( struct object *obj )
+@@ -330,15 +330,14 @@ static struct security_descriptor *dir_get_sd( struct object *obj )
      if (unix_fd == -1 || fstat( unix_fd, &st ) == -1)
          return obj->sd;
  
@@ -83,7 +85,7 @@ index 4ad9705..0896692 100644
      if (!sd) return obj->sd;
      if ((stored = get_stored_dacl_sd( unix_fd, sd )))
      {
-@@ -368,19 +367,6 @@ static struct security_descriptor *dir_get_sd( struct object *obj )
+@@ -353,19 +352,6 @@ static struct security_descriptor *dir_get_sd( struct object *obj )
      return sd;
  }
  
@@ -103,7 +105,7 @@ index 4ad9705..0896692 100644
  static int dir_set_sd( struct object *obj, const struct security_descriptor *sd,
                         unsigned int set_info )
  {
-@@ -414,17 +400,18 @@ static int dir_set_sd( struct object *obj, const struct security_descriptor *sd,
+@@ -399,17 +385,18 @@ static int dir_set_sd( struct object *obj, const struct security_descriptor *sd,
      else
          owner = token_get_owner( current->process->token );
  
@@ -129,10 +131,10 @@ index 4ad9705..0896692 100644
          {
              file_set_error();
 diff --git a/server/fd.c b/server/fd.c
-index 06bb4c9..0141c1b 100644
+index 56850eae5..a61c75691 100644
 --- a/server/fd.c
 +++ b/server/fd.c
-@@ -2484,10 +2484,175 @@ static int stored_dacl_enabled(void)
+@@ -2445,10 +2445,175 @@ static int stored_dacl_enabled(void)
  #define STORED_DACL_NEW_RULES 0x80000000
  #define STORED_DACL_BUFFER (sizeof(unsigned int) + 65536)  /* an ACL is at most 65535 bytes */
  
@@ -310,7 +312,7 @@ index 06bb4c9..0141c1b 100644
      char *buffer;
      int present, ret;
  
-@@ -2495,7 +2660,7 @@ int store_dacl( int unix_fd, const struct security_descriptor *sd )
+@@ -2456,7 +2621,7 @@ int store_dacl( int unix_fd, const struct security_descriptor *sd )
      dacl = sd_get_dacl( sd, &present );
      if (!present || !dacl || sd->dacl_len < sizeof(*dacl) || dacl->size > sd->dacl_len) return 0;
      if (!(buffer = malloc( sizeof(control) + dacl->size ))) return 0;
@@ -319,7 +321,7 @@ index 06bb4c9..0141c1b 100644
      memcpy( buffer, &control, sizeof(control) );
      memcpy( buffer + sizeof(control), dacl, dacl->size );
      ret = !xattr_fset( unix_fd, XATTR_DACL, buffer, sizeof(control) + dacl->size );
-@@ -2503,6 +2668,16 @@ int store_dacl( int unix_fd, const struct security_descriptor *sd )
+@@ -2464,6 +2629,16 @@ int store_dacl( int unix_fd, const struct security_descriptor *sd )
      return ret;
  }
  
@@ -337,7 +339,7 @@ index 06bb4c9..0141c1b 100644
  struct security_descriptor *get_stored_dacl_sd( int unix_fd, const struct security_descriptor *mode_sd )
  {
 diff --git a/server/file.c b/server/file.c
-index 4fc1dfc..a9bdfaa 100644
+index 0a37d6819..d895f9c0e 100644
 --- a/server/file.c
 +++ b/server/file.c
 @@ -36,6 +36,7 @@
@@ -347,8 +349,8 @@ index 4fc1dfc..a9bdfaa 100644
 +#include <pwd.h>
  
  #include "ntstatus.h"
- #define WIN32_NO_STATUS
-@@ -77,6 +78,37 @@ struct file
+ #include "windef.h"
+@@ -76,6 +77,37 @@ struct file
  static void file_dump( struct object *obj, int verbose );
  static struct fd *file_get_fd( struct object *obj );
  static struct security_descriptor *file_get_sd( struct object *obj );
@@ -386,8 +388,8 @@ index 4fc1dfc..a9bdfaa 100644
  static int file_set_sd( struct object *obj, const struct security_descriptor *sd, unsigned int set_info );
  static struct object *file_lookup_name( struct object *obj, struct unicode_str *name,
                                        unsigned int attr, struct object *root );
-@@ -220,6 +252,9 @@ static struct object *create_file( struct fd *root, const char *nameptr, data_si
-     int flags;
+@@ -202,6 +234,9 @@ static struct object *create_file( struct fd *root, const char *nameptr, data_si
+     struct fd *fd;
      char *name;
      mode_t mode;
 +    struct unix_acl new_access, new_def;
@@ -396,9 +398,9 @@ index 4fc1dfc..a9bdfaa 100644
  
      if (!len || ((nameptr[0] == '/') ^ !root) || (nt_name.len && ((nt_name.str[0] == '\\') ^ !root)))
      {
-@@ -243,7 +278,28 @@ static struct object *create_file( struct fd *root, const char *nameptr, data_si
-     default:                set_error( STATUS_INVALID_PARAMETER ); goto done;
-     }
+@@ -212,7 +247,28 @@ static struct object *create_file( struct fd *root, const char *nameptr, data_si
+     memcpy( name, nameptr, len );
+     name[len] = 0;
  
 -    if (sd)
 +    if (sd && win4wine_shell() == WIN4WINE_SHELL_XP)
@@ -426,10 +428,10 @@ index 4fc1dfc..a9bdfaa 100644
      {
          const struct sid *owner = sd_get_owner( sd );
          if (!owner)
-@@ -272,7 +328,22 @@ static struct object *create_file( struct fd *root, const char *nameptr, data_si
+@@ -240,7 +296,22 @@ static struct object *create_file( struct fd *root, const char *nameptr, data_si
      if (!fd) goto done;
  
-     if (sd && (create == FILE_CREATE || create == FILE_SUPERSEDE || create == FILE_OVERWRITE_IF))
+     if (sd && (disposition == FILE_CREATE || disposition == FILE_SUPERSEDE || disposition == FILE_OVERWRITE_IF))
 -        store_dacl( get_unix_fd( fd ), sd );
 +    {
 +        if (xp_list)
@@ -450,7 +452,7 @@ index 4fc1dfc..a9bdfaa 100644
  
      if (S_ISDIR(mode))
          obj = create_dir_obj( fd, access, mode );
-@@ -284,6 +355,7 @@ static struct object *create_file( struct fd *root, const char *nameptr, data_si
+@@ -252,6 +323,7 @@ static struct object *create_file( struct fd *root, const char *nameptr, data_si
      release_object( fd );
  
  done:
@@ -458,7 +460,7 @@ index 4fc1dfc..a9bdfaa 100644
      free( name );
      return obj;
  }
-@@ -408,6 +480,464 @@ struct security_descriptor *mode_to_sd( mode_t mode, const struct sid *user, con
+@@ -376,6 +448,464 @@ struct security_descriptor *mode_to_sd( mode_t mode, const struct sid *user, con
      return sd;
  }
  
@@ -923,7 +925,7 @@ index 4fc1dfc..a9bdfaa 100644
  static struct security_descriptor *file_get_sd( struct object *obj )
  {
      struct file *file = (struct file *)obj;
-@@ -422,14 +952,14 @@ static struct security_descriptor *file_get_sd( struct object *obj )
+@@ -390,14 +920,14 @@ static struct security_descriptor *file_get_sd( struct object *obj )
      if (unix_fd == -1 || fstat( unix_fd, &st ) == -1)
          return obj->sd;
  
@@ -943,7 +945,7 @@ index 4fc1dfc..a9bdfaa 100644
      if (!sd) return obj->sd;
      if ((stored = get_stored_dacl_sd( unix_fd, sd )))
      {
-@@ -558,7 +1088,13 @@ static int file_set_sd( struct object *obj, const struct security_descriptor *sd
+@@ -526,7 +1056,13 @@ static int file_set_sd( struct object *obj, const struct security_descriptor *sd
  
      /* group and sacl not supported */
  
@@ -959,10 +961,10 @@ index 4fc1dfc..a9bdfaa 100644
          /* keep the bits that we don't map to access rights in the ACL */
          mode = st.st_mode & (S_ISUID|S_ISGID|S_ISVTX);
 diff --git a/server/file.h b/server/file.h
-index 81fd4a6..0732276 100644
+index e635c0fde..df9bf78f8 100644
 --- a/server/file.h
 +++ b/server/file.h
-@@ -174,6 +174,31 @@ extern int store_dacl( int unix_fd, const struct security_descriptor *sd );
+@@ -171,6 +171,31 @@ extern int store_dacl( int unix_fd, const struct security_descriptor *sd );
  extern struct security_descriptor *get_stored_dacl_sd( int unix_fd, const struct security_descriptor *mode_sd );
  extern int is_file_executable( const char *name );
  

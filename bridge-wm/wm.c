@@ -104,6 +104,17 @@ static const struct { uint32_t keysym; const char *script; } volume_keys[] = {
                  "else pactl set-sink-mute @DEFAULT_SINK@ toggle; fi"},
 };
 
+/* A laptop's own keys that the program "hotkey" beside this one acts on
+ * (session/hotkey.c), and its Task Manager key (the Eee PC's Fn+F9), which is
+ * Ctrl+Alt+Del. The kernel switches the wireless network by itself. */
+static const struct { uint32_t keysym; const char *action; } hotkeys[] = {
+    {0x100810f5, "screen-off"}, /* XF86DisplayOff */
+    {0x1008ffa9, "touchpad"},   /* XF86TouchpadToggle */
+    {0x1008ff59, "display"},    /* XF86Display */
+    {0x1008ff95, "wlan"},       /* XF86WLAN */
+    {0x1008ff41, NULL},         /* XF86Launch1 */
+};
+
 enum kind { KIND_NORMAL, KIND_POPUP, KIND_PROXY, KIND_DESKTOP, KIND_DOCK };
 
 #define FOLLOWED 32
@@ -145,6 +156,8 @@ struct client
     int has_extents, extents[4]; /* left, right, top, bottom */
     uint32_t hwnd;
     char *title, *wm_class;
+    char *instance; /* WM_CLASS's first part */
+    char *program;  /* the name of its process ("What the taskbar groups by") */
     xcb_window_t owner;
     /* Rectangles follow_frame and follow_native applied */
     int followed_set, followed_count, followed[FOLLOWED][4];
@@ -173,7 +186,7 @@ struct client
     X_(_NET_WM_WINDOW_TYPE_DESKTOP) X_(_NET_WM_WINDOW_TYPE_DOCK) X_(_NET_WM_ICON) X_(_NET_FRAME_EXTENTS) \
     X_(_NET_CLOSE_WINDOW) X_(_NET_WM_STRUT) X_(_NET_WM_STRUT_PARTIAL) X_(_WIN4WINE_CLASS) X_(_WIN4WINE_HWND) \
     X_(WM_STATE) X_(WM_PROTOCOLS) X_(WM_TAKE_FOCUS) X_(WM_DELETE_WINDOW) X_(WM_CHANGE_STATE) \
-    X_(_MOTIF_WM_HINTS) X_(_WIN4WINE_LOCK) X_(_NET_WM_PING) \
+    X_(_MOTIF_WM_HINTS) X_(_WIN4WINE_LOCK) X_(_NET_WM_PING) X_(_NET_WM_PID) \
     X_(_NET_WM_USER_TIME) X_(_NET_WM_MOVERESIZE)
 
 static struct
@@ -201,7 +214,7 @@ static int area[4];
 #define MONITORS 16
 static int area_monitors[MONITORS][4], area_of[MONITORS][4], area_count, area_primary;
 static int area_known;
-static char *previous_snapshot, *previous_geometry, *previous_owners, *previous_hung;
+static char *previous_snapshot, *previous_geometry, *previous_owners, *previous_programs, *previous_hung;
 
 /* self.frames: frame (proxy) window -> native client, in insertion order */
 static struct { xcb_window_t frame, native; } *frames;
@@ -252,6 +265,8 @@ static int print_count;
 static xcb_keycode_t alt_codes[32], super_codes[2];
 static int alt_count, super_count;
 static struct { xcb_keycode_t code; const char *script; } volume_codes[ARRAY_SIZE(volume_keys)];
+static struct { xcb_keycode_t code; const char *action; } hotkey_codes[ARRAY_SIZE(hotkeys)];
+static int hotkey_count;
 static int volume_count;
 
 static int shell_keys;
@@ -663,6 +678,13 @@ static const char *volume_script(xcb_keycode_t code)
     return NULL;
 }
 
+static int hotkey_index(xcb_keycode_t code)
+{
+    for (int i = 0; i < hotkey_count; i++)
+        if (hotkey_codes[i].code == code) return i;
+    return -1;
+}
+
 static void grab_key(xcb_keycode_t key, uint16_t modifiers, uint8_t keyboard_mode)
 {
     xcb_grab_key(conn, 1, root, modifiers, key, XCB_GRAB_MODE_ASYNC, keyboard_mode);
@@ -744,6 +766,8 @@ static void free_client(struct client *c)
 {
     free(c->title);
     free(c->wm_class);
+    free(c->instance);
+    free(c->program);
     free_icons(c);
     free(c);
 }
@@ -840,6 +864,72 @@ static int disabled_window(xcb_window_t w)
     return disabled;
 }
 
+/* What the taskbar groups by: the name of the process behind a Linux window.
+ *
+ * XP groups the buttons of one program, and all Linux windows' frames are the
+ * proxy's. PID is the client's _NET_WM_PID: a process of this user on this
+ * computer (a sandbox's PID counts in its own namespace, and one of a remote
+ * client on its own machine). The kernel cuts the name after 15 bytes; the
+ * command line has the rest. NULL when there is no such process. */
+static char *process_name(uint32_t pid)
+{
+    char path[64], name[64], line[4096];
+    struct stat st;
+    FILE *file;
+    size_t length;
+    snprintf(path, sizeof(path), "/proc/%u", pid);
+    if (!pid || stat(path, &st) || st.st_uid != getuid()) return NULL;
+    snprintf(path, sizeof(path), "/proc/%u/comm", pid);
+    if (!(file = fopen(path, "re"))) return NULL;
+    length = fread(name, 1, sizeof(name) - 1, file);
+    fclose(file);
+    name[length] = 0;
+    name[strcspn(name, "\n")] = 0;
+    length = strlen(name);
+    if (length == 15)
+    {
+        snprintf(path, sizeof(path), "/proc/%u/cmdline", pid);
+        if ((file = fopen(path, "re")))
+        {
+            size_t size = fread(line, 1, sizeof(line) - 1, file);
+            fclose(file);
+            line[size] = 0;
+            /* The program, or an interpreter and then its script */
+            const char *arg = line;
+            for (int i = 0; i < 2 && arg < line + size; i++, arg += strlen(arg) + 1)
+            {
+                const char *slash = strrchr(arg, '/'), *base = slash ? slash + 1 : arg;
+                if (!strncmp(base, name, length) && strlen(base) < 64)
+                    return field_text((const uint8_t *)base, strlen(base), 1, "\t\n\r", 64);
+            }
+        }
+    }
+    return length ? field_text((const uint8_t *)name, length, 1, "\t\n\r", 64) : NULL;
+}
+
+/* Of C: its process's name, or, for old X programs that do not tell their PID,
+ * the instance name in WM_CLASS, which is the program's name there too. */
+static char *program_name(const struct client *c)
+{
+    char host[256] = "", *name = NULL;
+    uint32_t pid = 0;
+    xcb_get_property_reply_t *r = get_property(c->id, A._NET_WM_PID, XCB_ATOM_CARDINAL, 1);
+    if (r && r->format == 32 && xcb_get_property_value_length(r) >= 4) pid = *(uint32_t *)xcb_get_property_value(r);
+    free(r);
+    if (pid)
+    {
+        r = get_property(c->id, XCB_ATOM_WM_CLIENT_MACHINE, XCB_GET_PROPERTY_TYPE_ANY, 256);
+        int length = r && r->format == 8 ? xcb_get_property_value_length(r) : 0;
+        const char *machine = length ? xcb_get_property_value(r) : NULL;
+        /* With or without the domain */
+        for (int i = 0; i < length; i++) if (!machine[i] || machine[i] == '.') length = i;
+        gethostname(host, sizeof(host) - 1);
+        if (!length || (strcspn(host, ".") == (size_t)length && !strncmp(machine, host, length))) name = process_name(pid);
+        free(r);
+    }
+    return name ? name : strdup(c->instance && *c->instance ? c->instance : c->wm_class);
+}
+
 /* Cache the client properties that every bridge pass reads.
  *
  * Right after a native window moves, the X server is busy repainting
@@ -883,13 +973,14 @@ static void refresh(struct client *c, xcb_atom_t atom)
     if (!atom || atom == XCB_ATOM_WM_CLASS)
     {
         /* The application's class: a screen saver is known by it. */
-        char *cls = NULL;
+        char *cls = NULL, *instance = NULL;
         r = get_property(c->id, XCB_ATOM_WM_CLASS, XCB_ATOM_STRING, 1 << 16);
         if (r && r->type == XCB_ATOM_STRING && r->format == 8)
         {
             const uint8_t *value = xcb_get_property_value(r);
             int length = xcb_get_property_value_length(r);
             const uint8_t *nul = memchr(value, 0, length);
+            instance = field_text(value, nul ? nul - value : length, 0, "\t\n\r", 64);
             if (nul)
             {
                 const uint8_t *second = nul + 1, *end = memchr(second, 0, value + length - second);
@@ -899,6 +990,13 @@ static void refresh(struct client *c, xcb_atom_t atom)
         free(r);
         free(c->wm_class);
         c->wm_class = cls ? cls : strdup("");
+        free(c->instance);
+        c->instance = instance;
+    }
+    if (!c->hwnd && (!atom || atom == A._NET_WM_PID || atom == XCB_ATOM_WM_CLASS))
+    {
+        free(c->program);
+        c->program = program_name(c);
     }
     if (!atom || atom == XCB_ATOM_WM_TRANSIENT_FOR)
     {
@@ -3103,6 +3201,35 @@ static void volume_key(const char *script)
     }
 }
 
+/* The path of the program NAME beside this one, in PATH (PATH_MAX bytes). */
+static int program_beside(const char *name, char *path)
+{
+    ssize_t n = readlink("/proc/self/exe", path, PATH_MAX - 32);
+    char *slash = n > 0 ? memrchr(path, '/', n) : NULL;
+    if (slash) strcpy(slash + 1, name);
+    else path[0] = 0;
+    return slash != NULL;
+}
+
+/* A laptop's own key (hotkeys above). */
+static void press_hotkey(const char *action)
+{
+    static char program[PATH_MAX];
+    pid_t pid;
+    if (!action)
+    {
+        write_shell_keys("ctrl-alt-del", NULL, 0);
+        return;
+    }
+    if (!program[0] && !program_beside("hotkey", program)) return;
+    pid = fork();
+    if (pid) return;
+    signal(SIGCHLD, SIG_DFL);
+    setsid();
+    execl(program, program, action, (char *)NULL);
+    _exit(127);
+}
+
 /* Print Screen copies the screen to the clipboard, and Alt+Print Screen the
  * active window (a Linux window with its frame), as Windows does: the program
  * "screenshot" beside this one (session/screenshot.c) takes the picture and
@@ -3111,13 +3238,7 @@ static void print_screen(int window)
 {
     static char program[PATH_MAX];
     char id[32] = "";
-    if (!program[0])
-    {
-        ssize_t n = readlink("/proc/self/exe", program, sizeof(program) - 32);
-        char *slash = n > 0 ? memrchr(program, '/', n) : NULL;
-        if (!slash) return;
-        strcpy(slash + 1, "screenshot");
-    }
+    if (!program[0] && !program_beside("screenshot", program)) return;
     if (window && active)
     {
         xcb_window_t target = active;
@@ -3237,6 +3358,15 @@ static void publish_geometry(const char *text, size_t length)
     memcpy(geometry_shm->text, text, length);
     __atomic_store_n(&geometry_shm->length, (uint32_t)length, __ATOMIC_RELAXED);
     __atomic_store_n(&geometry_shm->sequence, sequence + 1, __ATOMIC_RELEASE);
+}
+
+/* The proxy has not been woken for the geometry in the shared file yet */
+static int geometry_unannounced;
+
+static void announce_geometry(void)
+{
+    if (!geometry_unannounced) return;
+    geometry_unannounced = 0;
     /* The frames' moves first, and done: a round trip, so X has handled
      * them and sent Wine their ConfigureNotify before the proxy wakes. A
      * frame that Wine does not know moved yet was placed by the proxy
@@ -3246,8 +3376,15 @@ static void publish_geometry(const char *text, size_t length)
     if (write(geometry_fifo, "g", 1) < 0 && errno != EAGAIN && errno != EINTR) perror("changes.fifo");
 }
 
-/* Publish native geometry from the cache, without X round trips. */
-static void write_geometry(void)
+/* Put the native geometry, from the cache and without X round trips, where
+ * the proxy reads it.
+ *
+ * Before a frame moves (follow_native): the move alone, which Wine reports,
+ * makes the proxy read it. With the client's old place still in it, the proxy
+ * put the frame back there and the client went along: the first Linux windows
+ * of a session, several new ones in one pass, could end at 0,0 with their
+ * caption above the screen. */
+static void store_geometry(void)
 {
     struct text t = {0};
     text_add(&t, "", 0);
@@ -3264,11 +3401,22 @@ static void write_geometry(void)
     }
     if (!same_text(t.data, previous_geometry))
     {
-        if (geometry_shm) publish_geometry(t.data, t.length);
+        if (geometry_shm)
+        {
+            publish_geometry(t.data, t.length);
+            geometry_unannounced = 1;
+        }
         else write_ipc("geometry.tmp", "geometry.tsv", t.data, t.length);
         replace_text(&previous_geometry, t.data);
     }
     free(t.data);
+}
+
+/* The same, and the proxy woken for it */
+static void write_geometry(void)
+{
+    store_geometry();
+    announce_geometry();
 }
 
 /* ---- Icons -------------------------------------------------------------- */
@@ -3631,7 +3779,7 @@ static void update_icons(struct client *c)
 
 static void snapshot(void)
 {
-    struct text lines = {0}, owners = {0};
+    struct text lines = {0}, owners = {0}, programs = {0};
     xcb_window_t focused = input_focus(), focused_id;
     /* An XP menu can take focus without changing the EWMH active client.
      * Do not keep stealing Win32 foreground from that menu back to a proxy. */
@@ -3640,6 +3788,7 @@ static void snapshot(void)
     focused_id = focused > XCB_INPUT_FOCUS_POINTER_ROOT ? focused : 0;
     text_add(&lines, "", 0);
     text_add(&owners, "", 0);
+    text_add(&programs, "", 0);
     for (int i = 0; i < client_count; i++)
     {
         struct client *c = clients[i];
@@ -3647,6 +3796,7 @@ static void snapshot(void)
         /* Owned windows (dialogs) get a frame too, owned by their owner's
          * frame as in XP, so without a taskbar button. */
         if (c->owner) text_printf(&owners, "%x\t%x\n", c->id, c->owner);
+        if (c->program && *c->program) text_printf(&programs, "%x\t%s\n", c->id, c->program);
         if (c->icon_dirty)
         {
             update_icons(c);
@@ -3663,6 +3813,11 @@ static void snapshot(void)
         write_ipc("owners.tmp", "owners.tsv", owners.data, owners.length);
         replace_text(&previous_owners, owners.data);
     }
+    if (!same_text(programs.data, previous_programs))
+    {
+        write_ipc("programs.tmp", "programs.tsv", programs.data, programs.length);
+        replace_text(&previous_programs, programs.data);
+    }
     if (!same_text(lines.data, previous_snapshot))
     {
         write_ipc("windows.tmp", "windows.tsv", lines.data, lines.length);
@@ -3670,6 +3825,7 @@ static void snapshot(void)
     }
     free(lines.data);
     free(owners.data);
+    free(programs.data);
 }
 
 /* Python's int(TEXT, BASE) for one whitespace-free field */
@@ -4024,6 +4180,7 @@ static void follow_native(xcb_window_t native_id)
         set_value(&values, XCB_CONFIG_WINDOW_Y, wanted[1]);
         set_value(&values, XCB_CONFIG_WINDOW_WIDTH, wanted[2]);
         set_value(&values, XCB_CONFIG_WINDOW_HEIGHT, wanted[3]);
+        store_geometry();
         /* As in a drag: the client moved first and covers the frame's
          * leading edge. (Until 2026-12-16 Wine's own request for the frame's
          * move came to the WM in each step and redirected it there.) */
@@ -4203,7 +4360,7 @@ static int changes_bridge(xcb_generic_event_t *e)
         return !atom || atom == XCB_ATOM_WM_NAME || atom == A._NET_WM_NAME || atom == XCB_ATOM_WM_CLASS ||
                atom == XCB_ATOM_WM_TRANSIENT_FOR || atom == A._NET_WM_ICON || atom == XCB_ATOM_WM_HINTS ||
                atom == A._WIN4WINE_HWND || atom == A._WIN4WINE_CLASS || atom == A._NET_WM_WINDOW_TYPE ||
-               atom == A.WM_STATE || atom == A._NET_WM_STATE || atom == A._MOTIF_WM_HINTS ? 2 : 0;
+               atom == A.WM_STATE || atom == A._NET_WM_STATE || atom == A._MOTIF_WM_HINTS || atom == A._NET_WM_PID ? 2 : 0;
     }
     return 2;
 }
@@ -4576,7 +4733,12 @@ static void handle_event(xcb_generic_event_t *ev)
         xcb_key_press_event_t *e = (void *)ev;
         const char *script = type == XCB_KEY_PRESS ? volume_script(e->detail) : NULL;
         if (type == XCB_KEY_PRESS) left_shell.until = 0;
+        int hotkey = hotkey_index(e->detail);
         if (script) volume_key(script);
+        else if (hotkey >= 0)
+        {
+            if (type == XCB_KEY_PRESS) press_hotkey(hotkey_codes[hotkey].action);
+        }
         else if (type == XCB_KEY_PRESS && is_print(e->detail) && !shell_combo_active)
         {
             print_screen(e->state & XCB_MOD_MASK_1);
@@ -4907,6 +5069,14 @@ static void setup_wm(void)
         if (!code) continue;
         volume_codes[volume_count].code = code;
         volume_codes[volume_count++].script = volume_keys[i].script;
+        grab_key(code, XCB_MOD_MASK_ANY, XCB_GRAB_MODE_ASYNC);
+    }
+    for (size_t i = 0; i < ARRAY_SIZE(hotkeys); i++)
+    {
+        xcb_keycode_t code = keysym_to_keycode(hotkeys[i].keysym);
+        if (!code) continue;
+        hotkey_codes[hotkey_count].code = code;
+        hotkey_codes[hotkey_count++].action = hotkeys[i].action;
         grab_key(code, XCB_MOD_MASK_ANY, XCB_GRAB_MODE_ASYNC);
     }
     /* The work area before any client asks for it */

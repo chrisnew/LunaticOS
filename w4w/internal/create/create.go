@@ -24,6 +24,7 @@ import (
 	"win4wine/w4w/internal/samefile"
 	"win4wine/w4w/internal/stage"
 	"win4wine/w4w/internal/winerun"
+	"win4wine/w4w/internal/xpprefix"
 	"win4wine/w4w/internal/xputil"
 )
 
@@ -212,6 +213,7 @@ func Create(assets, dest, home, wine string) error {
 	update, err := xputil.ReadText(filepath.Join(dest, ".update-timestamp"))
 	must(err)
 	must(xputil.WriteText(filepath.Join(dest, ".xp-registry-version"), fmt.Sprintf("%d %s\n", registry.Version, pystr.Strip(update))))
+	xpprefix.MarkBuild(dest, wine)
 	config := pyjson.NewObject("assets", assets, "home", home, "wine", wine, "profile", "shell", "language", language)
 	must(xputil.WriteText(filepath.Join(dest, "xp-shell.json"), pyjson.DumpsIndent(config, 2)+"\n"))
 	// The running wineserver keeps the system DLLs it mapped at its start as

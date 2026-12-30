@@ -1,0 +1,129 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] crypt32: every system store has its name, and Root is listed once
+
+Purpose: XP's Certificates console lists each certificate store once, by a name for people.
+XP behavior: the stores AuthRoot, Trust and TrustedPeople are called "Third-Party Root
+Certification Authorities", "Enterprise Trust" and "Trusted People", and CertEnumSystemStore
+reports Root once. A system store opened with CERT_STORE_SET_LOCALIZED_NAME_FLAG has its name as
+the property CERT_STORE_LOCALIZED_NAME_PROP_ID, as documented.
+Wine before: CryptFindLocalizedName knew six stores and returned NULL for these three.
+CertEnumSystemStore reported the local machine's Root a second time, as it always adds it
+although it has been in the registry ever since something opened it. The flag was ignored.
+CertEnumPhysicalStore, a stub, failed without an error: the console warned "Success."
+Change: the three names; Root is only added when the registry did not have it; the flag; and the
+stub's error is ERROR_CALL_NOT_IMPLEMENTED.
+Evidence: tests/system-stores.c; XP's certmgr.dll on the bench.
+Scope: every program.
+Upstream: good: documented functions; the probe can become a test
+---
+ dlls/crypt32/crypt32.rc |  3 +++
+ dlls/crypt32/cryptres.h |  3 +++
+ dlls/crypt32/oid.c      |  5 ++++-
+ dlls/crypt32/store.c    | 20 +++++++++++++++++---
+ 4 files changed, 27 insertions(+), 4 deletions(-)
+
+diff --git a/dlls/crypt32/crypt32.rc b/dlls/crypt32/crypt32.rc
+index bb6cff5..ba66b76 100644
+--- a/dlls/crypt32/crypt32.rc
++++ b/dlls/crypt32/crypt32.rc
+@@ -174,6 +174,9 @@ STRINGTABLE
+     IDS_LOCALIZEDNAME_ADDRESSBOOK "Other People"
+     IDS_LOCALIZEDNAME_TRUSTEDPUBLISHER "Trusted Publishers"
+     IDS_LOCALIZEDNAME_DISALLOWED "Untrusted Certificates"
++    IDS_LOCALIZEDNAME_AUTHROOT "Third-Party Root Certification Authorities"
++    IDS_LOCALIZEDNAME_TRUST "Enterprise Trust"
++    IDS_LOCALIZEDNAME_TRUSTEDPEOPLE "Trusted People"
+ }
+ 
+ STRINGTABLE
+diff --git a/dlls/crypt32/cryptres.h b/dlls/crypt32/cryptres.h
+index bdb0251..ca090a8 100644
+--- a/dlls/crypt32/cryptres.h
++++ b/dlls/crypt32/cryptres.h
+@@ -165,6 +165,9 @@
+ #define IDS_LOCALIZEDNAME_ADDRESSBOOK 1144
+ #define IDS_LOCALIZEDNAME_TRUSTEDPUBLISHER 1145
+ #define IDS_LOCALIZEDNAME_DISALLOWED 1146
++#define IDS_LOCALIZEDNAME_AUTHROOT 1147
++#define IDS_LOCALIZEDNAME_TRUST 1148
++#define IDS_LOCALIZEDNAME_TRUSTEDPEOPLE 1149
+ 
+ #define IDS_KEY_ID 1200
+ #define IDS_CERT_ISSUER 1201
+diff --git a/dlls/crypt32/oid.c b/dlls/crypt32/oid.c
+index e73f2f1..442844d 100644
+--- a/dlls/crypt32/oid.c
++++ b/dlls/crypt32/oid.c
+@@ -70,7 +70,10 @@ static const LPCWSTR LocalizedKeys[] =
+     L"CA",
+     L"ADDRESSBOOK",
+     L"TrustedPublisher",
+-    L"Disallowed"
++    L"Disallowed",
++    L"AuthRoot",
++    L"Trust",
++    L"TrustedPeople"
+ };
+ static WCHAR LocalizedNames[ARRAY_SIZE(LocalizedKeys)][256];
+ 
+diff --git a/dlls/crypt32/store.c b/dlls/crypt32/store.c
+index 8625737..130dfb6 100644
+--- a/dlls/crypt32/store.c
++++ b/dlls/crypt32/store.c
+@@ -643,6 +643,16 @@ static WINECRYPT_CERTSTORE *CRYPT_SysOpenStoreW(HCRYPTPROV hCryptProv,
+                     CertCloseStore(regStore, 0);
+                 }
+             }
++            if (store && (dwFlags & CERT_STORE_SET_LOCALIZED_NAME_FLAG))
++            {
++                const WCHAR *name = CryptFindLocalizedName(pvPara);
++                CRYPT_DATA_BLOB blob;
++
++                if (!name) name = pvPara;
++                blob.cbData = (lstrlenW(name) + 1) * sizeof(WCHAR);
++                blob.pbData = (BYTE *)name;
++                CertSetStoreProperty(store, CERT_STORE_LOCALIZED_NAME_PROP_ID, 0, &blob);
++            }
+             /* System store doesn't need crypto provider, so close it */
+             if (hCryptProv && !(dwFlags & CERT_STORE_NO_CRYPT_RELEASE_FLAG))
+                 CryptReleaseContext(hCryptProv, 0);
+@@ -1380,7 +1390,7 @@ static LONG CRYPT_OpenParentStore(DWORD dwFlags,
+ BOOL WINAPI CertEnumSystemStore(DWORD dwFlags, void *pvSystemStoreLocationPara,
+     void *pvArg, PFN_CERT_ENUM_SYSTEM_STORE pfnEnum)
+ {
+-    BOOL ret = FALSE;
++    BOOL ret = FALSE, root = FALSE;
+     LONG rc;
+     HKEY key;
+     CERT_SYSTEM_STORE_INFO info = { sizeof(info) };
+@@ -1401,7 +1411,10 @@ BOOL WINAPI CertEnumSystemStore(DWORD dwFlags, void *pvSystemStoreLocationPara,
+             rc = RegEnumKeyExW(key, index++, name, &size, NULL, NULL, NULL,
+                 NULL);
+             if (!rc)
++            {
++                if (!wcsicmp(name, L"Root")) root = TRUE;
+                 ret = pfnEnum(name, dwFlags, &info, NULL, pvArg);
++            }
+         } while (ret && !rc);
+         if (ret && rc != ERROR_NO_MORE_ITEMS)
+             SetLastError(rc);
+@@ -1409,9 +1422,9 @@ BOOL WINAPI CertEnumSystemStore(DWORD dwFlags, void *pvSystemStoreLocationPara,
+     else
+         SetLastError(rc);
+     /* Include root store for the local machine location (it isn't in the
+-     * registry)
++     * registry until something opens it)
+      */
+-    if (ret && (dwFlags & CERT_SYSTEM_STORE_LOCATION_MASK) ==
++    if (ret && !root && (dwFlags & CERT_SYSTEM_STORE_LOCATION_MASK) ==
+      CERT_SYSTEM_STORE_LOCAL_MACHINE)
+         ret = pfnEnum(L"Root", dwFlags, &info, NULL, pvArg);
+     return ret;
+@@ -1427,6 +1440,7 @@ BOOL WINAPI CertEnumPhysicalStore(const void *pvSystemStore, DWORD dwFlags,
+         FIXME("(%s, %08lx, %p, %p): stub\n", debugstr_w(pvSystemStore),
+          dwFlags, pvArg,
+          pfnEnum);
++    SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
+     return FALSE;
+ }
+ 

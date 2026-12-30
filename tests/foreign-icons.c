@@ -266,7 +266,9 @@ int wmain(int argc, WCHAR **argv)
         HICON big = (HICON)GetClassLongPtrW(both, GCLP_HICON), small = (HICON)GetClassLongPtrW(both, GCLP_HICONSM);
         HICON derived = (HICON)GetClassLongPtrW(large, GCLP_HICONSM);
         check(both && large, "class icon windows ready");
-        if (!enabled) check(!big && !small && !derived, "normal Wine keeps class icons private");
+        /* Since Wine 12 the handles are given to other processes, as on Windows, but cannot be read there. */
+        if (!enabled) check((!big || !inspect_icon(big)) && (!small || !inspect_icon(small)),
+                            "normal Wine keeps the pixels of class icons private");
         else
         {
             HICON a = make_icon(200), b = make_icon(201), c = make_icon(202);

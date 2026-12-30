@@ -20,15 +20,17 @@ Evidence: in a Windows 7 shell prefix whose HKCU\Software\Wow6432Node
 exists, the proxy windows of Linux applications keep their size and the
 themed caption buttons in later sessions.
 Scope: prefixes with HKCU\Software\Wow6432Node; others behave as before.
+Upstream: good: HKCU\Software is shared by both views, as documented for WOW64;
+needs a test.
 ---
  server/registry.c | 15 ++++++++++++++-
  1 file changed, 14 insertions(+), 1 deletion(-)
 
 diff --git a/server/registry.c b/server/registry.c
-index bb7897e..5dd507c 100644
+index e71d02350..41b310d70 100644
 --- a/server/registry.c
 +++ b/server/registry.c
-@@ -120,6 +120,8 @@ struct key_value
+@@ -123,6 +123,8 @@ struct key_value
  
  /* the root of the registry tree */
  static struct key *root_key;
@@ -37,7 +39,7 @@ index bb7897e..5dd507c 100644
  
  static const timeout_t ticks_1601_to_1970 = (timeout_t)86400 * (369 * 365 + 89) * TICKS_PER_SEC;
  static const timeout_t save_period = 30 * -TICKS_PER_SEC;  /* delay between periodic saves */
-@@ -606,7 +608,8 @@ static int key_link_name( struct object *obj, struct object_name *name, struct o
+@@ -642,7 +644,8 @@ static int key_link_name( struct object *obj, struct object_name *name, struct o
          parent_key->subkeys[i] = parent_key->subkeys[i - 1];
      parent_key->subkeys[index] = (struct key *)grab_object( key );
      if (is_wow6432node( name->name, name->len ) &&
@@ -47,7 +49,7 @@ index bb7897e..5dd507c 100644
          parent_key->wow6432node = key;
      name->parent = parent;
      return 1;
-@@ -1956,6 +1959,16 @@ void init_registry(void)
+@@ -1916,6 +1919,16 @@ void init_registry(void)
      free( current_user_path );
      load_init_registry_from_file( "user.reg", hkcu );
  
@@ -57,7 +59,7 @@ index bb7897e..5dd507c 100644
 +    {
 +        static const WCHAR software[] = {'S','o','f','t','w','a','r','e'};
 +        struct unicode_str name = { software, sizeof(software) };
-+        if ((hkcu_software = create_key_recursive( hkcu, &name, current_time )))
++        if ((hkcu_software = create_key_recursive( hkcu, name, current_time )))
 +            hkcu_software->wow6432node = NULL;
 +    }
 +

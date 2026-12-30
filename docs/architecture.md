@@ -28,10 +28,10 @@ Preparation builds the following:
 | Part | Role |
 |---|---|
 | `w4w extract` | Takes only the needed files from the ISO (or an XP Windows directory) into `.local/assets`. No network is used. It takes only XP with SP3, judged by the file versions of `explorer.exe` and `shell32.dll`: the prefix needs SP3's Common Controls, which older media lack (`w4w media --check` looks at an extraction or a prefix made earlier). `w4w media` decides XP's language (Japanese or English) from the language of shell32.dll's resources; for English XP it also extracts the fonts only the English edition has. XP in other languages is treated as English (untested). |
-| `wine/build.sh` | Fetches Wine 11.0, applies `wine/patches/` and builds it ([patches.md](patches.md)). |
+| `wine/build.sh` | Fetches Wine 12.0-rc3, applies `wine/patches/` and builds it ([patches.md](patches.md)). |
 | `w4w create`, `w4w stage` | Create the Wine prefix for XP and install XP's DLLs, the COM registrations and the registry settings (registry profiles). Settings follow XP's language (Japanese: the MS UI Gothic font profile and MS Gothic for the console; English: classic Tahoma, Microsoft Sans Serif for MS Shell Dlg, Terminal for the console). The language is recorded as `language` in `xp-shell.json`. A file found equal to its source is remembered in `.staged.json` in the prefix (`w4w/internal/samefile`) with both files' size, times and inode, and compared again only when one of these changes; deleting `.staged.json` is always safe. |
 | `bridge-wm/build.sh` | Builds proxy.exe and the other Win32 helper programs (`.local/bridge`). |
-| `w4w extras` | Installs into the XP session's prefix the additions taken from the XP Explorer of [AshesTom's fork](https://github.com/AshesTom/win4wine) (XP icons in the notification area, Display Properties, sounds, Internet Explorer 6, Windows Media Player 9 and more), XP's [database components](../plans/jet.md) (ADO, OLE DB, DAO and the Jet 4.0 engine from the CD, unmodified, where XP's `MDAC.INF` puts them, registered as XP's setup does, and `native,builtin` for `msado15`, `oledb32`, `msdaps` and `msdasql`; 32-bit programs only), XP's [accessories and games](../plans/accessories.md) (`w4w/internal/xpcomponents`: Paint, Calculator, Notepad, Command Prompt, WordPad, Solitaire, Pinball and the rest, installed from the INFs of XP's optional components on the CD, with their files, registry and Start menu items; the [Windows XP Tour](../plans/tour.md) comes with them) and the New menu's items (HIVECLS.INF's ShellNew keys, the templates, and XP's Create Shortcut wizard as `C:\xp\native\xpappwiz.cpl`, since Wine's `appwiz.cpl` lacks it), XP's `actxprxy.dll` in XP Explorer (the COM proxies that Taskbar Properties' Customize Notifications needs), XP's security zone values for running items (without them XP's shell drops clicks on the desktop's My Documents), the classes, names and icons of file types from the ISO's HIVECLS.INF and XP's shell32.dll (Wine registers `.dll`, `.txt` and others not at all or without an icon; only values the prefix lacks are added) and this fork's [Linux columns](#linux-columns-in-xps-folder-windows-xp-explorerhelperslinuxcolsc), [Open in Linux Terminal](#open-in-linux-terminal-sessionlinux-launchc), [Mount for disc images](#disc-images-sessioniso-mountc), [network drives](#network-drives-and-browsing-xp-explorerhelperslunaticnpc-sessionsmb-connectc) and [folder sharing](#sharing-folders-xp-explorerhelperslunaticsharec-sessionsmb-sharec), with the code in `w4w/internal/extras` and `w4w/internal/xpprefix`. The colour schemes of Display Properties (New Schemes), which XP creates at the first logon, are built by `w4w/internal/xpschemes` from the ISO's HIVEDEF.INF and themeui.dll. When they change, raise its `Version` and setup.sh installs them again. XP's DirectPlay (`assets/directplay`) replaces Wine's for 32-bit programs, since Wine's cannot create a session and does not do IPX ([plans/ipx.md](../plans/ipx.md)) |
+| `w4w extras` | Installs into the XP session's prefix the additions taken from the XP Explorer of [AshesTom's fork](https://github.com/AshesTom/win4wine) (XP icons in the notification area, Display Properties, sounds, Internet Explorer 6, Windows Media Player 9 and more), XP's [database components](../plans/jet.md) (ADO, OLE DB, DAO and the Jet 4.0 engine from the CD, unmodified, where XP's `MDAC.INF` puts them, registered as XP's setup does, and `native,builtin` for `msado15`, `oledb32`, `msdaps` and `msdasql`; 32-bit programs only), XP's [accessories and games](../plans/accessories.md) (`w4w/internal/xpcomponents`: Paint, Calculator, Notepad, Command Prompt, WordPad, Solitaire, Pinball and the rest, installed from the INFs of XP's optional components on the CD, with their files, registry and Start menu items; the [Windows XP Tour](../plans/tour.md) comes with them) and the New menu's items (HIVECLS.INF's ShellNew keys, the templates, and XP's Create Shortcut wizard as `C:\xp\native\xpappwiz.cpl`, since Wine's `appwiz.cpl` lacks it), XP's `actxprxy.dll` in XP Explorer (the COM proxies that Taskbar Properties' Customize Notifications needs), XP's security zone values for running items (without them XP's shell drops clicks on the desktop's My Documents), the classes, names and icons of file types from the ISO's HIVECLS.INF and XP's shell32.dll (Wine registers `.dll`, `.txt` and others not at all or without an icon; only values the prefix lacks are added) and this fork's [Linux columns](#linux-columns-in-xps-folder-windows-xp-explorerhelperslinuxcolsc), [Open in Linux Terminal](#open-in-linux-terminal-sessionlinux-launchc), [Mount for disc images](#disc-images-sessioniso-mountc), [network drives](#network-drives-and-browsing-xp-explorerhelperslunaticnpc-sessionnet-connectc) and [folder sharing](#sharing-folders-xp-explorerhelperslunaticsharec-sessionsmb-sharec), with the code in `w4w/internal/extras` and `w4w/internal/xpprefix`. The colour schemes of Display Properties (New Schemes), which XP creates at the first logon, are built by `w4w/internal/xpschemes` from the ISO's HIVEDEF.INF and themeui.dll. When they change, raise its `Version` and setup.sh installs them again; for the help pages alone it copies the files without that (`--if-needed`). XP's DirectPlay (`assets/directplay`) replaces Wine's for 32-bit programs, since Wine's cannot create a session and does not do IPX ([plans/ipx.md](../plans/ipx.md)) |
 
 ## How the XP shell runs
 
@@ -81,7 +81,7 @@ fitted into its frame (`_NET_FRAME_EXTENTS`) is not placed again. A WM that ends
   still shown, the one used last (as XP activates the next window in its Z-order), or else to XP's desktop.
 - Keeps each Linux window's frame (the proxy's window) just below that window and moves them together ("XP frames for Linux windows" below).
 - Takes Alt+Tab, the Windows key, Ctrl+Esc, Ctrl+Alt+Del and Ctrl+Shift+Esc and passes them to the XP shell, and Print Screen for the
-  clipboard ("Keyboard" below).
+  clipboard, and a laptop's special keys ("Keyboard" below).
 - Asks for the lock screen on Win+L, keeps its window (`_WIN4WINE_LOCK`) above everything but a screen saver, and gives the keyboard
   back to the window that had it when the screen is unlocked ("Screen savers and the lock screen" below).
 - Reads `_MOTIF_WM_HINTS`: a Linux window that asks for no decorations, because it draws its own title bar (GTK's header bars) or wants
@@ -130,6 +130,7 @@ same directory and then renamed, so readers never see a half-written file. Each 
 |---|---|---|
 | `windows.tsv` | WM → proxy | The list of Linux windows. One line per window: `XID(hex) TAB minimized(0/1) TAB active(0/1) TAB decorated(0/1/3) TAB title` (decorated: 0 when it asks for no XP frame, 3 for a frame that keeps its size, with a grey maximize button, when `_MOTIF_WM_HINTS` allows neither resizing nor maximizing; a dialog hidden with its minimized owner is not minimized: 0) |
 | `owners.tsv` | WM → proxy | The owner of each owned (transient) Linux window in `windows.tsv`: `XID TAB OWNER-XID`. Written before `windows.tsv` |
+| `programs.tsv` | WM → proxy | The program of each Linux window, for the taskbar's groups: `XID TAB NAME` (["The taskbar's groups"](#the-taskbars-groups-of-linux-windows)). Written before `windows.tsv`; labwc does not write it |
 | `geometry/text.shm`, `geometry/changes.fifo` | WM → proxy | The geometry of the Linux windows, one line each: `XID x y width height maximized(0/1) workarea-x workarea-y workarea-width workarea-height` (the position of the Linux window's contents). `text.shm` (256 KB) holds `W4WGEO1`, a NUL, a 32-bit sequence and a 32-bit length, then the lines; the WM writes them under a sequence lock (the sequence is odd while it writes) and then a byte into the FIFO `changes.fifo`. The proxy maps the file, and a thread of its own reads the FIFO: the FIFO is synchronous, so Wine reads it with `read()` and `poll()` in the proxy, without wineserver. Until 2026-12-16 the WM renamed `geometry.tsv` in every step of a move, and each rename reached the proxy as a completion of its directory watch: a SIGUSR1 from wineserver and seven requests (plans/gui-costs.md, task 15). The directory (0700) is made as `geometry.new` and renamed, so the proxy, told of `geometry`, finds both files; it is a directory of its own because a kernel may report each write to a FIFO as a change of the directory it is in (Linux 7.0 does not; older ones were not tried). Both stay when the WM ends, for the next one |
 | `geometry.tsv` | labwc → proxy | The same lines as a file, written by labwc (Wayland) and `tools/eeepc/miniwm.c`; the proxy reads it when there is no `geometry/`. The X11 WM removes one left over |
 | `frames.tsv` | proxy → WM | `HWND XID left right top bottom maximized minimized border-x border-y` (the size of the frame's margins) |
@@ -197,6 +198,20 @@ same directory and then renamed, so readers never see a half-written file. Each 
   column, and their frames stay Normal for Wine; the WM only unmaps the dialog and its frame. A program that activates or maps
   such a dialog brings its owner back with it; a dialog whose owner goes is shown again. Wine's own windows are left to Wine.
 
+## The taskbar's groups of Linux windows
+
+XP's taskbar groups the buttons of one program, and names the group ("3 xterm") and draws its icon from the program's file. It reads that
+file's path from the window's process, which for every Linux window is the proxy: they all were "proxy".
+
+- The WM writes each Linux window's program to `programs.tsv`: the name of the process that its `_NET_WM_PID` names (`/proc/PID/comm`, in full
+  where the kernel cut it after 15 bytes). Without a PID that is a process of this user on this computer (old X programs such as `xclock`
+  tell none, a sandbox's or a remote client's is another machine's or namespace's) it is `WM_CLASS`'s instance name.
+- The proxy keeps for each program a copy of its own loader entry with the path `C:\xp\linux-programs\NAME.exe`, and points the frame's property
+  `Win4WineProgram` to it. That file is no program: it holds the icon of the program's window in `.ico` format, which XP's shell takes
+  for the group's button (an empty file, with XP's icon of a program, while the window has none).
+- Wine patch L0080 lets the taskbar's process read that entry instead of the proxy's.
+- The name is looked up when the frame is made; a window that tells its PID only later stays in the group of its `WM_CLASS`.
+
 ## Programs that do not answer (`bridge-wm/hung.c`)
 
 A Wine thread draws, moves, raises and activates its windows itself. One that hangs leaves them where they are, and with them
@@ -249,6 +264,18 @@ system" message answers instead, as the supervisor would start Wine anew without
 - **Ctrl+Alt+Del** and **Ctrl+Shift+Esc** are always the WM's, whichever window has the keyboard: on Windows it is the system's, and nothing in Wine
   acts on it. As XP with the classic logon, the proxy opens Task Manager (Wine's `taskmgr.exe`), or brings the running one
   forward.
+- **A laptop's special keys** (`hotkeys[]` in `wm.c`): the WM grabs `XF86TouchpadToggle`, `XF86Display`, `XF86DisplayOff` and `XF86WLAN` and
+  starts `.local/bridge/hotkey ACTION` (`session/hotkey.c`); `XF86Launch1` (Task Manager on the Eee PC) goes the way of Ctrl+Alt+Del.
+  - `touchpad` runs `settings touchpad`, which turns libinput's Send Events Mode of all touchpads off or on. It is not recorded, so that
+    nobody logs on without a touchpad.
+  - `display` runs `settings display-next`: the laptop's own screen, the same picture on both (the largest mode that all have), side by
+    side, the other one only, and round again. It is not recorded in `displays.json` either.
+  - `screen-off` turns the screen off with DPMS, which any input ends. It stays until a second after that, holding a lock: the press that
+    lights the screen would otherwise turn it off again. DPMS and its times are left as they were.
+  - `wlan` changes nothing, as the kernel has switched the radio already: it reads rfkill and says how it is now.
+  - What they say is a notification to the XP shell (`session/notify.c`), with XP's own icons (main.cpl, desk.cpl, netshell.dll). All share
+    one notification ID: XP shows balloons of different icons one after the other, 10 s each, so the third press would be answered
+    half a minute late.
 - **Print Screen and Alt+Print Screen** copy the screen, or the active window (a Linux window with its XP frame), to the clipboard
   as on Windows. The WM grabs Print on every keycode that has it, starts `.local/bridge/screenshot` (`session/screenshot.c`,
   `--window XID` with Alt) and replays the key, so Wine still gets `VK_SNAPSHOT`. The helper takes the picture with X and owns
@@ -512,7 +539,8 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
 - Monitors plugged in or out during an X11 session: X only reports them, so the supervisor watches RandR's output changes and runs
   `settings display-hotplug` a second after the last one. A new monitor is lit as it was before it was unplugged, else as
   recorded in `displays.json`, else to the right of the others. One that is gone is turned off, the others move to the top left
-  and one of them becomes the primary one. The last one is never turned off.
+  and one of them becomes the primary one. The last one is never turned off. If only a laptop's own screen is left, and it was dark or
+  showed the same picture as the monitor, it is lit in its own mode.
 - System Properties (XP's sysdm.cpl, with netid.dll for the Computer Name tab): a new computer name goes from Wine (0225)
   to the helper and systemd-hostnamed (its static host name, which a DHCP host name does not override). Linux takes letters,
   digits and hyphens only; for other names XP says the name is not valid. `/etc/hosts` keeps the old name, and
@@ -550,6 +578,25 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
 - What it created is recorded in `C:\xp\linux-apps\state.json`, and only the entries of apps that disappeared are cleaned up. During the
   session it watches with inotify and follows packages being installed and removed. The session starts it 5 s after the taskbar:
   the menu keeps its entries between sessions, and what changed since the last one comes in then.
+- XP's "Internet" and "E-mail" come from here too ([plan](../plans/default-programs.md)): every shown program that opens `https` or
+  `mailto` is entered under `HKLM\Software\Clients` by `linux-clients.exe` (`session/linux-clients.c`), and the standard ones follow Linux's
+  defaults, as the watch also follows `~/.config/mimeapps.list`. `clients.tsv` beside `state.json` holds what XP was told last, so Wine starts
+  only for a change. The other way, a thread of the proxy waits for `HKCU\Software\Clients` (Customize Start Menu) and runs
+  `linux-apps PREFIX --choose browser|mail KEY`, which sets Linux's default. A Windows mail program that was chosen stays until Linux's
+  default changes.
+
+## Send To and "E-mail this file" (`xp-explorer/helpers/lunaticmapi.c`, `session/compose-mail.c`)
+
+XP's own `sendmail.dll` and `mydocs.dll` serve "Desktop (create shortcut)", "Mail Recipient" and "My Documents" in Send To, and "E-mail this
+file" in the task pane ([plan](../plans/send-to.md)). `w4w extras` registers them and makes the entries once
+(`w4w/internal/extras/sendto.go`).
+
+- For a mail, `sendmail.dll` loads the Simple MAPI DLL of the standard mail program. `linux-clients.exe` enters `lunaticmapi.dll` as that of every
+  Linux one, so "E-mail" in the Start menu decides, and a Windows program such as Outlook keeps its own (Wine L0110: also through
+  `mapi32.dll`, which other programs use).
+- `lunaticmapi.dll` finds the files again whose names the ANSI code page changed, writes a request file and starts `compose-mail`. That opens a
+  new message in the program: Thunderbird with `-compose`, others with a `mailto` link and `attach=`.
+- File names go through no shell and are not in the log. Nothing is sent without the user.
 
 ## My Network Places (`session/network-places.c`, `session/network-shortcuts.c`)
 
@@ -564,6 +611,7 @@ ends (only the C watch stays; until 2026-12-06 the Python program did it all).
 | `_http._tcp`, `_https._tcp`; a UPnP device with a presentation URL | Web page on NAME | `C:\xp\bin\iexplore.exe` opens the Linux browser |
 | `_ipp._tcp`, `_ipps._tcp`, `_printer._tcp`, `_pdl-datastream._tcp`; a UPnP printer | Printer on NAME | its web page; without one, "not accessible" |
 | `_ssh._tcp`, `_sftp-ssh._tcp` (with `ssh` and a terminal installed) | SSH on NAME | a terminal running `ssh` |
+| `_sftp-ssh._tcp`, `_webdav._tcp`, `_webdavs._tcp`, `_ftp._tcp`, `_nfs._tcp` | Files on NAME, with the protocol where there are several | XP's folder of [the server](#servers-that-are-not-smb), such as `\\HOST@SSL\DavWWWRoot\dav` |
 | `_smb._tcp` (beside whatever else it offers) | NAME | XP's folder of `\\HOST`, its [shares](#browsing) |
 | `_workstation._tcp`, a UPnP device without a page, and nothing else | NAME | XP's "\\NAME is not accessible" (`linux-launch.exe --unreachable`) |
 
@@ -579,7 +627,10 @@ ends (only the C watch stays; until 2026-12-06 the Python program did it all).
   (`w4w extras`): a shortcut to `\\HOST` that Wine's `shell32` made opens nothing.
 - **Computers with shares** are also listed in `C:\xp\network-places\computers.txt`, a line of name and comment each, for
   the network provider's workgroup. The name is the announced host name where that is a plain one, else the address; the
-  comment is the name of the service where it says more (a Mac's "Anna's MacBook").
+  comment is the name of the service where it says more (a Mac's "Anna's MacBook"). `web.txt`, `sftp.txt`, `ftp.txt` and `nfs.txt`
+  list the file servers for the other providers, with the announced folder (TXT `path`) as a third field. An NFS server without
+  one is left out, since its exports cannot be listed; WebDAV without encryption is, where the same folder is offered with it. The
+  shortcut of a server's first folder has the UNC name as its target; one to a deeper folder is `linux-launch.exe --open-folder`.
 - **Only its own files** are touched: they are listed in `C:\xp\network-places\state.json` before they are written, and a
   name the user already has gets ` (2)`. All of them are removed at start and at the session's end, so that none stay behind
   from a crash or another network.
@@ -588,7 +639,7 @@ ends (only the C watch stays; until 2026-12-06 the Python program did it all).
   device's own address whatever host it names; SSH gets the address after `--`, never the name; an SSDP location must be on
   the sender's own address; a description is read with a time and
   size limit, without redirects, and refused if it has a DTD. The numbers of devices tracked and shortcuts shown are capped.
-- **Settings**: `network_places` in session.json: `false`, or `{"show": ["web", "printer", "ssh", "computer"], "limit": 30,
+- **Settings**: `network_places` in session.json: `false`, or `{"show": ["web", "printer", "files", "ssh", "computer"], "limit": 30,
   "grace": 60}`.
 - **Grouping**: XP puts every shortcut under "Unspecified", and its folder has no Type column (what was tried:
   [plans/network-places.md](../plans/network-places.md#grouping-and-columns)). Shares are not listed there themselves: a
@@ -620,6 +671,20 @@ task pane. Wine's own shell32 does not use column handlers, so only XP's Explore
   `-` and `.`, and in long runs, where the narrow pane can wrap it.
 - **To see XP's calls** (the columns' and the menu's): `HKCU\Software\win4wine\LinuxColumns`, DWORD `Debug` = 1, and
   `"debug": "warn+seh"` in `session.json` (Wine prints `OutputDebugString` on the `seh` channel).
+
+## Linux programs in the Command Prompt (`session/lx.c`, `session/lx-run.c`)
+
+`lx PROGRAM` in XP's `cmd.exe` runs a Linux program there ([plans/lx.md](../plans/lx.md)). `w4w extras` puts `lx.exe` and `lx-run` into
+the system directory, where `cmd.exe` finds `lx` by its name.
+
+- **Two halves**, joined by a loopback connection: Wine hands a Linux program neither its consoles nor its pipes, but it does hand it sockets.
+  `lx.exe` has the Windows side's console, files and pipes, `lx-run` starts the program and waits for it. They talk in frames (`session/lx.h`).
+- **What is the console for `lx.exe` is a pseudo-terminal for the program**, everything else a pipe, for input, output and errors each.
+  The pseudo-terminal echoes, edits lines and turns Ctrl+C into a signal; `lx.exe` passes single keys on and never waits in
+  `ReadConsole`, as a read left behind takes the next line from `cmd.exe`.
+- **When the program ends**, keys that it did not read go back to the console, and `lx.exe` ends with its exit code: 127 for a program that does not
+  exist, `STATUS_CONTROL_C_EXIT` after Ctrl+C, at which `cmd.exe` offers to end a batch file.
+- `TERM` is `dumb`: Wine's console shows escape sequences as signs.
 
 ## Open in Linux Terminal (`session/linux-launch.c`)
 
@@ -682,9 +747,13 @@ UDisks2); Wine does not read the file.
   the volume, with no lock or dismount before it, and patch 0164 makes `mountmgr` unmount the image and delete its loop device
   (`udisksctl`, which needs no password for a device the user set up). The drive goes with the device (0163 tells Explorer).
   Only loop devices that are CD or DVD drives are deleted. USB sticks and memory cards are ejected as
-  [Removable drives](#removable-drives-sessionremovablepy) says; real drives keep Wine's behaviour.
-  While a folder window shows the drive (the wineserver holds the folder open) or a program has a file or its working
-  directory on it, the unmount fails and the disc stays. XP shows **no message** then; close the window and eject again.
+  [Removable drives](#removable-drives-sessionremovablepy) says. In a real CD or DVD drive UDisks2 unmounts and ejects the disc, and the
+  drive keeps its letter (L0114); not while a program has the drive itself open, as one that writes a disc does.
+- **Eject with a window open** (L0113): Explorer watches each folder it shows, and the wineserver keeps the folder open for that. For an unmount
+  `mountmgr` has the server close such folders, if nothing else is open on the drive, and open them again when the unmount
+  fails. A file or a working directory on the drive, of a Windows or a Linux program, still stops the eject;
+  only the current directory of a Windows program on a disc does not, as Wine does not keep it open there. XP's shell ignores the answer for a
+  CD, so `mountmgr` broadcasts `DBT_DEVICEQUERYREMOVEFAILED` and `xptray.exe` shows XP's own "is currently in use" (shell32's text).
 - **Arrivals**: `mountmgr` announces a drive once, when it can be read, as a new drive (0163): Explorer adds it to My
   Computer and opens nothing; [AutoPlay](#autoplay-and-autorun-xp-explorerhelpersautoplayc) takes it from there, also for an
   image mounted from Linux, and runs its `autorun.inf` (XP's Explorer does not read it). It is listed under Safely Remove
@@ -718,7 +787,8 @@ files too; Wine never reads the block device. Linux and Windows are linked only 
   number. Letters are freed with their drives (0170).
 - **Eject** (0169): XP's shell locks the volume, sends it `IOCTL_STORAGE_MEDIA_REMOVAL` and `IOCTL_STORAGE_EJECT_MEDIA`;
   `mountmgr` then unmounts every partition of the drive and powers it off (`udisksctl`). A partition in use fails the
-  eject, and the others are mounted again. With nothing mounted Eject does not fail: the letters go also when the drive cannot be powered
+  eject, and the others are mounted again. The lock fails while anything but a watched folder is open on the drive (L0113): XP then says that it
+  is in use. Its Continue asks for a dismount, which is refused as well: nothing is unmounted by force. With nothing mounted Eject does not fail: the letters go also when the drive cannot be powered
   off, is gone already, or a program holds what was detached from it. It runs in a thread of its own and keeps the drive's device until the request is
   answered: the server fails a request whose device is deleted, and XP then reported an error for a drive that was gone.
 - **A drive that appears before its mount** (for under a second) has no label yet. A folder window opened or refreshed in
@@ -809,7 +879,7 @@ follows `WM_DEVICECHANGE` and uses Windows APIs only, so it treats sticks, cards
 ### AutoPlay and AutoRun (`xp-explorer/helpers/autoplay.c`)
 
 `xptray.exe` starts `autoplay.exe E:` for each drive that arrives. XP's own AutoPlay is the Shell Hardware Detection
-service (`shsvcs.dll`), which hears of drives through volume device interfaces; Wine's `mountmgr` publishes none, so it
+service (`shsvcs.dll`), which hears of drives through volume device interfaces; Wine's `mountmgr` publishes none of those, so it
 would hear nothing. Ours is built to look like it.
 
 - **AutoRun**: a disc image or CD with an `autorun.inf` runs its `open=` or `shellexecute=` line from its root, with no
@@ -828,24 +898,59 @@ would hear nothing. Ours is built to look like it.
 - **"Always do the selected action"** is kept where XP keeps it
   (`HKCU\...\Explorer\AutoplayHandlers\UserChosenExecuteHandlers`, one value per content type). With
   `"removable": {"forget_autoplay": true}` the session forgets it at each logon.
+- **A blank disc** (`--blank`, from `xptray.exe --blank-disc D:`) has XP's dialog for a "Blank CD", with "Open writable CD folder". XP's
+  shell would open D: by itself some seconds later, whatever is chosen; it asks the running object table first
+  (`IQueryCancelAutoPlay`), so ours says no there for this drive. Ours asks the same table and the window in front, as XP's does:
+  the CD Writing Wizard waits for a disc without an AutoPlay window over it.
 - `autoplay.exe PATH [--disc]` tries a folder as a stick (or a disc).
 
-## Network drives and browsing (`xp-explorer/helpers/lunaticnp.c`, `session/smb-connect.c`)
+### Writing CDs (`xp-explorer/helpers/imapi.c`, `session/disc-burn.c`)
 
-XP's **Map Network Drive** and **Disconnect Network Drive** connect `\\SERVER\share` to a letter ([plan](../plans/samba.md)).
+XP's own CD Writing Wizard, the folder "Files Ready to Be Written to the CD" and "Erase this CD-RW" ([plan](../plans/disc-burning.md)).
+XP's shell is only a client of the COM interface IMAPI 1, and Wine has no server for it. Ours burns with Debian's `xorriso`:
+
+```
+XP's shell ── IMAPI ──► C:\xp\bin\imapi.exe ── request ──► disc-burn ──► xorriso ──► /dev/sr0
+     ▲                                                          └──────► UDisks2 (unmount, eject)
+     └── WM_DEVICECHANGE ◄── xptray.exe --disc, --blank-disc, --no-disc ◄── removable (watches UDisks2)
+```
+
+- **Which drive writes** the shell finds out by itself, at logon and when a drive arrives: it lists the device interface
+  `{1186654D-47B8-48B9-BEB9-7DF113AE3C67}`, which XP's driver `imapi.sys` gives to burners. Wine's `mountmgr` makes it for drives that
+  UDisks2 calls writing (Wine L0101). The shell keeps the answer in the registry under the volume's GUID, so a burner's volume has a
+  GUID of its own. Without a burner no server is started. `w4w stage` forgets the noted burner before each logon
+  (`ForgetRecorder`): one that was missing at a logon would else be no burner when it is plugged in later.
+- **The drive is there without a disc**, and stays when one comes out (Wine L0100).
+- **Discs**: Wine tells programs of discs with files only. `session/removable.c` sees every change in a burner and has `xptray.exe` send
+  the shell the message; 5 s later the shell asks the server what disc it is.
+- **The server** starts with the first call and ends 10 s after its last client. The files are copied to `~/.cache/win4wine` first, as
+  XP copies them, and only then is the disc touched.
+- **`disc-burn`** checks for itself that the device is a CD drive, for the kernel and for UDisks2. It keeps the computer awake while a
+  disc is written or erased, also with the lid closed (logind's `Inhibit`), and reads the disc again afterwards.
+- **What waits** is in XP's place, `Local Settings\Application Data\Microsoft\CD Burning`. Files that come from the same drive letter are
+  hard links there, so they need no room; the wizard's last page empties the folder. Send To, Copy and Paste, and
+  dragging copy. For a drag from drive C: Wine sees to that: the shell would move the file, as the folder is on C: too, but it first asks
+  the folder's `desktop.ini` for `DefaultDropEffect`, and Wine answers "copy" for this folder without such a file (Wine L0102). A drag
+  with Shift moves. What a real XP does is [not verified](../plans/disc-burning.md#dragging-onto-the-cd-drive-copies).
+- XP's last page says "CD software developed under license from Roxio, Inc.". That is XP's text; nothing of Roxio's writes here.
+
+## Network drives and browsing (`xp-explorer/helpers/lunaticnp.c`, `session/net-connect.c`)
+
+XP's **Map Network Drive** and **Disconnect Network Drive** connect `\\SERVER\share` to a letter ([plan](../plans/samba.md)),
+and so folders of [WebDAV, NFS, SFTP and FTP servers](#servers-that-are-not-smb).
 The dialogs are XP's own: Wine's `mpr.dll` hands them to XP's `mprui.dll` (patch 0172), which shows `netplwiz.dll`'s.
 
 ```text
-XP's dialogs ─► mpr WNetAddConnection3W ─► lunaticnp.dll ─► smb-connect ─► gio mount smb://SERVER/share
+XP's dialogs ─► mpr WNetAddConnection3W ─► lunaticnp.dll ─► net-connect ─► gvfs smb://SERVER/share
                                               │               └─► dosdevices/unc/SERVER/share ─► gvfs's FUSE folder
                                               └─► mountmgr: Y: ─► unc/SERVER/share, a network drive
 
 XP's folders ─► mpr WNetOpenEnumW ─► lunaticnp.dll ─┬─► computers.txt (session/network-shortcuts.c): the workgroup
-                                                    └─► smb-connect ─► gvfs smb://SERVER/: its shares
+                                                    └─► net-connect ─► gvfs smb://SERVER/: its shares
 ```
 
 - **The provider** is `C:\xp\bin\lunaticnp.dll`, registered as "Microsoft Windows Network" in
-  `HKLM\System\CurrentControlSet\Control\NetworkProvider\Order`. XP's own, `ntlanman.dll`, talks to the LanMan
+  `HKLM\System\CurrentControlSet\Control\NetworkProvider\Order`, before the four of the other protocols. XP's own, `ntlanman.dll`, talks to the LanMan
   redirector, which Wine does not have. Every process that loads `mpr.dll` loads it, so it imports only `kernel32`.
 - **The helper** runs on the Linux side, since the shares are mounted with **gvfs** (no root; passwords go to the keyring).
   Wine gives a Linux program no standard input or exit status, so the request, with the password, is a file in
@@ -859,11 +964,57 @@ XP's folders ─► mpr WNetOpenEnumW ─► lunaticnp.dll ─┬─► computer
 - **A computer that goes away** (switched off, out of the Wi-Fi's reach) would otherwise freeze things: every access to its
   gvfs mount blocks for 20 s before it fails. Wine looked at every drive whenever it turned a Linux path into a Windows one,
   so no program started at all (patch 0174). What touches the drive itself still blocked, 40 to 100 s a call, so
-  `session/netdrive-watch.c` asks each server's SMB ports every 5 s and takes the share's link away while they do not
+  `session/netdrive-watch.c` asks each server's port of the protocol every 5 s and takes the share's link away while they do not
   answer: calls then fail at once, XP says "Disconnected Network Drive", and the link comes back with the server. It takes
   about 15 s to notice. A server it has never reached (a name only NetBIOS resolves) is left alone.
 - Linux programs see the same files, at `/run/user/UID/gvfs/smb-share:server=…,share=…`.
 - Wine's `net use` only lists.
+
+### Servers that are not SMB
+
+The Folder box of Map Network Drive also takes `sftp://user@host/path`, `https://host/dav` (WebDAV), `ftp://host/pub` and
+`nfs://host/export` ([plan](../plans/network-folders.md)). gvfs mounts them all; what differs is in two places:
+
+- **One provider for each protocol**, as Windows has them: `lunaticnp.c` built five times (`-DPROTOCOL=`), as "Microsoft
+  Windows Network", "Web Client Network" (XP's name for WebDAV), "NFS Network" (Services for UNIX's), "SFTP Network" and "FTP
+  Network". Each answers for its own names only (`protocol_of`), and mpr asks the next one; Wine patch L0094 keeps the
+  answer of the one that knew the name.
+- **UNC names**, since Windows programs need them. WebDAV's are Windows' own, the others follow their pattern:
+
+  | Address | UNC name |
+  |---|---|
+  | `https://host:8443/dav` | `\\host@SSL@8443\DavWWWRoot\dav` |
+  | `http://host/dav` | `\\host\DavWWWRoot\dav` |
+  | `sftp://user@host:2222/srv/files` | `\\host@SFTP@2222\srv\files` |
+  | `sftp://user@host` | the user's home folder, `\\host@SFTP\home\user` |
+  | `ftp://host/` | `\\host@FTP\FtpRoot` (SFTP: `SftpRoot`) |
+  | `nfs://host/export` | `\\host@NFS\export` |
+
+  Only `net-connect` translates; the providers pass on what was typed and get `unc/…` back. `HKCU\Network` keeps the UNC name
+  (Wine patch L0097), as the shell names a remembered drive after it.
+- **Links** in `dosdevices/unc` are as deep as the mount: an SFTP or FTP server is mounted whole, so `unc/nas@SFTP/srv` is a
+  link; WebDAV and NFS serve a folder, so `unc/nas@SSL/DavWWWRoot/dav` is. Several links and drives share one mount, which
+  ends with the last of them.
+- **Who the server is**: an unknown SSH key, or a certificate that no known company issued, is error 1397 with its
+  fingerprint. The provider asks with a "Security Alert" (No is the default) and sends the request again with `trust=` and
+  that fingerprint, so nothing else can be accepted by it. Without a user to ask, at logon, the drive stays disconnected. `ssh`
+  keeps its keys, and `net-connect` the certificates, in `~/.config/win4wine/trusted-certificates`. A changed SSH key is refused.
+- **Entire Network** shows a network for each provider. The others than SMB have no workgroup: they hold their servers
+  (`C:\xp\network-places\sftp.txt` and so on), and those the folder they announced; an SFTP server is asked for its folders.
+- **The first folder stands for those below it**: XP's shell takes a server's first folder for its share and connects to that
+  only (a "share" of two names in a list even crashed it when it could not be connected). But a WebDAV or NFS server may serve nothing
+  there, only `DavWWWRoot\dav`. So a request for `\\nas@SSL\DavWWWRoot` connects the folders below it that `net-connect` knows: those
+  that are announced and those that were connected before, which it keeps in `~/.config/win4wine/network-folders` (100 at most).
+- **The user** is in that file too, since a UNC name has no place for one: a drive that reconnects at logon and a shortcut go to
+  the server as the user it was connected as last, and the password box starts with that name (`op=user`). An address without
+  a user is taken as it is.
+- **Upper and lower case**: XP's shortcuts keep a share's path in capitals, and the shell then writes `\\Nas@ftp\ftproot`, while NFS
+  and WebDAV servers tell the cases apart. `net-connect` takes the spelling of the folders it knows (`op=spell`, asked by
+  `NPGetResourceInformation`). An address (`nfs://…`) goes to the server as it was typed.
+- **Addresses in Run and in the address bar**: `w4w extras` registers `sftp`, `ftp`, `nfs`, `dav` and `davs` with
+  `linux-launch.exe --open-folder ADDRESS`, which connects without a drive letter, asks what there is to ask, and opens the UNC
+  folder. The address bar needs Wine patches L0095 and L0096 for it. `nfs://host` alone opens the list of what the server
+  announced. `http(s)://` stays the browser's.
 
 ### Browsing
 
@@ -875,7 +1026,7 @@ Map Network Drive wizard. Wine patch 0175 passes the shell's questions to the pr
   `NetGetJoinInformation` names this computer's). Its computers are those that announce `_smb._tcp`, read from
   `C:\xp\network-places\computers.txt`, which [My Network Places](#my-network-places-sessionnetwork-placesc-sessionnetwork-shortcutsc) writes: no
   second scan, and none with it switched off. XP shows each with its comment, "Visitor's laptop (laptop)".
-- **A computer's shares** come from gvfs's own browsing (`smb://SERVER/`), through `smb-connect`, with each share's comment
+- **A computer's shares** come from gvfs's own browsing (`smb://SERVER/`), through `net-connect`, with each share's comment
   and without hidden ones (`$`). gvfs has the keyring and the same logon as the mounts. It offers no anonymous logon there and
   takes no empty password, so a computer that asks is told a user it does not know, which Samba ("map to guest = Bad User")
   and Windows with its Guest account take for a guest.
@@ -1024,6 +1175,51 @@ Services       ─► filemgmt.dll ─► Wine's own service manager (L0032, L00
   them for 3 s, as the viewer opens a log several times in a row. Clearing and saving a log is refused.
 - **Services shows Wine's services**, not Linux's. Those that everything rests on, `RpcSs` among them, accept no stop (L0033),
   as on Windows. A service's Properties lack XP's Dependencies tab (cause unknown), and Log On lists no hardware profiles.
+
+## XP's Certificates console and Linux's certificates
+
+Administrative Tools' **Certificates** (`certlm.msc`) is XP's snap-in `certmgr.dll` on the certificates of the computer, and its Trusted
+Root Certification Authorities are those that Linux trusts, `/etc/ssl/certs/ca-certificates.crt` ([plan](../plans/certificates.md)).
+`certmgr.msc`, by name in Run as on XP, is the current user's: what is imported there counts for that user's Windows programs
+only. It lists the computer's certificates too, and deleting one of those there goes the same way as in the other console.
+
+```text
+console (import, delete) ─► crypt32 (L0082) ─► lunaticcerts.dll ─► certificates ─► pkexec win4wine-certificates ─► update-ca-certificates
+Linux (a terminal, apt)  ─► update-ca-certificates ─► the bundle ─► Wine reads it when a program starts or the console is refreshed
+                                                   └► its hook lunaticos-chromium ─► win4wine-certificates follow ─► Chromium's policy
+```
+
+- **Debian's own mechanism does the work.** An imported certificate is a file `lunaticos-SHA1.crt` in `/usr/local/share/ca-certificates`. One of
+  Debian's is switched off by `!` in `/etc/ca-certificates.conf`, which package updates keep, and on again by importing it. A deleted file that
+  somebody else put there moves to `/var/lib/lunaticos/removed-certificates`. When `update-ca-certificates` fails, the change is taken back.
+- **Only a person in the console changes Linux.** `crypt32` calls the provider in processes that have loaded `certmgr.dll` or `inetcpl.cpl`
+  (Internet Options). An installer that adds a root certificate changes Wine alone, and brings up no prompt.
+- **Order**: Linux first, then Wine's registry. When the prompt is cancelled, neither has changed, and the console says so.
+  When Linux already is as asked, there is no prompt.
+- **Chromium has a list of its own**, so the hook writes the differences into the policies `CACertificates` and
+  `CADistrustedCertificates` (`/etc/chromium/policies/managed/lunaticos-certificates.json`). A running Chromium takes them over by itself. Without
+  a difference there is no file; with one, Chromium says that it is managed by an organization.
+- **Limits**: Firefox keeps its own list. The roots of Microsoft's that Wine brings cannot be deleted. The other stores, such as Untrusted
+  Certificates, hold for Windows programs only. The console's view of physical stores, its Help and "Connect to another computer" do not work.
+
+## Cameras
+
+The camera in My Computer, its folder with the live picture and the Scanner and Camera Wizard are XP's own (Windows Image Acquisition),
+unmodified (`w4w extract`, group `camera`; `w4w extras`, [plan](../plans/webcam.md)). The picture comes from Linux: Wine's DirectShow reads
+`/dev/video*` through libv4l2 (L0060, L0062).
+
+- XP's service `StiSvc` runs in a 32-bit `svchost.exe` in place of Wine's of that name, since XP's files are 32-bit. It starts when My Computer is
+  opened. A prefix update sets Wine's path back; extras, which run again after one, set XP's.
+- The service looks for devices of the Image class, which XP's setup writes when a camera is plugged in. Wine's `setupapi` writes one for
+  each Linux camera when that class is listed (L0068).
+- The service reads its list of devices only at its start. `xptray.exe` watches `/dev`, and when a camera comes or goes it sends the service
+  the documented control `STI_REFRESH` (128) and refreshes the open My Computer windows, through `ShellWindows`.
+- COM, threads and property sets needed fixes that hold for every program: L0063 to L0067, L0069, L0075 and L0076. `tests/wia-needs.c` checks them
+  without a camera.
+- The pictures lie in `C:\ProgramData\Microsoft\WIA` until they are deleted in the camera's folder.
+
+**Limits:** a camera that another program has open shows XP's "Video Preview Failure". Video for Windows (`avicap32`) only names
+the cameras.
 
 ## Scheduled Tasks
 
@@ -1282,6 +1478,28 @@ Printing Preferences and test page work, and so do the queue window and its paus
   queue in CUPS (one that is already gone counts), then the registry part. The import deletes only the registry part, for
   queues that CUPS no longer has, so it never sends a request of its own.
 
+## Scanners
+
+A program that scans (TWAIN) reaches Linux's scanner drivers, SANE, inside its own process ([plans/twain.md](../plans/twain.md)):
+the program calls the TWAIN manager (Wine's `twaindsm.dll`, for 32-bit programs through `twain_32.dll`), which loads every source
+`*.ds` in `C:\windows\twain_32` (64-bit: `twain_64`). The only one is Wine's `sane.ds`, whose Unix half `sane.so` calls `libsane`.
+There is no service between them, and nothing runs while no program scans.
+
+- **SANE loads all its drivers and searches** when the program first asks for the scanners. The list is then kept until the
+  program ends, so a scanner that is plugged in later shows after the program is started again.
+- **Nine drivers would search the network**, one after the other, and hold the program up for 8.4 seconds. `session/scanners.c` leaves two of them,
+  airscan (driverless scanners) and HP's: about 2 seconds. At the start of the session (and in `win4wine-wine`) it copies the settings concerned from `/etc/sane.d`, changed, to
+  `$XDG_RUNTIME_DIR/win4wine-sane`, and `SANE_CONFIG_DIR` names that directory before SANE's own. `/etc/sane.d` is not touched, and an address
+  entered there (`net 192.168.1.5` in `epson2.conf`, say) counts from the next logon. A `SANE_CONFIG_DIR` that is set already is left alone.
+- **The build** needs `libsane-dev`; `wine/build.sh` stops without it, and `scripts/setup.sh` builds a Wine again that has no `sane.so`. Setup also
+  installs `sane-airscan` (driverless scanners on the network), `libsane-hpaio` (HP's printers with a scanner) and `sane-utils` (`scanimage -L` lists what SANE finds, without Wine).
+- **The scanner's window** is built from the options its SANE driver has, a tab for each group (Wine L0073). What is chosen there is kept in
+  `HKCU\Software\ScannersSettings`, under the scanner's model (L0074).
+- **Programs check TWAIN's version.** Office XP's Photo Editor looks at `twain_32.dll` and `twain.dll` (Wine L0077) and at `twunk_16.exe` and `twunk_32.exe`, XP's
+  helpers for the other kind of program, which nothing runs here: they come from the XP CD (`w4w extract`, group `scan`).
+- **Not supported:** 16 bits per colour, scanners that read the three colours one after the other, and WIA, through which XP's own Scanner and
+  Camera Wizard scans.
+
 ## Bluetooth
 
 [plans/bluetooth.md](../plans/bluetooth.md). BlueZ (`bluez`) is the stack; Wine's own `winebth.sys` talks to it over
@@ -1332,6 +1550,19 @@ For network games of the 1990s against real Windows 9x machines ([plans/ipx.md](
 - **DirectPlay**: Wine's cannot create a session and has no IPX, so `w4w extras` puts XP's (`dplayx.dll`, `dpwsockx.dll`,
   `dplaysvr.exe` and the modem and serial connections) into `syswow64`, native for every 32-bit program.
 
+## The Eee PC's special keys
+
+Only with `scripts/setup.sh --eeepc` ([plans/acpi.md](../plans/acpi.md)). Linux's `eeepc-wmi` driver, which reports the Eee PC's Fn keys and has the
+switches (rfkill) for Wi-Fi and Bluetooth, refuses to load on the 1015PEM: it takes the firmware's old interface for active although
+the firmware has turned it off. `third_party/eeepc-wmi` is that driver with the check corrected, and with two keys on codes that X passes on
+(it has none above 255): the touchpad key and the screen-off key. With the driver loaded the firmware leaves turning the screen off to the
+system. What the keys do is under [Keyboard](#keyboard).
+`session/eeepc-setup.c` (`.local/bridge/eeepc-setup`, run as root) installs its source for DKMS, whose module comes before the kernel's own.
+
+It shares structures with the kernel's `asus-wmi` module, so `dkms.conf` limits it to the kernel series that were compared
+([ORIGIN.md](../third_party/eeepc-wmi/ORIGIN.md)); on any other the kernel's own driver stays. What both this and IPX need for DKMS is in
+`session/dkms-setup.h`.
+
 ## The Recycle Bin
 
 XP's own shell32 does all of it: a deleted file moves to `RECYCLER\<user SID>` on its drive under a new name (`D`, the drive's
@@ -1347,6 +1578,26 @@ the shell switches the desktop icon between.
   visible from Linux. That keeps such a delete on one file system.
 - A copy of the prefix or the home folder without extended attributes (`cp` without `--xattrs`) loses the access list. XP then
   asks once to empty that bin, and Yes makes it again.
+
+## Outlook Express and Microsoft Outlook XP
+
+Outlook from Office XP starts only where Outlook Express is installed, and reads mail with its `inetcomm.dll`, whose Wine counterpart is
+mostly stubs. `w4w extract` therefore takes Outlook Express and the Address Book from the XP CD, and `w4w extras` (`installMail`) installs
+them the way their `MSOE50.INF` and `WAB50.INF` say, as 32-bit programs (`X86` in `w4w/internal/xpcomponents`: no `RunOnce`, no
+`StubPath`, so nothing runs at a logon). [plans/outlook.md](../plans/outlook.md) has the background.
+
+- `inetcomm` and `msident` are XP's for every program. For `outlook.exe` and `msimn.exe` alone XP's HTML engine is on, which is off
+  elsewhere (`"mshtml"=""`); `outlook.exe` also gets Office's own `riched20`. **Not XP's `wininet`:** `OUTLCM.DLL` does not load with it.
+- `msimn.exe` gets XP's shell32 and the DLLs around it (its menu bar is a shell32 class) and XP's common controls 6 beside it (Wine 0022;
+  with Wine's the toolbar stays empty in the Inbox).
+- `MIME\Database\Content Type\text/html` names the HTML engine. Without it the browser in Outlook Today passes `outlook:today` to the
+  shell, which starts Outlook, which opens the page: a new window every tenth of a second.
+- Outlook Express's defaults for a new user (`Default Settings`) are ours in three points: it opens the Inbox (its start page stays white here), it does
+  not ask to be the default mail program (mail links go to Linux's), and its window starts high enough for the account wizard on 600 lines.
+- Outlook writes mail in its own editor: `EditorPreference` is set where the user has not chosen one, as it cannot reach Word.
+- Wine L0079 is a fix in `rpcrt4` for the crash at Send/Receive.
+- Outlook Today's lists come from a control in the page. XP's mshtml asks Wine's `urlmon` and `shlwapi` whether it may run and Outlook
+  itself for the page's security manager; Wine L0085 to L0087 answer and pass that on.
 
 ## MIDI (`xp-explorer/helpers/lunaticsynth.c`, Wine 0207)
 

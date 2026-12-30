@@ -5,11 +5,15 @@
 # EeePC; it is not a measure of speed (this CPU is many times the Atom's).
 #
 #   tools/bench/bench.sh image              build the image (once; needs the image
-#                                           of wine/container-build.sh)
+#                                           of wine/container-build.sh). A worktree with
+#                                           other packages names both images by itself:
+#                                           W4W_BENCH_IMAGE and WIN4WINE_BUILD_IMAGE
 #   tools/bench/bench.sh up NAME            a container with a copy of this checkout,
 #                                           the bridge built and a new prefix (5-10 min).
 #                                           W4W_BENCH_WINE=DIR takes another Wine
-#                                           install than .local/wine-install
+#                                           install than .local/wine-install;
+#                                           W4W_BENCH_CAMERA=/dev/video9 gives it the
+#                                           pretend camera of tools/bench/camera.sh
 #   tools/bench/bench.sh sync NAME          copy the checkout's files again and rebuild
 #                                           the bridge (the session must be stopped;
 #                                           prefix additions: "prefix NAME")
@@ -33,17 +37,25 @@
 #   tools/bench/bench.sh bt NAME ARGS...    a fake Bluetooth radio and devices around it
 #                                           (tools/bench/bluez-mock.py); there is no radio
 #                                           until "bt NAME radio add"
+#   tools/bench/bench.sh scanner NAME on|off two pretend scanners (SANE's test device, a
+#                                           colour pattern), or none at all; for programs
+#                                           started afterwards
 #   tools/bench/bench.sh smb NAME [stop]    another computer, "laptop", with Samba
 #                                           shares (tools/bench/smb-peer.sh), on a
 #                                           network with NAME; before "start", so
 #                                           that NAME finds it over mDNS
-#   tools/bench/bench.sh rm NAME            remove the container (and its laptop)
+#   tools/bench/bench.sh files NAME [stop]  another computer, "nas", with the same folder
+#                                           over SFTP, WebDAV, FTP and NFS
+#                                           (tools/bench/files-peer.sh), on the same
+#                                           network with NAME; before "start", as smb
+#   tools/bench/bench.sh rm NAME            remove the container (and its laptop and nas)
 #
 # Inside: user tester (password "Secret ^1", for the lock screen), checkout
 # /home/tester/win4wine, display :5, logs in ~/.local/state/win4wine/.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/../.." && pwd)
-image=w4w-bench:trixie
+image=${W4W_BENCH_IMAGE:-w4w-bench:trixie}
+build_image=${WIN4WINE_BUILD_IMAGE:-win4wine-wine-build:trixie}
 home=/home/tester
 checkout=$home/win4wine
 # Where logind puts it, as on the EeePC (tester is user 1000): xptray.exe and
@@ -71,6 +83,7 @@ udisks() {
     docker exec "$name" sh -c "kill -0 \$(cat /run/udisks-mock.pid 2>/dev/null) 2>/dev/null && exit 0
         mkdir -p /run/dbus
         kill -0 \$(cat /run/dbus/pid 2>/dev/null) 2>/dev/null || { rm -f /run/dbus/pid; dbus-daemon --system --fork; }
+        install -m 755 $checkout/tools/bench/xorriso-mock.py /usr/local/bin/xorriso
         python3 -I $checkout/tools/bench/udisks-mock.py serve > /tmp/udisks-mock.log 2>&1 &
         echo \$! > /run/udisks-mock.pid
         for i in \$(seq 50); do grep -q serving /tmp/udisks-mock.log && exit 0; sleep 0.1; done
@@ -171,9 +184,9 @@ copy_checkout() {
 
 case $cmd in
 image)
-    docker image inspect win4wine-wine-build:trixie >/dev/null 2>&1 ||
-        { echo 'No image win4wine-wine-build:trixie: run wine/container-build.sh once' >&2; exit 1; }
-    docker build -q -t "$image" "$root/tools/bench" >/dev/null
+    docker image inspect "$build_image" >/dev/null 2>&1 ||
+        { echo "No image $build_image: run wine/container-build.sh once" >&2; exit 1; }
+    docker build -q -t "$image" --build-arg "BUILD_IMAGE=$build_image" "$root/tools/bench" >/dev/null
     echo "built $image"
     ;;
 up)
@@ -185,6 +198,7 @@ up)
     # FUSE for gvfs, which mounts network shares: fusermount3 needs the capability
     # (in a rootless container, only over the container's own namespace).
     [[ -e /dev/fuse ]] && device+=(--device /dev/fuse --cap-add SYS_ADMIN --security-opt apparmor=unconfined)
+    [[ -z ${W4W_BENCH_CAMERA:-} ]] || device+=(--device "$W4W_BENCH_CAMERA")
     # Block device nodes for udisks-mock.py's sticks (dm-N: what its encrypted
     # ones unlock to): loop devices of this computer bound under their names. A rootless container can see them,
     # not open them.
@@ -270,6 +284,7 @@ xdpyinfo >/dev/null 2>&1 || { rm -f /tmp/.X5-lock /tmp/.X11-unix/X5; setsid Xvfb
 for i in \$(seq 50); do xdpyinfo >/dev/null 2>&1 && break; sleep 0.1; done
 # A sound card for Wine: PulseAudio with a null sink, which plays in real time;
 # without one DirectShow's audio renderer fails and media players play nothing.
+gcc -shared -fPIC -O2 -o /tmp/open-drive.so tools/bench/open-drive.c -ldl
 if command -v pulseaudio >/dev/null && ! pulseaudio --check 2>/dev/null; then
     pulseaudio --daemonize=yes --exit-idle-time=-1 -n --load='module-null-sink sink_name=null' \
         --load=module-native-protocol-unix > ~/pulseaudio.log 2>&1 || echo 'no PulseAudio: see ~/pulseaudio.log'
@@ -277,7 +292,8 @@ fi
 EOF
     docker exec -d -u tester -w "$checkout" -e HOME=$home -e USER=tester -e LANG=en_US.UTF-8 \
         -e XDG_RUNTIME_DIR=$runtime -e DISPLAY=:5 -e WIN4WINE_SYS_BLOCK=/tmp/udisks-mock-loops/sys \
-        -e WIN4WINE_MOUNTS=/tmp/udisks-mock-loops/mounts "$name" \
+        -e WIN4WINE_MOUNTS=/tmp/udisks-mock-loops/mounts \
+        -e LD_PRELOAD=/tmp/open-drive.so "$name" \
         sh -c 'exec dbus-run-session -- sh -c "printf %s \"Secret ^1\" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
             exec .local/bridge/supervisor" > ~/supervisor.log 2>&1'
     as_user <<'EOF'
@@ -323,6 +339,15 @@ bt)
         { echo "This container's image has no bluez: build the image again ('image')" >&2; exit 1; }
     docker exec "$name" python3 -I "$checkout/tools/bench/bluez-mock.py" "$@"
     ;;
+scanner)
+    # SANE's own drivers are left out, so that nothing searches this computer's network.
+    docker exec "$name" sh -ec 'test -f /etc/sane.d/test.conf
+        case $1 in on) echo test ;; off) ;; *) exit 2 ;; esac > /etc/sane.d/dll.conf
+        rm -f /etc/sane.d/dll.d/* "$2/win4wine-sane/dll.conf"  # (the session has a copy: session/scanners.c)
+        sed -i "s/^test-picture .*/test-picture \"Color pattern\"/" /etc/sane.d/test.conf' _ "${1:-}" "$runtime" ||
+        { echo "scanner NAME on|off, in a container whose image has sane-utils" >&2; exit 1; }
+    docker exec -u tester "$name" scanimage -L
+    ;;
 smb)
     peer=$name-laptop network=$name-net
     if [[ ${1:-} == stop ]]; then
@@ -341,10 +366,31 @@ smb)
     docker exec -i "$peer" bash -s < "$root/tools/bench/smb-peer.sh"
     mdns
     ;;
+files)
+    peer=$name-nas network=$name-net
+    [[ ${1:-} == stop ]] || docker build -q -t "$image-nas" - >/dev/null <<DOCKER
+FROM $image
+RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \\
+        openssh-server apache2 vsftpd ssl-cert nfs-ganesha nfs-ganesha-mem rpcbind libnfs-utils
+DOCKER
+    docker rm -f "$peer" >/dev/null 2>&1 || true
+    if [[ ${1:-} == stop ]]; then
+        echo "removed $peer"
+        exit
+    fi
+    docker network inspect "$network" >/dev/null 2>&1 || docker network create "$network" >/dev/null
+    docker network inspect -f '{{range .Containers}}{{.Name}} {{end}}' "$network" | tr ' ' '\n' | grep -qx "$name" ||
+        docker network connect "$network" "$name"
+    docker run -d --init --name "$peer" --hostname nas --network "$network" --network-alias nas \
+        -v "$root/.local/assets:/opt/assets:ro" "$image-nas" sleep infinity >/dev/null
+    docker exec -i "$peer" bash -s < "$root/tools/bench/files-peer.sh"
+    mdns
+    ;;
 logs)
     echo 'for f in ~/supervisor.log ~/.local/state/win4wine/*.log; do echo "== $f"; tail -40 "$f"; done' | as_user
     ;;
 rm)
+    "$0" files "$name" stop >/dev/null
     "$0" smb "$name" stop >/dev/null
     docker rm -f "$name" >/dev/null && echo "removed $name"
     ;;

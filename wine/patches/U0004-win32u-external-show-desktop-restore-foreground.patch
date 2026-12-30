@@ -27,16 +27,17 @@ as Win32); in the XP Wayland session (labwc restacking as Win32) 9 in
 Scope: external shell sessions.
 Upstream: no: behind the opt-in; a 2-second window of foreground rights for the shell's restores approximates Windows' foreground rules for Show Desktop
 ---
- dlls/win32u/window.c |   29 +++++++++++++++++++++++++----
+ dlls/win32u/window.c | 29 +++++++++++++++++++++++++----
  1 file changed, 25 insertions(+), 4 deletions(-)
 
 diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
+index d23e803c4..c2bf8af49 100644
 --- a/dlls/win32u/window.c
 +++ b/dlls/win32u/window.c
-@@ -3547,6 +3547,23 @@ static void make_point_onscreen( POINT *
-     pt->y = rect.top;
+@@ -3398,6 +3398,23 @@ void set_window_normal_placement( HWND hwnd, RECT rect )
  }
  
+ /* Coordinates in WINDOWPLACEMENT should already be in screen coordinates instead of work area coordinates */
 +/* win4wine: whether this process may give the foreground to the windows that it
 + * restores with SetWindowPlacement. XP's Show Desktop restores the windows it
 + * minimized from the bottom up, each activated, so that the one that was on top
@@ -57,7 +58,7 @@ diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
  BOOL set_window_placement( HWND hwnd, const WINDOWPLACEMENT *wndpl, UINT flags )
  {
      WND *win = get_win_ptr( hwnd );
-@@ -3570,13 +3587,10 @@ BOOL set_window_placement( HWND hwnd, co
+@@ -3421,13 +3438,10 @@ BOOL set_window_placement( HWND hwnd, const WINDOWPLACEMENT *wndpl, UINT flags )
       * it minimized with their placements). */
      if (win == WND_OTHER_PROCESS && win4wine_external_shell())
      {
@@ -72,7 +73,7 @@ diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
          return send_message( hwnd, WM_WINE_SETWINDOWPLACEMENT, flags, (LPARAM)wndpl );
      }
      if (!win || win == WND_OTHER_PROCESS || win == WND_DESKTOP) return FALSE;
-@@ -3615,6 +3629,13 @@ BOOL set_window_placement( HWND hwnd, co
+@@ -3466,6 +3480,13 @@ BOOL set_window_placement( HWND hwnd, const WINDOWPLACEMENT *wndpl, UINT flags )
  
      NtUserShowWindow( hwnd, wndpl->showCmd );
  

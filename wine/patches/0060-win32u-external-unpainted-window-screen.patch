@@ -29,16 +29,19 @@ test VM fades the desktop to grey.
 Scope: external shell opt-in only; top-level, non-layered windows whose
 class has no background brush (the copy) and top-level windows without
 WS_VISIBLE (the DC).
+Upstream: no: behind the opt-in; what shows through an unpainted window was
+guessed from XP's shell.
 ---
- dlls/win32u/dce.c    | 17 +++++++++
- dlls/win32u/window.c | 98 ++++++++++++++++++++++++++++++++++++++++++++++++++++
- 2 files changed, 115 insertions(+)
+ dlls/win32u/dce.c            | 21 +++++++++-
+ dlls/win32u/win32u_private.h |  1 +
+ dlls/win32u/window.c         | 98 ++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 119 insertions(+), 1 deletion(-)
 
 diff --git a/dlls/win32u/dce.c b/dlls/win32u/dce.c
-index 5d6cbb7..38fe9dd 100644
+index 0aa02b3c9..32f6ac147 100644
 --- a/dlls/win32u/dce.c
 +++ b/dlls/win32u/dce.c
-@@ -32,6 +32,7 @@
+@@ -31,6 +31,7 @@
  #include "wine/opengl_driver.h"
  #include "wine/server.h"
  #include "wine/debug.h"
@@ -46,7 +49,16 @@ index 5d6cbb7..38fe9dd 100644
  
  WINE_DEFAULT_DEBUG_CHANNEL(win);
  
-@@ -857,6 +858,22 @@ static void update_visible_region( struct dce *dce )
+@@ -530,7 +531,7 @@ static BOOL update_surface_shape( struct window_surface *surface, const RECT *re
+         return clear_surface_shape( surface );
+ }
+ 
+-static void *window_surface_get_color( struct window_surface *surface, BITMAPINFO *info )
++void *window_surface_get_color( struct window_surface *surface, BITMAPINFO *info )
+ {
+     struct bitblt_coords coords = {0};
+     struct gdi_image_bits gdi_bits;
+@@ -865,6 +866,24 @@ static void update_visible_region( struct dce *dce )
  
      if (status || !vis_rgn) return;
  
@@ -56,24 +68,38 @@ index 5d6cbb7..38fe9dd 100644
 +    if (win4wine_external_shell() && top_win && top_win != get_desktop_window() &&
 +        !(get_window_long( top_win, GWL_STYLE ) & (WS_VISIBLE | WS_CHILD)))
 +    {
-+        RECT screen = get_virtual_screen_rect( 0, MDT_DEFAULT ), empty;
++        UINT dpi = get_dpi_for_window( top_win );
++        RECT screen = map_rect_virt_to_raw( get_virtual_screen_rect( 0, MDT_DEFAULT ), dpi ), empty;
++        RECT window_rect = map_rect_virt_to_raw( win_rect, dpi );
 +
-+        user_driver->pGetDC( dce->hdc, dce->hwnd, get_desktop_window(), &win_rect, &screen, flags );
++        user_driver->pGetDC( dce->hdc, dce->hwnd, get_desktop_window(), &window_rect, &screen, flags );
 +        if (dce->clip_rgn) NtGdiCombineRgn( vis_rgn, vis_rgn, dce->clip_rgn,
 +                                            (flags & DCX_INTERSECTRGN) ? RGN_AND : RGN_DIFF );
 +        SetRectEmpty( &empty );
-+        set_visible_region( dce->hdc, vis_rgn, &win_rect, &empty, NULL );
++        set_visible_region( dce->hdc, vis_rgn, &win_rect, &empty, NULL, dpi, get_win_monitor_scale( top_win ) );
 +        return;
 +    }
 +
-     user_driver->pGetDC( dce->hdc, dce->hwnd, top_win, &win_rect, &top_rect, flags );
- 
      if (dce->clip_rgn) NtGdiCombineRgn( vis_rgn, vis_rgn, dce->clip_rgn,
+                                         (flags & DCX_INTERSECTRGN) ? RGN_AND : RGN_DIFF );
+ 
+diff --git a/dlls/win32u/win32u_private.h b/dlls/win32u/win32u_private.h
+index 556a71221..6849b309f 100644
+--- a/dlls/win32u/win32u_private.h
++++ b/dlls/win32u/win32u_private.h
+@@ -59,6 +59,7 @@ extern void register_window_surface( struct window_surface *old,
+ extern void window_surface_lock( struct window_surface *surface );
+ extern void window_surface_unlock( struct window_surface *surface );
+ extern void window_surface_flush( struct window_surface *surface );
++extern void *window_surface_get_color( struct window_surface *surface, BITMAPINFO *info );
+ extern void window_surface_set_clip( struct window_surface *surface, HRGN clip_region );
+ extern void window_surface_set_layered( struct window_surface *surface, COLORREF color_key, UINT alpha_bits, UINT alpha_mask );
+ 
 diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
-index 6a3ac3a..64f57d6 100644
+index 976e48bcb..aac321f22 100644
 --- a/dlls/win32u/window.c
 +++ b/dlls/win32u/window.c
-@@ -2167,6 +2167,100 @@ static BOOL is_fullscreen( const MONITORINFO *info, const RECT *rect )
+@@ -2360,6 +2360,100 @@ static BOOL is_fullscreen( const MONITORINFO *info, const RECT *rect )
             rect->top <= info->rcMonitor.top && rect->bottom >= info->rcMonitor.bottom;
  }
  
@@ -174,7 +200,7 @@ index 6a3ac3a..64f57d6 100644
  /***********************************************************************
   *           apply_window_pos
   *
-@@ -2294,6 +2388,10 @@ static BOOL apply_window_pos( HWND hwnd, HWND insert_after, UINT swp_flags, stru
+@@ -2485,6 +2579,10 @@ static BOOL apply_window_pos( HWND hwnd, HWND insert_after, UINT swp_flags, stru
      {
          TRACE( "win %p surface %p -> %p\n", hwnd, old_surface, new_surface );
          register_window_surface( old_surface, new_surface );

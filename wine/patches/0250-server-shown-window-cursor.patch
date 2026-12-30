@@ -29,17 +29,17 @@ Upstream: good: a small general wineserver fix with no opt-in that matches Windo
  1 file changed, 4 insertions(+)
 
 diff --git a/server/window.c b/server/window.c
-index 0ebf501..07f648e 100644
+index e853a8d61..811e71561 100644
 --- a/server/window.c
 +++ b/server/window.c
-@@ -2743,6 +2743,10 @@ DECL_HANDLER(set_window_pos)
-     if ((win->style & old_style & WS_VISIBLE) && (memcmp( &old_client, &win->client_rect, sizeof(old_client) )
+@@ -2897,6 +2897,10 @@ DECL_HANDLER(set_window_pos)
+     if (old_visible && is_visible( win ) && (memcmp( &old_client, &win->client_rect, sizeof(old_client) )
          || memcmp( &old_window, &win->window_rect, sizeof(old_window) )))
          update_cursor_pos( win->desktop );
 +    /* a top-level window shown or hidden under the cursor changes the window it is
 +     * over: that window gets WM_SETCURSOR, as on Windows, and the driver its cursor */
-+    else if (((win->style ^ old_style) & WS_VISIBLE) && win->parent && win->parent == win->desktop->top_window)
++    else if (is_visible( win ) != old_visible && win->parent && win->parent == win->desktop->top_window)
 +        update_cursor_pos( win->desktop );
  
-     if (win->paint_flags & SET_WINPOS_LAYERED_WINDOW) validate_whole_window( win );
- 
+     reply->new_style = win->shared->info.style.ws;
+     reply->new_ex_style = win->shared->info.style.ex;

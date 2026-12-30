@@ -28,10 +28,10 @@ on mounting images with UDisks2, which is this session's feature
  3 files changed, 27 insertions(+), 13 deletions(-)
 
 diff --git a/dlls/mountmgr.sys/dbus.c b/dlls/mountmgr.sys/dbus.c
-index 337cec2..65b5a99 100644
+index a410433d5..6a68aa75a 100644
 --- a/dlls/mountmgr.sys/dbus.c
 +++ b/dlls/mountmgr.sys/dbus.c
-@@ -402,6 +402,14 @@ static BOOL udisks2_get_backing_info( const char *backing_name, DBusMessageIter
+@@ -403,6 +403,14 @@ static BOOL udisks2_get_backing_info( const char *backing_name, DBusMessageIter
      return FALSE;
  }
  
@@ -46,7 +46,7 @@ index 337cec2..65b5a99 100644
  static void udisks2_add_device( const char *udi, DBusMessageIter *dict, DBusMessageIter *block )
  {
      DBusMessageIter iter, variant, paths, string;
-@@ -418,7 +426,7 @@ static void udisks2_add_device( const char *udi, DBusMessageIter *dict, DBusMess
+@@ -419,7 +427,7 @@ static void udisks2_add_device( const char *udi, DBusMessageIter *dict, DBusMess
      enum device_type drive_type = DEVICE_UNKNOWN;
      struct hotplug_info hotplug = { NULL, NULL, "", NULL, NULL, NULL, NULL };
      dbus_uint64_t size = 0;
@@ -55,7 +55,7 @@ index 337cec2..65b5a99 100644
  
      while ((iface = udisks_next_dict_entry( block, &iter )))
      {
-@@ -530,10 +538,16 @@ static void udisks2_add_device( const char *udi, DBusMessageIter *dict, DBusMess
+@@ -531,10 +539,16 @@ static void udisks2_add_device( const char *udi, DBusMessageIter *dict, DBusMess
      }
      hotplug.drive = drive;
      hotplug.fs_type = type;
@@ -74,10 +74,10 @@ index 337cec2..65b5a99 100644
                                              label, NULL, NULL );
      }
 diff --git a/dlls/mountmgr.sys/device.c b/dlls/mountmgr.sys/device.c
-index 3fa159e..b09894f 100644
+index d34abf052..fab61a555 100644
 --- a/dlls/mountmgr.sys/device.c
 +++ b/dlls/mountmgr.sys/device.c
-@@ -719,7 +719,7 @@ static void set_hotplug_info( struct disk_device *device, const struct hotplug_i
+@@ -744,7 +744,7 @@ static void set_hotplug_info( struct disk_device *device, const struct hotplug_i
      if (!info) return;
      device->hotplug.drive = info->drive ? strdup( info->drive ) : NULL;
      device->hotplug.backing = info->backing ? strdup( info->backing ) : NULL;
@@ -86,7 +86,7 @@ index 3fa159e..b09894f 100644
      device->hotplug.vendor = info->vendor ? strdup( info->vendor ) : NULL;
      device->hotplug.product = info->product ? strdup( info->product ) : NULL;
      device->hotplug.fs_type = info->fs_type ? strdup( info->fs_type ) : NULL;
-@@ -1424,9 +1424,9 @@ found:
+@@ -1451,9 +1451,9 @@ found:
              event = DBT_DEVICEREMOVECOMPLETE;
              flags = DBTF_MEDIA;
          }
@@ -98,7 +98,7 @@ index 3fa159e..b09894f 100644
              event = DBT_DEVICEARRIVAL;
              drive->announced = TRUE;
          }
-@@ -1677,11 +1677,12 @@ static DWORD add_property_string( void *base, char **end, const char *string )
+@@ -1704,11 +1704,12 @@ static DWORD add_property_string( void *base, char **end, const char *string )
      return offset;
  }
  
@@ -114,7 +114,7 @@ index 3fa159e..b09894f 100644
  }
  
  static NTSTATUS query_property( struct disk_device *device, IRP *irp )
-@@ -1736,7 +1737,7 @@ static NTSTATUS query_property( struct disk_device *device, IRP *irp )
+@@ -1763,7 +1764,7 @@ static NTSTATUS query_property( struct disk_device *device, IRP *irp )
              descriptor->Size = len;
              descriptor->DeviceType = FILE_DEVICE_DISK;
              descriptor->DeviceTypeModifier = 0;
@@ -123,7 +123,7 @@ index 3fa159e..b09894f 100644
              descriptor->CommandQueueing = FALSE;
              descriptor->ProductRevisionOffset = 0;
              /* A disc image's drive is a file's, as a mounted image is on Windows. */
-@@ -1944,7 +1945,7 @@ done:
+@@ -2030,7 +2031,7 @@ done:
      return status;
  }
  
@@ -132,7 +132,7 @@ index 3fa159e..b09894f 100644
   * Unmount it and delete the loop device, with UDisks2, which lets the user of
   * the session do both without a password; the drive goes with the device.
   * Anything else is left as it is. */
-@@ -1958,8 +1959,7 @@ static NTSTATUS eject_disc_image( struct disk_device *dev )
+@@ -2044,8 +2045,7 @@ static NTSTATUS eject_disc_image( struct disk_device *dev )
      NTSTATUS status = STATUS_NOT_SUPPORTED;
  
      EnterCriticalSection( &device_section );
@@ -141,9 +141,9 @@ index 3fa159e..b09894f 100644
 +    if (is_disc_image( dev ))
      {
          device = strdup( dev->unix_device );
-         mounted = dev->unix_mount != NULL;
+         mounted = dev->volume && dev->volume->unix_mount;
 diff --git a/dlls/mountmgr.sys/mountmgr.c b/dlls/mountmgr.sys/mountmgr.c
-index 424a316..80a703a 100644
+index 602a17d8b..64573a948 100644
 --- a/dlls/mountmgr.sys/mountmgr.c
 +++ b/dlls/mountmgr.sys/mountmgr.c
 @@ -400,7 +400,7 @@ static void CALLBACK device_op( ULONG_PTR arg1, ULONG_PTR arg2, ULONG_PTR arg3 )

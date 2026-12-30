@@ -33,18 +33,18 @@ as before. The mixer changes only in the XP and ReactOS shells, and only
 when the endpoint volume is the system's.
 Upstream: no: the endpoint volume reaches the system only with WIN4WINE_SETTINGS and the mixer changes are XP-session only; MIXER_GETLINECONTROLSF_ONEBYID finding the line from the control is general and could be split off
 ---
- dlls/mmdevapi/audiovolume.c        | 264 ++++++++++++++++++++++++++++-
- dlls/mmdevapi/mmdevapi_private.h   |   2 +
- dlls/mmdevapi/unixlib.h            |  25 +++
+ dlls/mmdevapi/audiovolume.c        | 269 ++++++++++++++++++++++++++++++++++++-
+ dlls/mmdevapi/mmdevapi_private.h   |   1 +
+ dlls/mmdevapi/unixlib.h            |  25 ++++
  dlls/winealsa.drv/alsa.c           |   4 +
  dlls/winecoreaudio.drv/coreaudio.c |   4 +
  dlls/wineoss.drv/oss.c             |   4 +
- dlls/winepulse.drv/pulse.c         | 181 ++++++++++++++++++++
- dlls/winmm/waveform.c              | 240 ++++++++++++++++++++++++--
- 8 files changed, 710 insertions(+), 14 deletions(-)
+ dlls/winepulse.drv/pulse.c         | 181 +++++++++++++++++++++++++
+ dlls/winmm/waveform.c              | 240 +++++++++++++++++++++++++++++++--
+ 8 files changed, 714 insertions(+), 14 deletions(-)
 
 diff --git a/dlls/mmdevapi/audiovolume.c b/dlls/mmdevapi/audiovolume.c
-index 61efcc89..90ed9ead 100644
+index 61efcc896..fc6da983b 100644
 --- a/dlls/mmdevapi/audiovolume.c
 +++ b/dlls/mmdevapi/audiovolume.c
 @@ -19,6 +19,7 @@
@@ -55,7 +55,7 @@ index 61efcc89..90ed9ead 100644
  
  #include "windef.h"
  #include "winbase.h"
-@@ -39,20 +40,181 @@
+@@ -39,20 +40,186 @@
  
  WINE_DEFAULT_DEBUG_CHANNEL(mmdevapi);
  
@@ -103,7 +103,12 @@ index 61efcc89..90ed9ead 100644
 +    NTSTATUS status;
 +    WCHAR *name;
 +
-+    if (!This->device || FAILED(main_loop_start()))
++    if (!This->device)
++        return E_NOTIMPL;
++    sessions_lock();
++    status = __wine_unix_call(drvs.module_unixlib, main_loop_start, NULL);
++    sessions_unlock();
++    if (status)
 +        return E_NOTIMPL;
 +    memset(&params, 0, sizeof(params));
 +    if ((name = get_application_name()))
@@ -237,7 +242,7 @@ index 61efcc89..90ed9ead 100644
      free(This);
  }
  
-@@ -94,19 +256,58 @@ static ULONG WINAPI AEV_Release(IAudioEndpointVolumeEx *iface)
+@@ -94,19 +261,58 @@ static ULONG WINAPI AEV_Release(IAudioEndpointVolumeEx *iface)
  
  static HRESULT WINAPI AEV_RegisterControlChangeNotify(IAudioEndpointVolumeEx *iface, IAudioEndpointVolumeCallback *notify)
  {
@@ -298,7 +303,7 @@ index 61efcc89..90ed9ead 100644
      return S_OK;
  }
  
-@@ -122,12 +323,18 @@ static HRESULT WINAPI AEV_GetChannelCount(IAudioEndpointVolumeEx *iface, UINT *c
+@@ -122,12 +328,18 @@ static HRESULT WINAPI AEV_GetChannelCount(IAudioEndpointVolumeEx *iface, UINT *c
  static HRESULT WINAPI AEV_SetMasterVolumeLevel(IAudioEndpointVolumeEx *iface, float leveldb, const GUID *ctx)
  {
      AEVImpl *This = impl_from_IAudioEndpointVolumeEx(iface);
@@ -317,7 +322,7 @@ index 61efcc89..90ed9ead 100644
      This->master_vol = leveldb;
  
      return S_OK;
-@@ -135,20 +342,39 @@ static HRESULT WINAPI AEV_SetMasterVolumeLevel(IAudioEndpointVolumeEx *iface, fl
+@@ -135,20 +347,39 @@ static HRESULT WINAPI AEV_SetMasterVolumeLevel(IAudioEndpointVolumeEx *iface, fl
  
  static HRESULT WINAPI AEV_SetMasterVolumeLevelScalar(IAudioEndpointVolumeEx *iface, float level, const GUID *ctx)
  {
@@ -359,7 +364,7 @@ index 61efcc89..90ed9ead 100644
      *leveldb = This->master_vol;
  
      return S_OK;
-@@ -156,9 +382,13 @@ static HRESULT WINAPI AEV_GetMasterVolumeLevel(IAudioEndpointVolumeEx *iface, fl
+@@ -156,9 +387,13 @@ static HRESULT WINAPI AEV_GetMasterVolumeLevel(IAudioEndpointVolumeEx *iface, fl
  
  static HRESULT WINAPI AEV_GetMasterVolumeLevelScalar(IAudioEndpointVolumeEx *iface, float *level)
  {
@@ -373,7 +378,7 @@ index 61efcc89..90ed9ead 100644
      FIXME("stub\n");
      *level = 1.0;
      return S_OK;
-@@ -200,9 +430,22 @@ static HRESULT WINAPI AEV_SetMute(IAudioEndpointVolumeEx *iface, BOOL mute, cons
+@@ -200,9 +435,22 @@ static HRESULT WINAPI AEV_SetMute(IAudioEndpointVolumeEx *iface, BOOL mute, cons
  {
      AEVImpl *This = impl_from_IAudioEndpointVolumeEx(iface);
      HRESULT ret;
@@ -396,7 +401,7 @@ index 61efcc89..90ed9ead 100644
      ret = This->mute == mute ? S_FALSE : S_OK;
  
      This->mute = mute;
-@@ -219,6 +462,9 @@ static HRESULT WINAPI AEV_GetMute(IAudioEndpointVolumeEx *iface, BOOL *mute)
+@@ -219,6 +467,9 @@ static HRESULT WINAPI AEV_GetMute(IAudioEndpointVolumeEx *iface, BOOL *mute)
      if (!mute)
          return E_POINTER;
  
@@ -406,7 +411,7 @@ index 61efcc89..90ed9ead 100644
      *mute = This->mute;
  
      return S_OK;
-@@ -249,9 +495,17 @@ static HRESULT WINAPI AEV_VolumeStepDown(IAudioEndpointVolumeEx *iface, const GU
+@@ -249,9 +500,17 @@ static HRESULT WINAPI AEV_VolumeStepDown(IAudioEndpointVolumeEx *iface, const GU
  
  static HRESULT WINAPI AEV_QueryHardwareSupport(IAudioEndpointVolumeEx *iface, DWORD *mask)
  {
@@ -424,7 +429,7 @@ index 61efcc89..90ed9ead 100644
      FIXME("stub\n");
      return E_NOTIMPL;
  }
-@@ -314,6 +568,8 @@ HRESULT AudioEndpointVolume_Create(MMDevice *parent, IAudioEndpointVolumeEx **pp
+@@ -314,6 +573,8 @@ HRESULT AudioEndpointVolume_Create(MMDevice *parent, IAudioEndpointVolumeEx **pp
          return E_OUTOFMEMORY;
      This->IAudioEndpointVolumeEx_iface.lpVtbl = &AEVImpl_Vtbl;
      This->ref = 1;
@@ -434,23 +439,22 @@ index 61efcc89..90ed9ead 100644
      *ppv = &This->IAudioEndpointVolumeEx_iface;
      return S_OK;
 diff --git a/dlls/mmdevapi/mmdevapi_private.h b/dlls/mmdevapi/mmdevapi_private.h
-index 672d901b..f3ff9595 100644
+index b475d8195..4c22f45f5 100644
 --- a/dlls/mmdevapi/mmdevapi_private.h
 +++ b/dlls/mmdevapi/mmdevapi_private.h
-@@ -126,6 +126,8 @@ extern HRESULT AudioSessionManager_Create(IMMDevice *device, IAudioSessionManage
+@@ -124,6 +124,7 @@ extern HRESULT AudioSessionManager_Create(IMMDevice *device, IAudioSessionManage
  extern HRESULT SpatialAudioClient_Create(IMMDevice *device, ISpatialAudioClient **out);
  
  extern BOOL get_device_name_from_guid( const GUID *guid, char **name, EDataFlow *flow );
 +extern WCHAR *get_application_name(void);
-+extern HRESULT main_loop_start(void);
  extern HRESULT load_devices_from_reg(void);
  extern HRESULT load_driver_devices(EDataFlow flow);
  
 diff --git a/dlls/mmdevapi/unixlib.h b/dlls/mmdevapi/unixlib.h
-index 3df13e93..7cfd2523 100644
+index ddb6bd100..b4c457e07 100644
 --- a/dlls/mmdevapi/unixlib.h
 +++ b/dlls/mmdevapi/unixlib.h
-@@ -311,6 +311,29 @@ struct aux_message_params
+@@ -319,6 +319,29 @@ struct aux_message_params
      UINT *err;
  };
  
@@ -480,7 +484,7 @@ index 3df13e93..7cfd2523 100644
  enum unix_funcs
  {
      process_attach,
-@@ -350,5 +373,7 @@ enum unix_funcs
+@@ -358,5 +381,7 @@ enum unix_funcs
      midi_in_message,
      midi_notify_wait,
      aux_message,
@@ -489,10 +493,10 @@ index 3df13e93..7cfd2523 100644
      funcs_count
  };
 diff --git a/dlls/winealsa.drv/alsa.c b/dlls/winealsa.drv/alsa.c
-index aea4ddfa..10d7dc54 100644
+index fb00809be..4739fb9b3 100644
 --- a/dlls/winealsa.drv/alsa.c
 +++ b/dlls/winealsa.drv/alsa.c
-@@ -2454,6 +2454,8 @@ const unixlib_entry_t __wine_unix_call_funcs[] =
+@@ -2438,6 +2438,8 @@ const unixlib_entry_t __wine_unix_call_funcs[] =
      alsa_midi_in_message,
      alsa_midi_notify_wait,
      alsa_not_implemented,
@@ -501,7 +505,7 @@ index aea4ddfa..10d7dc54 100644
  };
  
  C_ASSERT(ARRAYSIZE(__wine_unix_call_funcs) == funcs_count);
-@@ -2911,6 +2913,8 @@ const unixlib_entry_t __wine_unix_call_wow64_funcs[] =
+@@ -2889,6 +2891,8 @@ const unixlib_entry_t __wine_unix_call_wow64_funcs[] =
      alsa_wow64_midi_in_message,
      alsa_wow64_midi_notify_wait,
      alsa_not_implemented,
@@ -511,10 +515,10 @@ index aea4ddfa..10d7dc54 100644
  
  C_ASSERT(ARRAYSIZE(__wine_unix_call_wow64_funcs) == funcs_count);
 diff --git a/dlls/winecoreaudio.drv/coreaudio.c b/dlls/winecoreaudio.drv/coreaudio.c
-index da2ae2dd..189ddca3 100644
+index 163faff8b..cecf62d3a 100644
 --- a/dlls/winecoreaudio.drv/coreaudio.c
 +++ b/dlls/winecoreaudio.drv/coreaudio.c
-@@ -1817,6 +1817,8 @@ const unixlib_entry_t __wine_unix_call_funcs[] =
+@@ -2227,6 +2227,8 @@ const unixlib_entry_t __wine_unix_call_funcs[] =
      unix_midi_in_message,
      unix_midi_notify_wait,
      unix_not_implemented,
@@ -523,7 +527,7 @@ index da2ae2dd..189ddca3 100644
  };
  
  C_ASSERT(ARRAYSIZE(__wine_unix_call_funcs) == funcs_count);
-@@ -2273,6 +2275,8 @@ const unixlib_entry_t __wine_unix_call_wow64_funcs[] =
+@@ -2677,6 +2679,8 @@ const unixlib_entry_t __wine_unix_call_wow64_funcs[] =
      unix_wow64_midi_in_message,
      unix_wow64_midi_notify_wait,
      unix_not_implemented,
@@ -533,10 +537,10 @@ index da2ae2dd..189ddca3 100644
  
  C_ASSERT(ARRAYSIZE(__wine_unix_call_wow64_funcs) == funcs_count);
 diff --git a/dlls/wineoss.drv/oss.c b/dlls/wineoss.drv/oss.c
-index bcdcc72b..c71be4ac 100644
+index 91c2e3795..757141a74 100644
 --- a/dlls/wineoss.drv/oss.c
 +++ b/dlls/wineoss.drv/oss.c
-@@ -1674,6 +1674,8 @@ const unixlib_entry_t __wine_unix_call_funcs[] =
+@@ -1678,6 +1678,8 @@ const unixlib_entry_t __wine_unix_call_funcs[] =
      oss_midi_in_message,
      oss_midi_notify_wait,
      oss_aux_message,
@@ -545,7 +549,7 @@ index bcdcc72b..c71be4ac 100644
  };
  
  C_ASSERT(ARRAYSIZE(__wine_unix_call_funcs) == funcs_count);
-@@ -2170,6 +2172,8 @@ const unixlib_entry_t __wine_unix_call_wow64_funcs[] =
+@@ -2168,6 +2170,8 @@ const unixlib_entry_t __wine_unix_call_wow64_funcs[] =
      oss_wow64_midi_in_message,
      oss_wow64_midi_notify_wait,
      oss_wow64_aux_message,
@@ -555,10 +559,10 @@ index bcdcc72b..c71be4ac 100644
  
  C_ASSERT(ARRAYSIZE(__wine_unix_call_wow64_funcs) == funcs_count);
 diff --git a/dlls/winepulse.drv/pulse.c b/dlls/winepulse.drv/pulse.c
-index 7c8d872c..5e920939 100644
+index 0539a4601..05cf03d92 100644
 --- a/dlls/winepulse.drv/pulse.c
 +++ b/dlls/winepulse.drv/pulse.c
-@@ -2518,6 +2518,183 @@ static NTSTATUS pulse_midi_get_driver(void *args)
+@@ -2528,6 +2528,183 @@ static NTSTATUS pulse_midi_get_driver(void *args)
      return STATUS_SUCCESS;
  }
  
@@ -742,7 +746,7 @@ index 7c8d872c..5e920939 100644
  const unixlib_entry_t __wine_unix_call_funcs[] =
  {
      pulse_process_attach,
-@@ -2557,6 +2734,8 @@ const unixlib_entry_t __wine_unix_call_funcs[] =
+@@ -2567,6 +2744,8 @@ const unixlib_entry_t __wine_unix_call_funcs[] =
      pulse_not_implemented,
      pulse_not_implemented,
      pulse_not_implemented,
@@ -751,7 +755,7 @@ index 7c8d872c..5e920939 100644
  };
  
  C_ASSERT(ARRAYSIZE(__wine_unix_call_funcs) == funcs_count);
-@@ -3054,6 +3233,8 @@ const unixlib_entry_t __wine_unix_call_wow64_funcs[] =
+@@ -3059,6 +3238,8 @@ const unixlib_entry_t __wine_unix_call_wow64_funcs[] =
      pulse_not_implemented,
      pulse_not_implemented,
      pulse_not_implemented,
@@ -761,7 +765,7 @@ index 7c8d872c..5e920939 100644
  
  C_ASSERT(ARRAYSIZE(__wine_unix_call_wow64_funcs) == funcs_count);
 diff --git a/dlls/winmm/waveform.c b/dlls/winmm/waveform.c
-index fa1c446f..16e03f7d 100644
+index 5b9134da6..da593aa76 100644
 --- a/dlls/winmm/waveform.c
 +++ b/dlls/winmm/waveform.c
 @@ -42,6 +42,8 @@
@@ -785,7 +789,7 @@ index fa1c446f..16e03f7d 100644
      GUID session;
  
      UINT index;
-@@ -2103,6 +2110,110 @@ static WINMM_MMDevice *WINMM_GetMixerMMDevice(HMIXEROBJ hmix, DWORD flags,
+@@ -1951,6 +1958,110 @@ static WINMM_MMDevice *WINMM_GetMixerMMDevice(HMIXEROBJ hmix, DWORD flags,
      return NULL;
  }
  
@@ -896,7 +900,7 @@ index fa1c446f..16e03f7d 100644
  static MMRESULT WINMM_SetupMMDeviceVolume(WINMM_MMDevice *mmdevice)
  {
      IAudioSessionManager *sesman;
-@@ -2125,6 +2236,7 @@ static MMRESULT WINMM_SetupMMDeviceVolume(WINMM_MMDevice *mmdevice)
+@@ -1973,6 +2084,7 @@ static MMRESULT WINMM_SetupMMDeviceVolume(WINMM_MMDevice *mmdevice)
          return MMSYSERR_ERROR;
      }
  
@@ -904,7 +908,7 @@ index fa1c446f..16e03f7d 100644
      IMMDevice_Release(device);
  
      hr = IAudioSessionManager_GetSimpleAudioVolume(sesman, &mmdevice->session,
-@@ -2138,6 +2250,37 @@ static MMRESULT WINMM_SetupMMDeviceVolume(WINMM_MMDevice *mmdevice)
+@@ -1986,6 +2098,37 @@ static MMRESULT WINMM_SetupMMDeviceVolume(WINMM_MMDevice *mmdevice)
      return MMSYSERR_NOERROR;
  }
  
@@ -942,7 +946,7 @@ index fa1c446f..16e03f7d 100644
  static LRESULT MXD_GetControlDetails(WINMM_ControlDetails *details)
  {
      WINMM_MMDevice *mmdevice;
-@@ -2172,7 +2315,10 @@ static LRESULT MXD_GetControlDetails(WINMM_ControlDetails *details)
+@@ -2020,7 +2163,10 @@ static LRESULT MXD_GetControlDetails(WINMM_ControlDetails *details)
              return MMSYSERR_INVALPARAM;
          }
  
@@ -954,7 +958,7 @@ index fa1c446f..16e03f7d 100644
          if(FAILED(hr)){
              WARN("GetMasterVolume failed: %08lx\n", hr);
              LeaveCriticalSection(&mmdevice->lock);
-@@ -2181,6 +2327,12 @@ static LRESULT MXD_GetControlDetails(WINMM_ControlDetails *details)
+@@ -2029,6 +2175,12 @@ static LRESULT MXD_GetControlDetails(WINMM_ControlDetails *details)
  
          udet = (MIXERCONTROLDETAILS_UNSIGNED*)control->paDetails;
          udet->dwValue = vol * ((unsigned int)0xFFFF);
@@ -967,7 +971,7 @@ index fa1c446f..16e03f7d 100644
      }else if(control->dwControlID == 1){
          BOOL mute;
          MIXERCONTROLDETAILS_BOOLEAN *bdet;
-@@ -2191,7 +2343,10 @@ static LRESULT MXD_GetControlDetails(WINMM_ControlDetails *details)
+@@ -2039,7 +2191,10 @@ static LRESULT MXD_GetControlDetails(WINMM_ControlDetails *details)
              return MMSYSERR_INVALPARAM;
          }
  
@@ -979,7 +983,7 @@ index fa1c446f..16e03f7d 100644
          if(FAILED(hr)){
              WARN("GetMute failed: %08lx\n", hr);
              LeaveCriticalSection(&mmdevice->lock);
-@@ -2200,7 +2355,12 @@ static LRESULT MXD_GetControlDetails(WINMM_ControlDetails *details)
+@@ -2048,7 +2203,12 @@ static LRESULT MXD_GetControlDetails(WINMM_ControlDetails *details)
  
          bdet = (MIXERCONTROLDETAILS_BOOLEAN*)control->paDetails;
          bdet->fValue = mute;
@@ -993,7 +997,7 @@ index fa1c446f..16e03f7d 100644
          FIXME("What should the sw-side mixer controls map to?\n");
      }else{
          LeaveCriticalSection(&mmdevice->lock);
-@@ -2254,8 +2414,18 @@ static LRESULT MXD_SetControlDetails(WINMM_ControlDetails *details)
+@@ -2102,8 +2262,18 @@ static LRESULT MXD_SetControlDetails(WINMM_ControlDetails *details)
          }
  
          vol = udet->dwValue / 65535.f;
@@ -1013,7 +1017,7 @@ index fa1c446f..16e03f7d 100644
          if(FAILED(hr)){
              WARN("SetMasterVolume failed: %08lx\n", hr);
              LeaveCriticalSection(&mmdevice->lock);
-@@ -2274,13 +2444,16 @@ static LRESULT MXD_SetControlDetails(WINMM_ControlDetails *details)
+@@ -2122,13 +2292,16 @@ static LRESULT MXD_SetControlDetails(WINMM_ControlDetails *details)
          bdet = (MIXERCONTROLDETAILS_BOOLEAN*)control->paDetails;
          mute = bdet->fValue;
  
@@ -1032,7 +1036,7 @@ index fa1c446f..16e03f7d 100644
          FIXME("What should the sw-side mixer controls map to?\n");
      }else{
          LeaveCriticalSection(&mmdevice->lock);
-@@ -2394,6 +2567,8 @@ static LRESULT CALLBACK WINMM_DevicesMsgProc(HWND hwnd, UINT msg, WPARAM wparam,
+@@ -2242,6 +2415,8 @@ static LRESULT CALLBACK WINMM_DevicesMsgProc(HWND hwnd, UINT msg, WPARAM wparam,
          return MXD_GetControlDetails((WINMM_ControlDetails*)wparam);
      case MXDM_SETCONTROLDETAILS:
          return MXD_SetControlDetails((WINMM_ControlDetails*)wparam);
@@ -1041,7 +1045,7 @@ index fa1c446f..16e03f7d 100644
      case DRV_QUERYDEVICEINTERFACESIZE:
      case DRV_QUERYDEVICEINTERFACE:
          return DRV_QueryDeviceInterface((WINMM_QueryInterfaceInfo*)wparam);
-@@ -3821,6 +3996,27 @@ UINT WINAPI mixerOpen(LPHMIXER lphMix, UINT uDeviceID, DWORD_PTR dwCallback,
+@@ -3676,6 +3851,27 @@ UINT WINAPI mixerOpen(LPHMIXER lphMix, UINT uDeviceID, DWORD_PTR dwCallback,
  
      ++mmdevice->mixer_count;
  
@@ -1069,7 +1073,7 @@ index fa1c446f..16e03f7d 100644
      return MMSYSERR_NOERROR;
  }
  
-@@ -3829,8 +4025,18 @@ UINT WINAPI mixerOpen(LPHMIXER lphMix, UINT uDeviceID, DWORD_PTR dwCallback,
+@@ -3684,8 +3880,18 @@ UINT WINAPI mixerOpen(LPHMIXER lphMix, UINT uDeviceID, DWORD_PTR dwCallback,
   */
  UINT WINAPI mixerClose(HMIXER hMix)
  {
@@ -1088,7 +1092,7 @@ index fa1c446f..16e03f7d 100644
      return MMSYSERR_NOERROR;
  }
  
-@@ -4086,7 +4292,8 @@ UINT WINAPI mixerGetLineControlsW(HMIXEROBJ hmix, LPMIXERLINECONTROLSW lpmlcW,
+@@ -3937,7 +4143,8 @@ UINT WINAPI mixerGetLineControlsW(HMIXEROBJ hmix, LPMIXERLINECONTROLSW lpmlcW,
              return MMSYSERR_INVALPARAM;
          if(lpmlcW->cbmxctrl < sizeof(MIXERCONTROLW))
              return MMSYSERR_INVALPARAM;
@@ -1098,7 +1102,7 @@ index fa1c446f..16e03f7d 100644
              return MIXERR_INVALLINE;
          WINMM_GetVolumeLineControl(mmdevice, lpmlcW->dwLineID,
                  &lpmlcW->pamxctrl[0], fdwControls);
-@@ -4098,6 +4305,13 @@ UINT WINAPI mixerGetLineControlsW(HMIXEROBJ hmix, LPMIXERLINECONTROLSW lpmlcW,
+@@ -3949,6 +4156,13 @@ UINT WINAPI mixerGetLineControlsW(HMIXEROBJ hmix, LPMIXERLINECONTROLSW lpmlcW,
              return MMSYSERR_INVALPARAM;
          if(lpmlcW->cbmxctrl < sizeof(MIXERCONTROLW))
              return MMSYSERR_INVALPARAM;
@@ -1112,7 +1116,7 @@ index fa1c446f..16e03f7d 100644
          if(lpmlcW->dwLineID != 0 && lpmlcW->dwLineID != 0xFFFF0000)
              return MIXERR_INVALLINE;
          if(lpmlcW->dwControlID == 0)
-@@ -4112,7 +4326,8 @@ UINT WINAPI mixerGetLineControlsW(HMIXEROBJ hmix, LPMIXERLINECONTROLSW lpmlcW,
+@@ -3963,7 +4177,8 @@ UINT WINAPI mixerGetLineControlsW(HMIXEROBJ hmix, LPMIXERLINECONTROLSW lpmlcW,
              return MMSYSERR_INVALPARAM;
          if(lpmlcW->cbmxctrl < sizeof(MIXERCONTROLW))
              return MMSYSERR_INVALPARAM;
@@ -1122,7 +1126,7 @@ index fa1c446f..16e03f7d 100644
              return MIXERR_INVALLINE;
          if(lpmlcW->dwControlType == MIXERCONTROL_CONTROLTYPE_VOLUME)
              return WINMM_GetVolumeLineControl(mmdevice, lpmlcW->dwLineID,
-@@ -4133,7 +4348,7 @@ static UINT WINMM_GetSourceLineInfo(WINMM_MMDevice *mmdevice, UINT mmdev_index,
+@@ -3984,7 +4199,7 @@ static UINT WINMM_GetSourceLineInfo(WINMM_MMDevice *mmdevice, UINT mmdev_index,
      if(mmdevice->in_caps.szPname[0] != '\0')
          is_out = FALSE;
  
@@ -1131,7 +1135,7 @@ index fa1c446f..16e03f7d 100644
          return MIXERR_INVALLINE;
  
      info->dwDestination = 0;
-@@ -4178,7 +4393,7 @@ static UINT WINMM_GetDestinationLineInfo(WINMM_MMDevice *mmdevice,
+@@ -4029,7 +4244,7 @@ static UINT WINMM_GetDestinationLineInfo(WINMM_MMDevice *mmdevice,
      info->dwSource = 0xFFFFFFFF;
      info->dwLineID = 0xFFFF0000;
      info->fdwLine = MIXERLINE_LINEF_ACTIVE;
@@ -1140,7 +1144,7 @@ index fa1c446f..16e03f7d 100644
      info->cControls = 2;
  
      LoadStringW(hWinMM32Instance, IDS_VOLUME, info->szShortName, MIXER_SHORT_NAME_CHARS);
-@@ -4202,6 +4417,11 @@ static UINT WINMM_GetDestinationLineInfo(WINMM_MMDevice *mmdevice,
+@@ -4053,6 +4268,11 @@ static UINT WINMM_GetDestinationLineInfo(WINMM_MMDevice *mmdevice,
                  sizeof(info->Target.szPname));
      }
  

@@ -3,12 +3,15 @@
 // stage calls State and Stage.
 //
 //	w4w extras PREFIX [--wine WINE]   apply (scripts/setup.sh runs it)
+//	w4w extras PREFIX --if-needed     the same, but only copy files when nothing
+//	                                  but our help pages has changed
 //	w4w extras PREFIX --check WINE    exit 1 when they need applying again
 //	w4w extras PREFIX --stage         put XP's files back after a Wine update
 package extras
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
@@ -16,6 +19,7 @@ import (
 	osuser "os/user"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -54,9 +58,11 @@ path as columns and in the task pane's Details section of folder windows, and
 "Open in Linux Terminal" on folders, drives and folder windows' backgrounds
 (linuxcols.dll, linux-launch.exe); "Mount" on .iso files, which makes a disc
 image a CD drive, and on .img, .ima and .vfd files, which makes a floppy disk's
-image A: (linux-launch.exe, iso-mount); network drives over SMB, with
-XP's Map Network Drive and Disconnect dialogs and a network provider of ours
-(lunaticnp.dll, smb-connect); XP's Sharing tab, which shares folders through
+image A: (linux-launch.exe, iso-mount); Send To's Desktop, Mail Recipient and My
+Documents, and mail through the Linux mail program (sendmail.dll, lunaticmapi.dll,
+compose-mail, plans/send-to.md); network drives over SMB,
+WebDAV, NFS, SFTP and FTP, with XP's Map Network Drive and Disconnect dialogs and a
+network provider of ours for each (lunaticnp.c, net-connect; plans/network-folders.md); XP's Sharing tab, which shares folders through
 Samba (ntshrui.dll, lunaticshare.dll, smb-share); our Compatibility tab in
 a program's Properties (lunaticcompat.dll, plans/compatibility-tab.md); Control Panel's User
 Accounts, which opens XP's accounts dialog (our nusrmgr.cpl); Control Panel's
@@ -66,14 +72,21 @@ and Language Options, whose input languages the session's keyboard layout follow
 for programs with an Access database (plans/jet.md); XP's accessories and games
 (Paint, Calculator, WordPad, Solitaire, Pinball ...) from the INFs of XP's
 optional components, and the New menu's items (w4w xp-components,
-plans/accessories.md); XP's Management Console with our Linux Services
+plans/accessories.md), with Outlook Express and the Address Book, which Outlook
+needs too (plans/outlook.md); XP's Management Console with our Linux Services
 (lunaticsvc.dll, linux-services, plans/mmc.md) and XP's Services, Shared Folders and Event
 Viewer (lunaticevents.dll, linux-events); XP's Scheduled Tasks and Backup;
 our Windows Firewall (firewall.cpl, firewall) and XP's Security Center and
-Automatic Updates (our wscui.cpl and wuaucpl.cpl, security; plans/control-panel.md). This applies them to a prefix made by w4w create, with
+Automatic Updates (our wscui.cpl and wuaucpl.cpl, security; plans/control-panel.md);
+XP's Certificates, which changes Linux's too (lunaticcerts.dll, certificates;
+plans/certificates.md); XP's CD Writing Wizard on our IMAPI server (imapi.exe,
+disc-burn; plans/disc-burning.md); and
+lx, which runs Linux programs in the Command Prompt (lx.exe, lx-run; plans/lx.md). This applies them to a prefix made by w4w create, with
 w4w xp-prefix's own code, and again when they change.
 
   w4w extras PREFIX --wine WINE      apply (scripts/setup.sh runs it)
+  w4w extras PREFIX --if-needed      the same, but only copy files when nothing
+                                     but our help pages has changed
   w4w extras PREFIX --check WINE     exit 1 when they need applying again
   w4w extras PREFIX --stage          put XP's files back after a Wine update
 `
@@ -85,11 +98,11 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "102"
+const Version = "118"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
-const monoVersion = "10.4.1"
+const monoVersion = "11.3.0"
 
 // monoState is what the marker says once Wine Mono is registered.
 const monoState = " mono-" + monoVersion
@@ -103,13 +116,16 @@ const Marker = ".xp-extras"
 var (
 	// What goes from .local/bridge to C:\xp\bin.
 	helpers = []string{"xptray.exe", "autoplay.exe", "startmenu.exe", "iexplore.exe", "linux-links.exe", "linux-launch.exe",
-		"linuxcols.dll", "iso-mount", "iso-disc.ico", "floppy-image.ico", "lunaticnp.dll", "smb-connect", "lunaticshare.dll",
+		"linuxcols.dll", "iso-mount", "iso-disc.ico", "floppy-image.ico", "lunaticnp.dll", "lunaticnp-web.dll",
+		"lunaticnp-nfs.dll", "lunaticnp-sftp.dll", "lunaticnp-ftp.dll", "net-connect", "lunaticshare.dll",
 		"smb-share", "lunaticaccounts.dll", "account", "lunaticsynth.dll", "lunaticcompat.dll", "floppy-format",
 		"lunaticsvc.dll", "linux-services", "linux-services.msc", "linux-services.ico", "lunaticevents.dll", "linux-events", "firewall", "security",
+		"lunaticcerts.dll", "certificates", "imapi.exe", "imapips.dll", "disc-burn", "lunaticmapi.dll", "compose-mail",
 		"system-restore"}
-	// The Python helpers that C programs took over, taken out of C:\xp\bin.
+	// The Python helpers that C programs took over, and smb-connect, which became
+	// net-connect, taken out of C:\xp\bin.
 	oldHelpers = []string{"iso_mount.py", "smb_connect.py", "smb_share.py", "posix_acl.py", "wine_dacl.py",
-		"account.py"}
+		"account.py", "smb-connect"}
 	// What goes from .local/bridge to the system directory: our nusrmgr.cpl
 	// (xp-explorer/helpers/lunaticusers.c), Control Panel's User Accounts, which
 	// opens XP's dialog in netplwiz.dll in place of XP's HTML panel; our
@@ -124,9 +140,11 @@ var (
 	// our shrpubw.exe and ntbackup.exe (xp-explorer/helpers/beside.c), which start
 	// XP's wizard for a new share and XP's Backup from where they are;
 	// and our wscui.cpl (xp-explorer/helpers/lunaticwsc.c), which opens XP's Security Center,
-	// and our wuaucpl.cpl (lunaticwu.c), its Automatic Updates.
+	// and our wuaucpl.cpl (lunaticwu.c), its Automatic Updates;
+	// and lx.exe with its Linux half lx-run (session/lx.c, plans/lx.md), which run
+	// Linux programs in the Command Prompt: cmd.exe finds lx here by its name.
 	systemHelpers = []string{"nusrmgr.cpl", "systray.exe", "helpctr.exe", "bthprops.cpl", "fmifs.dll", "firewall.cpl", "shrpubw.exe",
-		"ntbackup.exe", "wscui.cpl", "wuaucpl.cpl"}
+		"ntbackup.exe", "wscui.cpl", "wuaucpl.cpl", "lx.exe", "lx-run"}
 	// Where XP has its helpctr.exe, and where XP's Security Center looks for it.
 	helpCenter = "drive_c/windows/pchealth/helpctr/binaries"
 	// Stand-ins for XP programs LunaticOS lacks (xp-explorer/helpers/notimpl.c,
@@ -136,6 +154,17 @@ var (
 	// XP's own Power Options (SETTINGS) replaced the powercfg.cpl stand-in.
 	standIns = []string{"hnetwiz.dll", "wzcdlg.dll", "netshell.dll", "ncpa.cpl", "telephon.cpl"}
 )
+
+// networkProviders are our network providers (xp-explorer/helpers/lunaticnp.c),
+// one DLL for each protocol, with the names that XP's shell shows: those of XP's
+// ntlanman.dll and WebDAV client and of Services for UNIX, and two of ours.
+var networkProviders = []struct{ dll, name string }{
+	{"lunaticnp", "Microsoft Windows Network"},
+	{"lunaticnp-web", "Web Client Network"},
+	{"lunaticnp-nfs", "NFS Network"},
+	{"lunaticnp-sftp", "SFTP Network"},
+	{"lunaticnp-ftp", "FTP Network"},
+}
 
 // help is LunaticOS's Help and Support pages (xp-explorer/help), to C:\xp\help.
 func help() string { return filepath.Join(root(), "xp-explorer/help") }
@@ -181,9 +210,6 @@ const (
 	// XP's SP2 strings (assets/tray), in the system directory where XP's shell32
 	// looks for them: a network drive's name, "share on 'server'", among them.
 	sp2Strings = "xpsp2res.dll"
-	// Our network provider (xp-explorer/helpers/lunaticnp.c): its service key, and
-	// the name XP's ntlanman.dll has, which XP's shell shows.
-	networkProvider = "lunaticnp"
 	// Where XP has an icon handler that this prefix lacks: shell32's TrueType icon
 	// for fontext.dll's, and a screen saver's own icon, as a program's.
 	trueTypeIcon = `%SystemRoot%\system32\shell32.dll,-156`
@@ -297,7 +323,7 @@ var (
 	fileTypeIcons  = map[string]string{"ttffile": trueTypeIcon, "ttcfile": trueTypeIcon, "otffile": trueTypeIcon, "scrfile": "%1"}
 	perceivedTypes = []string{"audio", "video", "text"}
 	webPageIcon    = `%ProgramFiles%\Internet Explorer\iexplore.exe,1`
-	shellZones     = [][3]int{{0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {1, 1, 0}, {3, 1, 0}}
+	shellZones     = [][4]int{{0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {1, 1, 0, 1}, {3, 1, 0, 1}}
 	// urlmon.dll's names of the security zones 0 to 4 (its REGINST's strings).
 	zoneNames = []string{"local", "intranet", "trusted", "internet", "untrusted"}
 	// Wine's languages of the prefix languages, for tz-names.exe.
@@ -436,13 +462,17 @@ func registry(language string) *xpprefix.Reg {
 	}
 	// Wine's zones lack these, and its urlmon fails the check without them. XP's
 	// shell32 asks before it opens a file system item such as the desktop's My
-	// Documents, and drops the click and the context menu without a word. HKCU,
-	// where Internet Options writes, still comes first.
+	// Documents, and drops the click and the context menu without a word. 180D
+	// (URLACTION_SHELL_SECURE_DRAGSOURCE, HIVESFT.INF) it asks when files are
+	// dropped, and drops those the same way: nothing could be dragged. HKCU, where
+	// Internet Options writes, still comes first.
 	for zone, policies := range shellZones {
-		for i, action := range []string{"1806", "1807", "1808"} {
+		for i, action := range []string{"1806", "1807", "1808", "180D"} {
 			r.Add(fmt.Sprintf(`%s\%d`, zonesKey, zone), action, fmt.Sprint(policies[i]), "REG_DWORD")
 		}
 	}
+	// shell32 has Send To, but its own registration puts it in no menu.
+	r.Add(`HKCR\AllFilesystemObjects\shellex\ContextMenuHandlers\Send To`, def, "{7BA4C740-9E81-11CF-99D3-00AA004AE837}")
 	// XP's task pane on the left of folder windows ("Use common tasks in folders").
 	r.Add(advanced, "WebView", "1", "REG_DWORD")
 	r.Add(advanced, "Start_ShowRun", "1", "REG_DWORD")
@@ -483,8 +513,9 @@ func registry(language string) *xpprefix.Reg {
 	netconn := `HKCR\CLSID\` + networkConnections + `\InprocServer32`
 	r.Add(netconn, def, `C:\windows\syswow64\ncpa.cpl`)
 	r.Add(netconn, "ThreadingModel", "Apartment")
-	// "E-mail this file" drops the files on XP's Mail Recipient (sendmail.dll, not here):
-	// the same helper answers with "Not implemented yet." (dead-ends.md task 7).
+	// "E-mail this file" drops the files on XP's Mail Recipient (sendmail.dll). Without it in
+	// the extraction, the same helper answers with "Not implemented yet." (dead-ends.md task 7);
+	// sendTo() registers XP's over it.
 	mail := `HKCR\CLSID\` + mailRecipient
 	r.Add(mail, def, "Mail Recipient")
 	r.Add(mail+`\InprocServer32`, def, `C:\windows\syswow64\wzcdlg.dll`)
@@ -542,10 +573,23 @@ func registry(language string) *xpprefix.Reg {
 	r.Add(floppy+`\shell\mount`, def, word("&Mount"))
 	r.Add(floppy+`\shell\mount\command`, def, `"C:\xp\bin\linux-launch.exe" --mount-iso "%1"`)
 	// Network drives: Wine's mpr.dll loads the providers of this list.
-	service := `HKLM\System\CurrentControlSet\Services\` + networkProvider
-	r.Add(service+`\NetworkProvider`, "Name", "Microsoft Windows Network")
-	r.Add(service+`\NetworkProvider`, "ProviderPath", `C:\xp\bin\lunaticnp.dll`)
-	r.Add(`HKLM\System\CurrentControlSet\Control\NetworkProvider\Order`, "ProviderOrder", networkProvider)
+	var order []string
+	for _, provider := range networkProviders {
+		service := `HKLM\System\CurrentControlSet\Services\` + provider.dll + `\NetworkProvider`
+		r.Add(service, "Name", provider.name)
+		r.Add(service, "ProviderPath", `C:\xp\bin\`+provider.dll+".dll")
+		order = append(order, provider.dll)
+	}
+	r.Add(`HKLM\System\CurrentControlSet\Control\NetworkProvider\Order`, "ProviderOrder", strings.Join(order, ","))
+	// Their addresses, typed in Run or the address bar or clicked as a link.
+	// http and https stay the browser's, WebDAV or not.
+	for _, protocol := range []string{"sftp", "ftp", "nfs", "dav", "davs"} {
+		key := `HKCR\` + protocol
+		r.Add(key, def, "URL:"+strings.ToUpper(protocol)+" Protocol")
+		r.Add(key, "URL Protocol", "")
+		r.Add(key+`\DefaultIcon`, def, `C:\xp\native\shell32.dll,85`)
+		r.Add(key+`\shell\open\command`, def, `"C:\xp\bin\linux-launch.exe" --open-folder "%1"`)
+	}
 	if language == "ja" {
 		// Japanese text in a font without it (Notepad's FixedSys): Windows
 		// takes the characters from MS Gothic; Wine's Uniscribe, which edit
@@ -693,6 +737,38 @@ func securityRegistry() *xpprefix.Reg {
 	return r
 }
 
+// XP's CD burning (shell32): the class of its burning object, with the items in a CD
+// drive's menu, folder and Properties, and that of the folder where files wait.
+const (
+	cdBurn    = "{fbeb8a05-beee-4442-804e-409d6c4515e9}"
+	cdStaging = "{00da2f99-f2a6-40c2-b770-a920f8e44abc}"
+	// MSDiscMasterObj, which our IMAPI server serves (xp-explorer/helpers/imapi.c).
+	discMaster = "{520cca63-51a5-11d3-9144-00104ba11c5e}"
+	// The proxies that carry its calls between two programs.
+	discProxies = `C:\xp\bin\imapips.dll`
+)
+
+// burningRegistry is what XP's setup writes for burning CDs (HIVECLS.INF and HIVESFT.INF) and
+// shell32's own registration does not, and our IMAPI server (plans/disc-burning.md). All of it is
+// for 32-bit programs. Which drive is the recorder the shell finds out by itself.
+func burningRegistry() *xpprefix.Reg {
+	r := xpprefix.NewReg()
+	classes, software := `HKLM\Software\Wow6432Node\Classes\CLSID\`, `HKLM\Software\Wow6432Node\Microsoft\Windows\CurrentVersion\`
+	r.Add(classes+cdStaging+`\InprocServer32`, def, `C:\windows\system32\shell32.dll`)
+	r.Add(classes+cdStaging+`\InprocServer32`, "ThreadingModel", "Apartment")
+	for _, handlers := range []string{"ContextMenuHandlers", "PropertySheetHandlers", "FolderExtensions"} {
+		r.Add(`HKCR\Drive\shellex\`+handlers+`\`+cdBurn, def, "")
+	}
+	r.Add(`HKCR\Drive\shellex\FolderExtensions\`+cdBurn, "DriveMask", "32", "REG_DWORD") // 1 << DRIVE_CDROM
+	for _, system := range []string{"UDF", "CDUDF", "CDUDFRW", "UDFREADR", "UDF1.50"} {
+		r.Add(software+`Explorer\CD Burning\ExcludedFS`, system, "")
+	}
+	r.Add(software+"ShellServiceObjectDelayLoad", "CDBurn", cdBurn)
+	r.Add(classes+discMaster, def, "Microsoft IMAPI CD Burning")
+	r.Add(classes+discMaster+`\LocalServer32`, def, `C:\xp\bin\imapi.exe`)
+	return r
+}
+
 // hasDirectPlay is whether XP's DirectPlay was extracted.
 func hasDirectPlay(assets string) bool {
 	for _, name := range directPlay {
@@ -730,15 +806,28 @@ const (
 // image lists that Wine's comctl32 cannot read, so ours are made from Linux
 // Services' (consoleFile). They go into both system directories: the shell
 // finds them in the 32-bit one, and MMC, which knows 64-bit Windows, opens that
-// path in the other.
-var consoles = []struct{ title, dll, snapin, id, file, icon, description string }{
+// path in the other. A state is what the snap-in keeps in its file, in base64. One
+// without a description has no link in Administrative Tools, only its name for Run, as on XP.
+var consoles = []struct{ title, dll, snapin, id, file, icon, state, description string }{
 	{"Services", "filemgmt.dll", "{58221C66-EA27-11CF-ADCF-00AA00A80033}", "{6D2A7F14-3C0E-4B7E-9D55-1F0E528A7701}",
-		"services.msc", `C:\xp\mmc\filemgmt.dll|0`, "Start, stop, and configure Windows services."},
+		"services.msc", `C:\xp\mmc\filemgmt.dll|0`, "", "Start, stop, and configure Windows services."},
 	{"Shared Folders", "filemgmt.dll", "{58221C65-EA27-11CF-ADCF-00AA00A80033}", "{6D2A7F15-3C0E-4B7E-9D55-1F0E528A7701}",
-		"fsmgmt.msc", `C:\xp\mmc\filemgmt.dll|1`, "See who uses this computer's shared folders and their open files."},
+		"fsmgmt.msc", `C:\xp\mmc\filemgmt.dll|1`, "", "See who uses this computer's shared folders and their open files."},
 	{"Event Viewer", "els.dll", "{975797FC-4E2A-11D0-B702-00C04FD8DBF7}", "{6D2A7F16-3C0E-4B7E-9D55-1F0E528A7701}",
-		"eventvwr.msc", `C:\xp\mmc\els.dll|0`, "Display the messages of the Linux system and its programs."},
+		"eventvwr.msc", `C:\xp\mmc\els.dll|0`, "", "Display the messages of the Linux system and its programs."},
+	// Without a state the certificates are the current user's, which count for Windows
+	// programs only; the computer's are those of Linux (plans/certificates.md).
+	{"Certificates", "certmgr.dll", certificatesSnapin, "{6D2A7F17-3C0E-4B7E-9D55-1F0E528A7701}",
+		"certmgr.msc", "", "", ""},
+	{"Certificates", "certmgr.dll", certificatesSnapin, "{6D2A7F18-3C0E-4B7E-9D55-1F0E528A7701}",
+		"certlm.msc", `C:\xp\mmc\certmgr.dll|0`, localComputer, "See and change which certificates this computer trusts."},
 }
+
+const (
+	certificatesSnapin = "{53D6AB1D-2488-11D1-A28C-00C04FB94F17}"
+	// "Computer account", "Local computer", as the snap-in's own wizard saves them.
+	localComputer = "EScAAGUAAAAAAAIAAAAAAAAAAAAAAAAAAgAAAAAAAgAAAAAA"
+)
 
 // The IDs in linux-services.msc that another console has others for: the
 // file's own, and the snap-in's.
@@ -747,7 +836,13 @@ const servicesConsole = "{6D2A7F12-3C0E-4B7E-9D55-1F0E528A7701}"
 // consoleFile makes a console of the text of linux-services.msc: another
 // snap-in under another title. Without the Extended view, a web page beside
 // the list, which stays empty here.
-func consoleFile(text, title, snapin, id string) string {
+func consoleFile(text, title, snapin, id, state string) string {
+	if state != "" {
+		text = strings.Replace(text, "            <ComponentDatas/>\n", "            <ComponentDatas>\n              <ComponentData>\n"+
+			`                <GUID Name="Snapin">`+snapin+"</GUID>\n"+`                <Stream BinaryRefIndex="1"/>`+
+			"\n              </ComponentData>\n            </ComponentDatas>\n", 1)
+		text = strings.Replace(text, "  </BinaryStorage>", "    <Binary>\n"+state+"\n    </Binary>\n  </BinaryStorage>", 1)
+	}
 	return strings.NewReplacer(servicesConsole, id, servicesSnapin, snapin, "Linux Services", title,
 		`AllExtensionsEnabled="true"/>`, `AllExtensionsEnabled="false"><Extensions/></Snapin>`).Replace(text)
 }
@@ -764,6 +859,20 @@ func eventLogRegistry() string {
 		r.AddMulti(service+`\`+log, "Sources", nil)
 	}
 	return r.Text() + "[-HKEY_LOCAL_MACHINE\\System\\CurrentControlSet\\Services\\Eventlog\\Parameters]\r\n\r\n"
+}
+
+// rootStoreRegistry names our provider of the computer's trusted certificates
+// (xp-explorer/helpers/lunaticcerts.c, Wine patch L0082), and makes the
+// certificate stores that every XP has: Certificates lists those that have a key.
+func rootStoreRegistry() string {
+	r := xpprefix.NewReg()
+	r.Add(`HKLM\Software\win4wine`, "RootStoreProvider", `C:\xp\bin\lunaticcerts.dll`)
+	for _, store := range []string{"MY", "Root", "Trust", "CA", "TrustedPublisher", "Disallowed", "AuthRoot", "TrustedPeople"} {
+		for _, hive := range []string{"HKCU", "HKLM"} {
+			r.AddKey(hive + `\Software\Microsoft\SystemCertificates\` + store)
+		}
+	}
+	return r.Text()
 }
 
 // hasConsole is whether XP's Management Console was extracted.
@@ -825,36 +934,70 @@ func installConsole(assets, prefix, wine string) {
 	}
 	// The DLL starts "mmc.exe -32 -RegServer" and does not wait for it: that one
 	// would write its .msc class over ours.
-	server := filepath.Join(filepath.Dir(xputil.Which(wine)), "wineserver")
-	xputil.Run(e, false, 60*time.Second, server, "-w")
+	if !waitFor(60*time.Second, func(command string) bool {
+		return strings.Contains(command, "mmc.exe") && strings.Contains(command, "-RegServer")
+	}) {
+		fmt.Println("* mmc.exe did not finish registering")
+	}
 	// "Run as...", which it adds, has nobody to run it as.
-	regedit(wine, prefix, "Windows Registry Editor Version 5.00\r\n\r\n[-HKEY_CLASSES_ROOT\\MSCFile\\shell\\RunAs]\r\n\r\n")
-	regedit(wine, prefix, consoleRegistry().Text())
+	texts := []string{"Windows Registry Editor Version 5.00\r\n\r\n[-HKEY_CLASSES_ROOT\\MSCFile\\shell\\RunAs]\r\n\r\n",
+		consoleRegistry().Text(), eventLogRegistry(), rootStoreRegistry()}
+	regedits(wine, prefix, append(texts, adminToolsRegistry(assets)...)...)
 	xpprefix.SaveShortcut(wine, prefix, env(prefix), xpprefix.AccessoryLink(assets, prefix, "system", "Linux Services.lnk"),
 		`C:\xp\mmc\mmc.exe`, `/32 "C:\xp\bin\linux-services.msc"`, `C:\xp\mmc`, `C:\xp\bin\linux-services.ico`,
 		"Starts and stops the services of the Linux system")
-
-	regedit(wine, prefix, eventLogRegistry())
-	for _, text := range adminToolsRegistry(assets) {
-		regedit(wine, prefix, text)
-	}
 	text, err := os.ReadFile(filepath.Join(bridge(), "linux-services.msc"))
 	must(err)
+	var dlls []string
 	for _, c := range consoles {
 		if !pyshutil.IsFile(filepath.Join(assets, "mmc", c.dll)) {
 			fmt.Printf("* Left out: %s, which was not extracted\n", c.title)
 			continue
 		}
-		if code := xputil.Run(e, false, 0, wine, `C:\windows\syswow64\regsvr32.exe`, "/s", `C:\xp\mmc\`+c.dll); code != 0 {
-			fmt.Printf("* %s did not register (regsvr32 returned %d)\n", c.dll, code)
+		title := c.title
+		if c.state == localComputer {
+			title += " (Local Computer)" // as the snap-in calls it when it is added by hand
+		}
+		if dll := `C:\xp\mmc\` + c.dll; !slices.Contains(dlls, dll) {
+			dlls = append(dlls, dll)
 		}
 		// Where XP has them, so that Run finds them by name.
 		for _, system := range []string{"syswow64", "system32"} {
 			must(xputil.WriteText(filepath.Join(prefix, "drive_c/windows", system, c.file),
-				consoleFile(string(text), c.title, c.snapin, c.id)))
+				consoleFile(string(text), title, c.snapin, c.id, c.state)))
+		}
+		if c.description == "" {
+			continue
 		}
 		xpprefix.SaveShortcut(wine, prefix, env(prefix), xpprefix.AdministrativeLink(c.title+".lnk"),
 			`C:\xp\mmc\mmc.exe`, `/32 "C:\windows\system32\`+c.file+`"`, `C:\xp\mmc`, c.icon, c.description)
+	}
+	xputil.RegisterDLLs(e, wine, notRegistered, dlls...)
+}
+
+// notRegistered tells which DLL regsvr32 could not register.
+func notRegistered(dll string, code int) {
+	fmt.Printf("* %s did not register (regsvr32 returned %d)\n", dll[strings.LastIndex(dll, `\`)+1:], code)
+}
+
+// waitFor waits until none of this user's programs has a command line that
+// MATCHES, and tells whether that was before TIMEOUT.
+func waitFor(timeout time.Duration, matches func(command string) bool) bool {
+	for end := time.Now().Add(timeout); ; time.Sleep(50 * time.Millisecond) {
+		running := false
+		for _, path := range pyshutil.Glob("/proc", "[0-9]*") {
+			// Another user's, or one that has just ended, is empty
+			if command, err := os.ReadFile(filepath.Join(path, "cmdline")); err == nil && matches(string(command)) {
+				running = true
+				break
+			}
+		}
+		if !running {
+			return true
+		}
+		if time.Now().After(end) {
+			return false
+		}
 	}
 }
 
@@ -913,6 +1056,86 @@ func installTasks(assets, prefix, wine string) {
 	xpprefix.SaveShortcut(wine, prefix, env(prefix), xpprefix.AccessoryLink(assets, prefix, "system", "Scheduled Tasks.lnk"),
 		`C:\xp\xp-explorer.exe`, `::{20D04FE0-3AEA-1069-A2D8-08002B30309D}\::{21EC2020-3AEA-1069-A2DD-08002B30309D}\::`+tasksFolder,
 		"", tasksDLL+"|-100", "Schedules programs to run at a time you choose")
+}
+
+// Windows Image Acquisition: XP's service for cameras, its folder in My Computer
+// and its wizard (plans/webcam.md). Wine's setupapi names the Linux cameras to it
+// (Wine patch L0068), and xptray.exe tells it when one comes or goes.
+const camerasFolder = "{E211B736-43FD-11D1-9EFB-0000F8757FCD}"
+
+// cameraFiles go to the 32-bit system directory: the service and the folder load
+// each other by name, and the service's DLLs are where XP's sti.dll looks.
+var cameraFiles = []string{"sti.dll", "wiaservc.dll", "wiavusd.dll", "wiavideo.dll", "wiadefui.dll", "wiashext.dll",
+	"camocx.dll", "wiasf.ax", "wiaacmgr.exe"}
+
+func hasCamera(assets string) bool {
+	for _, name := range cameraFiles {
+		if !pyshutil.IsFile(filepath.Join(assets, "camera", name)) {
+			return false
+		}
+	}
+	return true
+}
+
+// cameraRegistry is what the CD's STI.INF writes. The service is Wine's of the
+// same name, with XP's DLL in a 32-bit host; a new Wine sets it back, and extras,
+// which run again then, give it back to XP's.
+func cameraRegistry() *xpprefix.Reg {
+	r := xpprefix.NewReg()
+	service := `HKLM\System\CurrentControlSet\Services\StiSvc`
+	r.Add(service, "DisplayName", "Windows Image Acquisition (WIA)")
+	r.Add(service, "Description", "Provides image acquisition services for scanners and cameras.")
+	r.Add(service, "ImagePath", `C:\windows\syswow64\svchost.exe -k imgsvc`)
+	r.Add(service, "ObjectName", "LocalSystem")
+	r.Add(service, "Type", "32", "REG_DWORD") // SERVICE_WIN32_SHARE_PROCESS
+	r.Add(service, "Start", "3", "REG_DWORD") // when My Computer is opened
+	r.Add(service, "ErrorControl", "1", "REG_DWORD")
+	r.Add(service+`\Parameters`, "ServiceDll", `C:\windows\syswow64\wiaservc.dll`)
+	r.AddMulti(`HKLM\Software\Microsoft\Windows NT\CurrentVersion\SvcHost`, "imgsvc", []string{"StiSvc"})
+	for _, event := range [][2]string{{"Connected", "{A28BBADE-64B6-11D2-A231-00C04FA31809}"},
+		{"Disconnected", "{143E4E83-6497-11D2-A231-00C04FA31809}"}, {"STIProxyEvent", "{D711F81F-1F0D-422D-8641-927D1B93E5E5}"}} {
+		key := `HKLM\System\CurrentControlSet\Control\StillImage\Events\` + event[0]
+		r.Add(key, "GUID", event[1])
+		r.Add(key, "LaunchApplications", "*")
+	}
+	class := `HKLM\System\CurrentControlSet\Control\Class\{6BDD1FC6-810F-11D0-BEC7-08002BE2092F}`
+	r.Add(class, def, "Imaging devices")
+	r.Add(class, "Class", "Image")
+	r.Add(`HKLM\Software\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\DelegateFolders\`+camerasFolder, def,
+		"Scanners & Cameras")
+	return r
+}
+
+func stageCamera(prefix string) {
+	system := filepath.Join(prefix, "drive_c/windows/syswow64")
+	for _, name := range cameraFiles {
+		source, target := filepath.Join(prefix, "drive_c/xp/camera", name), filepath.Join(system, name)
+		if pyshutil.IsFile(source) && !samefile.Same(source, target) {
+			temporary := filepath.Join(system, "."+name+".xp")
+			must(pyshutil.CopyFile(source, temporary))
+			must(os.Rename(temporary, target))
+		}
+	}
+}
+
+// installCamera has XP's files register themselves, as XP's setup does.
+func installCamera(prefix, wine string) {
+	regedit(wine, prefix, cameraRegistry().Text())
+	e := env(prefix, "WINEDLLOVERRIDES=mscoree,mshtml=")
+	var dlls, programs []string
+	for _, name := range cameraFiles {
+		if path := `C:\windows\syswow64\` + name; strings.HasSuffix(name, ".exe") {
+			programs = append(programs, path)
+		} else {
+			dlls = append(dlls, path)
+		}
+	}
+	xputil.RegisterDLLs(e, wine, notRegistered, dlls...)
+	for _, program := range programs {
+		if code := xputil.Run(e, false, 0, wine, program, "/RegServer"); code != 0 {
+			fmt.Printf("* %s did not register (%d)\n", program, code)
+		}
+	}
 }
 
 // XP's Backup, in C:\xp\backup.
@@ -1092,6 +1315,7 @@ func installData(prefix, wine string) {
 	for _, t := range dataTargets(prefix) {
 		targets[filepath.Base(t.source)] = t.target
 	}
+	var dlls []string
 	for _, name := range dataRegister {
 		target, ok := targets[name]
 		if !ok {
@@ -1100,12 +1324,9 @@ func installData(prefix, wine string) {
 		// By its path on C:, which the library writes into the registry.
 		rel, err := filepath.Rel(filepath.Join(prefix, "drive_c"), target)
 		must(err)
-		path := `C:\` + strings.ReplaceAll(rel, "/", `\`)
-		code := xputil.Run(e, false, 0, wine, `C:\windows\syswow64\regsvr32.exe`, "/s", path)
-		if code != 0 {
-			fmt.Printf("* %s did not register (regsvr32 returned %d)\n", name, code)
-		}
+		dlls = append(dlls, `C:\`+strings.ReplaceAll(rel, "/", `\`))
 	}
+	xputil.RegisterDLLs(e, wine, notRegistered, dlls...)
 }
 
 var regSZ = regexp.MustCompile(`REG_(?:EXPAND_)?SZ[ \t]+(.*)`)
@@ -1462,9 +1683,13 @@ func installSearch(assets, prefix, wine string) {
 			must(pyshutil.CopyFile(filepath.Join(agent, name), target))
 		}
 		xputil.Run(e, true, 0, wine, `C:\windows\msagent\agentsvr.exe`, "/regserver")
+		var dlls []string
 		for _, dll := range agentRegister {
-			xputil.Run(e, true, 0, wine, regsvr32, "/s", `C:\windows\msagent\`+dll)
+			dlls = append(dlls, `C:\windows\msagent\`+dll)
 		}
+		xputil.RegisterDLLs(e, wine, func(dll string, code int) {
+			panic(fmt.Errorf("%s did not register (regsvr32 returned %d)", dll, code))
+		}, dlls...)
 	} else {
 		fmt.Println("* Left out: Microsoft Agent (Rover), which was not extracted")
 	}
@@ -1474,11 +1699,13 @@ func installSearch(assets, prefix, wine string) {
 // installComponents is XP's accessories and games, and the New menu (xp_components).
 func installComponents(assets, prefix, wine string) {
 	e := env(prefix)
+	var texts, dlls []string // xpcomponents.Install's, which come in this order
 	if hivecls := filepath.Join(assets, "inf/hivecls.inf"); pyshutil.IsFile(hivecls) {
-		regedit(wine, prefix, shellNew(assets))
-		regedit(wine, prefix, xpreg.HiveEntries(readINF(hivecls), "HKCR", xpcomponents.Classes, xpreg.Options{}))
+		texts = append(texts, shellNew(assets), xpreg.HiveEntries(readINF(hivecls), "HKCR", xpcomponents.Classes, xpreg.Options{}))
 	}
 	links := func(text string) error {
+		regedits(wine, prefix, texts...)
+		xputil.RegisterDLLs(e, wine, nil, dlls...)
 		linkEnv := winerun.Env(e, "WINEDLLOVERRIDES=winemenubuilder.exe=d")
 		out, errOut, status := xputil.Capture(linkEnv, 120*time.Second, &text, false, wine,
 			filepath.Join(prefix, "drive_c/xp/bin/linux-links.exe"))
@@ -1498,7 +1725,7 @@ func installComponents(assets, prefix, wine string) {
 		return nil
 	}
 	register := func(path string) error {
-		xputil.Run(e, false, 0, wine, `C:\windows\syswow64\regsvr32.exe`, "/s", path)
+		dlls = append(dlls, path)
 		return nil
 	}
 	// XP's Wave Sound class (SoundRec, for .wav) has only Record; on XP, Windows
@@ -1520,9 +1747,9 @@ func installComponents(assets, prefix, wine string) {
 	verbs.Add(`HKCR\MIDFile\shell\play\command`, def, `mplay32.exe /play /close "%L"`)
 	verbs.Add(`HKCR\MIDFile\shell\open`, def, "&Open")
 	verbs.Add(`HKCR\MIDFile\shell\open\command`, def, `mplay32.exe "%L"`)
-	regedit(wine, prefix, verbs.Text())
+	texts = append(texts, verbs.Text())
 	copies, items, err := xpcomponents.Install(assets, prefix, user(prefix),
-		func(text string) error { regedit(wine, prefix, text); return nil }, links, register)
+		func(text string) error { texts = append(texts, text); return nil }, links, register)
 	must(err)
 	n := 0
 	for _, i := range items {
@@ -1534,6 +1761,141 @@ func installComponents(assets, prefix, wine string) {
 	// XP's shell keeps the New menu's list here and would not show the new items.
 	regedit(wine, prefix, "Windows Registry Editor Version 5.00\r\n\r\n[-HKEY_CURRENT_USER\\Software\\Microsoft"+
 		"\\Windows\\CurrentVersion\\Explorer\\Discardable\\PostSetup\\ShellNew]\r\n\r\n")
+}
+
+// Outlook Express and the Address Book (plans/outlook.md): Outlook XP does not start
+// without them. xpcomponents.Install copies and links them; here are their registry
+// and what Outlook needs of XP's HTML engine.
+const (
+	mailFolder = `C:\Program Files (x86)\Outlook Express`
+	mailCommon = `C:\Program Files (x86)\Common Files\System`
+)
+
+var (
+	// What MSOE50.INF and WAB50.INF have XP's setup register.
+	mailRegister = []string{`C:\windows\system32\inetcomm.dll`, `C:\windows\system32\msoeacct.dll`,
+		`C:\windows\system32\msident.dll`, mailCommon + `\directdb.dll`, mailCommon + `\wab32.dll`,
+		mailFolder + `\oeimport.dll`, mailFolder + `\oemiglib.dll`, mailFolder + `\msoe.dll`,
+		mailFolder + `\wabimp.dll`, mailFolder + `\wabfind.dll`}
+	// Those that Wine has too, most of their functions as stubs.
+	mailOverrides = []string{"inetcomm", "msident"}
+	// XP's engine for their HTML messages, which is off for other programs. Not all of
+	// xpprefix.IENative: with XP's wininet Outlook's OUTLCM.DLL does not load.
+	mailEngine = []string{"mshtml", "mshtmled", "msls31", "jscript", "vbscript", "imgutil", "pngfilt", "iepeers",
+		"msrating", "shdocvw", "shdoclc"}
+	// Outlook Express's menu bar is XP's shell32's, its start page uses the picture filters.
+	mailShell = []string{"shell32", "shlwapi", "comctl32", "browseui", "linkinfo", "dxtrans", "dxtmsft"}
+	// What Outlook Express offers first as stationery (Machine.Add.Reg).
+	mailStationery = []string{"Clear Day", "Nature", "Maize", "Sunflower", "Citrus Punch", "Blank", "Leaves"}
+)
+
+// hasMail is whether Outlook Express was extracted.
+func hasMail(assets string) bool {
+	for _, name := range []string{xpcomponents.OutlookExpress, "msimn.exe", "inetcomm.dll", "msoeacct.dll", "msident.dll", "wab32.dll"} {
+		if !pyshutil.IsFile(filepath.Join(assets, "accessories", name)) {
+			return false
+		}
+	}
+	return true
+}
+
+// mailRegistry is what the INFs' AddReg says, without the setup programs that it runs at a
+// logon, in the 32-bit view. VERSION is Outlook Express's, as MSOE50.INF has it.
+func mailRegistry(version string) *xpprefix.Reg {
+	r := xpprefix.NewReg()
+	for _, dll := range mailOverrides {
+		r.Add(`HKCU\Software\Wine\DllOverrides`, dll, "native,builtin")
+	}
+	for _, program := range []string{"outlook.exe", "msimn.exe"} {
+		for _, dll := range mailEngine {
+			r.Add(`HKCU\Software\Wine\AppDefaults\`+program+`\DllOverrides`, dll, "native,builtin")
+		}
+	}
+	for _, dll := range mailShell {
+		r.Add(`HKCU\Software\Wine\AppDefaults\msimn.exe\DllOverrides`, dll, "native,builtin")
+	}
+	// Office's own, beside its programs: with Wine's the Rules Wizard crashes.
+	r.Add(`HKCU\Software\Wine\AppDefaults\outlook.exe\DllOverrides`, "riched20", "native,builtin")
+	// XP's HTML engine registers its type with its setup, which nothing here runs. Without it the
+	// browser in Outlook Today hands outlook:today to the shell, which starts Outlook, and so on:
+	// a new window every tenth of a second.
+	html := `HKCR\MIME\Database\Content Type\text/html`
+	r.Add(html, "CLSID", "{25336920-03F9-11cf-8FD0-00AA00686F13}")
+	r.Add(html, "Extension", ".htm")
+	r.Add(html, "Encoding", "08000000", "REG_BINARY")
+	const microsoft = `HKLM\Software\Wow6432Node\Microsoft`
+	// Outlook looks here for Outlook Express at every start.
+	component := microsoft + `\Active Setup\Installed Components\{44BBA840-CC51-11CF-AAFA-00AA00B6015C}`
+	r.Add(component, def, "Microsoft Outlook Express 6")
+	r.Add(component, "ComponentID", "MailNews")
+	r.Add(component, "IsInstalled", "1", "REG_DWORD")
+	r.Add(component, "Version", version)
+	r.Add(microsoft+`\Outlook Express`, "MediaVer", version)
+	r.Add(microsoft+`\Outlook Express`, "InstallRoot", mailFolder)
+	r.Add(microsoft+`\Outlook Express\Inetcomm`, "DllPath", `C:\windows\system32\inetcomm.dll`)
+	stationery := `C:\Program Files (x86)\Common Files\Microsoft Shared\Stationery`
+	r.Add(microsoft+`\Shared Tools\Stationery`, "Stationery Folder", stationery)
+	r.Add(microsoft+`\Shared Tools\Stationery`, "Backgrounds Folder", stationery)
+	required := microsoft + `\Outlook Express\5.0\Required Settings`
+	r.Add(required, "VerStamp", "03000000", "REG_BINARY")
+	r.Add(required, "SpellDontIgnoreDBCS", "01000000", "REG_BINARY")
+	r.Add(required+`\Mail`, "Welcome Message", "01000000", "REG_BINARY")
+	r.Add(required+`\Mail`, "Accounts Checked", "00000000", "REG_BINARY")
+	r.Add(required+`\News`, "Accounts Checked", "00000000", "REG_BINARY")
+	// What a new user of Outlook Express starts with; the first is XP's, the others are ours.
+	// Its start page stays white here, so it opens the Inbox (Tools, Options, General). Mail
+	// links go to Linux's mail program, so it does not ask to be the default one. And its window
+	// starts far enough up for the account wizard, placed from it, to fit into 600 lines.
+	defaults := microsoft + `\Outlook Express\5.0\Default Settings`
+	for i, name := range mailStationery {
+		r.Add(defaults+`\Recent Stationery List`, fmt.Sprintf("File%d", i), name+".htm")
+	}
+	r.Add(defaults, "Launch Inbox", "1", "REG_DWORD")
+	r.Add(defaults+`\Mail`, "No Check Default", "1", "REG_DWORD")
+	// A WINDOWPLACEMENT: normal, (40,20)-(808,408).
+	r.Add(defaults, "BrowserPos", "2c0000000000000001000000"+strings.Repeat("ff", 16)+"28000000140000002803000098010000", "REG_BINARY")
+	r.Add(microsoft+`\WAB\DLLPath`, def, mailCommon+`\wab32.dll`)
+	// wab32.dll does not register without its program's; both are for Start, Run too.
+	for _, program := range []string{"wab.exe", "msimn.exe"} {
+		for _, view := range []string{microsoft, `HKLM\Software\Microsoft`} {
+			r.Add(view+`\Windows\CurrentVersion\App Paths\`+program, def, mailFolder+`\`+program)
+			r.Add(view+`\Windows\CurrentVersion\App Paths\`+program, "Path", mailFolder)
+		}
+	}
+	return r
+}
+
+var editorPreference = regexp.MustCompile(`(?m)^\[Software\\\\Microsoft\\\\Office\\\\10\.0\\\\Outlook\\\\Options\\\\Mail\][^\[]*?^"EditorPreference"=`)
+
+// outlookEditor has Outlook XP write mail in its own editor (HTML), not in Word, which it starts
+// but cannot reach (plans/outlook.md). USERREG is the text of user.reg: a choice made in
+// Outlook's options stays ("" then).
+func outlookEditor(userReg string) string {
+	if editorPreference.MatchString(userReg) {
+		return ""
+	}
+	r := xpprefix.NewReg()
+	r.Add(`HKCU\Software\Microsoft\Office\10.0\Outlook\Options\Mail`, "EditorPreference", "131072", "REG_DWORD")
+	return r.Text()
+}
+
+// installMail registers Outlook Express and the Address Book, whose files are in place.
+func installMail(assets, prefix, wine string) {
+	inf, err := xpcomponents.Read(filepath.Join(assets, "accessories", xpcomponents.OutlookExpress))
+	must(err)
+	userReg, err := xputil.ReadTextReplace(filepath.Join(prefix, "user.reg"))
+	must(err)
+	// XP's common controls 6 beside the programs, as for iexplore.exe (Wine patch 0022): with
+	// Wine's, Outlook Express's toolbar stays empty in the Inbox.
+	if controls := filepath.Join(prefix, "drive_c/xp/comctl32.dll"); pyshutil.IsFile(controls) {
+		must(pyshutil.CopyFile(controls, filepath.Join(prefix, "drive_c/Program Files (x86)/Outlook Express/comctl32.dll")))
+	}
+	texts := []string{mailRegistry(inf.Strings["version_oe"]).Text()}
+	if editor := outlookEditor(userReg); editor != "" {
+		texts = append(texts, editor)
+	}
+	regedits(wine, prefix, texts...)
+	xputil.RegisterDLLs(env(prefix), wine, notRegistered, mailRegister...)
 }
 
 // user is the user's profile folder name in the prefix.
@@ -1612,6 +1974,24 @@ func keyboardLayouts(assets string) []string {
 // regedit is regedit(wine, prefix, text, programs).
 func regedit(wine, prefix, text string, programs ...string) {
 	xputil.Regedit(wine, env(prefix), "extras.reg", programs, text)
+}
+
+// wineDefaults is what stays Wine's of the settings that XPDefaults replaces.
+func wineDefaults() *xpprefix.Reg {
+	r := xpprefix.NewReg()
+	// Objects embedded in documents (Package): Wine's packager.dll serves them,
+	// through the class that XP's shell32 takes out as it registers itself.
+	class := `HKCR\CLSID\{0003000C-0000-0000-C000-000000000046}`
+	r.Add(class+`\TreatAs`, def, "{F20DA720-C02F-11CE-927B-0800095AE340}")
+	r.AddKey(class + `\NotInsertable`)
+	// No sound at each folder that Explorer opens.
+	r.Add(`HKCU\AppEvents\Schemes\Apps\Explorer\Navigating\.Current`, def, "")
+	return r
+}
+
+// regedits is regedit with several texts, in one file.
+func regedits(wine, prefix string, texts ...string) {
+	xputil.Regedit(wine, env(prefix), "extras.reg", nil, texts...)
 }
 
 var mapID = regexp.MustCompile(`Time Zones\\([^"]+)","MapID",0x00000002,"([^"]*)"`)
@@ -1858,7 +2238,7 @@ func copyFiles(assets, prefix string) {
 		for _, c := range consoles {
 			copyIf(filepath.Join(assets, "mmc", c.dll), filepath.Join(xp, "mmc", c.dll))
 		}
-		for _, name := range []string{"aclui.dll", "shrpubw.exe"} {
+		for _, name := range []string{"aclui.dll", "shrpubw.exe", "certcli.dll"} {
 			copyIf(filepath.Join(assets, "mmc", name), filepath.Join(xp, "mmc", name))
 		}
 		// The wizard's starter (helpers/beside.c), also where MMC looks: it
@@ -1881,6 +2261,15 @@ func copyFiles(assets, prefix string) {
 	}
 	if hasTasks(assets) {
 		copyIf(filepath.Join(assets, "tasks/mstask.dll"), filepath.Join(xp, "mstask.dll"))
+	}
+	if hasCamera(assets) {
+		must(pyshutil.CopyTree(filepath.Join(assets, "camera"), filepath.Join(xp, "camera"), true))
+	}
+	// Nothing runs them here; programs only look at their version before they scan
+	for _, name := range []string{"twunk_16.exe", "twunk_32.exe"} {
+		if file := filepath.Join(assets, "scan", name); pyshutil.IsFile(file) {
+			copyIf(file, filepath.Join(prefix, "drive_c/windows", name))
+		}
 	}
 	if hasBackup(assets) {
 		must(os.MkdirAll(filepath.Join(xp, "backup"), 0o777))
@@ -2002,7 +2391,7 @@ func Stage(prefix string) {
 		}
 	}
 	for _, name := range concat(intl, com, network, printDLLs, systemProperties, settings, searchNative,
-		directPlay, []string{sharing, sp2Strings, photoWizard, diskCopy}) {
+		directPlay, []string{sharing, sp2Strings, photoWizard, diskCopy, sendMail}) {
 		source, target := filepath.Join(prefix, "drive_c/xp/native", name), filepath.Join(system, name)
 		if pyshutil.IsFile(source) && !samefile.Same(source, target) {
 			temporary := filepath.Join(system, "."+name+".xp")
@@ -2011,6 +2400,7 @@ func Stage(prefix string) {
 		}
 	}
 	stageData(prefix)
+	stageCamera(prefix)
 }
 
 // State is the applied version and Wine build ("" none).
@@ -2022,7 +2412,34 @@ func State(prefix string) string {
 	if err != nil {
 		return ""
 	}
-	return pystr.Strip(text)
+	first, _, _ := strings.Cut(text, "\n")
+	return pystr.Strip(first)
+}
+
+// pagesState names our help pages as they are now: with another one on the
+// marker's second line, refresh copies them. No Version for them.
+func pagesState() string {
+	hash := sha256.New()
+	paths := []string{filepath.Join(root(), "resources/help.ico")}
+	for _, path := range pyshutil.Sorted(pyshutil.Rglob(help(), "*")) {
+		if pyshutil.IsFile(path) {
+			paths = append(paths, path)
+		}
+	}
+	for _, path := range paths {
+		data, err := os.ReadFile(path)
+		must(err)
+		fmt.Fprintf(hash, "%s %d\n", strings.TrimPrefix(path, root()), len(data))
+		hash.Write(data)
+	}
+	return "help " + hex.EncodeToString(hash.Sum(nil))
+}
+
+// pages is the marker's second line ("" none).
+func pages(prefix string) string {
+	data, _ := os.ReadFile(filepath.Join(prefix, Marker))
+	_, second, _ := strings.Cut(string(data), "\n")
+	return pystr.Strip(second)
 }
 
 // wanted: IE6 and Windows Media Player register again after each Wine
@@ -2099,41 +2516,46 @@ func apply(prefix, wine string) error {
 	xpExplorer()
 	e := env(prefix, "WINEDLLOVERRIDES=mscoree,mshtml=")
 	language := configLanguage(config)
-	fmt.Println("* XP Explorer additions: files")
+	// Each start of a program takes about half a second on the EeePC, and each
+	// new wineserver several. So the files go in place first, all together, and
+	// one wineserver serves the steps after them, which import their .reg texts
+	// and register their DLLs with as few programs as they can.
 	stop(wine, prefix)
+	// Before everything else, as it registers Wine's own classes over XP's.
+	fmt.Println("* Wine's own files")
+	if xpprefix.UpdatePrefix(prefix, wine) {
+		stop(wine, prefix)
+	}
+	fmt.Println("* XP Explorer additions: files")
 	copyFiles(assets, prefix)
+	xpprefix.IEFiles(assets, prefix)
 	fmt.Println("* XP Explorer additions: registry")
-	regedit(wine, prefix, removals())
-	regedit(wine, prefix, registry(language).Text())
-	regedit(wine, prefix, securityRegistry().Text())
-	regedit(wine, prefix, xpprefix.XPRegistrations(assets))
-	regedit(wine, prefix, advancedOptions(assets))
-	regedit(wine, prefix, findRegistry(assets))
+	texts := []string{removals(), registry(language).Text(), securityRegistry().Text(), xpprefix.XPRegistrations(assets),
+		advancedOptions(assets), findRegistry(assets)}
 	if pyshutil.IsFile(filepath.Join(assets, "network", sharing)) {
-		regedit(wine, prefix, sharingRegistry().Text())
+		texts = append(texts, sharingRegistry().Text())
 	}
 	if hasPrint(assets) {
-		regedit(wine, prefix, printRegistry().Text())
+		texts = append(texts, printRegistry().Text())
 	} else {
 		fmt.Printf("* Left out: %s, which Printers and Faxes needs, were not both extracted\n", strings.Join(printDLLs, " and "))
 	}
-	regedit(wine, prefix, accountsRegistry().Text())
+	texts = append(texts, accountsRegistry().Text(), burningRegistry().Text())
 	if hasSearch(assets) {
-		regedit(wine, prefix, searchRegistry().Text())
+		texts = append(texts, searchRegistry().Text())
 	}
-	for _, text := range wizards(assets) {
-		regedit(wine, prefix, text)
-	}
+	texts = append(texts, wizards(assets)...)
 	if hasData(assets) {
-		regedit(wine, prefix, dataRegistry().Text())
+		texts = append(texts, dataRegistry().Text())
 	} else {
 		fmt.Println("* Left out: XP's database components (Jet, ADO), which were not extracted")
 	}
 	if hasDirectPlay(assets) {
-		regedit(wine, prefix, directPlayRegistry().Text())
+		texts = append(texts, directPlayRegistry().Text())
 	} else {
 		fmt.Println("* Left out: XP's DirectPlay for network games, which was not extracted")
 	}
+	regedits(wine, prefix, texts...)
 	for _, image := range imageClasses {
 		setImageClass(wine, prefix, image[0], image[1])
 	}
@@ -2143,26 +2565,25 @@ func apply(prefix, wine string) error {
 	notepadDefaults(assets, prefix, wine)
 	zoneNamesRegistry(assets, prefix, wine, language)
 	if pyshutil.IsFile(filepath.Join(assets, "intl/input.dll")) {
-		for _, text := range keyboardLayouts(assets) {
-			regedit(wine, prefix, text)
-		}
+		regedits(wine, prefix, keyboardLayouts(assets)...)
 	}
 	// The Linux system's layout becomes XP's input language, once.
 	xputil.Run(nil, false, 0, filepath.Join(root(), ".local/bridge/keyboard"), "seed", prefix, "--wine", wine)
 	// With the wineserver stopped (KnownDlls), XP's files go in place.
 	stop(wine, prefix)
 	Stage(prefix)
+	xputil.RegisterDLLs(e, wine, notRegistered, discProxies)
+	saveShortcuts := xpprefix.HoldShortcuts(wine, prefix, env(prefix))
 	// SHGetSetSettings writes the task pane setting where XP's shell32 reads it.
 	xputil.Run(e, false, 0, wine, `C:\xp\bin\startmenu.exe`, "webview")
 	fmt.Println("* XP's sounds, Explorer settings, image previews and Network Connections")
 	xpprefix.XPDefaults(assets, prefix, wine, false)
-	stop(wine, prefix)
+	regedit(wine, prefix, wineDefaults().Text())
 	fmt.Println("* XP's Windows XP and Windows Classic themes")
 	themes(assets, prefix, wine)
-	stop(wine, prefix)
 	fmt.Println("* Internet Explorer 6 and Windows Media Player 9")
 	xpprefix.InstallIE(assets, prefix, wine)
-	// Its wineboot registers XP's shell32 again, whose My Computer icon is
+	// UpdatePrefix registers XP's shell32 again, whose My Computer icon is
 	// %SystemRoot%\Explorer.exe,0: Wine's explorer.exe, a blank page. Ours is
 	// XP's explorer under its own name (`w4w/internal/registry`).
 	regedit(wine, prefix, "Windows Registry Editor Version 5.00\r\n\r\n"+
@@ -2170,56 +2591,60 @@ func apply(prefix, wine string) error {
 		"@=\"C:\\\\xp\\\\xp-explorer.exe,0\"\r\n")
 	if hasData(assets) {
 		fmt.Println("* XP's database components (ADO, OLE DB, Jet 4.0)")
-		Stage(prefix)
 		installData(prefix, wine)
-		stop(wine, prefix)
 	}
 	if hasSearch(assets) {
 		fmt.Println("* XP's Search Companion with Rover")
 		installSearch(assets, prefix, wine)
-		stop(wine, prefix)
 	} else {
 		fmt.Println("* Left out: XP's Search Companion, which was not extracted")
 	}
 	if pyshutil.IsFile(filepath.Join(assets, "accessories/accessor.inf")) {
 		fmt.Println("* XP's accessories and games, and the New menu")
 		installComponents(assets, prefix, wine)
-		stop(wine, prefix)
 	} else {
 		fmt.Println("* Left out: XP's accessories and games, which were not extracted")
+	}
+	if hasMail(assets) {
+		fmt.Println("* Outlook Express and the Address Book")
+		installMail(assets, prefix, wine)
+	} else {
+		fmt.Println("* Left out: Outlook Express and the Address Book, which were not extracted; Outlook does not start without them")
 	}
 	if pyshutil.IsFile(filepath.Join(assets, "cpl/remotepg.dll")) {
 		fmt.Println("* System Properties' Remote tab")
 		regedit(wine, prefix, remoteRegistry().Text())
-		stop(wine, prefix)
 	} else {
 		fmt.Println("* Left out: System Properties' Remote tab, which was not extracted")
 	}
-	// After installIE, whose wineboot registers Wine's own classes again.
 	if hasConsole(assets) {
 		fmt.Println("* XP's Management Console with Linux Services, Services, Shared Folders and Event Viewer")
 		installConsole(assets, prefix, wine)
-		stop(wine, prefix)
 	} else {
 		fmt.Println("* Left out: XP's Management Console (Linux Services), which was not extracted")
 	}
 	if hasTasks(assets) {
 		fmt.Println("* XP's Scheduled Tasks")
 		installTasks(assets, prefix, wine)
-		stop(wine, prefix)
 	} else {
 		fmt.Println("* Left out: XP's Scheduled Tasks, which was not extracted")
+	}
+	if hasCamera(assets) {
+		fmt.Println("* XP's folder for cameras (Windows Image Acquisition)")
+		installCamera(prefix, wine)
+	} else {
+		fmt.Println("* Left out: XP's folder for cameras, which was not extracted")
 	}
 	if hasBackup(assets) {
 		fmt.Println("* XP's Backup")
 		installBackup(assets, prefix, wine)
-		stop(wine, prefix)
 	} else {
 		fmt.Println("* Left out: XP's Backup, which was not extracted")
 	}
 	fmt.Println("* System Restore")
 	installRestore(assets, prefix, wine)
-	stop(wine, prefix)
+	sendTo(assets, prefix, wine, language)
+	saveShortcuts()
 	state := wanted(wine)
 	if hasMono() {
 		fmt.Println("* Wine Mono, for programs for the .NET Framework")
@@ -2227,7 +2652,6 @@ func apply(prefix, wine string) error {
 			// Not in the marker, so that the next setup tries again.
 			state = strings.TrimSuffix(state, monoState)
 		}
-		stop(wine, prefix)
 	} else {
 		fmt.Println("* Left out: Wine Mono, which is not installed (scripts/wine-mono.sh)")
 	}
@@ -2236,7 +2660,20 @@ func apply(prefix, wine string) error {
 	addFileTypes(assets, prefix, wine)
 	stop(wine, prefix)
 	Stage(prefix)
-	must(xputil.WriteText(filepath.Join(prefix, Marker), state+"\n"))
+	must(xputil.WriteText(filepath.Join(prefix, Marker), state+"\n"+pagesState()+"\n"))
+	return nil
+}
+
+// refresh is apply when nothing but our help pages changed: it copies files,
+// without starting Wine.
+func refresh(prefix, wine string) error {
+	config, err := pyjson.LoadObject(filepath.Join(prefix, "xp-shell.json"))
+	must(err)
+	fmt.Println("* XP Explorer additions: only files")
+	stop(wine, prefix)
+	copyFiles(configString(config, "assets"), prefix)
+	Stage(prefix)
+	must(xputil.WriteText(filepath.Join(prefix, Marker), State(prefix)+"\n"+pagesState()+"\n"))
 	return nil
 }
 
@@ -2248,6 +2685,7 @@ func Main(args []string) int {
 	parser.Option(argparse.Arg{}, "--wine")
 	parser.Option(argparse.Arg{Metavar: "WINE"}, "--check")
 	parser.Option(argparse.Arg{Action: argparse.StoreTrue}, "--stage")
+	parser.Option(argparse.Arg{Action: argparse.StoreTrue}, "--if-needed")
 	ns, failure := parser.Parse(args)
 	if failure != nil {
 		return failure.Code
@@ -2260,7 +2698,7 @@ func Main(args []string) int {
 		return exit.Report("", exit.Fail("Not a dedicated XP prefix"))
 	}
 	if check := ns.String("check"); check != "" {
-		if State(prefix) != wanted(check) {
+		if State(prefix) != wanted(check) || pages(prefix) != pagesState() {
 			return 1
 		}
 		return 0
@@ -2276,6 +2714,9 @@ func Main(args []string) int {
 		config, err := pyjson.LoadObject(filepath.Join(prefix, "xp-shell.json"))
 		must(err)
 		wine = configString(config, "wine")
+	}
+	if ns.Bool("if_needed") && State(prefix) == wanted(wine) {
+		return exit.Report("w4w extras", refresh(prefix, wine))
 	}
 	return exit.Report("w4w extras", apply(prefix, wine))
 }

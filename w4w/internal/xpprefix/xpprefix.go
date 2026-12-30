@@ -190,14 +190,39 @@ func AdministrativeLink(name string) string {
 
 // SaveShortcut creates an XP Start menu link with the Shell Link API.
 func SaveShortcut(wine, prefix string, env []string, link, target, arguments, directory, icon, desc string) {
+	line := strings.Join([]string{link, target, arguments, directory, icon, desc}, "\t") + "\n"
+	if held != nil {
+		*held += line
+		return
+	}
+	saveShortcuts(wine, prefix, env, line)
+}
+
+// held has the shortcuts to save, between HoldShortcuts and what it returns.
+var held *string
+
+// HoldShortcuts keeps the shortcuts of SaveShortcut until the function it
+// returns is called, which saves them all with one program.
+func HoldShortcuts(wine, prefix string, env []string) func() {
+	lines := ""
+	held = &lines
+	return func() {
+		held = nil
+		if lines != "" {
+			saveShortcuts(wine, prefix, env, lines)
+		}
+	}
+}
+
+// saveShortcuts has linux-links.exe save LINES, a shortcut each.
+func saveShortcuts(wine, prefix string, env []string, lines string) {
 	helper := filepath.Join(bin(), "linux-links.exe")
 	overrides, _ := winerun.Getenv(env, "WINEDLLOVERRIDES")
 	if overrides != "" {
 		overrides += ";"
 	}
 	linkEnv := winerun.Env(env, "WINEDLLOVERRIDES="+overrides+"winemenubuilder.exe=d", "WINEPREFIX="+prefix)
-	line := strings.Join([]string{link, target, arguments, directory, icon, desc}, "\t") + "\n"
-	out, errOut, status := xputil.Capture(linkEnv, 60*time.Second, &line, false, wine, helper)
+	out, errOut, status := xputil.Capture(linkEnv, 120*time.Second, &lines, false, wine, helper)
 	failed := false
 	for _, item := range pystr.SplitLines(out) {
 		if strings.HasPrefix(item, "fail ") {
@@ -205,6 +230,10 @@ func SaveShortcut(wine, prefix string, env []string, link, target, arguments, di
 		}
 	}
 	if status != 0 || failed {
+		link, _, _ := strings.Cut(lines, "\t")
+		if strings.Count(lines, "\n") > 1 {
+			link += " and others"
+		}
 		panic(fmt.Errorf("Could not create %s: %s %s", link, pystr.Strip(out), pystr.Strip(errOut)))
 	}
 }
@@ -743,11 +772,43 @@ func writeLatin1(path, text string) error {
 	return os.WriteFile(path, data, 0o666)
 }
 
-// InstallIE is install_ie(assets, prefix, wine): XP's Internet Explorer 6
-// for the desktop's Internet icon: its files go to C:\xp\ie (stage() puts
-// them beside the shell's iexplore.exe) and its engine registers itself,
-// as XP's setup does (regsvr32).
-func InstallIE(assets, prefix, wine string) {
+// UpdatePrefix brings PREFIX's Windows files and registry up to date with
+// WINE, if they are not, and tells whether it did. It registers Wine's own
+// classes again, so what replaces those comes after it, and it takes 85 s on
+// the EeePC, so not twice: Wine does it by itself with the first program when
+// its wine.inf is not the one that .update-timestamp names. It has to be asked
+// only for another build with the same wine.inf.
+func UpdatePrefix(prefix, wine string) bool {
+	env := wineEnv(prefix, "WINEDLLOVERRIDES=mscoree=")
+	stamp, _ := os.ReadFile(filepath.Join(prefix, ".update-timestamp"))
+	last := pystr.Strip(string(stamp))
+	inf, err := os.Stat(filepath.Join(filepath.Dir(filepath.Dir(xputil.Which(wine))), "share/wine/wine.inf"))
+	if err == nil && !strings.HasPrefix(last, "disable") && last != fmt.Sprint(inf.ModTime().Unix()) {
+		xputil.Run(env, false, 0, wine, "wineboot", "--init")
+		return true
+	}
+	if build, err := os.ReadFile(filepath.Join(prefix, ieMarker)); err != nil || pystr.Strip(string(build)) != WineBuild(wine) {
+		xputil.Run(env, false, 0, wine, "wineboot", "-u")
+		return true
+	}
+	return false
+}
+
+// ieMarker names the Wine build that the prefix was last brought up to date
+// with (it has its name from the Internet Explorer that goes in after that).
+const ieMarker = ".ie-installed"
+
+// MarkBuild says so in the marker: by InstallIE, after UpdatePrefix, and by
+// w4w create for a new prefix, which that Wine has just made. An update of a
+// new one, without XP's files of the additions in place, would leave some of
+// Wine's own classes.
+func MarkBuild(prefix, wine string) {
+	must(xputil.WriteText(filepath.Join(prefix, ieMarker), WineBuild(wine)+"\n"))
+}
+
+// IEFiles copies the files of InstallIE to C:\xp\ie; Stage puts them
+// beside the shell's iexplore.exe.
+func IEFiles(assets, prefix string) {
 	source := filepath.Join(assets, "ie")
 	if !pyshutil.IsFile(filepath.Join(source, "iexplore.exe")) {
 		return
@@ -763,23 +824,38 @@ func InstallIE(assets, prefix, wine string) {
 	if pyshutil.IsFile(controls) {
 		must(pyshutil.CopyFile(controls, filepath.Join(ie, "comctl32.dll")))
 	}
+}
+
+// InstallIE is XP's Internet Explorer 6 for the desktop's Internet icon: its
+// engine registers itself, as XP's setup does (regsvr32). After UpdatePrefix,
+// which registers Wine's own mshtml and wmp, and after IEFiles and Stage.
+func InstallIE(assets, prefix, wine string) {
+	if !pyshutil.IsFile(filepath.Join(assets, "ie/iexplore.exe")) {
+		return
+	}
 	env := wineEnv(prefix, "WINEDLLOVERRIDES=mscoree=")
-	// Bring the prefix up to date with this Wine first.
-	xputil.Run(env, false, 0, wine, "wineboot", "-u")
+	folder := `C:\Program Files\Internet Explorer`
+	xputil.Regedit(wine, env, "ie.reg", nil, IERegistry(NewReg()).Text(), XPRegistrations(assets))
+	var dlls []string
+	for _, dll := range IERegister {
+		dlls = append(dlls, folder+`\`+dll)
+	}
+	xputil.RegisterDLLs(env, wine, nil, dlls...)
+	installWMP(assets, prefix, wine, env)
+	MarkBuild(prefix, wine)
+}
+
+// addIE is InstallIE with all that has to come before it.
+func addIE(assets, prefix, wine string) {
+	UpdatePrefix(prefix, wine)
+	IEFiles(assets, prefix)
+	// XP's files go in place with the wineserver stopped (KnownDlls).
+	env := wineEnv(prefix)
 	wineserver := filepath.Join(filepath.Dir(xputil.Which(wine)), "wineserver")
-	// Then with the wineserver stopped (KnownDlls), XP's files go in place.
 	xputil.Run(env, false, 0, wineserver, "-k")
 	xputil.Run(env, false, 0, wineserver, "-w")
 	Stage(prefix)
-	folder := `C:\Program Files\Internet Explorer`
-	xputil.Regedit(wine, env, "ie.reg", nil, IERegistry(NewReg()).Text(), XPRegistrations(assets))
-	for _, dll := range IERegister {
-		xputil.Run(env, false, 0, wine, `C:\windows\syswow64\regsvr32.exe`, "/s", folder+`\`+dll)
-	}
-	installWMP(assets, prefix, wine, env)
-	// Wine's updates (wineboot) register Wine's own mshtml and wmp again: xp.sh
-	// runs this again when the Wine build differs from the one recorded here.
-	must(xputil.WriteText(filepath.Join(prefix, ".ie-installed"), WineBuild(wine)+"\n"))
+	InstallIE(assets, prefix, wine)
 }
 
 // The decoder DMOs at the end are registered by XP's own setup, not by wmp.inf.
@@ -857,10 +933,11 @@ func installWMP(assets, prefix, wine string, env []string) {
 			Install: []string{"InstallWMP7", "PerUserStub"}}))
 	}
 	xputil.Regedit(wine, env, "wmp.reg", nil, texts...)
+	var dlls []string
 	for _, dll := range wmpRegister {
-		xputil.Run(env, false, 0, wine, `C:\windows\syswow64\regsvr32.exe`, "/s",
-			`C:\Program Files (x86)\Windows Media Player\`+dll)
+		dlls = append(dlls, `C:\Program Files (x86)\Windows Media Player\`+dll)
 	}
+	xputil.RegisterDLLs(env, wine, nil, dlls...)
 	r = NewReg()
 	// No first-run wizard: XP set this up on the first logon. After wmp.inf's
 	// PerUserStub, which writes AcceptedPrivacyStatement 0 and so starts setup_wm.
@@ -1092,7 +1169,7 @@ func create(assets, prefix, wine string) error {
 	XPDefaults(assets, prefix, wine, true)
 
 	fmt.Println("* Installing Internet Explorer 6...")
-	InstallIE(assets, prefix, wine)
+	addIE(assets, prefix, wine)
 
 	fmt.Println("* Adding the Linux applications to All Programs...")
 	linuxApps(prefix, wine, env)
@@ -1177,7 +1254,7 @@ func Main(args []string) int {
 		} else {
 			wine = configString(info, "wine")
 		}
-		InstallIE(configString(info, "assets"), prefix, wine)
+		addIE(configString(info, "assets"), prefix, wine)
 		return 0
 	case "--stage":
 		// --stage PREFIX [WxH]: before each start of the desktop

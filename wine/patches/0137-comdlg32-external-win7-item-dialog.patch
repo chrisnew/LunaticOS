@@ -40,6 +40,7 @@ left: it needs ShellStyle.dll and Windows Search's components, and stops
 in its view callbacks.
 Scope: WIN4WINE_SHELL=win7 only; the XP and ReactOS sessions and Wine's
 programs keep Wine's dialog.
+Upstream: no: only for our Windows 7 session.
 ---
  dlls/comdlg32/Makefile.in |    3 +-
  dlls/comdlg32/cdlg.h      |    1 +
@@ -50,7 +51,7 @@ programs keep Wine's dialog.
  6 files changed, 1319 insertions(+), 15 deletions(-)
 
 diff --git a/dlls/comdlg32/Makefile.in b/dlls/comdlg32/Makefile.in
-index c298c08..8236673 100644
+index 4de12ae34..9a288f039 100644
 --- a/dlls/comdlg32/Makefile.in
 +++ b/dlls/comdlg32/Makefile.in
 @@ -2,7 +2,7 @@ EXTRADEFS = -D_COMDLG32_
@@ -60,9 +61,9 @@ index c298c08..8236673 100644
 -DELAYIMPORTS = ole32 winspool
 +DELAYIMPORTS = ole32 winspool uxtheme
  
- SOURCES = \
- 	cdlg32.c \
-@@ -15,6 +15,7 @@ SOURCES = \
+ VER_FILEDESCRIPTION_STR = "Common Dialog Boxes"
+ VER_PRODUCTVERSION      = 6,0,2900,5512
+@@ -18,6 +18,7 @@ SOURCES = \
  	finddlg.c \
  	fontdlg.c \
  	itemdlg.c \
@@ -71,7 +72,7 @@ index c298c08..8236673 100644
  	pd32_landscape.svg \
  	pd32_nocollate.svg \
 diff --git a/dlls/comdlg32/cdlg.h b/dlls/comdlg32/cdlg.h
-index 79c951d..a091954 100644
+index 79c951d13..a09195433 100644
 --- a/dlls/comdlg32/cdlg.h
 +++ b/dlls/comdlg32/cdlg.h
 @@ -156,6 +156,7 @@ typedef struct {
@@ -83,7 +84,7 @@ index 79c951d..a091954 100644
  #define IDS_FAKEDOCTEXT  1300
  
 diff --git a/dlls/comdlg32/comdlg32.rc b/dlls/comdlg32/comdlg32.rc
-index 2071c3c..252f0df 100644
+index 287390ca8..8a064e410 100644
 --- a/dlls/comdlg32/comdlg32.rc
 +++ b/dlls/comdlg32/comdlg32.rc
 @@ -146,6 +146,7 @@ STRINGTABLE
@@ -95,7 +96,7 @@ index 2071c3c..252f0df 100644
  
  /*
 diff --git a/dlls/comdlg32/itemdlg.c b/dlls/comdlg32/itemdlg.c
-index c88820e..dc03595 100644
+index c44a38e52..fdf23edf2 100644
 --- a/dlls/comdlg32/itemdlg.c
 +++ b/dlls/comdlg32/itemdlg.c
 @@ -31,14 +31,17 @@
@@ -128,7 +129,7 @@ index c88820e..dc03595 100644
  } FileDialogImpl;
  
  /**************************************************************************
-@@ -1746,6 +1754,58 @@ static BOOL update_open_dropdown(FileDialogImpl *This)
+@@ -1751,6 +1759,58 @@ static BOOL update_open_dropdown(FileDialogImpl *This)
      return show;
  }
  
@@ -187,7 +188,7 @@ index c88820e..dc03595 100644
  static void update_layout(FileDialogImpl *This)
  {
      HDWP hdwp;
-@@ -1881,12 +1941,18 @@ static void update_layout(FileDialogImpl *This)
+@@ -1886,12 +1946,18 @@ static void update_layout(FileDialogImpl *This)
      }
  
      hwnd = GetDlgItem(This->dlg_hwnd, IDC_NAV_TOOLBAR);
@@ -207,7 +208,7 @@ index c88820e..dc03595 100644
      /* The custom controls */
      customctrls_rc.left = dialog_rc.left + hspacing;
      customctrls_rc.right = dialog_rc.right - hspacing;
-@@ -1899,13 +1965,30 @@ static void update_layout(FileDialogImpl *This)
+@@ -1904,13 +1970,30 @@ static void update_layout(FileDialogImpl *This)
      ebrowser_rc.top = toolbar_rc.bottom + vspacing;
      ebrowser_rc.right = dialog_rc.right - hspacing;
      ebrowser_rc.bottom = customctrls_rc.top - vspacing;
@@ -239,7 +240,7 @@ index c88820e..dc03595 100644
  
      if(hdwp && This->peb)
          IExplorerBrowser_SetRect(This->peb, &hdwp, ebrowser_rc);
-@@ -1927,20 +2010,22 @@ static void update_layout(FileDialogImpl *This)
+@@ -1932,20 +2015,22 @@ static void update_layout(FileDialogImpl *This)
                         SWP_NOZORDER | SWP_NOACTIVATE);
  
      if(hdwp && (hwnd = GetDlgItem(This->dlg_hwnd, IDC_FILENAMESTATIC)) )
@@ -270,7 +271,7 @@ index c88820e..dc03595 100644
  
      if(hdwp)
          EndDeferWindowPos(hdwp);
-@@ -2106,6 +2191,59 @@ static LRESULT CALLBACK dropdown_subclass_proc(HWND hwnd, UINT umessage, WPARAM
+@@ -2111,6 +2196,59 @@ static LRESULT CALLBACK dropdown_subclass_proc(HWND hwnd, UINT umessage, WPARAM
      return CallWindowProcW((WNDPROC)GetPropW(hwnd, L"itemdlg_oldwndproc"), hwnd, umessage, wparam, lparam);
  }
  
@@ -330,7 +331,7 @@ index c88820e..dc03595 100644
  static LRESULT on_wm_initdialog(HWND hwnd, LPARAM lParam)
  {
      FileDialogImpl *This = (FileDialogImpl*)lParam;
-@@ -2191,7 +2329,10 @@ static LRESULT on_wm_initdialog(HWND hwnd, LPARAM lParam)
+@@ -2196,7 +2334,10 @@ static LRESULT on_wm_initdialog(HWND hwnd, LPARAM lParam)
  
      ctrl_container_reparent(This, This->dlg_hwnd);
      init_explorerbrowser(This);
@@ -342,7 +343,7 @@ index c88820e..dc03595 100644
      update_control_text(This);
      update_layout(This);
  
-@@ -2235,6 +2376,9 @@ static LRESULT on_wm_destroy(FileDialogImpl *This)
+@@ -2240,6 +2381,9 @@ static LRESULT on_wm_destroy(FileDialogImpl *This)
  
      ctrl_container_reparent(This, NULL);
      This->dlg_hwnd = NULL;
@@ -352,7 +353,7 @@ index c88820e..dc03595 100644
  
      DeleteObject(This->hfont_opendropdown);
      This->hfont_opendropdown = NULL;
-@@ -3591,6 +3735,8 @@ static HRESULT WINAPI IExplorerBrowserEvents_fnOnNavigationComplete(IExplorerBro
+@@ -3596,6 +3740,8 @@ static HRESULT WINAPI IExplorerBrowserEvents_fnOnNavigationComplete(IExplorerBro
          ERR("Failed to get the current folder.\n");
          This->psi_folder = NULL;
      }
@@ -361,7 +362,7 @@ index c88820e..dc03595 100644
  
      events_OnFolderChange(This);
  
-@@ -3645,6 +3791,39 @@ static ULONG WINAPI IServiceProvider_fnRelease(IServiceProvider *iface)
+@@ -3650,6 +3796,39 @@ static ULONG WINAPI IServiceProvider_fnRelease(IServiceProvider *iface)
      return IFileDialog2_Release(&This->IFileDialog2_iface);
  }
  
@@ -401,7 +402,7 @@ index c88820e..dc03595 100644
  static HRESULT WINAPI IServiceProvider_fnQueryService(IServiceProvider *iface,
                                                        REFGUID guidService,
                                                        REFIID riid, void **ppv)
-@@ -3658,6 +3837,13 @@ static HRESULT WINAPI IServiceProvider_fnQueryService(IServiceProvider *iface,
+@@ -3663,6 +3842,13 @@ static HRESULT WINAPI IServiceProvider_fnQueryService(IServiceProvider *iface,
          hr = IExplorerBrowser_QueryInterface(This->peb, riid, ppv);
      else if(IsEqualGUID(guidService, &SID_SExplorerBrowserFrame))
          hr = IFileDialog2_QueryInterface(&This->IFileDialog2_iface, riid, ppv);
@@ -412,10 +413,10 @@ index c88820e..dc03595 100644
 +        *ppv = &pane_visibility;
 +        hr = S_OK;
 +    }
-     else
-         FIXME("Interface %s requested from unknown service %s\n",
-               debugstr_guid(riid), debugstr_guid(guidService));
-@@ -4868,9 +5054,16 @@ static HRESULT FileDialog_constructor(IUnknown *pUnkOuter, REFIID riid, void **p
+     else if((IsEqualIID(riid, &IID_IFolderView) || IsEqualIID(riid, &IID_IFolderView2)) && This->peb)
+     {
+         hr = IExplorerBrowser_GetCurrentView(This->peb, riid, ppv);
+@@ -4877,9 +5063,16 @@ static HRESULT FileDialog_constructor(IUnknown *pUnkOuter, REFIID riid, void **p
  
      /* FIXME: The default folder setting should be restored for the
       * application if it was previously set. */
@@ -437,7 +438,7 @@ index c88820e..dc03595 100644
      if(FAILED(hr))
 diff --git a/dlls/comdlg32/navbar7.c b/dlls/comdlg32/navbar7.c
 new file mode 100644
-index 0000000..9bef5f8
+index 000000000..9bef5f8bc
 --- /dev/null
 +++ b/dlls/comdlg32/navbar7.c
 @@ -0,0 +1,1080 @@
@@ -1523,7 +1524,7 @@ index 0000000..9bef5f8
 +}
 diff --git a/dlls/comdlg32/navbar7.h b/dlls/comdlg32/navbar7.h
 new file mode 100644
-index 0000000..1ced38a
+index 000000000..1ced38a78
 --- /dev/null
 +++ b/dlls/comdlg32/navbar7.h
 @@ -0,0 +1,28 @@

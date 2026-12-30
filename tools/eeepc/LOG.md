@@ -42,28 +42,35 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Kernel module | `ntsync` in `/etc/modules` | Loads ntsync at boot. `/dev/ntsync` comes up `crw-rw-rw-`, so no udev rule is needed | 2026-11-26 |
 | APT | `/etc/apt/sources.list.d/debian-backports.sources` (trixie-backports, main non-free-firmware) | The kernel | 2026-11-26 |
 | IPX | `setup.sh --ipx` (kept by later runs): `dkms`, `tcpdump`; the module `lunaticos-ipx/20251221` through DKMS from `/usr/src/lunaticos-ipx-20251221`; `win4wine-ipx.service` with `/usr/local/libexec/win4wine-ipx-bind 802.2` | IPX for network games against real Windows 9x machines | 2026-12-24 |
+| Fn keys | `setup.sh --eeepc` (kept by later runs): the module `lunaticos-eeepc-wmi/20261229` through DKMS from `/usr/src/lunaticos-eeepc-wmi-20261229`, in place of Debian's `eeepc-wmi` | Debian's does not load here ([plan](../../plans/acpi.md)); volume, mute and radio keys work with this one | 2026-12-29 |
 | X driver | `xserver-xorg-video-intel 2:2.99.917+git20210115-1+w4w1`, built by [xorg-intel/build.sh](xorg-intel/build.sh) with `sna-gen3-dri3.patch`; **held** with `apt-mark hold` | DRI3 on the GMA 3150, so OpenGL runs on the GPU instead of llvmpipe | 2026-11-26 |
 | X library | `libpciaccess0 0.17-3+w4w1`, built by [libpciaccess/build.sh](libpciaccess/build.sh) with upstream's reference count (0b8b5f2c); **held** with `apt-mark hold`; since 2026-12-13 also its `libpciaccess-dev` (held), which setup.sh's Wine build packages need here in place of Debian's | libdrm_intel, in Xorg through the intel driver, freed the server's PCI state; DPMS changes and the log off crashed Xorg | 2026-12-10 |
 | X config | `/etc/X11/xorg.conf.d/20-intel.conf`: `Driver "intel"`, `Option "DRI" "3"` | The patched driver gives gen3 DRI3 only when asked | 2026-11-26 |
 | X config | `/etc/X11/xorg.conf.d/10-nodpms.conf`: blanking, standby, suspend and off times 0; `DPMS` false on LVDS1 | The screen never blanks (see "Not yet explained") | ? |
 | X config | `/etc/X11/xorg.conf.d/50-touchpad.conf`: `NaturalScrolling` true, `Tapping` on for the touchpad | Natural scrolling, and tap to click (a double tap is a double click) | 2026-11-27 |
-| Wine | Since 2026-12-27 up to L0058 and U0041 (patch digest d8f4d21d…, repo 1940b143); `wine-install-old` has the one up to L0054 (1c5ea19d…, repo 50c9be57). Before: `.local/wine-install` built with ntsync, a debug build of patches up to Wine L0036 (without L0029 to L0031) and U0031 with GStreamer and XComposite (deployed 2026-12-25, repo 0b69adef; the one before it, up to L0028, repo 9d79139e, is in `wine-install-old`). Earlier: up to L0005 (winex11.so 897a3b0d…, deployed 2026-12-16, repo 694da67; the one before it, up to L0004: winex11.so d25d1ce5…, deployed 2026-12-16, repo 8cfbfa0; the one up to 0185 is in `wine-install-before-0186`). Earlier: up to 0249 (deployed 2026-12-13, repo 89889fe), up to 0207 (deployed 2026-12-02, repo 7e6be77) | Wine uses `/dev/ntsync` for its synchronization instead of asking the wineserver; 0157 batches immediate mode GL calls; 0158 and 0159 are for the screen savers and the lock screen; 0160 gives the Linux columns each file's mode and owner; 0161 keeps copy and paste working after a folder window is closed; 0162 to 0164 are for mounted disc images; 0165 keeps Explorer from freezing when its windows redraw at once; 0166 keeps the desktop taking clicks after a program ends while it holds the mouse; 0120 keeps the access lists of files in the XP session too, so the Recycle Bin works; 0167 stores whole what XP's picture viewer registers, so image files have their icons; 0168 to 0170 are for USB sticks and memory cards, LUKS-encrypted ones included; 0171 to 0174 are for network drives; 0175 is for browsing computers and shares, 0176 to 0178 for XP's Sharing tab, 0179 to 0182 for XP's User Accounts; 0183 and 0184 let the Sharing tab open and share a folder again after it was unshared; 0185 keeps XP from opening the home folder to others (the home folder cannot be shared); 0186 to 0190 make the Linux permissions follow XP's access lists, so that "Make this folder private" and a share's rights hold, also for the files already in a folder; 0191 opens Office's documents from Explorer and Start, Run; 0192 keeps XP's Explorer from leaving a `dllhost.exe` behind; 0193 to 0199 are for printers; 0200 and 0201 for hung programs; 0202 to 0205 and the changed 0152 for the P1 bugs of 2026-12-02; 0206 for SimCity 2000's setup; 0207 for MIDI through `lunaticsynth.dll`; 0208 to 0250 and L0001, L0002 since (0246 to 0249 make an idle Rover cheaper; 0043, 0156, L0001 and L0002 changed or added for fewer wineserver requests; L0003 sends a mouse move after a window change only when the pointer is in its way; L0004 keeps the non-client fonts' metrics instead of measuring them on every window move; L0005 takes the size hints of Wine's own write without reading them back from X): see [docs/patches.md](../../docs/patches.md) | 2026-12-02, 2026-12-13, 2026-12-15 |
+| Wine | **On trial since 2026-12-27: 12.0-rc3**, a release build of branch `next` (since 2026-12-30, 05:37, digest 3d68213c…, repo 9386b164, up to L0114; the one before it, 5a670110…, repo 4239ab03, up to L0089, is in `wine-install-old`, b66db7e4…, repo 320dbe67, in `wine-install-b66db7e4`, and 3d1ebbb3…, repo e327b7f5, in `wine-install-3d1ebbb3`), with the prefix at extras 117; Wine 11.0 and the prefix before are in `.local/wine-trial` (`tools/eeepc/wine-trial.sh back`). Before: since 2026-12-27 up to L0058 and U0041 (patch digest d8f4d21d…, repo 1940b143); `wine-install-old` has the one up to L0054 (1c5ea19d…, repo 50c9be57). Before: `.local/wine-install` built with ntsync, a debug build of patches up to Wine L0036 (without L0029 to L0031) and U0031 with GStreamer and XComposite (deployed 2026-12-25, repo 0b69adef; the one before it, up to L0028, repo 9d79139e, is in `wine-install-old`). Earlier: up to L0005 (winex11.so 897a3b0d…, deployed 2026-12-16, repo 694da67; the one before it, up to L0004: winex11.so d25d1ce5…, deployed 2026-12-16, repo 8cfbfa0; the one up to 0185 is in `wine-install-before-0186`). Earlier: up to 0249 (deployed 2026-12-13, repo 89889fe), up to 0207 (deployed 2026-12-02, repo 7e6be77) | Wine uses `/dev/ntsync` for its synchronization instead of asking the wineserver; 0157 batches immediate mode GL calls; 0158 and 0159 are for the screen savers and the lock screen; 0160 gives the Linux columns each file's mode and owner; 0161 keeps copy and paste working after a folder window is closed; 0162 to 0164 are for mounted disc images; 0165 keeps Explorer from freezing when its windows redraw at once; 0166 keeps the desktop taking clicks after a program ends while it holds the mouse; 0120 keeps the access lists of files in the XP session too, so the Recycle Bin works; 0167 stores whole what XP's picture viewer registers, so image files have their icons; 0168 to 0170 are for USB sticks and memory cards, LUKS-encrypted ones included; 0171 to 0174 are for network drives; 0175 is for browsing computers and shares, 0176 to 0178 for XP's Sharing tab, 0179 to 0182 for XP's User Accounts; 0183 and 0184 let the Sharing tab open and share a folder again after it was unshared; 0185 keeps XP from opening the home folder to others (the home folder cannot be shared); 0186 to 0190 make the Linux permissions follow XP's access lists, so that "Make this folder private" and a share's rights hold, also for the files already in a folder; 0191 opens Office's documents from Explorer and Start, Run; 0192 keeps XP's Explorer from leaving a `dllhost.exe` behind; 0193 to 0199 are for printers; 0200 and 0201 for hung programs; 0202 to 0205 and the changed 0152 for the P1 bugs of 2026-12-02; 0206 for SimCity 2000's setup; 0207 for MIDI through `lunaticsynth.dll`; 0208 to 0250 and L0001, L0002 since (0246 to 0249 make an idle Rover cheaper; 0043, 0156, L0001 and L0002 changed or added for fewer wineserver requests; L0003 sends a mouse move after a window change only when the pointer is in its way; L0004 keeps the non-client fonts' metrics instead of measuring them on every window move; L0005 takes the size hints of Wine's own write without reading them back from X): see [docs/patches.md](../../docs/patches.md) | 2026-12-02, 2026-12-13, 2026-12-15 |
 | Display manager | LightDM, `/etc/lightdm/lightdm.conf.d/95-xp-greeter.conf`: `greeter-session=xp-greeter`, `user-session=xp-shell`; the greeter's XP files in `/usr/local/share/win4wine/greeter`; since 2026-12-13 the greeter is the C program `/usr/local/libexec/win4wine-xp-greeter` (`greeter/install.sh --update`, run by setup.sh), before it `xp-greeter.py` | The XP logon screen and the win4wine session (win4wine's install) | 2026-11-23, reinstalled 2026-11-27, C greeter 2026-12-13 |
 | PAM | `/etc/pam.d/win4wine-lock` (`@include common-auth`, `@include common-account`), installed by `greeter/install.sh` | The session's lock screen checks the password with it | 2026-11-27 |
 | Session config | `~/.config/win4wine/session.json`: wine, prefix, `en_US.UTF-8`. `session.json.before-trace` is the copy kept while a `+server` trace was on | | 2026-11-23 |
-| Prefix | `w4w extras` Version 98 since 2026-12-27 (98: the help on copy and paste with xterm; 97: Automatic Updates; 93 to 96: Security Center, Backup, System Restore and their help; 92: Scheduled Tasks, Windows Firewall; 88: XP's Shared Folders, Event Viewer and Services in Administrative Tools; 87: Linux Services with startup types, toolbar and Properties; 85: Linux Services in XP's Management Console, `C:\xp\mmc`; 84: help pages; 83: XP's Format dialog for floppy disks; 82: `.img`, `.ima` and `.vfd` files; 81: floppy disks in the help; 80: XP's DirectPlay; 79: "Draw without Direct3D" on the Compatibility tab; 78: "Disable visual themes" on the Compatibility tab; 77: no Compatibility tab on Linux programs; 76: the Compatibility tab can run a program in a window of 640x480; 75: the Compatibility tab names the instructions it emulates, with a help page; 74: the box that emulates a newer processor; 73 and 72: one Compatibility tab, ours, `lunaticcompat.dll`; XP's `slayerxp.dll` taken out; 71: our tab beside XP's; 70: `hcp://` links; 69 and 68: Wine Mono registered, XP's own list of the most used programs), 60 since 2026-12-13 (60: XP's `cmd.exe` native; 59: XP's pointer schemes; the versions between: see the entries below). `prefix/extras.py` VERSION 29 (since 2026-12-02: XP's accessories, games and New menu items from the CD, `prefix/xp_components.py`; MIDI: `C:\xp\bin\lunaticsynth.dll` as `Drivers32` `midi1`, XP's `gm.dls` in `drivers`, the MIDI Mapper on it; XP's `MPlayer`, `AVIFile`, `MIDFile` classes). VERSION 24 (since 2026-11-30: the share helper's `posix_acl.py` and `wine_dacl.py` in `C:\xp\bin`). VERSION 23 (since 2026-11-29: `nusrmgr.cpl` of ours in `drive_c/windows/syswow64`, Control Panel's User Accounts). VERSION 22 (since 2026-11-29: `HKLM\Software\win4wine\AccountProvider` = `C:\xp\bin\lunaticaccounts.dll`, `account.py` in `C:\xp\bin`). VERSION 21: Since VERSION 21: XP's Sharing tab (`ntshrui.dll` from `.local/assets/network`, `C:\xp\bin\lunaticshare.dll`; `LanmanServer` set to start, `ForceGuest`, a new share's default access). Since VERSION 20: XP's `shell32` for the writer of My Network Places' shortcuts. Since VERSION 17 (XP's icons for file types, from the ISO's HIVECLS.INF in `.local/assets/inf`). Since VERSION 16: the security zones' values for the URL actions 1806 to 1808, without which My Documents on the desktop does not open. Since VERSION 15: the icon of `.iso` files. Since VERSION 14: "Mount" on `.iso` files. Since VERSION 13: IE's `NoUpdateCheck`. Since VERSION 12: "Open in Linux Terminal" (`C:\xp\bin\linux-launch.exe` and the context menu handler in `linuxcols.dll`). Since VERSION 9: XP's `actxprxy.dll`, native in XP Explorer only. Since VERSION 8: the Linux columns (`C:\xp\bin\linuxcols.dll`, registered as a column handler, and the `Details` property list on `HKCR\*` and `HKCR\Directory`). Since VERSION 7: XP's screen savers in `drive_c/windows/syswow64`, and the `IniFileMapping` entry for `SCRNSAVE.EXE`. In Display Properties (the user's choice, changes freely): 3D Flying Objects, 5 minutes, password protect | [Screen savers and the lock screen](../../plans/screensaver-and-lock.md) | 2026-11-27 |
+| Prefix | `w4w extras` Version 117 since 2026-12-30 (117: Send To; 116: burning CDs, not finished; 115: folders on servers; 114: Certificates; 113: the Start menu's Internet and E-mail from Linux; 111: Outlook stays the mail program; 110: XP's `more`; 109: `lx`; 108: Outlook Express and the Address Book, for Outlook XP; 104 to 107: see the entries below; 102 and 103: cameras in My Computer, with XP's own folder and wizard, and their help; 101: the Windows XP Tour; 100, 2026-12-27: the help on ejecting and unlocking sticks; 99: Wine 12's Mono, 11.3.0; 98: the help on copy and paste with xterm; 97: Automatic Updates; 93 to 96: Security Center, Backup, System Restore and their help; 92: Scheduled Tasks, Windows Firewall; 88: XP's Shared Folders, Event Viewer and Services in Administrative Tools; 87: Linux Services with startup types, toolbar and Properties; 85: Linux Services in XP's Management Console, `C:\xp\mmc`; 84: help pages; 83: XP's Format dialog for floppy disks; 82: `.img`, `.ima` and `.vfd` files; 81: floppy disks in the help; 80: XP's DirectPlay; 79: "Draw without Direct3D" on the Compatibility tab; 78: "Disable visual themes" on the Compatibility tab; 77: no Compatibility tab on Linux programs; 76: the Compatibility tab can run a program in a window of 640x480; 75: the Compatibility tab names the instructions it emulates, with a help page; 74: the box that emulates a newer processor; 73 and 72: one Compatibility tab, ours, `lunaticcompat.dll`; XP's `slayerxp.dll` taken out; 71: our tab beside XP's; 70: `hcp://` links; 69 and 68: Wine Mono registered, XP's own list of the most used programs), 60 since 2026-12-13 (60: XP's `cmd.exe` native; 59: XP's pointer schemes; the versions between: see the entries below). `prefix/extras.py` VERSION 29 (since 2026-12-02: XP's accessories, games and New menu items from the CD, `prefix/xp_components.py`; MIDI: `C:\xp\bin\lunaticsynth.dll` as `Drivers32` `midi1`, XP's `gm.dls` in `drivers`, the MIDI Mapper on it; XP's `MPlayer`, `AVIFile`, `MIDFile` classes). VERSION 24 (since 2026-11-30: the share helper's `posix_acl.py` and `wine_dacl.py` in `C:\xp\bin`). VERSION 23 (since 2026-11-29: `nusrmgr.cpl` of ours in `drive_c/windows/syswow64`, Control Panel's User Accounts). VERSION 22 (since 2026-11-29: `HKLM\Software\win4wine\AccountProvider` = `C:\xp\bin\lunaticaccounts.dll`, `account.py` in `C:\xp\bin`). VERSION 21: Since VERSION 21: XP's Sharing tab (`ntshrui.dll` from `.local/assets/network`, `C:\xp\bin\lunaticshare.dll`; `LanmanServer` set to start, `ForceGuest`, a new share's default access). Since VERSION 20: XP's `shell32` for the writer of My Network Places' shortcuts. Since VERSION 17 (XP's icons for file types, from the ISO's HIVECLS.INF in `.local/assets/inf`). Since VERSION 16: the security zones' values for the URL actions 1806 to 1808, without which My Documents on the desktop does not open. Since VERSION 15: the icon of `.iso` files. Since VERSION 14: "Mount" on `.iso` files. Since VERSION 13: IE's `NoUpdateCheck`. Since VERSION 12: "Open in Linux Terminal" (`C:\xp\bin\linux-launch.exe` and the context menu handler in `linuxcols.dll`). Since VERSION 9: XP's `actxprxy.dll`, native in XP Explorer only. Since VERSION 8: the Linux columns (`C:\xp\bin\linuxcols.dll`, registered as a column handler, and the `Details` property list on `HKCR\*` and `HKCR\Directory`). Since VERSION 7: XP's screen savers in `drive_c/windows/syswow64`, and the `IniFileMapping` entry for `SCRNSAVE.EXE`. In Display Properties (the user's choice, changes freely): 3D Flying Objects, 5 minutes, password protect | [Screen savers and the lock screen](../../plans/screensaver-and-lock.md) | 2026-11-27 |
 | Prefix | Office's `MDM` and `MOSEARCH` services `Start=3` (manual) instead of automatic | MOSEARCH failed at every login (missing `TQUERY.DLL`); neither is needed by the session | 2026-11-26 |
-| Boot | Since 2026-12-01, by [boot-tune.sh](boot-tune.sh): `/etc/systemd/system/systemd-user-sessions.service` (systemd's file without `network.target` in `After=`), `systemd-binfmt.service` masked, `GRUB_TIMEOUT=1` (was 5) | The logon screen does not wait for the network, about 5 s sooner. Run `boot-tune.sh status` after a systemd update | 2026-12-01 |
+| Boot | Since 2026-12-01, by [boot-tune.sh](boot-tune.sh): `/etc/systemd/system/systemd-user-sessions.service` (systemd's file without `network.target` in `After=`), `systemd-binfmt.service` masked, `GRUB_TIMEOUT=1` (was 5; **10 since 2026-12-29**, the user's choice) | The logon screen does not wait for the network, about 5 s sooner. Run `boot-tune.sh status` after a systemd update | 2026-12-01 |
 | Boot | `GRUB_CMDLINE_LINUX_DEFAULT="zswap.enabled=1 zswap.compressor=zstd intel_idle.max_cstate=2 tsc=reliable psi=0 cgroup.memory=nokmem randomize_kstack_offset=off lsm=lockdown,capability,landlock,yama,apparmor,bpf"`; the line before the C-state change is in `/etc/default/grub.before-cstate`, the one before the last four options in `/etc/default/grub.before-f7` | zswap: compressed swap cache, for 2 GB of RAM. **zstd is not actually used**, see "Open". `max_cstate=2 tsc=reliable` (since 2026-12-15, a trial): no C4, and no boot test of the CPUs' TSCs (they differ by up to ~126 cycles), so the kernel keeps the TSC as clock source instead of the HPET ([plans/gui-costs.md](../../plans/gui-costs.md) task 7). `psi=0 cgroup.memory=nokmem randomize_kstack_offset=off lsm=…` (since 2026-12-16, kept after task 18's measurements: 4–6 points less in a move): no pressure statistics, no kernel memory counted per cgroup, no per-call stack offset, and no TOMOYO or IPE, which had no policy (IMA and EVM, also without one, stay on whatever `lsm=` says) | ?, 2026-12-15, 2026-12-16 |
 | Disk | `/etc/udev/rules.d/61-lunaticos-readahead.rules` ([in the repo](61-lunaticos-readahead.rules)): 1024 kB of read-ahead on spinning internal disks, instead of 8192 | A cold session start 1.3 s sooner on a copy | 2026-12-01 |
-| Disk | `/` mounted `noatime,nodiratime`; 9.5 GB swap partition `/dev/sda2` | ? (the disk is a spinning HDD, Toshiba MK2552GSX) | ? |
-| Power | `tlp` installed, configuration untouched | | 2026-11-23 |
+| Disk | `ea_inode` on `/` (`/dev/sda3`); GRUB cannot read `/` any more, only `/boot` (`/dev/sda1`) | Long access lists of shared folders | 2026-12-29 |
+| Disk | `/` mounted `noatime,nodiratime`; 9.3 GiB swap partition `/dev/sda2`, behind zram | ? (from the hard disk's days, copied over) | ? |
+| Disk | Samsung 860 EVO 500 GB (firmware RVT04B6Q, the newest), MBR: `/boot` 1 GiB, swap 9.3 GiB, `/` 455 GiB with `ea_inode` and 1 % reserved; GRUB on it. The Toshiba MK2552GSX is out, with the system as of 2026-12-29, 23:31 | The user's swap to an SSD | 2026-12-30 |
+| Disk | `/etc/udev/rules.d/62-lunaticos-ssd.rules` ([in the repo](62-lunaticos-ssd.rules)): scheduler `none`, 256 kB of read-ahead on internal SSDs. TRIM weekly by Debian's `fstrim.timer` | Less CPU per read, Wine's files load 20 % faster cold | 2026-12-30 |
+| Power | `tlp` 1.8.0; since 2026-12-29 `/etc/tlp.d/50-lunaticos-eeepc.conf`: CPU at most 1.0 GHz on battery, 1.5 GHz on the charger (**a trial**) | The user wants power saving on battery ([plan](../../plans/clock-generator.md)) | 2026-11-23, limits 2026-12-29 |
 | Colour temperature | `redshift-gtk` (brings `redshift`, `geoclue-2.0` and `avahi-daemon`, which is enabled); `~/.config/redshift.conf` with `location-provider=manual`; autostart switched off in `~/.config/autostart/redshift-gtk.desktop` | Trying whether it works as installed | 2026-11-27 |
+| Remote access | `tigervnc-scraping-server` (with `tigervnc-common`, `libfile-readbackwards-perl`); no service, nothing runs or listens by itself | `tools/eeepc/eee.sh vnc`: seeing and using the screen from the development machine, over ssh | 2026-12-29 |
 | Remote access | `openssh-server`; `~/.ssh/authorized_keys` mode 600 (was 664) | Driving and measuring the machine from the development machine; sshd's StrictModes | 2026-11-23, mode 2026-11-30 |
 | Profiling | `linux-perf` 7.3.4 (trixie-backports, matches the kernel) and `strace`; since 2026-12-13 `libdw-dev libelf-dev` from trixie-backports too (0.196, matching the `libdw1t64` perf brought; setup.sh's GStreamer -dev packages need them); since 2026-12-15 `xserver-xorg-core-dbgsym` (trixie-debug, matching Xorg) and `xserver-xorg-video-intel-dbgsym` (from `xorg-intel/build.sh`, matching the held driver), installed with `dpkg -i` | Profiling Wine programs on the machine itself; `perf_event_paranoid` stays 3, so perf runs with sudo | 2026-11-26 |
 | Package | `acl` (`getfacl`, `setfacl`), installed for the access-rights backups, which are deleted since | The backups before the access-rights deploy (`dacl-backup.py` covered Wine's stored lists); `sudo apt-get remove acl` takes it away | 2026-11-30 |
 | Build tools | build-essential, MinGW, Xvfb, python3-xlib and the rest of win4wine's build dependencies | Building Wine and the bridge on the machine (Wine is now built in a container on the development machine) | 2026-11-23 |
 | Network | `avahi-daemon` (first installed with `redshift-gtk`), marked as manually installed | mDNS for My Network Places (`session/network_places.py`) | 2026-11-27 |
+| Yggdrasil | `yggdrasil` (Debian's, 0.5.12; the user's own, with multicast on as by default); a `ufw` rule for `udp` 9001 to `ff02::114` from `fe80::/10` | Finds other Yggdrasil nodes on the local network, which the firewall kept out | rule 2026-12-29 |
+| Burning CDs | `xorriso` (with `libburn4t64`, `libisoburn1t64`, `libisofs6t64`, `libjte2`) | Writes the discs for XP's CD Writing Wizard ([plan](../../plans/disc-burning.md)), not finished yet | 2026-12-30 |
 | Disc images and USB sticks | `udisks2` | "Mount" on `.iso` files, and `session/removable.py` for sticks and memory cards: it mounts them without root, and Wine makes drives of them | 2026-11-27 |
 | Network drives and shares | `gvfs gvfs-backends gvfs-fuse smbclient samba`; `cr` in group `sambashare`; `smbd` and `nmbd` **disabled** | Mounting SMB (later sftp) shares without root for network drives, Samba usershares for XP's Sharing tab ([plans/samba.md](../../plans/samba.md)); Samba runs only while something is shared | 2026-11-28 |
 | Samba config | `/etc/samba/smb.conf` as `session/samba_setup.py` leaves it: `[homes]`, `[printers]` and `[print$]` commented out (lines marked `#lunaticos#`), and a marked block in `[global]` with `force user = lunatic-net` since 2026-11-30 (before: `force user = cr`; until 2026-11-29: `guest account = cr`), `load printers = no`, `disable spoolss = yes`, and since 2026-11-30 `veto files = /.*/` (dot files are hidden from visitors) and `ea support = no` (visitors cannot store extended attributes). The original is `smb.conf.lunaticos-orig` | Only folders shared from XP are reachable; every visitor, guest or account, acts as `lunatic-net`, an account of its own (2026-11-30); before, `cr` | 2026-11-29; `veto files` 2026-11-30 |
@@ -72,7 +79,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Permission prompt | The XP session runs `session/polkit_agent.py`; `credui.dll` in `~/win4wine/.local/assets/credui` (not in Git). Switch: `"permission_prompt": false` in `session.json` | Asks for an administrator's password when Linux wants one ([plans/uac.md](../../plans/uac.md)) | 2026-11-30 |
 | sudo | Without a password again since 2026-12-01 (`/etc/sudoers`: `%sudo ALL=(ALL:ALL) NOPASSWD: ALL`, `cr` is in `sudo`), set back by the user for the work on [plans/performance.md](../../plans/performance.md). Before: a password from 2026-11-30, when the user removed `NOPASSWD` "for the time being" | **Take it out again before the event:** with `NOPASSWD`, anyone with a terminal in the session is root without seeing the permission prompt | 2026-12-01 |
 | Updates | `unattended-upgrades`, switched off: no `/etc/apt/apt.conf.d/20auto-upgrades`, its service disabled; `timeshift`, no snapshots by itself | Security Center's Automatic Updates and Control Panel's System Restore | 2026-12-26 |
-| .NET | Wine Mono 10.4.1 in `/usr/share/wine/mono` (234 MB), by `scripts/wine-mono.sh`; `curl`, which it downloads with | Programs for the .NET Framework 1.x to 4.x | 2026-12-23 |
+| .NET | Wine Mono 11.3.0 (for Wine 12, since 2026-12-27) beside 10.4.1 (for Wine 11) in `/usr/share/wine/mono`, by `scripts/wine-mono.sh`; `curl`, which it downloads with | Programs for the .NET Framework 1.x to 4.x | 2026-12-23 |
 | Go | `golang-go` (Debian's, 1.24), installed by `scripts/setup.sh` since 2026-12-13 | Builds the `w4w` tools (`.local/bin/w4w`) that extract, create and update the prefix, in place of the Python scripts | 2026-12-13 |
 | Bluetooth | `bluez` (`bluetooth.service` enabled by the user), `pulseaudio-module-bluetooth`; `bluetooth-setup`'s udev rule, unit and `/usr/local/libexec/win4wine-bt-retry` | The built-in Broadcom module sometimes does not start after a boot or resume; it is bound to `btusb` again ([plans/bluetooth.md](../../plans/bluetooth.md)). A speaker plays through PulseAudio. In the prefix through setup since 2026-12-20 evening (`w4w extras` 67, `w4w extract` tray): our `bthprops.cpl` in `syswow64`, XP's `irprops.cpl` in `C:\xp\tray`, DllOverride `bthprops.cpl` = `native,builtin` | 2026-12-20 |
 | Show-off | `screenfetch` | Shows people what's running on the machine | 2026-11-27 |
@@ -88,7 +95,8 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 - **ntsync is live but not measured on its own.** The AoE 2 numbers of 2026-11-26 changed the driver and ntsync together.
 - **The DRI3 driver's rendering is not confirmed yet.** It is fast; whether everything draws correctly (AoE 2, other GL
   programs, the session itself) still needs a look.
-- **An SSD** instead of the HDD is being considered.
+- **zswap and zram are both on.** Swapped pages are compressed by zswap first, then again in zram (`/etc/systemd/zram-generator.conf`, from the
+  user's `n550-chromium-optimieren.sh`). With the SSD, zram alone or zswap with the swap partition would do. Nothing measured.
 
 ## Not yet explained
 
@@ -102,6 +110,300 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2026-12-30: The second collected deployment: umlauts, window placement, saver previews, network folders, Send To, Eject (branch `next`, repo 9386b164, extras 117)
+
+- **What:** with the user's go for log-off, deployment and logon. The bridge and `w4w` (`bridge-wm/container-build.sh --deploy`) and the Wine release build (digest `3d68213c…`, up to L0114) were built on
+  the development machine and copied over while the user was logged on. At 05:37, with an empty desktop, `loginctl terminate-session`; the prefix's `*.reg` saved to `.local/backup-2026-12-30-collected/`
+  (with the old commit in `commit`); `wine/container-build.sh --release --deploy cr-eeepc` again, which swapped Wine in (the former `wine-install-old`, ee25c088…, is gone); the checkout from 4239ab03 to
+  9386b164; then `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (log `~/setup-2026-12-30-collected.log`).
+- **Why:** what [NEXT.md](NEXT.md) had collected.
+- **Result:** setup ended without an error after **266 s** (05:37:52 to 05:42:18; 667 s the day before, on the hard disk while it was being copied). New packages: `xorriso` with `libburn4t64`, `libisoburn1t64`, `libisofs6t64` and
+  `libjte2`, for burning CDs, which shows nothing yet. Four files of the group `shell` came from the CD. `w4w extras --check`, `account-setup`, `samba-setup`, `bluetooth-setup` and `eeepc-setup --check` pass. No restart.
+  Logged on at 05:43 and checked in the session:
+
+  | Check | Result |
+  |---|---|
+  | Command Prompt: `echo äöüß ÄÖÜ`, `dir` with a folder `Grüße`, a Linux program's umlauts, frame, ’ – € through `lx` | right |
+  | Linux windows: xterm, xclock, xeyes as the first of the session, then five `xclock` at once, six rounds | 0 of 38 with the title bar off the screen |
+  | Screen saver previews: all 11 with the arrow keys and back, tabs, Cancel | none left running |
+  | Send To: Desktop, My Documents, Mail Recipient | shortcut, copy, and a new message in Outlook with `Prüfung w4w.txt` attached (closed, not sent) |
+  | Send To's names | **wrong:** "Desktop (create shortcut).DeskLink" and "Mail Recipient.MAPIMail", as Explorer shows file extensions here (BUGS.md) |
+  | Eject of an `.iso` with its window open | ejected, the window closes |
+  | Eject while a Windows program, then a Linux program, has a file on it open | "is currently in use", the drive stays |
+  | Eject while `cmd.exe` is only in a folder of the drive, with no file open | ejected, where "is currently in use" was expected. No data is at risk |
+
+  Not checked: Eject with a real stick and a real CD drive, "E-mail this file" in the task pane, making a photo smaller, folders on a real server, how fast My Computer opens. The test files were removed.
+- **Undo:** logged off: `.local/wine-install-old` (5a670110…) back as `wine-install`, the checkout on 4239ab03, the `*.reg` files from the backup back into the prefix, then `scripts/setup.sh --media ISO`.
+  `sudo apt-get remove xorriso` and `autoremove` for the packages.
+- **Setup:** yes, all of it was done by setup.
+
+### 2026-12-30: the system moved from the hard disk to an SSD
+
+- **What:** the user's request. The Samsung 860 EVO (a used one: 29,791 hours, 20 TB written, no errors; an unused Kubuntu 25.04 on it, erased with the
+  user's yes) hung on a USB adapter. `sfdisk` (MBR, disk ID `6af7f766`), `mkfs.ext4` (`/` with `-m 1 -O ea_inode`, `/boot` without), then from 22:30 on 2026-12-29
+  `rsync -aHAXSx --numeric-ids --delete` of `/` and `/boot`: twice while running, the last time at 23:31, logged off, with LightDM, cron, CUPS, the timers and
+  others stopped and the journal in memory. Then the new UUIDs in `/etc/fstab` and `/etc/initramfs-tools/conf.d/resume`, and in a chroot
+  `debconf` (`grub-pc/install_devices`), `update-initramfs -u -k all`, `grub-install`, `update-grub`. The user swapped the drives.
+  Afterwards `sudo fstrim -av` (411 GiB; the USB adapter passed no TRIM on) and [62-lunaticos-ssd.rules](62-lunaticos-ssd.rules), installed as its head says.
+- **Why:** the user wants the SSD's speed; the goal was the best performance on it.
+- **Result:** `md5sum` of all 234,260 files on both drives: equal, apart from the copy's own logs and a DHCP lease (and timesyncd's clock file, by its time); a dry run of rsync found no other
+  difference in owners, times, ACLs or attributes. It starts from the SSD, and standby and resume work. Measured with [ssd-bench.py](ssd-bench.py), on the charger:
+
+  | Setting | Before | After |
+  |---|---|---|
+  | Scheduler `mq-deadline` → `none`, 4 kB random reads, 16 threads | 8,600/s, 242 µs of CPU each | 9,900/s, 212 µs |
+  | Read-ahead 128 → 256 kB, 900 Wine files (134 MB) cold, means of 7 and 5 runs | 1.70 s | 1.37 s (512 and 1024 gain nothing more) |
+  | SATA power saving `med_power_with_dipm` → `max_performance`, single reads | 304 µs | 282 µs: **not changed**, too little for the battery it costs |
+
+  `hdparm -t`: 257 and 262 MB/s, about the limit of the chipset's 3 Gb/s. LightDM was ready 25.7 s after the kernel started (28.8 and 29.2 s on the
+  hard disk); one start. The session's start is not measured yet.
+- **Undo:** the rule: `sudo rm /etc/udev/rules.d/62-lunaticos-ssd.rules`, restart. The drive: put the Toshiba back; it has everything up to 2026-12-29, 23:31. Its disk IDs differ,
+  so both can be connected at the same time.
+- **Setup:** no, this machine's own hardware. `fstrim.timer` is on in every Debian.
+
+### 2026-12-29: The collected deployment: lx, more, Outlook, the Start menu's defaults, taskbar groups, Certificates (branch `next`, repo 4239ab03, extras 114)
+
+- **What:** the user's go for one log-off and everything in one go. While the user was logged on, the bridge and `w4w` (`bridge-wm/container-build.sh --deploy`, 90 s) and the Wine release build
+  (digest `5a670110…`, up to L0089) were built on the development machine and copied over. At 22:30, with only `htop` open in an xterm, `loginctl terminate-session`; the prefix's `*.reg` saved to
+  `.local/backup-2026-12-29-collected/`; the waiting Wine renamed to `wine-install` (the former `wine-install-old`, cd0afdcf…, is gone, as with `--deploy`); the checkout from 020d561c to 4239ab03; then
+  `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (log `~/setup-2026-12-29-collected.log`).
+- **Why:** what [NEXT.md](NEXT.md) had collected; its list and what is left to check are there.
+- **Result:** setup ended without an error after **667 s**: 79 s for the files from the CD (groups `accessories` and `mmc`), 540 s for the prefix (290 s on the same day with extras 108). **All times in this
+  entry were taken while an rsync of the whole disk to an SSD ran** (since 22:30:49, for the drive swap), which probably explains it; without it they should be shorter, and it "Took the bridge from .local/prebuilt" (6 s instead of 9 minutes). No packages were installed. New in the system, by `account-setup`: `/usr/local/libexec/win4wine-certificates`
+  and `/etc/ca-certificates/update.d/lunaticos-chromium`. Checked over ssh, logged off: `w4w extras --check`, `account-setup`, `samba-setup`, `bluetooth-setup` and `eeepc-setup --check` pass; no CD files are missing; `HKLM\Software\Clients\Mail` is
+  "Microsoft Outlook" and `StartMenuInternet` is Chromium; the 32-bit web engine is XP's `mshtml.dll`. 
+  Logged on at 22:44 and checked in the session, with the user's yes: "8 xterm" in the taskbar beside xclock and xeyes; `lx` starts in 0.43 to 0.50 s (ten in a row), with AltGr characters, exit codes and Ctrl+C;
+  `more` pages; Outlook Today is filled; "Internet" and "E-mail" open Chromium (30 s cold) and Outlook's Inbox. Certificates: the console opens in about 25 s; a made-up authority was trusted by `openssl` and `curl`
+  17.5 s after the password, and by the Chromium that was running; deleted, it was gone after 9.6 s, Chromium refused its page, and the bundle had 148 certificates as before. The authority's copy in
+  `/var/lib/lunaticos/removed-certificates` was removed. Not checked: a change of the default browser in Linux (only Chromium is installed).
+- **Undo:** logged off: `.local/wine-install-old` back as `wine-install`, the checkout on 020d561c, the `*.reg` files from the backup back into the prefix, then `scripts/setup.sh --media ISO`. The certificate helper:
+  `sudo .local/bridge/account-setup --undo` takes all of account-setup's parts away, setup then brings back those of the older commit.
+- **Setup:** yes, all of it was done by setup.
+
+### 2026-12-29: Wine with the changed U0021: Office's toolbars after a restore (branch `next`, repo 020d561c)
+
+- **What:** the user's yes, logged off by the user at 21:28. The release build (digest `ee25c088…`) was built on the development machine and copied over while logged on; `wine/container-build.sh --release --deploy cr-eeepc`
+  again swapped it in (it deletes the former `wine-install-old`, cbd847f2…), the checkout from cb79de02 to 020d561c, then `tools/eeepc/prefix-steps.sh`. No bridge, session or extras change.
+- **Why:** Outlook and other Office programs had white boxes instead of menu and toolbars after a window was restored, until something redrew them ([plan](../../plans/outlook.md#after-the-plan-toolbars-that-stayed-white)).
+- **Result:** prefix steps done after **290 s** (21:30:55 to 21:35:46; 9 to 12 minutes before 2026-12-28), `w4w extras --check` passes. Compared with the registry before, `HKLM\Software\Clients\Mail` with Outlook as the mail
+  program is gone: `w4w pins` deletes that key at every run, not the new Wine. Logged on at 21:37; **the user tested Outlook in the session: it works.**
+- **Undo:** logged off: `.local/wine-install-old` back as `wine-install`, the checkout on cb79de02, `.local/prefix-*.reg.before-u0021` back as the prefix's `system.reg`, `user.reg` and `userdef.reg`.
+- **Setup:** yes, the Wine patch (`master` 23efb966).
+
+### 2026-12-29: VNC over ssh (tigervnc-scraping-server)
+
+- **What:** `sudo apt-get install --no-install-recommends tigervnc-scraping-server` (1.15.0+dfsg-2.1~deb13u1; brings `tigervnc-common` and
+  `libfile-readbackwards-perl`). `tools/eeepc/eee.sh vnc` on the development machine starts its `X0tigervnc` for as long as it is needed.
+- **Why:** the user wants to use the machine from the desk while it stands on the display table. TigerVNC and not `x11vnc`, which
+  brings Tcl/Tk along (9 packages instead of 3).
+- **Result:** in the running session (Outlook open) the picture has the taskbar and matches `eee.sh shot` except for 291 pixels; the first
+  full picture took 0.28 s. With a viewer connected and the screen still, over 10 s: `X0tigervnc` 0.8 % and Xorg 0.6 % of one CPU thread. No TCP port is open;
+  the server's socket is `/run/user/1000/w4w-vnc`, mode 0600, and the server ends with the ssh connection. Not measured: the cost
+  while much of the screen changes. Mouse and keyboard were not tried, so as not to disturb the session.
+- **Undo:** `sudo apt-get remove --autoremove tigervnc-scraping-server`.
+- **Setup:** no, a tool for working on this machine.
+
+### 2026-12-29: Outlook XP: Outlook Express from the XP CD and Wine L0079 (extras 108, branch `next`, repo cb79de02)
+
+- **What:** the user's yes ("go ahead, log off and deploy"). Built on the development machine and copied over while logged on: `wine/container-build.sh --release --deploy cr-eeepc` (waits in `wine-install.incoming`)
+  and `bridge-wm/container-build.sh --deploy cr-eeepc`. Logged off through the Start menu at 20:21 (only demo windows were open), `--deploy` again to swap Wine in, the checkout from e02d65bd to cb79de02,
+  `scripts/setup.sh --media ~/Images/en_windows_xp_professional_with_service_pack_3_x86_cd_vl_x14-73974.iso` (log `~/setup-outlook.log`).
+- **Why:** Outlook XP did not start ("requires Microsoft Outlook Express 4.01 or greater"), and would have crashed at Send/Receive ([plan](../../plans/outlook.md)).
+- **Result:** setup exit 0 after **412 s** (1106 s for extras 107 the same day, which compiled the bridge there): 78 s to take the accessories from the ISO again, nothing compiled, 298 s for the additions with XP's registry
+  profile. `w4w extras --check` passes, all ten mail DLLs registered, Outlook Express and Address Book in the Start menu. Outlook starts (20:31, no mail account set up): window after 10.9 s cold, 2.3 to 3.3 s warm.
+- **Undo:** logged off: the checkout on e02d65bd, `.local/wine-install-old` back as `wine-install`, `.local/prefix-system.reg.before-extras108` and `prefix-user.reg.before-extras108` back as the prefix's `system.reg` and `user.reg`.
+- **Setup:** yes, all of it: `w4w extract` (accessories), extras 108, the Wine patch.
+
+### 2026-12-29: the root file system keeps long access lists (`ea_inode`)
+
+- **What:** the user's request. Logged off and with setup finished, 17:35: `sudo tune2fs -O ea_inode /dev/sda3` (`/`, mounted), then `sudo update-grub`. Copies: `/boot/sda3-before-ea_inode.txt` (`dumpe2fs -h`),
+  `/boot/grub/grub.cfg.before-ea_inode`.
+- **Why:** setup's warning: without it an extended attribute holds about 4 KB, and a longer access list of a shared folder is not kept.
+- **Result:** attributes of 8000 and 60000 bytes are kept and read back; `w4w xattr-probe` passes; no ext4 errors. **GRUB 2.12 cannot read a file system with the feature** ("unknown filesystem"). It does not need to here:
+  `/boot` is `/dev/sda1`, without it. `update-grub` was needed, because the menu loaded its font from `/`; it now names `root=PARTUUID=d0024a6d-03` instead of the UUID. Tried first in a virtual machine with a separate `/boot`, on
+  6.12.122 and 7.3.8: starts, a forced `e2fsck` finds nothing, the attributes survive. With `/boot` on `/` the machine did not start any more. **Restarted on 2026-12-29, 17:54** (the user): starts with `root=PARTUUID=d0024a6d-03`, `/` clean (the normal check, not a forced one) and mounted without errors, no failed units, 52 s.
+- **If it does not start:** `e` at GRUB's menu and `root=/dev/sda3` in the `linux` line. **Undo:** `sudo debugfs -w -R 'feature -ea_inode' /dev/sda3` (tune2fs refuses; only while no file has a long attribute, better from a live system),
+  then `sudo update-grub`.
+- **Setup:** no: setup does not change file systems, it warns, and INSTALL.md says how (corrected with this entry: not with `/boot` on it).
+
+### 2026-12-29: the special keys (extras 107, branch `next`, repo e02d65bd)
+
+- **What:** the user's yes. Logged off at 17:14 (Solitaire was open); `/tmp/w4w-deploy.sh`, 17:14:19 to 17:32:45 (1106 s): the checkout from cb62ee77 to e02d65bd, `scripts/setup.sh --eeepc --media ...`, `eeepc_wmi` unloaded and loaded again. Wine
+  unchanged. `system.reg` and `user.reg` from before are `.local/prefix-*.reg.before-extras107`.
+- **Why:** with the driver loaded, Fn+F7 no longer turned the screen off, and Fn+F3, F8 and F9 did nothing ([plan](../../plans/acpi.md#task-4-as-built)).
+- **Result:** setup exit 0; `eeepc-setup`, `ipx-setup` and `w4w extras --check` pass; DKMS has `lunaticos-eeepc-wmi/20261230` for 7.3.4 in place of 20261229, loaded, with both new codes in its key map. **All keys work** (the user, the same evening; Fn+F8 without a monitor).
+- **Undo:** logged off: the checkout on cb62ee77 and `scripts/setup.sh --eeepc` again; the saved registry files back.
+- **Setup:** yes, `setup.sh --eeepc` (the driver), `bridge-wm/build.sh` and extras 107.
+
+### 2026-12-29: the printer test's logging is off again
+
+- **What:** the user's yes. `"debug": "+timestamp,+winspool"` removed from `~/.config/win4wine/session.json` (16:21), a copy is in `session.json.before-debug`. From the next logon.
+- **Why:** a leftover of the printer test of 2026-12-02: every Windows program wrote its winspool calls to the session's logs.
+- **Result:** not measured; the setting was found while looking at the session's settings for something else.
+- **Undo:** `cp ~/.config/win4wine/session.json.before-debug ~/.config/win4wine/session.json`.
+- **Setup:** no: setup never set it.
+
+### 2026-12-29: GRUB's menu waits 10 seconds
+
+- **What:** the user's request. `sudo cp -p /etc/default/grub /etc/default/grub.before-timeout10`, `GRUB_TIMEOUT=1` to `10` in `/etc/default/grub`, `sudo update-grub` (15:52).
+- **Why:** the first boot with the Fn key driver may need `modprobe.blacklist=eeepc_wmi` on the kernel's line, and in one second nobody gets to press `e`.
+- **Result:** in `/boot/grub/grub.cfg` only the two `set timeout` lines differ, and `grub-script-check` passes. Booted at 16:05. Each boot takes 9 s longer.
+- **Kept** after the test: the user's answer, 16:12.
+- **Undo:** `sudo cp -p /etc/default/grub.before-timeout10 /etc/default/grub && sudo update-grub`. With 10, `boot-tune.sh apply` and `undo` refuse: they know only 1 and 5.
+- **Setup:** no: this machine's own, the user's preference.
+
+### 2026-12-29: the driver for the Fn keys and Wine L0078 (branch `next`, repo cb62ee77)
+
+- **What:** the user's yes ("Log off and go ahead"). Logged off through the Start menu at 15:29 (Chromium on its search page, My Computer, a command prompt, two xterms and xeyes were open; nothing unsaved).
+  15:29:32 to 15:49:57 (1225 s), `/tmp/w4w-deploy.sh`: `system.reg` and `user.reg` saved as `.local/prefix-*.reg.before-l0078`; the release build with Wine L0078 (patch digest cbd847f2…) swapped in;
+  the checkout from bd92022b to cb62ee77; `scripts/setup.sh --eeepc --media ~/Images/en_windows_xp_professional_….iso`. That added `/usr/src/lunaticos-eeepc-wmi-20261229` and built it with DKMS for 7.3.4.
+  No new packages.
+- **Why:** Linux's `eeepc-wmi` refuses to load on this machine (error -16), so the volume, Wi-Fi and other Fn keys do nothing ([plan](../../plans/acpi.md)). L0078: Notepad redrew its scroll bars with every
+  key ([plan](../../plans/performance-handover.md), task 6).
+- **Result:** no errors; `eeepc-setup`, `ipx-setup`, `account-setup`, `samba-setup`, `bluetooth-setup` and `w4w extras --check` pass; `.xp-extras` says 106 and the new digest; IPX still runs.
+  `modinfo -n eeepc-wmi` names the module in `updates/dkms`. 
+  Loaded by hand at 15:56, then by itself at the boot of 16:05. With the user at the keys: all Fn keys now reach Linux; volume, mute and Wi-Fi work, Bluetooth's switch too; a suspend passed (16:03).
+  **Lost: Fn+F7** no longer turns the screen off (the firmware did, now it only sends a key), until task 4 of the plan. Notepad takes 3 to 3.5 points of a CPU less while typing.
+- **Undo:** the driver: `sudo .local/bridge/eeepc-setup --undo` (if the machine does not start: `modprobe.blacklist=eeepc_wmi` at GRUB first). The rest, logged off: `wine-install-old` (2da30117…) back in
+  place of `wine-install`, the two saved registry files back, the checkout on bd92022b, `bridge-wm/build.sh`, `prefix-steps.sh`.
+- **Setup:** yes, `setup.sh --eeepc` (13ab5c0a), kept by later runs; the rest is what `scripts/setup.sh` of the branch does.
+
+### 2026-12-29: Yggdrasil finds local peers through the firewall
+
+- **What:** the user's yes. `sudo ufw allow in proto udp from fe80::/10 to ff02::114 port 9001 comment 'Yggdrasil local peers'`. Yggdrasil's own configuration is
+  unchanged (`MulticastInterfaces` already had `Beacon` and `Listen` on for every interface), and it was not restarted.
+- **Why:** no local peers, only those from the configuration. `ufw`, on since 2026-12-25, dropped the other nodes' announcements (`[UFW BLOCK]` with `DST=ff02::114`, `DPT=9001` in the
+  kernel log) and their connections to Yggdrasil's port.
+- **Result:** within a minute `yggdrasilctl getPeers` listed the development machine at its `fe80::` address on `enp1s0`, state Up, direction Out; ping to its Yggdrasil address 2.5 ms.
+  Not tried over Wi-Fi, which was down.
+- **Limit:** connections from other nodes are still refused, so the EeePC has to make them. Two nodes that both refuse do not meet: that would need a fixed `Port` in
+  `MulticastInterfaces`, and that port open for `tcp`.
+- **Undo:** `sudo ufw delete allow in proto udp from fe80::/10 to ff02::114 port 9001`. Restore Defaults in Windows Firewall removes the rule too; the dialog does not list it.
+- **Setup:** no, this machine's own: setup installs no Yggdrasil and leaves the firewall off.
+
+### 2026-12-29: at most 1.0 GHz on battery, through TLP (a trial)
+
+- **What:** the user's yes. `/etc/tlp.d/50-lunaticos-eeepc.conf` (root, 644) with `CPU_SCALING_MIN_FREQ_ON_AC=1000000`, `CPU_SCALING_MAX_FREQ_ON_AC=1500000`, `CPU_SCALING_MIN_FREQ_ON_BAT=1000000`,
+  `CPU_SCALING_MAX_FREQ_ON_BAT=1000000`, then `sudo tlp start`. Governor (`schedutil`) and all else as before.
+- **Why:** the user wants power saving on battery and full speed otherwise. ASUS's own Power Saving would write to the clock generator ([plan](../../plans/clock-generator.md)).
+- **Result:** at 02:03, charger in: `scaling_max_freq` 1500000 on all four CPUs; after `tlp bat` (forced) 1000000; after `tlp start` 1500000 again. **Open:** really unplugging, waking up
+  on battery, and what it saves; no power was measured yet.
+- **Undo:** `sudo tlp ac`, `sudo rm /etc/tlp.d/50-lunaticos-eeepc.conf`, `sudo tlp start`.
+- **Setup:** not yet: `setup.sh --eeepc` gets it when the trial is good (the plan's task 6).
+
+### 2026-12-29: frame queries, OpenGL crossings and typing measured, nothing left behind
+
+- **What:** the user's yes. `framequery.exe`, `glbench.exe`, `glcross.exe` and `scrollcost.exe` from `/tmp`, and `perf` on a new Notepad while test text was typed.
+- **Why:** the performance handover ([plan](../../plans/performance-handover.md)).
+- **Result:** in the plan. Only the scroll bar's needless redraw (1.4 ms) is worth a patch.
+- **Undo:** nothing to undo: the files are removed, Notepad was closed without saving and its settings are unchanged.
+- **Setup:** nothing: a measurement.
+
+### 2026-12-28: the full update for Photo Editor (extras 106, branch `next`, repo bd92022b)
+
+- **What:** the user asked for the log-off (18:28, `loginctl terminate-session`, nothing was open) and said yes to the update. The release build with Wine L0077 (patch digest 2da30117…) sent as differences
+  with `rsync` (53 s) and checked with a second pass; 18:30:19 to 18:50:02: `system.reg` and `user.reg` saved as `.local/prefix-*.reg.before-106`; Wine swapped in; the checkout from b4ee67d6 to
+  bd92022b; `scripts/setup.sh --media ~/Images/en_windows_xp_professional_….iso`, which took the group `scan` from the CD and ran the prefix steps.
+- **Why:** it replaces the four files put there by hand (next entry) with what setup brings.
+- **Result:** no errors; `w4w extras --check` passes, `.xp-extras` says 106 and the new digest; the four TWAIN files in `C:\windows` are setup's. The user's session came up at 19:01 without a crash in its logs;
+  no real scanner yet. **Open:** the desktop icons, which the user had sorted at 18:22, were back in rows. None of the registry copies of this day (`before-103`, `-105`, `-106`, each taken after a
+  `loginctl terminate-session`) has positions for the desktop (no `ItemPos…` in `Shell\Bags\1\Desktop`), so they were not saved. Not known: whether Log Off in the Start menu saves them.
+- **Undo:** logged off: `wine-install-old` (b66db7e4…, with the two DLLs put there by hand) back in place of `wine-install`, the two saved registry files back, the checkout on b4ee67d6, `bridge-wm/build.sh`,
+  `prefix-steps.sh`. The Wine from before the scanners (0919371f…) is gone: build it from f49503b8 if it is needed.
+- **Setup:** yes, all of it is what `scripts/setup.sh` of the branch does.
+
+### 2026-12-28: Photo Editor scans (four TWAIN files, by hand)
+
+- **What:** at 18:22, with the user logged on and their yes to drive the session: `twain_32.dll` and `twain.dll` with Wine L0077, and `twunk_16.exe` and `twunk_32.exe` from the XP CD, copied to
+  `C:\windows` of the prefix; the first two (as `twain.dll16`) also into `.local/wine-install/lib/wine/i386-windows`. Not the whole Wine: that needs a log-off, and its patch digest stays
+  b66db7e4…. The checkout stays on b4ee67d6 for the same reason: with a later one `setup.sh` would build Wine there.
+- **Why:** Office XP's Photo Editor said "TWAIN Version Not Supported" instead of scanning ([plans/twain.md](../../plans/twain.md), task 3).
+- **Result:** in the session, Select Scanner Source lists SANE's pretend scanners (given to this one program through `SANE_CONFIG_DIR`), and a scan arrives as a picture. No real scanner yet.
+- **Undo:** the old files are in `.local/twain-before-L0077` (`prefix-*` and `install-*`); delete the two `twunk` files.
+- **Setup:** yes: L0077, and `w4w extract` (group `scan`) with extras 106, commits f2428b8e and 46e749f0. The EeePC gets them that way at the next log-off ([NEXT.md](NEXT.md)).
+
+### 2026-12-28: scanners (extras 105, branch `next`, repo 320dbe67)
+
+- **What:** with the user's yes to the deployment and the log-off, at the event (a terminal, xclock and xeyes were open):
+  - while the user was still logged on: the three packages downloaded (`apt-get install --download-only`), and the release build with SANE, Wine L0061 and L0070 to L0074 (patch digest b66db7e4…).
+    The full copy of `container-build.sh --deploy` ran at 90 kB/s on the event's network and was stopped; `rsync --checksum --copy-dest=../wine-install` sent 1 MB of differences in
+    78 s, and a second pass with checksums found no difference;
+  - logged off, 17:39:36 to 18:01:46: `system.reg` and `user.reg` saved as `.local/prefix-*.reg.before-105`; Wine swapped in; the checkout from f49503b8 (`wine-12`) to 320dbe67 on branch
+    `next`; `scripts/setup.sh --media ~/Images/en_windows_xp_professional_….iso`. It installed `libsane-dev`, `sane-airscan`, `libsane-hpaio` and 7 packages they need
+    (`libsane1`, `libsane-common`, `libsnmp40t64`, `libsnmp-base`, `libhpmud0`, `libieee1284-3t64`, `libpoppler-glib8t64`), built the bridge and ran the prefix steps.
+  - The commits came straight from the development machine again (`git push cr-eeepc:win4wine next:refs/remotes/dev/next`): `next` is not on GitHub.
+- **Why:** visitors asked for scanning, and a scanner may turn up the same evening ([plans/twain.md](../../plans/twain.md), task 5).
+- **Result:** no errors; `w4w extras --check` passes, `.xp-extras` says 105 and the new digest; `sane.ds` is in `twain_32` and `twain_64`. The user's session came up at 18:04. Without a scanner a
+  32-bit program (`twain-probe list`) needs 7.3 s for its first search and 3.9 s for the next; `scanimage -L` 2.6 s with the session's settings and 10.8 s with Debian's.
+  A real scanner is not tried yet.
+- **Later the same evening (18:03):** `sane-utils` (with `update-inetd`) installed by `apt-get`, at the user's word, for `scanimage -L`; its `saned.socket` stays off. Setup brings it from the commit
+  of this line on.
+- **Undo:** logged off: `wine-install-old` (0919371f…) back in place of `wine-install`, the two saved registry files back, the checkout on f49503b8, `bridge-wm/build.sh`, `prefix-steps.sh`;
+  `sudo apt-get remove sane-utils libsane1` and `apt-get autoremove`.
+- **Setup:** yes, all of it is what `scripts/setup.sh` of the branch does.
+
+### 2026-12-28: the Windows XP Tour and webcams (extras 103, branch `wine-12`, repo f49503b8)
+
+- **What:** with the user's yes to the deployment and the log-off (`loginctl terminate-session` at 13:45; only Help, two management consoles and a clock were open):
+  - while the user was still logged on: the tour's files from the XP CD (`w4w extract --only=tour`, 133 files), and the release build with Wine L0060,
+    L0062 to L0069, L0075 and L0076 and libv4l2 (patch digest 0919371f…), copied with `container-build.sh --release --deploy`;
+  - logged off, 13:45:46 to 14:06:07: `system.reg` and `user.reg` saved as `.local/prefix-*.reg.before-103`; Wine swapped in; the checkout from 863fd0aa to
+    f49503b8; `scripts/setup.sh --media ~/Images/en_windows_xp_professional_….iso`. It installed `libv4l-dev` and `libv4l2rds0t64`, built the
+    bridge, took 9 camera files from the CD and ran the prefix steps.
+  - The commits came straight from the development machine (`git push cr-eeepc:win4wine wine-12:refs/remotes/dev/wine-12`), as the user did not want them on
+    GitHub yet. So `fork/wine-12` is behind the checkout here.
+- **Why:** [plans/tour.md](../../plans/tour.md) task 4 and [plans/webcam.md](../../plans/webcam.md) task 4.
+- **Result:** no errors; `w4w extras --check` passes, `.xp-extras` says 103, the new digest and Mono 11.3.0; the tour, its Start menu item, the camera files and
+  the new `xptray.exe` are in the prefix. The user's session came up at 14:12 without a crash in its logs; the tour and a camera are not tried yet.
+- **Undo:** logged off: `wine-install-old` (d0878675…) back in place of `wine-install`, the two saved registry files back, the checkout on 863fd0aa,
+  `bridge-wm/build.sh`, `prefix-steps.sh`. `wine-install-3d1ebbb3` is the Wine before that one; it can go once this one has proven itself.
+- **Setup:** yes, all of it is what `scripts/setup.sh` of the branch does.
+
+### 2026-12-27: ejecting left-over sticks and the password dialog (extras 100, branch `wine-12`, repo 1e07b46d)
+
+- **What:** with the user's yes, after they had logged off themselves (21:01):
+  - the release build with the changed 0169 (patch digest d0878675…), sent as differences with `rsync` into a copy of the present install (41 s) and
+    swapped in with `container-build.sh --release --deploy`;
+  - `git fetch fork wine-12`, the checkout from e327b7f5 to 1e07b46d, `w4w/build.sh` (28 s), `bridge-wm/build.sh` (543 s);
+  - `tools/eeepc/prefix-steps.sh` (531 s).
+- **Why:** Eject failed for a stick that was unmounted, pulled out or held by a program, and the password dialog could not show the password
+  ([plans/usb-drives.md](../../plans/usb-drives.md), "Left-over sticks and the password dialog").
+- **Result:** all steps ended without errors at 21:22; `.xp-extras` says 100, the new digest and Mono 11.3.0; the prefix has the new `xptray.exe` and
+  help page. The user's session at 21:25 came up as usual, without a crash in its logs. The first real stick
+  unlocked but turned out to be dead (the plan has the readings), so the ejecting is still to be tried.
+- **Undo:** logged off: `wine-install-old` back in place of `wine-install`, the checkout on e327b7f5, the two builds and `prefix-steps.sh`. Wine 11.0 as in
+  the entries below.
+- **Setup:** yes, `scripts/setup.sh` of the branch builds this Wine and the bridge and brings extras 100.
+
+### 2026-12-27: Wine 12.0-rc3 with cheaper drags (branch `wine-12`, repo e327b7f5)
+
+- **What:** with the user's yes, also to `loginctl terminate-session` (only the desktop was open): the release build with the changed U0007 (patch
+  digest 3d1ebbb3…), sent as differences with `rsync` (30 s) and swapped in with `container-build.sh --release --deploy`; the checkout moved on to
+  e327b7f5 (records and the patch only, no builds needed); `tools/eeepc/prefix-steps.sh`.
+- **Why:** dragging a Linux window took about 86% of a CPU with many windows open ([plans/wine-12.md](../../plans/wine-12.md), "The EeePC").
+- **Result:** the prefix steps took 511 s, without errors; `.xp-extras` names the new digest, extras 99 and Mono 11.3.0. In the user's
+  session at 16:24 the drag of an xterm took 44 to 47% of a CPU again, with 60 X windows open (76 to 90% before); the shell was up after 13.4 s.
+- **Undo:** as in the entry below; `wine-install-old` is now the rc3 before, and Wine 11.0 is only in `.local/wine-trial`.
+- **Setup:** yes, `scripts/setup.sh` of the branch builds this Wine.
+
+### 2026-12-27: Wine 12.0-rc3 on trial (extras 99, branch `wine-12`, repo a9ee9aac)
+
+- **What:** asked for by the user, who logged off for it. A release build (no debug symbols, patch digest 14f9711a…, 340 patches) went up as a 72 MB
+  package beside the running session, because the link did about 36 KB/s; the branch went over ssh (`git push cr-eeepc:win4wine wine-12`), not
+  through GitHub. Then a script did the steps of [plans/wine-12.md](../../plans/wine-12.md), "The EeePC", on the machine:
+  - `scripts/wine-mono.sh`: Wine Mono 11.3.0 in `/usr/share/wine/mono`, beside 10.4.1;
+  - `tools/eeepc/wine-trial.sh save`: Wine 11.0, the prefix (3083 MB) and commit 1940b143 in `.local/wine-trial` (325 s);
+  - `git checkout wine-12`, `w4w/build.sh` and `bridge-wm/build.sh` (570 s);
+  - the new Wine in place of the old one (`wine-install-old`), `tools/eeepc/prefix-steps.sh` (576 s).
+- **Why:** to see on the real machine what the bench cannot show (speed, sound, games) before Wine 12.0 comes out.
+- **Result:** `wine --version` says 12.0-rc3, `.xp-extras` says 99 and Mono 11.3.0. A first try at 13:35 was stopped during the copy of the prefix,
+  because a session started again; nothing had changed by then. The session was checked the same afternoon with the user's yes: it works and idles at
+  1.6% of one CPU; dragging a Linux window costs twice what it did on 2026-12-16, which is not Wine 12's doing and is fixed in U0007 (not installed
+  here yet). The numbers are in the plan, "The EeePC". The windows opened for it are closed again, nothing was saved.
+- **Undo:** logged off: `bash ~/win4wine/tools/eeepc/wine-trial.sh back`, then `w4w/build.sh` and `bridge-wm/build.sh`; what was written into the
+  prefix meanwhile stays in `.local/wine-trial-tried-DATE`. `scripts/wine-mono.sh --undo` (of the branch) removes Mono 11.3.0.
+- **Setup:** yes, `scripts/setup.sh` of the branch does each of these steps; master's still gives Wine 11.0.
 
 ### 2026-12-27: upstream's fixes and the bugs found with them (extras 98, Wine up to L0058 and U0041, repo 1940b143)
 

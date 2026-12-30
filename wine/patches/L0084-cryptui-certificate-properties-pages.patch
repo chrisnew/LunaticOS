@@ -1,0 +1,161 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] cryptui: the properties of a certificate open in XP's Certificates console
+
+Purpose: Properties of a certificate opens instead of ending in "MMC has detected an error in a
+snap-in", and the import wizard names the store that it was given.
+XP behavior: certmgr.dll shows the pages that CryptUIGetCertificatePropertiesPagesW returns: the
+friendly name, the description and the purposes. The wizard's page Certificate Store shows the
+store's name.
+Wine before: the function was a stub that raises an exception. The wizard said "Determined by the
+program".
+Change: the function returns the page that Edit Properties of Wine's own certificate dialog
+shows; its data lives as long as the property sheet. CryptUIFreeCertificatePropertiesPagesW frees
+the page. The wizard shows CERT_STORE_LOCALIZED_NAME_PROP_ID (L0081) when the store has it.
+The structure is not in the SDK: its members are what certmgr.dll was seen to pass. The page for
+cross-certificates is missing.
+Evidence: XP's certmgr.dll on the bench (plans/certificates.md).
+Scope: every program.
+Upstream: maybe: the wizard's name yes; the two functions are undocumented and need a test on Windows
+---
+ dlls/cryptui/cryptui.spec |  4 +-
+ dlls/cryptui/main.c       | 95 ++++++++++++++++++++++++++++++++++++++++++++++-
+ 2 files changed, 96 insertions(+), 3 deletions(-)
+
+diff --git a/dlls/cryptui/cryptui.spec b/dlls/cryptui/cryptui.spec
+index 173451a..c57900b 100644
+--- a/dlls/cryptui/cryptui.spec
++++ b/dlls/cryptui/cryptui.spec
+@@ -19,11 +19,11 @@
+ 19 stdcall CryptUIDlgViewSignerInfoA(ptr)
+ 20 stub CryptUIDlgViewSignerInfoW
+ 21 stub CryptUIFreeCertificatePropertiesPagesA
+-22 stub CryptUIFreeCertificatePropertiesPagesW
++22 stdcall CryptUIFreeCertificatePropertiesPagesW(ptr long)
+ 23 stub CryptUIFreeViewSignaturesPagesA
+ 24 stub CryptUIFreeViewSignaturesPagesW
+ 25 stub CryptUIGetCertificatePropertiesPagesA
+-26 stub CryptUIGetCertificatePropertiesPagesW
++26 stdcall CryptUIGetCertificatePropertiesPagesW(ptr ptr ptr ptr)
+ 27 stub CryptUIGetViewSignaturesPagesA
+ 28 stub CryptUIGetViewSignaturesPagesW
+ 29 stub CryptUIStartCertMgr
+diff --git a/dlls/cryptui/main.c b/dlls/cryptui/main.c
+index 2dc03f5..83581f9 100644
+--- a/dlls/cryptui/main.c
++++ b/dlls/cryptui/main.c
+@@ -3706,6 +3706,96 @@ static void show_edit_cert_properties_dialog(HWND parent,
+     PropertySheetW(&hdr);
+ }
+ 
++/* What CryptUIGetCertificatePropertiesPages is given; not in the SDK's headers. The certificate is what
++ * a caller (XP's certmgr.dll) passes as the fifth member. */
++struct cert_properties_info
++{
++    DWORD          dwSize;
++    HWND           hwndParent;
++    DWORD          dwFlags;
++    LPCWSTR        szTitle;
++    PCCERT_CONTEXT pCertContext;
++};
++
++/* A page that lives longer than the call that made it: its data goes with it. */
++struct cert_properties_page
++{
++    struct detail_data detail;
++    CRYPTUI_VIEWCERTIFICATE_STRUCTW view;
++};
++
++static UINT CALLBACK cert_properties_page_callback(HWND hwnd, UINT msg, PROPSHEETPAGEW *page)
++{
++    UINT ret = cert_properties_general_callback(hwnd, msg, page);
++
++    if (msg == PSPCB_RELEASE)
++    {
++        struct cert_properties_page *data = CONTAINING_RECORD((struct detail_data *)page->lParam,
++                                                              struct cert_properties_page, detail);
++
++        CertFreeCertificateContext(data->view.pCertContext);
++        free(data);
++    }
++    return ret;
++}
++
++/***********************************************************************
++ *		CryptUIGetCertificatePropertiesPagesW (CRYPTUI.@)
++ */
++BOOL WINAPI CryptUIGetCertificatePropertiesPagesW(const void *info, BOOL *changed,
++                                                  PROPSHEETPAGEW **pages, DWORD *count)
++{
++    const struct cert_properties_info *properties = info;
++    struct cert_properties_page *data;
++    PROPSHEETPAGEW *page;
++
++    TRACE("(%p, %p, %p, %p)\n", info, changed, pages, count);
++
++    *pages = NULL;
++    *count = 0;
++    if (properties->dwSize < sizeof(*properties) || !properties->pCertContext)
++    {
++        SetLastError(E_INVALIDARG);
++        return FALSE;
++    }
++    page = calloc(1, sizeof(*page));
++    data = calloc(1, sizeof(*data));
++    if (!page || !data)
++    {
++        free(page);
++        free(data);
++        SetLastError(ERROR_OUTOFMEMORY);
++        return FALSE;
++    }
++    data->view.dwSize = sizeof(data->view);
++    data->view.pCertContext = CertDuplicateCertificateContext(properties->pCertContext);
++    data->detail.pCertViewInfo = &data->view;
++    data->detail.pfPropertiesChanged = changed;
++
++    page->dwSize = sizeof(*page);
++    page->dwFlags = PSP_USECALLBACK;
++    page->pfnCallback = cert_properties_page_callback;
++    page->hInstance = hInstance;
++    page->pszTemplate = MAKEINTRESOURCEW(IDD_CERT_PROPERTIES_GENERAL);
++    page->pfnDlgProc = cert_properties_general_dlg_proc;
++    page->lParam = (LPARAM)&data->detail;
++    *pages = page;
++    *count = 1;
++    return TRUE;
++}
++
++/***********************************************************************
++ *		CryptUIFreeCertificatePropertiesPagesW (CRYPTUI.@)
++ *
++ * The pages' data is freed with the property sheet.
++ */
++BOOL WINAPI CryptUIFreeCertificatePropertiesPagesW(PROPSHEETPAGEW *pages, DWORD count)
++{
++    TRACE("(%p, %lu)\n", pages, count);
++    free(pages);
++    return TRUE;
++}
++
+ static void free_detail_fields(struct detail_data *data)
+ {
+     int i;
+@@ -5059,6 +5149,7 @@ static INT_PTR CALLBACK import_store_dlg_proc(HWND hwnd, UINT msg, WPARAM wp,
+ {
+     INT_PTR ret = 0;
+     struct ImportWizData *data;
++    DWORD size;
+ 
+     switch (msg)
+     {
+@@ -5085,7 +5176,9 @@ static INT_PTR CALLBACK import_store_dlg_proc(HWND hwnd, UINT msg, WPARAM wp,
+             EnableWindow(GetDlgItem(hwnd, IDC_IMPORT_BROWSE_STORE), TRUE);
+             EnableWindow(GetDlgItem(hwnd, IDC_IMPORT_SPECIFY_STORE),
+              !(data->dwFlags & CRYPTUI_WIZ_IMPORT_NO_CHANGE_DEST_STORE));
+-            LoadStringW(hInstance, IDS_IMPORT_DEST_DETERMINED, selected_store_title, ARRAY_SIZE(selected_store_title));
++            size = sizeof(selected_store_title);
++            if (!CertGetStoreProperty(data->hDestCertStore, CERT_STORE_LOCALIZED_NAME_PROP_ID, selected_store_title, &size))
++                LoadStringW(hInstance, IDS_IMPORT_DEST_DETERMINED, selected_store_title, ARRAY_SIZE(selected_store_title));
+             SendMessageW(GetDlgItem(hwnd, IDC_IMPORT_STORE), WM_SETTEXT, 0, (LPARAM)selected_store_title);
+         }
+         break;

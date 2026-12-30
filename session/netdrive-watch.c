@@ -2,24 +2,25 @@
  *
  *   netdrive-watch PREFIX
  *
- * The session runs it. A share that smb-connect mounted with gvfs is a link in
- * PREFIX/dosdevices/unc/SERVER/SHARE. When its server stops answering (it is
+ * The session runs it. A share that net-connect mounted with gvfs is a link in
+ * PREFIX/dosdevices/unc/SERVER/SHARE, a folder of a WebDAV, NFS, SFTP or FTP
+ * server one below unc/SERVER@SFTP and the like, at any depth. When its server stops answering (it is
  * switched off or out of the Wi-Fi's reach), every access to the mount blocks for
  * 20 seconds before it fails, several times for what a program asks about a drive:
  * My Computer would hang for minutes. So the link is taken away, and the drive
  * fails at once, as a disconnected one does; when the server answers again, the
  * link is put back. gvfs's mount stays and reconnects by itself; where gvfs gave
- * it up, smb-connect (installed beside this program) mounts it again with
+ * it up, net-connect (installed beside this program) mounts it again with
  * what the keyring has.
  *
  * Only a server that has answered since the watch began is taken for gone, and
- * only its SMB ports are looked at: nothing here touches the mount itself while
+ * only the ports of its protocol are looked at: nothing here touches the mount itself while
  * the server is away.
  *
  * For tests: --steps takes a step for each line on stdin and prints "stepped",
  * --hosts FILE looks names up in FILE's lines "NAME ADDRESS" instead of the
- * resolver, --ports A,B replaces 445 and 139, and --connect SCRIPT replaces
- * smb-connect.
+ * resolver, --ports A,B replaces SMB's 445 and 139, and --connect SCRIPT replaces
+ * net-connect.
  *
  * bridge-wm/build.sh builds it into .local/bridge/netdrive-watch.
  */
@@ -41,7 +42,7 @@
 
 #define INTERVAL 5
 #define CONNECT_MS 3000
-#define MOUNT_SECONDS 90 /* smb-connect itself gives gvfs 60 */
+#define MOUNT_SECONDS 90 /* net-connect itself gives gvfs 60 */
 
 typedef struct {
     struct sockaddr_storage address;
@@ -51,18 +52,63 @@ typedef struct {
 typedef struct {
     char *target;
     guint letters; /* bit N: drive 'a' + N */
+    guint failures, skip; /* of mounting it again; steps to wait before the next try */
 } Away;
+
+/* What a link's server is asked on: its name and one or two ports. */
+typedef struct {
+    char *host;
+    int ports[2];
+} Endpoint;
 
 static const char *prefix;
 static char *hosts_file, *connect_script;
 static int ports[2] = {445, 139};
-static GHashTable *known; /* server: GArray of Address, when it last answered */
-static GHashTable *away;  /* "SERVER/SHARE": Away */
+static GHashTable *known; /* endpoint(): GArray of Address, when it last answered */
+static GHashTable *away;  /* "SERVER/SHARE", or a longer path: Away */
 
 static char *unc_path(const char *server, const char *share)
 {
     return share ? g_strdup_printf("%s/dosdevices/unc/%s/%s", prefix, server, share)
                  : g_strdup_printf("%s/dosdevices/unc/%s", prefix, server);
+}
+
+/* Where KEY's server ("SERVER/SHARE...") answers, from its name as net-connect.c's
+ * address_server() writes it: HOST@SFTP@2222, HOST@SSL, HOST@8080; without a
+ * tag it is SMB, or WebDAV for the share DavWWWRoot. */
+static Endpoint endpoint_of(const char *key)
+{
+    static const struct { const char *tag; int port; } tags[] = {
+        {"SFTP", 22}, {"FTP", 21}, {"NFS", 2049}, {"SSL", 443}};
+    char *server = g_strndup(key, strcspn(key, "/")), **parts = g_strsplit(server, "@", -1);
+    const char *share = key + strcspn(key, "/");
+    Endpoint found = {.host = g_strdup(parts[0] ? parts[0] : "")};
+
+    if (!parts[0] || !parts[1]) {
+        gboolean web = !g_ascii_strncasecmp(share, "/DavWWWRoot", 11) && (!share[11] || share[11] == '/');
+        found.ports[0] = web ? 80 : ports[0];
+        found.ports[1] = web ? 0 : ports[1];
+    } else {
+        for (char **part = parts + 1; *part; part++) {
+            for (guint i = 0; i < G_N_ELEMENTS(tags); i++)
+                if (!g_ascii_strcasecmp(*part, tags[i].tag))
+                    found.ports[0] = tags[i].port;
+            if (g_ascii_isdigit(**part))
+                found.ports[0] = atoi(*part);
+        }
+    }
+    g_strfreev(parts);
+    g_free(server);
+    return found;
+}
+
+/* The same as a name for it: several links can be of one. */
+static char *endpoint(const char *key)
+{
+    Endpoint e = endpoint_of(key);
+    char *name = g_strdup_printf("%s %d", e.host, e.ports[0]);
+    g_free(e.host);
+    return name;
 }
 
 static gboolean is_symlink(const char *path)
@@ -118,7 +164,7 @@ static GArray *lookup(const char *host)
     return found;
 }
 
-/* The name to connect to SERVER by, as session/smb-connect.c's resolve() takes it: itself,
+/* The name to connect to SERVER by, as session/net-connect.c's resolve() takes it: itself,
  * or its mDNS name SERVER.local where only that is found. */
 static char *resolve(const char *server)
 {
@@ -172,45 +218,49 @@ static gboolean answers(const Address *a, int port)
     return TRUE;
 }
 
-/* 1 when SERVER answers, 0 when it does not, -1 where that was never seen. */
-static int reachable(const char *server)
+/* 1 when KEY's server answers, 0 when it does not, -1 where that was never seen. */
+static int reachable(const char *key)
 {
-    char *name = resolve(server);
+    Endpoint e = endpoint_of(key);
+    char *name = resolve(e.host), *server = endpoint(key);
     GArray *candidates = lookup(name), *last = g_hash_table_lookup(known, server);
+    int state = -1;
 
     g_free(name);
+    g_free(e.host);
     if (!candidates && last)
         candidates = g_array_ref(last); /* its name may go away with it (mDNS) */
     for (int round = 0; round < 2; round++) { /* a single lost packet is no reason */
         for (guint i = 0; candidates && i < candidates->len; i++) {
             for (int p = 0; p < 2; p++) {
-                if (answers(&g_array_index(candidates, Address, i), ports[p])) {
-                    g_hash_table_replace(known, g_strdup(server), candidates);
+                if (e.ports[p] && answers(&g_array_index(candidates, Address, i), e.ports[p])) {
+                    g_hash_table_replace(known, server, candidates);
                     return 1;
                 }
             }
         }
-        if (!g_hash_table_contains(known, server)) {
-            if (candidates)
-                g_array_unref(candidates);
-            return -1;
-        }
+        if (!g_hash_table_contains(known, server))
+            goto done;
     }
+    state = 0;
+done:
     if (candidates)
         g_array_unref(candidates);
-    return 0;
+    g_free(server);
+    return state;
 }
 
-/* The drive letters that are on the share. */
+/* The drive letters that are on the share, or on a folder in it. */
 static guint letters(const char *server, const char *share)
 {
     char *expected = g_strdup_printf("unc/%s/%s", server, share);
+    size_t length = strlen(expected);
     guint found = 0;
 
     for (int letter = 0; letter < 26; letter++) {
         char *path = g_strdup_printf("%s/dosdevices/%c:", prefix, 'a' + letter);
         char *target = g_file_read_link(path, NULL);
-        if (target && !strcmp(target, expected))
+        if (target && !strncmp(target, expected, length) && (!target[length] || target[length] == '/'))
             found |= 1u << letter;
         g_free(target);
         g_free(path);
@@ -219,7 +269,7 @@ static guint letters(const char *server, const char *share)
     return found;
 }
 
-/* One at a time: smb-connect's connections and this watch must not race on a link. */
+/* One at a time: net-connect's connections and this watch must not race on a link. */
 static int take_lock(void)
 {
     const char *runtime = g_getenv("XDG_RUNTIME_DIR");
@@ -253,6 +303,15 @@ static void replace_link(const char *link, const char *target)
     g_free(parent);
 }
 
+static void tell(const char *server, const char *share, const char *what)
+{
+    char *name = g_strdelimit(g_strdup(share), "/", '\\');
+
+    printf("\\\\%s\\%s: %s\n", server, name, what);
+    fflush(stdout);
+    g_free(name);
+}
+
 static void take_away(const char *server, const char *share, const char *target)
 {
     char *link = unc_path(server, share), *now;
@@ -269,40 +328,33 @@ static void take_away(const char *server, const char *share, const char *target)
     drop_lock(lock);
     g_free(now);
     g_free(link);
-    entry = g_new(Away, 1);
+    entry = g_new0(Away, 1);
     entry->target = g_strdup(target);
     entry->letters = letters(server, share);
     g_hash_table_replace(away, g_strdup_printf("%s/%s", server, share), entry);
-    printf("\\\\%s\\%s: the computer does not answer; disconnected\n", server, share);
-    fflush(stdout);
+    tell(server, share, "the computer does not answer; disconnected");
 }
 
-/* "user" or "domain" from a gvfs mount's folder name, as session/smb-connect.c's link_login() reads it. */
+/* "user" or "domain" from the name of the gvfs mount that TARGET is in, "/smb-share:server=...,user=..." or
+ * "/sftp:host=...,user=.../folder", as session/net-connect.c's link_login() reads it. */
 static char *link_login(const char *target, const char *key)
 {
-    const char *at = strstr(target, "smb-share:"), *end;
-    char *pattern = g_strconcat(key, "=", NULL), *value = NULL;
-    size_t length = strlen(pattern);
+    char *pattern = g_strdup_printf("/[a-z]+(?:-[a-z]+)?:(?:[^/]*,)?%s=([^,/]*)", key), *value = NULL;
+    GRegex *regex = g_regex_new(pattern, G_REGEX_RAW, 0, NULL);
+    GMatchInfo *match = NULL;
 
-    if (at) {
-        at += strlen("smb-share:");
-        end = at + strcspn(at, "/");
-        for (const char *field = at; field < end;) {
-            const char *stop = field + strcspn(field, ",/");
-            if ((size_t)(stop - field) >= length && !strncmp(field, pattern, length)) {
-                char *raw = g_strndup(field + length, stop - field - length);
-                value = g_uri_unescape_string(raw, NULL);
-                g_free(raw);
-                break;
-            }
-            field = *stop == ',' ? stop + 1 : end;
-        }
+    if (g_regex_match(regex, target, 0, &match)) {
+        char *raw = g_match_info_fetch(match, 1);
+        value = g_uri_unescape_string(raw, NULL);
+        g_free(raw);
     }
+    g_match_info_free(match);
+    g_regex_unref(regex);
     g_free(pattern);
     return value ? value : g_strdup("");
 }
 
-/* gvfs gave the mount up: mount it again with smb-connect, with what the keyring has. */
+/* gvfs gave the mount up: mount it again with net-connect, with what the keyring has. */
 static gboolean mount_again(const char *server, const char *share, const char *target)
 {
     const char *runtime = g_getenv("XDG_RUNTIME_DIR");
@@ -310,8 +362,12 @@ static gboolean mount_again(const char *server, const char *share, const char *t
     char *request = g_strdup_printf("%s/win4wine-netdrive-%u.request", directory, (unsigned)getpid());
     char *result = g_strdup_printf("%s/win4wine-netdrive-%u.result", directory, (unsigned)getpid());
     char *user = link_login(target, "user"), *domain = link_login(target, "domain");
-    char *text = g_strdup_printf("op=mount\nresult=%s\nserver=%s\nshare=%s\nuser=%s\ndomain=%s\n", result, server,
-                                 share, user, domain);
+    /* What is not SMB goes by its whole name. */
+    gboolean smb = strchr(server, '@') == NULL && strchr(share, '/') == NULL && g_ascii_strcasecmp(share, "DavWWWRoot");
+    char *folder = g_strdelimit(g_strdup(share), "/", '\\');
+    char *remote = smb ? g_strdup_printf("server=%s\nshare=%s", server, share)
+                       : g_strdup_printf("remote=\\\\%s\\%s", server, folder);
+    char *text = g_strdup_printf("op=mount\nresult=%s\n%s\nuser=%s\ndomain=%s\n", result, remote, user, domain);
     char *reply = NULL, *argv[] = {connect_script, request, NULL};
     GError *error = NULL;
     gboolean ok = FALSE;
@@ -346,6 +402,8 @@ static gboolean mount_again(const char *server, const char *share, const char *t
     g_strfreev(environment);
     g_free(reply);
     g_free(text);
+    g_free(remote);
+    g_free(folder);
     g_free(domain);
     g_free(user);
     g_free(result);
@@ -370,10 +428,15 @@ static void bring_back(const char *key)
             replace_link(link, entry->target);
         drop_lock(lock);
         g_hash_table_remove(away, key);
-        printf("\\\\%s\\%s: the computer answers again; connected\n", server, share);
-    } else if (mount_again(server, share, entry->target)) {
+        tell(server, share, "the computer answers again; connected");
+    } else if (entry->skip) {
+        entry->skip--; /* a server that refuses is not asked every 5 seconds for ever */
+    } else if (!mount_again(server, share, entry->target)) {
+        entry->skip = (1u << MIN(entry->failures, 6)) - 1;
+        entry->failures++;
+    } else {
         g_hash_table_remove(away, key);
-        printf("\\\\%s\\%s: the computer answers again; connected\n", server, share);
+        tell(server, share, "the computer answers again; connected");
     }
     fflush(stdout);
     g_free(link);
@@ -387,31 +450,41 @@ static void free_away(gpointer data)
     g_free(entry);
 }
 
+/* Adds the links below FOLDER, which is unc/PATH, to MOUNTED: at any depth. */
+static void find_links(const char *folder, const char *path, GHashTable *mounted)
+{
+    GDir *directory = g_dir_open(folder, 0, NULL);
+    const char *name;
+
+    while (directory && (name = g_dir_read_name(directory))) {
+        char *entry = g_build_filename(folder, name, NULL), *key = g_strdup_printf("%s/%s", path, name), *target;
+        if (name[0] == '.') { /* a link being replaced */
+        } else if ((target = g_file_read_link(entry, NULL))) {
+            g_hash_table_replace(mounted, g_steal_pointer(&key), target);
+        } else {
+            find_links(entry, key, mounted);
+        }
+        g_free(key);
+        g_free(entry);
+    }
+    if (directory)
+        g_dir_close(directory);
+}
+
 static void step(void)
 {
     GHashTable *mounted = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free); /* "S/S": target */
-    GHashTable *servers = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);  /* server: 1 + state */
+    GHashTable *servers = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);  /* endpoint: 2 + state */
     char *unc = g_strdup_printf("%s/dosdevices/unc", prefix);
-    GDir *top = g_dir_open(unc, 0, NULL), *inner;
-    const char *server, *share;
+    GDir *top = g_dir_open(unc, 0, NULL);
+    const char *server;
     GHashTableIter iter;
     gpointer key, value;
     GPtrArray *keys;
 
     while (top && (server = g_dir_read_name(top))) {
         char *folder = unc_path(server, NULL);
-        if ((inner = g_dir_open(folder, 0, NULL))) {
-            while ((share = g_dir_read_name(inner))) {
-                char *link, *target;
-                if (share[0] == '.')
-                    continue; /* a link being replaced */
-                link = unc_path(server, share);
-                if ((target = g_file_read_link(link, NULL)))
-                    g_hash_table_replace(mounted, g_strdup_printf("%s/%s", server, share), target);
-                g_free(link);
-            }
-            g_dir_close(inner);
-        }
+        find_links(folder, server, mounted);
         g_free(folder);
     }
     if (top)
@@ -426,18 +499,20 @@ static void step(void)
     while (g_hash_table_iter_next(&iter, &key, NULL))
         g_ptr_array_add(keys, g_strdup(key));
     for (guint i = 0; i < keys->len; i++) {
-        char *name = g_strndup(keys->pdata[i], strchr(keys->pdata[i], '/') - (char *)keys->pdata[i]);
-        if (!g_hash_table_contains(servers, name))
-            g_hash_table_insert(servers, g_strdup(name), GINT_TO_POINTER(2 + reachable(name)));
-        g_free(name);
+        char *name = endpoint(keys->pdata[i]);
+        if (g_hash_table_contains(servers, name))
+            g_free(name);
+        else
+            g_hash_table_insert(servers, name, GINT_TO_POINTER(2 + reachable(keys->pdata[i])));
     }
 
     g_hash_table_iter_init(&iter, mounted);
     while (g_hash_table_iter_next(&iter, &key, &value)) {
-        char *name = g_strdup(key), *slash = strchr(name, '/');
+        char *name = g_strdup(key), *slash = strchr(name, '/'), *at = endpoint(key);
         *slash = 0;
-        if (GPOINTER_TO_INT(g_hash_table_lookup(servers, name)) == 2)
+        if (GPOINTER_TO_INT(g_hash_table_lookup(servers, at)) == 2)
             take_away(name, slash + 1, value);
+        g_free(at);
         g_free(name);
     }
     g_ptr_array_set_size(keys, 0);
@@ -445,7 +520,7 @@ static void step(void)
     while (g_hash_table_iter_next(&iter, &key, NULL))
         g_ptr_array_add(keys, g_strdup(key));
     for (guint i = 0; i < keys->len; i++) {
-        char *name = g_strndup(keys->pdata[i], strchr(keys->pdata[i], '/') - (char *)keys->pdata[i]);
+        char *name = endpoint(keys->pdata[i]);
         if (GPOINTER_TO_INT(g_hash_table_lookup(servers, name)) == 3)
             bring_back(keys->pdata[i]);
         g_free(name);
@@ -480,7 +555,7 @@ int main(int argc, char **argv)
     }
     if (!connect_script) {
         here = g_file_read_link("/proc/self/exe", NULL);
-        connect_script = g_build_filename(here ? g_path_get_dirname(here) : ".", "smb-connect", NULL);
+        connect_script = g_build_filename(here ? g_path_get_dirname(here) : ".", "net-connect", NULL);
         g_free(here);
     }
     known = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, (GDestroyNotify)g_array_unref);

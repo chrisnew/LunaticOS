@@ -1,0 +1,39 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] sane.ds: a scanner with a document feeder keeps the source it is set to
+
+Purpose: a page on the glass is scanned, also with a scanner that has a
+document feeder.
+Wine before: opening the scanner chose the feeder whenever there is one, and
+the scan of a page on the glass ended with "The Automatic Document Feeder is
+empty".
+Change: opening the scanner leaves the source as SANE has it, the glass for
+most scanners. A program can still ask for the feeder (CAP_FEEDERENABLED), and
+what the user chose in the scanner's window is still kept and used the next
+time.
+Evidence: tests/twain-probe.c ui with SANE's test device, whose default is
+Flatbed (bench, 2026-12-28).
+Scope: every program that uses TWAIN, with scanners that have a feeder.
+Upstream: maybe: Wine chose the feeder on purpose; programs that count on it
+would have to ask for it.
+---
+ dlls/sane.ds/capability.c | 7 +------
+ 1 file changed, 1 insertion(+), 6 deletions(-)
+
+diff --git a/dlls/sane.ds/capability.c b/dlls/sane.ds/capability.c
+index ffbc7e0..3d305a2 100644
+--- a/dlls/sane.ds/capability.c
++++ b/dlls/sane.ds/capability.c
+@@ -1257,12 +1257,7 @@ TW_UINT16 SANE_SaneSetDefaults (void)
+     if (SANE_SaneCapability(&cap, MSG_RESET) == TWCC_SUCCESS)
+         GlobalFree(cap.hContainer);
+ 
+-    memset(&cap, 0, sizeof(cap));
+-    cap.Cap = CAP_FEEDERENABLED;
+-    cap.ConType = TWON_DONTCARE16;
+-
+-    if (SANE_SaneCapability(&cap, MSG_RESET) == TWCC_SUCCESS)
+-        GlobalFree(cap.hContainer);
++    /* CAP_FEEDERENABLED stays as the scanner has it: a page on the glass must not need the feeder. */
+ 
+     memset(&cap, 0, sizeof(cap));
+     cap.Cap = ICAP_SUPPORTEDSIZES;

@@ -18,6 +18,8 @@ Evidence: tests/nc-activate-flash.c with tests/nc-activate-flash.py in the
 bench: before, about 3.5% of the samples of the window's left and bottom
 borders showed the classic frame's grey and white; after, none.
 Scope: only with WIN4WINE_EXTERNAL_SHELL, windows with a caption.
+Upstream: no: behind the opt-in, with a private call and a time limit picked by
+us.
 ---
  dlls/user32/defwnd.c         | 18 ++++++++++++
  dlls/win32u/dce.c            | 68 +++++++++++++++++++++++++++++++++++++++++++-
@@ -27,10 +29,10 @@ Scope: only with WIN4WINE_EXTERNAL_SHELL, windows with a caption.
  5 files changed, 91 insertions(+), 1 deletion(-)
 
 diff --git a/dlls/user32/defwnd.c b/dlls/user32/defwnd.c
-index b1204db..b725e8b 100644
+index 915c523ff..8e6cc00c6 100644
 --- a/dlls/user32/defwnd.c
 +++ b/dlls/user32/defwnd.c
-@@ -366,6 +366,18 @@ static LRESULT external_shell_print( HWND hwnd, HDC dc, LPARAM flags )
+@@ -373,6 +373,18 @@ static LRESULT external_shell_print( HWND hwnd, HDC dc, LPARAM flags )
      return 0;
  }
  
@@ -49,7 +51,7 @@ index b1204db..b725e8b 100644
  /* The external shell's frames after DefWindowProc's own handling of MSG. */
  static LRESULT external_shell_defwnd( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam, LRESULT result )
  {
-@@ -416,6 +428,7 @@ LRESULT WINAPI DefWindowProcA( HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
+@@ -423,6 +435,7 @@ LRESULT WINAPI DefWindowProcA( HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
  {
      LRESULT result = 0;
      HWND full_handle;
@@ -57,7 +59,7 @@ index b1204db..b725e8b 100644
  
      if (!(full_handle = WIN_IsCurrentProcess( hwnd )))
      {
-@@ -426,6 +439,7 @@ LRESULT WINAPI DefWindowProcA( HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
+@@ -433,6 +446,7 @@ LRESULT WINAPI DefWindowProcA( HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
      hwnd = full_handle;
  
      SPY_EnterMessage( SPY_DEFWNDPROC, hwnd, msg, wParam, lParam );
@@ -65,7 +67,7 @@ index b1204db..b725e8b 100644
  
      switch(msg)
      {
-@@ -472,6 +486,7 @@ LRESULT WINAPI DefWindowProcA( HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
+@@ -479,6 +493,7 @@ LRESULT WINAPI DefWindowProcA( HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
      }
  
      result = external_shell_defwnd( hwnd, msg, wParam, lParam, result );
@@ -73,7 +75,7 @@ index b1204db..b725e8b 100644
  
      SPY_ExitMessage( SPY_RESULT_DEFWND, hwnd, msg, result, wParam, lParam );
      return result;
-@@ -495,6 +510,7 @@ LRESULT WINAPI DefWindowProcW(
+@@ -502,6 +517,7 @@ LRESULT WINAPI DefWindowProcW(
  {
      LRESULT result = 0;
      HWND full_handle;
@@ -81,7 +83,7 @@ index b1204db..b725e8b 100644
  
      if (!(full_handle = WIN_IsCurrentProcess( hwnd )))
      {
-@@ -504,6 +520,7 @@ LRESULT WINAPI DefWindowProcW(
+@@ -511,6 +527,7 @@ LRESULT WINAPI DefWindowProcW(
      }
      hwnd = full_handle;
      SPY_EnterMessage( SPY_DEFWNDPROC, hwnd, msg, wParam, lParam );
@@ -89,7 +91,7 @@ index b1204db..b725e8b 100644
  
      switch(msg)
      {
-@@ -548,6 +565,7 @@ LRESULT WINAPI DefWindowProcW(
+@@ -555,6 +572,7 @@ LRESULT WINAPI DefWindowProcW(
          break;
      }
      result = external_shell_defwnd( hwnd, msg, wParam, lParam, result );
@@ -98,10 +100,10 @@ index b1204db..b725e8b 100644
      SPY_ExitMessage( SPY_RESULT_DEFWND, hwnd, msg, result, wParam, lParam );
      return result;
 diff --git a/dlls/win32u/dce.c b/dlls/win32u/dce.c
-index 23cae11..02bf2e3 100644
+index 360725c26..6c92ac9fd 100644
 --- a/dlls/win32u/dce.c
 +++ b/dlls/win32u/dce.c
-@@ -653,6 +653,72 @@ void hold_window_surface( struct window_surface *surface, HWND hwnd )
+@@ -659,6 +659,72 @@ void hold_window_surface( struct window_surface *surface, HWND hwnd )
      pthread_mutex_unlock( &held_surfaces_lock );
  }
  
@@ -174,7 +176,7 @@ index 23cae11..02bf2e3 100644
  /* Whether SURFACE is held: its window or a child still has to paint. */
  static BOOL surface_held( struct window_surface *surface )
  {
-@@ -692,7 +758,7 @@ W32KAPI void window_surface_flush( struct window_surface *surface )
+@@ -698,7 +764,7 @@ void window_surface_flush( struct window_surface *surface )
      void *color_bits;
  
      /* the bounds stay dirty, for the flush after its paint */
@@ -184,10 +186,10 @@ index 23cae11..02bf2e3 100644
      window_surface_lock( surface );
  
 diff --git a/dlls/win32u/win32u_private.h b/dlls/win32u/win32u_private.h
-index 5d406bc..25c999d 100644
+index 19d715584..7824f2857 100644
 --- a/dlls/win32u/win32u_private.h
 +++ b/dlls/win32u/win32u_private.h
-@@ -50,6 +50,7 @@ extern struct window_surface *get_driver_window_surface( struct window_surface *
+@@ -51,6 +51,7 @@ extern struct window_surface *get_driver_window_surface( struct window_surface *
  extern void erase_now( HWND hwnd, UINT rdw_flags );
  extern void flush_window_surfaces( BOOL idle );
  extern void hold_window_surface( struct window_surface *surface, HWND hwnd );
@@ -196,10 +198,10 @@ index 5d406bc..25c999d 100644
  extern void move_window_bits_surface( HWND hwnd, const RECT *window_rect, struct window_surface *old_surface,
                                        const RECT *old_visible_rect, const RECT *valid_rects );
 diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
-index d274b53..fe0d655 100644
+index 0481fc8a5..780b25551 100644
 --- a/dlls/win32u/window.c
 +++ b/dlls/win32u/window.c
-@@ -6608,6 +6608,10 @@ ULONG_PTR WINAPI NtUserCallHwndParam( HWND hwnd, DWORD_PTR param, DWORD code )
+@@ -7017,6 +7017,10 @@ ULONG_PTR WINAPI NtUserCallHwndParam( HWND hwnd, DWORD_PTR param, DWORD code )
  {
      switch (code)
      {
@@ -211,13 +213,13 @@ index d274b53..fe0d655 100644
          return client_to_screen( hwnd, (POINT *)param );
  
 diff --git a/include/ntuser.h b/include/ntuser.h
-index 8fef550..2c62913 100644
+index 49bf59bbf..02a7ca247 100644
 --- a/include/ntuser.h
 +++ b/include/ntuser.h
-@@ -1459,6 +1459,7 @@ enum
-     NtUserCallHwndParam_ExposeWindowSurface,
-     NtUserCallHwndParam_GetWinMonitorDpi,
+@@ -1463,6 +1463,7 @@ enum
      NtUserCallHwndParam_SetRawWindowPos,
+     NtUserCallHwndParam_GetPrivateData,
+     NtUserCallHwndParam_SetPrivateData,
 +    NtUserCallHwndParam_HoldFrame,
  };
  

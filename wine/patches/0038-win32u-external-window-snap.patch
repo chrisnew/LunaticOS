@@ -36,15 +36,16 @@ with WIN4WINE_WINDOW_SNAP=1 too. The Wayland session's labwc moves restored
 Wine windows itself (_NET_WM_MOVERESIZE) and snaps them with its own
 snapping; maximized ones, which winex11 does not hand to the window
 manager, go through this loop there too.
+Upstream: no: behind the opt-in; it reports window drags to our bridge.
 ---
  dlls/win32u/defwnd.c | 95 ++++++++++++++++++++++++++++++++++++++++++++++++++--
  1 file changed, 93 insertions(+), 2 deletions(-)
 
 diff --git a/dlls/win32u/defwnd.c b/dlls/win32u/defwnd.c
-index 58c7004..280f1f3 100644
+index 2ab53b6a1..36459bbcf 100644
 --- a/dlls/win32u/defwnd.c
 +++ b/dlls/win32u/defwnd.c
-@@ -667,6 +667,68 @@ static BOOL on_bottom_border( int hit )
+@@ -674,6 +674,68 @@ static BOOL on_bottom_border( int hit )
      return hit == HTBOTTOM || hit == HTBOTTOMLEFT || hit == HTBOTTOMRIGHT;
  }
  
@@ -113,16 +114,16 @@ index 58c7004..280f1f3 100644
  /***********************************************************************
   *           sys_command_size_move
   *
-@@ -675,7 +737,7 @@ static BOOL on_bottom_border( int hit )
+@@ -682,7 +744,7 @@ static BOOL on_bottom_border( int hit )
  static void sys_command_size_move( HWND hwnd, WPARAM wparam )
  {
-     DWORD msg_pos = NtUserGetThreadInfo()->message_pos;
+     DWORD msg_pos = NtUserGetMessagePos();
 -    BOOL thickframe, drag_full_windows = TRUE, moved = FALSE;
 +    BOOL thickframe, drag_full_windows = TRUE, moved = FALSE, snap, zoomed;
      RECT sizing_rect, mouse_rect, orig_rect;
      UINT hittest = wparam & 0x0f;
      UINT syscommand = wparam & 0xfff0;
-@@ -687,7 +749,10 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
+@@ -694,7 +756,10 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
      HDC hdc;
      MSG msg;
  
@@ -134,7 +135,7 @@ index 58c7004..280f1f3 100644
  
      thickframe = (style & WS_THICKFRAME) && !((style & (WS_DLGFRAME | WS_BORDER)) == WS_DLGFRAME);
  
-@@ -779,6 +844,13 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
+@@ -786,6 +851,13 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
      send_message( hwnd, WM_ENTERSIZEMOVE, 0, 0 );
      set_capture_window( hwnd, GUI_INMOVESIZE, NULL );
  
@@ -148,7 +149,7 @@ index 58c7004..280f1f3 100644
      for (;;)
      {
          int dx = 0, dy = 0;
-@@ -843,11 +915,22 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
+@@ -850,11 +922,22 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
          dx = pt.x - capture_point.x;
          dy = pt.y - capture_point.y;
  
@@ -171,7 +172,7 @@ index 58c7004..280f1f3 100644
                  if (!drag_full_windows)
                      draw_moving_frame( parent, hdc, &sizing_rect, thickframe );
              }
-@@ -928,6 +1011,14 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
+@@ -935,6 +1018,14 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
          }
      }
  

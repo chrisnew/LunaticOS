@@ -24,23 +24,25 @@ through its explorer's manifest; there neither the Start button nor the
 other controls are replaced.
 Scope: only with WIN4WINE_EXTERNAL_SHELL and a native comctl32, and not with
 WIN4WINE_SHELL=reactos; processes with Wine's own comctl32 are not affected.
+Upstream: no: behind the opt-in; it puts Wine's themed controls beside a native
+comctl32.
 Old patches: 0060, 0068.
 ---
  dlls/comctl32/comctl32.h          |  8 ++++++
- dlls/comctl32/commctrl.c          | 56 +++++++++++++++++++++++++++++++++++++++
+ dlls/comctl32/commctrl.c          | 55 +++++++++++++++++++++++++++++++++++++++
  dlls/comctl32_v6/button.c         |  6 ++---
  dlls/comctl32_v6/combo.c          | 27 +++++++++++++++++--
  dlls/comctl32_v6/comctl32_v6.spec |  1 +
  dlls/comctl32_v6/edit.c           |  9 +++++--
  dlls/comctl32_v6/listbox.c        | 18 ++++++++++---
  dlls/comctl32_v6/static.c         |  9 +++++--
- dlls/user32/class.c               | 54 +++++++++++++++++++++++++++++++++++++
+ dlls/user32/class.c               | 51 ++++++++++++++++++++++++++++++++++++
  dlls/user32/controls.h            |  2 ++
  dlls/user32/win.c                 | 20 +++++++++-----
- 11 files changed, 190 insertions(+), 20 deletions(-)
+ 11 files changed, 186 insertions(+), 20 deletions(-)
 
 diff --git a/dlls/comctl32/comctl32.h b/dlls/comctl32/comctl32.h
-index 249befa..918a303 100644
+index 90a9a5fcd..9262c5d91 100644
 --- a/dlls/comctl32/comctl32.h
 +++ b/dlls/comctl32/comctl32.h
 @@ -161,6 +161,7 @@ typedef struct
@@ -72,18 +74,10 @@ index 249befa..918a303 100644
  extern void ANIMATE_Register(void);
  extern void COMBOEX_Register(void);
 diff --git a/dlls/comctl32/commctrl.c b/dlls/comctl32/commctrl.c
-index 80404b8..b5e3814 100644
+index 4a314978d..f53fb9329 100644
 --- a/dlls/comctl32/commctrl.c
 +++ b/dlls/comctl32/commctrl.c
-@@ -69,6 +69,7 @@
- #include "winreg.h"
- #include "comctl32.h"
- #include "wine/debug.h"
-+#include "wine/win4wine.h"
- 
- WINE_DEFAULT_DEBUG_CHANNEL(commctrl);
- 
-@@ -166,6 +167,61 @@ static void unregister_classes(void)
+@@ -165,6 +165,61 @@ static void unregister_classes(void)
      }
  }
  
@@ -142,14 +136,14 @@ index 80404b8..b5e3814 100644
 +}
 +#endif /* __WINE_COMCTL32_VERSION == 6 */
 +
- BOOL WINAPI RegisterClassNameW(const WCHAR *class)
+ BOOLEAN WINAPI RegisterClassNameW(const WCHAR *class)
  {
      int min = 0, max = ARRAY_SIZE(classes) - 1;
 diff --git a/dlls/comctl32_v6/button.c b/dlls/comctl32_v6/button.c
-index f4feec0..87c594c 100644
+index 78246374b..f6595525d 100644
 --- a/dlls/comctl32_v6/button.c
 +++ b/dlls/comctl32_v6/button.c
-@@ -3317,7 +3317,7 @@ static void CL_ThemedPaint(HTHEME theme, const BUTTON_INFO *infoPtr, HDC hDC, in
+@@ -3305,7 +3305,7 @@ static void CL_ThemedPaint(HTHEME theme, const BUTTON_INFO *infoPtr, HDC hDC, in
      }
  }
  
@@ -158,7 +152,7 @@ index f4feec0..87c594c 100644
  {
      WNDCLASSW wndClass;
  
-@@ -3334,13 +3334,13 @@ static void register_button_class(const WCHAR *name)
+@@ -3322,13 +3322,13 @@ static void register_button_class(const WCHAR *name)
  
  void BUTTON_Register(void)
  {
@@ -175,7 +169,7 @@ index f4feec0..87c594c 100644
      return GetClassInfoW(COMCTL32_hModule, L"Win4WineStartButton", &wc);
  }
 diff --git a/dlls/comctl32_v6/combo.c b/dlls/comctl32_v6/combo.c
-index a8ecf9f..3f90350 100644
+index b497c2087..9ad38fe54 100644
 --- a/dlls/comctl32_v6/combo.c
 +++ b/dlls/comctl32_v6/combo.c
 @@ -78,6 +78,11 @@ static UINT	CBitHeight, CBitWidth;
@@ -247,7 +241,7 @@ index a8ecf9f..3f90350 100644
 +    COMBO_Register_Name(WC_COMBOBOXW);
 +}
 diff --git a/dlls/comctl32_v6/comctl32_v6.spec b/dlls/comctl32_v6/comctl32_v6.spec
-index 74ecd1f..bf037fb 100644
+index 74ecd1fb1..bf037fbe7 100644
 --- a/dlls/comctl32_v6/comctl32_v6.spec
 +++ b/dlls/comctl32_v6/comctl32_v6.spec
 @@ -199,3 +199,4 @@
@@ -256,7 +250,7 @@ index 74ecd1f..bf037fb 100644
  @ stdcall Win4WineRegisterStartButton()
 +@ stdcall Win4WineRegisterControl(wstr)
 diff --git a/dlls/comctl32_v6/edit.c b/dlls/comctl32_v6/edit.c
-index a79e2c0..9540bbb 100644
+index 53216dc9a..43c805da9 100644
 --- a/dlls/comctl32_v6/edit.c
 +++ b/dlls/comctl32_v6/edit.c
 @@ -5010,7 +5010,7 @@ static LRESULT CALLBACK EDIT_WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
@@ -282,10 +276,10 @@ index a79e2c0..9540bbb 100644
 +    EDIT_Register_Name(WC_EDITW);
 +}
 diff --git a/dlls/comctl32_v6/listbox.c b/dlls/comctl32_v6/listbox.c
-index 7dec0e2..cdd5d5f 100644
+index 919a69ef1..d05248c96 100644
 --- a/dlls/comctl32_v6/listbox.c
 +++ b/dlls/comctl32_v6/listbox.c
-@@ -3129,7 +3129,7 @@ static LRESULT CALLBACK LISTBOX_WindowProc( HWND hwnd, UINT msg, WPARAM wParam,
+@@ -3128,7 +3128,7 @@ static LRESULT CALLBACK LISTBOX_WindowProc( HWND hwnd, UINT msg, WPARAM wParam,
      return DefWindowProcW( hwnd, msg, wParam, lParam );
  }
  
@@ -294,7 +288,7 @@ index 7dec0e2..cdd5d5f 100644
  {
      WNDCLASSW wndClass;
  
-@@ -3140,11 +3140,16 @@ void LISTBOX_Register(void)
+@@ -3139,11 +3139,16 @@ void LISTBOX_Register(void)
      wndClass.cbWndExtra = sizeof(LB_DESCR *);
      wndClass.hCursor = LoadCursorW(0, (LPWSTR)IDC_ARROW);
      wndClass.hbrBackground = NULL;
@@ -313,7 +307,7 @@ index 7dec0e2..cdd5d5f 100644
  {
      WNDCLASSW wndClass;
  
-@@ -3155,6 +3160,11 @@ void COMBOLBOX_Register(void)
+@@ -3154,6 +3159,11 @@ void COMBOLBOX_Register(void)
      wndClass.cbWndExtra = sizeof(LB_DESCR *);
      wndClass.hCursor = LoadCursorW(0, (LPWSTR)IDC_ARROW);
      wndClass.hbrBackground = NULL;
@@ -327,10 +321,10 @@ index 7dec0e2..cdd5d5f 100644
 +    COMBOLBOX_RegisterAlias(L"ComboLBox");
 +}
 diff --git a/dlls/comctl32_v6/static.c b/dlls/comctl32_v6/static.c
-index c243d3f..d91aa06 100644
+index f27fcf03f..30c53ada8 100644
 --- a/dlls/comctl32_v6/static.c
 +++ b/dlls/comctl32_v6/static.c
-@@ -927,7 +927,7 @@ static void STATIC_PaintEtchedfn( HWND hwnd, HDC hdc, HBRUSH hbrush, DWORD style
+@@ -930,7 +930,7 @@ static void STATIC_PaintEtchedfn( HWND hwnd, HDC hdc, HBRUSH hbrush, DWORD style
      DrawEdge(hdc, &rc, EDGE_ETCHED, BF_RECT);
  }
  
@@ -339,7 +333,7 @@ index c243d3f..d91aa06 100644
  {
      WNDCLASSW wndClass;
  
-@@ -938,6 +938,11 @@ void STATIC_Register(void)
+@@ -941,6 +941,11 @@ void STATIC_Register(void)
      wndClass.cbWndExtra = sizeof(struct static_extra_info *);
      wndClass.hCursor = LoadCursorW(0, (LPWSTR)IDC_ARROW);
      wndClass.hbrBackground = NULL;
@@ -353,10 +347,10 @@ index c243d3f..d91aa06 100644
 +    STATIC_Register_Name(WC_STATICW);
 +}
 diff --git a/dlls/user32/class.c b/dlls/user32/class.c
-index a754720..f00652b 100644
+index 96834939b..a6ab8e7cf 100644
 --- a/dlls/user32/class.c
 +++ b/dlls/user32/class.c
-@@ -24,6 +24,7 @@
+@@ -23,6 +23,7 @@
  #include "user_private.h"
  #include "controls.h"
  #include "wine/debug.h"
@@ -364,7 +358,7 @@ index a754720..f00652b 100644
  
  WINE_DEFAULT_DEBUG_CHANNEL(class);
  
-@@ -346,6 +347,59 @@ ATOM WINAPI RegisterClassExA( const WNDCLASSEXA* wc )
+@@ -364,6 +365,56 @@ ATOM WINAPI RegisterClassExA( const WNDCLASSEXA* wc )
  }
  
  
@@ -383,7 +377,6 @@ index a754720..f00652b 100644
 +    BOOL (WINAPI *register_control)(const WCHAR *);
 +    WCHAR plain[32];
 +    WNDCLASSEXW wc = {sizeof(wc)};
-+    struct client_menu_name menu_name;
 +    UNICODE_STRING class_name, version;
 +    unsigned int i;
 +
@@ -408,10 +401,8 @@ index a754720..f00652b 100644
 +    RtlInitUnicodeString( &class_name, classes[i] );
 +    version.Buffer = classes[i];
 +    version.Length = version.MaximumLength = (ARRAY_SIZE(prefix) - 1) * sizeof(WCHAR);
-+    if (!alloc_menu_nameW( &menu_name, NULL )) return NULL;
-+    if (!NtUserRegisterClassExWOW( &wc, &class_name, &version, &menu_name, 0, 0, NULL ))
++    if (!NtUserRegisterClassExWOW( &wc, &class_name, &version, NULL, 0, 0, NULL ))
 +    {
-+        free_menu_name( &menu_name );
 +        if (GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
 +        {
 +            classes[i][0] = 0;
@@ -425,10 +416,10 @@ index a754720..f00652b 100644
   *		RegisterClassExW (USER32.@)
   */
 diff --git a/dlls/user32/controls.h b/dlls/user32/controls.h
-index 69c8fd9..df06c4f 100644
+index 19b216b1c..6a39afdb5 100644
 --- a/dlls/user32/controls.h
 +++ b/dlls/user32/controls.h
-@@ -154,4 +154,6 @@ extern INT DIALOG_DoDialogBox( HWND hwnd, HWND owner );
+@@ -154,4 +154,6 @@ extern INT_PTR DIALOG_DoDialogBox( HWND hwnd, HWND owner );
  
  HRGN set_control_clipping( HDC hdc, const RECT *rect );
  
@@ -436,10 +427,10 @@ index 69c8fd9..df06c4f 100644
 +
  #endif  /* __WINE_CONTROLS_H */
 diff --git a/dlls/user32/win.c b/dlls/user32/win.c
-index 86b0fff..98fd0f8 100644
+index 734650444..ae504d973 100644
 --- a/dlls/user32/win.c
 +++ b/dlls/user32/win.c
-@@ -292,22 +292,28 @@ HWND WIN_CreateWindowEx( CREATESTRUCTW *cs, LPCWSTR className, HINSTANCE module,
+@@ -270,22 +270,28 @@ HWND WIN_CreateWindowEx( CREATESTRUCTW *cs, LPCWSTR className, HINSTANCE module,
      WCHAR name_buf[8];
      HMENU menu;
  

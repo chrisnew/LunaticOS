@@ -14,15 +14,17 @@ Change: the entries for the trustee's SID and for Everyone count, in order; a
 missing list gives everything. Membership of other groups is not looked up.
 Evidence: tests/netshare.c, and XP's Sharing tab on the bench.
 Scope: all programs.
+Upstream: good: a documented function that was a stub; group membership is
+still to do, and it needs a test.
 ---
- dlls/advapi32/security.c | 54 ++++++++++++++++++++++++++++++++++++++++++++++--
- 1 file changed, 52 insertions(+), 2 deletions(-)
+ dlls/advapi32/security.c | 55 +++++++++++++++++++++++++++++++++++++++++++++---
+ 1 file changed, 52 insertions(+), 3 deletions(-)
 
 diff --git a/dlls/advapi32/security.c b/dlls/advapi32/security.c
-index 3cde335..8f4c1fd 100644
+index d16025d7a..f63332db5 100644
 --- a/dlls/advapi32/security.c
 +++ b/dlls/advapi32/security.c
-@@ -272,12 +272,62 @@ GetEffectiveRightsFromAclA( PACL pacl, PTRUSTEEA pTrustee, PACCESS_MASK pAccessR
+@@ -271,13 +271,62 @@ GetEffectiveRightsFromAclA( PACL pacl, PTRUSTEEA pTrustee, PACCESS_MASK pAccessR
      return 0;
  }
  
@@ -44,7 +46,9 @@ index 3cde335..8f4c1fd 100644
 +    SID_NAME_USE use;
 +    WCHAR domain[256];
 +    PSID sid;
-+
+ 
+-    *pAccessRights = STANDARD_RIGHTS_ALL | SPECIFIC_RIGHTS_ALL;
+-    return 0;
 +    TRACE("%p %p %p\n", pacl, pTrustee, pAccessRights);
 +
 +    if (!pTrustee || !pAccessRights) return ERROR_INVALID_PARAMETER;
@@ -70,8 +74,7 @@ index 3cde335..8f4c1fd 100644
 +        return ERROR_SUCCESS;
 +    }
 +    if (!CreateWellKnownSid( WinWorldSid, NULL, world, &world_size )) return GetLastError();
- 
--    return 1;
++
 +    for (i = 0; i < pacl->AceCount; i++)
 +    {
 +        if (!GetAce( pacl, i, (void **)&ace )) return GetLastError();

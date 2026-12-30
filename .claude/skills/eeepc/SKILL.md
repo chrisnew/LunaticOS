@@ -27,6 +27,7 @@ $E sample 30                                   # CPU and wakeups per process ove
 # Clicks that go nowhere: copy tools/eeepc/xwindows.py over and run it (mapped InputOnly windows, pointer grab)
 $E drive chord Super_L+r sleep 2 type 'notepad' key Return wait Notepad
 $E x 'tail -50 ~/.local/state/win4wine/xp-shell.log'
+$E vnc                                         # for the user: its screen in Remmina, over ssh, until Ctrl+C
 $E insession probe.sh                          # a script from here, run inside the logind session
 ```
 
@@ -41,16 +42,21 @@ $E insession probe.sh                          # a script from here, run inside 
 ## Deploying
 
 1. Commit and push to `origin` (the fork).
-2. On the EeePC, with the user's go-ahead: `cd ~/win4wine && git fetch fork && git checkout -B master fork/master`.
+2. On the EeePC, with the user's go-ahead: `cd ~/win4wine && git fetch fork && git checkout -B next fork/next`
+   (never `master` or `wine-12`: a step back from the Wine and the prefix it has).
+   Before the checkout moves, and also while the user is logged on: `bridge-wm/container-build.sh --deploy cr-eeepc` here (42 s and the
+   copy). `bridge-wm/build.sh`, `w4w/build.sh` and `scripts/setup.sh` there then say "Took the bridge from .local/prebuilt"
+   instead of compiling for 9 minutes. If they compile, the checkout there is another commit or has changes in the sources.
 3. What else it needs:
 
    | Changed | Then |
    |---|---|
    | proxy, xp-explorer, xptray (bridge) | `bridge-wm/build.sh` there; reload with `pkill -x proxy.exe` **only after checking no Windows program is open** (the shell restarts and ends them all). Never `pkill -f` with a pattern that is in the ssh command line: it kills the ssh shell |
    | WM, supervisor, session scripts | the user logs off and on (the session ends when the WM exits). A WM change is checked with `tests/wm_steps.py` (here: `tests/wm_steps.sh`) |
-   | Wine | the user logs off; here `wine/container-build.sh --deploy cr-eeepc`; then there the prefix additions as `scripts/setup.sh` runs them after a Wine build: `.local/bin/w4w extras`, `.local/bridge/linux-apps`, `.local/bin/w4w pins` in `xvfb-run`, then `wineserver -k` and `-w`, then `.local/bin/w4w stage PREFIX --wine WINE` in an `xvfb-run` of its own (XP's registry profile, which would else keep the next login waiting; about 9 minutes in all): `tools/eeepc/prefix-steps.sh` does them (its head has the commands). A session needs the user's password: ask them to log on |
+   | Wine | the user logs off; here `wine/container-build.sh --deploy cr-eeepc`; then there the prefix additions as `scripts/setup.sh` runs them after a Wine build: `.local/bin/w4w extras`, `.local/bridge/linux-apps`, `.local/bin/w4w pins` in `xvfb-run`, then `wineserver -k` and `-w`, then `.local/bin/w4w stage PREFIX --wine WINE` in an `xvfb-run` of its own (XP's registry profile, which would else keep the next login waiting; about 9 minutes in all before `w4w extras` was made faster on 2026-12-29, not measured since): `tools/eeepc/prefix-steps.sh` does them (its head has the commands). A session needs the user's password: ask them to log on |
    | prefix additions (`w4w extras`, its `Version`) | as for Wine, without the build |
 
+   Another Wine version updates the prefix for good: `tools/eeepc/wine-trial.sh save` there first, `back` to return.
    A Wine install copied while a session runs waits in `.local/wine-install.incoming`. Run `--deploy` again after logging out.
 4. Wait for the session with a background loop on `pgrep -x supervisor` (or `status.json` saying `xp-shell`), not
    with sleeps.

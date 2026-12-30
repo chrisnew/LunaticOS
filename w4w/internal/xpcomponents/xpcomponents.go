@@ -4,7 +4,8 @@
 // XP's setup installs them as optional components: ACCESSOR.INF
 // (Calculator, Character Map, Paint, the New menu's templates, wallpapers,
 // pointer schemes), GAMES.INF, PINBALL.INF, MULTIMED.INF, WORDPAD.INF and
-// COMMUNIC.INF. Each component names the files it copies (CopyFiles, to the
+// COMMUNIC.INF; and Outlook Express and the Address Book from MSOE50.INF and
+// WAB50.INF. Each component names the files it copies (CopyFiles, to the
 // folders of [DestinationDirs]), its registry (AddReg) and its Start menu
 // items (ProfileItems). SYSSETUP.INF lists Notepad, Command Prompt and the
 // accessibility programs in a format of its own.
@@ -39,17 +40,37 @@ const usage = `
 type Component struct {
 	INF   string
 	Names []string
+	// X86: its programs go to the 32-bit Program Files and Common Files only, and its AddReg is left out.
+	X86 bool
 }
 
 // Components are the INFs and the components installed from each, in order.
 var Components = []Component{
 	// MousePoint: the Mouse dialog's pointer schemes and their cursors (C:\windows\Cursors)
-	{"accessor.inf", []string{"Calc", "CharMap", "Paint", "Templates", "Deskpaper", "MousePoint"}},
-	{"games.inf", []string{"Games", "Freecell", "Hearts", "Minesweeper", "Solitaire", "Spider"}},
-	{"pinball.inf", []string{"Pinball"}},
-	{"multimed.inf", []string{"MPlay", "Rec", "Vol"}},
-	{"wordpad.inf", []string{"MSWordPad"}},
-	{"communic.inf", []string{"Hypertrm"}},
+	{"accessor.inf", []string{"Calc", "CharMap", "Paint", "Templates", "Deskpaper", "MousePoint"}, false},
+	{"games.inf", []string{"Games", "Freecell", "Hearts", "Minesweeper", "Solitaire", "Spider"}, false},
+	{"pinball.inf", []string{"Pinball"}, false},
+	{"multimed.inf", []string{"MPlay", "Rec", "Vol"}, false},
+	{"wordpad.inf", []string{"MSWordPad"}, false},
+	{"communic.inf", []string{"Hypertrm"}, false},
+	// Outlook Express and the Address Book (plans/outlook.md). `w4w extras` adds the registry
+	// they need: their AddReg would run XP's setup programs at the next logon, and set the folders
+	// of Program Files.
+	{OutlookExpress, []string{"DefaultInstall", "User.Install"}, true},
+	{"wab50.inf", []string{"DefaultInstall", "User.Install"}, true},
+}
+
+// OutlookExpress is Outlook Express's INF.
+const OutlookExpress = "msoe50.inf"
+
+// x86Directories are the 32-bit folders of the directory IDs Program Files and Common Files.
+var x86Directories = map[string]string{"16422": "16426", "16427": "16428"}
+
+func (c Component) directory(id string) string {
+	if x86, ok := x86Directories[id]; ok && c.X86 {
+		return x86
+	}
+	return id
 }
 
 // Syssetup is SYSSETUP.INF.
@@ -90,6 +111,8 @@ var SystemFiles = []SystemFile{
 	{"notepad.exe", []string{"10", "11"}}, {"magnify.exe", []string{"11"}}, {"osk.exe", []string{"11"}},
 	// Command Prompt
 	{"cmd.exe", []string{"11"}},
+	// its "more", which Wine lacks, and the library of XP's command line tools
+	{"more.com", []string{"11"}}, {"ulib.dll", []string{"11"}},
 	// On-Screen Keyboard's switch input library and its helper
 	{"msswch.dll", []string{"11"}}, {"msswchx.exe", []string{"11"}},
 	// Magnifier's hook
@@ -100,6 +123,8 @@ var SystemFiles = []SystemFile{
 	// the Briefcase's engine, synceng.dll, when a Briefcase opens
 	{"zipfldr.dll", []string{"11"}}, {"syncui.dll", []string{"11"}}, {"syncapp.exe", []string{"11"}},
 	{"synceng.dll", []string{"11"}},
+	// Outlook Express's identities; its INF does not name them
+	{"msident.dll", []string{"11"}}, {"msidntld.dll", []string{"11"}},
 	// New: Shortcut, XP's Create Shortcut wizard (NewLinkHere), which
 	// Wine's appwiz.cpl lacks; under its own name, beside Wine's.
 	{"appwiz.cpl", []string{"xp"}},
@@ -450,6 +475,8 @@ func Folders(prefix, user string) map[string]Folder {
 		"18":    {[]string{pypath.Join(c, "windows/help")}, `C:\windows\help`},
 		"53":    {[]string{pypath.Join(c, "users", user)}, `C:\users\` + user},
 		"16422": {[]string{pypath.Join(c, "Program Files"), pypath.Join(c, "Program Files (x86)")}, `C:\Program Files`},
+		"16426": {[]string{pypath.Join(c, "Program Files (x86)")}, `C:\Program Files (x86)`},
+		"16428": {[]string{pypath.Join(c, "Program Files (x86)/Common Files")}, `C:\Program Files (x86)\Common Files`},
 	}
 }
 
@@ -530,7 +557,7 @@ func Plan(assets, prefix, user string) ([]CopyPlan, map[string]*Inf, []*Item, er
 		}
 		for _, component := range c.Names {
 			for _, cp := range inf.Copies(component) {
-				add(cp.Source, cp.Directory, cp.Subfolder, cp.Target)
+				add(cp.Source, c.directory(cp.Directory), cp.Subfolder, cp.Target)
 			}
 		}
 	}
@@ -569,7 +596,10 @@ func Plan(assets, prefix, user string) ([]CopyPlan, map[string]*Inf, []*Item, er
 			continue
 		}
 		for _, component := range c.Names {
-			items = append(items, inf.ProfileItems(component)...)
+			for _, item := range inf.ProfileItems(component) {
+				item.Directory = c.directory(item.Directory)
+				items = append(items, item)
+			}
 		}
 	}
 	if inf, ok := infs[Syssetup]; ok {
@@ -619,14 +649,14 @@ func LinksInput(items []*Item) string {
 	return b.String()
 }
 
-// Registry are the .reg texts of the components' AddReg, by INF and root.
+// Registry are the .reg texts of the components' AddReg, by INF and root (not of the X86 ones).
 func Registry(infs map[string]*Inf, user string) []string {
 	extra := map[string]string{"10": `C:\windows`, "11": `C:\windows\system32`, "16422": `C:\Program Files`,
 		"53": `C:\users\` + user, "18": `C:\windows\help`}
 	var texts []string
 	for _, c := range Components {
 		inf, ok := infs[c.INF]
-		if !ok {
+		if !ok || c.X86 {
 			continue
 		}
 		for _, root := range []string{"HKCR", "HKLM", "HKCU"} {

@@ -9,7 +9,8 @@ copies `drive.py`, `shot.py` and `sample.py` to `/tmp/w4w-*.py` there and calls 
 ## The machine
 
 Atom N550 (2 cores, 4 threads), Intel GMA 3150 (the intel DDX with SNA, gen3, so accelerated), 2 GB RAM, 1024x600, Debian 13,
-schedutil governor. English XP with Luna, in the X11 session. It is far slower and smaller than what upstream tested (VMs at 1280x800),
+schedutil governor. Since 2026-12-30 a Samsung 860 EVO 500 GB SSD (SATA at 3 Gb/s, the chipset's limit) instead of the Toshiba hard
+disk: every start time and cold measurement below from before that day was taken on the hard disk. English XP with Luna, in the X11 session. It is far slower and smaller than what upstream tested (VMs at 1280x800),
 so expect bugs from timing (e.g. the supervisor's `readiness_timeout` of 30 s), from the 600 px screen height and from the old GPU.
 
 What was changed on the machine itself (the backports kernel with ntsync, the patched X driver, `/etc`, the prefix) and why is
@@ -81,6 +82,7 @@ another one.
 
 | Tool | What it does |
 |---|---|
+| `eee.sh vnc [PORT]` | From the development machine: the EeePC's screen in Remmina, with mouse and keyboard, through ssh (TigerVNC's `X0tigervnc`; only while someone is logged on) |
 | `eee.sh drive\|shot\|sample\|insession\|x ...` | From the development machine: drive.py, a PNG screenshot here, sample.py, a script run inside the logind session (through Start, Run and `linux-launch.exe`, for polkit), a command there |
 | `drive.py ACTION...` | Drive the X display with XTest: `move`, `click`, `rclick`, `dblclick X Y`, `scroll up\|down N`, `key KEYSYM`, `chord Super_L+r`, `type TEXT` (on the layout's keys and levels: the EeePC's is German), `wait TITLE [S]` (prints how long), `windows`, `sleep S`, `shot NAME` |
 | `shot.py OUT.ppm` | A screenshot that stacks each viewable top-level window's own image (`xwd -root` misses redirected windows) |
@@ -89,6 +91,9 @@ another one.
 | `monitor.py` | Log the taskbar's X window state, the screen size and the session status while something happens |
 | `stackwatch.py` | Watch the X stacking order |
 | `xwindows.py` | The viewable top-level X windows, bottom to top, and whether the pointer is grabbed: for clicks that go nowhere (copy it over; also on the bench) |
+| `framequery.c` | What reading a frame's borders costs the proxy: its four calls against `GetWindowInfo` alone, and whether both give the same ([plans/performance-handover.md](../../plans/performance-handover.md), A1; its head has the compile line) |
+| `scrollcost.c` | What `SetScrollInfo` costs with unchanged values, with redraw and without ([plans/performance-handover.md](../../plans/performance-handover.md), D; its head has the compile line) |
+| `glcross.c` | What one unbatched, almost empty GL call costs a 32-bit program (the same plan, B; its head has the compile line) |
 | `cpu-probe.c` | Which SSE4.1, SSE4.2 and `POPCNT` instructions the CPU refuses with a trap, form by form, and what a trap costs ([plans/compatibility-tab.md](../../plans/compatibility-tab.md), task 5; its head has the compile lines) |
 | `focuswatch.py [SECONDS]` | Who gets the keyboard: the X focus, `_NET_ACTIVE_WINDOW`, and the activation requests and map, unmap and destroy events on the root, with times (copy it over; also on the bench) |
 | `../close-focus.py [RUNS]` | Notepad and two xterms: Alt+Tabs, Alt+F4 on Notepad, and whether the xterm used last gets the keyboard, RUNS times; prints the activation requests of a run that goes wrong (in the checkout; also on the bench) |
@@ -104,11 +109,14 @@ another one.
 | `login-time.py copy DIR`, `run DIR [options]`, `processes [PID]` | The XP session's start, step by step, and its processes' memory, on an Xvfb with a copy of the prefix and Wine, next to the live session; `processes` gives the live session's memory. The screen saver must be off, and old and new must be compared in turn (see its head and [plans/performance.md](../../plans/performance.md)) |
 | `logoff-watch.sh OUTDIR [NAME...]` | Run there with `sudo`, then log off: the signals sent to the named processes and their senders (a kernel trace instance, removed afterwards), what the first one writes and how it exits (`strace`), the processes every 0.2 s and logind's sessions before and after. By default for Redshift and Xorg |
 | `prefix-steps.sh` | Copy it to `/tmp/w4w-prefix-steps.sh` there and start it with `nohup`, the user logged off, after `wine/container-build.sh --deploy`: the prefix additions setup.sh runs after a Wine build (`w4w extras`, `linux-apps`, `w4w pins`, `w4w stage`), 9 to 12 minutes; its log ends with "prefix steps done" |
+| `wine-trial.sh` | `save` keeps the Wine install, the prefix and the commit before another Wine version is tried, `back` puts them back, `status` says what is in use; run there, the user logged off ([plans/wine-12.md](../../plans/wine-12.md)) |
 | `boot-tune.sh status`, `apply`, `undo` | Copy it over; `apply` and `undo` with `sudo`. Three changes for a faster boot: the logon screen does not wait for the network, `systemd-binfmt` is masked, GRUB waits 1 s (see its head and [plans/performance.md](../../plans/performance.md), task 7) |
+| `sudo ssd-bench.py WINE_INSTALL` | Times the internal SSD's reads (it only reads) with SATA power saving on and off, both schedulers, and four read-ahead values on a cold load of 900 Wine files; puts the settings back (about a minute) |
 | `sudo readahead-test.sh USER DIR [ROUNDS]` | From the checkout, logged off, with an ssh session open: times cold session starts of a `login-time.py` copy with the disk's read-ahead at 8192, 1024 and 256 kB in turn, and puts the value back (about 15 minutes) |
 | `clockreads.sh ACTION...` | Copy it to `/tmp/w4w-clockreads.sh` there and run it as the user (`sudo -n`): the `clock_gettime` and `gettimeofday` system calls of every process while ACTION runs (perf's workload, so the count covers exactly its run). With the HPET as clock source each cost about 3.9 µs; since 2026-12-15 the EeePC's clock is the TSC, read in the vDSO without a system call, so it counts only what the vDSO cannot serve (CPU-time clocks) |
 | `battery.sh OUT [SECONDS] [STEP]` | Copy it to `/tmp/w4w-battery.sh` there and start it with `nohup`, on battery power: the battery's draw every STEP seconds (default 10 for 300), its mean in watts, the capacity before and after and cpu0's time in each idle state. It refuses while the charger is in |
 | `clockwarp.c [SECONDS]` | Compile it there (its head has the command) and run it: reads `CLOCK_MONOTONIC` on all CPUs in turn and counts the times it went back, as the kernel's boot test of the TSC does (which `tsc=reliable` skips) |
+| `fnkeys.py` | Run it there as its head says: prints every key the kernel reports for 60 s, to see which Fn keys reach Linux ([plans/acpi.md](../../plans/acpi.md)) |
 | `dragbench.py` | Drag a native client's XP frame by its caption with XTest, at 60 Hz, and report each process's CPU and the client's lag |
 | `profile.sh OUTDIR SECONDS NAME[,NAME...] [ACTION...]` | Copy it to `/tmp/w4w-profile.sh` there and run it as the user (`sudo -n`): perf records the named processes while ACTION runs, and `OUTDIR` gets their samples by library (`dso.txt`) and their 60 largest functions each (`sym.txt`). `CALLGRAPH=1` for DWARF call graphs (user code), `CALLGRAPH=fp` for frame-pointer ones (whole in the kernel), `KEEP=1` keeps `perf.data`. Xorg and the intel driver need their `-dbgsym` packages (`.local/xorg-debug/`, `xorg-intel/build.sh`); PE DLLs show up only by file name |
 | `kernelcalls.py SCRIPT.gz [TOP]` | Here, on `perf script` output of a `CALLGRAPH=fp` profile (`profile.sh`'s head and the eeepc skill say how): each process's kernel samples grouped by the system call or interrupt they came from |
@@ -175,6 +183,10 @@ On 2026-11-23, a 60 Hz drag of an xterm by its XP caption cost about 40% of a co
   a caption drag 50–51% → 45–47% (proxy, wineserver and Xorg about 1.5 points less each; over the three sessions before, the drag's numbers had
   stayed within 0.6 points). With the pointer on the path unchanged at 46–50%. On-path runs need a drag first: a pointer
   moved by XTest onto a Linux window leaves Wine's cursor where it was.
+- **Many windows, 2026-12-27** (Wine 12.0-rc3, [plans/wine-12.md](../../plans/wine-12.md)): a caption drag of an xterm is back at about 86% of one
+  CPU (proxy 37%, wineserver 34%, 7,700 wakeups/s) when more than some 35 top-level windows exist, hidden ones included: winex11 asked each of them
+  whether it is the active window, twice a step, and the property cache holds 32. Fixed in U0007 and measured the same day with 60 X
+  windows: 44 to 47% (proxy 17 to 18%, wineserver 12%, Xorg 13%, WM 3%), 2,640 wakeups/s.
 - **Notification area repaints:** Wine 0156 fixed the 27 `GetProp("UxSubclassInfo")` round trips per repaint
   (checked on the bench with `tests/tray-blink.c`, 2026-12-15).
 

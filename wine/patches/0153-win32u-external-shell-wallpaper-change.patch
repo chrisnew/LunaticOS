@@ -47,7 +47,7 @@ Upstream: no: behind the opt-in, for the external XP shell's desktop.
  5 files changed, 47 insertions(+), 1 deletion(-)
 
 diff --git a/dlls/user32/desktop.c b/dlls/user32/desktop.c
-index 163b7d3..7c8a98c 100644
+index 163b7d37c..7c8a98c7d 100644
 --- a/dlls/user32/desktop.c
 +++ b/dlls/user32/desktop.c
 @@ -35,6 +35,7 @@ static SIZE bitmapSize;
@@ -76,10 +76,10 @@ index 163b7d3..7c8a98c 100644
  
          /* Paint desktop pattern (only if wall paper does not cover everything) */
 diff --git a/dlls/win32u/message.c b/dlls/win32u/message.c
-index b87c436..863042a 100644
+index 733c5951f..bea377047 100644
 --- a/dlls/win32u/message.c
 +++ b/dlls/win32u/message.c
-@@ -2290,6 +2290,9 @@ static LRESULT handle_internal_message( HWND hwnd, UINT msg, WPARAM wparam, LPAR
+@@ -2315,6 +2315,9 @@ static LRESULT handle_internal_message( HWND hwnd, UINT msg, WPARAM wparam, LPAR
              set_foreground_window( hwnd, FALSE, TRUE );
          return ret;
      }
@@ -90,10 +90,10 @@ index b87c436..863042a 100644
          set_window_pixel_format( hwnd, wparam, lparam );
          return 0;
 diff --git a/dlls/win32u/sysparams.c b/dlls/win32u/sysparams.c
-index dc54436..81f5301 100644
+index 925b3a9c1..80eff6842 100644
 --- a/dlls/win32u/sysparams.c
 +++ b/dlls/win32u/sysparams.c
-@@ -5966,13 +5966,41 @@ void sysparams_init(void)
+@@ -6221,13 +6221,41 @@ void sysparams_init(void)
      if (win4wine_external_shell()) NtUserSetProcessDpiAwarenessContext( NTUSER_DPI_SYSTEM_AWARE, 0 );
  }
  
@@ -135,7 +135,7 @@ index dc54436..81f5301 100644
  /***********************************************************************
   *	     NtUserSystemParametersInfoForDpi   (win32u.@)
   */
-@@ -6140,10 +6168,12 @@ BOOL WINAPI NtUserSystemParametersInfo( UINT action, UINT val, void *ptr, UINT w
+@@ -6395,10 +6423,12 @@ BOOL WINAPI NtUserSystemParametersInfo( UINT action, UINT val, void *ptr, UINT w
      case SPI_SETDESKWALLPAPER:
          if (!ptr || set_entry( &entry_DESKWALLPAPER, val, ptr, winini ))
              ret = update_desktop_wallpaper();
@@ -148,7 +148,7 @@ index dc54436..81f5301 100644
          break;
      case SPI_GETKEYBOARDDELAY:
          ret = get_entry( &entry_KEYBOARDDELAY, val, ptr );
-@@ -7542,6 +7572,9 @@ ULONG_PTR WINAPI NtUserCallNoParam( ULONG code )
+@@ -7808,6 +7838,9 @@ ULONG_PTR WINAPI NtUserCallNoParam( ULONG code )
          display_mode_changed( FALSE );
          return TRUE;
  
@@ -159,22 +159,22 @@ index dc54436..81f5301 100644
      {
          static const WCHAR emptyW[1];
 diff --git a/dlls/win32u/win32u_private.h b/dlls/win32u/win32u_private.h
-index edcb470..5d406bc 100644
+index c31612064..19d715584 100644
 --- a/dlls/win32u/win32u_private.h
 +++ b/dlls/win32u/win32u_private.h
-@@ -156,6 +156,7 @@ extern HBRUSH get_55aa_brush(void);
+@@ -173,6 +173,7 @@ extern HBRUSH get_55aa_brush(void);
  extern DWORD get_dialog_base_units(void);
  extern LONG get_char_dimensions( HDC hdc, TEXTMETRICW *metric, int *height );
  extern HBITMAP get_display_bitmap(void);
 +extern void reload_desk_wallpaper( HWND hwnd );
  extern INT get_display_depth( UNICODE_STRING *name );
  extern RECT get_display_rect( const WCHAR *display );
- extern UINT get_win_monitor_dpi( HWND hwnd, UINT *raw_dpi );
+ extern UINT get_win_monitor_dpi( HWND hwnd );
 diff --git a/include/ntuser.h b/include/ntuser.h
-index 99cc2d1..d72b093 100644
+index 51a25c2cb..49bf59bbf 100644
 --- a/include/ntuser.h
 +++ b/include/ntuser.h
-@@ -685,6 +685,7 @@ enum wine_internal_message
+@@ -680,6 +680,7 @@ enum wine_internal_message
      WM_WINE_SETPIXELFORMAT,
      WM_WINE_REFIT_MAXIMIZED,
      WM_WINE_SETWINDOWPLACEMENT,
@@ -182,7 +182,7 @@ index 99cc2d1..d72b093 100644
      WM_WINE_FIRST_DRIVER_MSG = 0x80001000,  /* range of messages reserved for the USER driver */
      WM_WINE_CLIPCURSOR = 0x80001ff0, /* internal driver notification messages */
      WM_WINE_SETCURSOR,
-@@ -1113,6 +1114,7 @@ enum
+@@ -1114,6 +1115,7 @@ enum
      NtUserExitingThread,
      NtUserThreadDetach,
      NtUserCallNoParam_WorkAreaChanged,

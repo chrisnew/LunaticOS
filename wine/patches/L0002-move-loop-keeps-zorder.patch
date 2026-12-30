@@ -27,19 +27,19 @@ Upstream: maybe: general, but what flags Windows' own move loop uses was not mea
  1 file changed, 7 insertions(+), 2 deletions(-)
 
 diff --git a/dlls/win32u/defwnd.c b/dlls/win32u/defwnd.c
-index 35760a9..0f54129 100644
+index 17cbc9fba..2db4ca58c 100644
 --- a/dlls/win32u/defwnd.c
 +++ b/dlls/win32u/defwnd.c
-@@ -738,7 +738,7 @@ static BOOL restore_moving_window( HWND hwnd, RECT *sizing_rect, POINT capture_p
+@@ -745,7 +745,7 @@ static BOOL restore_moving_window( HWND hwnd, RECT *sizing_rect, POINT capture_p
  static void sys_command_size_move( HWND hwnd, WPARAM wparam )
  {
-     DWORD msg_pos = NtUserGetThreadInfo()->message_pos;
+     DWORD msg_pos = NtUserGetMessagePos();
 -    BOOL thickframe, drag_full_windows = TRUE, moved = FALSE, snap, zoomed;
 +    BOOL thickframe, drag_full_windows = TRUE, moved = FALSE, stepped = FALSE, snap, zoomed;
      RECT sizing_rect, mouse_rect, orig_rect, pointer_rect, rect;
      MONITORINFO info;
      BOOL outside_work_area = FALSE;
-@@ -982,9 +982,14 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
+@@ -989,9 +989,14 @@ static void sys_command_size_move( HWND hwnd, WPARAM wparam )
                  {
                      RECT rect = sizing_rect;
                      map_window_points( 0, parent, (POINT *)&rect, 2, get_thread_dpi() );

@@ -355,6 +355,52 @@ func StageMedia(prefix, wine string) {
 	}
 }
 
+// recorderSection and recorderValue name the CD burner that XP's shell found
+// last, by its volume, in user.reg.
+const recorderSection = `[Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\CD Burning]`
+const recorderValue = `"CD Recorder Drive"=`
+
+// ForgetRecorder removes the burner that the last session's shell noted. When
+// the burner is not there at a logon, XP's shell deletes what it knew about the
+// drive (its key below CD Burning\Drives) but keeps this value, and takes a
+// burner that is plugged in later, under the same volume name (Wine L0101), for
+// one it still knows: the drive is then no burner in that session. Without the
+// value it looks at the burner anew, at the logon or when it is plugged in.
+// Only while no Wine runs, which would write its own copy of the file over it.
+func ForgetRecorder(prefix string) {
+	path := filepath.Join(prefix, "user.reg")
+	data, err := os.ReadFile(path)
+	if err != nil || winerun.ServerRunning(prefix) {
+		return
+	}
+	lines, inside, found := strings.SplitAfter(string(data), "\n"), false, false
+	kept := lines[:0]
+	for _, line := range lines {
+		if strings.HasPrefix(line, "[") {
+			inside = strings.HasPrefix(line, recorderSection)
+		}
+		if inside && strings.HasPrefix(line, recorderValue) {
+			found = true
+			continue
+		}
+		kept = append(kept, line)
+	}
+	if !found {
+		return
+	}
+	info, err := os.Stat(path)
+	must(err)
+	temp, err := os.CreateTemp(prefix, ".user-reg-")
+	must(err)
+	defer func() { _ = pyshutil.Unlink(temp.Name()) }()
+	_, err = temp.WriteString(strings.Join(kept, ""))
+	must(err)
+	must(temp.Chmod(info.Mode().Perm()))
+	must(temp.Sync())
+	must(temp.Close())
+	must(os.Rename(temp.Name(), path))
+}
+
 // XP's default user marks its special folders in desktop.ini, as read on the
 // reference machine: [DeleteOnCopy] names a folder by its CSIDL while it keeps
 // its created name, and [.ShellClassInfo] gives its icon and tip.
@@ -608,5 +654,6 @@ func Main(args []string) int {
 		// ... and inside My Documents, as on XP.
 		StageShellFolders(prefix, wine)
 	}
+	ForgetRecorder(prefix)
 	return 0
 }

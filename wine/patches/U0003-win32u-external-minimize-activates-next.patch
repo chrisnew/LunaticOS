@@ -18,24 +18,31 @@ Change: in external shell sessions show_window activates another window
 when it minimizes the active window, or the window on top of the Z order
 while the taskbar has the foreground; in that case the foreground is
 given as an internal change, as Windows gives it.
+On Wine 12 the choice of the next window is Wine's own get_next_active_window,
+which its minimize requests from the X11 WM use too.
 Evidence: in the Fedora test VM, taskbar button of the active Wine
 window clicked: the next window in the Z order was active in Win32 and
 in X 12 times in 12 (XP X11 session) and 12 in 12 (XP Wayland session).
 Scope: external shell sessions.
 Upstream: no: behind the opt-in; Wine already activates the next window on a minimize in its own path, this covers the shell session's taskbar and WM ordering
 ---
- dlls/win32u/window.c |   48 ++++++++++++++++++++++++++++++++++++++++++++++--
- 1 file changed, 46 insertions(+), 2 deletions(-)
+ dlls/win32u/window.c | 58 ++++++++++++++++++++++++++++++++++++++++++++--------
+ 1 file changed, 50 insertions(+), 8 deletions(-)
 
 diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
+index aac321f22..d23e803c4 100644
 --- a/dlls/win32u/window.c
 +++ b/dlls/win32u/window.c
-@@ -4818,8 +4818,33 @@ static BOOL can_activate_window( HWND hw
-  *
-  * Activates window other than hwnd.
-  */
-+static void activate_other_window_from( HWND hwnd, BOOL from_taskbar );
-+
+@@ -4714,24 +4714,49 @@ HWND get_next_active_window( HWND hwnd, BOOL popups )
+     return hwnd_to;
+ }
+ 
+-/*******************************************************************
+- *         activate_other_window
+- *
+- * Activates window other than hwnd.
+- */
+-static void activate_other_window( HWND hwnd )
 +/* win4wine: whether HWND is the first visible top-level window that is not
 + * topmost, the one that was active last */
 +static BOOL is_top_window( HWND hwnd )
@@ -52,20 +59,12 @@ diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
 +    return FALSE;
 +}
 +
- static void activate_other_window( HWND hwnd )
- {
-+    activate_other_window_from( hwnd, FALSE );
-+}
-+
 +/* win4wine: FROM_TASKBAR: the shell's taskbar has the foreground, as the user
 + * clicked the button of HWND there, and the next window takes it */
 +static void activate_other_window_from( HWND hwnd, BOOL from_taskbar )
-+{
-     HWND hwnd_to, fg;
+ {
+     HWND hwnd_to = get_next_active_window( hwnd, TRUE ), fg;
  
-     if ((get_window_long( hwnd, GWL_STYLE ) & WS_POPUP) &&
-@@ -4851,9 +4876,11 @@ static void activate_other_window( HWND
-  done:
      fg = NtUserGetForegroundWindow();
      TRACE( "win = %p fg = %p\n", hwnd_to, fg );
 -    if (!fg || hwnd == fg)
@@ -78,7 +77,21 @@ diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
      }
      if (NtUserSetActiveWindow( hwnd_to )) NtUserSetActiveWindow( 0 );
  }
-@@ -5440,6 +5467,23 @@ static BOOL show_window( HWND hwnd, INT
+ 
++/*******************************************************************
++ *         activate_other_window
++ *
++ * Activates window other than hwnd.
++ */
++static void activate_other_window( HWND hwnd )
++{
++    activate_other_window_from( hwnd, FALSE );
++}
++
+ /*******************************************************************
+  *           send_parent_notify
+  */
+@@ -5314,6 +5339,23 @@ static BOOL show_window( HWND hwnd, INT cmd )
              NtUserNotifyWinEvent( EVENT_SYSTEM_MINIMIZEEND, hwnd, OBJID_WINDOW, 0 );
      }
  

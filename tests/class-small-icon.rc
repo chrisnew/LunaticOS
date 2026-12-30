@@ -1,0 +1,51 @@
+/* Icons for tests/class-small-icon.c, each image of one colour: the 32x32 one red, the 16x16 one green (icon 1)
+ * or blue (icon 2). Written as raw data, RT_ICON (3) and RT_GROUP_ICON (14), so that no .ico file is needed.
+ * Each icon has a big image of its own: Wine gives icons with the same image the same handle. */
+
+1 3
+BEGIN
+    40L, 32L, 64L, 0x00010001L, 0L, 0L, 0L, 0L, 0L, 0L,
+    0x00ff0000L, 0x00ffffffL,
+    0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L,
+    0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L,
+    0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L
+END
+
+4 3
+BEGIN
+    40L, 32L, 64L, 0x00010001L, 0L, 0L, 0L, 0L, 0L, 0L,
+    0x00ff0000L, 0x00ffffffL,
+    0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L,
+    0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L,
+    0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L
+END
+
+2 3
+BEGIN
+    40L, 16L, 32L, 0x00010001L, 0L, 0L, 0L, 0L, 0L, 0L,
+    0x0000ff00L, 0x00ffffffL,
+    0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L,
+    0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L
+END
+
+3 3
+BEGIN
+    40L, 16L, 32L, 0x00010001L, 0L, 0L, 0L, 0L, 0L, 0L,
+    0x000000ffL, 0x00ffffffL,
+    0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L,
+    0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L
+END
+
+1 14
+BEGIN
+    0, 1, 2,
+    0x2020, 2, 1, 1, 304L, 1,
+    0x1010, 2, 1, 1, 176L, 2
+END
+
+2 14
+BEGIN
+    0, 1, 2,
+    0x2020, 2, 1, 1, 304L, 4,
+    0x1010, 2, 1, 1, 176L, 3
+END

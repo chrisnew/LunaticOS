@@ -1,0 +1,110 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] win32u: take a class's small icon from the icon's resource
+
+Purpose: the title bar and taskbar icons of programs that name only a big
+class icon (XP's Calculator and Paint) look as on XP.
+Windows behavior: without an hIconSm, the system searches the resource of
+hIcon for an image of the small size (documented for WNDCLASSEX).
+Wine before: Wine 12 shrinks the big icon's pixels in win32u
+(create_small_icon, 4f6bcc0ff02c), so the icons lost their soft edges and
+colours. Wine 11 asked user32 for the resource's image.
+Change: create_small_icon asks user32 for it again and shrinks only what has
+no resource. SetClassLongPtr calls it with the class unlocked, since user32
+may be called back, and leaves the icon to another thread that has set one
+in the meantime.
+Evidence: tests/class-small-icon.c; Calculator's and Paint's icons on the
+bench are the same pixels as with Wine 11.
+Scope: every Wine application.
+Upstream: good: documented behaviour that Wine 11 had; the probe can become a
+test.
+---
+ dlls/win32u/class.c      | 39 +++++++++++++++++++++++++++++++--------
+ dlls/win32u/cursoricon.c |  6 ++++++
+ 2 files changed, 37 insertions(+), 8 deletions(-)
+
+diff --git a/dlls/win32u/class.c b/dlls/win32u/class.c
+index 9a2a7a5..5a9786a 100644
+--- a/dlls/win32u/class.c
++++ b/dlls/win32u/class.c
+@@ -912,6 +912,19 @@ static BOOL server_set_class_info( HWND hwnd, INT offset, LONG_PTR newval, UINT
+     return ret;
+ }
+ 
++static void get_class_icons( CLASS *class, HICON *icon, HICON *icon_small )
++{
++    struct object_lock lock = OBJECT_LOCK_INIT;
++    const class_shm_t *class_shm;
++
++    *icon = *icon_small = 0;
++    while (get_shared_class( class, &lock, &class_shm ) == STATUS_PENDING)
++    {
++        *icon = wine_server_get_ptr( class_shm->info.icon );
++        *icon_small = wine_server_get_ptr( class_shm->info.icon_small );
++    }
++}
++
+ static ULONG_PTR set_class_long_size( HWND hwnd, INT offset, LONG_PTR newval, UINT size, BOOL ansi )
+ {
+     ULONG_PTR retval = 0;
+@@ -947,19 +960,29 @@ static ULONG_PTR set_class_long_size( HWND hwnd, INT offset, LONG_PTR newval, UI
+ 
+     if (offset == GCLP_HICON || offset == GCLP_HICONSM)
+     {
+-        struct object_lock lock = OBJECT_LOCK_INIT;
+-        HICON icon = 0, icon_small = 0;
+-        const class_shm_t *class_shm;
+-        NTSTATUS status;
++        HICON icon, icon_small, icon_internal, cur_icon, cur_icon_small;
++
++        get_class_icons( class, &icon, &icon_small );
++        release_class_ptr( class );
++
++        icon_internal = icon_small ? 0 : create_small_icon( icon );
+ 
+-        while ((status = get_shared_class( class, &lock, &class_shm )) == STATUS_PENDING)
++        if (!(class = get_class_ptr( hwnd, TRUE )))
+         {
+-            icon_small = wine_server_get_ptr( class_shm->info.icon_small );
+-            icon = wine_server_get_ptr( class_shm->info.icon );
++            NtUserDestroyCursor( icon_internal, 0 );
++            return retval;
++        }
++        get_class_icons( class, &cur_icon, &cur_icon_small );
++        if (cur_icon != icon || cur_icon_small != icon_small)
++        {
++            /* another thread has set an icon since, and makes the small one for it */
++            release_class_ptr( class );
++            NtUserDestroyCursor( icon_internal, 0 );
++            return retval;
+         }
+ 
+         NtUserDestroyCursor( class->icon_internal, 0 );
+-        class->icon_internal = icon_small ? 0 : create_small_icon( icon );
++        class->icon_internal = icon_internal;
+         if (win4wine_external_shell())
+         {
+             ULONG_PTR old;
+diff --git a/dlls/win32u/cursoricon.c b/dlls/win32u/cursoricon.c
+index c0891b6..e7b19c9 100644
+--- a/dlls/win32u/cursoricon.c
++++ b/dlls/win32u/cursoricon.c
+@@ -1074,6 +1074,7 @@ ULONG_PTR set_icon_param( HICON handle, const struct free_icon_params *params )
+     return ret;
+ }
+ 
++/* user32 may be called for the resource: not to be called with the user lock held */
+ HICON create_small_icon( HICON handle )
+ {
+     struct cursoricon_frame frame = {0};
+@@ -1084,6 +1085,11 @@ HICON create_small_icon( HICON handle )
+ 
+     if (!handle) return 0;
+ 
++    /* the small image that the icon's resource has, as documented for WNDCLASSEX.hIconSm */
++    if ((icon = CopyImage( handle, IMAGE_ICON, get_system_metrics( SM_CXSMICON ),
++                           get_system_metrics( SM_CYSMICON ), LR_COPYFROMRESOURCE )))
++        return icon;
++
+     desc.frames = &frame;
+     frame.width = size.cx = get_system_metrics( SM_CXSMICON );
+     frame.height = size.cy = get_system_metrics( SM_CYSMICON );
