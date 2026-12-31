@@ -3,7 +3,7 @@
 What goes to the EeePC the next time the user is logged off there, so that one log-off covers all of it. When something is deployed,
 it leaves this file and gets its entry in [LOG.md](LOG.md).
 
-**On the EeePC now** (2026-12-31, 13:46): dcb4161c, branch `next`, Wine 12.0-rc3 with digest cbaad3bc… (up to U0080 and L0115), prefix at extras 120, Wi-Fi driver 20261231. The checks
+**On the EeePC now** (2026-12-31, 14:25): **the trial of XP's Task Manager**, 6b11207f, branch `taskmgr-trial` (`next` of 831d669a and the trial; the branch is only on `cr-fw13` and there), Wine 12.0-rc3 with digest b3525114… (up to U0080 and L0116), prefix at extras 121. **A deployment of `next` takes it away: ask the user first.** Wi-Fi driver 20261231. The checks
 in a session are still open for the scanners ([plan](../../plans/twain.md), task 5) and the webcams ([plan](../../plans/webcam.md), task 4).
 What was deployed since 2026-12-30 is checked there ([LOG.md](LOG.md)), except what needs hardware or a server: a CD burner
 ([plan](../../plans/disc-burning.md), task 7, which needs a yes of its own; **Explorer hung once in a virtual machine with an emulated burner**, not explained); Eject with a real stick and a real CD drive; the folders on servers
@@ -28,7 +28,7 @@ what is installed.
 
 | What | Waits for |
 |---|---|
-| XP's own Task Manager in place of Wine's, **as a trial** from the branch `taskmgr-trial` ([plan](../../plans/upstream-sync-2026-12-31.md), task 6) | its Wine build; then a log-off. After it, the user's judgement |
+| XP's own Task Manager in place of Wine's, **as a trial** from the branch `taskmgr-trial` ([plan](../../plans/upstream-sync-2026-12-31.md), task 6) | on the EeePC since 2026-12-31; the user's judgement |
 
 ## To add
 

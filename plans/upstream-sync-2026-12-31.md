@@ -1,10 +1,10 @@
 # Taking upstream win4wine's work of 2026-12-27 to 12-31 into LunaticOS
 
-Status (2026-12-31, 14:20): **tasks 0, 2, 3, 4, 10 and the first two rows of 5 are built, in `next`, and installed on the EeePC since 12:55** (repo dd32fe24, extras 120;
+Status (2026-12-31, 15:35): **tasks 0, 2, 3, 4, 10 and the first two rows of 5 are built, in `next`, and installed on the EeePC since 12:55** (repo dd32fe24, extras 120;
 the user's go: "do everything you need to do to deploy"). Checked there, all pass ("On the EeePC, 2026-12-31" below). **The user's answers, 2026-12-31:** the animation (task 10) stays, "rather keeping it consistent"; the battery icon follows the charger, but changed between a pre-XP and an XP look (fixed, 645c0155: XP's own batteries in the plug's style); yes to
 MinGW's g++ in setup and the build image, for `icu.dll` and `dmsynth.dll`, with a new Wine build and one more log-off (done, f6e8f2fe).
 Both are on the EeePC since 13:46 (repo dcb4161c); .NET 11 opens its window there. The battery icon with the charger pulled is right (the user).
-**Task 6, XP's own Task Manager: the user wants to try it on the EeePC** ("let's try that one out", 2026-12-31). Being built from `taskmgr-trial` with `next` merged into it; it stays a trial, outside `next`, until the user has judged it there.
+**Task 6, XP's own Task Manager: the user wants to try it on the EeePC** ("let's try that one out", 2026-12-31). Built from `taskmgr-trial` (6b11207f: `next` merged in, the Wine changes as one patch, L0116); **on the EeePC since 14:25** (its clock), checked and measured there ([below](#the-trial-of-xps-own-task-manager-task-6-2026-12-31)): it works, but takes three times the CPU of Wine's. **Open question to the user, after trying it: (a) take it as it is, (b) take it and make it cheaper first, (c) keep Wine's.** It stays outside `next` until then.
 **Task 1 is done and on the EeePC since 2026-12-31, 00:35:** the release builds share their DLLs between programs again, which
 saves 118 MB of private memory there right after the logon.
 
@@ -61,7 +61,7 @@ Size: **S** applies as it is, or a few lines by hand; **M** by hand in one or tw
 | 3 | Speed, first part: patches that apply | M (the testing) | **built 2026-12-31** (Wine U0058–U0079), **on the EeePC and measured 2026-12-31**: 12 to 15 % less for a window, all kept |
 | 4 | Sound and video files | M | **done on the bench 2026-12-31** (Wine U0053–U0057, extras), on the EeePC 2026-12-31 |
 | 5 | Things to use: Linux programs in Run and `.desktop` files (chosen, D3); "?" help, logon list, scrolling (not asked) | L | first two rows **done on the bench 2026-12-31** (extras 120, help page `linux.htm`), on the EeePC 2026-12-31; the rest not asked |
-| 6 | XP's own Task Manager: a trial on the bench (D2) | L | **trial works on the bench 2026-12-31** (branch `taskmgr-trial`); the user tries it on the EeePC (2026-12-31); whether it replaces Wine's is decided after that |
+| 6 | XP's own Task Manager: a trial on the bench (D2) | L | **trial works on the bench 2026-12-31** (branch `taskmgr-trial`); on the EeePC as a trial since 2026-12-31, 14:25; the user's decision open (see the status) |
 | 7 | The rest of the Command Prompt | M | open |
 | 8 | Speed, second part: patches that conflict | L | open; only after 3 is measured |
 | 10 | Linux windows fly when minimized and maximized (D4) | M | **built, bench passed 2026-12-31** (Wine U0080 and the proxy); on the EeePC and measured 2026-12-31 (0.2 s of CPU per click); **stays, the user's answer of 2026-12-31** |
@@ -247,7 +247,7 @@ Checked on the bench (new Wine, new prefix additions):
 
 ### The trial of XP's own Task Manager (task 6), 2026-12-31
 
-It works on the bench, branch `taskmgr-trial` (local, two commits on top of this work; the Wine changes are one diff there, `wine/taskmgr-trial.diff`):
+It works on the bench, branch `taskmgr-trial` (local; the Wine changes are one patch there, L0116, since the build's series check refuses a loose diff):
 
 - `taskmgr.exe` and its help come from the CD like Notepad (`w4w extract`, `xp-components`), and Ctrl+Alt+Del opens it. Applications lists Windows and Linux windows with their icons; Processes has the Linux processes with user, CPU and memory;
   Performance and Networking show the computer's own figures; the meter is in the notification area.
@@ -255,12 +255,23 @@ It works on the bench, branch `taskmgr-trial` (local, two commits on top of this
 - End Process ends a Linux program after XP's warning. Those that the session cannot do without (`wm`, `supervisor`, `wineserver`, Xorg, systemd, D-Bus) are refused with "Access denied". Tried: xclock ended, `dbus-daemon` refused. **`gnome-keyring-daemon` can be ended**, and so
   can our small helpers (tray, notify, idle-watch); the list would need them.
 - Six of their patches, about 950 changed lines, most in `ntdll`, only for a `taskmgr.exe` that is not Wine's. Not needed: the counters and the button class of Windows 7, and the changes to Wine's own Task Manager.
-- Not measured: what it costs on the EeePC with "Update Speed: Normal" (it reads `/proc` for all processes at each update). On the bench it had 44 MB, counting what it shares.
+- For comparison, Wine's own on the EeePC (Processes tab, 25 s, 2026-12-31): 4.4 % CPU, 9.9 % for the whole system, 20 MB (PSS).
+- On the EeePC, 2026-12-31 (83 processes in the list, 20 to 25 s each, update speed as it starts):
+
+  | | Task Manager | the whole system (one CPU = 100 %) | memory (PSS) |
+  |---|---|---|---|
+  | Wine's, Processes | 4.4 % | 9.9 % | 20 MB |
+  | XP's, Processes | 15.0 % | 26.6 % | 23 MB |
+  | XP's, Performance | 14.2 % | 23.8 % | |
+  | XP's, minimized | 11.9 % | 20.4 % | |
+
+  It reads `/proc` for all processes at each update. Where the time goes was not profiled; that is the first step of (b).
+- Checked there: Ctrl+Alt+Del opens it, `xterm` under Applications with its icon, "Go To Process" selects it, End Process ends it after XP's warning; Performance; Networking lists `enp1s0`, `tun0` and the Wi-Fi (which it calls Operational while it is not connected). No crash in the log.
 
 If it is taken: the diff becomes patches of their own with verdicts and rows, extras' `Version` goes up, `tests/wm_steps.txt` is recorded again, Help and Support gets a line about Linux processes, a showcase picture, and the measuring on the EeePC.
 
 ## Next
 
-1. Task 6: the trial goes on the EeePC, is measured there, and the user judges it. Taken: the work listed above. Not taken: the EeePC goes back to `next`.
+1. Task 6: **the user tries it and decides (a), (b) or (c)** (see the status). Taken: the work listed above. Not taken: the EeePC goes back to `next`. The next deployment of `next` would take the trial away, so ask first.
 2. Done: the EeePC, with the animation kept and the charger checked. Restoring from the taskbar has no animation, for Windows and Linux windows alike (BUGS.md).
 3. The merge mark (task 9) when 6, 7, 8 and the rest of 5 are done or declined.
