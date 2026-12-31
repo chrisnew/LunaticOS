@@ -216,7 +216,8 @@ into the matching part:
    register together (`xputil.RegisterDLLs`: one regsvr32, and one each only if
    that fails), shortcuts are saved together (`xpprefix.HoldShortcuts`).
 
-The marker `.xp-extras` holds the version and the Wine build on its first line,
+The marker `.xp-extras` holds the version and the Wine build (its patches and the
+time of its `wine.inf`, by which Wine decides to update a prefix) on its first line,
 and a hash of our help pages on the second: if only that differs, `--if-needed`
 copies files and starts no Wine.
 

@@ -40,12 +40,13 @@ func write(t *testing.T, path, text string) {
 func TestUpdatePrefix(t *testing.T) {
 	wine, calls := install(t, "")
 	for _, c := range []struct{ name, stamp, build, want string }{
-		{"up to date", "1000\n", "digest+media4\n", ""},
-		{"another wine.inf", "999\n", "digest+media4\n", "wineboot --init"},
+		{"up to date", "1000\n", "digest+media4+inf1000\n", ""},
+		{"another wine.inf", "999\n", "digest+media4+inf999\n", "wineboot --init"},
 		{"another wine.inf and build", "999\n", "older\n", "wineboot --init"},
 		{"another build", "1000\n", "older\n", "wineboot -u"},
+		{"built again, and Wine updated the prefix", "1000\n", "digest+media4+inf999\n", "wineboot -u"},
 		{"no build known", "1000\n", "", "wineboot -u"},
-		{"updates turned off", "disable\n", "digest+media4\n", ""},
+		{"updates turned off", "disable\n", "digest+media4+inf1000\n", ""},
 	} {
 		prefix := t.TempDir()
 		write(t, filepath.Join(prefix, ".update-timestamp"), c.stamp)
@@ -91,5 +92,20 @@ func TestHoldShortcuts(t *testing.T) {
 	HoldShortcuts(wine, "/prefix", os.Environ())()
 	if got := calls(); got != "" {
 		t.Errorf("ran %q for no shortcuts", got)
+	}
+}
+
+// The same patches built again are another build, as they are for Wine, which goes by wine.inf's time.
+func TestWineBuild(t *testing.T) {
+	wine, _ := install(t, "")
+	if build := WineBuild(wine); build != "digest+media4+inf1000" {
+		t.Errorf("WineBuild = %q", build)
+	}
+	inf := filepath.Join(filepath.Dir(filepath.Dir(wine)), "share/wine/wine.inf")
+	if err := os.Chtimes(inf, time.Unix(2000, 0), time.Unix(2000, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if build := WineBuild(wine); build != "digest+media4+inf2000" {
+		t.Errorf("WineBuild after another build = %q", build)
 	}
 }

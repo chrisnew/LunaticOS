@@ -967,18 +967,25 @@ func installWMP(assets, prefix, wine string, env []string) {
 }
 
 // WineBuild is wine_build(wine): an identifier of the Wine build:
-// win4wine's patch digest, or the version.
+// win4wine's patch digest, or the version, and the time of its wine.inf.
 func WineBuild(wine string) string {
 	install := filepath.Dir(filepath.Dir(xputil.Which(wine)))
+	// The time of wine.inf is what Wine itself goes by: with another one it updates
+	// the prefix when its next program starts, and registers its own classes over
+	// XP's. The same patches can be built again, with another compiler or library.
+	inf := ""
+	if info, err := os.Stat(filepath.Join(install, "share/wine/wine.inf")); err == nil && info.Mode().IsRegular() {
+		inf = fmt.Sprintf("+inf%d", info.ModTime().Unix())
+	}
 	// "+media4": IE6, Windows Media Player 9 and its Start menu integration,
 	// and (4) XP's decoder DMOs registered for the player.
 	if patches := filepath.Join(install, "win4wine-patches"); pyshutil.IsFile(patches) {
 		text, err := xputil.ReadText(patches)
 		must(err)
-		return pystr.Strip(text) + "+media4"
+		return pystr.Strip(text) + "+media4" + inf
 	}
 	out, _, _ := xputil.Capture(nil, 0, nil, false, wine, "--version")
-	return pystr.Strip(out) + "+media4"
+	return pystr.Strip(out) + "+media4" + inf
 }
 
 // wallpaper is wallpaper(assets, prefix, size): XP converts its JPEG
