@@ -85,6 +85,124 @@ def fixture(base, marker):
     return home, system
 
 
+def check_open(base, system):
+    """--open FILE REPLY: a .desktop file that the user opens (linux-launch.exe --desktop)"""
+    place, reply, ran = base / 'opened files', base / 'reply', base / 'ran'
+    place.mkdir()
+
+    def opened(name, text, *trusted, mode=0o644, where=place):
+        path = where / name
+        path.write_text(f'[Desktop Entry]\n{text}')
+        path.chmod(mode)
+        reply.unlink(missing_ok=True)
+        ran.unlink(missing_ok=True)
+        code = linux_apps('--open', str(path), str(reply), *trusted, check=False).returncode
+        kind, _, rest = reply.read_text().partition('\n')
+        end = time.monotonic() + (3 if kind == 'ok' else .3)
+        while not ran.exists() and time.monotonic() < end:
+            time.sleep(.02)
+        time.sleep(.05)
+        assert (code == 0) == (kind != 'error'), (name, code, kind)
+        return kind, rest.strip(), ran.read_text().strip() if ran.exists() else None
+
+    run = f'Type=Application\nName=Run\nExec=sh -c "pwd > \'{ran}\'"\n'
+    os.makedirs(os.environ['HOME'], exist_ok=True)
+    home = os.path.realpath(os.environ['HOME'])
+    # Not a program and not installed: the command is shown, nothing runs until the user agrees.
+    kind, command, out = opened('from the web 日本.desktop', run)
+    assert (kind, out) == ('ask', None) and str(ran) in command, (kind, command, out)
+    assert opened('from the web 日本.desktop', run, 'trusted') == ('ok', '', home)
+    # Executable, or among the installed applications.
+    assert opened('mine.desktop', run, mode=0o755) == ('ok', '', home)
+    assert opened('installed.desktop', run, where=system / 'applications') == ('ok', '', home)
+    (system / 'applications/installed.desktop').unlink()
+    link = place / 'link.desktop'
+    link.symlink_to(system / 'applications/plain.desktop')
+    assert linux_apps('--open', str(link), str(reply), check=False).returncode == 0 and reply.read_text() == 'ok\n\n'
+    assert opened('path.desktop', run + f'Path={place}\n', mode=0o755) == ('ok', '', os.path.realpath(place))
+    assert opened('web.desktop', 'Type=Link\nURL=https://example.org/\n')[:2] == ('ask', 'https://example.org/') \
+        or not shutil.which('xdg-open')
+    # What cannot be started says why.
+    for name, text in (('directory', 'Type=Directory\nName=x\n'), ('quote', 'Type=Application\nExec="open\n'),
+                       ('missing', 'Type=Application\nExec=w4w-no-such-program\n'), ('empty', '')):
+        kind, reason, out = opened(f'{name}.desktop', text, mode=0o755)
+        assert kind == 'error' and reason and out is None, (name, kind, reason, out)
+
+
+def check_run(base, system):
+    """--run REPLY NAME ARGS: a command typed into the Run dialog (linux-launch.exe --run)"""
+    programs, reply, ran = base / 'programs', base / 'run reply', base / 'typed'
+    programs.mkdir()
+    apps = system / 'applications'
+    added = []
+
+    def program(name, text):
+        (programs / name).write_text(text)
+        (programs / name).chmod(0o755)
+
+    def entry(name, text):
+        added.append(apps / name)
+        added[-1].write_text(f'[Desktop Entry]\nType=Application\nName=x\n{text}')
+
+    def run(*typed):
+        reply.unlink(missing_ok=True)
+        ran.unlink(missing_ok=True)
+        linux_apps('--run', str(reply), *typed, check=False)
+        kind = reply.read_text().partition('\n')[0]
+        end = time.monotonic() + (3 if kind == 'ok' else .3)
+        while not (ran.exists() and ran.read_text().endswith('end\n')) and time.monotonic() < end:
+            time.sleep(.02)
+        return kind, ran.read_text().splitlines()[:-1] if ran.exists() else None
+
+    def how(name):
+        return linux_apps('--command', name, check=False).stdout.strip().replace(str(programs) + '/', '')
+
+    path = os.environ['PATH']
+    os.environ['PATH'] = f'{programs}:{path}'
+    try:
+        record = f'#!/bin/sh\nfor a in "$0" "$@"; do echo "$a"; done > "{ran}"; echo end >> "{ran}"\n'
+        program('w4w-window', record)
+        program('w4w-text', record)
+        program('w4w-plain', record)
+        # In place of the terminal: "-e" and the command, which it runs.
+        program('x-terminal-emulator', '#!/bin/sh\n[ "$1" = -e ] && shift && exec "$@" < /dev/null > /dev/null\n')
+        entry('w4w-window.desktop', 'Exec=w4w-window --new %U\n')
+        entry('w4w-text.desktop', 'Exec=w4w-text %F\nTerminal=true\n')
+        # A program that only runs a file is not that application.
+        entry('w4w-script.desktop', 'Exec=w4w-plain /usr/share/x.py\n')
+        entry('org.example.Elsewhere.desktop', 'Exec=/bin/true --flatpak org.example.Elsewhere %U\n')
+        assert how('w4w-window') == 'w4w-window'
+        assert how('W4W-Window') == 'w4w-window'
+        assert how('w4w-text') == 'terminal: w4w-text'
+        assert how('w4w-plain') == 'terminal, held: w4w-plain'
+        # A script is what it ends in (Debian's firefox starts firefox-esr).
+        program('w4w-to-window', '#!/bin/sh\nX="$(command -v x)"\n[ -x "$X.real" ] && exec "$X.real" "$@"\n\nexec w4w-window "$@"\n')
+        program('w4w-to-text', '#!/bin/sh\nexec w4w-text "$@"\n')
+        program('w4w-to-any', '#!/bin/sh\nexec "$SOMETHING" "$@"\n')
+        assert how('w4w-to-window') == 'w4w-to-window'
+        assert how('w4w-to-text') == 'terminal: w4w-to-text'
+        assert how('w4w-to-any') == 'terminal, held: w4w-to-any'
+        assert how('elsewhere') == '/bin/true --flatpak org.example.Elsewhere'
+        assert how('sh').startswith('terminal: '), how('sh')
+        assert how('w4w-no-such-program') == ''
+        assert how('../programs/w4w-plain') == ''
+        # No shell reads the arguments; "~/" is the home folder.
+        home = os.environ['HOME']
+        arguments = ('a b', '$HOME;x', '*', '~/日本', 'x~/y', '')
+        expected = ['a b', '$HOME;x', '*', f'{home}/日本', 'x~/y', '']
+        for name in ('w4w-window', 'w4w-text', 'w4w-plain'):
+            assert run(name, *arguments) == ('ok', [f'{programs}/{name}', *expected]), (name, run(name, *arguments))
+        assert run('w4w-no-such-program') == ('none', None)
+        # A shell with a command waits as well: the message comes after its output.
+        program('x-terminal-emulator', f'#!/bin/sh\nshift; "$@" < /dev/null > "{ran}.new"; printf "\\nend\\n" >> "{ran}.new"; mv "{ran}.new" "{ran}"\n')
+        kind, lines = run('sh', '-c', 'echo a | tr a b')
+        assert kind == 'ok' and lines[0].endswith('\x07b') and 'Enter' in lines[-1], lines
+    finally:
+        os.environ['PATH'] = path
+        for file in added:
+            file.unlink()
+
+
 def check_offline(base):
     marker = base / 'marker'
     home, system = fixture(base, marker)
@@ -118,6 +236,8 @@ def check_offline(base):
         f'sh -c "echo ${{WINEDEBUG-unset}} > {marker}"', wanted['launch.desktop']
     assert linux_apps('--split-exec', 'a "b c" "d\\"e" f\\g').stdout.splitlines() == ['a', 'b c', 'd"e', 'f\\g']
     assert linux_apps('--split-exec', '"open', check=False).returncode == 1
+    check_open(base, system)
+    check_run(base, system)
     icon = base / 'test.ico'
     assert linux_apps('--icon', 'w4w-test', str(icon), check=False).returncode == 0
     data = icon.read_bytes()

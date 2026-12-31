@@ -9,6 +9,9 @@ where `cmd.exe` sends it, it reads what is typed or piped, `cmd.exe` waits for i
 Asked for by the user on 2026-12-29, who had the idea of a helper called `lx`. Before it, `C:\xp\bin\linux-launch.exe PROGRAM` started
 Linux programs from the Command Prompt, which is enough for those with a window of their own; what others wrote was lost.
 
+Since 2026-12-31 **Start » Run** starts Linux programs by their name without `lx` (from upstream, [docs/architecture.md](../docs/architecture.md),
+"Linux programs from Run and from .desktop files"); `lx` stays the way for the Command Prompt.
+
 ## Tasks
 
 | # | Task | Status | Where checked |

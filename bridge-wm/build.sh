@@ -272,6 +272,9 @@ compile "$root/.local/bridge/iexplore.exe" -std=gnu11 "$helpers/iexplore.c" -mwi
 # XP Explorer's Linux columns and "Open in Linux Terminal", in-process shell extensions.
 compile "$root/.local/bridge/linuxcols.dll" -std=gnu11 -shared "$helpers/linuxcols.c" "$helpers/linuxcols.def" \
     -Wl,--kill-at -static-libgcc -lole32 -loleaut32 -ladvapi32 -lshell32 -luser32 -luuid
+# Linux commands in Start, Run (a shell execute hook).
+compile "$root/.local/bridge/linuxrun.dll" -std=gnu11 -shared "$helpers/linuxrun.c" "$helpers/linuxrun.def" \
+    -Wl,--kill-at -static-libgcc -lole32 -luser32 -ladvapi32 -luuid
 # Our Compatibility tab in the Properties of programs, in place of XP's.
 i686-w64-mingw32-windres -I "$helpers" "$helpers/lunaticcompat.rc" -O coff -o "$root/.local/bridge/lunaticcompat.res"
 compile "$root/.local/bridge/lunaticcompat.dll" -std=gnu11 -shared "$helpers/lunaticcompat.c" \

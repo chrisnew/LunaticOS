@@ -98,7 +98,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "119"
+const Version = "120"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -116,7 +116,7 @@ const Marker = ".xp-extras"
 var (
 	// What goes from .local/bridge to C:\xp\bin.
 	helpers = []string{"xptray.exe", "autoplay.exe", "startmenu.exe", "iexplore.exe", "linux-links.exe", "linux-launch.exe",
-		"linuxcols.dll", "iso-mount", "iso-disc.ico", "floppy-image.ico", "lunaticnp.dll", "lunaticnp-web.dll",
+		"linuxcols.dll", "linuxrun.dll", "iso-mount", "iso-disc.ico", "floppy-image.ico", "lunaticnp.dll", "lunaticnp-web.dll",
 		"lunaticnp-nfs.dll", "lunaticnp-sftp.dll", "lunaticnp-ftp.dll", "net-connect", "lunaticshare.dll",
 		"smb-share", "lunaticaccounts.dll", "account", "lunaticsynth.dll", "lunaticcompat.dll", "floppy-format",
 		"lunaticsvc.dll", "linux-services", "linux-services.msc", "linux-services.ico", "lunaticevents.dll", "linux-events", "firewall", "security",
@@ -189,6 +189,10 @@ const (
 	comProxy      = "{B8DA6310-E19B-11D0-933C-00A0C90DCAA9}"
 	// The class of .iso files, whose "Mount" starts linux-launch.exe --mount-iso.
 	isoClass = "win4wine.isoimage"
+	// The class of .desktop files, which linux-launch.exe --desktop starts.
+	desktopClass = "win4wine.desktopentry"
+	// linuxrun.dll's hook (xp-explorer/helpers/linuxrun.c): Linux commands in Run.
+	linuxRun = "{3BD1F6A4-52C7-4E0B-8D5E-961A7C40E2B8}"
 	// And of floppy disks' images (.img, .ima, .vfd), with the same command.
 	floppyClass = "win4wine.floppyimage"
 	layoutsKey  = `System\CurrentControlSet\Control\Keyboard Layouts`
@@ -560,6 +564,17 @@ func registry(language string) *xpprefix.Reg {
 	}
 	r.Add(`HKLM\Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved`, linuxTerminal,
 		word("Open in Linux Terminal"))
+	// Linux commands in Start, Run: ShellExecute asks the hook for them.
+	run := `HKCR\CLSID\` + linuxRun
+	r.Add(run, def, "Linux commands")
+	r.Add(run+`\InprocServer32`, def, `C:\xp\bin\linuxrun.dll`)
+	r.Add(run+`\InprocServer32`, "ThreadingModel", "Apartment")
+	r.Add(`HKLM\Software\Microsoft\Windows\CurrentVersion\Explorer\ShellExecuteHooks`, linuxRun, "Linux commands")
+	// linux-apps puts this launcher there, with desktop-entry beside it.
+	desktop := `HKCR\` + desktopClass
+	r.Add(desktop, def, word("Linux Application"))
+	r.Add(desktop+`\DefaultIcon`, def, "shell32.dll,2")
+	r.Add(desktop+`\shell\open\command`, def, `"C:\xp\linux-apps\linux-launch.exe" --desktop "%1"`)
 	iso := `HKCR\` + isoClass
 	r.Add(iso, def, word("Disc Image File"))
 	r.Add(iso+`\DefaultIcon`, def, `C:\xp\bin\iso-disc.ico`)
@@ -1334,9 +1349,9 @@ var regSZ = regexp.MustCompile(`REG_(?:EXPAND_)?SZ[ \t]+(.*)`)
 // imageClasses are the disc images' file types and their classes.
 var imageClasses = [][2]string{{".iso", isoClass}, {".img", floppyClass}, {".ima", floppyClass}, {".vfd", floppyClass}}
 
-// setImageClass makes TYPE's files CLASS's, unless a program has given them a
+// setClass makes TYPE's files CLASS's, unless a program has given them a
 // class of its own.
-func setImageClass(wine, prefix, extension, class string) {
+func setClass(wine, prefix, extension, class string) {
 	e := env(prefix, "WINEDLLOVERRIDES=mscoree,mshtml=")
 	out, _, status := xputil.Capture(e, 0, nil, true, wine, "reg", "query", `HKCR\`+extension, "/ve")
 	var value []string
@@ -2633,8 +2648,9 @@ func apply(prefix, wine string) error {
 	}
 	regedits(wine, prefix, texts...)
 	for _, image := range imageClasses {
-		setImageClass(wine, prefix, image[0], image[1])
+		setClass(wine, prefix, image[0], image[1])
 	}
+	setClass(wine, prefix, ".desktop", desktopClass)
 	screenSaverMapping(wine, prefix)
 	timeZones(assets, prefix, wine, language)
 	powerSchemes(assets, prefix, wine)

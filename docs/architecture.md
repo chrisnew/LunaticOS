@@ -687,6 +687,24 @@ the system directory, where `cmd.exe` finds `lx` by its name.
   exist, `STATUS_CONTROL_C_EXIT` after Ctrl+C, at which `cmd.exe` offers to end a batch file.
 - `TERM` is `dumb`: Wine's console shows escape sequences as signs.
 
+## Linux programs from Run and from .desktop files (`xp-explorer/helpers/linuxrun.c`, `session/linux-apps.c`)
+
+**Start » Run** starts a Linux program by its name (`firefox`, `ls -la`) when Windows has nothing of that name.
+
+- **The hook** is an `IShellExecuteHook`, the 32-bit `C:\xp\bin\linuxrun.dll`, listed under `ShellExecuteHooks` by `w4w extras`. The shell
+  asks it before it starts anything. It takes only a plain name, without a drive, folder or protocol, and only after a look for a file in
+  the current folder, a program in the search path and one under `App Paths`. It works in the shell's process alone, so what
+  `ShellExecute` answers to other programs stays as it is.
+- **The start** is `linux-launch.exe --run`, which has `linux-apps --run` find the program (`C:\xp\linux-apps\run-command`). A program that
+  shows no window gets a terminal, which waits for Enter at the end. Whether it does is read from its application entry, or else from the
+  libraries it needs; a script is judged by the program that it ends in (`/usr/bin/firefox` ends in `firefox-esr`). No shell reads
+  the arguments. When there is no such program either, XP's own message appears.
+
+**A double click on a `.desktop` file** starts its application: `w4w extras` gives `.desktop` the class `win4wine.desktopentry`
+("Linux Application"), whose Open is `linux-launch.exe --desktop "PATH"` with `linux-apps --open` behind it. A file that is neither executable
+nor one of the installed applications shows its command and asks first, with No as the default: one from the web can run anything.
+`Type=Link` opens in the browser, and a file that cannot be started says why.
+
 ## Open in Linux Terminal (`session/linux-launch.c`)
 
 Folders and drives that exist on the Linux file system offer **Open in Linux Terminal** (access key T): a Linux terminal

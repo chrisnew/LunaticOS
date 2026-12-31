@@ -512,6 +512,19 @@ and gets its exit code, and what is typed reaches it, with Ctrl+C and Ctrl+Z ([p
 
 *EeePC, 2026-12-29 (repo 4239ab03).*
 
+## Linux programs from Run and from .desktop files
+
+**Start » Run** knows the Linux programs by name when Windows has none of that name. One without a window opens in a terminal, which stays open
+until Enter is pressed ([architecture.md](architecture.md#linux-programs-from-run-and-from-desktop-files-xp-explorerhelperslinuxrunc-sessionlinux-appsc)):
+
+<img src="images/showcase/run-linux.png" alt="The Run dialog with cat /etc/os-release typed into it, and behind it the terminal window that this opened, with an XP frame: PRETTY_NAME is Debian GNU/Linux 13 (trixie), and at the end Finished. Press Enter to close" width="580" />
+
+A double click on a `.desktop` file starts its program. One that is neither executable nor of an installed program shows its command first:
+
+<img src="images/showcase/desktop-file.png" alt="Message box Linux Application: eyes.desktop is not marked as a program. If you did not make it yourself or do not trust where it comes from, do not start it. It runs: xeyes. Start it? Yes and No, with No as the default" width="687" />
+
+*Bench, 2026-12-31.*
+
 ## XP's settings applets set up Linux
 
 Control Panel now holds XP's own Date and Time, Mouse, Keyboard, Power Options, Sounds and Audio Devices and System, and what
