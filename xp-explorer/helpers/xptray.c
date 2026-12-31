@@ -186,7 +186,7 @@ static struct { const WCHAR *file; int id; HICON icon; } xp_icons[] = {
     { L"stobject.dll", 230, NULL },  /* 0 volume */
     { L"stobject.dll", 231, NULL },  /* 1 volume muted */
     { L"stobject.dll", 200, NULL },  /* 2 plugged in, with a battery */
-    { L"powercfg.cpl", 202, NULL },  /* 3 running on battery */
+    { L"powercfg.cpl", 202, NULL },  /* 3 stands in for the batteries of power_icon */
     { L"netshell.dll", 190, NULL },  /* 4 LAN idle */
     { L"netshell.dll", 191, NULL },  /* 5 LAN sending */
     { L"netshell.dll", 192, NULL },  /* 6 LAN receiving */
@@ -222,6 +222,37 @@ static HICON xp_icon(int index)
         if (!xp_icons[index].icon) xp_icons[index].icon = LoadIconW(NULL, IDI_APPLICATION);
     }
     return xp_icons[index].icon;
+}
+
+/* The power icon: stobject's plug on the charger, else batmeter's battery, which
+ * shows the charge. Its batteries are pictures in one strip for each size. */
+static HICON power_icon(int size)
+{
+    static struct { HICON icon[5]; HIMAGELIST strip; } sizes[2];  /* 16 and 32 pixels */
+    int large = size > 16, which;
+    HICON *icon;
+    WCHAR path[MAX_PATH];
+    HMODULE module;
+    /* Full, half, low, critical: the limits Windows documents for BatteryFlag. */
+    if (on_ac || charging) which = 4;
+    else which = battery > 66 ? 0 : battery >= 33 ? 1 : battery >= 5 ? 2 : 3;
+    icon = &sizes[large].icon[which];
+    if (*icon) return *icon;
+    size = large ? 32 : 16;
+    if (which == 4)
+    {
+        if (!large) return *icon = xp_icon(2);
+        xp_path(xp_icons[2].file, path);
+        if ((module = LoadLibraryExW(path, NULL, LOAD_LIBRARY_AS_DATAFILE)))
+            *icon = LoadImageW(module, MAKEINTRESOURCEW(xp_icons[2].id), IMAGE_ICON, size, size, 0);
+        return *icon;
+    }
+    xp_path(L"batmeter.dll", path);
+    if (!sizes[large].strip && (module = LoadLibraryExW(path, NULL, LOAD_LIBRARY_AS_DATAFILE)))
+        sizes[large].strip = ImageList_LoadImageW(module, MAKEINTRESOURCEW(large ? 300 : 301), size, 0,
+                                                  RGB(255, 0, 255), IMAGE_BITMAP, 0);
+    if (sizes[large].strip) *icon = ImageList_GetIcon(sizes[large].strip, which, ILD_TRANSPARENT);
+    return *icon ? *icon : xp_icon(3);
 }
 
 /* ---- XP's notification area ------------------------------------------- */
@@ -1084,11 +1115,11 @@ static void show_power(void)
         WCHAR title[64];
         warned_low = 1;
         xp_text(L"powercfg.cpl", 94, L"Low Battery Alarm", title, ARRAYSIZE(title));
-        set_icon(ID_POWER, TRUE, xp_icon(3), tip, title, tip, NIIF_WARNING);
+        set_icon(ID_POWER, TRUE, power_icon(16), tip, title, tip, NIIF_WARNING);
         return;
     }
     if (on_ac || battery > 15) warned_low = 0;
-    set_icon(ID_POWER, TRUE, xp_icon(on_ac || charging ? 2 : 3), tip, NULL, NULL, 0);
+    set_icon(ID_POWER, TRUE, power_icon(16), tip, NULL, NULL, 0);
 }
 
 static void show_network(void)
@@ -2351,10 +2382,7 @@ static void power_meter_update(void)
     SetDlgItemTextW(power_page, 1068, text);
     ShowWindow(GetDlgItem(power_page, 1067), on_ac ? SW_HIDE : SW_SHOW);
     ShowWindow(GetDlgItem(power_page, 1068), on_ac ? SW_HIDE : SW_SHOW);
-    SendDlgItemMessageW(power_page, 1003, STM_SETICON,
-                        (WPARAM)LoadImageW(xp_module(xp_icons[on_ac || charging ? 2 : 3].file),
-                                           MAKEINTRESOURCEW(xp_icons[on_ac || charging ? 2 : 3].id),
-                                           IMAGE_ICON, 32, 32, 0), 0);
+    SendDlgItemMessageW(power_page, 1003, STM_SETICON, (WPARAM)power_icon(32), 0);
 }
 
 static INT_PTR CALLBACK power_page_proc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam)
