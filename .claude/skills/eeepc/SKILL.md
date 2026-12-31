@@ -111,6 +111,9 @@ and `tools/eeepc/readahead-test.sh` (the disk's read-ahead, run logged off from 
 What a log off ends, leaves behind or signals: copy `tools/eeepc/logoff-watch.sh` over, run it there with `sudo` in the
 background (it waits up to 15 minutes), then have the user log off; its head says what it writes.
 
+`tools/eeepc/action-cost.py` measures everyday actions in the live session (Notepad, a folder, a folder of 5000 files, a drag, idle): seconds until the window is there and CPU seconds until the machine is quiet. Run it
+before and after an update, detached; its head has the usage, `tools/eeepc/README.md` the numbers.
+
 To run `wine` there with a session process's environment (from `/proc/PID/environ`), drop `WINESERVERSOCKET`,
 `WINELOADERNOEXEC` and `WINEPRELOADRESERVE`, or it exits 1 without a word.
 

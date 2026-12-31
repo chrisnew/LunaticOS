@@ -192,6 +192,14 @@ On 2026-11-23, a 60 Hz drag of an xterm by its XP caption cost about 40% of a co
 - **Notification area repaints:** Wine 0156 fixed the 27 `GetProp("UxSubclassInfo")` round trips per repaint
   (checked on the bench with `tests/tray-blink.c`, 2026-12-15).
 
+## Everyday actions
+
+`action-cost.py`, in the live session with an empty desktop, on the charger; medians. "CPU" is what the whole machine spends from Return in Run until it is quiet.
+
+| Repo, Wine, date | Notepad: window, CPU | Folder (`Media`) | 5000 files | Drag | Idle |
+|---|---|---|---|---|---|
+| e01394ee, up to U0045 and L0115, 2026-12-31 | 1.06 s, 2.29 s | 1.19 s, 3.56 s | 8.66 s, 16.4 s | 65 % (54 to 76) | 6.5 % |
+
 ## The session's start and memory
 
 Real logins on 2026-12-01 ([plans/performance.md](../../plans/performance.md)), screen saver off, USB devices out. "Taskbar" is
