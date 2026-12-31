@@ -171,6 +171,9 @@ packages=(
     # avidemux, mpg123 in good; decodebin and the converters in base)
     gstreamer1.0-plugins-base gstreamer1.0-plugins-good
     gcc-mingw-w64-i686 gcc-mingw-w64-x86-64
+    # (C++: Wine 12 has icu.dll and dmsynth.dll in it, and leaves them out without a compiler;
+    # most programs for .NET 5 and later do not start without icu.dll)
+    g++-mingw-w64-i686 g++-mingw-w64-x86-64
     # Wine Mono's download (scripts/wine-mono.sh)
     curl xz-utils
     # extraction, prefix creation
@@ -416,6 +419,7 @@ if [[ -n $prebuilt ]]; then
         printf 'Warning: %s was not built with the patches of this checkout\n' "$prebuilt" >&2
 elif [[ -x $wine && -f $local/wine-install/lib/wine/x86_64-windows/win4wine-controls.dll &&
         -f $local/wine-install/lib/wine/x86_64-unix/sane.so && # built before setup had libsane-dev: no scanners
+        -f $local/wine-install/lib/wine/x86_64-windows/icu.dll && # built before setup had g++-mingw: no .NET 5
         $(cat "$local/wine-install/win4wine-patches" 2>/dev/null) == "$patches" ]]; then
     # Kept whatever its kind: a rebuild takes hours on a slow machine.
     kind=$(cat "$local/wine-install/win4wine-build" 2>/dev/null || echo debug)

@@ -85,6 +85,10 @@ grep -q '^#define SONAME_LIBV4L2' include/config.h ||
 # Without it sane.ds is not built, and no program finds a scanner (TWAIN).
 ! grep -qE '^DISABLED_SUBDIRS =.* dlls/sane\.ds( |$)' Makefile ||
     { echo 'Wine would have no scanners: install libsane-dev' >&2; exit 1; }
+# Without MinGW's C++ compiler icu.dll is left out, and most programs for .NET 5
+# and later do not start.
+grep -q '^CXX_PE_ARCHS = .*x86_64' Makefile ||
+    { echo 'Wine would have no icu.dll: install g++-mingw-w64-i686 and g++-mingw-w64-x86-64' >&2; exit 1; }
 if [[ -n ${WIN4WINE_PROGRESS:-} ]]; then
     # For w4w progress: the compiler runs that make has left to do
     echo '>>> Counting the files to compile'
