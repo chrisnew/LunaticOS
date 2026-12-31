@@ -1,8 +1,9 @@
 # Taking upstream win4wine's work of 2026-12-27 to 12-31 into LunaticOS
 
-Status (2026-12-31, 13:30): **tasks 0, 2, 3, 4, 10 and the first two rows of 5 are built, in `next`, and installed on the EeePC since 12:55** (repo dd32fe24, extras 120;
-the user's go: "do everything you need to do to deploy"). Checked there, all pass ("On the EeePC, 2026-12-31" below). **The user's answers, 2026-12-31:** the animation (task 10) stays, "rather keeping it consistent"; the battery icon follows the charger, but changes between a pre-XP and an XP look (being fixed, `xptray.c`); yes to
-MinGW's g++ in setup and the build image, for `icu.dll` and `dmsynth.dll`, with a new Wine build and one more log-off (being built).
+Status (2026-12-31, 13:55): **tasks 0, 2, 3, 4, 10 and the first two rows of 5 are built, in `next`, and installed on the EeePC since 12:55** (repo dd32fe24, extras 120;
+the user's go: "do everything you need to do to deploy"). Checked there, all pass ("On the EeePC, 2026-12-31" below). **The user's answers, 2026-12-31:** the animation (task 10) stays, "rather keeping it consistent"; the battery icon follows the charger, but changed between a pre-XP and an XP look (fixed, 645c0155: XP's own batteries in the plug's style); yes to
+MinGW's g++ in setup and the build image, for `icu.dll` and `dmsynth.dll`, with a new Wine build and one more log-off (done, f6e8f2fe).
+Both are on the EeePC since 13:46 (repo dcb4161c); .NET 11 opens its window there. **Open:** a look at the battery icon with the charger pulled.
 The trial of task 6 works on the bench, and the user decides about it.
 **Task 1 is done and on the EeePC since 2026-12-31, 00:35:** the release builds share their DLLs between programs again, which
 saves 118 MB of private memory there right after the logon.
@@ -38,7 +39,7 @@ servers since the Wi-Fi dropped at 12:44 (BUGS.md, "No name servers on the cable
 | CPU of the same until quiet | 2.06 s (2.29), 3.11 (3.56), 14.0 (16.4) |
 | Drag, idle | 58 % (65; before 54 to 76, now 57 to 60), 6.5 % (6.5) |
 | Age of Empires 2: intro, menus, a random map for 1.5 minutes, quit | passes |
-| .NET 11's `form` with the SSE4 emulation | does not start, **not by this update**: `icu.dll` is missing in every Wine 12 build (BUGS.md). With `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` the window is there after 3.2 s (3.8 on 2026-12-23) |
+| .NET 11's `form` with the SSE4 emulation | does not start, **not by this update**: `icu.dll` is missing in every Wine 12 build (BUGS.md). With `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` the window is there after 3.2 s (3.8 on 2026-12-23). **With the new Wine of 13:46 it opens without that**, after 3.6 s |
 | Log Off | the question came 10 of 10 times. The key L alone only marks "Linux Services" there, XP's own way when two entries start with L. It does not explain the bench's odd session below: its pictures show no other entry with L, and nothing marked |
 | Win+D twice with a folder, Notepad and `xterm`, two times | same order |
 | Notepad killed with SIGKILL, five times | its button goes, 5 of 5 |
@@ -46,7 +47,7 @@ servers since the Wi-Fi dropped at 12:44 (BUGS.md, "No name servers on the cable
 | The same from Run, where Winamp has the types | AVI and MP3 play; a WMV stays at 0:00 (`wmvcore`: no GStreamer plug-in for it), the graph's old limit |
 | `ls -la`, `xterm`, `chromium` and a `.bat` in Run; `btop.desktop` | start; the `.desktop` file asks first, No is the default (no Firefox on the machine) |
 | The animation's CPU (task 10) | 0.2 s more per click of minimize, maximize and back ([README](../tools/eeepc/README.md)); the user keeps it |
-| The charger, pulled and put back by the user | the icon follows, but in two styles (see the status) |
+| The charger, pulled and put back by the user | the icon follows, but in two styles; fixed since (see the status) |
 
 ## Tasks
 
