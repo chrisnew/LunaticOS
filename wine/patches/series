@@ -419,3 +419,4 @@ U0075-edit-wrap-long-paragraph-item-widths.patch
 U0076-ntdll-external-registry-remembered.patch
 U0077-uxtheme-external-profile-fonts-remembered.patch
 U0078-ntdll-server-calls-without-signal-masks.patch
+U0080-user32-external-caption-animation-frames.patch

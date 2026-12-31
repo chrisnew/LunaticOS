@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 421 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 422 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -593,6 +593,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0076 | ntdll, server: registry keys and values asked for again are answered in the process while no key changed (counts in a page that all processes share, `include/wine/shared_changes.h`). XP's Explorer asks for the same ones dozens of times for each folder window, over a thousand requests (`tests/remembered-answers.c`). From upstream | yes | no |
 | U0077 | uxtheme: the fonts of the theme's profile are read again only after the registry changed; XP's taskbar asks for them some twenty times when a window opens. From upstream | yes | no |
 | U0078 | ntdll (x86-64): a request to the server no longer blocks and restores the signals, two system calls fewer; a flag of the thread tells the handlers of SIGUSR1 and SIGINT to wait until the request is done (`tests/suspend-while-calling.c`). The last patch of the series, so that it can be left out alone. From upstream | no | maybe |
+| U0080 | user32, win32u: the title bar that flies when a window is minimized, maximized or restored (0052) shows itself in every frame. Each frame was drawn and then slept over, which sends nothing to the screen: it showed a strip of the desktop. Each is now sent when it is drawn, in a window of the size of the largest. From upstream | yes | no |
 
 ## Order
 
