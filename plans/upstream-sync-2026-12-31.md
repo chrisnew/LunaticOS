@@ -1,7 +1,8 @@
 # Taking upstream win4wine's work of 2026-12-27 to 12-31 into LunaticOS
 
 Status (2026-12-31, 13:30): **tasks 0, 2, 3, 4, 10 and the first two rows of 5 are built, in `next`, and installed on the EeePC since 12:55** (repo dd32fe24, extras 120;
-the user's go: "do everything you need to do to deploy"). Checked there, all pass ("On the EeePC, 2026-12-31" below). **Open: the user's look at the animation (task 10), whether it stays; the charger, with the user there.**
+the user's go: "do everything you need to do to deploy"). Checked there, all pass ("On the EeePC, 2026-12-31" below). **The user's answers, 2026-12-31:** the animation (task 10) stays, "rather keeping it consistent"; the battery icon follows the charger, but changes between a pre-XP and an XP look (being fixed, `xptray.c`); yes to
+MinGW's g++ in setup and the build image, for `icu.dll` and `dmsynth.dll`, with a new Wine build and one more log-off (being built).
 The trial of task 6 works on the bench, and the user decides about it.
 **Task 1 is done and on the EeePC since 2026-12-31, 00:35:** the release builds share their DLLs between programs again, which
 saves 118 MB of private memory there right after the logon.
@@ -44,8 +45,8 @@ servers since the Wi-Fi dropped at 12:44 (BUGS.md, "No name servers on the cable
 | WMV, AVI, MP3 in Windows Media Player | picture and sound stream |
 | The same from Run, where Winamp has the types | AVI and MP3 play; a WMV stays at 0:00 (`wmvcore`: no GStreamer plug-in for it), the graph's old limit |
 | `ls -la`, `xterm`, `chromium` and a `.bat` in Run; `btop.desktop` | start; the `.desktop` file asks first, No is the default (no Firefox on the machine) |
-| The animation's CPU (task 10) | 0.2 s more per click of minimize, maximize and back ([README](../tools/eeepc/README.md)); **the user decides** |
-| The charger | open, needs the user there |
+| The animation's CPU (task 10) | 0.2 s more per click of minimize, maximize and back ([README](../tools/eeepc/README.md)); the user keeps it |
+| The charger, pulled and put back by the user | the icon follows, but in two styles (see the status) |
 
 ## Tasks
 
@@ -55,14 +56,14 @@ Size: **S** applies as it is, or a few lines by hand; **M** by hand in one or tw
 |---|---|---|---|
 | 0 | `tools/upstream-sync.py` for upstream's new patch names | S | **done 2026-12-31** (`take`, `numbers`, `delta` know `FOLDER/NAME.patch` and their Wine 12 branch) |
 | 1 | Release builds share their DLLs again | S | **done 2026-12-31**, on the EeePC: 195 instead of 313 MB of private memory |
-| 2 | Fixes for the shell and the session | S to M | **done on the bench 2026-12-31** (Wine U0046–U0052, 0164), on the EeePC 2026-12-31; the charger open |
+| 2 | Fixes for the shell and the session | S to M | **done on the bench 2026-12-31** (Wine U0046–U0052, 0164), on the EeePC 2026-12-31, the charger too (the user, 2026-12-31) |
 | 3 | Speed, first part: patches that apply | M (the testing) | **built 2026-12-31** (Wine U0058–U0079), **on the EeePC and measured 2026-12-31**: 12 to 15 % less for a window, all kept |
 | 4 | Sound and video files | M | **done on the bench 2026-12-31** (Wine U0053–U0057, extras), on the EeePC 2026-12-31 |
 | 5 | Things to use: Linux programs in Run and `.desktop` files (chosen, D3); "?" help, logon list, scrolling (not asked) | L | first two rows **done on the bench 2026-12-31** (extras 120, help page `linux.htm`), on the EeePC 2026-12-31; the rest not asked |
 | 6 | XP's own Task Manager: a trial on the bench (D2) | L | **trial works on the bench 2026-12-31** (branch `taskmgr-trial`); whether it replaces Wine's: asked, open |
 | 7 | The rest of the Command Prompt | M | open |
 | 8 | Speed, second part: patches that conflict | L | open; only after 3 is measured |
-| 10 | Linux windows fly when minimized and maximized (D4) | M | **built, bench passed 2026-12-31** (Wine U0080 and the proxy); on the EeePC and measured 2026-12-31 (0.2 s of CPU per click); **the user's look open** |
+| 10 | Linux windows fly when minimized and maximized (D4) | M | **built, bench passed 2026-12-31** (Wine U0080 and the proxy); on the EeePC and measured 2026-12-31 (0.2 s of CPU per click); **stays, the user's answer of 2026-12-31** |
 | 9 | The merge mark and the row in docs/upstream-sync.md | S | when the rest is done or declined |
 
 ### 0: the tool
@@ -260,6 +261,5 @@ If it is taken: the diff becomes patches of their own with verdicts and rows, ex
 ## Next
 
 1. **Open question to the user: does XP's own Task Manager replace Wine's?** (task 6)
-2. **Open question to the user: does the animation of Linux windows stay?** Yes: nothing to do. No: U0080 and the proxy's part (f62228fd) go. Each user can turn it off in Performance options, for Windows programs too.
-   And the charger: unplug and plug it in once while somebody looks at the battery icon.
+2. Done: the EeePC, with the animation kept and the charger checked. Restoring from the taskbar has no animation, for Windows and Linux windows alike (BUGS.md).
 3. The merge mark (task 9) when 6, 7, 8 and the rest of 5 are done or declined.
