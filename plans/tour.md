@@ -1,7 +1,6 @@
 # Plan: the Windows XP Tour
 
-Status (2026-12-30): **finished, and checked in a session on the EeePC** ([step 6](#task-4-the-eeepc)). Only the ear is missing: the sound plays
-there, but nobody has said yet whether it sounds right.
+Status (2026-12-30): **finished, and checked in a session on the EeePC** ([step 6](#task-4-the-eeepc)). The sound is right too (the user, 2026-12-31).
 
 The user asked for "the Welcome to Windows application". Goal: XP's own one, the Windows XP Tour with its start window "Welcome to the
 Windows XP Tour!", is in Start » All Programs » Accessories » **Tour Windows XP**, as on XP, and plays.

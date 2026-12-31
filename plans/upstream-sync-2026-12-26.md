@@ -228,6 +228,7 @@ Why now: on 2026-12-30 a maximized Command Prompt on the EeePC left a strip of t
 1032x578), and it had the path of its .lnk file as the title and a blank icon. The user asked for these patches on 2026-12-31. That all
 three are taken, and not only 0426 with a small patch of our own that keeps Luna's frame and fills the screen, follows "authentic first"
 and was decided by the session that coordinates the work, not by the user: **if they do not like the grey frame or the size, revert that commit.**
+The user's answer (2026-12-31): the size stays ("I like the limit, it's like the one under Windows XP"); of the grey frame "not entirely sure, though this way it's more accurate". So both stay.
 
 | Theirs | Ours | What | Commit |
 |---|---|---|---|
