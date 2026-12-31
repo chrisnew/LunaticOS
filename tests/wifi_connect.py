@@ -222,7 +222,8 @@ class Wifi(unittest.TestCase):
         self.state(profiles={}, password='k', delay=25)
         done = self.run_settings('wifi-connect', 'Cafe', BSSID, 'sae', str(self.key_file('k')))
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertIn('--wait 60 connection up uuid', self.calls()[1])
+        # The state is asked for meanwhile: the two calls are noted in either order.
+        self.assertIn('--wait 60 connection up uuid', '\n'.join(self.calls()))
         (profile,) = self.profiles().values()
         self.assertEqual((profile['state'], profile['autoconnect']), ('activated', 'yes'))
 

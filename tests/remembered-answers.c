@@ -1,8 +1,9 @@
 /* Answers that Wine remembers in an external shell must not go stale, also
  * when another process makes the change: registry keys that were missing,
  * registry values and
- * closed keys that are opened again, WinEvents nobody hooked, a window's owner, the shell hook
- * windows, the type of a drive. Prints FAIL lines and a count. Usage: remembered-answers */
+ * closed keys that are opened again, WinEvents nobody hooked, a window's owner, the
+ * type of a drive. Prints FAIL lines and a count. Usage: remembered-answers
+ * (Upstream's version also tests win32u-external-window-creation, which is not taken.) */
 #include <windows.h>
 #include <winioctl.h>
 #include <winternl.h>
@@ -13,8 +14,7 @@
 
 static int failures;
 static HWND helper, mine;
-static int events, redraws;
-static UINT shell_message;
+static int events;
 
 static void check(int ok, const char *what)
 {
@@ -24,7 +24,7 @@ static void check(int ok, const char *what)
 }
 
 /* what the helper process does, by WM_APP + number */
-enum { CREATE_KEY, DELETE_KEY, HOOK, HOOK_COUNT, MAKE_WINDOW, NEW_OWNER, SHELL_HOOK, REDRAWS, SET_VALUE, DELETE_VALUE, QUIT };
+enum { CREATE_KEY, DELETE_KEY, HOOK, HOOK_COUNT, MAKE_WINDOW, NEW_OWNER, SET_VALUE, DELETE_VALUE, QUIT };
 
 static void CALLBACK on_event(HWINEVENTHOOK hook, DWORD event, HWND hwnd, LONG object, LONG child, DWORD tid, DWORD time)
 {
@@ -49,7 +49,6 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     static HWND first, second, owned;
     HKEY key;
 
-    if (shell_message && msg == shell_message && wp == 6 /* HSHELL_REDRAW */) redraws++;
     switch (msg - WM_APP)
     {
     case CREATE_KEY:
@@ -67,8 +66,6 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case NEW_OWNER:
         if (wp) SetWindowLongPtrA(owned, GWLP_HWNDPARENT, (LONG_PTR)(wp == 1 ? second : NULL));
         return (LRESULT)(wp == 1 ? second : first);
-    case SHELL_HOOK: return RegisterShellHookWindow(hwnd);
-    case REDRAWS: pump(300); return redraws;
     case SET_VALUE:
     {
         DWORD value = wp;
@@ -328,26 +325,6 @@ static void test_closed_keys(void)
     RegDeleteKeyA(HKEY_CURRENT_USER, BASE);
 }
 
-static void test_toplevel_events(void)
-{
-    /* the bridge's flag: nothing about children (0x8016 is an event nobody else hooks) */
-    HWND child = CreateWindowA("STATIC", "", WS_CHILD, 0, 0, 9, 9, mine, NULL, NULL, NULL);
-    HWINEVENTHOOK hook = SetWinEventHook(0x8016, 0x8016, NULL, on_event, 0, 0, WINEVENT_OUTOFCONTEXT | 0x1000), all;
-    int before = events;
-
-    NotifyWinEvent(0x8016, child, 1234, 0);
-    NotifyWinEvent(0x8016, mine, 1234, 0);
-    pump(200);
-    check(events == before + 1, "a hook for toplevel windows only");
-    all = SetWinEventHook(0x8016, 0x8016, NULL, on_event, 0, 0, WINEVENT_OUTOFCONTEXT);
-    NotifyWinEvent(0x8016, child, 1234, 0);
-    pump(200);
-    check(events == before + 2, "and one for all next to it");
-    UnhookWinEvent(hook);
-    UnhookWinEvent(all);
-    DestroyWindow(child);
-}
-
 static void test_events(void)
 {
     HWINEVENTHOOK hook;
@@ -382,27 +359,6 @@ static void test_owner(void)
     check(!GetWindow(owned, GW_OWNER), "no owner any more");
     SetLastError(0);
     check(!GetWindow((HWND)0xdead, GW_OWNER) && GetLastError(), "a wrong window");
-}
-
-static void test_shell_hooks(void)
-{
-    HWND top = CreateWindowA("STATIC", "icon", WS_OVERLAPPEDWINDOW, 0, 0, 90, 90, NULL, NULL, NULL, NULL);
-    HICON a = LoadIconA(NULL, (const char *)IDI_ERROR), b = LoadIconA(NULL, (const char *)IDI_WARNING);
-
-    SendMessageA(top, WM_SETICON, ICON_BIG, (LPARAM)a);
-    RegisterShellHookWindow(mine);
-    SendMessageA(top, WM_SETICON, ICON_BIG, (LPARAM)b);
-    pump(100);
-    check(redraws == 1, "a shell hook window hears of a new icon");
-    ask(SHELL_HOOK, 0);
-    SendMessageA(top, WM_SETICON, ICON_BIG, (LPARAM)a);
-    pump(100);
-    check(redraws == 2 && ask(REDRAWS, 0) == 1, "so does one that another process registers later");
-    DeregisterShellHookWindow(mine);
-    SendMessageA(top, WM_SETICON, ICON_BIG, (LPARAM)b);
-    pump(100);
-    check(redraws == 2 && ask(REDRAWS, 0) == 2, "and not the one that left");
-    DestroyWindow(top);
 }
 
 /* the mount manager's DEFINE_UNIX_DRIVE of Wine: struct mountmgr_unix_drive */
@@ -444,7 +400,6 @@ int main(int argc, char **argv)
     wc.lpszClassName = argc > 1 ? "w4w-remembered-helper" : "w4w-remembered";
     RegisterClassA(&wc);
     mine = CreateWindowA(wc.lpszClassName, "", WS_POPUP, 0, 0, 10, 10, NULL, NULL, NULL, NULL);
-    shell_message = RegisterWindowMessageA("SHELLHOOK");
     if (argc > 1)
     {
         while (GetMessageA(&msg, NULL, 0, 0) > 0) DispatchMessageA(&msg);
@@ -470,9 +425,7 @@ int main(int argc, char **argv)
     test_values();
     test_closed_keys();
     test_events();
-    test_toplevel_events();
     test_owner();
-    test_shell_hooks();
     test_drives();
     ask(QUIT, 0);
     printf("%d failures\n", failures);
