@@ -317,9 +317,9 @@ Minimizing, maximizing and restoring a Linux window with its title bar's buttons
 **Animate windows when minimizing and maximizing** (System Properties, Advanced, Performance) turns it off for both
 ([plan](../plans/upstream-sync-2026-12-31.md), from upstream).
 
-<img src="images/showcase/linux-window-minimize.png" alt="The desktop in the middle of the animation: the title bar of a Linux terminal, with its icon and name, on its way down to its taskbar button; xclock's window stays where it is" width="640" />
+<img src="images/showcase/linux-window-minimize.png" alt="The desktop in the middle of the animation: the title bar of a Linux terminal, with its icon and name, on its way down to its taskbar button" width="640" />
 
-*Bench, 2026-12-31.*
+*EeePC, 2026-12-31 (repo dd32fe24). A click costs 0.2 s more of the Atom's CPU time with it.*
 
 ## Linux programs with their own title bar
 
@@ -527,13 +527,13 @@ and gets its exit code, and what is typed reaches it, with Ctrl+C and Ctrl+Z ([p
 **Start » Run** knows the Linux programs by name when Windows has none of that name. One without a window opens in a terminal, which stays open
 until Enter is pressed ([architecture.md](architecture.md#linux-programs-from-run-and-from-desktop-files-xp-explorerhelperslinuxrunc-sessionlinux-appsc)):
 
-<img src="images/showcase/run-linux.png" alt="The Run dialog with cat /etc/os-release typed into it, and behind it the terminal window that this opened, with an XP frame: PRETTY_NAME is Debian GNU/Linux 13 (trixie), and at the end Finished. Press Enter to close" width="580" />
+<img src="images/showcase/run-linux.png" alt="The Run dialog with cat /etc/os-release typed into it, and behind it the terminal window that this opened, with an XP frame: PRETTY_NAME is Debian GNU/Linux 13 (trixie), and at the end Finished. Press Enter to close" width="520" />
 
 A double click on a `.desktop` file starts its program. One that is neither executable nor of an installed program shows its command first:
 
-<img src="images/showcase/desktop-file.png" alt="Message box Linux Application: eyes.desktop is not marked as a program. If you did not make it yourself or do not trust where it comes from, do not start it. It runs: xeyes. Start it? Yes and No, with No as the default" width="687" />
+<img src="images/showcase/desktop-file.png" alt="Message box Linux Application: btop.desktop is not marked as a program. If you did not make it yourself or do not trust where it comes from, do not start it. It runs: btop. Start it? Yes and No, with No as the default" width="684" />
 
-*Bench, 2026-12-31.*
+*EeePC, 2026-12-31 (repo dd32fe24).*
 
 ## XP's settings applets set up Linux
 

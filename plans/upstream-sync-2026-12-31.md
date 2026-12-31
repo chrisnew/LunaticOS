@@ -1,7 +1,8 @@
 # Taking upstream win4wine's work of 2026-12-27 to 12-31 into LunaticOS
 
-Status (2026-12-31): **tasks 0, 2, 3, 4, 10 and the first two rows of 5 are built and pass on the bench, in `next`;**
-the trial of task 6 works there too, and the user decides about it. Nothing of it is on the EeePC: the speed patches and the animation are measured there first. For the deployment after the fourth.
+Status (2026-12-31, 13:30): **tasks 0, 2, 3, 4, 10 and the first two rows of 5 are built, in `next`, and installed on the EeePC since 12:55** (repo dd32fe24, extras 120;
+the user's go: "do everything you need to do to deploy"). Checked there, all pass ("On the EeePC, 2026-12-31" below). **Open: the user's look at the animation (task 10), whether it stays; the charger, with the user there.**
+The trial of task 6 works on the bench, and the user decides about it.
 **Task 1 is done and on the EeePC since 2026-12-31, 00:35:** the release builds share their DLLs between programs again, which
 saves 118 MB of private memory there right after the logon.
 
@@ -22,6 +23,30 @@ All answered by the user on 2026-12-31:
 - **D3, Linux programs from Start » Run and by a double click on a `.desktop` file** (task 5, first two rows): **yes**. It has to fit with [lx.md](lx.md). The other rows of task 5 were not asked about.
 - **D4, Linux windows fly when minimized and maximized** (`9821c660`, `6ac23133`; task 10): **yes**. It costs time at each click, so it is measured on the EeePC, and the user sees it there before it stays.
 
+## On the EeePC, 2026-12-31
+
+Deployed 12:51 to 12:55: setup ended with 0 after 191 s, and its checks (wifi, eeepc, bluetooth, samba, account, extras) are all 0. The first try stopped at `git fetch`: the machine had no name
+servers since the Wi-Fi dropped at 12:44 (BUGS.md, "No name servers on the cable"); `dhcpcd -n enp1s0` brought them back.
+
+| Check | Result |
+|---|---|
+| Without FSGSBASE, logged off: `xmllite-utf16` (32 and 64 bit), `cpu-v2` and .NET 11's `hello` with the SSE4 emulation | pass; `hello` without the emulation is refused, as it should be |
+| Password to tray | 12.2 s (15 s before), one logon |
+| Memory at 120 s | 196 MB private in 15 Wine processes, session PSS 396 MB: as before (195, 395) |
+| `action-cost.py`, window there: Notepad, folder, 5000 files | 0.90 s (1.06 before), 1.05 (1.19), 7.37 (8.66) |
+| CPU of the same until quiet | 2.06 s (2.29), 3.11 (3.56), 14.0 (16.4) |
+| Drag, idle | 58 % (65; before 54 to 76, now 57 to 60), 6.5 % (6.5) |
+| Age of Empires 2: intro, menus, a random map for 1.5 minutes, quit | passes |
+| .NET 11's `form` with the SSE4 emulation | does not start, **not by this update**: `icu.dll` is missing in every Wine 12 build (BUGS.md). With `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` the window is there after 3.2 s (3.8 on 2026-12-23) |
+| Log Off | the question came 10 of 10 times. The key L alone only marks "Linux Services" there, XP's own way when two entries start with L; that explains the bench's odd session below, very likely |
+| Win+D twice with a folder, Notepad and `xterm`, two times | same order |
+| Notepad killed with SIGKILL, five times | its button goes, 5 of 5 |
+| WMV, AVI, MP3 in Windows Media Player | picture and sound stream |
+| The same from Run, where Winamp has the types | AVI and MP3 play; a WMV stays at 0:00 (`wmvcore`: no GStreamer plug-in for it), the graph's old limit |
+| `ls -la`, `xterm`, `chromium` and a `.bat` in Run; `btop.desktop` | start; the `.desktop` file asks first, No is the default (no Firefox on the machine) |
+| The animation's CPU (task 10) | 0.2 s more per click of minimize, maximize and back ([README](../tools/eeepc/README.md)); **the user decides** |
+| The charger | open, needs the user there |
+
 ## Tasks
 
 Size: **S** applies as it is, or a few lines by hand; **M** by hand in one or two places; **L** work in several places, or a new part of the session.
@@ -30,14 +55,14 @@ Size: **S** applies as it is, or a few lines by hand; **M** by hand in one or tw
 |---|---|---|---|
 | 0 | `tools/upstream-sync.py` for upstream's new patch names | S | **done 2026-12-31** (`take`, `numbers`, `delta` know `FOLDER/NAME.patch` and their Wine 12 branch) |
 | 1 | Release builds share their DLLs again | S | **done 2026-12-31**, on the EeePC: 195 instead of 313 MB of private memory |
-| 2 | Fixes for the shell and the session | S to M | **done on the bench 2026-12-31** (Wine U0046–U0052, 0164), EeePC open |
-| 3 | Speed, first part: patches that apply | M (the testing) | **built 2026-12-31** (Wine U0058–U0079), the bench passed; **the measuring on the EeePC is open** |
-| 4 | Sound and video files | M | **done on the bench 2026-12-31** (Wine U0053–U0057, extras), EeePC open |
-| 5 | Things to use: Linux programs in Run and `.desktop` files (chosen, D3); "?" help, logon list, scrolling (not asked) | L | first two rows **done on the bench 2026-12-31** (extras 120, help page `linux.htm`), EeePC open; the rest not asked |
+| 2 | Fixes for the shell and the session | S to M | **done on the bench 2026-12-31** (Wine U0046–U0052, 0164), on the EeePC 2026-12-31; the charger open |
+| 3 | Speed, first part: patches that apply | M (the testing) | **built 2026-12-31** (Wine U0058–U0079), **on the EeePC and measured 2026-12-31**: 12 to 15 % less for a window, all kept |
+| 4 | Sound and video files | M | **done on the bench 2026-12-31** (Wine U0053–U0057, extras), on the EeePC 2026-12-31 |
+| 5 | Things to use: Linux programs in Run and `.desktop` files (chosen, D3); "?" help, logon list, scrolling (not asked) | L | first two rows **done on the bench 2026-12-31** (extras 120, help page `linux.htm`), on the EeePC 2026-12-31; the rest not asked |
 | 6 | XP's own Task Manager: a trial on the bench (D2) | L | **trial works on the bench 2026-12-31** (branch `taskmgr-trial`); whether it replaces Wine's: asked, open |
 | 7 | The rest of the Command Prompt | M | open |
 | 8 | Speed, second part: patches that conflict | L | open; only after 3 is measured |
-| 10 | Linux windows fly when minimized and maximized (D4) | M | **built, bench passed 2026-12-31** (Wine U0080 and the proxy); EeePC: measure, and the user's look, before it stays |
+| 10 | Linux windows fly when minimized and maximized (D4) | M | **built, bench passed 2026-12-31** (Wine U0080 and the proxy); on the EeePC and measured 2026-12-31 (0.2 s of CPU per click); **the user's look open** |
 | 9 | The merge mark and the row in docs/upstream-sync.md | S | when the rest is done or declined |
 
 ### 0: the tool
@@ -235,5 +260,6 @@ If it is taken: the diff becomes patches of their own with verdicts and rows, ex
 ## Next
 
 1. **Open question to the user: does XP's own Task Manager replace Wine's?** (task 6)
-2. EeePC, with the user's go: measure task 3 and task 10, try games, .NET and the SSE4 emulation (U0058 and U0078 behave differently without FSGSBASE).
+2. **Open question to the user: does the animation of Linux windows stay?** Yes: nothing to do. No: U0080 and the proxy's part (f62228fd) go. Each user can turn it off in Performance options, for Windows programs too.
+   And the charger: unplug and plug it in once while somebody looks at the battery icon.
 3. The merge mark (task 9) when 6, 7, 8 and the rest of 5 are done or declined.

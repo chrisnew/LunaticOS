@@ -3,10 +3,11 @@
 What goes to the EeePC the next time the user is logged off there, so that one log-off covers all of it. When something is deployed,
 it leaves this file and gets its entry in [LOG.md](LOG.md).
 
-**On the EeePC now** (2026-12-31, 00:35): e01394ee, branch `next`, Wine 12.0-rc3 with digest f661f27a… (up to U0045 and L0115), prefix at extras 118, Wi-Fi driver 20261231. The checks
+**On the EeePC now** (2026-12-31, 12:55): dd32fe24, branch `next`, Wine 12.0-rc3 with digest cbaad3bc… (up to U0080 and L0115), prefix at extras 120, Wi-Fi driver 20261231. The checks
 in a session are still open for the scanners ([plan](../../plans/twain.md), task 5) and the webcams ([plan](../../plans/webcam.md), task 4).
-What was deployed on 2026-12-30 and 12-31 is checked there ([LOG.md](LOG.md)), except what needs hardware or a server: a CD burner ([plan](../../plans/disc-burning.md), task 7, which needs a yes of its own; **Explorer hung once
-in a virtual machine with an emulated burner**, not explained), Eject with a real stick and a real CD drive, and the folders on servers ([plan](../../plans/network-folders.md), task 10).
+What was deployed since 2026-12-30 is checked there ([LOG.md](LOG.md)), except what needs the user, hardware or a server: whether the animation of Linux windows stays and the charger pulled once ([plan](../../plans/upstream-sync-2026-12-31.md)); a CD burner
+([plan](../../plans/disc-burning.md), task 7, which needs a yes of its own; **Explorer hung once in a virtual machine with an emulated burner**, not explained); Eject with a real stick and a real CD drive; the folders on servers
+([plan](../../plans/network-folders.md), task 10).
 
 **Since 2026-12-28 the EeePC gets branch `next`**; `wine-12` holds only the move to Wine 12 (CLAUDE.md, "Git"). `next` is
 pushed to GitHub since 2026-12-29. **Do not check out `fork/wine-12` there any more:** it has no webcams, so it would be a step back from
@@ -16,12 +17,9 @@ what is installed.
 
 | What | Needs | Check there |
 |---|---|---|
-| **Upstream's fixes of 2026-12-31** ([plan](../../plans/upstream-sync-2026-12-31.md), tasks 2 and 4): the Log Off question, windows in their order after Win+D twice, a killed program's button, programs hear of the charger; music and videos from Run and other programs | the new Wine (U0046–U0057, 0164), the bridge, `w4w extras` (120) | Start, Log Off, ten times (Cancel); Win+D twice with three windows; a WMV, an AVI and an MP3 from Run with sound; unplug the charger once |
-| **Linux programs from Start, Run and `.desktop` files** (task 5) | the same, no more | `firefox` and `ls -la` in Run; a double click on a `.desktop` file |
-| **Upstream's speed patches** (task 3) | the new Wine (U0058–U0079) | **Measured before the update on 2026-12-31** with `action-cost.py` ([README.md](README.md), "Everyday actions"; the folder `C:\w4wbig` is still there for the reading after it, then `action-cost.py clean`); password to tray 15 s. After it the same things: time from the password to the desktop, a folder window opened, a large folder, Notepad's start, a drag, idle CPU and memory. U0058 and U0078 behave differently without FSGSBASE: a game (AoE 2), a .NET program and one with SSE4 emulation have to start and run. If something crashes there, U0078 goes first |
-| **Linux windows fly to the taskbar** (task 10) | the new Wine (U0080), the bridge | CPU during minimize and maximize, and how it looks: **the user decides there whether it stays.** Off: System Properties, Advanced, Performance, "Animate windows when minimizing and maximizing" |
+| (nothing) | | |
 
-**Waiting on the EeePC since 2026-12-31, 02:35**, nothing of it in use: the release build (digest cbaad3bc…) in `.local/wine-install.incoming`, and the bridge and `w4w` of a40fbf9f in `.local/prebuilt`. The log-off needs the user's go, asked for on 2026-12-31.
+**Before a deployment, see that names resolve there** (`getent hosts github.com`): after the Wi-Fi dropped there were no name servers (BUGS.md); `sudo dhcpcd -n enp1s0` brings them back.
 
 **On a slow network** send the release build with `rsync -az --checksum --copy-dest=../wine-install .local/wine-install-release/ cr-eeepc:win4wine/.local/wine-install.rsync/` (1 MB in a minute; the full copy of
 `--deploy` ran at 90 kB/s at the event), check it with `rsync -anc --delete`, and rename it to `wine-install.incoming`. Always **before the checkout moves**, or setup builds Wine there.
@@ -30,7 +28,7 @@ what is installed.
 
 | What | Waits for |
 |---|---|
-| (nothing) | |
+| `icu.dll` and `dmsynth.dll` (.NET programs that use ICU do not start without the first) | the user's yes to `g++-mingw-w64-i686` and `g++-mingw-w64-x86-64` in setup and the build image, then a new Wine |
 
 ## To add
 
