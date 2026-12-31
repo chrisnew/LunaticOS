@@ -1,7 +1,7 @@
 # Taking upstream win4wine's work of 2026-12-27 to 12-31 into LunaticOS
 
-Status (2026-12-31): **tasks 0, 2, 3, 4, 10 and the first two rows of 5 are built and pass on the bench (branch `upstream-review-1231`, not in `next` yet);**
-a trial of task 6 runs there. Nothing of it is on the EeePC: the speed patches and the animation are measured there first. For the deployment after the fourth.
+Status (2026-12-31): **tasks 0, 2, 3, 4, 10 and the first two rows of 5 are built and pass on the bench, in `next`;**
+the trial of task 6 works there too, and the user decides about it. Nothing of it is on the EeePC: the speed patches and the animation are measured there first. For the deployment after the fourth.
 **Task 1 is done and on the EeePC since 2026-12-31, 00:35:** the release builds share their DLLs between programs again, which
 saves 118 MB of private memory there right after the logon.
 
@@ -34,7 +34,7 @@ Size: **S** applies as it is, or a few lines by hand; **M** by hand in one or tw
 | 3 | Speed, first part: patches that apply | M (the testing) | **built 2026-12-31** (Wine U0058–U0079), the bench passed; **the measuring on the EeePC is open** |
 | 4 | Sound and video files | M | **done on the bench 2026-12-31** (Wine U0053–U0057, extras), EeePC open |
 | 5 | Things to use: Linux programs in Run and `.desktop` files (chosen, D3); "?" help, logon list, scrolling (not asked) | L | first two rows **done on the bench 2026-12-31** (extras 120, help page `linux.htm`), EeePC open; the rest not asked |
-| 6 | XP's own Task Manager: a trial on the bench (D2) | L | trial running, branch `taskmgr-trial` |
+| 6 | XP's own Task Manager: a trial on the bench (D2) | L | **trial works on the bench 2026-12-31** (branch `taskmgr-trial`); whether it replaces Wine's: asked, open |
 | 7 | The rest of the Command Prompt | M | open |
 | 8 | Speed, second part: patches that conflict | L | open; only after 3 is measured |
 | 10 | Linux windows fly when minimized and maximized (D4) | M | **built, bench passed 2026-12-31** (Wine U0080 and the proxy); EeePC: measure, and the user's look, before it stays |
@@ -187,18 +187,20 @@ first, and prepares prefixes while a session runs) are made for their shared pre
 
 ## As built (2026-12-31, bench)
 
-Every patch was taken from their Wine 12 branch, one commit each, under its own name: U0046–U0057 tasks 2 and 4, U0058–U0079 task 3, U0080 task 10. Different from the plan:
+Every patch was taken from their Wine 12 branch, one commit each, under its own name: U0046–U0057 tasks 2 and 4 (without U0047, below), U0058–U0079 task 3, U0080 task 10. Different from the plan:
 
 - **The apply check does not see dependencies between their patches.** Some need a helper from a patch that we skipped (`win4wine_external_shell()` through a header, an `IMPORTS` line): only the compiler shows it.
 - **U0058 (`wow64-cheaper-user-callbacks`) crashed 32-bit programs at their start here:** it took the 32-bit data selector from `%ds`, which is 0 until a signal handler ran. Ours takes it from the context's `%ss`.
 - **`tests/remembered-answers.c`** came without the five checks that belong to their `win32u-external-window-creation` (task 8).
+- **The three faults to be seen first** (plain `next`, its own container): 2.6 is real (Win+D twice changed the order of the windows), 2.11 too (a killed Notepad's button stayed); both are right with the ports. **2.5 was not seen**: all frames came back, five windows eight
+  times and ten windows on half a processor six times. So its patch (`winex11-wm-state-deleted`, U0047 for an hour) is left out, and the ID stays unused. It is small and looks right: take it when a frame is missing one day.
 - **Win+Home** (2.12): their version minimizes the other windows, with the proxy's snapping from Windows 7, which we do not have. Here the key now does nothing, as on XP; before, the Start menu opened.
 - **2.14:** `xptray.exe` sends the message, as it reads the battery every second anyway; their proxy has a thread for it.
 - **3.6** is U0076; the types of the drives (named under task 8) applied after all and came along as U0079.
 - **Task 4:** the class of `.avi` has to be written after XP's own import, or the player's list of file types covers it. Setup does it in one step now.
 - **Task 5:** Run asks XP's own search first and only then Linux; a `.desktop` file that is not an installed one asks before it starts. Help: "Linux programs and files" (`linux.htm`).
 - **Task 10:** with the present Wine the flying title bar showed a strip of the desktop instead of a caption, also for Windows programs: fixed by U0080. The flight is drawn by a thread of its own, so the proxy goes on painting other
-  Linux windows' frames. Windows' "Animate windows when minimizing and maximizing" turns it off. **Restoring from the taskbar does not animate**, for Windows programs neither (Explorer restores with `ShowWindowAsync`): as before, not looked into.
+  Linux windows' frames. Windows' "Animate windows when minimizing and maximizing" turns it off at once (read from the registry, as Wine keeps the first answer in each process). **Restoring from the taskbar does not animate**, for Windows programs neither (Explorer restores with `ShowWindowAsync`): as before, not looked into.
 
 Checked on the bench (new Wine, new prefix additions):
 
@@ -208,12 +210,30 @@ Checked on the bench (new Wine, new prefix additions):
 | `wm_steps.sh`, `wm_integration.py`, `linux_apps.py`, `wifi_connect.py`, `native_frames.py`, the Go tests | pass |
 | `C:\t.wmv`, `C:\t.mp3`, `C:\t.avi` (Motion JPEG) and a WAV typed into Run | play with picture and sound (peak 4500 to 5300 on the sound server's monitor, 0 before) |
 | Charger in, charger out, one percent less (a pretend battery) | one `WM_POWERBROADCAST` each |
-| Media Player killed with SIGKILL | its taskbar button goes |
+| Media Player and Notepad killed with SIGKILL | its taskbar button goes |
+| Windows key, L (Log Off) in 30 new sessions, four times each | the question came 120 of 120 times; the present Wine lost it once in 27 sessions (2.1) |
+| Win+D twice with four windows, five times | same order each time |
+| Animation on, off, on in one session | flies, does not, flies |
 | `graph-callback` | the filter graph renders AVI and MP3; a WMV not, with the present Wine neither (Media Player plays it by its own route) |
+
+**Not explained:** in one session the key L in the Start menu worked only every second time (each time a Linux window had been active before). Not again in about 35 sessions; in BUGS.md with what was tried.
+
+### The trial of XP's own Task Manager (task 6), 2026-12-31
+
+It works on the bench, branch `taskmgr-trial` (local, two commits on top of this work; the Wine changes are one diff there, `wine/taskmgr-trial.diff`):
+
+- `taskmgr.exe` and its help come from the CD like Notepad (`w4w extract`, `xp-components`), and Ctrl+Alt+Del opens it. Applications lists Windows and Linux windows with their icons; Processes has the Linux processes with user, CPU and memory;
+  Performance and Networking show the computer's own figures; the meter is in the notification area.
+- "Go To Process" on a Linux window selects its process. For that the WM tells the proxy each window's process (upstream's `8627b59d`, ported there).
+- End Process ends a Linux program after XP's warning. Those that the session cannot do without (`wm`, `supervisor`, `wineserver`, Xorg, systemd, D-Bus) are refused with "Access denied". Tried: xclock ended, `dbus-daemon` refused. **`gnome-keyring-daemon` can be ended**, and so
+  can our small helpers (tray, notify, idle-watch); the list would need them.
+- Six of their patches, about 950 changed lines, most in `ntdll`, only for a `taskmgr.exe` that is not Wine's. Not needed: the counters and the button class of Windows 7, and the changes to Wine's own Task Manager.
+- Not measured: what it costs on the EeePC with "Update Speed: Normal" (it reads `/proc` for all processes at each update). On the bench it had 44 MB, counting what it shares.
+
+If it is taken: the diff becomes patches of their own with verdicts and rows, extras' `Version` goes up, `tests/wm_steps.txt` is recorded again, Help and Support gets a line about Linux processes, a showcase picture, and the measuring on the EeePC.
 
 ## Next
 
-1. On the bench: the open checks above, then the trial of task 6 and the pictures of it for the user.
-2. Rebase onto `origin/next`, one release build, a row in [NEXT.md](../tools/eeepc/NEXT.md), push to `next`.
-3. EeePC, with the user's go: measure task 3 and task 10, try games, .NET and the SSE4 emulation (U0058 and U0078 behave differently without FSGSBASE).
-4. The merge mark (task 9) when 6, 7, 8 and the rest of 5 are done or declined.
+1. **Open question to the user: does XP's own Task Manager replace Wine's?** (task 6)
+2. EeePC, with the user's go: measure task 3 and task 10, try games, .NET and the SSE4 emulation (U0058 and U0078 behave differently without FSGSBASE).
+3. The merge mark (task 9) when 6, 7, 8 and the rest of 5 are done or declined.

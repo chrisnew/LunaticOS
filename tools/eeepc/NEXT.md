@@ -16,7 +16,10 @@ what is installed.
 
 | What | Needs | Check there |
 |---|---|---|
-| (nothing at the moment) | | |
+| **Upstream's fixes of 2026-12-31** ([plan](../../plans/upstream-sync-2026-12-31.md), tasks 2 and 4): the Log Off question, windows in their order after Win+D twice, a killed program's button, programs hear of the charger; music and videos from Run and other programs | the new Wine (U0046–U0057, 0164), the bridge, `w4w extras` (120) | Start, Log Off, ten times (Cancel); Win+D twice with three windows; a WMV, an AVI and an MP3 from Run with sound; unplug the charger once |
+| **Linux programs from Start, Run and `.desktop` files** (task 5) | the same, no more | `firefox` and `ls -la` in Run; a double click on a `.desktop` file |
+| **Upstream's speed patches** (task 3) | the new Wine (U0058–U0079) | **Before the update measure the same things as after:** time from the password to the desktop, a folder window opened, a large folder, Notepad's start, a drag, idle CPU and memory. U0058 and U0078 behave differently without FSGSBASE: a game (AoE 2), a .NET program and one with SSE4 emulation have to start and run. If something crashes there, U0078 goes first |
+| **Linux windows fly to the taskbar** (task 10) | the new Wine (U0080), the bridge | CPU during minimize and maximize, and how it looks: **the user decides there whether it stays.** Off: System Properties, Advanced, Performance, "Animate windows when minimizing and maximizing" |
 
 **On a slow network** send the release build with `rsync -az --checksum --copy-dest=../wine-install .local/wine-install-release/ cr-eeepc:win4wine/.local/wine-install.rsync/` (1 MB in a minute; the full copy of
 `--deploy` ran at 90 kB/s at the event), check it with `rsync -anc --delete`, and rename it to `wine-install.incoming`. Always **before the checkout moves**, or setup builds Wine there.
