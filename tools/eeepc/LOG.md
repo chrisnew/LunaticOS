@@ -121,7 +121,7 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 - **Result:** the first setup ended with 0 after 64 s, but had left the prefix alone, as the patch digest was the same. Wine goes by the time of `wine.inf`: it updated the prefix during the logon (49 s instead of 12) and registered its own classes over
   XP's. Fixed in `w4w` (dcb4161c: the build's name has that time as well). At 13:42 logged off again, with an empty desktop, the checkout on dcb4161c, and setup once more (log `~/setup-2026-12-31-icu2.log`), which did the prefix steps and ended with 0 after 159 s; extras' check is 0.
   The logon after it took 12.2 s to the notification area again. Checked in the session: .NET 11's `form` opens its window with ICU and no workaround (3.6 s after its start, with the SSE4 emulation); a picture folder has its thumbnails and preview;
-  the prefix has the new `xptray.exe`. The battery icon on battery is only seen on the bench so far, as nobody pulled the charger.
+  the prefix has the new `xptray.exe`. The battery icon on battery is right as well (the user pulled the charger afterwards).
 - **Undo:** logged off: `.local/wine-install-old` back as `wine-install`, the checkout on dd32fe24, `scripts/setup.sh --media ISO`; the packages: `sudo apt-get remove g++-mingw-w64-i686 g++-mingw-w64-x86-64`.
 - **Setup:** yes, all of it was done by setup.
 

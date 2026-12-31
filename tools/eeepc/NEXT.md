@@ -5,7 +5,7 @@ it leaves this file and gets its entry in [LOG.md](LOG.md).
 
 **On the EeePC now** (2026-12-31, 13:46): dcb4161c, branch `next`, Wine 12.0-rc3 with digest cbaad3bc… (up to U0080 and L0115), prefix at extras 120, Wi-Fi driver 20261231. The checks
 in a session are still open for the scanners ([plan](../../plans/twain.md), task 5) and the webcams ([plan](../../plans/webcam.md), task 4).
-What was deployed since 2026-12-30 is checked there ([LOG.md](LOG.md)), except what needs the user, hardware or a server: the battery icon with the charger pulled ([plan](../../plans/upstream-sync-2026-12-31.md)); a CD burner
+What was deployed since 2026-12-30 is checked there ([LOG.md](LOG.md)), except what needs hardware or a server: a CD burner
 ([plan](../../plans/disc-burning.md), task 7, which needs a yes of its own; **Explorer hung once in a virtual machine with an emulated burner**, not explained); Eject with a real stick and a real CD drive; the folders on servers
 ([plan](../../plans/network-folders.md), task 10).
 
@@ -28,7 +28,7 @@ what is installed.
 
 | What | Waits for |
 |---|---|
-| (nothing) | |
+| XP's own Task Manager in place of Wine's, **as a trial** from the branch `taskmgr-trial` ([plan](../../plans/upstream-sync-2026-12-31.md), task 6) | its Wine build; then a log-off. After it, the user's judgement |
 
 ## To add
 
