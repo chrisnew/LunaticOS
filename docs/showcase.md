@@ -311,6 +311,16 @@ from upstream).
 
 *Bench, 2026-12-23. Not tried on the EeePC yet.*
 
+## Linux windows fly to the taskbar
+
+Minimizing, maximizing and restoring a Linux window with its title bar's buttons plays XP's animation, as for a Windows program, in 200 ms.
+**Animate windows when minimizing and maximizing** (System Properties, Advanced, Performance) turns it off for both
+([plan](../plans/upstream-sync-2026-12-31.md), from upstream).
+
+<img src="images/showcase/linux-window-minimize.png" alt="The desktop in the middle of the animation: the title bar of a Linux terminal, with its icon and name, on its way down to its taskbar button; xclock's window stays where it is" width="640" />
+
+*Bench, 2026-12-31.*
+
 ## Linux programs with their own title bar
 
 A Linux program that draws its own title bar, such as GNOME's Calculator, keeps it and gets no XP frame around it, as

@@ -30,6 +30,7 @@ struct client { unsigned long xid; HWND hwnd; int seen; int hidden; int active; 
     int frame_moved;
     /* The WM maximized the client (geometry.tsv): see set_maximized */
     int maximized;
+    int animate_minimize; /* the user minimized it, and the WM has not done it yet */
     HICON icon, small_icon; int icon_checked, icon_present; FILETIME icon_time; DWORD icon_size;
 };
 static struct client clients[MAX_CLIENTS];
@@ -274,6 +275,103 @@ static LRESULT icon_readback(HWND hwnd, WPARAM field)
 }
 
 static void make_foreground(HWND hwnd);
+/* XP's caption animation (DrawAnimatedRects, IDANI_CAPTION, which looks at
+ * Display Properties' setting for it): the frames stand for Linux windows, whose
+ * commands go to the WM, so Wine's own (dlls/user32/nonclient.c, min_max_animation,
+ * with the same rectangles) does not play for them. */
+static RECT caption_rect(const RECT *window)
+{
+    RECT rect = *window;
+    rect.bottom = rect.top + GetSystemMetrics(SM_CYCAPTION) + GetSystemMetrics(SM_CYFRAME);
+    return rect;
+}
+
+static BOOL animation_rects(HWND hwnd, UINT command, RECT *from, RECT *to)
+{
+    WINDOWPLACEMENT placement = {.length = sizeof(placement)};
+    RECT window, task, work;
+    HWND band;
+    DWORD style = GetWindowLongW(hwnd, GWL_STYLE);
+
+    if ((style & WS_CAPTION) != WS_CAPTION || !(style & WS_VISIBLE) || !GetWindowRect(hwnd, &window) ||
+        !GetWindowPlacement(hwnd, &placement) || !SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0)) return FALSE;
+    if (!(band = FindWindowW(L"Shell_TrayWnd", NULL)) ||
+        !(band = FindWindowExW(band, NULL, L"ReBarWindow32", NULL)) ||
+        !(band = FindWindowExW(band, NULL, L"MSTaskSwWClass", NULL)) || !GetWindowRect(band, &task)) return FALSE;
+    if (task.right > task.left + 160) task.right = task.left + 160;
+    InflateRect(&task, 0, -2);
+    InflateRect(&work, GetSystemMetrics(SM_CXFRAME), GetSystemMetrics(SM_CYFRAME));
+    OffsetRect(&placement.rcNormalPosition, work.left + GetSystemMetrics(SM_CXFRAME),
+               work.top + GetSystemMetrics(SM_CYFRAME));
+    *from = (style & WS_MINIMIZE) ? task : caption_rect(&window);
+    switch (command)
+    {
+    case SC_MINIMIZE:
+        *to = task;
+        return !(style & WS_MINIMIZE);
+    case SC_MAXIMIZE:
+        *to = caption_rect(&work);
+        return !(style & WS_MAXIMIZE);
+    case SC_RESTORE:
+        *to = caption_rect((style & WS_MINIMIZE) && (placement.flags & WPF_RESTORETOMAXIMIZED) ?
+                           &work : &placement.rcNormalPosition);
+        return !!(style & (WS_MINIMIZE | WS_MAXIMIZE));
+    }
+    return FALSE;
+}
+
+static struct { HANDLE start, done; HWND hwnd; RECT from, to; } flight;
+
+static DWORD WINAPI animation_thread(void *arg)
+{
+    MSG msg;
+    (void)arg;
+    for (;;)
+    {
+        while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) DispatchMessageW(&msg);
+        if (MsgWaitForMultipleObjects(1, &flight.start, FALSE, INFINITE, QS_ALLINPUT) != WAIT_OBJECT_0) continue;
+        DrawAnimatedRects(flight.hwnd, IDANI_CAPTION, &flight.from, &flight.to);
+        SetEvent(flight.done);
+    }
+    return 0;
+}
+
+/* Play it and wait for its end, but go on painting: the caption flies over
+ * the frames of other Linux windows, which are the proxy's, and left its traces on
+ * them. So another thread draws it, kept for the next time (its connection to the
+ * X server takes a while). Not one animation after the other (Show Desktop). */
+static void draw_animation(HWND hwnd, const RECT *from, const RECT *to)
+{
+    static DWORD last;
+    static HANDLE thread;
+    WCHAR on[8];
+    DWORD size = sizeof(on);
+    MSG msg;
+
+    if (last && GetTickCount() - last < 200) return;
+    /* Not SPI_GETANIMATION: Wine keeps its first answer in each process, and a
+     * change in Display Properties would count only from the next logon. */
+    if (!RegGetValueW(HKEY_CURRENT_USER, L"Control Panel\\Desktop\\WindowMetrics", L"MinAnimate", RRF_RT_REG_SZ, NULL,
+                      on, &size) && !_wtoi(on)) return;
+    if (!thread)
+    {
+        if (!flight.start) flight.start = CreateEventW(NULL, FALSE, FALSE, NULL);
+        if (!flight.done) flight.done = CreateEventW(NULL, FALSE, FALSE, NULL);
+        if (!flight.start || !flight.done || !(thread = CreateThread(NULL, 0, animation_thread, NULL, 0, NULL))) return;
+    }
+    flight.hwnd = hwnd; flight.from = *from; flight.to = *to;
+    SetEvent(flight.start);
+    while (MsgWaitForMultipleObjects(1, &flight.done, FALSE, INFINITE, QS_PAINT | QS_SENDMESSAGE) == WAIT_OBJECT_0 + 1)
+        while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE | PM_QS_PAINT | PM_QS_SENDMESSAGE)) DispatchMessageW(&msg);
+    last = GetTickCount() | 1;
+}
+
+static void animate(HWND hwnd, UINT command)
+{
+    RECT from, to;
+    if (animation_rects(hwnd, command, &from, &to)) draw_animation(hwnd, &from, &to);
+}
+
 static LRESULT CALLBACK proxy_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     unsigned long xid = (unsigned long)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
@@ -344,9 +442,20 @@ static LRESULT CALLBACK proxy_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (taking_message && InSendMessageEx(NULL) == ISMEX_NOSEND &&
                 ((wp & 0xfff0) == SC_MINIMIZE || ((wp & 0xfff0) == SC_RESTORE && IsIconic(hwnd))))
             { dirty = TRUE; return 0; }
-            if ((wp & 0xfff0) == SC_MINIMIZE) { command("minimize", xid); return 0; }
+            if ((wp & 0xfff0) == SC_MINIMIZE)
+            {
+                if (c) c->animate_minimize = 1;
+                command("minimize", xid);
+                return 0;
+            }
             if ((wp & 0xfff0) == SC_MAXIMIZE)
-            { command(c && c->maximized ? "restore" : "maximize", xid); return 0; }
+            {
+                /* As on XP, before the window changes: the client, which the
+                 * WM resizes, does not wait for its frame. */
+                animate(hwnd, c && c->maximized ? SC_RESTORE : SC_MAXIMIZE);
+                command(c && c->maximized ? "restore" : "maximize", xid);
+                return 0;
+            }
             if ((wp & 0xfff0) == SC_RESTORE && snap_moving(hwnd))
             {
                 /* Window snapping: Wine's move loop restores a maximized
@@ -357,7 +466,11 @@ static LRESULT CALLBACK proxy_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 return DefWindowProcW(hwnd, msg, wp, lp);
             }
             if ((wp & 0xfff0) == SC_RESTORE)
-            { command(IsIconic(hwnd) ? "activate" : "restore", xid); return 0; }
+            {
+                animate(hwnd, IsIconic(hwnd) && c && c->maximized ? SC_MAXIMIZE : SC_RESTORE);
+                command(IsIconic(hwnd) ? "activate" : "restore", xid);
+                return 0;
+            }
         }
         /* While Wine's move loop drags the frame, the WM keeps the client
          * with it; the final rectangle is still sent, for clients that the
@@ -1543,14 +1656,23 @@ static void snapshot(void)
             c->asked_iconic = 0;
             if (hidden && !IsIconic(c->hwnd))
             {
+                RECT from, to;
+                BOOL animated = c->animate_minimize && animation_rects(c->hwnd, SC_MINIMIZE, &from, &to);
                 HWND foreground = GetForegroundWindow();
                 /* Or it had the X focus until the taskbar took it, just now */
                 if (foreground == c->hwnd || (taskbar_window(foreground) &&
                     (c->active || (c->deactivated && GetTickCount() - c->deactivated < 1500))))
                     minimized_now = c->hwnd;
                 ShowWindow(c->hwnd, SW_SHOWMINNOACTIVE);
+                /* As on XP, once the window is gone */
+                if (animated) draw_animation(c->hwnd, &from, &to);
+                c->animate_minimize = 0;
             }
-            else if (!hidden && IsIconic(c->hwnd)) ShowWindow(c->hwnd, SW_SHOWNOACTIVATE);
+            else if (!hidden && IsIconic(c->hwnd))
+            {
+                c->animate_minimize = 0;
+                ShowWindow(c->hwnd, SW_SHOWNOACTIVATE);
+            }
             if (active != c->active)
             {
                 c->active = active; /* before WM_NCACTIVATE, which proxy_proc checks */
