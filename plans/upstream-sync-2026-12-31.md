@@ -1,6 +1,7 @@
 # Taking upstream win4wine's work of 2026-12-27 to 12-31 into LunaticOS
 
-Status (2026-12-31): **sorted and decided (D1 to D4, below); tasks 0, 2, 3 and 4 are ported and compile, the bench is next.** For the deployment after the fourth.
+Status (2026-12-31): **tasks 0, 2, 3, 4, 10 and the first two rows of 5 are built and pass on the bench (branch `upstream-review-1231`, not in `next` yet);**
+a trial of task 6 runs there. Nothing of it is on the EeePC: the speed patches and the animation are measured there first. For the deployment after the fourth.
 **Task 1 is done and on the EeePC since 2026-12-31, 00:35:** the release builds share their DLLs between programs again, which
 saves 118 MB of private memory there right after the logon.
 
@@ -27,16 +28,16 @@ Size: **S** applies as it is, or a few lines by hand; **M** by hand in one or tw
 
 | # | Task | Size | Status |
 |---|---|---|---|
-| 0 | `tools/upstream-sync.py` for upstream's new patch names | S | open; needed first |
+| 0 | `tools/upstream-sync.py` for upstream's new patch names | S | **done 2026-12-31** (`take`, `numbers`, `delta` know `FOLDER/NAME.patch` and their Wine 12 branch) |
 | 1 | Release builds share their DLLs again | S | **done 2026-12-31**, on the EeePC: 195 instead of 313 MB of private memory |
-| 2 | Fixes for the shell and the session | S to M | open |
-| 3 | Speed, first part: patches that apply | M (the testing) | open |
-| 4 | Sound and video files | M | open |
-| 5 | Things to use: Linux programs in Run and `.desktop` files (chosen, D3); "?" help, logon list, scrolling (not asked) | L | open |
-| 6 | XP's own Task Manager: a trial on the bench (D2) | L | open |
+| 2 | Fixes for the shell and the session | S to M | **done on the bench 2026-12-31** (Wine U0046–U0052, 0164), EeePC open |
+| 3 | Speed, first part: patches that apply | M (the testing) | **built 2026-12-31** (Wine U0058–U0079), the bench passed; **the measuring on the EeePC is open** |
+| 4 | Sound and video files | M | **done on the bench 2026-12-31** (Wine U0053–U0057, extras), EeePC open |
+| 5 | Things to use: Linux programs in Run and `.desktop` files (chosen, D3); "?" help, logon list, scrolling (not asked) | L | first two rows **done on the bench 2026-12-31** (extras 120, help page `linux.htm`), EeePC open; the rest not asked |
+| 6 | XP's own Task Manager: a trial on the bench (D2) | L | trial running, branch `taskmgr-trial` |
 | 7 | The rest of the Command Prompt | M | open |
 | 8 | Speed, second part: patches that conflict | L | open; only after 3 is measured |
-| 10 | Linux windows fly when minimized and maximized (D4) | M | open |
+| 10 | Linux windows fly when minimized and maximized (D4) | M | **built, bench passed 2026-12-31** (Wine U0080 and the proxy); EeePC: measure, and the user's look, before it stays |
 | 9 | The merge mark and the row in docs/upstream-sync.md | S | when the rest is done or declined |
 
 ### 0: the tool
@@ -184,6 +185,35 @@ first, and prepares prefixes while a session runs) are made for their shared pre
 - 55 patches, most of those named in tasks 2 to 5 and 7, were applied one after the other: no conflict. **Applied, not compiled.**
 - Bridge, session and `w4w` commits: `git apply --check` for each file against `7b9e4568`; "by hand" where one failed.
 
+## As built (2026-12-31, bench)
+
+Every patch was taken from their Wine 12 branch, one commit each, under its own name: U0046–U0057 tasks 2 and 4, U0058–U0079 task 3, U0080 task 10. Different from the plan:
+
+- **The apply check does not see dependencies between their patches.** Some need a helper from a patch that we skipped (`win4wine_external_shell()` through a header, an `IMPORTS` line): only the compiler shows it.
+- **U0058 (`wow64-cheaper-user-callbacks`) crashed 32-bit programs at their start here:** it took the 32-bit data selector from `%ds`, which is 0 until a signal handler ran. Ours takes it from the context's `%ss`.
+- **`tests/remembered-answers.c`** came without the five checks that belong to their `win32u-external-window-creation` (task 8).
+- **Win+Home** (2.12): their version minimizes the other windows, with the proxy's snapping from Windows 7, which we do not have. Here the key now does nothing, as on XP; before, the Start menu opened.
+- **2.14:** `xptray.exe` sends the message, as it reads the battery every second anyway; their proxy has a thread for it.
+- **3.6** is U0076; the types of the drives (named under task 8) applied after all and came along as U0079.
+- **Task 4:** the class of `.avi` has to be written after XP's own import, or the player's list of file types covers it. Setup does it in one step now.
+- **Task 5:** Run asks XP's own search first and only then Linux; a `.desktop` file that is not an installed one asks before it starts. Help: "Linux programs and files" (`linux.htm`).
+- **Task 10:** with the present Wine the flying title bar showed a strip of the desktop instead of a caption, also for Windows programs: fixed by U0080. The flight is drawn by a thread of its own, so the proxy goes on painting other
+  Linux windows' frames. Windows' "Animate windows when minimizing and maximizing" turns it off. **Restoring from the taskbar does not animate**, for Windows programs neither (Explorer restores with `ShowWindowAsync`): as before, not looked into.
+
+Checked on the bench (new Wine, new prefix additions):
+
+| What | Result |
+|---|---|
+| Probes `callback-context`, `shell-counters`, `find-file-names`, `suspend-while-calling`, `transparent-blt-targets`, `font-cache`, `scroll-bar-repaint`, `remembered-answers`, `dsa` | pass (32 and 64 bit where they have both). 64-bit `dsa` with comctl32 v6 ends in the probe itself: it finds no export; not looked into |
+| `wm_steps.sh`, `wm_integration.py`, `linux_apps.py`, `wifi_connect.py`, `native_frames.py`, the Go tests | pass |
+| `C:\t.wmv`, `C:\t.mp3`, `C:\t.avi` (Motion JPEG) and a WAV typed into Run | play with picture and sound (peak 4500 to 5300 on the sound server's monitor, 0 before) |
+| Charger in, charger out, one percent less (a pretend battery) | one `WM_POWERBROADCAST` each |
+| Media Player killed with SIGKILL | its taskbar button goes |
+| `graph-callback` | the filter graph renders AVI and MP3; a WMV not, with the present Wine neither (Media Player plays it by its own route) |
+
 ## Next
 
-Task 0, then task 2 in its order, 3 and 4 with one Wine build; after it 5 (D3), 10 and 6.
+1. On the bench: the open checks above, then the trial of task 6 and the pictures of it for the user.
+2. Rebase onto `origin/next`, one release build, a row in [NEXT.md](../tools/eeepc/NEXT.md), push to `next`.
+3. EeePC, with the user's go: measure task 3 and task 10, try games, .NET and the SSE4 emulation (U0058 and U0078 behave differently without FSGSBASE).
+4. The merge mark (task 9) when 6, 7, 8 and the rest of 5 are done or declined.
