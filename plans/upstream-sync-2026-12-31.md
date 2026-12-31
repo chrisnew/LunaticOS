@@ -38,7 +38,7 @@ servers since the Wi-Fi dropped at 12:44 (BUGS.md, "No name servers on the cable
 | Drag, idle | 58 % (65; before 54 to 76, now 57 to 60), 6.5 % (6.5) |
 | Age of Empires 2: intro, menus, a random map for 1.5 minutes, quit | passes |
 | .NET 11's `form` with the SSE4 emulation | does not start, **not by this update**: `icu.dll` is missing in every Wine 12 build (BUGS.md). With `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` the window is there after 3.2 s (3.8 on 2026-12-23) |
-| Log Off | the question came 10 of 10 times. The key L alone only marks "Linux Services" there, XP's own way when two entries start with L; that explains the bench's odd session below, very likely |
+| Log Off | the question came 10 of 10 times. The key L alone only marks "Linux Services" there, XP's own way when two entries start with L. It does not explain the bench's odd session below: its pictures show no other entry with L, and nothing marked |
 | Win+D twice with a folder, Notepad and `xterm`, two times | same order |
 | Notepad killed with SIGKILL, five times | its button goes, 5 of 5 |
 | WMV, AVI, MP3 in Windows Media Player | picture and sound stream |
