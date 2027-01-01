@@ -1,0 +1,225 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] win32u: Remember what OpenGL says about the graphics cards
+
+Purpose: the desktop's process (explorer.exe /desktop) does not load the
+OpenGL driver at each logon.
+Wine before: that process lists the graphics cards, and asks OpenGL for their
+names, UUIDs and memory. It never draws with OpenGL, but kept Mesa and LLVM
+from then on, which is most of its memory.
+Change: the answer is kept in HKLM\Software\win4wine\OpenGL, one value for
+each X display, and used while the cards, their kernel drivers, the installed
+libraries and the variables that choose a driver are the same.
+Evidence: see plans/memory.md.
+Scope: the external shells only.
+Upstream: no: only in the external shells, and a registry key of LunaticOS;
+upstream may rather ask in a process of its own.
+---
+ dlls/win32u/opengl.c | 169 +++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 169 insertions(+)
+
+diff --git a/dlls/win32u/opengl.c b/dlls/win32u/opengl.c
+index b8ccc5a..ef7269c 100644
+--- a/dlls/win32u/opengl.c
++++ b/dlls/win32u/opengl.c
+@@ -26,6 +26,11 @@
+ #include <assert.h>
+ #include <pthread.h>
+ #include <dlfcn.h>
++#include <fcntl.h>
++#include <stdarg.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <sys/stat.h>
+ #include <unistd.h>
+ 
+ #include "ntstatus.h"
+@@ -34,6 +39,7 @@
+ #include "ntuser_private.h"
+ 
+ #include "wine/opengl_driver.h"
++#include "wine/win4wine.h"
+ 
+ #include "dibdrv/dibdrv.h"
+ 
+@@ -3833,11 +3839,173 @@ const struct opengl_funcs *__wine_get_opengl_driver( UINT version )
+     return funcs;
+ }
+ 
++#ifdef SONAME_LIBEGL
++
++/* win4wine: what OpenGL says about the graphics cards, remembered for each X display in
++ * HKLM\\Software\\win4wine\\OpenGL. Only the desktop's process asks for it, and never
++ * draws with OpenGL itself: it would load the driver (Mesa and LLVM) at each logon and keep
++ * it for the whole session. */
++
++struct saved_gpu
++{
++    struct pci_id pci_id;
++    GUID          uuid;
++    ULONGLONG     memory;
++    char          name[128];
++};
++
++struct saved_gpus
++{
++    char             stamp[1024]; /* what the answer depends on */
++    UINT             count;
++    struct saved_gpu gpus[8];
++};
++
++static void add_to_stamp( char *stamp, size_t size, const char *format, ... )
++{
++    size_t len = strlen( stamp );
++    va_list args;
++
++    va_start( args, format );
++    vsnprintf( stamp + len, size - len, format, args );
++    va_end( args );
++}
++
++static void add_path_to_stamp( char *stamp, size_t size, const char *path )
++{
++    struct stat st;
++
++    if (stat( path, &st )) add_to_stamp( stamp, size, "-;" );
++    else add_to_stamp( stamp, size, "%llx.%lx;", (long long)st.st_mtim.tv_sec, (long)st.st_mtim.tv_nsec );
++}
++
++/* the cards and their kernel drivers, the installed libraries, and what the user sets for them */
++static BOOL get_gpus_stamp( char *stamp, size_t size )
++{
++    static const char *const variables[] =
++    {
++        "LIBGL_ALWAYS_SOFTWARE", "MESA_LOADER_DRIVER_OVERRIDE", "GALLIUM_DRIVER", "DRI_PRIME",
++        "LIBGL_DRIVERS_PATH", "__EGL_VENDOR_LIBRARY_FILENAMES", "__EGL_VENDOR_LIBRARY_DIRS",
++    };
++    char path[PATH_MAX], text[PATH_MAX], *end;
++    Dl_info info;
++    unsigned int i;
++
++    memset( stamp, 0, size );
++
++    /* an installed or updated library changes its directory, which is the C library's */
++    if (!dladdr( (void *)getenv, &info ) || !realpath( info.dli_fname, path )) return FALSE;
++    if (!(end = strrchr( path, '/' ))) return FALSE;
++    *end = 0;
++    add_path_to_stamp( stamp, size, path );
++    add_path_to_stamp( stamp, size, "/usr/share/glvnd/egl_vendor.d" );
++
++    for (i = 0; i < 8; i++)
++    {
++        static const char *const files[] = { "vendor", "device" };
++        unsigned int j;
++        ssize_t len;
++
++        for (j = 0; j < ARRAY_SIZE(files); j++)
++        {
++            int fd;
++
++            snprintf( path, sizeof(path), "/sys/class/drm/card%u/device/%s", i, files[j] );
++            if ((fd = open( path, O_RDONLY | O_CLOEXEC )) == -1) continue;
++            if ((len = read( fd, text, 16 )) > 0) add_to_stamp( stamp, size, "%.*s", (int)len, text );
++            close( fd );
++        }
++        snprintf( path, sizeof(path), "/sys/class/drm/card%u/device/driver", i );
++        if ((len = readlink( path, text, sizeof(text) )) > 0) add_to_stamp( stamp, size, "%.*s;", (int)len, text );
++    }
++
++    for (i = 0; i < ARRAY_SIZE(variables); i++)
++    {
++        const char *value = getenv( variables[i] );
++        add_to_stamp( stamp, size, "%s;", value ? value : "" );
++    }
++    return strlen( stamp ) < size - 1;  /* else something may be missing */
++}
++
++static HKEY open_saved_gpus( WCHAR *name, UINT size )
++{
++    static const WCHAR pathW[] = {'\\','R','e','g','i','s','t','r','y','\\','M','a','c','h','i','n','e',
++                                  '\\','S','o','f','t','w','a','r','e','\\','w','i','n','4','w','i','n','e',
++                                  '\\','O','p','e','n','G','L'};
++    const char *display = getenv( "DISPLAY" );
++
++    if (!display || !*display || strlen( display ) >= size) return 0;
++    asciiz_to_unicode( name, display );
++    return reg_create_key( NULL, pathW, sizeof(pathW), 0, NULL );
++}
++
++static BOOL load_saved_gpus( const char *stamp, struct list *gpus )
++{
++    char buffer[FIELD_OFFSET( KEY_VALUE_PARTIAL_INFORMATION, Data ) + sizeof(struct saved_gpus)];
++    KEY_VALUE_PARTIAL_INFORMATION *value = (void *)buffer;
++    struct saved_gpus saved;
++    WCHAR name[64];
++    ULONG size;
++    HKEY key;
++
++    if (!(key = open_saved_gpus( name, ARRAY_SIZE(name) ))) return FALSE;
++    size = query_reg_value( key, name, value, sizeof(buffer) );
++    NtClose( key );
++    if (size != sizeof(saved) || value->Type != REG_BINARY) return FALSE;
++    memcpy( &saved, value->Data, sizeof(saved) );
++    if (memcmp( saved.stamp, stamp, sizeof(saved.stamp) )) return FALSE;
++    if (!saved.count || saved.count > ARRAY_SIZE(saved.gpus)) return FALSE;
++
++    for (UINT i = 0; i < saved.count; i++)
++    {
++        struct gpu_info *gpu;
++
++        if (!(gpu = calloc( 1, sizeof(*gpu) ))) break;
++        saved.gpus[i].name[sizeof(saved.gpus[i].name) - 1] = 0;
++        gpu->name = strdup( saved.gpus[i].name );
++        gpu->pci_id = saved.gpus[i].pci_id;
++        gpu->uuid = saved.gpus[i].uuid;
++        gpu->memory = saved.gpus[i].memory;
++        list_add_tail( gpus, &gpu->entry );
++    }
++    TRACE( "%u remembered\n", saved.count );
++    return TRUE;
++}
++
++static void save_gpus( const char *stamp, const struct list *gpus )
++{
++    struct saved_gpus saved = {0};
++    struct gpu_info *gpu;
++    WCHAR name[64];
++    HKEY key;
++
++    memcpy( saved.stamp, stamp, sizeof(saved.stamp) );
++    LIST_FOR_EACH_ENTRY( gpu, gpus, struct gpu_info, entry )
++    {
++        struct saved_gpu *to = saved.gpus + saved.count;
++
++        if (saved.count == ARRAY_SIZE(saved.gpus) || !gpu->name || strlen( gpu->name ) >= sizeof(to->name)) return;
++        strcpy( to->name, gpu->name );
++        to->pci_id = gpu->pci_id;
++        to->uuid = gpu->uuid;
++        to->memory = gpu->memory;
++        saved.count++;
++    }
++    if (!saved.count || !(key = open_saved_gpus( name, ARRAY_SIZE(name) ))) return;
++    set_reg_value( key, name, REG_BINARY, &saved, sizeof(saved) );
++    NtClose( key );
++}
++
++#endif /* SONAME_LIBEGL */
++
+ BOOL get_opengl_gpus( struct list *gpus )
+ {
+ #ifdef SONAME_LIBEGL
+     struct egl_platform *egl;
++    char stamp[sizeof(((struct saved_gpus *)0)->stamp)];
++    BOOL remember = win4wine_external_shell() && get_gpus_stamp( stamp, sizeof(stamp) );
+ 
++    if (remember && load_saved_gpus( stamp, gpus )) return TRUE;
+     if (!__wine_get_opengl_driver( WINE_OPENGL_DRIVER_VERSION )) return FALSE;
+ 
+     LIST_FOR_EACH_ENTRY( egl, &devices_egl, struct egl_platform, entry )
+@@ -3852,6 +4020,7 @@ BOOL get_opengl_gpus( struct list *gpus )
+         gpu->memory = egl->video_memory;
+         list_add_tail( gpus, &gpu->entry );
+     }
++    if (remember) save_gpus( stamp, gpus );
+ #endif
+ 
+     return TRUE;

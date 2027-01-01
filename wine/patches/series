@@ -435,3 +435,4 @@ U0087-user32-wineboot-ask-before-session-end.patch
 L0123-wineboot-xp-end-program-dialog.patch
 L0124-ntdll-sparse-memory-without-huge-pages.patch
 L0125-server-small-registry-arrays.patch
+L0126-win32u-external-opengl-cards-remembered.patch
