@@ -2,7 +2,7 @@
 # Build Wine for a Debian 13 machine on another computer, in a Debian 13
 # container (Docker), and optionally copy it to that machine.
 #
-#   wine/container-build.sh [--release | --unpatched] [--jobs N] [--deploy HOST[:CHECKOUT]]
+#   wine/container-build.sh [--release | --unpatched | --arch i386] [--jobs N] [--deploy HOST[:CHECKOUT]]
 #
 # The container runs wine/build.sh on this checkout, so the build, its source
 # and its install are this checkout's .local/wine-{upstream,build,install},
@@ -17,6 +17,11 @@
 #   --unpatched    Wine as WineHQ made it, without our patches, in
 #                  .local/wine-{upstream,build,install}-unpatched: for running
 #                  probes on a new Wine version (not with --deploy)
+#   --arch i386    the 32-bit Wine for Debian 12 on processors without 64-bit mode
+#                  or without SSE2 (plans/no-sse2.md): a release, built in a 32-bit
+#                  Debian 12 container, in .local/wine-build-i386 and
+#                  .local/wine-install-i386. Its machine is i386's own: --deploy
+#                  refuses a computer with another architecture
 #   --jobs N       parallel compile jobs (default: the number of CPUs here)
 #   --deploy HOST[:CHECKOUT]
 #                  copy the install over ssh to HOST's checkout (default
@@ -38,6 +43,7 @@ install=$root/.local/wine-install
 log=$root/.local/wine-build.log
 release=()
 unpatched=
+arch=amd64
 while (($#)); do
     case $1 in
         --release)
@@ -48,6 +54,8 @@ while (($#)); do
             unpatched=-unpatched
             install=$root/.local/wine-install-unpatched
             log=$root/.local/wine-build-unpatched.log; shift ;;
+        --arch)
+            arch=${2:?--arch needs amd64 or i386}; shift 2 ;;
         --jobs) jobs=${2:?--jobs needs a number}; shift 2 ;;
         --deploy) deploy=${2:?--deploy needs a host}; shift 2 ;;
         -h|--help) sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
@@ -57,26 +65,45 @@ done
 [[ -z $unpatched || ( -z $deploy && ${#release[@]} == 0 ) ]] ||
     { echo '--unpatched goes with neither --release nor --deploy' >&2; exit 2; }
 
+case $arch in
+    amd64) base=debian:trixie ;;
+    i386)
+        [[ -z $unpatched && ${#release[@]} == 0 ]] || { echo '--arch i386 is always a patched release' >&2; exit 2; }
+        base=i386/debian:bookworm
+        image=${WIN4WINE_BUILD_IMAGE:-win4wine-wine-build:bookworm-i386}
+        install=$root/.local/wine-install-i386
+        log=$root/.local/wine-build-i386.log ;;
+    *) printf -- '--arch is amd64 or i386, not %s\n' "$arch" >&2; exit 2 ;;
+esac
+
 # The Wine build packages of scripts/setup.sh (Debian): keep these in step
 # with it, so that configure finds the same libraries as a build there.
 # The kernel headers come from trixie-backports: Debian 13's (6.12) have a
 # linux/ntsync.h without NTSYNC_IOC_EVENT_READ, and Wine then builds without
 # ntsync. The install still runs on 6.12, where /dev/ntsync is missing and
 # Wine keeps to the wineserver's synchronization.
-echo '>>> Preparing the Debian 13 build image'
-docker build -q -t "$image" - <<'EOF' >/dev/null
-FROM debian:trixie
-RUN echo 'deb http://deb.debian.org/debian trixie-backports main' > /etc/apt/sources.list.d/backports.list \
-    && apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        build-essential flex bison pkg-config git ca-certificates gettext \
-        libx11-dev libxext-dev libxrender-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libxcomposite-dev \
-        libfreetype-dev libfontconfig-dev libgnutls28-dev libgl-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev libcups2-dev libv4l-dev libsane-dev \
-        libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
-        gcc-mingw-w64-i686 gcc-mingw-w64-x86-64 g++-mingw-w64-i686 g++-mingw-w64-x86-64 \
-        golang-go \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -t trixie-backports linux-libc-dev \
-    && grep -q NTSYNC_IOC_EVENT_READ /usr/include/linux/ntsync.h \
-    && rm -rf /var/lib/apt/lists/*
+# Debian 12's i386 has neither the 64-bit MinGW in use nor a Go new enough for
+# w4w, which patches the source: that one is built first, out here.
+echo ">>> Preparing the build image ($base)"
+packages=(
+    build-essential flex bison pkg-config git ca-certificates gettext
+    libx11-dev libxext-dev libxrender-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libxcomposite-dev
+    libfreetype-dev libfontconfig-dev libgnutls28-dev libgl-dev libasound2-dev libpulse-dev libdbus-1-dev libudev-dev
+    libcups2-dev libv4l-dev libsane-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+    gcc-mingw-w64-i686 g++-mingw-w64-i686
+)
+add_backports='' from_backports=''
+if [[ $arch == amd64 ]]; then
+    packages+=(gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 golang-go)
+    add_backports="echo 'deb http://deb.debian.org/debian trixie-backports main' > /etc/apt/sources.list.d/backports.list &&"
+    from_backports='DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -t trixie-backports linux-libc-dev &&'
+    from_backports+=' grep -q NTSYNC_IOC_EVENT_READ /usr/include/linux/ntsync.h &&'
+fi
+docker build -q -t "$image" - <<EOF >/dev/null
+FROM $base
+RUN echo force-unsafe-io > /etc/dpkg/dpkg.cfg.d/unsafe-io && $add_backports apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ${packages[*]} && \
+    $from_backports rm -rf /var/lib/apt/lists/*
 EOF
 
 # The checkout at the same path inside, so that the paths in the build
@@ -89,11 +116,16 @@ mkdir -p "$root/.local"
 # A worktree's build copied from another checkout keeps that one's path
 # (srcdir): this checkout then goes there inside, or all would compile again.
 build=$root/.local/wine-build
+[[ $arch == amd64 ]] || build+=-$arch
 ((${#release[@]})) && build+=-release
 build+=$unpatched
 inside=$(sed -n 's|^srcdir = \(/.*\)/\.local/wine-upstream'"$unpatched"'$|\1|p' "$build/Makefile" 2>/dev/null || true)
 inside=${inside:-$root}
 ((${#release[@]})) && release=(-e WIN4WINE_RELEASE=1 -e "WINE_INSTALL=$inside/.local/wine-install-release")
+if [[ $arch == i386 ]]; then
+    "$root/w4w/build.sh" --path >/dev/null
+    release=(-e WIN4WINE_RELEASE=1 -e "WINE_BUILD=$inside/.local/wine-build-i386" -e "WINE_INSTALL=$inside/.local/wine-install-i386")
+fi
 docker run --rm --init \
     "${user[@]}" -e HOME=/tmp -e JOBS="$jobs" -e WIN4WINE_UNPATCHED="${unpatched:+1}" "${release[@]}" \
     -v "$root:$inside" -w "$inside" \
@@ -104,6 +136,8 @@ docker run --rm --init \
 host=${deploy%%:*}
 checkout=win4wine
 [[ $deploy != *:* ]] || checkout=${deploy#*:}
+[[ $(ssh "$host" dpkg --print-architecture) == "$arch" ]] ||
+    { printf '%s is not a Debian of the architecture %s\n' "$host" "$arch" >&2; exit 1; }
 patches=$(cat "$install/win4wine-patches")
 kind=$(cat "$install/win4wine-build")
 # The remote side, given the checkout and this install's patch digest and kind

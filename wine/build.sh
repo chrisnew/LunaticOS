@@ -13,11 +13,23 @@
 # WIN4WINE_UNPATCHED=1 builds Wine as WineHQ made it, without wine/patches/, to
 # see what a Wine version does by itself (plans/wine-12.md): everything of its
 # own, in .local/wine-{upstream,build,install}-unpatched.
+#
+# On a 32-bit Debian (i386) the same source becomes a plain 32-bit Wine, for
+# processors without 64-bit mode and also without SSE2, such as the Pentium III
+# and the Athlon XP (plans/no-sse2.md). It runs no 64-bit Windows programs.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
 source "$root/wine/upstream.env"
 unpatched=
 [[ ${WIN4WINE_UNPATCHED:-} != 1 ]] || unpatched=-unpatched
+# What the compiler here makes, not what the kernel is: a 32-bit container runs on a 64-bit one.
+archs=(i386 x86_64) wrap=()
+if [[ $(gcc -dumpmachine) == i?86-* ]]; then
+    archs=(i386) wrap=(setarch i686)
+    # Wine 12 compiles its 32-bit modules with -msse2 when the compiler takes
+    # it. It is only a compiler flag: without it they run on every i686.
+    export ac_cv_i386_cflags__msse2=no
+fi
 src=${WINE_SOURCE:-$root/.local/wine-upstream$unpatched}
 kind=debug flags=() install_flags=()
 if [[ ${WIN4WINE_RELEASE:-} == 1 ]]; then
@@ -61,8 +73,9 @@ for version in {33..43}; do extra+=("--disable-d3dx10_$version"); done
 for version in {33..38} {40..42} 46; do extra+=("--disable-d3dcompiler_$version"); done
 # New WoW64: 64-bit Unix libraries only, with i386 and x86_64 PE modules, so
 # the host needs no i386 libraries and runs 32-bit and 64-bit applications.
+# (On i386: 32-bit Unix libraries and i386 PE modules.)
 echo '>>> Configuring'
-"$src/configure" --prefix="$install" --enable-archs=i386,x86_64 --without-wayland --disable-tests "${extra[@]}" \
+"${wrap[@]}" "$src/configure" --prefix="$install" --enable-archs="$(IFS=,; echo "${archs[*]}")" --without-wayland --disable-tests "${extra[@]}" \
     "${flags[@]}"
 # Without it Wine still builds, and XP has no printers.
 grep -q '^#define SONAME_LIBCUPS' include/config.h ||
@@ -87,8 +100,12 @@ grep -q '^#define SONAME_LIBV4L2' include/config.h ||
     { echo 'Wine would have no scanners: install libsane-dev' >&2; exit 1; }
 # Without MinGW's C++ compiler icu.dll is left out, and most programs for .NET 5
 # and later do not start.
-grep -q '^CXX_PE_ARCHS = .*x86_64' Makefile ||
+grep -q "^CXX_PE_ARCHS = .*${archs[-1]}" Makefile ||
     { echo 'Wine would have no icu.dll: install g++-mingw-w64-i686 and g++-mingw-w64-x86-64' >&2; exit 1; }
+if [[ ${archs[*]} == i386 ]] && grep -q -- '-msse2' Makefile; then
+    echo 'Wine would need a processor with SSE2: configure put -msse2 into its flags' >&2
+    exit 1
+fi
 if [[ -n ${WIN4WINE_PROGRESS:-} ]]; then
     # For w4w progress: the compiler runs that make has left to do
     echo '>>> Counting the files to compile'
@@ -103,13 +120,13 @@ if [[ $(cat .win4wine-ntsync 2>/dev/null) != "$ntsync_stamp" ]]; then
     rm -f dlls/ntdll/unix/sync.o server/inproc_sync.o
     echo "$ntsync_stamp" > .win4wine-ntsync
 fi
-make -j"${JOBS:-6}"
+"${wrap[@]}" make -j"${JOBS:-6}"
 echo '>>> Installing'
-make install "${install_flags[@]}"
+"${wrap[@]}" make install "${install_flags[@]}"
 # Isolate Wine's themed controls from the XP common-control module. Since
 # Wine 11 they are in comctl32_v6; comctl32 is the version 5 module.
 # Both architectures: 64-bit applications in the session load it too.
-for arch in i386 x86_64; do
+for arch in "${archs[@]}"; do
     controls_tmp=$(mktemp "$install/lib/wine/$arch-windows/win4wine-controls.dll.XXXXXX")
     cp -p -- "$install/lib/wine/$arch-windows/comctl32_v6.dll" "$controls_tmp"
     mv -f -- "$controls_tmp" "$install/lib/wine/$arch-windows/win4wine-controls.dll"
