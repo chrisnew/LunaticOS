@@ -359,6 +359,18 @@ try:
     dock.change_property(atom('_NET_WM_STRUT_PARTIAL'), Xatom.CARDINAL, 32, [0, 0, 0, 40] + [0] * 8)
     dump('strut')
 
+    # Nothing was active when it was locked: the desktop gets the keyboard, and
+    # _NET_ACTIVE_WINDOW names it, or Wine's foreground does not follow.
+    message(dock, '_NET_ACTIVE_WINDOW', [1])
+    settle()
+    lock = make('lock', 0, 0, g.width, g.height, override=True, mapped=False)
+    lock.change_property(atom('_WIN4WINE_LOCK'), Xatom.CARDINAL, 32, [1])
+    lock.map()
+    settle()
+    lock.destroy()
+    dump('unlocked with the taskbar focused')
+    message(c, '_NET_ACTIVE_WINDOW', [1])
+    settle()
     popup = make('popup', 200, 200, 100, 100, 'DV2ControlHost', hwnd=0x40)
     dump('popup')
     # The Start menu closes while the WM has yet to read that it is to be active: it stays

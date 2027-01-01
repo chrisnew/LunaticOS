@@ -2150,6 +2150,17 @@ static int left_the_shell(const struct client *c)
     return c && c->kind == KIND_DOCK && left_shell.until && now_ms() < left_shell.until && active == left_shell.window;
 }
 
+/* Give XP's desktop W the keyboard, though the user did not click it. No task
+ * is active, but _NET_ACTIVE_WINDOW names the desktop: Win32's foreground
+ * follows it (the foreground window's thread in winex11 sets it, past Wine's
+ * foreground lock). With 0 the minimized window stayed the foreground window
+ * and took the keys. A click on the desktop activates it in Win32 itself. */
+static void focus_desktop(xcb_window_t w)
+{
+    focus_shell(w, XCB_CURRENT_TIME);
+    set_one(root, A._NET_ACTIVE_WINDOW, XCB_ATOM_WINDOW, w);
+}
+
 /* Focus the topmost client that is shown, or else XP's desktop, or
  * nothing: XP activates the next window in its Z-order when the active one
  * goes, which is the one used last, as activating a window raises it. (The
@@ -2175,13 +2186,7 @@ static void focus_visible(void)
     for (int i = 0; i < client_count; i++)
         if (clients[i]->kind == KIND_DESKTOP)
         {
-            /* No task is active, but _NET_ACTIVE_WINDOW names the desktop:
-             * Win32's foreground follows it (the foreground window's thread
-             * in winex11 sets it, past Wine's foreground lock). With 0 the
-             * minimized window stayed the foreground window and took the
-             * keys. A click on the desktop activates it in Win32 itself. */
-            focus_shell(clients[i]->id, XCB_CURRENT_TIME);
-            set_one(root, A._NET_ACTIVE_WINDOW, XCB_ATOM_WINDOW, clients[i]->id);
+            focus_desktop(clients[i]->id);
             return;
         }
     xcb_set_input_focus(conn, REVERT_TO_POINTER_ROOT, root, XCB_CURRENT_TIME);
@@ -2197,7 +2202,8 @@ static void lock_gone(void)
     if (!c || c->hidden)
         for (int i = 0; i < client_count; i++)
             if (clients[i]->kind == KIND_DESKTOP) c = clients[i];
-    if (c && !c->hidden) focus(c->id);
+    if (c && c->kind == KIND_DESKTOP) focus_desktop(c->id);
+    else if (c && !c->hidden) focus(c->id);
     else focus_visible();
 }
 
