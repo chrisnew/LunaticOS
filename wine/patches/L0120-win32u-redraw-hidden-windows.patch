@@ -1,0 +1,56 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] win32u: Do not ask the server to redraw hidden windows
+
+Purpose: programs update the controls of pages that are not shown, as XP's
+Task Manager does with all its number fields.
+Wine before: RedrawWindow went to the server to mark the window, and again to
+ask what there is to paint and erase, up to four requests.
+Change: when the window or a parent of it in this process is hidden, it returns
+at once. The server's redraw_window does nothing for a window that is not
+visible, and its get_update_region finds nothing there.
+Evidence: Wine's win, msg, dce and edit tests, 32 and 64 bit, give the same
+results as before.
+Scope: every session.
+Upstream: good: the same result without the requests.
+---
+ dlls/win32u/dce.c | 20 ++++++++++++++++++++
+ 1 file changed, 20 insertions(+)
+
+diff --git a/dlls/win32u/dce.c b/dlls/win32u/dce.c
+index 30e5ab8..34f2d4a 100644
+--- a/dlls/win32u/dce.c
++++ b/dlls/win32u/dce.c
+@@ -2018,6 +2018,24 @@ static void update_now( HWND hwnd, UINT rdw_flags )
+     }
+ }
+ 
++/* win4wine: TRUE if HWND or a parent of it is a hidden window of this process.
++ * The server has nothing to do for it then, neither to mark nor to paint. */
++static BOOL is_hidden_here( HWND hwnd )
++{
++    WND *win;
++    DWORD style;
++
++    while (hwnd)
++    {
++        if (!(win = get_win_ptr( hwnd )) || win == WND_DESKTOP || win == WND_OTHER_PROCESS) return FALSE;
++        style = win->dwStyle;
++        hwnd = win->parent;
++        release_win_ptr( win );
++        if (!(style & WS_VISIBLE)) return TRUE;
++    }
++    return FALSE;
++}
++
+ /***********************************************************************
+  *           NtUserRedrawWindow (win32u.@)
+  */
+@@ -2045,6 +2063,8 @@ BOOL WINAPI NtUserRedrawWindow( HWND hwnd, const RECT *rect, HRGN hrgn, UINT fla
+     /* process pending expose events before painting */
+     if (flags & RDW_UPDATENOW) check_for_events( QS_PAINT );
+ 
++    if (is_hidden_here( hwnd )) return TRUE;
++
+     if (rect && !hrgn)
+     {
+         RECT ordered = *rect;
