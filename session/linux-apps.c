@@ -1260,14 +1260,12 @@ static void save_relaunch(const Menu *m, GHashTable *links, GHashTable *found)
 
 static bool same_contents(const char *a, const char *b)
 {
-    char *x, *y;
+    char *x = NULL, *y = NULL;
     gsize nx, ny;
     bool same = g_file_get_contents(a, &x, &nx, NULL) && g_file_get_contents(b, &y, &ny, NULL) && nx == ny &&
                 !memcmp(x, y, nx);
-    if (same) {
-        g_free(x);
-        g_free(y);
-    }
+    g_free(x);
+    g_free(y);
     return same;
 }
 
