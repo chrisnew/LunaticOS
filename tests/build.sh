@@ -258,5 +258,6 @@ compile "$out/static-face-colour-test.exe" "$root/tests/static-face-colour.c" -l
 compile "$out/menu-owner-draw-test.exe" -Wno-unused-parameter -Wno-missing-field-initializers "$root/tests/menu-owner-draw.c" -lcomctl32 -lgdi32 -luser32
 compile "$out/minimized-menu-test.exe" -Wno-unused-parameter -Wno-missing-field-initializers "$root/tests/minimized-menu.c" -luser32
 compile "$out/richedit-repaint-test.exe" "$root/tests/richedit-repaint.c" -luser32 -lgdi32
+compile "$out/track-mouse-leave-test.exe" "$root/tests/track-mouse-leave.c" -luser32 -lgdi32
 
 for pid in "${started[@]}"; do wait "$pid"; done

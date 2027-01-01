@@ -293,6 +293,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/menu-owner-draw.c` | The room an owner-drawn menu item gets next to ordinary ones, and what a status bar repaints when it moves (Wine U0095, U0098); with `WIN4WINE_EXTERNAL_SHELL=1`; PASS on Windows 2000, XP and 7 |
 | `tests/minimized-menu.c` | The items that can be chosen and the default one in a window's menu: normal, maximized, minimized (Wine U0099); with `WIN4WINE_EXTERNAL_SHELL=1`; PASS on Windows 2000, XP and 7 |
 | `tests/richedit-repaint.c` | What is repainted around a rich edit control (Wine U0102); with `WIN4WINE_EXTERNAL_SHELL=1`; PASS on Windows 2000, XP and 7 |
+| `tests/track-mouse-leave.c` | `WM_MOUSELEAVE` for a child that is `HTTRANSPARENT` under the mouse (Wine U0103). Moves the pointer; PASS on Windows too |
 | `tests/*.c` | Probes of public APIs. The same program runs on Wine and on a real XP and the numbers are compared (DPI: `dpi-metrics.c`, `char-widths-dpi.c`, `caption-glyph-dpi.c`, `text-bits-dpi.c`) |
 
 ## Installing by hand

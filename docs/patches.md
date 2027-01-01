@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 455 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 456 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023, L0044) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0078, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0100, L0101, L0113, L0114, L0110, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, U0042, L0115, L0058, L0061, U0011, U0012, U0013, U0045, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075, L0076, L0079, L0085, L0086, L0087, L0081, L0083, L0089, L0094, L0095, L0097, L0084, L0090, L0070, L0071, L0072, L0073, L0074, L0077, U0048, U0049, U0052, U0053, U0054, U0055, U0056, U0058, U0059, U0060, U0061, U0062, U0065, U0068, U0072, U0073, U0074, U0075, U0078, U0085, L0117, L0118, L0119, L0120, L0121, L0122, L0124, L0125, U0089, U0090, U0091, U0092, U0095, U0096, U0100), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0078, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0100, L0101, L0113, L0114, L0110, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, U0042, L0115, L0058, L0061, U0011, U0012, U0013, U0045, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075, L0076, L0079, L0085, L0086, L0087, L0081, L0083, L0089, L0094, L0095, L0097, L0084, L0090, L0070, L0071, L0072, L0073, L0074, L0077, U0048, U0049, U0052, U0053, U0054, U0055, U0056, U0058, U0059, U0060, U0061, U0062, U0065, U0068, U0072, U0073, U0074, U0075, U0078, U0085, L0117, L0118, L0119, L0120, L0121, L0122, L0124, L0125, U0089, U0090, U0091, U0092, U0095, U0096, U0100, U0103), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024, U0087 and L0123 only take effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -628,6 +628,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0100 | win32u: a window that has only a big icon shows the icon's small picture in its title bar, and the pushed button that `DrawCaptionTemp` draws is checkered in the scheme's own colours. From upstream, adapted | no | maybe |
 | U0101 | wineboot: no window "The Wine configuration is being updated" over the Welcome screen at the first logon after an update; the session asks for it with the variable. From upstream | `WIN4WINE_NO_UPDATE_WINDOW` | no |
 | U0102 | riched20: `EM_SETRECT` repaints all of the control, and a control with a border has its parent repaint around it when it moves, as on Windows (`tests/richedit-repaint.c`). From upstream | yes | no |
+| U0103 | win32u: a child window that answers `HTTRANSPARENT` under the mouse gets its `WM_MOUSELEAVE`, and another window's request does not end its tracking. XP's taskbar buttons stayed highlighted until the next logon after a quick move off them (`tests/track-mouse-leave.c`). From upstream | no | maybe |
 
 ## Order
 
@@ -904,7 +905,8 @@ The sorting so far:
     U0085 (an interface's speed is right for every program; the name function is undocumented, and the wireless rate uses an old ioctl),
     L0118 (kept font caches: right for every program, but the 10 seconds are a guess, and another process's change of a font is noticed only after them),
     U0093 (measured on XP only; without the check for the XP session, after a measurement on a later Windows),
-    U0100 (measured on Windows, but not for an icon that is not shared, and two fixes to split).
+    U0100 (measured on Windows, but not for an icon that is not shared, and two fixes to split),
+    U0103 (measured on Windows 7, but it goes by the last mouse message, and one case still differs).
 - **Not for upstream:** what exists for XP's shell or for LunaticOS's own mechanisms: L0128 (a message of our window manager), L0127 (our window manager and the proxy's frames split the X focus from Win32's foreground), L0126 (a registry key of LunaticOS; upstream may rather ask in a process of its own), 0012, 0013, 0014 (XP's explorer and its
   waits), 0015 and 0016 (XP's Display Properties), 0019 (the opt-in itself), 0024, U0087, L0123, U0101 (a variable of our session), U0088 (the taskbar's restore, in what 0200 made of it), 0025, 0026, 0159, L0031 and L0080 (the session, the WM
   and the proxy), 0107 (prefixes that hold Windows 7's shell registrations), 0144 (allows every program: a workaround), 0145 (XP's

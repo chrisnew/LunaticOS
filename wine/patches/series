@@ -453,3 +453,4 @@ U0099-win32u-external-minimized-system-menu.patch
 U0100-win32u-caption-icon-and-pushed-colors.patch
 U0101-wineboot-no-update-window.patch
 U0102-riched20-external-repaint.patch
+U0103-win32u-track-mouse-leave-transparent-child.patch
