@@ -1,0 +1,162 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] ntdll: Keep huge pages away from sparse tables and stacks
+
+Purpose: the desktop's programs take less memory on a PC with 2 GB.
+Wine before: the page protection table, the blocks of view and file descriptor
+entries and the thread stacks are megabytes in size, and a few kB of them are
+used. With transparent huge pages switched on for everything, as in Debian,
+the first byte written there took 2 MB.
+Change: this memory is marked with MADV_NOHUGEPAGE. Heaps, images and what
+programs allocate still get huge pages.
+Evidence: an XP session on an EeePC (Linux 7.3) had 48 MB in such mappings of
+its 14 processes, of which a few hundred kB held anything but zeros.
+Scope: every program.
+Upstream: good: the same memory with less of it resident; needs no new test.
+---
+ dlls/ntdll/unix/server.c       |  3 +--
+ dlls/ntdll/unix/sync.c         |  4 ++--
+ dlls/ntdll/unix/unix_private.h |  1 +
+ dlls/ntdll/unix/virtual.c      | 31 ++++++++++++++++++++++++++-----
+ 4 files changed, 30 insertions(+), 9 deletions(-)
+
+diff --git a/dlls/ntdll/unix/server.c b/dlls/ntdll/unix/server.c
+index e934327..eeff5ce 100644
+--- a/dlls/ntdll/unix/server.c
++++ b/dlls/ntdll/unix/server.c
+@@ -1108,8 +1108,7 @@ static BOOL add_fd_to_cache( HANDLE handle, int fd, enum server_fd_type type,
+         if (!entry) fd_cache[0] = fd_cache_initial_block;
+         else
+         {
+-            void *ptr = anon_mmap_alloc( FD_CACHE_BLOCK_SIZE * sizeof(union fd_cache_entry),
+-                                         PROT_READ | PROT_WRITE );
++            void *ptr = anon_mmap_alloc_table( FD_CACHE_BLOCK_SIZE * sizeof(union fd_cache_entry) );
+             if (ptr == MAP_FAILED) return FALSE;
+             fd_cache[entry] = ptr;
+         }
+diff --git a/dlls/ntdll/unix/sync.c b/dlls/ntdll/unix/sync.c
+index 8e8c63e..cdbbc7b 100644
+--- a/dlls/ntdll/unix/sync.c
++++ b/dlls/ntdll/unix/sync.c
+@@ -582,7 +582,7 @@ static struct inproc_sync *cache_inproc_sync( HANDLE handle, struct inproc_sync
+         else
+         {
+             static const size_t size = INPROC_SYNC_CACHE_BLOCK_SIZE * sizeof(struct inproc_sync);
+-            void *ptr = anon_mmap_alloc( size, PROT_READ | PROT_WRITE );
++            void *ptr = anon_mmap_alloc_table( size );
+             if (ptr == MAP_FAILED) return sync;
+             inproc_sync_cache[entry] = ptr;
+         }
+@@ -3494,7 +3494,7 @@ static union tid_alert_entry *get_tid_alert_entry( HANDLE tid )
+     if (!tid_alert_blocks[block_idx])
+     {
+         static const size_t size = TID_ALERT_BLOCK_SIZE * sizeof(union tid_alert_entry);
+-        void *ptr = anon_mmap_alloc( size, PROT_READ | PROT_WRITE );
++        void *ptr = anon_mmap_alloc_table( size );
+         if (ptr == MAP_FAILED) return NULL;
+         if (InterlockedCompareExchangePointer( (void **)&tid_alert_blocks[block_idx], ptr, NULL ))
+             munmap( ptr, size ); /* someone beat us to it */
+diff --git a/dlls/ntdll/unix/unix_private.h b/dlls/ntdll/unix/unix_private.h
+index 339cead..77578ce 100644
+--- a/dlls/ntdll/unix/unix_private.h
++++ b/dlls/ntdll/unix/unix_private.h
+@@ -318,6 +318,7 @@ extern NTSTATUS system_time_precise( void *args );
+ 
+ extern void *anon_mmap_fixed( void *start, size_t size, int prot, int flags );
+ extern void *anon_mmap_alloc( size_t size, int prot );
++extern void *anon_mmap_alloc_table( size_t size );
+ extern void virtual_init(void);
+ extern ULONG_PTR get_system_affinity_mask(void);
+ extern UINT_PTR get_host_page_size(void);
+diff --git a/dlls/ntdll/unix/virtual.c b/dlls/ntdll/unix/virtual.c
+index b86bef7..aaf5ad4 100644
+--- a/dlls/ntdll/unix/virtual.c
++++ b/dlls/ntdll/unix/virtual.c
+@@ -310,6 +310,24 @@ void *anon_mmap_alloc( size_t size, int prot )
+     return mmap( NULL, size, prot, MAP_PRIVATE | MAP_ANON, -1, 0 );
+ }
+ 
++/* Keep transparent huge pages away from memory that is large but mostly never touched:
++ * the first byte written there would take 2 MB at once. */
++static void no_huge_pages( void *base, size_t size )
++{
++#ifdef MADV_NOHUGEPAGE
++    madvise( base, size, MADV_NOHUGEPAGE );
++#endif
++}
++
++/* allocate anonymous memory for a table of our own that is filled sparsely */
++void *anon_mmap_alloc_table( size_t size )
++{
++    void *ptr = anon_mmap_alloc( size, PROT_READ | PROT_WRITE );
++
++    if (ptr != MAP_FAILED) no_huge_pages( ptr, size );
++    return ptr;
++}
++
+ static inline UINT_PTR make_mem_area( void *base, enum area_state state )
+ {
+     return (UINT_PTR)base | state;
+@@ -1077,7 +1095,7 @@ static BOOL alloc_pages_vprot( const void *addr, size_t size )
+     for (i = idx >> pages_vprot_shift; i < (end + pages_vprot_mask) >> pages_vprot_shift; i++)
+     {
+         if (pages_vprot[i]) continue;
+-        if ((ptr = anon_mmap_alloc( pages_vprot_mask + 1, PROT_READ | PROT_WRITE )) == MAP_FAILED)
++        if ((ptr = anon_mmap_alloc_table( pages_vprot_mask + 1 )) == MAP_FAILED)
+         {
+             ERR( "anon mmap error %s for vprot table, size %08lx\n", strerror(errno), pages_vprot_mask + 1 );
+             return FALSE;
+@@ -1551,7 +1569,7 @@ static struct file_view *alloc_view(void)
+     }
+     if (view_block_start == view_block_end)
+     {
+-        void *ptr = anon_mmap_alloc( view_block_size, PROT_READ | PROT_WRITE );
++        void *ptr = anon_mmap_alloc_table( view_block_size );
+         if (ptr == MAP_FAILED) return NULL;
+         view_block_start = ptr;
+         view_block_end = view_block_start + view_block_size / sizeof(*view_block_start);
+@@ -3500,7 +3518,7 @@ void virtual_init(void)
+     host_addr_space_limit = get_host_addr_space_limit();
+     TRACE( "host addr space limit: %p\n", host_addr_space_limit );
+ 
+-    mem_areas = anon_mmap_alloc( mem_areas_size * sizeof(*mem_areas), PROT_READ | PROT_WRITE );
++    mem_areas = anon_mmap_alloc_table( mem_areas_size * sizeof(*mem_areas) );
+     memcpy( mem_areas, initial_mem_areas, mem_areas_count * sizeof(*mem_areas) );
+ 
+     if (preload_info) for (int i = 0; preload_info[i].size; i++)
+@@ -3532,10 +3550,10 @@ void virtual_init(void)
+     pages_vprot = calloc( pages_vprot_size, sizeof(*pages_vprot) );
+     assert( pages_vprot != NULL );
+ #else
+-    pages_vprot = anon_mmap_alloc( 1U << (32 - page_shift), PROT_READ | PROT_WRITE );
++    pages_vprot = anon_mmap_alloc_table( 1U << (32 - page_shift) );
+     assert( pages_vprot != MAP_FAILED );
+ #endif
+-    view_block_start = anon_mmap_alloc( view_block_size, PROT_READ | PROT_WRITE );
++    view_block_start = anon_mmap_alloc_table( view_block_size );
+     view_block_end = view_block_start + view_block_size / sizeof(*view_block_start);
+     assert( view_block_start != MAP_FAILED );
+ 
+@@ -4000,6 +4018,7 @@ struct thread_data *virtual_alloc_first_thread_data(void)
+     status = create_view( &view, ptr, size, VPROT_READ | VPROT_WRITE | VPROT_COMMITTED );
+     assert( !status );
+     VIRTUAL_DEBUG_DUMP_VIEW( view );
++    no_huge_pages( ptr, size );
+ 
+     thread_data = init_thread_data( view->base );
+     pthread_setspecific( thread_data_key, thread_data );
+@@ -4113,6 +4132,7 @@ struct thread_data *virtual_alloc_thread_data(void)
+     status = map_view( &view, NULL, size, 0, VPROT_READ | VPROT_WRITE | VPROT_COMMITTED, limit_4g, 0, 0 );
+     if (!status)
+     {
++        no_huge_pages( view->base, view->size );
+         data = init_thread_data( view->base );
+         VIRTUAL_DEBUG_DUMP_VIEW( view );
+     }
+@@ -4366,6 +4386,7 @@ NTSTATUS virtual_alloc_thread_stack( INITIAL_TEB *stack, ULONG_PTR limit_low, UL
+     status = map_view( &view, NULL, size, 0, VPROT_READ | VPROT_WRITE | VPROT_COMMITTED,
+                        limit_low, limit_high, 0 );
+     if (status != STATUS_SUCCESS) goto done;
++    no_huge_pages( view->base, view->size );
+ 
+ #ifdef VALGRIND_STACK_REGISTER
+     VALGRIND_STACK_REGISTER( view->base, (char *)view->base + view->size );
