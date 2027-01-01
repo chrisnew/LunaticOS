@@ -289,6 +289,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/read-terminate.c` | Whether urlmon keeps count of a download that ends while it is read (Wine U0089): prints the references before and after, 4 and 3 in both cases |
 | `tests/mime-filter.c` | Which type a program is told for a file that goes through a MIME filter, and whether the filter and the file are free afterwards (Wine U0090, U0091) |
 | `tests/drop-effects.c` | What `DoDragDrop` makes of a target's answer that the source did not offer (Wine U0092): one line per drag, to compare with XP's. Moves the pointer by itself |
+| `tests/static-face-colour.c` | Which pixels of a picture a static control leaves out, in common controls 5 and 6 (Wine U0093); with `WIN4WINE_EXTERNAL_SHELL=1`; PASS on XP too |
 | `tests/*.c` | Probes of public APIs. The same program runs on Wine and on a real XP and the numbers are compared (DPI: `dpi-metrics.c`, `char-widths-dpi.c`, `caption-glyph-dpi.c`, `text-bits-dpi.c`) |
 
 ## Installing by hand

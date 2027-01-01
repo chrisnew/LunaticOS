@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 445 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 446 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -617,6 +617,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0090 | urlmon: a program is told the type that a MIME filter gives its output (`BINDSTATUS_FILTERREPORTMIMETYPE`): the page that XP's desktop shows while its icons are hidden opened in a window of its own (`tests/mime-filter.c`). From upstream | no | good |
 | U0091 | urlmon: a MIME filter is freed when the download is done. The file of XP's desktop page stayed open, so the shell could not write it again and the old wallpaper stayed (`tests/mime-filter.c`). From upstream | no | good |
 | U0092 | ole32: `DROPEFFECT_SCROLL` stays in the effect of a drag, as in XP, where it is not one of those that the source allows. The Recycle Bin could not be moved on the desktop (`tests/drop-effects.c`). From upstream | no | good |
+| U0093 | comctl32: the version 6 static control leaves the pixels in the 3D face colour out of its picture, as on XP: the monitors in System Properties and on Display Properties' Screen Saver tab stood in a beige box (`tests/static-face-colour.c`). From upstream | XP session | maybe |
 
 ## Order
 
@@ -889,7 +890,8 @@ The sorting so far:
     way),
     U0084 (the user of a process, undocumented functions; the Linux processes and the session's lock and end would stay here),
     U0085 (an interface's speed is right for every program; the name function is undocumented, and the wireless rate uses an old ioctl),
-    L0118 (kept font caches: right for every program, but the 10 seconds are a guess, and another process's change of a font is noticed only after them).
+    L0118 (kept font caches: right for every program, but the 10 seconds are a guess, and another process's change of a font is noticed only after them),
+    U0093 (measured on XP only; without the check for the XP session, after a measurement on a later Windows).
 - **Not for upstream:** what exists for XP's shell or for LunaticOS's own mechanisms: L0128 (a message of our window manager), L0127 (our window manager and the proxy's frames split the X focus from Win32's foreground), L0126 (a registry key of LunaticOS; upstream may rather ask in a process of its own), 0012, 0013, 0014 (XP's explorer and its
   waits), 0015 and 0016 (XP's Display Properties), 0019 (the opt-in itself), 0024, U0087, L0123, U0088 (the taskbar's restore, in what 0200 made of it), 0025, 0026, 0159, L0031 and L0080 (the session, the WM
   and the proxy), 0107 (prefixes that hold Windows 7's shell registrations), 0144 (allows every program: a workaround), 0145 (XP's

@@ -254,5 +254,6 @@ compile "$out/suspend-while-calling-test.exe" "$root/tests/suspend-while-calling
 compile "$out/read-terminate-test.exe" "$root/tests/read-terminate.c" -lurlmon -lole32 -luuid
 compile "$out/mime-filter-test.exe" "$root/tests/mime-filter.c" -lurlmon -lole32 -luuid
 compile "$out/drop-effects-test.exe" "$root/tests/drop-effects.c" -lole32 -luuid
+compile "$out/static-face-colour-test.exe" "$root/tests/static-face-colour.c" -lcomctl32 -lgdi32 -luser32
 
 for pid in "${started[@]}"; do wait "$pid"; done
