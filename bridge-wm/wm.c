@@ -189,7 +189,7 @@ struct client
     X_(_NET_WM_WINDOW_TYPE_DESKTOP) X_(_NET_WM_WINDOW_TYPE_DOCK) X_(_NET_WM_ICON) X_(_NET_FRAME_EXTENTS) \
     X_(_NET_CLOSE_WINDOW) X_(_NET_WM_STRUT) X_(_NET_WM_STRUT_PARTIAL) X_(_WIN4WINE_CLASS) X_(_WIN4WINE_HWND) \
     X_(WM_STATE) X_(WM_PROTOCOLS) X_(WM_TAKE_FOCUS) X_(WM_DELETE_WINDOW) X_(WM_CHANGE_STATE) \
-    X_(_MOTIF_WM_HINTS) X_(_WIN4WINE_LOCK) X_(_NET_WM_PING) X_(_NET_WM_PID) \
+    X_(_MOTIF_WM_HINTS) X_(_WIN4WINE_LOCK) X_(_WIN4WINE_END_MENU) X_(_NET_WM_PING) X_(_NET_WM_PID) \
     X_(_NET_WM_USER_TIME) X_(_NET_WM_MOVERESIZE)
 
 static struct
@@ -232,6 +232,7 @@ static int covered_count, covered_capacity;
 /* The lock screen's override-redirect window (greeter/xp-lock.c), 0 without one */
 static xcb_window_t lock_window;
 static xcb_window_t lock_top; /* the window keep_lock put on top: it, or a screen saver */
+static xcb_window_t menus_ended; /* the lock screen or screen saver that end_menus ran for */
 
 static int cascade_slot;
 static struct
@@ -1407,23 +1408,70 @@ static int is_screen_saver(const struct client *c)
     return c->kind == KIND_NORMAL && length > 4 && !strcasecmp(c->wm_class + length - 4, ".scr");
 }
 
-/* Keep the lock screen above every window, whatever is mapped or raised,
- * except a screen saver that covers the screen: that one stays above it. */
-static void keep_lock(void)
+/* A screen saver's window that covers the screen, 0 without one. */
+static xcb_window_t covering_saver(void)
 {
-    xcb_get_geometry_reply_t *g;
-    int covering = 0, count;
-    xcb_window_t *children, above = XCB_NONE;
-    if (!lock_window || !(g = get_geometry(root))) return;
-    for (int i = 0; i < client_count; i++)
+    xcb_get_geometry_reply_t *g = NULL;
+    xcb_window_t saver = XCB_NONE;
+    for (int i = 0; i < client_count && !saver; i++)
     {
         struct client *c = clients[i];
-        if (!c->hidden && is_screen_saver(c) && c->geometry[2] >= g->width && c->geometry[3] >= g->height)
-            covering = 1;
+        if (c->hidden || !is_screen_saver(c)) continue;
+        if (!g && !(g = get_geometry(root))) break;
+        if (c->geometry[2] >= g->width && c->geometry[3] >= g->height) saver = c->id;
     }
     free(g);
+    return saver;
+}
+
+static void focus_visible(void);
+
+/* End the menus that Wine's programs have open. A menu holds the pointer: the
+ * mouse did not reach a screen saver that started meanwhile, and the lock
+ * screen could not take it. Wine ends a menu by itself only when its window
+ * loses the X focus while it has the foreground, which a taskbar button's menu
+ * never has. Wine patch L0128 answers the message; a menu of a menu bar without
+ * an open popup has no window of its own, so every Wine window gets it. The
+ * Start menu is no such menu: Explorer closes it when it loses the keyboard. A
+ * screen saver takes that as it is activated; the lock screen only grabs it,
+ * and the Start menu was still open after unlocking. */
+static void end_menus(void)
+{
+    int start_menu = 0;
+    for (int i = 0; i < client_count; i++)
+        if (clients[i]->hwnd && !clients[i]->hidden)
+            send_client_message(clients[i]->id, A._WIN4WINE_END_MENU, 0, 0, 0, 0, 0);
+    for (int i = 0; i < unmanaged_count; i++)
+    {
+        xcb_get_property_reply_t *r = get_property(unmanaged[i], A._WIN4WINE_CLASS, XCB_GET_PROPERTY_TYPE_ANY, 8);
+        if (r && xcb_get_property_value_length(r) >= 6 && !memcmp(xcb_get_property_value(r), "#32768", 6))
+            send_client_message(unmanaged[i], A._WIN4WINE_END_MENU, 0, 0, 0, 0, 0);
+        free(r);
+    }
+    for (int i = 0; i < client_count; i++)
+        if (clients[i]->kind == KIND_POPUP && !clients[i]->hidden) start_menu = 1;
+    if (lock_window && start_menu) focus_visible();
+}
+
+/* Keep the lock screen and a screen saver that covers the screen above every
+ * window, whatever is mapped or raised (a menu that was open when the screen
+ * saver started stayed above it); the screen saver above the lock screen. */
+static void keep_lock(void)
+{
+    xcb_window_t saver = covering_saver(), *children, above = XCB_NONE;
+    int count;
     lock_top = lock_window;
-    if (!covering)
+    if (!lock_window && !saver)
+    {
+        menus_ended = XCB_NONE;
+        return;
+    }
+    if (menus_ended != (lock_window ? lock_window : saver))
+    {
+        menus_ended = lock_window ? lock_window : saver;
+        end_menus();
+    }
+    if (!saver)
     {
         configure_stack(lock_window, XCB_STACK_MODE_ABOVE);
         return;
@@ -1448,7 +1496,7 @@ static void keep_lock(void)
         above = c->id;
     }
     free(children);
-    if (above)
+    if (above && lock_window)
     {
         uint32_t list[2] = {above, XCB_STACK_MODE_BELOW};
         xcb_configure_window(conn, lock_window, XCB_CONFIG_WINDOW_SIBLING | XCB_CONFIG_WINDOW_STACK_MODE, list);
@@ -4929,8 +4977,8 @@ static void handle_event(xcb_generic_event_t *ev)
         }
         /* A window put above the lock screen or the screen saver over it, or
          * a screen saver that now covers the screen. */
-        if (lock_window && e->window != lock_window && e->window != root &&
-            (e->above_sibling == lock_window || e->above_sibling == lock_top ||
+        if (e->window != lock_window && e->window != root &&
+            ((lock_top && (e->above_sibling == lock_window || e->above_sibling == lock_top)) ||
              ((c = find_client(e->window)) && is_screen_saver(c))))
             keep_lock();
         break;

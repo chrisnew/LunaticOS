@@ -86,6 +86,10 @@ EOF
 `tools/bench/menu-keys.py` (in the container, as `tester`; an xterm and then Notepad open, nothing else) presses letter keys in the
 menus of taskbar buttons and title bars and checks where the keyboard is afterwards: PASS or FAIL for each, 45 s.
 
+`tools/bench/saver-menu.sh NAME MENU WAKE` (from here) opens a menu, lets the screen saver start or presses Win+L, and prints what is above
+it, who holds the mouse and the keyboard, and whether the mouse, a key or the password ends it. `NAME setup [1]` first sets a 5 s saver
+(1: with the password).
+
 A probe that needs no session can run headless: `WINEPREFIX=/tmp/pfx $W x.exe` in `bench.sh sh`. Name it `startmenu.exe` to
 get XP's native shell32 (AppDefaults) and call XP's shell APIs directly.
 

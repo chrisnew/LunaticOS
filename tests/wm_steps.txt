@@ -1105,7 +1105,7 @@ icon icon-native-a.argb 48 48 0f7a792e9e38
 icon icon-native-b-small.argb 16 16 8dbbc0440d5b
 icon icon-native-b.argb 32 32 52a24a562316
 commands left []
-received []
+received [('desktop', '_WIN4WINE_END_MENU', 0), ('dock', '_WIN4WINE_END_MENU', 0), ('frame-a', '_WIN4WINE_END_MENU', 0), ('popup', '_WIN4WINE_END_MENU', 0)]
 == override window mapped while locked
 root active ['native-b'] workarea [0, 0, 1024, 560]
 root clients ['desktop', 'dock', 'native-a', 'native-b', 'owned-c', 'popup']
@@ -1496,6 +1496,143 @@ icon icon-native-b-small.argb 16 16 8dbbc0440d5b
 icon icon-native-b.argb 32 32 52a24a562316
 commands left []
 received []
+== a menu of a Wine program
+root active ['native-a'] workarea [0, 0, 1024, 560]
+root clients ['desktop', 'dock', 'native-a', 'native-b', 'owned-c', 'popup']
+root stacking ['desktop', 'native-b', 'native-a', 'owned-c', 'dock', 'popup']
+stack ['desktop', 'native-b', 'frame-a', 'native-a', 'owned-c', 'dock', 'popup', 'start-button', 'menu', 'wine-menu']
+focus native-a
+desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
+dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
+frame-a viewable (30, 40, 600, 400, 0) WM_STATE [1, 0] state [] extents []
+lock gone
+menu viewable (10, 300, 100, 200, 0) WM_STATE [] state [] extents []
+menu-over-lock gone
+native-a viewable (60, 70, 320, 240, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
+native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
+native-f gone
+owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
+popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
+saver gone
+start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu viewable (200, 437, 153, 133, 0) WM_STATE [] state [] extents []
+windows.tsv 'native-a\t0\t1\t1\tNew title\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
+owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
+pids.tsv 'native-a\tPID\nnative-b\tPID\nowned-c\tPID\n'
+geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 560\nnative-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\n'
+shellkeys.tsv None
+hung.tsv ''
+icon icon-native-a-small.argb 16 16 d358fd1601dd
+icon icon-native-a.argb 48 48 0f7a792e9e38
+icon icon-native-b-small.argb 16 16 8dbbc0440d5b
+icon icon-native-b.argb 32 32 52a24a562316
+commands left []
+received []
+== screen saver over the menu
+root active ['saver-over-menu'] workarea [0, 0, 1024, 560]
+root clients ['desktop', 'dock', 'native-a', 'native-b', 'owned-c', 'popup', 'saver-over-menu']
+root stacking ['desktop', 'native-b', 'native-a', 'owned-c', 'dock', 'popup', 'saver-over-menu']
+stack ['desktop', 'native-b', 'frame-a', 'native-a', 'owned-c', 'dock', 'popup', 'start-button', 'menu', 'wine-menu', 'saver-over-menu']
+focus saver-over-menu
+desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
+dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
+frame-a viewable (30, 40, 600, 400, 0) WM_STATE [1, 0] state [] extents []
+lock gone
+menu viewable (10, 300, 100, 200, 0) WM_STATE [] state [] extents []
+menu-over-lock gone
+native-a viewable (60, 70, 320, 240, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
+native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
+native-f gone
+owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
+popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
+saver gone
+saver-over-menu viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state ['_NET_WM_STATE_ABOVE', '_NET_WM_STATE_FULLSCREEN'] extents []
+start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu viewable (200, 437, 153, 133, 0) WM_STATE [] state [] extents []
+windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
+owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
+pids.tsv 'native-a\tPID\nnative-b\tPID\nowned-c\tPID\n'
+geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 560\nnative-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\n'
+shellkeys.tsv None
+hung.tsv ''
+icon icon-native-a-small.argb 16 16 d358fd1601dd
+icon icon-native-a.argb 48 48 0f7a792e9e38
+icon icon-native-b-small.argb 16 16 8dbbc0440d5b
+icon icon-native-b.argb 32 32 52a24a562316
+commands left []
+received [('saver-over-menu', 'WM_PROTOCOLS', '_NET_WM_PING'), ('desktop', '_WIN4WINE_END_MENU', 0), ('dock', '_WIN4WINE_END_MENU', 0), ('frame-a', '_WIN4WINE_END_MENU', 0), ('popup', '_WIN4WINE_END_MENU', 0), ('saver-over-menu', '_WIN4WINE_END_MENU', 0), ('wine-menu', '_WIN4WINE_END_MENU', 0)]
+== a menu raised and a tooltip shown under the screen saver
+root active ['saver-over-menu'] workarea [0, 0, 1024, 560]
+root clients ['desktop', 'dock', 'native-a', 'native-b', 'owned-c', 'popup', 'saver-over-menu']
+root stacking ['desktop', 'native-b', 'native-a', 'owned-c', 'dock', 'popup', 'saver-over-menu']
+stack ['desktop', 'native-b', 'frame-a', 'native-a', 'owned-c', 'dock', 'popup', 'start-button', 'menu', 'wine-menu', 'tip-over-saver', 'saver-over-menu']
+focus saver-over-menu
+desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
+dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
+frame-a viewable (30, 40, 600, 400, 0) WM_STATE [1, 0] state [] extents []
+lock gone
+menu viewable (10, 300, 100, 200, 0) WM_STATE [] state [] extents []
+menu-over-lock gone
+native-a viewable (60, 70, 320, 240, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
+native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
+native-f gone
+owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
+popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
+saver gone
+saver-over-menu viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state ['_NET_WM_STATE_ABOVE', '_NET_WM_STATE_FULLSCREEN'] extents []
+start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+tip-over-saver viewable (20, 20, 100, 100, 0) WM_STATE [] state [] extents []
+wine-menu viewable (200, 437, 153, 133, 0) WM_STATE [] state [] extents []
+windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
+owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
+pids.tsv 'native-a\tPID\nnative-b\tPID\nowned-c\tPID\n'
+geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 560\nnative-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\n'
+shellkeys.tsv None
+hung.tsv ''
+icon icon-native-a-small.argb 16 16 d358fd1601dd
+icon icon-native-a.argb 48 48 0f7a792e9e38
+icon icon-native-b-small.argb 16 16 8dbbc0440d5b
+icon icon-native-b.argb 32 32 52a24a562316
+commands left []
+received []
+== the screen saver over the menu gone
+root active ['owned-c'] workarea [0, 0, 1024, 560]
+root clients ['desktop', 'dock', 'native-a', 'native-b', 'owned-c', 'popup']
+root stacking ['desktop', 'native-b', 'native-a', 'owned-c', 'dock', 'popup']
+stack ['desktop', 'native-b', 'frame-a', 'native-a', 'owned-c', 'dock', 'popup', 'start-button', 'menu', 'wine-menu', 'tip-over-saver']
+focus owned-c
+desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
+dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
+frame-a viewable (30, 40, 600, 400, 0) WM_STATE [1, 0] state [] extents []
+lock gone
+menu viewable (10, 300, 100, 200, 0) WM_STATE [] state [] extents []
+menu-over-lock gone
+native-a viewable (60, 70, 320, 240, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
+native-b viewable (100, 100, 300, 200, 0) WM_STATE [1, 0] state [] extents []
+native-f gone
+owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
+popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
+saver gone
+saver-over-menu gone
+start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+tip-over-saver viewable (20, 20, 100, 100, 0) WM_STATE [] state [] extents []
+wine-menu viewable (200, 437, 153, 133, 0) WM_STATE [] state [] extents []
+windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t1\t1\t\n'
+owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'native-a\txterm\n'
+pids.tsv 'native-a\tPID\nnative-b\tPID\nowned-c\tPID\n'
+geometry.tsv 'native-a 60 70 320 240 0 0 0 1024 560\nnative-b 100 100 300 200 0 0 0 1024 560\nowned-c 0 0 900 570 0 0 0 1024 560\n'
+shellkeys.tsv None
+hung.tsv ''
+icon icon-native-a-small.argb 16 16 d358fd1601dd
+icon icon-native-a.argb 48 48 0f7a792e9e38
+icon icon-native-b-small.argb 16 16 8dbbc0440d5b
+icon icon-native-b.argb 32 32 52a24a562316
+commands left []
+received []
 Super_L+l lock request lock
  shell keys None
 Super_L+Shift_L+l lock request None shell keys None
@@ -1524,7 +1661,9 @@ native-f gone
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t1\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -1557,7 +1696,9 @@ native-f gone
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'native-b\t0\t1\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -1588,7 +1729,9 @@ native-f gone
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -1620,7 +1763,9 @@ native-f gone
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -1652,7 +1797,9 @@ native-f gone
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -1685,7 +1832,9 @@ native-f gone
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -1718,7 +1867,9 @@ native-f gone
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -1751,7 +1902,9 @@ native-f gone
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -1784,7 +1937,9 @@ native-f gone
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -1817,7 +1972,9 @@ native-f gone
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -1854,7 +2011,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g viewable (48, 88, 400, 300, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nowner-g\t0\t0\t1\t\ndialog-h\t0\t0\t1\t\ndialog-i\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\ndialog-h\towner-g\ndialog-i\tdialog-h\n'
@@ -1891,7 +2050,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g unmapped (48, 88, 400, 300, 0) WM_STATE [3, 0] state ['_NET_WM_STATE_HIDDEN'] extents [4, 4, 30, 4]
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nowner-g\t1\t0\t1\t\ndialog-h\t0\t0\t1\t\ndialog-i\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\ndialog-h\towner-g\ndialog-i\tdialog-h\n'
@@ -1928,7 +2089,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g viewable (48, 88, 400, 300, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nowner-g\t0\t1\t1\t\ndialog-h\t0\t0\t1\t\ndialog-i\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\ndialog-h\towner-g\ndialog-i\tdialog-h\n'
@@ -1965,7 +2128,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g unmapped (48, 88, 400, 300, 0) WM_STATE [3, 0] state ['_NET_WM_STATE_HIDDEN'] extents [4, 4, 30, 4]
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nowner-g\t1\t0\t1\t\ndialog-h\t0\t0\t1\t\ndialog-i\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\ndialog-h\towner-g\ndialog-i\tdialog-h\n'
@@ -2002,7 +2167,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g viewable (48, 88, 400, 300, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nowner-g\t0\t0\t1\t\ndialog-h\t0\t1\t1\t\ndialog-i\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\ndialog-h\towner-g\ndialog-i\tdialog-h\n'
@@ -2039,7 +2206,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g unmapped (48, 88, 400, 300, 0) WM_STATE [3, 0] state ['_NET_WM_STATE_HIDDEN'] extents [4, 4, 30, 4]
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nowner-g\t1\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -2076,7 +2245,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g viewable (48, 88, 400, 300, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nowner-g\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -2115,7 +2286,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g gone
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t1\t1\t\nnative-q\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -2155,7 +2328,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g gone
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t1\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -2196,7 +2371,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g gone
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -2238,7 +2415,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g gone
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -2281,7 +2460,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g gone
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t1\t1\t\nnative-m\t1\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -2324,7 +2505,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g gone
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -2368,7 +2551,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g gone
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -2415,7 +2600,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g gone
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nfocus-closing\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -2462,7 +2649,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g gone
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t1\t1\t\nfocus-newer\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -2509,7 +2698,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g gone
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t1\t0\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -2556,7 +2747,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g gone
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -2605,7 +2798,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g gone
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -2654,7 +2849,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g gone
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -2706,7 +2903,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g gone
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -2758,7 +2957,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g gone
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -2810,7 +3011,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g gone
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -2862,7 +3065,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g gone
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -2917,7 +3122,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g gone
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\nlinux-owner\t0\t0\t1\t\nlinux-dialog\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\nlinux-dialog\tlinux-owner\n'
@@ -2972,7 +3179,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g gone
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\nlinux-owner\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -3028,7 +3237,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g gone
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\nlinux-owner\t0\t0\t1\t\nown-title-bar\t0\t1\t0\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -3119,7 +3330,9 @@ owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 owner-g gone
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\nlinux-owner\t0\t0\t1\t\nown-title-bar\t0\t1\t0\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -3182,7 +3395,9 @@ program-pid viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
 program-remote viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
 program-root viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\nlinux-owner\t0\t0\t1\t\nown-title-bar\t0\t0\t0\t\nprogram-pid\t0\t0\t1\t\nprogram-here\t0\t0\t1\t\nprogram-remote\t0\t0\t1\t\nprogram-gone\t0\t0\t1\t\nprogram-root\t0\t0\t1\t\nprogram-class\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -3245,8 +3460,10 @@ program-pid viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
 program-remote viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
 program-root viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 stopped viewable (500, 300, 200, 120, 0) WM_STATE [1, 0] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\nlinux-owner\t0\t0\t1\t\nown-title-bar\t0\t0\t0\t\nprogram-pid\t0\t0\t1\t\nprogram-here\t0\t0\t1\t\nprogram-remote\t0\t0\t1\t\nprogram-gone\t0\t0\t1\t\nprogram-root\t0\t0\t1\t\nprogram-class\t0\t0\t1\t\nstopped\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -3307,8 +3524,10 @@ program-pid viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
 program-remote viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
 program-root viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 stopped viewable (500, 300, 200, 120, 0) WM_STATE [1, 0] state [] extents []
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\nlinux-owner\t0\t0\t1\t\nown-title-bar\t0\t0\t0\t\nprogram-pid\t0\t0\t1\t\nprogram-here\t0\t0\t1\t\nprogram-remote\t0\t0\t1\t\nprogram-gone\t0\t0\t1\t\nprogram-root\t0\t0\t1\t\nprogram-class\t0\t0\t1\t\nstopped\t0\t1\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
@@ -3371,8 +3590,10 @@ program-pid viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
 program-remote viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
 program-root viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
 saver gone
+saver-over-menu gone
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
 stopped gone
+wine-menu gone
 wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
 windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\nlinux-owner\t0\t0\t1\t\nown-title-bar\t0\t0\t0\t\nprogram-pid\t0\t0\t1\t\nprogram-here\t0\t0\t1\t\nprogram-remote\t0\t0\t1\t\nprogram-gone\t0\t0\t1\t\nprogram-root\t0\t0\t1\t\nprogram-class\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'

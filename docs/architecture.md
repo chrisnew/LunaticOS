@@ -82,6 +82,8 @@ fitted into its frame (`_NET_FRAME_EXTENTS`) is not placed again. A WM that ends
 - Keeps each Linux window's frame (the proxy's window) just below that window and moves them together ("XP frames for Linux windows" below).
 - Takes Alt+Tab, the Windows key, Ctrl+Esc, Ctrl+Alt+Del and Ctrl+Shift+Esc and passes them to the XP shell, and Print Screen for the
   clipboard, and a laptop's special keys ("Keyboard" below).
+- Keeps a screen saver that covers the screen above every window, and when it or the lock screen comes up, ends the open menus of Wine's
+  programs (`_WIN4WINE_END_MENU`, Wine patch L0128) and the Start menu, as a menu holds the mouse.
 - Asks for the lock screen on Win+L, keeps its window (`_WIN4WINE_LOCK`) above everything but a screen saver, and gives the keyboard
   back to the window that had it when the screen is unlocked ("Screen savers and the lock screen" below).
 - Reads `_MOTIF_WM_HINTS`: a Linux window that asks for no decorations, because it draws its own title bar (GTK's header bars) or wants

@@ -447,6 +447,25 @@ try:
     lock.destroy()
     dump('unlocked')
 
+    # A screen saver without the lock screen, with a Wine menu open: the menu
+    # is told to end and stays below, also when it is raised, and so does a
+    # window that is shown meanwhile. Each new saver tells the menus once.
+    wine_menu = make('wine-menu', 200, 437, 153, 133, cls='#32768', override=True)
+    dump('a menu of a Wine program')
+    saver = make('saver-over-menu', 0, 0, g.width, g.height, hwnd=0x61, mapped=False)
+    saver.set_wm_class('test.scr', 'test.scr')
+    saver.change_property(atom('_NET_WM_STATE'), Xatom.ATOM, 32,
+                          [atom('_NET_WM_STATE_FULLSCREEN'), atom('_NET_WM_STATE_ABOVE')])
+    saver.map()
+    dump('screen saver over the menu')
+    wine_menu.configure(stack_mode=X.Above)
+    tip = make('tip-over-saver', 20, 20, 100, 100, override=True)
+    dump('a menu raised and a tooltip shown under the screen saver')
+    saver.destroy()
+    dump('the screen saver over the menu gone')
+    wine_menu.destroy()
+    tip.destroy()
+
     # Win+L asks for the lock; Win+Shift+L does not.
     from Xlib.ext import xtest
 
