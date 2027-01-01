@@ -25,6 +25,7 @@
 #include <fcntl.h>
 #include <glob.h>
 #include <limits.h>
+#include <malloc.h>
 #include <math.h>
 #include <poll.h>
 #include <setjmp.h>
@@ -2119,6 +2120,10 @@ static void setup(const char *config_path)
 int main(int argc, char **argv)
 {
     char *volatile config_path = NULL;
+    /* Large blocks (a registry hive that was read) go back to the system when
+     * they are freed. Otherwise glibc raises this limit to the size of the first
+     * one and keeps the next ones in the heap, for as long as the session lasts. */
+    mallopt(M_MMAP_THRESHOLD, 128 * 1024);
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--config") && i + 1 < argc)
             config_path = g_strdup(argv[++i]);

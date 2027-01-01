@@ -44,6 +44,7 @@
 #include <gdk-pixbuf/gdk-pixbuf.h>
 #include <glib.h>
 #include <glib/gstdio.h>
+#include <malloc.h>
 #include <math.h>
 #include <pango/pangocairo.h>
 #include <poll.h>
@@ -1028,6 +1029,9 @@ int main(int argc, char **argv)
     GError *error = NULL;
     char *service;
 
+    /* The pictures it draws on go back to the system when they are freed, and
+     * do not stay in the heap while it waits for hours (glibc's own limit grows). */
+    mallopt(M_MMAP_THRESHOLD, 128 * 1024);
     setvbuf(stderr, NULL, _IOLBF, 0);
     signal(SIGPIPE, SIG_IGN);
     g_option_context_add_main_entries(options, entries, NULL);

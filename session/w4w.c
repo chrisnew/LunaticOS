@@ -523,11 +523,14 @@ GPtrArray *reg_read(const char *hive, const char *key, bool prefix_match)
     size_t wanted_length = strlen(wanted);
     GPtrArray *keys = g_ptr_array_new_with_free_func((GDestroyNotify)key_free);
     RegKey *current = NULL;
-    char **lines = g_strsplit(text, "\n", -1);
-    g_free(text);
     GString *pending = NULL; /* a value going on over lines */
-    for (char **l = lines; *l; l++) {
-        char *line = *l;
+    /* Line by line in the text itself: a hive has several MB, and a copy of
+     * each line left the supervisor's heap that much larger for good. */
+    for (char *at = text, *next; at; at = next) {
+        next = strchr(at, '\n');
+        if (next)
+            *next++ = 0;
+        char *line = at;
         size_t n = strlen(line);
         if (n && line[n - 1] == '\r')
             line[--n] = 0;
@@ -602,7 +605,7 @@ GPtrArray *reg_read(const char *hive, const char *key, bool prefix_match)
     }
     if (pending)
         g_string_free(pending, TRUE);
-    g_strfreev(lines);
+    g_free(text);
     g_free(wanted);
     return keys;
 }
