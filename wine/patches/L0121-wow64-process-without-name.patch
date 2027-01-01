@@ -1,0 +1,30 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] wow64: Give a process without a name no name
+
+Purpose: XP's Task Manager calls a process without a name "System Idle
+Process" (U0083).
+Wine before: a 32-bit program got a pointer to an empty name for it, so that
+row had no name at all.
+Change: a NULL name stays NULL.
+Evidence: tests/task-manager-windows.c; Task Manager on the bench.
+Scope: every 32-bit program; Wine itself has no process without a name.
+Upstream: good: a plain conversion fault, although only the idle process,
+which Wine does not list, would show it.
+---
+ dlls/wow64/system.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/wow64/system.c b/dlls/wow64/system.c
+index 38ed97d..d7070d4 100644
+--- a/dlls/wow64/system.c
++++ b/dlls/wow64/system.c
+@@ -134,7 +134,8 @@ static NTSTATUS put_system_proc_info( SYSTEM_PROCESS_INFORMATION32 *info32,
+             proc32->KernelTime                   = proc->KernelTime;
+             proc32->ProcessName.Length           = proc->ProcessName.Length;
+             proc32->ProcessName.MaximumLength    = proc->ProcessName.MaximumLength;
+-            proc32->ProcessName.Buffer           = PtrToUlong( (char *)proc32 + proc_len );
++            if (proc->ProcessName.Buffer)  /* the idle process has none */
++                proc32->ProcessName.Buffer       = PtrToUlong( (char *)proc32 + proc_len );
+             proc32->dwBasePriority               = proc->dwBasePriority;
+             proc32->UniqueProcessId              = HandleToULong( proc->UniqueProcessId );
+             proc32->ParentProcessId              = HandleToULong( proc->ParentProcessId );
