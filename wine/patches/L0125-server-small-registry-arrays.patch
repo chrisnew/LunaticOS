@@ -1,0 +1,35 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] server: Start the arrays of a registry key small
+
+Purpose: the wineserver takes less memory, for as long as a session lasts.
+Wine before: a key with a value got room for 8 values (256 bytes), and one
+with a subkey for 8 of them.
+Change: room for 2. The arrays still grow by half, so a key with many values
+is not copied noticeably more often.
+Evidence: XP's registry in the EeePC's prefix has 61,531 keys in HKLM; 45,868
+have one value and 11,540 have two. The server's heap of 46 MB held 60,901
+arrays of 8 values, 16 MB.
+Scope: every session.
+Upstream: good: the same registry in less memory; Wine's own registry tests
+cover it.
+---
+ server/registry.c | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/server/registry.c b/server/registry.c
+index 7ccad7d..b48cf8c 100644
+--- a/server/registry.c
++++ b/server/registry.c
+@@ -117,8 +117,10 @@ struct key_value
+     void             *data;    /* pointer to value data */
+ };
+ 
+-#define MIN_SUBKEYS  8   /* min. number of allocated subkeys per key */
+-#define MIN_VALUES   8   /* min. number of allocated values per key */
++/* Most keys have one value or subkey, and there are tens of thousands of them: this is most of
++ * the server's memory. Not 1, as the arrays grow by half. */
++#define MIN_SUBKEYS  2   /* min. number of allocated subkeys per key */
++#define MIN_VALUES   2   /* min. number of allocated values per key */
+ 
+ #define MAX_NAME_LEN  256    /* max. length of a key name */
+ #define MAX_VALUE_LEN 16383  /* max. length of a value name */
