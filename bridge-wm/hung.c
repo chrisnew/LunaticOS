@@ -330,6 +330,7 @@ static INT_PTR CALLBACK end_proc(HWND dialog, UINT msg, WPARAM wp, LPARAM lp)
     {
         WCHAR title[512], text[256];
         RECT place = {8, 8, 8, 8};
+        HICON picture, scaled = NULL;
         HWND icon;
         e = (struct ending *)lp;
         e->dialog = dialog;
@@ -344,7 +345,11 @@ static INT_PTR CALLBACK end_proc(HWND dialog, UINT msg, WPARAM wp, LPARAM lp)
         MapDialogRect(dialog, &place);
         icon = CreateWindowExW(0, L"Static", NULL, WS_CHILD | WS_VISIBLE | SS_ICON, place.left, place.top, 32, 32,
                                dialog, NULL, NULL, NULL);
-        SendMessageW(icon, STM_SETICON, (WPARAM)hung_icon(e->hwnd, FALSE), 0);
+        /* A Linux window's may be larger, and would cover the text. */
+        picture = hung_icon(e->hwnd, FALSE);
+        if (picture) scaled = CopyImage(picture, IMAGE_ICON, 32, 32, 0);
+        if (scaled) DestroyIcon(picture);
+        SendMessageW(icon, STM_SETICON, (WPARAM)(scaled ? scaled : picture), 0);
         SetFocus(GetDlgItem(dialog, IDCANCEL)); /* the template's default */
         return FALSE;
     }
@@ -393,6 +398,10 @@ static void end_program(HWND hwnd, BOOL responding)
                 end_now(hwnd);
             return;
         }
+        /* Task Manager, where "End Task" is, stays on top of other windows and would cover it. Before the dialog
+         * shows: the WM leaves windows on top in the order they have. */
+        if (GetWindowLongW(GetForegroundWindow(), GWL_EXSTYLE) & WS_EX_TOPMOST)
+            SetWindowPos(dialog, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         ShowWindow(dialog, SW_SHOW);
     }
     /* The user asked for it from another program, such as the taskbar. */
