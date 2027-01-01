@@ -1,0 +1,32 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] iphlpapi: Tell an interface without a connection from a working one
+
+Purpose: the State column of Task Manager's Networking page.
+Windows behavior: MIB_IF_OPER_STATUS_DISCONNECTED is documented for a network
+cable that is not plugged in, or no carrier.
+Wine before: dwOperStatus was MIB_IF_OPER_STATUS_OPERATIONAL for every
+interface that is switched on, also for a wireless one without a network.
+Change: one that is on without a carrier is disconnected.
+Evidence: a veth pair with one end switched off on the bench: "Disconnected"
+and "Non Operational".
+Scope: every session (GetIfTable, GetIfEntry).
+Upstream: good: documented; needs a test.
+---
+ dlls/iphlpapi/iphlpapi_main.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/iphlpapi/iphlpapi_main.c b/dlls/iphlpapi/iphlpapi_main.c
+index 4fc68b2..a1c65c3 100644
+--- a/dlls/iphlpapi/iphlpapi_main.c
++++ b/dlls/iphlpapi/iphlpapi_main.c
+@@ -1591,7 +1591,9 @@ static void if_row_fill( MIB_IFROW *row, struct nsi_ndis_ifinfo_rw *rw, struct n
+     if (row->dwPhysAddrLen > sizeof(row->bPhysAddr)) row->dwPhysAddrLen = 0;
+     memcpy( row->bPhysAddr, rw->phys_addr.Address, row->dwPhysAddrLen );
+     row->dwAdminStatus = rw->admin_status;
+-    row->dwOperStatus = (dyn->oper_status == IfOperStatusUp) ? MIB_IF_OPER_STATUS_OPERATIONAL : MIB_IF_OPER_STATUS_NON_OPERATIONAL;
++    if (dyn->oper_status != IfOperStatusUp) row->dwOperStatus = MIB_IF_OPER_STATUS_NON_OPERATIONAL;
++    else if (dyn->media_conn_state == MediaConnectStateDisconnected) row->dwOperStatus = MIB_IF_OPER_STATUS_DISCONNECTED;
++    else row->dwOperStatus = MIB_IF_OPER_STATUS_OPERATIONAL;
+     row->dwLastChange = 0;
+     row->dwInOctets = dyn->in_octets;
+     row->dwInUcastPkts = dyn->in_ucast_pkts;

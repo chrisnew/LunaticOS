@@ -430,3 +430,4 @@ L0118-gdi32-uniscribe-keep-released-caches.patch
 L0119-user32-getdlgitem-one-call.patch
 L0120-win32u-redraw-hidden-windows.patch
 L0121-wow64-process-without-name.patch
+L0122-iphlpapi-unconnected-interfaces.patch
