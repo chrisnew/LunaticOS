@@ -63,7 +63,7 @@ The machine against a fresh Debian 13 (trixie) install. Last checked on the mach
 | Disk | Samsung 860 EVO 500 GB (firmware RVT04B6Q, the newest), MBR: `/boot` 1 GiB, swap 9.3 GiB, `/` 455 GiB with `ea_inode` and 1 % reserved; GRUB on it. The Toshiba MK2552GSX is out, with the system as of 2026-12-29, 23:31 | The user's swap to an SSD | 2026-12-30 |
 | Disk | `/etc/udev/rules.d/62-lunaticos-ssd.rules` ([in the repo](62-lunaticos-ssd.rules)): scheduler `none`, 256 kB of read-ahead on internal SSDs. TRIM weekly by Debian's `fstrim.timer` | Less CPU per read, Wine's files load 20 % faster cold | 2026-12-30 |
 | Power | `tlp` 1.8.0; since 2026-12-29 `/etc/tlp.d/50-lunaticos-eeepc.conf`: CPU at most 1.0 GHz on battery, 1.5 GHz on the charger (**a trial**) | The user wants power saving on battery ([plan](../../plans/clock-generator.md)) | 2026-11-23, limits 2026-12-29 |
-| Colour temperature | `redshift-gtk` (brings `redshift`, `geoclue-2.0` and `avahi-daemon`, which is enabled); `~/.config/redshift.conf` with `location-provider=manual`; autostart switched off in `~/.config/autostart/redshift-gtk.desktop` | Trying whether it works as installed | 2026-11-27 |
+| Colour temperature | `redshift-light` in `/usr/local`, from `~/redshift-light` (`make`, `sudo make install`), started by "Redshift Light (Linux)" in the user's StartUp folder; `~/.config/redshift.conf` with `location-provider=manual`. `redshift-gtk` (brings `redshift`, `geoclue-2.0` and `avahi-daemon`, which is enabled) stays installed but does not start; its autostart is off in `~/.config/autostart/redshift-gtk.desktop` | `redshift-gtk` took over 100 MB | 2026-11-27; `redshift-light` 2027-01-01 |
 | Remote access | `tigervnc-scraping-server` (with `tigervnc-common`, `libfile-readbackwards-perl`); no service, nothing runs or listens by itself | `tools/eeepc/eee.sh vnc`: seeing and using the screen from the development machine, over ssh | 2026-12-29 |
 | Remote access | `openssh-server`; `~/.ssh/authorized_keys` mode 600 (was 664) | Driving and measuring the machine from the development machine; sshd's StrictModes | 2026-11-23, mode 2026-11-30 |
 | Profiling | `linux-perf` 7.3.4 (trixie-backports, matches the kernel) and `strace`; since 2026-12-13 `libdw-dev libelf-dev` from trixie-backports too (0.196, matching the `libdw1t64` perf brought; setup.sh's GStreamer -dev packages need them); since 2026-12-15 `xserver-xorg-core-dbgsym` (trixie-debug, matching Xorg) and `xserver-xorg-video-intel-dbgsym` (from `xorg-intel/build.sh`, matching the held driver), installed with `dpkg -i` | Profiling Wine programs on the machine itself; `perf_event_paranoid` stays 3, so perf runs with sudo | 2026-11-26 |
@@ -111,6 +111,22 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
   Left from the first desktop setup; not needed by the session.
 
 ## Entries
+
+### 2027-01-01: redshift-light in place of redshift-gtk
+
+- **What:** with the user's go, in the running session. The source of `redshift-light` (a small C program of ours, not part of LunaticOS;
+  commit "Tell the tray where the icons are") unpacked to `~/redshift-light`, then `make && sudo make install` there: `/usr/local/bin/redshift-light`, a `.desktop`
+  file and two icons in `/usr/local/share`. `redshift-gtk` ended with SIGTERM. "Redshift (Linux).lnk" moved from the user's StartUp folder to
+  `~/redshift-light/startup-before/`, and "Redshift Light (Linux).lnk", which `linux-apps-watch` had made, copied there from Accessories. For this session started
+  with `systemd-run --user --unit=redshift-light`.
+- **Why:** `redshift-gtk` took 137.6 MB RSS and 70.7 MB PSS. It is Python with GTK 3, and GTK's search for OpenGL visuals loads Mesa's `libgallium`
+  and with it `libLLVM`.
+- **Result:** 5.6 MB RSS, 0.7 MB PSS (`smaps_rollup`, 5 s after the start); `redshift -v` beside it is as before (0.8 MB PSS). Its icon shows in the notification area.
+  The first try showed none: the tray bridge lists the icon folders when it starts, and `/usr/local/share/icons` was new; the program names its
+  icon folder since then. Not checked yet: the colours in the evening, the start through the StartUp folder at a logon.
+- **Undo:** `systemctl --user stop redshift-light`; `cd ~/redshift-light && sudo make uninstall`; in the StartUp folder delete "Redshift Light (Linux).lnk" and put the one from
+  `startup-before/` back; start Redshift from Accessories.
+- **Setup:** no, the user's own choice of program, as `redshift-gtk` was.
 
 ### 2027-01-01: XP's own Task Manager to stay, and Log Off asks for unsaved work (branch `next`, repo 11042471, extras 121)
 
