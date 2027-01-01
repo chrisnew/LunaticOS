@@ -1,8 +1,8 @@
 # Plan: the EeePC's Wi-Fi in a crowded hall
 
-Status (2026-12-31): **the driver is patched**, in `next` and public as [winhistory/brcmsmac](https://github.com/winhistory/brcmsmac): it slows down when frames get lost, and each frame gets
-its own retries ([measured](#the-patch-measured)). The EeePC has all three since 2026-12-31 (00:35). **It does not cure what
-happened at the big event**, where the card mostly could not join any network: for that, D1 below is still open.
+Status (2027-01-01): **finished.** The patched driver, version 20261231 with all three fixes, is on the EeePC, in `next`, and public as
+[winhistory/brcmsmac](https://github.com/winhistory/brcmsmac) 7.3.4.2. It slows down when frames get lost, and each frame gets its own retries ([measured](#the-patch-measured)).
+**It does not cure what happened at the big event**, where the card mostly could not join any network: for that, D1 below is open, for the user to pick up. What is [left](#left) is small.
 
 ## The hardware and its driver
 
@@ -69,7 +69,18 @@ On the EeePC, 2026-12-30/31, connected to the user's phone at 2412 MHz (−53 to
 | All three | 1 of 836 | 0 of 1002 |
 
 No errors in the kernel log. The pull request is merged, published as 7.3.4.2, and its author thanked there with these numbers. `third_party/brcmsmac` has the fix as version 20261231: it compiles to
-the same code as the public one. **Next step:** `setup.sh` installs it on the EeePC ([NEXT.md](../tools/eeepc/NEXT.md)); until then 20261230 with fixes 1 and 2 is loaded there.
+the same code as the public one. **On the EeePC** since 2026-12-31, 00:31, by
+`setup.sh` (the fourth deployment in [LOG.md](../tools/eeepc/LOG.md)), loaded by hand at 00:35. It connected to the phone by itself and stayed connected until the phone's Wi-Fi went away at 12:44.
+Checked on 2027-01-01: `wifi-setup --check` passes, `dkms status` names only 20261231, the loaded driver is ours (`O`).
+
+## Left
+
+- **A restart with 20261231** has not happened yet. 20261230 came up by itself after one.
+- **One kernel warning**, seen once (2026-12-31, 11:57): `UBSAN: shift-out-of-bounds in phy/phy_cmn.c:2196`, "shift exponent -1", in `wlc_phy_compute_dB`. When the measured power is exactly 1, it shifts by −1 to look at
+  a second bit that is not there. The file is unchanged from Linux. The value goes only into the noise reading, and on x86 it comes out right (0). A fix would be one condition (`msb > 0` after the
+  decrement); not made, the user can ask for it.
+- **A new kernel series** needs the driver taken from it again ([ORIGIN.md](../third_party/brcmsmac/ORIGIN.md)); until then that kernel uses its own.
+- No name servers on the cable after the Wi-Fi drops: the machine's network setup, not the driver (BUGS.md).
 
 ## D1: what to do for the event, where the card may not join at all?
 
