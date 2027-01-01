@@ -1,7 +1,8 @@
 # Plan: finished builds as GitHub releases, for 64-bit and 32-bit machines
 
 Status (2027-01-01): **decided, nothing built.** The user wants finished builds on GitHub for both architectures (answer to D2 of [no-sse2.md](no-sse2.md)). The 64-bit one
-needs nothing from that plan and comes first. R1 is answered: **tags steer the releases**. **Next: task 1.**
+needs nothing from that plan and comes first. R1 is answered: **tags steer the releases**. **Waiting for mikuta0407's answer** to
+[our comment in issue 50](https://github.com/win4wine/win4wine/issues/50#issuecomment-8291133730), posted 2027-01-01 ([points](#coordination-with-upstream-mikuta0407)). Next: task 1.
 
 Goal: `scripts/setup.sh` downloads Wine, the bridge and `w4w` instead of compiling them, which takes hours on the machines LunaticOS is for. Without a fitting
 release, or when a download fails, it builds as today.
@@ -29,6 +30,34 @@ The user's decision of 2027-01-01 (R1, which had asked for a branch):
 - **To look at a build first**, the workflow is run by hand on the commit: the same files, as an artifact of the run and not public as a release.
 - **Pushing a tag is publishing, so each one needs the user's yes**: to the commit, the name and the message.
 - A checkout that is not on a tag builds as today. INSTALL.md names the newest full release's tag.
+
+## Coordination with upstream (mikuta0407)
+
+The user wants this agreed with mikuta0407 first (2027-01-01), and confirmed that the tags are for LunaticOS as a whole, not for Wine alone. **Posted 2027-01-01 with the user's yes**, in
+[issue 50](https://github.com/win4wine/win4wine/issues/50#issuecomment-8291133730), where the move to the shared Wine repository is discussed. The answer is open.
+
+| Point | Proposed | Why |
+|---|---|---|
+| Who builds Wine | each project in its own release, from the commit of win4wine/wine that its `wine/upstream.env` names; no releases in win4wine/wine | the branches differ (`win4wine-12.0`, `lunaticos-12.0`), and each setup stays with one release and one `SHA256SUMS` |
+| Workflow and packaging scripts | we take theirs and offer fixes back | the same work once |
+| Tags | theirs stay `v*`, ours are `lunaticos-*` | both can be in one checkout |
+| i386 | one way to build it for both: Debian 12, without `-msse2` | theirs (v0.22.0 has one) is built on Debian 13, so it needs SSE2, and their `w4w create` refuses a Wine that is not WoW64, so no XP prefix comes out of it. Read in their source at 4046453f, not run |
+
+Does not wait for the answer: task 1 up to a run by hand, and task 2. Waits: where the i386 build and its prefix live: shared, or only ours.
+
+The comment:
+
+> @mikuta0407 One more thing to coordinate: releases. I want LunaticOS to have finished builds too, so that nobody has to compile Wine on a netbook. Your workflow already does nearly everything I need, so I'd like to take it over, and send fixes back when I find some.
+>
+> Once we both build from win4wine/wine, I'd keep it simple:
+> - Each project builds its own Wine in its own releases, from the commit it pins in `wine/upstream.env`. No separate releases in win4wine/wine.
+> - A tag makes a release. Yours stay `v*`, ours will be `lunaticos-*`, so they don't get mixed up in a checkout.
+>
+> And about 32-bit: a few people asked me for LunaticOS on a Pentium III and an Athlon XP. Those have no SSE2. Debian 13's i386 needs it, and Wine 12 now compiles its 32-bit modules with `-msse2`. I built our Wine 12 as plain 32-bit on Debian 12 without that flag, and Notepad, Regedit and winecfg run in an emulator where every SSE instruction crashes. The XP shell is not tested yet: `w4w create` still wants the WoW64 build, in your version too as far as I can see, so your 386 download probably can't make an XP prefix either.
+>
+> Are you interested in 32-bit as well? Then I'd do the 32-bit prefix and the Debian 12 build so that you can use them too. If not, I'll keep that in LunaticOS.
+>
+> Does that work for you?
 
 ## What upstream has
 
