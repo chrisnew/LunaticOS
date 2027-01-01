@@ -4,8 +4,8 @@ Status (2027-01-01): **tasks 0, 2, 3, 4, 10 and the first two rows of 5 are buil
 the user's go: "do everything you need to do to deploy"). Checked there, all pass ("On the EeePC, 2026-12-31" below). **The user's answers, 2026-12-31:** the animation (task 10) stays, "rather keeping it consistent"; the battery icon follows the charger, but changed between a pre-XP and an XP look (fixed, 645c0155: XP's own batteries in the plug's style); yes to
 MinGW's g++ in setup and the build image, for `icu.dll` and `dmsynth.dll`, with a new Wine build and one more log-off (done, f6e8f2fe).
 Both are on the EeePC since 13:46 (repo dcb4161c); .NET 11 opens its window there. The battery icon with the charger pulled is right (the user).
-**Task 6, XP's own Task Manager: the user wants to try it on the EeePC** ("let's try that one out", 2026-12-31). Built from `taskmgr-trial` (6b11207f: `next` merged in, the Wine changes as one patch, L0116); **on the EeePC since 14:25** (its clock), checked and measured there ([below](#the-trial-of-xps-own-task-manager-task-6-2026-12-31)): it works, but takes three times the CPU of Wine's. **The user's decision, 2027-01-01: "make it cheaper and then keep it".** **Done on the bench and in `next`, 2027-01-01** ([below](#made-cheaper-and-taken-2027-01-01)): half the CPU time, twelve patches in place of L0116 (U0081–U0086, L0117–L0122). **Open: the EeePC** ([NEXT.md](../tools/eeepc/NEXT.md)) and its figures.
-**Log Off asks for unsaved work** ([below](#log-off-asks-for-unsaved-work-2027-01-01)): upstream's fix of 2027-01-01 is taken, works on the bench and goes to the EeePC with the Task Manager.
+**Task 6, XP's own Task Manager: the user wants to try it on the EeePC** ("let's try that one out", 2026-12-31). Built from `taskmgr-trial` (6b11207f: `next` merged in, the Wine changes as one patch, L0116); **on the EeePC since 14:25** (its clock), checked and measured there ([below](#the-trial-of-xps-own-task-manager-task-6-2026-12-31)): it works, but takes three times the CPU of Wine's. **The user's decision, 2027-01-01: "make it cheaper and then keep it".** **Done on the bench and in `next`, 2027-01-01** ([below](#made-cheaper-and-taken-2027-01-01)): half the CPU time, twelve patches in place of L0116 (U0081–U0086, L0117–L0122). **On the EeePC since 2027-01-01, 11:33**, with the user's yes, and checked there ([below](#on-the-eeepc-2027-01-01)): 8 % CPU where the trial took 15.
+**Log Off asks for unsaved work** ([below](#log-off-asks-for-unsaved-work-2027-01-01)): upstream's fix of 2027-01-01 is taken, on the EeePC since 2027-01-01 and checked there.
 **Task 1 is done and on the EeePC since 2026-12-31, 00:35:** the release builds share their DLLs between programs again, which
 saves 118 MB of private memory there right after the logon.
 
@@ -62,7 +62,7 @@ Size: **S** applies as it is, or a few lines by hand; **M** by hand in one or tw
 | 3 | Speed, first part: patches that apply | M (the testing) | **built 2026-12-31** (Wine U0058–U0079), **on the EeePC and measured 2026-12-31**: 12 to 15 % less for a window, all kept |
 | 4 | Sound and video files | M | **done on the bench 2026-12-31** (Wine U0053–U0057, extras), on the EeePC 2026-12-31 |
 | 5 | Things to use: Linux programs in Run and `.desktop` files (chosen, D3); "?" help, logon list, scrolling (not asked) | L | first two rows **done on the bench 2026-12-31** (extras 120, help page `linux.htm`), on the EeePC 2026-12-31; the rest not asked |
-| 6 | XP's own Task Manager (D2) | L | a trial on the EeePC 2026-12-31; chosen 2027-01-01; **made cheaper and in `next` 2027-01-01** (bench); the EeePC open |
+| 6 | XP's own Task Manager (D2) | L | a trial on the EeePC 2026-12-31; chosen 2027-01-01; **done 2027-01-01**: made cheaper, in `next`, on the EeePC and checked there |
 | 7 | The rest of the Command Prompt | M | open |
 | 8 | Speed, second part: patches that conflict | L | open; only after 3 is measured |
 | 10 | Linux windows fly when minimized and maximized (D4) | M | **built, bench passed 2026-12-31** (Wine U0080 and the proxy); on the EeePC and measured 2026-12-31 (0.2 s of CPU per click); **stays, the user's answer of 2026-12-31** |
@@ -294,7 +294,7 @@ Put right on the way:
 - `gnome-keyring-daemon` is refused like the other programs that the session needs. The small helpers (tray, notify, idle-watch) can still be ended.
 - Left out of upstream's: the private working set, and what only Windows 7's Task Manager or Wine's own needs.
 
-Still to do: deploy, and measure the three pages and the minimized window there as on 2026-12-31 (above); EeePC pictures for the showcase.
+On the EeePC: [below](#on-the-eeepc-2027-01-01).
 
 ### Log Off asks for unsaved work, 2027-01-01
 
@@ -303,11 +303,31 @@ so since the first session with XP's shell. Upstream fixed it on 2027-01-01 (`f1
 
 Checked on the bench, all pass: Notepad and WordPad ask at Log Off, Notepad at Turn Off; Cancel keeps the session and the text; a minimized Notepad comes back with its question; No ends the session, or goes on to the next program; a second Log Off while
 one asks changes nothing; a hanging program (`tests/hung-window.c`): Enter and Cancel keep the session, End Now ends it. With nothing open a log off takes 4.35 s (3.8 and 4.2 before; two runs each). Restart was not tried.
+The finished release (9debc57c…) ran again in a fresh session, two log-ons. In the old one, where only Wine was replaced, the desktop had no wallpaper and no icons: the prefix steps were missing, which setup runs on the EeePC.
 
 **Linux programs are still not asked**: they get SIGTERM (BUGS.md). Said in the help, *Known problems*.
 
+### On the EeePC, 2027-01-01
+
+Repo 3127eea7, then 11042471 for the bridge; Wine 9debc57c… (up to U0087 and L0123), extras 121. Setup ended with 0 after 190 s.
+
+CPU over 20 s each, one CPU = 100 %, 82 processes in the list, update speed as it starts:
+
+| | Task Manager: trial | now | whole system: trial | now |
+|---|---|---|---|---|
+| Processes | 15.0 % | 7.9 and 8.7 % | 26.6 % | 16.8 % |
+| Performance | 14.2 % | 8.2 % | 23.8 % | 17.4 % |
+| minimized | 11.9 % | 5.2 % | 20.4 % | 11.7 % |
+
+Wine's own took 4.4 % (9.9 % for the whole system). Memory 23 MB (PSS), as in the trial. Without it the system idles at 2.5 %.
+
+- The Wi-Fi card is *Disconnected* under Networking; the CPU column with System Idle Process is right.
+- End Task on a stopped `xterm`: End Program came **behind Task Manager**, which is always on top, and the icon covered the text. Both fixed (11042471) and checked there: it is in front, and End Now ends the program.
+- Log Off with text in Notepad asks; Cancel keeps the session and the text, No logs off in 5.8 s.
+- At Log Off Task Manager itself closes first, so it covers no question (bench).
+
 ## Next
 
-1. Deploy `next` to the EeePC, measure Task Manager there, and log off with unsaved text.
+1. Done: Task Manager and the Log Off question on the EeePC, 2027-01-01.
 2. Done: the EeePC, with the animation kept and the charger checked. Restoring from the taskbar has no animation, for Windows and Linux windows alike (BUGS.md).
 3. The merge mark (task 9) when 6, 7, 8 and the rest of 5 are done or declined.

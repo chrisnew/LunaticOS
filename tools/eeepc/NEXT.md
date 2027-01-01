@@ -3,8 +3,7 @@
 What goes to the EeePC the next time the user is logged off there, so that one log-off covers all of it. When something is deployed,
 it leaves this file and gets its entry in [LOG.md](LOG.md).
 
-**On the EeePC now** (since 2026-12-31, 14:25): the trial of XP's Task Manager, 6b11207f, branch `taskmgr-trial`, Wine 12.0-rc3 with digest b3525114… (up to U0080 and L0116), prefix at extras 121, Wi-Fi driver 20261231. `next` has the Task Manager itself
-since 2027-01-01, so a deployment of `next` replaces the trial and takes nothing away. The checks
+**On the EeePC now** (since 2027-01-01, 11:45): `next`, 11042471, Wine 12.0-rc3 with digest 9debc57c… (up to U0087 and L0123), prefix at extras 121, Wi-Fi driver 20261231. The checks
 in a session are still open for the scanners ([plan](../../plans/twain.md), task 5) and the webcams ([plan](../../plans/webcam.md), task 4).
 What was deployed since 2026-12-30 is checked there ([LOG.md](LOG.md)), except what needs hardware or a server: a CD burner
 ([plan](../../plans/disc-burning.md), task 7, which needs a yes of its own; **Explorer hung once in a virtual machine with an emulated burner**, not explained); Eject with a real stick and a real CD drive; the folders on servers
@@ -18,8 +17,7 @@ what is installed.
 
 | What | Needs | Check there |
 |---|---|---|
-| XP's own Task Manager, made cheaper: U0081–U0086 and L0117–L0122 in place of the trial's L0116, and the WM tells the proxy each Linux window's process ([plan](../../plans/upstream-sync-2026-12-31.md#made-cheaper-and-taken-2027-01-01)) | Wine, bridge, `w4w`, a log-off | CPU of Processes, Performance and minimized, 20 s each as on 2026-12-31 (15.0, 14.2 and 11.9 %; Wine's own 4.4 %); End Task on a stopped `xterm`; the Wi-Fi card under Networking; pictures for the showcase |
-| Log Off, Turn Off and Restart ask for unsaved work (U0087, L0123) | Wine, a log-off | Notepad with text, Log Off, Cancel: the text is still there; then No: logged off |
+| (nothing) | | |
 
 **Before a deployment, see that names resolve there** (`getent hosts github.com`): after the Wi-Fi dropped there were no name servers (BUGS.md); `sudo dhcpcd -n enp1s0` brings them back.
 

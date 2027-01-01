@@ -521,12 +521,16 @@ made cheaper for the EeePC ([plans/upstream-sync-2026-12-31.md](../plans/upstrea
 
 <img src="images/showcase/task-manager-applications.png" alt="XP's Windows Task Manager, Applications: Untitled - Notepad and a Linux terminal, both Running" width="404" />
 
+End Task on a Linux program that does not answer:
+
+<img src="images/showcase/task-manager-end-program.png" alt="XP's End Program dialog for the Linux terminal, with its icon, End Now and Cancel" width="356" />
+
 The Processes page lists the Linux processes too, with their user, memory and share of the processor, and Go To Process finds the program of a
 Linux window. Performance and Networking show the whole computer.
 
-<img src="images/showcase/task-manager-processes.png" alt="Processes, sorted by CPU: System Idle Process with 99, then python3, bash, xterm, wineserver, wm and other Linux processes" width="404" />
+<img src="images/showcase/task-manager-processes.png" alt="Processes, sorted by CPU: System Idle Process with 76, then taskmgr.exe, wineserver, xp-explorer.exe and Linux processes such as redshift and dbus-daemon" width="404" />
 
-*Bench, 2027-01-01 (the commit that added this section, Wine up to L0122).*
+*EeePC, 2027-01-01 (repo 11042471).*
 
 ## Linux programs in the Command Prompt: lx
 
