@@ -513,6 +513,21 @@ Maximized, it is as wide as its 80 columns and as high as the screen has room fo
 
 *EeePC, 2026-12-31 (repo e01394ee).*
 
+## XP's own Task Manager
+
+**Ctrl+Alt+Del** opens XP's own Task Manager from the CD instead of Wine's. Its Applications page has the windows of Linux programs beside
+those of Windows programs, and End Task works on both, with XP's End Program for one that does not answer. Taken from upstream win4wine, and
+made cheaper for the EeePC ([plans/upstream-sync-2026-12-31.md](../plans/upstream-sync-2026-12-31.md), task 6).
+
+<img src="images/showcase/task-manager-applications.png" alt="XP's Windows Task Manager, Applications: Untitled - Notepad and a Linux terminal, both Running" width="404" />
+
+The Processes page lists the Linux processes too, with their user, memory and share of the processor, and Go To Process finds the program of a
+Linux window. Performance and Networking show the whole computer.
+
+<img src="images/showcase/task-manager-processes.png" alt="Processes, sorted by CPU: System Idle Process with 99, then python3, bash, xterm, wineserver, wm and other Linux processes" width="404" />
+
+*Bench, 2027-01-01 (the commit that added this section, Wine up to L0122).*
+
 ## Linux programs in the Command Prompt: lx
 
 `lx` before its name runs a Linux program in XP's Command Prompt as if it belonged there: `cmd.exe` pipes to and from it, waits for it

@@ -268,8 +268,9 @@ system" message answers instead, as the supervisor would start Wine anew without
   listed and choosing it activates the dialog, and a dialog whose owners are hidden (a file's properties, Run) is listed although it
   has no taskbar button. Tool windows and dialogs beside their visible owner have no entry of their own.
 - **Ctrl+Alt+Del** and **Ctrl+Shift+Esc** are always the WM's, whichever window has the keyboard: on Windows it is the system's, and nothing in Wine
-  acts on it. As XP with the classic logon, the proxy opens Task Manager (Wine's `taskmgr.exe`), or brings the running one
-  forward.
+  acts on it. As XP with the classic logon, the proxy opens Task Manager, or brings the running one forward. It is XP's own
+  `taskmgr.exe` (Wine's, where the extracted files are older than that). Wine lists the Linux processes for it and ends them (U0082, U0083;
+  not those that the session needs), and a Linux window's `GetWindowThreadProcessId` is its program there (U0086, `pids.tsv`).
 - **A laptop's special keys** (`hotkeys[]` in `wm.c`): the WM grabs `XF86TouchpadToggle`, `XF86Display`, `XF86DisplayOff` and `XF86WLAN` and
   starts `.local/bridge/hotkey ACTION` (`session/hotkey.c`); `XF86Launch1` (Task Manager on the Eee PC) goes the way of Ctrl+Alt+Del.
   - `touchpad` runs `settings touchpad`, which turns libinput's Send Events Mode of all touchpads off or on. It is not recorded, so that
