@@ -475,7 +475,13 @@ static LRESULT CALLBACK proxy_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if ((wp & 0xfff0) == SC_RESTORE)
             {
                 animate(hwnd, IsIconic(hwnd) && c && c->maximized ? SC_MAXIMIZE : SC_RESTORE);
-                command(IsIconic(hwnd) ? "activate" : "restore", xid);
+                if (!IsIconic(hwnd)) { command("restore", xid); return 0; }
+                /* The frame itself first, which also brings it to the top.
+                 * Left to snapshot(), which restores it without activation,
+                 * it kept its place, and the WM then put the client behind
+                 * the windows above it ("stack"). */
+                ShowWindow(hwnd, SW_RESTORE);
+                command("activate", xid);
                 return 0;
             }
         }
