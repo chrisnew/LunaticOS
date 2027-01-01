@@ -1,0 +1,118 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] wineboot: a program that hangs at log off gets XP's End Program dialog
+
+Purpose: a program that does not respond when the user logs off shows the
+dialog that XP shows, as it does when its window is closed.
+XP behavior: "End Program - " and the window's title, why it waits, "End Now"
+and "Cancel" (the template and texts in XP's winsrv.dll; not compared with a
+real XP at a log off).
+Wine before: since U0087 the user saw Wine's own dialog, "Waiting for
+Program", which says "A simulated log-off or shutdown is in progress", behind
+the active window.
+Change: when an external shell session ends, wineboot makes the dialog from the
+copy of XP's winsrv.dll that the bridge uses for the same one
+(bridge-wm/hung.c), C:\xp\tray\winsrv.dll, and brings it to the front.
+The focus is on "Cancel", so that Enter ends nothing. Without that file Wine's
+dialog is shown as before.
+Evidence: tests/hung-window.c on the bench: Enter and "Cancel" keep the session
+and the program, "End Now" ends both.
+Scope: only after --request= with WIN4WINE_SESSION_REQUEST, which the session
+sets; otherwise Wine's dialog is unchanged.
+Upstream: no: it is XP's own resource, in a folder of ours.
+---
+ programs/wineboot/shutdown.c | 62 +++++++++++++++++++++++++++++++++++++++-----
+ 1 file changed, 56 insertions(+), 6 deletions(-)
+
+diff --git a/programs/wineboot/shutdown.c b/programs/wineboot/shutdown.c
+index afb0a5e..22fdecf 100644
+--- a/programs/wineboot/shutdown.c
++++ b/programs/wineboot/shutdown.c
+@@ -143,6 +143,45 @@ static void name_program( HWND dialog, const struct window_info *win, UINT count
+     }
+ }
+ 
++/* XP's "End Program" dialog in its winsrv.dll: the template, the line that says
++ * why, the button that ends the program, and the message for a hung one */
++#define IDD_XP_END_PROGRAM  10
++#define IDC_XP_REASON       257
++#define IDC_XP_END_NOW      259
++#define MSG_XP_NOT_RESPONDING 0x13
++
++static HMODULE xp_winsrv;
++
++static void init_xp_dialog( HWND dialog, const struct window_info *win, UINT count )
++{
++    WCHAR caption[256], text[256];
++    RECT place = { 8, 8, 8, 8 };
++    HICON icon = NULL;
++    HWND control;
++    UINT i;
++
++    for (i = 0; i < count; i++)
++    {
++        /* does not wait for the process */
++        if (!IsWindowVisible( win[i].hwnd ) || !InternalGetWindowText( win[i].hwnd, text, 128 )) continue;
++        /* the template's caption ends with " - " */
++        GetWindowTextW( dialog, caption, ARRAY_SIZE(caption) - 128 );
++        wcscat( caption, text );
++        SetWindowTextW( dialog, caption );
++        icon = (HICON)GetClassLongPtrW( win[i].hwnd, GCLP_HICON );
++        break;
++    }
++    if (!FormatMessageW( FORMAT_MESSAGE_FROM_HMODULE | FORMAT_MESSAGE_IGNORE_INSERTS, xp_winsrv,
++                         MSG_XP_NOT_RESPONDING, 0, text, ARRAY_SIZE(text), NULL ))
++        wcscpy( text, L"This program is not responding." );
++    text[wcscspn( text, L"\r\n" )] = 0;
++    SetDlgItemTextW( dialog, IDC_XP_REASON, text );
++    MapDialogRect( dialog, &place );
++    control = CreateWindowExW( 0, L"Static", NULL, WS_CHILD | WS_VISIBLE | SS_ICON, place.left, place.top,
++                               32, 32, dialog, NULL, NULL, NULL );
++    SendMessageW( control, STM_SETICON, (WPARAM)(icon ? icon : LoadIconW( NULL, (LPCWSTR)IDI_APPLICATION )), 0 );
++}
++
+ static INT_PTR CALLBACK endtask_dlg_proc( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam )
+ {
+     struct endtask_dlg_data *data;
+@@ -153,14 +192,19 @@ static INT_PTR CALLBACK endtask_dlg_proc( HWND hwnd, UINT msg, WPARAM wparam, LP
+     case WM_INITDIALOG:
+         SetWindowLongPtrW( hwnd, DWLP_USER, lparam );
+         data = (struct endtask_dlg_data *)lparam;
+-        if (external_session) name_program( hwnd, data->win, data->count );
++        if (GetDlgItem( hwnd, IDC_XP_END_NOW )) init_xp_dialog( hwnd, data->win, data->count );
++        else if (external_session) name_program( hwnd, data->win, data->count );
+         ShowWindow( hwnd, SW_SHOWNORMAL );
+-        return TRUE;
++        if (external_session) SetForegroundWindow( hwnd );
++        if (!GetDlgItem( hwnd, IDC_XP_END_NOW )) return TRUE;
++        SetFocus( GetDlgItem( hwnd, IDCANCEL ));
++        return FALSE;
+     case WM_COMMAND:
+         data = (struct endtask_dlg_data *)GetWindowLongPtrW( hwnd, DWLP_USER );
+         switch (wparam)
+         {
+         case MAKEWPARAM(IDOK, BN_CLICKED):
++        case MAKEWPARAM(IDC_XP_END_NOW, BN_CLICKED):
+             handle = OpenProcess( PROCESS_TERMINATE, FALSE, data->win[0].pid );
+             if (handle)
+             {
+@@ -307,10 +351,16 @@ static LRESULT send_messages_with_timeout_dialog(
+                 start_time = GetTickCount();
+                 continue;
+             }
+-            hwnd_endtask = CreateDialogParamW( GetModuleHandleW(NULL),
+-                                               MAKEINTRESOURCEW(IDD_ENDTASK),
+-                                               NULL, endtask_dlg_proc,
+-                                               (LPARAM)&dlg_data );
++            if (external_session && !xp_winsrv)
++                xp_winsrv = LoadLibraryExW( L"C:\\xp\\tray\\winsrv.dll", NULL, LOAD_LIBRARY_AS_DATAFILE );
++            if (xp_winsrv)
++                hwnd_endtask = CreateDialogParamW( xp_winsrv, MAKEINTRESOURCEW(IDD_XP_END_PROGRAM),
++                                                   NULL, endtask_dlg_proc, (LPARAM)&dlg_data );
++            if (!hwnd_endtask)
++                hwnd_endtask = CreateDialogParamW( GetModuleHandleW(NULL),
++                                                   MAKEINTRESOURCEW(IDD_ENDTASK),
++                                                   NULL, endtask_dlg_proc,
++                                                   (LPARAM)&dlg_data );
+         }
+         else break;
+     }

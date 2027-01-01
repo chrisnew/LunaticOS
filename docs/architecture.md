@@ -385,7 +385,10 @@ It owns `org.freedesktop.Notifications` on the session bus and has the proxy sho
 - The session counts as started once the taskbar appears. If the XP shell or the proxy crashes, Wine is stopped and started again.
   After 3 failures in 120 seconds it starts Wine's standard explorer and xterm in a separate prefix that uses no XP DLLs (for recovery).
   `WIN4WINE_EXTERNAL_SHELL` and `WIN4WINE_SHELL` are removed then, giving a plain Wine on which the patches' changes do not take effect.
-- XP's log off and shut down (patch 0024 writes the request to a file) show the log off screen and end the session.
+- At XP's log off and shut down Wine's `wineboot` first asks the Windows programs that show windows, with the desktop still there (patch
+  U0087): one may ask whether to save, and "Cancel" keeps the session. A program that does not respond gets XP's "End Program" (L0123).
+  When all have agreed, the request goes to a file (patch 0024), the supervisor shows the log off screen and ends the session.
+  Linux programs are not asked: they get SIGTERM (below).
   Shut down and restart run `shutdown_command` and `reboot_command` from `session.json`.
 - At the end of a session, after Wine and its own helpers, the supervisor sends SIGTERM to every other process of logind's login
   session (`session/logoff.c`) and waits at most 5 s, while the X server is still there: XP ends every program at a log off. A

@@ -5,6 +5,7 @@ the user's go: "do everything you need to do to deploy"). Checked there, all pas
 MinGW's g++ in setup and the build image, for `icu.dll` and `dmsynth.dll`, with a new Wine build and one more log-off (done, f6e8f2fe).
 Both are on the EeePC since 13:46 (repo dcb4161c); .NET 11 opens its window there. The battery icon with the charger pulled is right (the user).
 **Task 6, XP's own Task Manager: the user wants to try it on the EeePC** ("let's try that one out", 2026-12-31). Built from `taskmgr-trial` (6b11207f: `next` merged in, the Wine changes as one patch, L0116); **on the EeePC since 14:25** (its clock), checked and measured there ([below](#the-trial-of-xps-own-task-manager-task-6-2026-12-31)): it works, but takes three times the CPU of Wine's. **The user's decision, 2027-01-01: "make it cheaper and then keep it".** **Done on the bench and in `next`, 2027-01-01** ([below](#made-cheaper-and-taken-2027-01-01)): half the CPU time, twelve patches in place of L0116 (U0081–U0086, L0117–L0122). **Open: the EeePC** ([NEXT.md](../tools/eeepc/NEXT.md)) and its figures.
+**Log Off asks for unsaved work** ([below](#log-off-asks-for-unsaved-work-2027-01-01)): upstream's fix of 2027-01-01 is taken, works on the bench and goes to the EeePC with the Task Manager.
 **Task 1 is done and on the EeePC since 2026-12-31, 00:35:** the release builds share their DLLs between programs again, which
 saves 118 MB of private memory there right after the logon.
 
@@ -295,8 +296,18 @@ Put right on the way:
 
 Still to do: deploy, and measure the three pages and the minimized window there as on 2026-12-31 (above); EeePC pictures for the showcase.
 
+### Log Off asks for unsaved work, 2027-01-01
+
+Reported by the session that follows upstream's issues, and seen on the bench: Log Off with unsaved text in Notepad ended the session after three seconds, without a question, and the text was gone. So did Turn Off and Restart. It has been
+so since the first session with XP's shell. Upstream fixed it on 2027-01-01 (`f15f1380`); taken ahead of the next sync as U0087. L0123 is ours: a program that hangs gets XP's End Program, not Wine's "A simulated log-off or shutdown is in progress".
+
+Checked on the bench, all pass: Notepad and WordPad ask at Log Off, Notepad at Turn Off; Cancel keeps the session and the text; a minimized Notepad comes back with its question; No ends the session, or goes on to the next program; a second Log Off while
+one asks changes nothing; a hanging program (`tests/hung-window.c`): Enter and Cancel keep the session, End Now ends it. With nothing open a log off takes 4.35 s (3.8 and 4.2 before; two runs each). Restart was not tried.
+
+**Linux programs are still not asked**: they get SIGTERM (BUGS.md). Said in the help, *Known problems*.
+
 ## Next
 
-1. Task 6: deploy `next` to the EeePC and measure Task Manager there.
+1. Deploy `next` to the EeePC, measure Task Manager there, and log off with unsaved text.
 2. Done: the EeePC, with the animation kept and the charger checked. Restoring from the taskbar has no animation, for Windows and Linux windows alike (BUGS.md).
 3. The merge mark (task 9) when 6, 7, 8 and the rest of 5 are done or declined.
