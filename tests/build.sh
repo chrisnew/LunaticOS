@@ -252,5 +252,6 @@ compile "$out/thread-stacks-test.exe" "$root/tests/thread-stacks.c"
 compile "$out/task-manager-windows-test.exe" "$root/tests/task-manager-windows.c"
 compile "$out/suspend-while-calling-test.exe" "$root/tests/suspend-while-calling.c"
 compile "$out/read-terminate-test.exe" "$root/tests/read-terminate.c" -lurlmon -lole32 -luuid
+compile "$out/mime-filter-test.exe" "$root/tests/mime-filter.c" -lurlmon -lole32 -luuid
 
 for pid in "${started[@]}"; do wait "$pid"; done
