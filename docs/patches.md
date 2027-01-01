@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 421 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 422 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -593,6 +593,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0077 | uxtheme: the fonts of the theme's profile are read again only after the registry changed; XP's taskbar asks for them some twenty times when a window opens. From upstream | yes | no |
 | U0078 | ntdll (x86-64): a request to the server no longer blocks and restores the signals, two system calls fewer; a flag of the thread tells the handlers of SIGUSR1 and SIGINT to wait until the request is done (`tests/suspend-while-calling.c`). The last patch of the series, so that it can be left out alone. From upstream | no | maybe |
 | U0080 | user32, win32u: the title bar that flies when a window is minimized, maximized or restored (0052) shows itself in every frame. Each frame was drawn and then slept over, which sends nothing to the screen: it showed a strip of the desktop. Each is now sent when it is drawn, in a window of the size of the largest. From upstream | yes | no |
+| U0081 | win32u: a maximized window with `WS_POPUP` and a menu, as XP's Task Manager, has its title bar on the screen, as measured on Windows; it was moved up by the menu's height. From upstream | yes | good |
 
 ## Order
 
@@ -763,7 +764,8 @@ The sorting so far:
     U0072 (the same drives with fewer requests; needs no new test),
     U0073 (the same pixels in every case that was compared; needs no new test),
     U0074 (the same pixels in every case that was compared; needs no new test),
-    U0075 (the same line starts in every case that was compared; needs no new test).
+    U0075 (the same line starts in every case that was compared; needs no new test),
+    U0081 (a menu does not move a maximized popup window, measured on XP and Windows 7; it would go without the opt-in's check, with a test).
 - **Maybe:**
   - Wine's scanner source, general but a matter of taste: L0071 (Wine chose the document feeder on purpose), L0073 (the look and
     layout of the scanner's window), L0074 (scanners under another name, so that a remembered one is selected once more).
