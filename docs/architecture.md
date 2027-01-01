@@ -135,7 +135,7 @@ same directory and then renamed, so readers never see a half-written file. Each 
 | `geometry/text.shm`, `geometry/changes.fifo` | WM → proxy | The geometry of the Linux windows, one line each: `XID x y width height maximized(0/1) workarea-x workarea-y workarea-width workarea-height` (the position of the Linux window's contents). `text.shm` (256 KB) holds `W4WGEO1`, a NUL, a 32-bit sequence and a 32-bit length, then the lines; the WM writes them under a sequence lock (the sequence is odd while it writes) and then a byte into the FIFO `changes.fifo`. The proxy maps the file, and a thread of its own reads the FIFO: the FIFO is synchronous, so Wine reads it with `read()` and `poll()` in the proxy, without wineserver. Until 2026-12-16 the WM renamed `geometry.tsv` in every step of a move, and each rename reached the proxy as a completion of its directory watch: a SIGUSR1 from wineserver and seven requests (plans/gui-costs.md, task 15). The directory (0700) is made as `geometry.new` and renamed, so the proxy, told of `geometry`, finds both files; it is a directory of its own because a kernel may report each write to a FIFO as a change of the directory it is in (Linux 7.0 does not; older ones were not tried). Both stay when the WM ends, for the next one |
 | `geometry.tsv` | labwc → proxy | The same lines as a file, written by labwc (Wayland) and `tools/eeepc/miniwm.c`; the proxy reads it when there is no `geometry/`. The X11 WM removes one left over |
 | `frames.tsv` | proxy → WM | `HWND XID left right top bottom maximized minimized border-x border-y` (the size of the frame's margins) |
-| `PID-NUMBER.cmd` | proxy → WM | `activate`, `minimize`, `close`, `maximize`, `restore` and an XID, or `geometry XID x y width height`, or `switch XID`. The WM reads each process's files in number order. `geometry` comes only for a frame that Win32 moved (a caption drag, Cascade Windows), not for one the WM moved with its client: the proxy checks the frame against the WM's geometry before it sends one |
+| `PID-NUMBER.cmd` | proxy → WM | `activate`, `minimize`, `close`, `maximize`, `restore` and an XID, or `geometry XID x y width height`, or `switch XID`, or `kill XID PID` ("End Now" for a Linux window: SIGKILL to its process, if the X server still names PID for that window; never a Wine window's, PID 1, the WM or its parent). The WM reads each process's files in number order. `geometry` comes only for a frame that Win32 moved (a caption drag, Cascade Windows), not for one the WM moved with its client: the proxy checks the frame against the WM's geometry before it sends one |
 | `switch.tsv` | WM → proxy | Alt+Tab state: `number tab-count state` (state: o = showing, c = confirmed, x = cancelled) |
 | `shellkeys.tsv` | WM → proxy | The Windows key and Ctrl+Esc pressed over a Linux window: `number windows VK...` or `number ctrl-escape`. Also `number alt-f4` (on the desktop) and `number ctrl-alt-del` |
 | `icon-XID.argb` | WM → proxy | A Linux window's icon ("Icons" below) |
@@ -148,7 +148,7 @@ same directory and then renamed, so readers never see a half-written file. Each 
 | `lock-in/lock-request` | WM (Win+L), the permission prompt (Win+L) and Wine's LockWorkStation → supervisor | `lock`; the supervisor removes it and locks the screen. `lock-in` (0700) is a directory of its own, made by the supervisor's screen guard when it starts, so that the supervisor does not wake for the other files (until 2026-12-15 it watched the whole IPC directory and woke about 200 times a second while a window moved) |
 | `lock` | supervisor | There while the screen is locked |
 | `proxy.lock` | proxy | While the proxy runs it holds the first byte with LockFile. The WM checks the proxy is alive with F_GETLK |
-| `hung.tsv` | WM → proxy | Wine windows that have not answered a ping for a second: `XID TAB HWND TAB closes TAB active` ("Programs that do not answer" below) |
+| `hung.tsv` | WM → proxy | Wine windows that have not answered a ping for a second: `XID TAB HWND TAB closes TAB active` ("Programs that do not answer" below). Also a Linux window that was asked to close and does not answer its ping, with HWND 0 |
 | `ghosts.tsv` | proxy → WM | The ghost windows and the windows they stand for: `GHOST-HWND HWND` (hexadecimal), written before a ghost shows |
 
 ## XP frames for Linux windows
@@ -245,6 +245,11 @@ system" message answers instead, as the supervisor would start Wine anew without
 - **"End Program" without a ghost:** windows without a title bar (a game in full screen) get no ghost, but Alt+F4 on them,
   "Close" on their taskbar button and Task Manager's End Task (`EndTask`, patch 0200) show the dialog once they hang. A
   program that answers but has not closed 5 seconds after `EndTask` gets the dialog with XP's "waiting for a response from you".
+- **Linux windows:** the frame is the proxy's own window, which always answers. End Task and "Close" on the taskbar button ask the window to
+  close, as the frame's close button does. The WM pings a Linux window that it asks to close, if the window knows `_NET_WM_PING`, and lists
+  one that leaves the ping for a second in `hung.tsv`. The dialog shows for a listed window, and for one that is still there after 5 seconds.
+  "End Now" has the WM end the window's process (`kill XID PID`, with the frame's `Win4WineUnixPid`). A window whose process is not known is
+  refused like the shell's own. `proxy.exe` is never ended.
 - The ghost's icon is the window's X icon, which the WM writes as for Linux windows: other processes cannot get a window's
   Win32 icon without asking it.
 

@@ -3195,3 +3195,191 @@ commands left []
 received []
 == new windows placed in one pass
 frames that moved before their client's place was known: 0
+== a window of another process
+root active ['stopped'] workarea [0, 0, 1024, 560]
+root clients ['desktop', 'dock', 'owned-c', 'popup', 'wine-window', 'native-p', 'native-q', 'native-n', 'native-o', 'native-m', 'native-s', 'focus-older', 'focus-newer', 'no-decorations', 'balloon', 'behind-box', 'beside-box', 'linux-owner', 'between', 'own-title-bar', 'program-pid', 'program-here', 'program-remote', 'program-gone', 'program-root', 'program-class', 'stopped']
+root stacking ['desktop', 'owned-c', 'wine-window', 'native-q', 'native-p', 'native-n', 'native-o', 'native-m', 'native-s', 'focus-newer', 'focus-older', 'no-decorations', 'beside-box', 'behind-box', 'between', 'linux-owner', 'own-title-bar', 'program-pid', 'program-here', 'program-remote', 'program-gone', 'program-root', 'program-class', 'stopped', 'dock', 'popup', 'balloon']
+stack ['desktop', 'frame-a', 'owned-c', 'native-b', 'frame-h', 'dialog-h', 'wine-window', 'native-q', 'frame-g', 'native-p', 'frame-n', 'native-n', 'native-o', 'native-m', 'native-s', 'focus-newer', 'focus-older', 'no-decorations', 'beside-box', 'behind-box', 'between', 'linux-owner', 'own-title-bar', 'program-pid', 'program-here', 'program-remote', 'program-gone', 'program-root', 'program-class', 'stopped', 'dock', 'popup', 'balloon', 'start-button', 'menu', 'balloon-shadow']
+focus stopped
+balloon viewable (220, 260, 120, 30, 0) WM_STATE [1, 0] state ['_NET_WM_STATE_ABOVE'] extents []
+balloon-shadow viewable (220, 260, 125, 35, 0) WM_STATE [] state [] extents []
+behind-box viewable (300, 40, 260, 180, 0) WM_STATE [1, 0] state [] extents []
+beside-box viewable (320, 60, 200, 140, 0) WM_STATE [1, 0] state [] extents []
+between viewable (80, 80, 200, 140, 0) WM_STATE [1, 0] state [] extents []
+box gone
+desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
+dialog-h unmapped (250, 150, 200, 120, 0) WM_STATE [] state [] extents [4, 4, 30, 4]
+dialog-i gone
+dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
+focus-newer viewable (260, 60, 200, 120, 0) WM_STATE [1, 0] state [] extents []
+focus-older viewable (40, 60, 200, 120, 0) WM_STATE [1, 0] state [] extents []
+frame-a unmapped (30, 40, 600, 400, 0) WM_STATE [1, 0] state [] extents []
+frame-g unmapped (0, 0, 408, 334, 0) WM_STATE [1, 0] state [] extents []
+frame-h unmapped (0, 0, 208, 154, 0) WM_STATE [1, 0] state [] extents []
+frame-n unmapped (66, 87, 308, 234, 0) WM_STATE [1, 0] state [] extents []
+hung-dialog gone
+hung-menu gone
+linux-dialog gone
+linux-owner viewable (60, 60, 260, 180, 0) WM_STATE [1, 0] state [] extents []
+lock gone
+menu viewable (10, 300, 100, 200, 0) WM_STATE [] state [] extents []
+menu-over-lock gone
+native-a gone
+native-b unmapped (100, 100, 300, 200, 0) WM_STATE [] state [] extents []
+native-f gone
+native-m viewable (60, 60, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-n viewable (70, 117, 300, 200, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
+native-o viewable (40, 40, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-p viewable (500, 60, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-q viewable (520, 80, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-s viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state ['_NET_WM_STATE_FULLSCREEN'] extents []
+no-decorations viewable (40, 200, 240, 140, 0) WM_STATE [1, 0] state [] extents []
+own-title-bar viewable (200, 150, 300, 200, 0) WM_STATE [1, 0] state [] extents []
+owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
+owner-g gone
+popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
+program-class viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+program-gone viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+program-here viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+program-pid viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+program-remote viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+program-root viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+saver gone
+start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+stopped viewable (500, 300, 200, 120, 0) WM_STATE [1, 0] state [] extents []
+wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
+windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\nlinux-owner\t0\t0\t1\t\nown-title-bar\t0\t0\t0\t\nprogram-pid\t0\t0\t1\t\nprogram-here\t0\t0\t1\t\nprogram-remote\t0\t0\t1\t\nprogram-gone\t0\t0\t1\t\nprogram-root\t0\t0\t1\t\nprogram-class\t0\t0\t1\t\nstopped\t0\t1\t1\t\n'
+owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'program-pid\ta-program-with-a-long-name\nprogram-here\ta-program-with-a-long-name\nprogram-remote\tinstance\nprogram-gone\tinstance\nprogram-root\tinstance\nprogram-class\tinstance\n'
+pids.tsv 'owned-c\tPID\nnative-p\tPID\nnative-q\tPID\nnative-n\tPID\nnative-o\tPID\nnative-m\tPID\nnative-s\tPID\nfocus-older\tPID\nfocus-newer\tPID\nno-decorations\tPID\nlinux-owner\tPID\nown-title-bar\tPID\nprogram-pid\tPID\nprogram-here\tPID\nprogram-remote\tPID\nprogram-gone\tPID\nprogram-root\tPID\nprogram-class\tPID\nstopped\tSTOPPED\n'
+geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\nnative-s 0 0 200 100 0 0 0 1024 560\nfocus-older 40 60 200 120 0 0 0 1024 560\nfocus-newer 260 60 200 120 0 0 0 1024 560\nno-decorations 40 200 240 140 0 0 0 1024 560\nlinux-owner 60 60 260 180 0 0 0 1024 560\nown-title-bar 200 150 300 200 0 0 0 1024 560\nprogram-pid 100 100 200 100 0 0 0 1024 560\nprogram-here 100 100 200 100 0 0 0 1024 560\nprogram-remote 100 100 200 100 0 0 0 1024 560\nprogram-gone 100 100 200 100 0 0 0 1024 560\nprogram-root 100 100 200 100 0 0 0 1024 560\nprogram-class 100 100 200 100 0 0 0 1024 560\nstopped 500 300 200 120 0 0 0 1024 560\n'
+shellkeys.tsv '5 ctrl-alt-del\n'
+hung.tsv 'wine-window\t70\t0\t0\nballoon\t41\t0\t0\nbehind-box\t51\t0\t0\nbeside-box\t53\t0\t0\nbetween\t54\t0\t0\n'
+commands left []
+received []
+== asked to close, it does not answer
+root active ['stopped'] workarea [0, 0, 1024, 560]
+root clients ['desktop', 'dock', 'owned-c', 'popup', 'wine-window', 'native-p', 'native-q', 'native-n', 'native-o', 'native-m', 'native-s', 'focus-older', 'focus-newer', 'no-decorations', 'balloon', 'behind-box', 'beside-box', 'linux-owner', 'between', 'own-title-bar', 'program-pid', 'program-here', 'program-remote', 'program-gone', 'program-root', 'program-class', 'stopped']
+root stacking ['desktop', 'owned-c', 'wine-window', 'native-q', 'native-p', 'native-n', 'native-o', 'native-m', 'native-s', 'focus-newer', 'focus-older', 'no-decorations', 'beside-box', 'behind-box', 'between', 'linux-owner', 'own-title-bar', 'program-pid', 'program-here', 'program-remote', 'program-gone', 'program-root', 'program-class', 'stopped', 'dock', 'popup', 'balloon']
+stack ['desktop', 'frame-a', 'owned-c', 'native-b', 'frame-h', 'dialog-h', 'wine-window', 'native-q', 'frame-g', 'native-p', 'frame-n', 'native-n', 'native-o', 'native-m', 'native-s', 'focus-newer', 'focus-older', 'no-decorations', 'beside-box', 'behind-box', 'between', 'linux-owner', 'own-title-bar', 'program-pid', 'program-here', 'program-remote', 'program-gone', 'program-root', 'program-class', 'stopped', 'dock', 'popup', 'balloon', 'start-button', 'menu', 'balloon-shadow']
+focus stopped
+balloon viewable (220, 260, 120, 30, 0) WM_STATE [1, 0] state ['_NET_WM_STATE_ABOVE'] extents []
+balloon-shadow viewable (220, 260, 125, 35, 0) WM_STATE [] state [] extents []
+behind-box viewable (300, 40, 260, 180, 0) WM_STATE [1, 0] state [] extents []
+beside-box viewable (320, 60, 200, 140, 0) WM_STATE [1, 0] state [] extents []
+between viewable (80, 80, 200, 140, 0) WM_STATE [1, 0] state [] extents []
+box gone
+desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
+dialog-h unmapped (250, 150, 200, 120, 0) WM_STATE [] state [] extents [4, 4, 30, 4]
+dialog-i gone
+dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
+focus-newer viewable (260, 60, 200, 120, 0) WM_STATE [1, 0] state [] extents []
+focus-older viewable (40, 60, 200, 120, 0) WM_STATE [1, 0] state [] extents []
+frame-a unmapped (30, 40, 600, 400, 0) WM_STATE [1, 0] state [] extents []
+frame-g unmapped (0, 0, 408, 334, 0) WM_STATE [1, 0] state [] extents []
+frame-h unmapped (0, 0, 208, 154, 0) WM_STATE [1, 0] state [] extents []
+frame-n unmapped (66, 87, 308, 234, 0) WM_STATE [1, 0] state [] extents []
+hung-dialog gone
+hung-menu gone
+linux-dialog gone
+linux-owner viewable (60, 60, 260, 180, 0) WM_STATE [1, 0] state [] extents []
+lock gone
+menu viewable (10, 300, 100, 200, 0) WM_STATE [] state [] extents []
+menu-over-lock gone
+native-a gone
+native-b unmapped (100, 100, 300, 200, 0) WM_STATE [] state [] extents []
+native-f gone
+native-m viewable (60, 60, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-n viewable (70, 117, 300, 200, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
+native-o viewable (40, 40, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-p viewable (500, 60, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-q viewable (520, 80, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-s viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state ['_NET_WM_STATE_FULLSCREEN'] extents []
+no-decorations viewable (40, 200, 240, 140, 0) WM_STATE [1, 0] state [] extents []
+own-title-bar viewable (200, 150, 300, 200, 0) WM_STATE [1, 0] state [] extents []
+owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
+owner-g gone
+popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
+program-class viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+program-gone viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+program-here viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+program-pid viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+program-remote viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+program-root viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+saver gone
+start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+stopped viewable (500, 300, 200, 120, 0) WM_STATE [1, 0] state [] extents []
+wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
+windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\nlinux-owner\t0\t0\t1\t\nown-title-bar\t0\t0\t0\t\nprogram-pid\t0\t0\t1\t\nprogram-here\t0\t0\t1\t\nprogram-remote\t0\t0\t1\t\nprogram-gone\t0\t0\t1\t\nprogram-root\t0\t0\t1\t\nprogram-class\t0\t0\t1\t\nstopped\t0\t1\t1\t\n'
+owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'program-pid\ta-program-with-a-long-name\nprogram-here\ta-program-with-a-long-name\nprogram-remote\tinstance\nprogram-gone\tinstance\nprogram-root\tinstance\nprogram-class\tinstance\n'
+pids.tsv 'owned-c\tPID\nnative-p\tPID\nnative-q\tPID\nnative-n\tPID\nnative-o\tPID\nnative-m\tPID\nnative-s\tPID\nfocus-older\tPID\nfocus-newer\tPID\nno-decorations\tPID\nlinux-owner\tPID\nown-title-bar\tPID\nprogram-pid\tPID\nprogram-here\tPID\nprogram-remote\tPID\nprogram-gone\tPID\nprogram-root\tPID\nprogram-class\tPID\nstopped\tSTOPPED\n'
+geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\nnative-s 0 0 200 100 0 0 0 1024 560\nfocus-older 40 60 200 120 0 0 0 1024 560\nfocus-newer 260 60 200 120 0 0 0 1024 560\nno-decorations 40 200 240 140 0 0 0 1024 560\nlinux-owner 60 60 260 180 0 0 0 1024 560\nown-title-bar 200 150 300 200 0 0 0 1024 560\nprogram-pid 100 100 200 100 0 0 0 1024 560\nprogram-here 100 100 200 100 0 0 0 1024 560\nprogram-remote 100 100 200 100 0 0 0 1024 560\nprogram-gone 100 100 200 100 0 0 0 1024 560\nprogram-root 100 100 200 100 0 0 0 1024 560\nprogram-class 100 100 200 100 0 0 0 1024 560\nstopped 500 300 200 120 0 0 0 1024 560\n'
+shellkeys.tsv '5 ctrl-alt-del\n'
+hung.tsv 'wine-window\t70\t0\t0\nballoon\t41\t0\t0\nbehind-box\t51\t0\t0\nbeside-box\t53\t0\t0\nbetween\t54\t0\t0\nstopped\t0\t1\t0\n'
+commands left []
+received []
+after the wrong kills None
+after kill -9
+== its process ended
+root active ['balloon'] workarea [0, 0, 1024, 560]
+root clients ['desktop', 'dock', 'owned-c', 'popup', 'wine-window', 'native-p', 'native-q', 'native-n', 'native-o', 'native-m', 'native-s', 'focus-older', 'focus-newer', 'no-decorations', 'balloon', 'behind-box', 'beside-box', 'linux-owner', 'between', 'own-title-bar', 'program-pid', 'program-here', 'program-remote', 'program-gone', 'program-root', 'program-class']
+root stacking ['desktop', 'owned-c', 'wine-window', 'native-q', 'native-p', 'native-n', 'native-o', 'native-m', 'native-s', 'focus-newer', 'focus-older', 'no-decorations', 'beside-box', 'behind-box', 'between', 'linux-owner', 'own-title-bar', 'program-pid', 'program-here', 'program-remote', 'program-gone', 'program-root', 'program-class', 'dock', 'popup', 'balloon']
+stack ['desktop', 'frame-a', 'owned-c', 'native-b', 'frame-h', 'dialog-h', 'wine-window', 'native-q', 'frame-g', 'native-p', 'frame-n', 'native-n', 'native-o', 'native-m', 'native-s', 'focus-newer', 'focus-older', 'no-decorations', 'beside-box', 'behind-box', 'between', 'linux-owner', 'own-title-bar', 'program-pid', 'program-here', 'program-remote', 'program-gone', 'program-root', 'program-class', 'dock', 'popup', 'balloon', 'start-button', 'menu', 'balloon-shadow']
+focus balloon
+balloon viewable (220, 260, 120, 30, 0) WM_STATE [1, 0] state ['_NET_WM_STATE_ABOVE'] extents []
+balloon-shadow viewable (220, 260, 125, 35, 0) WM_STATE [] state [] extents []
+behind-box viewable (300, 40, 260, 180, 0) WM_STATE [1, 0] state [] extents []
+beside-box viewable (320, 60, 200, 140, 0) WM_STATE [1, 0] state [] extents []
+between viewable (80, 80, 200, 140, 0) WM_STATE [1, 0] state [] extents []
+box gone
+desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
+dialog-h unmapped (250, 150, 200, 120, 0) WM_STATE [] state [] extents [4, 4, 30, 4]
+dialog-i gone
+dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
+focus-newer viewable (260, 60, 200, 120, 0) WM_STATE [1, 0] state [] extents []
+focus-older viewable (40, 60, 200, 120, 0) WM_STATE [1, 0] state [] extents []
+frame-a unmapped (30, 40, 600, 400, 0) WM_STATE [1, 0] state [] extents []
+frame-g unmapped (0, 0, 408, 334, 0) WM_STATE [1, 0] state [] extents []
+frame-h unmapped (0, 0, 208, 154, 0) WM_STATE [1, 0] state [] extents []
+frame-n unmapped (66, 87, 308, 234, 0) WM_STATE [1, 0] state [] extents []
+hung-dialog gone
+hung-menu gone
+linux-dialog gone
+linux-owner viewable (60, 60, 260, 180, 0) WM_STATE [1, 0] state [] extents []
+lock gone
+menu viewable (10, 300, 100, 200, 0) WM_STATE [] state [] extents []
+menu-over-lock gone
+native-a gone
+native-b unmapped (100, 100, 300, 200, 0) WM_STATE [] state [] extents []
+native-f gone
+native-m viewable (60, 60, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-n viewable (70, 117, 300, 200, 0) WM_STATE [1, 0] state [] extents [4, 4, 30, 4]
+native-o viewable (40, 40, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-p viewable (500, 60, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-q viewable (520, 80, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+native-s viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state ['_NET_WM_STATE_FULLSCREEN'] extents []
+no-decorations viewable (40, 200, 240, 140, 0) WM_STATE [1, 0] state [] extents []
+own-title-bar viewable (200, 150, 300, 200, 0) WM_STATE [1, 0] state [] extents []
+owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
+owner-g gone
+popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
+program-class viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+program-gone viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+program-here viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+program-pid viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+program-remote viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+program-root viewable (100, 100, 200, 100, 0) WM_STATE [1, 0] state [] extents []
+saver gone
+start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
+stopped gone
+wine-window viewable (600, 100, 200, 150, 0) WM_STATE [1, 0] state [] extents []
+windows.tsv 'owned-c\t0\t0\t1\t\nnative-p\t0\t0\t1\t\nnative-q\t0\t0\t1\t\nnative-n\t0\t0\t1\t\nnative-o\t0\t0\t1\t\nnative-m\t0\t0\t1\t\nnative-s\t0\t0\t1\t\nfocus-older\t0\t0\t1\t\nfocus-newer\t0\t0\t1\t\nno-decorations\t0\t0\t1\t\nlinux-owner\t0\t0\t1\t\nown-title-bar\t0\t0\t0\t\nprogram-pid\t0\t0\t1\t\nprogram-here\t0\t0\t1\t\nprogram-remote\t0\t0\t1\t\nprogram-gone\t0\t0\t1\t\nprogram-root\t0\t0\t1\t\nprogram-class\t0\t0\t1\t\n'
+owners.tsv 'owned-c\tnative-a\n'
+programs.tsv 'program-pid\ta-program-with-a-long-name\nprogram-here\ta-program-with-a-long-name\nprogram-remote\tinstance\nprogram-gone\tinstance\nprogram-root\tinstance\nprogram-class\tinstance\n'
+pids.tsv 'owned-c\tPID\nnative-p\tPID\nnative-q\tPID\nnative-n\tPID\nnative-o\tPID\nnative-m\tPID\nnative-s\tPID\nfocus-older\tPID\nfocus-newer\tPID\nno-decorations\tPID\nlinux-owner\tPID\nown-title-bar\tPID\nprogram-pid\tPID\nprogram-here\tPID\nprogram-remote\tPID\nprogram-gone\tPID\nprogram-root\tPID\nprogram-class\tPID\n'
+geometry.tsv 'owned-c 0 0 900 570 0 0 0 1024 560\nnative-p 500 60 200 100 0 0 0 1024 560\nnative-q 520 80 200 100 0 0 0 1024 560\nnative-n 70 117 300 200 0 0 0 1024 560\nnative-o 40 40 200 100 0 0 0 1024 560\nnative-m 60 60 200 100 0 0 0 1024 560\nnative-s 0 0 200 100 0 0 0 1024 560\nfocus-older 40 60 200 120 0 0 0 1024 560\nfocus-newer 260 60 200 120 0 0 0 1024 560\nno-decorations 40 200 240 140 0 0 0 1024 560\nlinux-owner 60 60 260 180 0 0 0 1024 560\nown-title-bar 200 150 300 200 0 0 0 1024 560\nprogram-pid 100 100 200 100 0 0 0 1024 560\nprogram-here 100 100 200 100 0 0 0 1024 560\nprogram-remote 100 100 200 100 0 0 0 1024 560\nprogram-gone 100 100 200 100 0 0 0 1024 560\nprogram-root 100 100 200 100 0 0 0 1024 560\nprogram-class 100 100 200 100 0 0 0 1024 560\n'
+shellkeys.tsv '5 ctrl-alt-del\n'
+hung.tsv 'wine-window\t70\t0\t0\nballoon\t41\t0\t0\nbehind-box\t51\t0\t0\nbeside-box\t53\t0\t0\nbetween\t54\t0\t0\n'
+commands left []
+received []
