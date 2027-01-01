@@ -1,10 +1,10 @@
 # Taking upstream win4wine's work of 2026-12-27 to 12-31 into LunaticOS
 
-Status (2026-12-31, 15:35): **tasks 0, 2, 3, 4, 10 and the first two rows of 5 are built, in `next`, and installed on the EeePC since 12:55** (repo dd32fe24, extras 120;
+Status (2027-01-01): **tasks 0, 2, 3, 4, 10 and the first two rows of 5 are built, in `next`, and installed on the EeePC since 12:55** (repo dd32fe24, extras 120;
 the user's go: "do everything you need to do to deploy"). Checked there, all pass ("On the EeePC, 2026-12-31" below). **The user's answers, 2026-12-31:** the animation (task 10) stays, "rather keeping it consistent"; the battery icon follows the charger, but changed between a pre-XP and an XP look (fixed, 645c0155: XP's own batteries in the plug's style); yes to
 MinGW's g++ in setup and the build image, for `icu.dll` and `dmsynth.dll`, with a new Wine build and one more log-off (done, f6e8f2fe).
 Both are on the EeePC since 13:46 (repo dcb4161c); .NET 11 opens its window there. The battery icon with the charger pulled is right (the user).
-**Task 6, XP's own Task Manager: the user wants to try it on the EeePC** ("let's try that one out", 2026-12-31). Built from `taskmgr-trial` (6b11207f: `next` merged in, the Wine changes as one patch, L0116); **on the EeePC since 14:25** (its clock), checked and measured there ([below](#the-trial-of-xps-own-task-manager-task-6-2026-12-31)): it works, but takes three times the CPU of Wine's. **Open question to the user, after trying it: (a) take it as it is, (b) take it and make it cheaper first, (c) keep Wine's.** It stays outside `next` until then.
+**Task 6, XP's own Task Manager: the user wants to try it on the EeePC** ("let's try that one out", 2026-12-31). Built from `taskmgr-trial` (6b11207f: `next` merged in, the Wine changes as one patch, L0116); **on the EeePC since 14:25** (its clock), checked and measured there ([below](#the-trial-of-xps-own-task-manager-task-6-2026-12-31)): it works, but takes three times the CPU of Wine's. **The user's decision, 2027-01-01: "make it cheaper and then keep it".** So: (1) profile an update, (2) make it cheaper, (3) split L0116 into patches with verdicts, take it into `next` with help, picture and WM record, (4) the EeePC.
 **Task 1 is done and on the EeePC since 2026-12-31, 00:35:** the release builds share their DLLs between programs again, which
 saves 118 MB of private memory there right after the logon.
 
@@ -61,7 +61,7 @@ Size: **S** applies as it is, or a few lines by hand; **M** by hand in one or tw
 | 3 | Speed, first part: patches that apply | M (the testing) | **built 2026-12-31** (Wine U0058–U0079), **on the EeePC and measured 2026-12-31**: 12 to 15 % less for a window, all kept |
 | 4 | Sound and video files | M | **done on the bench 2026-12-31** (Wine U0053–U0057, extras), on the EeePC 2026-12-31 |
 | 5 | Things to use: Linux programs in Run and `.desktop` files (chosen, D3); "?" help, logon list, scrolling (not asked) | L | first two rows **done on the bench 2026-12-31** (extras 120, help page `linux.htm`), on the EeePC 2026-12-31; the rest not asked |
-| 6 | XP's own Task Manager: a trial on the bench (D2) | L | **trial works on the bench 2026-12-31** (branch `taskmgr-trial`); on the EeePC as a trial since 2026-12-31, 14:25; the user's decision open (see the status) |
+| 6 | XP's own Task Manager: a trial on the bench (D2) | L | **trial works on the bench 2026-12-31** (branch `taskmgr-trial`); on the EeePC as a trial since 2026-12-31, 14:25; **chosen 2027-01-01**: made cheaper first, then taken (see the status) |
 | 7 | The rest of the Command Prompt | M | open |
 | 8 | Speed, second part: patches that conflict | L | open; only after 3 is measured |
 | 10 | Linux windows fly when minimized and maximized (D4) | M | **built, bench passed 2026-12-31** (Wine U0080 and the proxy); on the EeePC and measured 2026-12-31 (0.2 s of CPU per click); **stays, the user's answer of 2026-12-31** |
@@ -272,6 +272,6 @@ If it is taken: the diff becomes patches of their own with verdicts and rows, ex
 
 ## Next
 
-1. Task 6: **the user tries it and decides (a), (b) or (c)** (see the status). Taken: the work listed above. Not taken: the EeePC goes back to `next`. The next deployment of `next` would take the trial away, so ask first.
+1. Task 6: **make it cheaper, then take it** (see the status; the work listed above). Until it is in `next`, the next deployment of `next` would take the trial away, so ask first.
 2. Done: the EeePC, with the animation kept and the charger checked. Restoring from the taskbar has no animation, for Windows and Linux windows alike (BUGS.md).
 3. The merge mark (task 9) when 6, 7, 8 and the rest of 5 are done or declined.
