@@ -150,7 +150,8 @@ var files = concat(
 		"trebuc.ttf", "trebucbd.ttf", "trebucit.ttf", "trebucbi.ttf", "arial.ttf"), "fonts"),
 	group("themes/Luna", "luna.msstyles"), group("themes", "luna.theme"),
 	// XP's default wallpaper and its 23 default user account pictures (48x48).
-	group("web/wallpaper", "bliss.jpg"),
+	// The other wallpapers are in shl_img.inf (copyWallpapers).
+	group("web/wallpaper", "bliss.jpg", "shl_img.inf"),
 	// Only the cursors are read from user32.dll (greeter/cursors.c); it is kept out of
 	// system32, whose DLLs `w4w create` copies into the prefix.
 	group("resources", "user32.dll"),
@@ -261,7 +262,10 @@ var languageFiles = map[string][]file{
 // them to an earlier extraction (--only).
 var AddedGroups = []string{"cpl", "tray", "ie", "wmp", "inf", "shell", "media", "duser", "intl", "themes",
 	"screensavers", "com", "network", "credui", "print", "data", "accessories", "midi", "settings", "fonts", "search", "agent",
-	"directplay", "mmc", "tasks", "security", "backup", "restore", "tour", "camera", "scan"}
+	"directplay", "mmc", "tasks", "security", "backup", "restore", "tour", "camera", "scan", wallpaperGroup}
+
+// wallpaperGroup holds XP's wallpapers. setup.sh leaves it out when the medium is gone.
+const wallpaperGroup = "web/wallpaper"
 
 // mediaFiles are XP's sounds: what LAYOUT.INF installs into %windir%\Media
 // (directory 26).
@@ -400,13 +404,14 @@ func missingGroups(output string) []string {
 		"mmc": {"mmc/mmc.exe", "mmc/mmcbase.dll", "mmc/mmcndmgr.dll", "mmc/mfc42u.dll",
 			"mmc/filemgmt.dll", "mmc/els.dll", "mmc/aclui.dll", "mmc/shrpubw.exe",
 			"mmc/certmgr.dll", "mmc/certcli.dll"},
-		"tasks":    {"tasks/mstask.dll"},
-		"security": {"security/wscui.cpl", "security/wuaucpl.cpl"},
-		"backup":   {"backup/ntbackup.exe", "backup/ntmsapi.dll", "mmc/mfc42u.dll"},
-		"restore":  {"restore/rstrui.exe"},
-		"camera":   {"camera/wiaservc.dll", "camera/wiashext.dll", "camera/wiasf.ax"},
-		"scan":     {"scan/twunk_16.exe", "scan/twunk_32.exe"},
-		"tour":     {"tour/tourstart.exe", "tour/mmTour/tour.exe", "tour/mmTour/intro.swf", "tour/htmlTour/default.htm"},
+		"tasks":        {"tasks/mstask.dll"},
+		"security":     {"security/wscui.cpl", "security/wuaucpl.cpl"},
+		"backup":       {"backup/ntbackup.exe", "backup/ntmsapi.dll", "mmc/mfc42u.dll"},
+		"restore":      {"restore/rstrui.exe"},
+		"camera":       {"camera/wiaservc.dll", "camera/wiashext.dll", "camera/wiasf.ax"},
+		"scan":         {"scan/twunk_16.exe", "scan/twunk_32.exe"},
+		"tour":         {"tour/tourstart.exe", "tour/mmTour/tour.exe", "tour/mmTour/intro.swf", "tour/htmlTour/default.htm"},
+		wallpaperGroup: {"web/wallpaper/shl_img.inf"},
 	}
 	var out []string
 	for _, g := range AddedGroups {
@@ -527,6 +532,33 @@ func (x *extractor) copyAccessories() {
 	}
 }
 
+// wallpapers are the pictures that INF (shl_img.inf) installs into
+// %windir%\Web\Wallpaper, and the names setup gives them, in the medium's
+// language ("Moon flower.jpg" for moon.jpg). Without Bliss, which `w4w stage`
+// knows by its name on the medium.
+func wallpapers(inf *xpcomponents.Inf) *omap.Map[string, string] {
+	out := omap.New[string, string]()
+	for _, c := range inf.Copies("DefaultInstall") {
+		if c.Directory == "10" && pystr.Lower(c.Subfolder) == `web\wallpaper` && c.Source != "bliss.jpg" {
+			out.Set(c.Source, c.Target)
+		}
+	}
+	return out
+}
+
+func (x *extractor) copyWallpapers() {
+	p := filepath.Join(x.output, wallpaperGroup, "shl_img.inf")
+	if !IsFile(p) {
+		return
+	}
+	inf, err := xpcomponents.Read(p)
+	Must(err)
+	for name, target := range wallpapers(inf).All() {
+		x.renamed.Set(name, target)
+		x.copyOne(name, wallpaperGroup)
+	}
+}
+
 // checkMedia ends the extraction unless the media is Windows XP with SP3, before anything
 // is written to the output. SP2 looks the same up to here, but lacks files that the prefix
 // needs: it would fail much later, or give a desktop that does not work.
@@ -620,6 +652,9 @@ func run(source, output string, only []string) {
 		if groups["accessories"] {
 			x.copyAccessories()
 		}
+		if groups[wallpaperGroup] {
+			x.copyWallpapers()
+		}
 		listed := filepath.Join(output, "manifest.json")
 		var old []any
 		if IsFile(listed) {
@@ -649,6 +684,7 @@ func run(source, output string, only []string) {
 	}
 	x.copyMap(filesMap())
 	x.copyAccessories()
+	x.copyWallpapers()
 	for name := range sounds.All() {
 		x.copyOne(name, "media")
 	}
