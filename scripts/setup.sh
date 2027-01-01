@@ -373,6 +373,37 @@ if ! "$w4w" xattr-probe "$HOME"; then
     printf '         GRUB cannot start from a file system that has it.\n' >&2
 fi
 
+# extract_media WANT OUTPUT COMMAND [OPTIONS...]: `w4w COMMAND` takes the files from $media.
+# An ISO that has the path WANT is read in place, mounted in a mount namespace that only
+# this w4w is in: the mount goes with it, however it ends. Where that does not work
+# (containers), w4w copies from the ISO to TMPDIR, kept out of a small /tmp.
+extract_media() {
+    local want=$1 output=$2
+    shift 2
+    mkdir -p "$local/tmp"
+    # sudo keeps little of the environment; 7z needs the locale for the names.
+    set -- env PATH="$PATH" LC_ALL="${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" TMPDIR="$local/tmp" "$w4w" "$@"
+    if [[ ! -f $media ]] || ! sudo unshare -m true 2>/dev/null; then
+        "$@" "$media" "$output"
+        return
+    fi
+    mkdir -p "$local/tmp/iso"
+    # ISO 9660 before UDF, as w4w (ExtractISO). The files' own permissions may keep the user out.
+    sudo unshare -m bash -c '
+        media=$1 mount=$2 want=$3 uid=$4 gid=$5 output=$6
+        shift 6
+        for type in "iso9660 -o overriderockperm" udf; do
+            mount -t $type -o loop,ro,nosuid,nodev,mode=0444,dmode=0555 "$media" "$mount" 2>/dev/null || continue
+            if [[ -n $(cd "$mount" && find . -maxdepth 2 -ipath "./$want") ]]; then
+                media=$mount
+                break
+            fi
+            umount "$mount"
+        done
+        exec setpriv --reuid "$uid" --regid "$gid" --init-groups "$@" "$media" "$output"
+    ' bash "$media" "$local/tmp/iso" "$want" "$(id -u)" "$(id -g)" "$output" "$@"
+}
+
 # Before Wine, whose build takes hours: a medium that is not XP with SP3 ends the setup here.
 step 'XP files'
 assets=$local/assets
@@ -386,16 +417,13 @@ if [[ -f $assets/manifest.json ]]; then
     }
     printf 'Extracted already: %s\n' "$assets"
 else
-    # 7z needs room for the whole medium; keep it out of a small /tmp.
-    mkdir -p "$local/tmp"
-    TMPDIR=$local/tmp "$w4w" extract "$media" "$assets"
+    extract_media i386 "$assets" extract
 fi
 # Files that XP Explorer's additions brought, for an extraction made before them.
 read -r -a added <<< "$("$w4w" extract --missing "$assets")"
 if ((${#added[@]})); then
     printf 'Adding %s to the extraction\n' "${added[*]}"
-    mkdir -p "$local/tmp"
-    TMPDIR=$local/tmp "$w4w" extract "${added[@]/#/--only=}" "$media" "$assets"
+    extract_media i386 "$assets" extract "${added[@]/#/--only=}"
 fi
 lang=$("$w4w" media --warn "$assets")
 case $lang in
