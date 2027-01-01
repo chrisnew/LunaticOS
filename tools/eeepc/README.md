@@ -204,6 +204,8 @@ On 2026-11-23, a 60 Hz drag of an xterm by its XP caption cost about 40% of a co
 
 The animation of a Linux window (Wine U0080), CPU of the whole machine in the 1.6 s after the click, medians of 8, on and off alternating: minimize 0.75 s (0.57 without), maximize 0.70 (0.50), back 0.71 (0.42);
 restoring from the taskbar has none (0.54, 0.52). Nothing clicked: 0.06 s.
+**Since Wine U0088 restoring from the taskbar is animated too** (2027-01-01, `action-cost.py taskbar` and `taskbar-linux`: clicks on the window's button, CPU in the 1.6 s after each, medians of 8; repo 93735b67 without, 7a5e5422
+with): Notepad 0.36 → 0.52 s, an xterm 0.40 → 0.61 s. Minimizing is unchanged (0.45 → 0.44, 0.55 → 0.54).
 
 ## The session's start and memory
 

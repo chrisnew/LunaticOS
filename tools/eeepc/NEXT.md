@@ -3,7 +3,7 @@
 What goes to the EeePC the next time the user is logged off there, so that one log-off covers all of it. When something is deployed,
 it leaves this file and gets its entry in [LOG.md](LOG.md).
 
-**On the EeePC now** (since 2027-01-01, 13:50): `next`, 4d42bcab, Wine 12.0-rc3 with digest 435bfa5e… (up to U0087 and L0126), prefix at extras 121, Wi-Fi driver 20261231. The checks
+**On the EeePC now** (since 2027-01-01, 18:39): `next`, 7a5e5422, Wine 12.0-rc3 with digest 5747ce6f… (up to U0088 and L0126), prefix at extras 121, Wi-Fi driver 20261231. The checks
 in a session are still open for the scanners ([plan](../../plans/twain.md), task 5) and the webcams ([plan](../../plans/webcam.md), task 4).
 What was deployed since 2026-12-30 is checked there ([LOG.md](LOG.md)), except what needs hardware or a server: a CD burner
 ([plan](../../plans/disc-burning.md), task 7, which needs a yes of its own; **Explorer hung once in a virtual machine with an emulated burner**, not explained); Eject with a real stick and a real CD drive; the folders on servers
@@ -17,7 +17,7 @@ what is installed.
 
 | What | Needs | Check there |
 |---|---|---|
-| Restoring from the taskbar plays XP's animation (Wine U0088), and a restored Linux window comes to the front (the proxy) | a Wine install, the bridge, a log-off | a Windows and a Linux window by their buttons and by the button's menu, Restore; its CPU time; Word's or Outlook's toolbars after a restore |
+| (nothing) | | |
 
 **Before a deployment, see that names resolve there** (`getent hosts github.com`): after the Wi-Fi dropped there were no name servers (BUGS.md); `sudo dhcpcd -n enp1s0` brings them back.
 

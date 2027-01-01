@@ -2,12 +2,13 @@
 """What everyday actions cost in the live XP session: seconds until the window is there, and
 CPU seconds of the whole machine until it is quiet again. For before and after an update.
 
-  action-cost.py notepad|folder|big|drag|idle [RUNS]      (runs on the machine, with DISPLAY)
+  action-cost.py notepad|folder|big|drag|taskbar|taskbar-linux|idle [RUNS]      (runs on the machine, with DISPLAY)
 
   notepad   Notepad from Start, Run
   folder    the folder C:\\WINDOWS\\Media from Run, a folder window with few files
   big       a folder of 5000 empty files from Run (C:\\w4wbig, made here; remove it with "clean")
   drag      Notepad's window dragged about for 4 s at 60 steps a second
+  taskbar   Notepad (taskbar-linux: an xterm) minimized and restored by its taskbar button: CPU in the 1.6 s after each click
   idle      30 s of nothing
   clean     removes C:\\w4wbig, if only this tool's files are in it
 
@@ -16,6 +17,7 @@ output later: ssh traffic costs CPU too. The desktop must be empty; it closes wh
 """
 import os
 import statistics
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -151,6 +153,34 @@ def drag(runs):
     print(f'drag: {statistics.median(shares):.0f} % of one CPU ({", ".join(f"{s:.0f}" for s in shares)})', flush=True)
 
 
+def taskbar(title, runs):
+    """The window must be the only one: its button is the first."""
+    quiet()
+    if title == 'xterm':
+        child = subprocess.Popen(['xterm', '-T', title, '-e', 'sleep', '600'])
+    else:
+        run('notepad')
+    wait(title)
+    quiet()
+    costs = {'minimize': [], 'restore': []}
+    for _ in range(runs):
+        for action in costs:
+            ev(X.MotionNotify, x=240, y=d.screen().height_in_pixels - 15)
+            time.sleep(.7)
+            b = busy()
+            ev(X.ButtonPress, 1)
+            ev(X.ButtonRelease, 1)
+            time.sleep(1.6)
+            costs[action].append(busy() - b)
+    if title == 'xterm':
+        child.terminate()
+    else:
+        key('Alt_L', 'F4')
+    wait(title, there=False)
+    for action, v in costs.items():
+        print(f'{title}, {action}: {statistics.median(v):.2f} s of CPU ({", ".join(f"{x:.2f}" for x in v)})', flush=True)
+
+
 def main():
     what = sys.argv[1] if len(sys.argv) > 1 else ''
     runs = int(sys.argv[2]) if len(sys.argv) > 2 else 5
@@ -167,6 +197,8 @@ def main():
         opened(what, 'c:\\w4wbig', 'w4wbig', runs)
     elif what == 'drag':
         drag(runs)
+    elif what in ('taskbar', 'taskbar-linux'):
+        taskbar('Notepad' if what == 'taskbar' else 'xterm', runs)
     elif what == 'idle':
         quiet()
         t, b = time.monotonic(), busy()

@@ -126,6 +126,7 @@ Our evidence came from Wine with our whole series, so each fix was built and tes
   our `next` without the fix. It is only for the XP and Windows 2000 shells; the others were not tested. **Taken into `next` as Wine U0088 (2027-01-01, checked on the bench): it also brings
   XP's animation.** Linux windows then came back active but behind the others (0 of 6 in front): the proxy answered `SC_RESTORE` without raising its frame, which the
   button's menu, Restore, had shown before. Fixed in `bridge-wm/proxy.c` in the same step. Our U0021 stays, for programs that restore their window themselves.
+  **On the EeePC and checked there 2027-01-01** (7a5e5422): the animation, Word's toolbars after the taskbar and Win+D, a Linux window in front of Word; 0.16 to 0.21 s of CPU for each restore (`tools/eeepc/README.md`).
   `tests/region-child-paint.c` restores its window itself and passes on Wine 12 even without the fix: it needs the taskbar (`region-wait.c`, below). Since U0088 it waits for that itself
   when it gets a number of seconds.
 - **0083**: the test can fail here: 38 of 1,536 samples on our `next` of 2026-12-30 without the fix. Perhaps their f890e32e (a surface is held until the window has painted).
