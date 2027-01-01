@@ -139,7 +139,7 @@ same directory and then renamed, so readers never see a half-written file. Each 
 | `frames.tsv` | proxy → WM | `HWND XID left right top bottom maximized minimized border-x border-y` (the size of the frame's margins) |
 | `PID-NUMBER.cmd` | proxy → WM | `activate`, `minimize`, `close`, `maximize`, `restore` and an XID, or `geometry XID x y width height`, or `switch XID`, or `kill XID PID` ("End Now" for a Linux window: SIGKILL to its process, if the X server still names PID for that window; never a Wine window's, PID 1, the WM or its parent). The WM reads each process's files in number order. `geometry` comes only for a frame that Win32 moved (a caption drag, Cascade Windows), not for one the WM moved with its client: the proxy checks the frame against the WM's geometry before it sends one |
 | `switch.tsv` | WM → proxy | Alt+Tab state: `number tab-count state` (state: o = showing, c = confirmed, x = cancelled) |
-| `shellkeys.tsv` | WM → proxy | The Windows key and Ctrl+Esc pressed over a Linux window: `number windows VK...` or `number ctrl-escape`. Also `number alt-f4` (on the desktop) and `number ctrl-alt-del` |
+| `shellkeys.tsv` | WM → proxy | The Windows key and Ctrl+Esc pressed over a Linux window: `windows VK...` (100 added to VK when Shift is held) or `ctrl-escape`. Also `alt-f4` (on the desktop) and `ctrl-alt-del`. Each key adds a line, and the proxy reads the lines it has not read yet |
 | `icon-XID.argb` | WM → proxy | A Linux window's icon ("Icons" below) |
 | `tray.tsv`, `tray-ID.argb`, `menu-ID.tsv` | tray → proxy | Tray icons ("Tray icons" below) |
 | `tray-ids.tsv` | tray → proxy | `ID TAB PID TAB Id TAB IconName` per StatusNotifierItem: the process and names a notification is matched with ("Notifications" below) |
@@ -291,8 +291,8 @@ system" message answers instead, as the supervisor would start Wine anew without
   the `CLIPBOARD` selection until another program takes it, offering `image/png` and `image/bmp` (large ones with INCR); Wine's
   clipboard gives Win32 programs `CF_DIB` and `CF_BITMAP` from them, so XP's Paint pastes it.
 - **The Windows key and Ctrl+Esc**: when a Wine window has focus they go straight to Wine (patch 0029 opens the Start menu, and Wine
-  handles hotkeys such as Win+R). When a Linux window has focus, the WM takes the keys until the Windows key is released, writes them
-  into `shellkeys.tsv`, and the proxy feeds them to Wine with `SendInput`.
+  handles hotkeys such as Win+R). When a Linux window has focus, the WM takes the keys until the Windows key is released, adds them
+  as a line to `shellkeys.tsv`, and the proxy feeds them to Wine with `SendInput`.
 - **Window snapping (only with `window_snap`)**: the proxy takes Win+←/→/↑/↓ with `RegisterHotKey` and snaps the foreground window (or,
   if a Linux window has focus, its frame) to the left or right half of the work area, or maximizes, restores or minimizes it. The proxy
   remembers the position from before the snap and returns to it on Win+↓ or the opposite Win+arrow. In the X11 session it learns of title
