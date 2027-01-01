@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 422 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 423 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -594,6 +594,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0078 | ntdll (x86-64): a request to the server no longer blocks and restores the signals, two system calls fewer; a flag of the thread tells the handlers of SIGUSR1 and SIGINT to wait until the request is done (`tests/suspend-while-calling.c`). The last patch of the series, so that it can be left out alone. From upstream | no | maybe |
 | U0080 | user32, win32u: the title bar that flies when a window is minimized, maximized or restored (0052) shows itself in every frame. Each frame was drawn and then slept over, which sends nothing to the screen: it showed a strip of the desktop. Each is now sent when it is drawn, in a window of the size of the largest. From upstream | yes | no |
 | U0081 | win32u: a maximized window with `WS_POPUP` and a menu, as XP's Task Manager, has its title bar on the screen, as measured on Windows; it was moved up by the menu's height. From upstream | yes | good |
+| U0082 | ntdll, wow64: the Linux processes that are not Wine's can be listed (name, user, times, memory) and ended, those that the session needs excepted. What was read of a process is remembered and read again only when its `/proc/PID/stat` changed. From upstream, whose version read each process's files five times for a list | yes | no |
 
 ## Order
 
@@ -858,5 +859,5 @@ The sorting so far:
   and the proxy), 0107 (prefixes that hold Windows 7's shell registrations), 0144 (allows every program: a workaround), 0145 (XP's
   ordinals), 0157 (a batching hack for the Atom), 0177 (greys the sharing tab's firewall answer), 0164 and 0169 and 0170 and L0028
   (LunaticOS's UDisks path), L0101 (the interface is imapi.sys's, made here without that driver), L0102 (a choice of LunaticOS for one folder of XP's shell), L0114 (ejects through UDisks2 and tells our tray program), L0068 (devices for XP's own imaging service), 0171, 0175 (the network provider is ours), 0179 and 0181 (they call LunaticOS's accounts provider,
-  found through a registry value), L0047 (part of 0187's translation to POSIX ACLs), L0034, L0035, L0042 and L0082 (the shares', the event logs', the firewall's and the root certificates' providers, found the same way), 0180 (two undocumented functions with a XOR that is not XP's method; upstream would want the
+  found through a registry value), U0082, U0083 and U0086 (Linux processes and windows in the list of XP's Task Manager), L0047 (part of 0187's translation to POSIX ACLs), L0034, L0035, L0042 and L0082 (the shares', the event logs', the firewall's and the root certificates' providers, found the same way), 0180 (two undocumented functions with a XOR that is not XP's method; upstream would want the
   real algorithm or nothing), 0198, 0220 (hands the clock and zone to our settings helper), 0223 (the system volume behind WIN4WINE_SETTINGS and an XP-session mixer; the ONEBYID fix could be split off), 0224 (records modes through our settings helper; the work-area rule has the opt-in), 0226 (a new DLL and service that stand for Linux's NTP client through our settings helper), 0227 (reacts to our settings helper's exit status), L0018, L0019, L0021, L0022 and L0025 (a registry key and layer names of LunaticOS; L0021 also changes a program's code in memory), and everything else with the opt-in, the dormant Windows 7 patches (0117, 0121–0127, 0129–0137) among them.
