@@ -33,7 +33,7 @@ the modules written in C++.
 | Push it, offer our fixes for the common branch, answer in issue 50 | done 2027-01-01 with the user's yes: `lunaticos-12.0` is 63a90cbb there, [the reply](https://github.com/win4wine/win4wine/issues/50#issuecomment-8269770449) |
 | Our fixes as pull requests to `win4wine-12.0` | each tested alone 2027-01-01: three are needed, and open there as pull requests 1, 2 and 3 since that day, with the user's yes; see "The pull requests" |
 | The g++ packages in `scripts/setup.sh` and `wine/container-build.sh` | done on `next`: f6e8f2fe |
-| CLAUDE.md still says "Nothing is sent upstream any more" | open, for the user: pull requests to win4wine/wine are an exception now |
+| The rules for working there, in CLAUDE.md | done 2027-01-01 with the user's yes: "The shared Wine repository" |
 
 Where it is on chrisnew-vibestation: the repository `.local/wine-fork`, the branch checked out in `.local/wine-fork-port`, its build in
 `.local/wine-fork-port-build` and `.local/wine-fork-port-install` (all in the main checkout).
