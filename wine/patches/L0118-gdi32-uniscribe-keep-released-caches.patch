@@ -1,0 +1,409 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] gdi32/uniscribe: Keep the font caches that were released last
+
+Purpose: an edit control that gets a new text analyses it from scratch, with a
+script cache of its own that goes when it is done. So the font's metrics, its
+OpenType tables, glyphs and widths were read again for every text: in Task
+Manager 36 times a second, for its twelve number fields.
+Change: up to four caches that nobody uses stay for the next caller with the
+same font, at most 10 seconds from when they were made and only for a screen DC
+without a transformation. Adding or removing a font in the process makes them
+invalid. To a caller, a kept cache is like a new one: without a DC the glyphs
+and widths are E_PENDING until they were asked for with one.
+Evidence: Wine's usp10, edit, dialog and font tests, 32 and 64 bit, give the
+same results as before; 20,500 calls of HeapFree a second less in Task Manager.
+Scope: every session.
+Upstream: maybe: right for every program, but the time is a guess, and a font
+that another process changes is noticed only after it.
+---
+ dlls/gdi32/gdi32.spec                 |   2 +-
+ dlls/gdi32/gdi_private.h              |   3 +
+ dlls/gdi32/text.c                     |  12 ++
+ dlls/gdi32/uniscribe/usp10.c          | 190 +++++++++++++++++++++-----------
+ dlls/gdi32/uniscribe/usp10_internal.h |   7 +-
+ 5 files changed, 147 insertions(+), 67 deletions(-)
+
+diff --git a/dlls/gdi32/gdi32.spec b/dlls/gdi32/gdi32.spec
+index 35fc828..f6e8b46 100644
+--- a/dlls/gdi32/gdi32.spec
++++ b/dlls/gdi32/gdi32.spec
+@@ -517,7 +517,7 @@
+ @ stdcall RectInRegion(long ptr) NtGdiRectInRegion
+ @ stdcall RectVisible(long ptr) NtGdiRectVisible
+ @ stdcall Rectangle(long long long long long)
+-@ stdcall RemoveFontMemResourceEx(ptr) NtGdiRemoveFontMemResourceEx
++@ stdcall RemoveFontMemResourceEx(ptr)
+ @ stdcall RemoveFontResourceA(str)
+ @ stdcall RemoveFontResourceExA(str long ptr)
+ @ stdcall RemoveFontResourceExW(wstr long ptr)
+diff --git a/dlls/gdi32/gdi_private.h b/dlls/gdi32/gdi_private.h
+index fac1707..1442ac6 100644
+--- a/dlls/gdi32/gdi_private.h
++++ b/dlls/gdi32/gdi_private.h
+@@ -299,4 +299,7 @@ static inline int get_dib_info_size( const BITMAPINFO *info, UINT coloruse )
+ 
+ extern HMODULE gdi32_module;
+ 
++/* uniscribe/usp10.c */
++extern LONG font_generation;
++
+ #endif /* __WINE_GDI_PRIVATE_H */
+diff --git a/dlls/gdi32/text.c b/dlls/gdi32/text.c
+index 3b20001..27913f5 100644
+--- a/dlls/gdi32/text.c
++++ b/dlls/gdi32/text.c
+@@ -2588,6 +2588,7 @@ INT WINAPI AddFontResourceExW( const WCHAR *str, DWORD flags, void *dv )
+ 
+     TRACE( "%s flags %#lx res %p\n", debugstr_w(str), flags, dv );
+ 
++    InterlockedIncrement( &font_generation );
+     if ((ret = add_font_resource( str, flags, dv ))) return ret;
+ 
+     if (!(filename = get_scalable_filename( str, &hidden ))) return 0;
+@@ -2631,6 +2632,7 @@ BOOL WINAPI RemoveFontResourceExW( const WCHAR *str, DWORD flags, void *dv )
+     BOOL hidden;
+     INT ret;
+ 
++    InterlockedIncrement( &font_generation );
+     if ((ret = remove_font_resource( str, flags, dv ))) return ret;
+ 
+     if (!(filename = get_scalable_filename( str, &hidden ))) return 0;
+@@ -2654,9 +2656,19 @@ BOOL WINAPI GetFontResourceInfoW( const WCHAR *str, DWORD *size, void *buffer, D
+  */
+ HANDLE WINAPI AddFontMemResourceEx( void *ptr, DWORD size, void *dv, DWORD *count )
+ {
++    InterlockedIncrement( &font_generation );
+     return NtGdiAddFontMemResourceEx( ptr, size, dv, 0, count );
+ }
+ 
++/***********************************************************************
++ *           RemoveFontMemResourceEx    (GDI32.@)
++ */
++BOOL WINAPI RemoveFontMemResourceEx( HANDLE handle )
++{
++    InterlockedIncrement( &font_generation );
++    return NtGdiRemoveFontMemResourceEx( handle );
++}
++
+ #define NE_FFLAGS_LIBMODULE     0x8000
+ #define NE_OSFLAGS_WINDOWS      0x02
+ 
+diff --git a/dlls/gdi32/uniscribe/usp10.c b/dlls/gdi32/uniscribe/usp10.c
+index 6321cd6..c7146a2 100644
+--- a/dlls/gdi32/uniscribe/usp10.c
++++ b/dlls/gdi32/uniscribe/usp10.c
+@@ -604,6 +604,13 @@ static CRITICAL_SECTION_DEBUG cs_script_cache_dbg =
+ static CRITICAL_SECTION cs_script_cache = { &cs_script_cache_dbg, -1, 0, 0, 0, 0 };
+ static struct list script_cache_list = LIST_INIT(script_cache_list);
+ 
++/* The caches released last stay for a while: an edit control analyses each new
++ * text from scratch, and has no other cache, so the font's tables, glyphs and
++ * widths were read again for every text. */
++#define MAX_UNUSED_CACHES 4
++#define UNUSED_CACHE_TIME 10000  /* ms since it was made; fonts can change */
++LONG font_generation = 0;  /* counts the fonts added and removed by this process */
++
+ typedef struct {
+     ScriptCache *sc;
+     int numGlyphs;
+@@ -736,11 +743,20 @@ static inline BYTE get_cache_pitch_family(SCRIPT_CACHE *psc)
+     return ((ScriptCache *)*psc)->tm.tmPitchAndFamily;
+ }
+ 
+-static inline WORD get_cache_glyph(SCRIPT_CACHE *psc, DWORD c)
++/* A cache that was kept has to ask for the DC like a new one: callers without
++ * a DC get E_PENDING until they have given it once. */
++static inline BOOL needs_dc(BOOL *kept, HDC hdc)
++{
++    if (hdc) *kept = FALSE;
++    return *kept;
++}
++
++static inline WORD get_cache_glyph(SCRIPT_CACHE *psc, HDC hdc, DWORD c)
+ {
+     CacheGlyphPage *page = ((ScriptCache *)*psc)->page[c / 0x10000];
+     WORD *block;
+ 
++    if (needs_dc(&((ScriptCache *)*psc)->kept_glyphs, hdc)) return 0;
+     if (!page) return 0;
+     block = page->glyphs[(c % 0x10000) >> GLYPH_BLOCK_SHIFT];
+     if (!block) return 0;
+@@ -758,11 +774,12 @@ static inline WORD set_cache_glyph(SCRIPT_CACHE *psc, WCHAR c, WORD glyph)
+     return ((*block)[(c % 0x10000) & GLYPH_BLOCK_MASK] = glyph);
+ }
+ 
+-static inline BOOL get_cache_glyph_widths(SCRIPT_CACHE *psc, WORD glyph, ABC *abc)
++static inline BOOL get_cache_glyph_widths(SCRIPT_CACHE *psc, HDC hdc, WORD glyph, ABC *abc)
+ {
+     static const ABC nil;
+     ABC *block = ((ScriptCache *)*psc)->widths[glyph >> GLYPH_BLOCK_SHIFT];
+ 
++    if (needs_dc(&((ScriptCache *)*psc)->kept_widths, hdc)) return FALSE;
+     if (!block || !memcmp(&block[glyph & GLYPH_BLOCK_MASK], &nil, sizeof(ABC))) return FALSE;
+     memcpy(abc, &block[glyph & GLYPH_BLOCK_MASK], sizeof(ABC));
+     return TRUE;
+@@ -777,6 +794,39 @@ static inline BOOL set_cache_glyph_widths(SCRIPT_CACHE *psc, WORD glyph, ABC *ab
+     return TRUE;
+ }
+ 
++static BOOL is_plain_screen_dc(HDC hdc)
++{
++    return GetDeviceCaps(hdc, TECHNOLOGY) == DT_RASDISPLAY && GetMapMode(hdc) == MM_TEXT
++           && GetGraphicsMode(hdc) == GM_COMPATIBLE;
++}
++
++static BOOL is_current_cache(const ScriptCache *sc)
++{
++    return sc->screen && GetTickCount() - sc->created < UNUSED_CACHE_TIME
++           && sc->generation == ReadNoFence(&font_generation);
++}
++
++/* Find the cache for a font and take a reference, with the lock held. */
++static ScriptCache *find_script_cache(HDC hdc, const LOGFONTW *lf)
++{
++    ScriptCache *sc;
++
++    LIST_FOR_EACH_ENTRY(sc, &script_cache_list, ScriptCache, entry)
++    {
++        if (memcmp(&sc->lf, lf, sizeof(*lf))) continue;
++        if (!sc->refcount)
++        {
++            if (!is_current_cache(sc) || !is_plain_screen_dc(hdc)) continue;
++            sc->userScript = 0;
++            sc->userLang = 0;
++            sc->kept_glyphs = sc->kept_widths = TRUE;
++        }
++        sc->refcount++;
++        return sc;
++    }
++    return NULL;
++}
++
+ static HRESULT init_script_cache(const HDC hdc, SCRIPT_CACHE *psc)
+ {
+     ScriptCache *sc, *other;
+@@ -796,19 +846,18 @@ static HRESULT init_script_cache(const HDC hdc, SCRIPT_CACHE *psc)
+     memset(lf.lfFaceName + size, 0, sizeof(lf.lfFaceName) - size * sizeof(WCHAR));
+ 
+     EnterCriticalSection(&cs_script_cache);
+-    LIST_FOR_EACH_ENTRY(sc, &script_cache_list, ScriptCache, entry)
++    sc = find_script_cache(hdc, &lf);
++    LeaveCriticalSection(&cs_script_cache);
++    if (sc)
+     {
+-        if (!memcmp(&sc->lf, &lf, sizeof(lf)))
+-        {
+-            sc->refcount++;
+-            LeaveCriticalSection(&cs_script_cache);
+-            *psc = sc;
+-            return S_OK;
+-        }
++        *psc = sc;
++        return S_OK;
+     }
+-    LeaveCriticalSection(&cs_script_cache);
+ 
+     if (!(sc = calloc(1, sizeof(ScriptCache)))) return E_OUTOFMEMORY;
++    sc->created = GetTickCount();
++    sc->generation = ReadNoFence(&font_generation);
++    sc->screen = is_plain_screen_dc(hdc);
+     if (!GetTextMetricsW(hdc, &sc->tm))
+     {
+         free(sc);
+@@ -831,18 +880,14 @@ static HRESULT init_script_cache(const HDC hdc, SCRIPT_CACHE *psc)
+     sc->refcount = 1;
+ 
+     EnterCriticalSection(&cs_script_cache);
+-    LIST_FOR_EACH_ENTRY(other, &script_cache_list, ScriptCache, entry)
++    if ((other = find_script_cache(hdc, &lf)))
+     {
+-        if (!memcmp(&other->lf, &lf, sizeof(lf)))
+-        {
+-            /* Another thread won the race. Use their cache instead of ours */
+-            other->refcount++;
+-            LeaveCriticalSection(&cs_script_cache);
+-            free(sc->otm);
+-            free(sc);
+-            *psc = other;
+-            return S_OK;
+-        }
++        /* Another thread won the race. Use their cache instead of ours */
++        LeaveCriticalSection(&cs_script_cache);
++        free(sc->otm);
++        free(sc);
++        *psc = other;
++        return S_OK;
+     }
+     list_add_head(&script_cache_list, &sc->entry);
+     *psc = sc;
+@@ -979,6 +1024,47 @@ int USP10_FindGlyphInLogClust(const WORD* pwLogClust, int cChars, WORD target)
+     return k;
+ }
+ 
++static void destroy_script_cache(ScriptCache *sc)
++{
++    unsigned int i;
++    INT n;
++
++    for (i = 0; i < GLYPH_MAX / GLYPH_BLOCK_SIZE; i++)
++    {
++        free(sc->widths[i]);
++    }
++    for (i = 0; i < NUM_PAGES; i++)
++    {
++        unsigned int j;
++        if (sc->page[i])
++            for (j = 0; j < GLYPH_MAX / GLYPH_BLOCK_SIZE; j++)
++                free(sc->page[i]->glyphs[j]);
++        free(sc->page[i]);
++    }
++    free(sc->GSUB_Table);
++    free(sc->GDEF_Table);
++    free(sc->CMAP_Table);
++    free(sc->GPOS_Table);
++    for (n = 0; n < sc->script_count; n++)
++    {
++        int j;
++        for (j = 0; j < sc->scripts[n].language_count; j++)
++        {
++            int k;
++            for (k = 0; k < sc->scripts[n].languages[j].feature_count; k++)
++                free(sc->scripts[n].languages[j].features[k].lookups);
++            free(sc->scripts[n].languages[j].features);
++        }
++        for (j = 0; j < sc->scripts[n].default_language.feature_count; j++)
++            free(sc->scripts[n].default_language.features[j].lookups);
++        free(sc->scripts[n].default_language.features);
++        free(sc->scripts[n].languages);
++    }
++    free(sc->scripts);
++    free(sc->otm);
++    free(sc);
++}
++
+ /***********************************************************************
+  *      ScriptFreeCache (USP10.@)
+  *
+@@ -997,55 +1083,29 @@ HRESULT WINAPI ScriptFreeCache(SCRIPT_CACHE *psc)
+ 
+     if (psc && *psc)
+     {
+-        ScriptCache *sc = *psc;
+-        unsigned int i;
+-        INT n;
++        ScriptCache *sc = *psc, *next;
++        struct list unused = LIST_INIT(unused);
++        unsigned int count = 0;
+ 
++        *psc = NULL;
+         EnterCriticalSection(&cs_script_cache);
+         if (--sc->refcount > 0)
+         {
+             LeaveCriticalSection(&cs_script_cache);
+-            *psc = NULL;
+             return S_OK;
+         }
++        /* the one released last is the first */
+         list_remove(&sc->entry);
+-        LeaveCriticalSection(&cs_script_cache);
+-
+-        for (i = 0; i < GLYPH_MAX / GLYPH_BLOCK_SIZE; i++)
+-        {
+-            free(sc->widths[i]);
+-        }
+-        for (i = 0; i < NUM_PAGES; i++)
+-        {
+-            unsigned int j;
+-            if (sc->page[i])
+-                for (j = 0; j < GLYPH_MAX / GLYPH_BLOCK_SIZE; j++)
+-                    free(sc->page[i]->glyphs[j]);
+-            free(sc->page[i]);
+-        }
+-        free(sc->GSUB_Table);
+-        free(sc->GDEF_Table);
+-        free(sc->CMAP_Table);
+-        free(sc->GPOS_Table);
+-        for (n = 0; n < sc->script_count; n++)
++        list_add_head(&script_cache_list, &sc->entry);
++        LIST_FOR_EACH_ENTRY_SAFE(sc, next, &script_cache_list, ScriptCache, entry)
+         {
+-            int j;
+-            for (j = 0; j < sc->scripts[n].language_count; j++)
+-            {
+-                int k;
+-                for (k = 0; k < sc->scripts[n].languages[j].feature_count; k++)
+-                    free(sc->scripts[n].languages[j].features[k].lookups);
+-                free(sc->scripts[n].languages[j].features);
+-            }
+-            for (j = 0; j < sc->scripts[n].default_language.feature_count; j++)
+-                free(sc->scripts[n].default_language.features[j].lookups);
+-            free(sc->scripts[n].default_language.features);
+-            free(sc->scripts[n].languages);
++            if (sc->refcount || (is_current_cache(sc) && count++ < MAX_UNUSED_CACHES)) continue;
++            list_remove(&sc->entry);
++            list_add_tail(&unused, &sc->entry);
+         }
+-        free(sc->scripts);
+-        free(sc->otm);
+-        free(sc);
+-        *psc = NULL;
++        LeaveCriticalSection(&cs_script_cache);
++
++        LIST_FOR_EACH_ENTRY_SAFE(sc, next, &unused, ScriptCache, entry) destroy_script_cache(sc);
+     }
+     return S_OK;
+ }
+@@ -3174,7 +3234,7 @@ HRESULT WINAPI ScriptShapeOpenType( HDC hdc, SCRIPT_CACHE *psc,
+                     rChars[i+1] = pwcChars[(rtl)?idx-1:idx+1];
+                     cluster = 1;
+                 }
+-                if (!(pwOutGlyphs[g] = get_cache_glyph(psc, chInput)))
++                if (!(pwOutGlyphs[g] = get_cache_glyph(psc, hdc, chInput)))
+                 {
+                     WORD glyph;
+                     if (!hdc)
+@@ -3424,7 +3484,7 @@ HRESULT WINAPI ScriptPlaceOpenType( HDC hdc, SCRIPT_CACHE *psc, SCRIPT_ANALYSIS
+                 abc.abcA = abc.abcC = 0;
+             }
+         }
+-        else if (!get_cache_glyph_widths(psc, glyph, &abc))
++        else if (!get_cache_glyph_widths(psc, hdc, glyph, &abc))
+         {
+             if (!hdc) return E_PENDING;
+             if (get_cache_pitch_family(psc) & TMPF_TRUETYPE)
+@@ -3539,7 +3599,7 @@ HRESULT WINAPI ScriptGetCMap(HDC hdc, SCRIPT_CACHE *psc, const WCHAR *pwcInChars
+             inChar = mirror_char(pwcInChars[i]);
+         else
+             inChar = pwcInChars[i];
+-        if (!(pwOutGlyphs[i] = get_cache_glyph(psc, inChar)))
++        if (!(pwOutGlyphs[i] = get_cache_glyph(psc, hdc, inChar)))
+         {
+             WORD glyph;
+             if (!hdc) return E_PENDING;
+@@ -3684,7 +3744,7 @@ HRESULT WINAPI ScriptGetGlyphABCWidth(HDC hdc, SCRIPT_CACHE *psc, WORD glyph, AB
+     if (!abc) return E_INVALIDARG;
+     if ((hr = init_script_cache(hdc, psc)) != S_OK) return hr;
+ 
+-    if (!get_cache_glyph_widths(psc, glyph, abc))
++    if (!get_cache_glyph_widths(psc, hdc, glyph, abc))
+     {
+         if (!hdc) return E_PENDING;
+         if (get_cache_pitch_family(psc) & TMPF_TRUETYPE)
+diff --git a/dlls/gdi32/uniscribe/usp10_internal.h b/dlls/gdi32/uniscribe/usp10_internal.h
+index d144647..29f5e73 100644
+--- a/dlls/gdi32/uniscribe/usp10_internal.h
++++ b/dlls/gdi32/uniscribe/usp10_internal.h
+@@ -187,7 +187,12 @@ typedef struct {
+ 
+ typedef struct {
+     struct list entry;
+-    DWORD refcount;
++    DWORD refcount;     /* 0: kept for the next one with this font */
++    BOOL screen;        /* made for a plain screen DC: may be kept */
++    DWORD created;
++    LONG generation;    /* font_generation then */
++    BOOL kept_glyphs;   /* these are from before it was released: */
++    BOOL kept_widths;   /* only for callers with a DC */
+     LOGFONTW lf;
+     TEXTMETRICW tm;
+     OUTLINETEXTMETRICW *otm;

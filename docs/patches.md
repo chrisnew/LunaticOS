@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 428 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 429 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023, L0044) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0078, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0100, L0101, L0113, L0114, L0110, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, U0042, L0115, L0058, L0061, U0011, U0012, U0013, U0045, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075, L0076, L0079, L0085, L0086, L0087, L0081, L0083, L0089, L0094, L0095, L0097, L0084, L0090, L0070, L0071, L0072, L0073, L0074, L0077, U0048, U0049, U0052, U0053, U0054, U0055, U0056, U0058, U0059, U0060, U0061, U0062, U0065, U0068, U0072, U0073, U0074, U0075, U0078, U0085, L0117), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0078, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0100, L0101, L0113, L0114, L0110, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, U0042, L0115, L0058, L0061, U0011, U0012, U0013, U0045, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075, L0076, L0079, L0085, L0086, L0087, L0081, L0083, L0089, L0094, L0095, L0097, L0084, L0090, L0070, L0071, L0072, L0073, L0074, L0077, U0048, U0049, U0052, U0053, U0054, U0055, U0056, U0058, U0059, U0060, U0061, U0062, U0065, U0068, U0072, U0073, U0074, U0075, U0078, U0085, L0117, L0118), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024 only takes effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -600,6 +600,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0085 | iphlpapi, nsiproxy.sys: `NhGetInterfaceNameFromDeviceGuid`, without which XP's Task Manager crashed, and the real speed of a network interface, also of a wireless one; each had 1 Mbit/s. From upstream | no | maybe |
 | U0086 | win32u, ntdll: "Go To Process" in XP's Task Manager selects the Linux program of a Linux window, and not `proxy.exe`, whose end would take the frames of all of them away. The proxy keeps the program's process in the property `Win4WineUnixPid`. From upstream | yes | no |
 | L0117 | ntdll: the memory counters of a process are read with one read of `/proc/PID/status`; each of its lines was tried against six `sscanf` formats, for every process of a list | no | good |
+| L0118 | gdi32: up to four of uniscribe's font caches stay for 10 seconds after they were released. An edit control makes one for each new text, so the font's tables, glyphs and widths were read again every time: 36 times a second for the number fields of XP's Task Manager | no | maybe |
 
 ## Order
 
@@ -861,7 +862,8 @@ The sorting so far:
     U0078 (less work for each request with Wine's tests unchanged, but signal handling that upstream may want done another
     way),
     U0084 (the user of a process, undocumented functions; the Linux processes and the session's lock and end would stay here),
-    U0085 (an interface's speed is right for every program; the name function is undocumented, and the wireless rate uses an old ioctl).
+    U0085 (an interface's speed is right for every program; the name function is undocumented, and the wireless rate uses an old ioctl),
+    L0118 (kept font caches: right for every program, but the 10 seconds are a guess, and another process's change of a font is noticed only after them).
 - **Not for upstream:** what exists for XP's shell or for LunaticOS's own mechanisms: 0012, 0013, 0014 (XP's explorer and its
   waits), 0015 and 0016 (XP's Display Properties), 0019 (the opt-in itself), 0024, 0025, 0026, 0159, L0031 and L0080 (the session, the WM
   and the proxy), 0107 (prefixes that hold Windows 7's shell registrations), 0144 (allows every program: a workaround), 0145 (XP's

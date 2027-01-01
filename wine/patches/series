@@ -426,3 +426,4 @@ U0084-winsta-utildll-wtsapi32-users.patch
 U0085-iphlpapi-nsiproxy-connection-names.patch
 U0086-taskmgr-linux-window-process.patch
 L0117-ntdll-memory-counters-one-read.patch
+L0118-gdi32-uniscribe-keep-released-caches.patch
