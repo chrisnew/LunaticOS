@@ -1,8 +1,8 @@
 # Plan: LunaticOS on 32-bit processors, also without SSE2 (Pentium III, Athlon XP)
 
 Status (2027-01-01): **researched, and the risky parts tried in emulation; nothing is built into the repo.** Our whole patch series runs as a plain
-32-bit Wine on an emulated processor without SSE2. XP's Explorer, the prefix and real hardware are untried. **Next: the user picks the machine
-(D1); tasks 1 and 2 need no machine and can start before it is here.**
+32-bit Wine on an emulated processor without SSE2. XP's Explorer, the prefix and real hardware are untried. **D1 (the machine) is
+open: the user is asking around (2027-01-01). D2 is answered: GitHub releases. Next: tasks 1 and 2, which need no machine.**
 
 Goal: a few people asked for LunaticOS on an Athlon XP and a Pentium III. The same work also brings it to 32-bit machines that do have SSE2 (Atom
 N270 netbooks, Pentium M, Core Duo). It is a second, smaller edition from the same sources, and never at the EeePC's expense.
@@ -16,16 +16,16 @@ N270 netbooks, Pentium M, Core Duo). It is a second, smaller edition from the sa
 | 2 | A 32-bit prefix, and XP's Explorer in it ([steps](#task-2-the-prefix-and-xps-explorer)). **Decides whether the rest is done** | open | bench |
 | 3 | The machine: choose, buy, Debian 12 on it ([what it needs](#the-machine)) | open, waits for D1 | hardware |
 | 4 | Our programs on Debian 12 ([steps](#task-4-debian-12)) | open | Docker |
-| 5 | `setup.sh` on Debian 12 i386 with a finished build ([steps](#task-5-setup)) | open, waits for D2 | VM, then the machine |
+| 5 | `setup.sh` on Debian 12 i386 with a finished build ([steps](#task-5-setup)) | open, after [releases.md](releases.md), task 2 | VM, then the machine |
 | 6 | The session on the machine: does it work, how fast, how much memory ([steps](#task-6-on-the-machine)) | open | the machine |
-| 7 | A build for others to download, requirements in INSTALL.md, a tester's Athlon XP | open, waits for D2 | |
+| 7 | A build for others to download ([releases.md](releases.md), task 4), requirements in INSTALL.md, a tester's Athlon XP | open | |
 
 ## Questions for the user
 
-- **D1: which machine?** Recommended: a **Pentium III-M laptop with a Radeon, such as the Dell Latitude C610**, as the staging machine, and an Athlon XP
+- **D1: which machine?** Open, the user is asking around (2027-01-01). Recommended: a **Pentium III-M laptop with a Radeon, such as the Dell Latitude C610**, as the staging machine, and an Athlon XP
   desktop later or from one of the people who asked. The reasons are in [The machine](#the-machine).
-- **D2: where does the finished build come from?** Nobody can compile Wine on a Pentium III, so setup has to fetch it. Recommended: a GitHub release of
-  `chrisnew/LunaticOS` with Wine, the bridge and `w4w` (our code and Wine's, no Microsoft files), which setup checks by its digest.
+- **D2: where does the finished build come from?** **Answered 2027-01-01: a GitHub release**, and for both architectures, as the 64-bit machines gain from it too. Nobody can compile
+  Wine on a Pentium III, so setup has to fetch it. It has a plan of its own: [releases.md](releases.md).
 - **D3: what after 2028-06-30**, when Debian 12's long-term support ends? For processors with SSE2, Debian 13 i386 with a kernel of our own could follow. For
   those without there is no obvious successor. Not needed now, but people should be told.
 
@@ -43,11 +43,12 @@ still built: everything in `setup.sh`'s list is there. Debian 12 i386 is complet
 | [Void i686](https://docs.voidlinux.org/installation/index.html) | needs SSE2 (Pentium 4) | setup and packages would have to be redone |
 | Alpine x86 | not checked | the same, and musl instead of glibc |
 
-**Wine.** Three things stand in the way, none of them deep:
+**Wine.** What stands in the way, and what helps:
 - Our Wine's Unix side is 64-bit only (`--enable-archs=i386,x86_64`), so it runs on no 32-bit processor.
 - **Wine 12 compiles its 32-bit modules with `-msse2`** (`configure.ac`, `WINE_TRY_PE_CFLAGS([-msse2])`; Wine 11.0 does not). It is only a compiler flag. Code
   that uses SSE2 by hand (`msvcrt`'s memmove and maths, SymCrypt in `ntdll`, `bcrypt`, `rsaenh`) is still in the modules. `msvcrt` asks the processor first. The strict
   run met none of it, but `bcrypt` and `rsaenh` were not used in it.
+- Upstream's `wine/build.sh` builds a 32-bit Wine on i386 again since 2026-12-13 (`ca60307`), on Debian 13 and "untested beyond the build".
 - The project itself built a 32-bit Wine until 2026-10-10: `b1b68e18` changed it. `git show b1b68e18^:prefix/create.py` and the other files there show how the prefix was.
 
 **Patches.** All of them compile. What only concerns the 64-bit side does nothing here: those in `dlls/wow64` (0023, 0043, 0117, 0160, 0230, L0044, L0121, U0058,
