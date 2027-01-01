@@ -112,6 +112,15 @@ Found on the machine with no reason recorded. Add the reason, or undo the settin
 
 ## Entries
 
+### 2027-01-01: The Start menu closes when the lock screen comes up (branch `next`, repo 2542543f, extras 121)
+
+- **What:** at 23:05, nothing open: the checkout from 5c5883cf to 2542543f, the bridge built on `cr-fw13`, `bridge-wm/build.sh`, then `pkill -x wm`: the supervisor started the new WM. No log-off, no new Wine, the prefix unchanged.
+- **Why:** the Start menu was sometimes still open below the lock screen and after unlocking; the Windows key did nothing after unlocking when the taskbar or the desktop had had the keyboard.
+- **Result:** Start menu, Win+L, password, Windows key: 10 of 10 rounds right, 5 with an empty desktop and 5 with Notepad. Win+L with a button menu and the File menu, and the idle saver with the File menu and a minimized window's button
+  menu: as in the entry below, all right again (4 of 4).
+- **Undo:** `git checkout -B next 5c5883cf`, `bridge-wm/build.sh` (it compiles there), then `pkill -x wm` or log off and on.
+- **Setup:** yes, `scripts/setup.sh` from `next` builds the WM.
+
 ### 2027-01-01: Keys in the taskbar buttons' menus, and no menu over the screen saver (branch `next`, repo 5c5883cf, extras 121)
 
 - **What:** with the user's permission to log off and on for it; ZinWip was open and was closed. At 22:20 logged off; `*.reg` and `.xp-extras` saved to `.local/backup-2027-01-01-menus/`; Wine with digest a8678393… (L0127, L0128)
