@@ -1,5 +1,7 @@
 #!/bin/bash
 # Set up the XP shell session on this Debian 13 machine, from a fresh install.
+# On a 32-bit processor: Debian 12 (i386), also without SSE2 (Pentium III, Athlon XP).
+# Nothing is compiled there; see "32-bit machines" in INSTALL.md.
 #
 #   scripts/setup.sh --media PATH [--greeter | --no-greeter] [--theme luna|classic]
 #                    [--dpi N] [--font-smoothing standard|cleartype]
@@ -129,7 +131,18 @@ done
 [[ $root != *[[:space:]]* ]] || { printf 'The checkout path must not contain spaces: %s\n' "$root" >&2; exit 2; }
 # Debian 13 is the only system LunaticOS is made for and tested on.
 command -v apt-get >/dev/null || { printf 'LunaticOS is set up on Debian 13 (trixie) only\n' >&2; exit 2; }
-if ! grep -q '^VERSION_CODENAME=trixie' /etc/os-release; then
+# A processor without 64-bit mode has Debian 12's i386 instead, the last Debian that also runs
+# without SSE2 (plans/no-sse2.md): a 32-bit Wine, which runs no 64-bit Windows programs.
+machine=$(dpkg --print-architecture)
+suite=trixie wine_arch=x86_64
+if [[ $machine == i386 ]]; then
+    suite=bookworm wine_arch=i386
+    [[ $wayland == no ]] || { printf -- '--wayland is for 64-bit machines only\n' >&2; exit 2; }
+fi
+if [[ $machine == i386 ]] && ! grep -q "^VERSION_CODENAME=$suite" /etc/os-release; then
+    printf 'On a 32-bit processor LunaticOS needs Debian 12 (bookworm); this is %s\n' "$(. /etc/os-release; echo "$PRETTY_NAME")" >&2
+    exit 2
+elif ! grep -q "^VERSION_CODENAME=$suite" /etc/os-release; then
     printf 'Warning: written for Debian 13 (trixie); this is %s\n' "$(. /etc/os-release; echo "$PRETTY_NAME")" >&2
 fi
 step() { printf '\n=== %s\n' "$*"; }
@@ -222,6 +235,14 @@ packages=(
     libnss-myhostname
     locales
 )
+if [[ $machine == i386 ]]; then
+    # Debian 12's i386: no 64-bit Windows parts, and its Go is too old for w4w
+    for i in "${!packages[@]}"; do
+        case ${packages[i]} in
+            *-mingw-w64-x86-64|golang-go) unset 'packages[i]' ;;
+        esac
+    done
+fi
 if [[ $wayland == yes ]]; then
     packages+=(
         # labwc and wlroots (wayland/build.sh), Xwayland, the outputs' settings
@@ -274,6 +295,32 @@ if [[ $ipx == yes || $eeepc == yes ]]; then
     # The running kernel's, when the meta package is not (or no longer) its
     if [[ ! -e /lib/modules/$(uname -r)/build ]] && apt-cache show "linux-headers-$(uname -r)" >/dev/null 2>&1; then
         packages+=("linux-headers-$(uname -r)")
+    fi
+fi
+# A machine that runs from a disk on the network (iSCSI, NFS) loses it, and so everything, when
+# NetworkManager, which comes with these packages, takes over that network card. So it is told
+# to leave the card alone before it is installed, and starts.
+root_device=$(findmnt -n -o SOURCE /) root_server=
+case $(findmnt -n -o FSTYPE /) in
+    nfs*) root_server=${root_device%%:*} ;;
+    *)
+        root_disk=$(lsblk -n -s -o NAME,TYPE -l "$root_device" 2>/dev/null | awk '$2 == "disk" { print $1 }' | head -1) || true
+        session=$(readlink -f "/sys/block/$root_disk" 2>/dev/null | grep -o '/session[0-9]*/' | tr -d /) || true
+        [[ -z $session ]] ||
+            root_server=$(cat /sys/class/iscsi_connection/connection"${session#session}":*/address 2>/dev/null | head -1) ;;
+esac
+if [[ -n $root_server ]]; then
+    root_card=$(ip -o route get "$(getent ahosts "$root_server" | awk '{ print $1; exit }')" | grep -o ' dev [^ ]*' | cut -d' ' -f3)
+    keep=/etc/NetworkManager/conf.d/10-lunaticos-network-root.conf
+    if [[ -z $root_card ]]; then
+        printf 'This system runs from a disk on the network, and its network card was not found: stopping here\n' >&2
+        exit 1
+    elif ! grep -qs "interface-name:$root_card\$" "$keep"; then
+        printf 'The system disk is on the network (%s): NetworkManager leaves %s alone\n' "$root_server" "$root_card"
+        sudo mkdir -p "${keep%/*}"
+        printf '# Written by LunaticOS (scripts/setup.sh): the system disk comes over this network card.\n[keyfile]\nunmanaged-devices=interface-name:%s\n' \
+            "$root_card" | sudo tee "$keep" >/dev/null
+        ! systemctl is-active -q NetworkManager || sudo systemctl reload NetworkManager
     fi
 fi
 missing=()
@@ -439,21 +486,25 @@ wine=$local/wine-install/bin/wine
 # The patches of this checkout; a build records those it was made with.
 patches=$("$w4w" patch-state --digest "$root/wine/patches")
 if [[ -n $prebuilt ]]; then
-    [[ -f $prebuilt/lib/wine/x86_64-windows/win4wine-controls.dll && -x $prebuilt/bin/wine ]] ||
+    [[ -f $prebuilt/lib/wine/$wine_arch-windows/win4wine-controls.dll && -x $prebuilt/bin/wine ]] ||
         { printf '%s is not a Wine install built by wine/build.sh\n' "$prebuilt" >&2; exit 1; }
     wine=$prebuilt/bin/wine
     printf 'Using %s: %s\n' "$prebuilt" "$("$wine" --version)"
     [[ $(cat "$prebuilt/win4wine-patches" 2>/dev/null) == "$patches" ]] ||
         printf 'Warning: %s was not built with the patches of this checkout\n' "$prebuilt" >&2
-elif [[ -x $wine && -f $local/wine-install/lib/wine/x86_64-windows/win4wine-controls.dll &&
-        -f $local/wine-install/lib/wine/x86_64-unix/sane.so && # built before setup had libsane-dev: no scanners
-        -f $local/wine-install/lib/wine/x86_64-windows/icu.dll && # built before setup had g++-mingw: no .NET 5
+elif [[ -x $wine && -f $local/wine-install/lib/wine/$wine_arch-windows/win4wine-controls.dll &&
+        -f $local/wine-install/lib/wine/$wine_arch-unix/sane.so && # built before setup had libsane-dev: no scanners
+        -f $local/wine-install/lib/wine/$wine_arch-windows/icu.dll && # built before setup had g++-mingw: no .NET 5
         $(cat "$local/wine-install/win4wine-patches" 2>/dev/null) == "$patches" ]]; then
     # Kept whatever its kind: a rebuild takes hours on a slow machine.
     kind=$(cat "$local/wine-install/win4wine-build" 2>/dev/null || echo debug)
     printf 'Built: %s (%s build)\n' "$("$wine" --version)" "$kind"
     [[ $kind == release ]] ||
         printf 'For a release, smaller and faster to start, delete .local/wine-install and run this again\n'
+elif [[ $machine == i386 ]]; then
+    printf 'Wine is not built on a 32-bit machine. Build it on another one, from this commit:\n' >&2
+    printf '    wine/container-build.sh --arch i386 --deploy %s:%s\n' "$(hostname)" "$root" >&2
+    exit 1
 else
     if [[ -x $wine ]]; then
         printf 'The patches or the libraries Wine is built with changed; rebuilding what they touch\n'
