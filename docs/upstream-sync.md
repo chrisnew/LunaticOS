@@ -1,13 +1,16 @@
 # Taking in upstream win4wine
 
 LunaticOS is a fork of [mikuta0407/win4wine](https://github.com/mikuta0407/win4wine) (remote `upstream`). Nothing goes back
-there from here, but upstream imports our work and builds its own, and we take its work in from time to time. How: the skill
+there from here (the shared Wine repository has rules of its own, `CLAUDE.md`), but upstream imports our work and builds its own, and we take its work in from time to time. How: the skill
 `upstream-sync` (`.claude/skills/upstream-sync/SKILL.md`). This file is its record.
 
 ## Merges
 
 Each sync ends with a merge commit of `upstream/master` (`git merge -s ours`: the tree stays as ported), so that the next
 `tools/upstream-sync.py list` starts after it. Newest first.
+
+Taken by itself, outside a sync: 0dce7650 of [win4wine/wine](https://github.com/win4wine/wine)'s `win4wine-12.0` (the taskbar's restore plays XP's
+animation) as Wine U0088, 2027-01-01. In the next sync it is already here.
 
 | Date | Upstream's `master` taken up to | What came in | Plan |
 |---|---|---|---|

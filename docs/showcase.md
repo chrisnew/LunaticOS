@@ -314,6 +314,7 @@ from upstream).
 ## Linux windows fly to the taskbar
 
 Minimizing, maximizing and restoring a Linux window with its title bar's buttons plays XP's animation, as for a Windows program, in 200 ms.
+A click on the taskbar button brings either kind of window back the same way.
 **Animate windows when minimizing and maximizing** (System Properties, Advanced, Performance) turns it off for both
 ([plan](../plans/upstream-sync-2026-12-31.md), from upstream).
 

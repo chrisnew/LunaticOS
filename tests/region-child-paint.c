@@ -3,9 +3,16 @@
  * WM_ACTIVATEAPP; the window still had the shape of its minimized caption then, which clipped
  * what they painted, and they stayed white.
  * Run it with a visual style on (XP's Luna): only then do windows have a shape of ours.
+ *
+ *   region-child-paint-test.exe            the window minimizes and restores itself
+ *   region-child-paint-test.exe SECONDS    it waits that long to be minimized and restored from
+ *                                          outside (the taskbar, Win+D) and checks after each. That
+ *                                          way the taskbar restored it showed the fault on Wine 12
+ *                                          where the window's own ShowWindow did not
  * PASS or FAIL for each step, and how often the child painted; exit code 0 when all pass. */
 #include <windows.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #define COLOR RGB(37, 71, 173)
 static HWND child;
@@ -64,7 +71,36 @@ static void check(HWND hwnd, const char *step)
     paints = 0;
 }
 
-int main(void)
+/* restored by the taskbar or by Show Desktop, for SECONDS */
+static void check_from_outside(HWND hwnd, int seconds)
+{
+    DWORD end = GetTickCount() + seconds * 1000;
+    BOOL iconic = FALSE;
+    int restored = 0;
+
+    while ((int)(end - GetTickCount()) > 0)
+    {
+        pump(20);
+        if (IsIconic(hwnd))
+        {
+            if (!iconic) paints = 0;
+            iconic = TRUE;
+        }
+        else if (iconic)
+        {
+            iconic = FALSE;
+            restored++;
+            check(hwnd, "restored from outside");
+        }
+    }
+    if (!restored)
+    {
+        printf("FAIL nobody minimized and restored it\n");
+        failures++;
+    }
+}
+
+int main(int argc, char **argv)
 {
     WNDCLASSA wc = {0};
     HWND hwnd, other;
@@ -82,6 +118,13 @@ int main(void)
     ShowWindow(hwnd, SW_SHOWNORMAL);
     check(hwnd, "shown");
     printf("the window %s a shape\n", GetWindowRgn(hwnd, region) == ERROR ? "has NOT" : "has");
+    if (argc > 1)
+    {
+        setvbuf(stdout, NULL, _IONBF, 0);
+        check_from_outside(hwnd, atoi(argv[1]));
+        DestroyWindow(hwnd);
+        return failures != 0;
+    }
     ShowWindow(hwnd, SW_MINIMIZE); pump(400); paints = 0;
     ShowWindow(hwnd, SW_RESTORE); check(hwnd, "minimized and restored");
     SetWindowPos(hwnd, 0, 0, 0, 700, 480, SWP_NOMOVE | SWP_NOZORDER); check(hwnd, "made larger");

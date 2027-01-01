@@ -17,7 +17,7 @@ what is installed.
 
 | What | Needs | Check there |
 |---|---|---|
-| (nothing) | | |
+| Restoring from the taskbar plays XP's animation (Wine U0088), and a restored Linux window comes to the front (the proxy) | a Wine install, the bridge, a log-off | a Windows and a Linux window by their buttons and by the button's menu, Restore; its CPU time; Word's or Outlook's toolbars after a restore |
 
 **Before a deployment, see that names resolve there** (`getent hosts github.com`): after the Wi-Fi dropped there were no name servers (BUGS.md); `sudo dhcpcd -n enp1s0` brings them back.
 

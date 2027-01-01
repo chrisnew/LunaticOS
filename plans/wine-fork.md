@@ -123,8 +123,11 @@ Our evidence came from Wine with our whole series, so each fix was built and tes
 
 - **U0021**: 0dce7650 (2026-12-31, 22:18 UTC, one of the 13) restores a window from the taskbar with a posted `WM_SYSCOMMAND`, as they saw on XP SP3. `WM_ACTIVATEAPP` now comes
   while the window is still minimized, so the child paints later, at full size. Without that commit 3 of 3 restores from the taskbar lose 425 of 425 places, as on
-  our `next` without the fix. It is only for the XP and Windows 2000 shells; the others were not tested. **Being taken into `next` (2027-01-01): it also brings XP's animation.**
-  `tests/region-child-paint.c` restores its window itself and passes on Wine 12 even without the fix: it needs the taskbar (`region-wait.c`, below).
+  our `next` without the fix. It is only for the XP and Windows 2000 shells; the others were not tested. **Taken into `next` as Wine U0088 (2027-01-01, checked on the bench): it also brings
+  XP's animation.** Linux windows then came back active but behind the others (0 of 6 in front): the proxy answered `SC_RESTORE` without raising its frame, which the
+  button's menu, Restore, had shown before. Fixed in `bridge-wm/proxy.c` in the same step. Our U0021 stays, for programs that restore their window themselves.
+  `tests/region-child-paint.c` restores its window itself and passes on Wine 12 even without the fix: it needs the taskbar (`region-wait.c`, below). Since U0088 it waits for that itself
+  when it gets a number of seconds.
 - **0083**: the test can fail here: 38 of 1,536 samples on our `next` of 2026-12-30 without the fix. Perhaps their f890e32e (a surface is held until the window has painted).
 - **0150**: `GetSystemWow64Directory` fails only where WOW64 is hidden. On the common branch that is `xp-explorer.exe` alone, which is in `C:\xp`; our L0044 hides it in
   the Security Center's `rundll32` too, which is in `syswow64`. win4wine has no Security Center. Both stay in `lunaticos-12.0`. (From the code; not run.)

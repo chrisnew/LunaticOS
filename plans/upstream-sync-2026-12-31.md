@@ -228,7 +228,7 @@ Every patch was taken from their Wine 12 branch, one commit each, under its own 
 - **Task 4:** the class of `.avi` has to be written after XP's own import, or the player's list of file types covers it. Setup does it in one step now.
 - **Task 5:** Run asks XP's own search first and only then Linux; a `.desktop` file that is not an installed one asks before it starts. Help: "Linux programs and files" (`linux.htm`).
 - **Task 10:** with the present Wine the flying title bar showed a strip of the desktop instead of a caption, also for Windows programs: fixed by U0080. The flight is drawn by a thread of its own, so the proxy goes on painting other
-  Linux windows' frames. Windows' "Animate windows when minimizing and maximizing" turns it off at once (read from the registry, as Wine keeps the first answer in each process). **Restoring from the taskbar does not animate**, for Windows programs neither (Explorer restores with `ShowWindowAsync`): as before, not looked into.
+  Linux windows' frames. Windows' "Animate windows when minimizing and maximizing" turns it off at once (read from the registry, as Wine keeps the first answer in each process). **Restoring from the taskbar does not animate**, for Windows programs neither (Explorer restores with `ShowWindowAsync`): as before, not looked into. *Since Wine U0088 (2027-01-01) it does, for both.*
 
 Checked on the bench (new Wine, new prefix additions):
 
@@ -329,5 +329,5 @@ Wine's own took 4.4 % (9.9 % for the whole system). Memory 23 MB (PSS), as in th
 ## Next
 
 1. Done: Task Manager and the Log Off question on the EeePC, 2027-01-01.
-2. Done: the EeePC, with the animation kept and the charger checked. Restoring from the taskbar has no animation, for Windows and Linux windows alike (BUGS.md).
+2. Done: the EeePC, with the animation kept and the charger checked. Restoring from the taskbar has no animation, for Windows and Linux windows alike (BUGS.md): done since with Wine U0088 (2027-01-01).
 3. The merge mark (task 9) when 6, 7, 8 and the rest of 5 are done or declined.

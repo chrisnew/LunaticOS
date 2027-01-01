@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 438 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 439 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -610,6 +610,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | L0124 | ntdll: Wine's sparse tables (page protections, views, file descriptors) and the threads' stacks get no transparent huge pages. The first byte written there took 2 MB: 48 MB in an XP session on the EeePC, a few hundred kB of it used. Heaps and what programs allocate keep huge pages | no | good |
 | L0125 | server: a registry key starts with room for 2 values and 2 subkeys, and not for 8. Most keys have one or two, and XP's registry has some 60,000 keys with a value: 16 MB of the wineserver's 46 MB on the EeePC were these arrays | no | good |
 | L0126 | win32u: what OpenGL says about the graphics cards is remembered for each X display (`HKLM\Software\win4wine\OpenGL`) while the cards, their drivers, the installed libraries and the variables that choose a driver stay the same. The desktop's process asked at each logon and kept Mesa and LLVM for the whole session, without ever drawing with OpenGL | yes | no |
+| U0088 | user32: a window that its taskbar button restores gets a posted `WM_SYSCOMMAND` with `SC_RESTORE`, as on XP, and with it the title bar's animation (0052); it came back at once before. Linux windows too, whose frames answer the same message. It is also active before it is restored, so Office XP's toolbars paint at their full size. Changes 0200's `SwitchToThisWindow`, for XP's shell only. Upstream's 0dce7650 in win4wine/wine | yes | no |
 
 ## Order
 
@@ -880,7 +881,7 @@ The sorting so far:
     U0085 (an interface's speed is right for every program; the name function is undocumented, and the wireless rate uses an old ioctl),
     L0118 (kept font caches: right for every program, but the 10 seconds are a guess, and another process's change of a font is noticed only after them).
 - **Not for upstream:** what exists for XP's shell or for LunaticOS's own mechanisms: L0126 (a registry key of LunaticOS; upstream may rather ask in a process of its own), 0012, 0013, 0014 (XP's explorer and its
-  waits), 0015 and 0016 (XP's Display Properties), 0019 (the opt-in itself), 0024, U0087, L0123, 0025, 0026, 0159, L0031 and L0080 (the session, the WM
+  waits), 0015 and 0016 (XP's Display Properties), 0019 (the opt-in itself), 0024, U0087, L0123, U0088 (the taskbar's restore, in what 0200 made of it), 0025, 0026, 0159, L0031 and L0080 (the session, the WM
   and the proxy), 0107 (prefixes that hold Windows 7's shell registrations), 0144 (allows every program: a workaround), 0145 (XP's
   ordinals), 0157 (a batching hack for the Atom), 0177 (greys the sharing tab's firewall answer), 0164 and 0169 and 0170 and L0028
   (LunaticOS's UDisks path), L0101 (the interface is imapi.sys's, made here without that driver), L0102 (a choice of LunaticOS for one folder of XP's shell), L0114 (ejects through UDisks2 and tells our tray program), L0068 (devices for XP's own imaging service), 0171, 0175 (the network provider is ours), 0179 and 0181 (they call LunaticOS's accounts provider,
