@@ -1,0 +1,111 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] user32, win32u: Find a dialog item with one call into win32u
+
+Purpose: GetDlgItem is called a lot: XP's Task Manager does so 69 times a
+second.
+Wine before: user32 asked for the list of children, then for the ID of each,
+a call into win32u for every child up to the wanted one. From a 32-bit program
+each of them goes through WoW64: about 30 for one GetDlgItem.
+Change: win32u walks the list and compares the IDs (a new code of
+NtUserCallHwndParam), 32 bits of them for a 32-bit program, as user32 did.
+Evidence: Wine's dialog, win and msg tests, 32 and 64 bit, give the same
+results as before.
+Scope: every session.
+Upstream: good: the same answers with fewer calls; Windows does this on the
+other side of the call as well.
+---
+ dlls/user32/dialog.c |  5 +----
+ dlls/win32u/window.c | 31 +++++++++++++++++++++++++++++++
+ include/ntuser.h     |  7 +++++++
+ 3 files changed, 39 insertions(+), 4 deletions(-)
+
+diff --git a/dlls/user32/dialog.c b/dlls/user32/dialog.c
+index d628e23..6ccbe95 100644
+--- a/dlls/user32/dialog.c
++++ b/dlls/user32/dialog.c
+@@ -1321,10 +1321,7 @@ INT WINAPI GetDlgCtrlID( HWND hwnd )
+  */
+ HWND WINAPI GetDlgItem( HWND hwndDlg, INT id )
+ {
+-    HWND hwnd = GetWindow( hwndDlg, GW_CHILD );
+-
+-    if (hwnd) hwnd = DIALOG_IdToHwnd( hwnd, id, FALSE );
+-    return hwnd;
++    return NtUserGetDlgItem( hwndDlg, id );
+ }
+ 
+ 
+diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
+index cd5b2f9..6e882d5 100644
+--- a/dlls/win32u/window.c
++++ b/dlls/win32u/window.c
+@@ -1043,6 +1043,34 @@ HWND *list_window_children( HWND hwnd )
+     return list;
+ }
+ 
++/* win4wine: GetDlgItem. user32 asked for the list of children and then for each
++ * one's ID, which is a call into here for each, and a slow one from WoW64. */
++static HWND get_dlg_item( HWND parent, LONG_PTR id )
++{
++    BOOL wow64 = !!NtCurrentTeb()->WowTebOffset;
++    HWND hwnd, *list, ret = 0;
++    ULONG i, size = 128;
++    NTSTATUS status;
++    LONG_PTR child_id;
++
++    if (!(hwnd = get_window_relative( parent, GW_CHILD ))) return 0;
++    for (;;)
++    {
++        if (!(list = malloc( size * sizeof(HWND) ))) return 0;
++        status = NtUserBuildHwndList( 0, hwnd, FALSE, FALSE, 0, size, list, &size );
++        if (!status && size) break;
++        free( list );
++        if (status != STATUS_BUFFER_TOO_SMALL) return 0;
++    }
++    for (i = 0; i < size - 1 && !ret; i++)
++    {
++        child_id = get_window_long_ptr( list[i], GWLP_ID, FALSE );
++        if (wow64 ? (LONG)child_id == (LONG)id : child_id == id) ret = list[i];
++    }
++    free( list );
++    return ret;
++}
++
+ /*****************************************************************
+  *           NtUserGetAncestor (win32u.@)
+  */
+@@ -7101,6 +7129,9 @@ ULONG_PTR WINAPI NtUserCallHwndParam( HWND hwnd, DWORD_PTR param, DWORD code )
+         flush_window_surface( hwnd );
+         return 0;
+ 
++    case NtUserCallHwndParam_GetDlgItem:
++        return HandleToUlong( get_dlg_item( hwnd, param ));
++
+     case NtUserCallHwndParam_ClientToScreen:
+         return client_to_screen( hwnd, (POINT *)param );
+ 
+diff --git a/include/ntuser.h b/include/ntuser.h
+index 6e0b19e..13ff1ea 100644
+--- a/include/ntuser.h
++++ b/include/ntuser.h
+@@ -1475,6 +1475,7 @@ enum
+     NtUserCallHwndParam_SetPrivateData,
+     NtUserCallHwndParam_HoldFrame,
+     NtUserCallHwndParam_FlushSurface,
++    NtUserCallHwndParam_GetDlgItem, /* win4wine */
+ };
+ 
+ struct get_window_rects_params
+@@ -1711,6 +1712,12 @@ static inline BOOL NtUserSetRawWindowPos( HWND hwnd, RECT rect, UINT flags, BOOL
+     return NtUserCallHwndParam( hwnd, (UINT_PTR)&params, NtUserCallHwndParam_SetRawWindowPos );
+ }
+ 
++/* win4wine: the child with an ID, without a call for each child */
++static inline HWND NtUserGetDlgItem( HWND hwnd, INT id )
++{
++    return UlongToHandle( NtUserCallHwndParam( hwnd, (LONG_PTR)id, NtUserCallHwndParam_GetDlgItem ));
++}
++
+ struct get_private_data_params
+ {
+     UINT offset;

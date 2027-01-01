@@ -427,3 +427,4 @@ U0085-iphlpapi-nsiproxy-connection-names.patch
 U0086-taskmgr-linux-window-process.patch
 L0117-ntdll-memory-counters-one-read.patch
 L0118-gdi32-uniscribe-keep-released-caches.patch
+L0119-user32-getdlgitem-one-call.patch
