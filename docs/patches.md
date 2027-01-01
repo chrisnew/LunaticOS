@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 453 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 454 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -21,6 +21,7 @@ Changes for the XP shell only take effect in processes that have the environment
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024, U0087 and L0123 only take effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
+- U0101 only takes effect with `WIN4WINE_NO_UPDATE_WINDOW`, which the supervisor sets when the session has its Welcome screen.
 - 0220 and the patches after it that hand a setting to Linux only do so with `WIN4WINE_SETTINGS`, which the session sets to
   `.local/bridge/settings` (`session/settings.c`; `session/shells.c`).
 - L0068 acts where XP's camera driver is registered in the prefix (`wiavusd.dll`): XP's camera service asks too, and it has no
@@ -625,6 +626,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0098 | win32u: an owner-drawn menu item next to ordinary ones gets the room for the check mark and the shortcuts, as on Windows: such a menu was 18 pixels too narrow (`tests/menu-owner-draw.c`). From upstream | yes | no |
 | U0099 | win32u: Restore is the bold item of a minimized window's menu, and Move is grey, as on Windows (`tests/minimized-menu.c`). From upstream | yes | no |
 | U0100 | win32u: a window that has only a big icon shows the icon's small picture in its title bar, and the pushed button that `DrawCaptionTemp` draws is checkered in the scheme's own colours. From upstream, adapted | no | maybe |
+| U0101 | wineboot: no window "The Wine configuration is being updated" over the Welcome screen at the first logon after an update; the session asks for it with the variable. From upstream | `WIN4WINE_NO_UPDATE_WINDOW` | no |
 
 ## Order
 
@@ -903,7 +905,7 @@ The sorting so far:
     U0093 (measured on XP only; without the check for the XP session, after a measurement on a later Windows),
     U0100 (measured on Windows, but not for an icon that is not shared, and two fixes to split).
 - **Not for upstream:** what exists for XP's shell or for LunaticOS's own mechanisms: L0128 (a message of our window manager), L0127 (our window manager and the proxy's frames split the X focus from Win32's foreground), L0126 (a registry key of LunaticOS; upstream may rather ask in a process of its own), 0012, 0013, 0014 (XP's explorer and its
-  waits), 0015 and 0016 (XP's Display Properties), 0019 (the opt-in itself), 0024, U0087, L0123, U0088 (the taskbar's restore, in what 0200 made of it), 0025, 0026, 0159, L0031 and L0080 (the session, the WM
+  waits), 0015 and 0016 (XP's Display Properties), 0019 (the opt-in itself), 0024, U0087, L0123, U0101 (a variable of our session), U0088 (the taskbar's restore, in what 0200 made of it), 0025, 0026, 0159, L0031 and L0080 (the session, the WM
   and the proxy), 0107 (prefixes that hold Windows 7's shell registrations), 0144 (allows every program: a workaround), 0145 (XP's
   ordinals), 0157 (a batching hack for the Atom), 0177 (greys the sharing tab's firewall answer), 0164 and 0169 and 0170 and L0028
   (LunaticOS's UDisks path), L0101 (the interface is imapi.sys's, made here without that driver), L0102 (a choice of LunaticOS for one folder of XP's shell), L0114 (ejects through UDisks2 and tells our tray program), L0068 (devices for XP's own imaging service), 0171, 0175 (the network provider is ours), 0179 and 0181 (they call LunaticOS's accounts provider,

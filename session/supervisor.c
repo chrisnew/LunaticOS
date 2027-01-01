@@ -2075,6 +2075,11 @@ static void setup(const char *config_path)
     S.processes = g_ptr_array_new();
     /* XP's Welcome screen covers the shell's start and the session's end (greeter/xp-splash.c). */
     S.welcome_screen = json_truthy(S.config, "welcome_screen", true) ? S.shell->welcome : NULL;
+    /* Wine's update of the prefix goes on behind it, without its window about it (Wine patch U0101). */
+    if (S.welcome_screen) {
+        S.env = env_set(S.env, "WIN4WINE_NO_UPDATE_WINDOW", "1");
+        g_setenv("WIN4WINE_NO_UPDATE_WINDOW", "1", TRUE); /* w4w's Wine */
+    }
     S.wine_envs = g_ptr_array_new();
     g_ptr_array_add(S.wine_envs, S.env);
     S.readiness_timeout = json_number(S.config, "readiness_timeout", 30, &valid);
