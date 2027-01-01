@@ -3,10 +3,12 @@
 A Windows XP desktop for old netbooks, built on Debian: XP's own explorer.exe running on a patched Wine 12.0-rc3, with a WM and a
 proxy that give Linux windows real XP frames and taskbar buttons. It is a personal fork of
 [mikuta0407/win4wine](https://github.com/mikuta0407/win4wine), and it now goes its own way under its own name, LunaticOS.
-**Nothing is sent upstream any more**, so there is no need to keep changes small for review or in upstream's shape.
+**Nothing is sent to that repository any more**, so there is no need to keep changes small for review or in upstream's shape.
+**The one exception is the shared Wine repository**, [win4wine/wine](https://github.com/win4wine/wine): upstream and the user agreed to
+work on it together (see "The shared Wine repository" below).
 Upstream imports our work and builds its own; we take its work in with the skill `upstream-sync`, and
 [docs/upstream-sync.md](docs/upstream-sync.md) records each sync (date and upstream commit) and what we do not take.
-(Wine's own upstream, WineHQ, is another matter: see "Wine patches and WineHQ" below.)
+(Wine's own upstream, WineHQ, is another matter again: see "Wine patches and WineHQ" below.)
 
 ## The goal
 
@@ -67,6 +69,18 @@ remotes the old name `win4wine` stays (`~/.config/win4wine`, `WIN4WINE_*`, X ato
 does: `good`, `maybe` or `no` with a reason, in its header's `Upstream:` line, its row in [docs/patches.md](docs/patches.md) and
 that file's last section, which holds the rules for judging. The pre-commit hook refuses a patch without it. The judgement is
 a record for the user; nothing is sent to WineHQ unless the user asks.
+
+## The shared Wine repository
+
+[win4wine/wine](https://github.com/win4wine/wine) holds the Wine 12 work of upstream win4wine and LunaticOS, one commit per patch:
+`win4wine-12.0` is the common branch, `lunaticos-12.0` is ours on top of it. What is there, and what is open, is in `plans/wine-fork.md` on `next`.
+
+- **A fix that both projects need is offered there**, as a pull request to `win4wine-12.0`, one fix each. It says what was wrong, how we
+  know what Windows does (and what we did not measure), and what was tested, with the fix alone on that branch.
+- **Each push, pull request and comment there needs the user's yes** to that very text or commit. Prepare it, show it, then ask. The same
+  goes for comments in [issue 50](https://github.com/win4wine/win4wine/issues/50) of upstream's main repository, where this work is discussed.
+- Never force-push there: a correction to a commit is a `fixup!` commit, and upstream's newer commits come in by a merge.
+- `wine/patches/` stays the source of our Wine until Wine 12.0 is final, so a fix goes there as well.
 
 ## Every fix reaches a fresh install
 
@@ -178,7 +192,8 @@ it ends), and the next one, often a smaller model, knows only what the plan says
   of its own, made from `next` and merged back into it. `next` is checked out in the worktree `.local/wine12` (the folder kept its name, as
   its Wine builds are there).
 - One commit per fix. `origin` is the fork, `chrisnew/LunaticOS`; push all three branches there regularly (`next` too since
-  2026-12-29; the repo is public, so nothing private goes into a commit). `upstream` is only a remote to read from (skill `upstream-sync`); never push or open PRs there.
+  2026-12-29; the repo is public, so nothing private goes into a commit). `upstream` is only a remote to read from (skill `upstream-sync`); never push or open PRs there
+  (the shared Wine repository is another one, with its own rules above).
 - Commit messages in English: `area: what changes now` as the subject (`wm:`, `proxy:`, `xptray:`, `supervisor:` …, or
   `Wine L0003: …` for a new or changed patch, docs/patches.md "Patch IDs"), then a body that explains the cause, the fix and, where there is one, the measurement.
 - When a bug in [BUGS.md](BUGS.md) is fixed, update its status in the same commit.
