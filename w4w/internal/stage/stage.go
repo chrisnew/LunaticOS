@@ -35,13 +35,9 @@ const description = "Restore native shell DLLs atomically after Wine prefix upda
 func must(err error) { xputil.Must(err) }
 
 // ShellSystem is the system directory of the 32-bit XP shell: syswow64 in
-// a 64-bit prefix.
+// a 64-bit prefix, system32 in a 32-bit one.
 func ShellSystem(prefix string) string {
-	wow64 := filepath.Join(prefix, "drive_c/windows/syswow64")
-	if pyshutil.IsDir(wow64) {
-		return wow64
-	}
-	return filepath.Join(prefix, "drive_c/windows/system32")
+	return winerun.System(prefix)
 }
 
 // Target is one controls_targets pair: Wine's library folder and the

@@ -336,7 +336,7 @@ func StageShellFolders(prefix, wine string) {
 	}
 	defer os.RemoveAll(temp)
 	reg := filepath.Join(temp, "shell-folders.reg")
-	if err := textenc.WriteUTF16(reg, b.String()); err != nil {
+	if err := textenc.WriteUTF16(reg, winerun.View(prefix, b.String())); err != nil {
 		fmt.Printf("user folders: %v\n", err)
 		return
 	}

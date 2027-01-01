@@ -28,7 +28,7 @@ import (
 	"win4wine/w4w/internal/xputil"
 )
 
-const description = "Create a dedicated 64-bit (WoW64) prefix from locally extracted XP files."
+const description = "Create a dedicated prefix from locally extracted XP files: 64-bit (WoW64), or 32-bit with a Wine for 32-bit machines."
 
 func must(err error) { xputil.Must(err) }
 
@@ -59,9 +59,14 @@ func Create(assets, dest, home, wine string) error {
 		panic(err)
 	}
 	lib := filepath.Join(filepath.Dir(filepath.Dir(winePath)), "lib/wine")
-	for _, arch := range []string{"i386-windows", "x86_64-windows"} {
+	wineArch := xpprefix.WineArch(wine)
+	archs := []string{"i386-windows", "x86_64-windows"}
+	if wineArch == "win32" {
+		archs = archs[:1]
+	}
+	for _, arch := range archs {
 		if !pyshutil.IsFile(filepath.Join(lib, arch, "win4wine-controls.dll")) {
-			return exit.Fail("Build the patched WoW64 Wine first: missing self-built themed controls modules")
+			return exit.Fail("Build the patched Wine first: missing self-built themed controls modules")
 		}
 	}
 	themeHelper := filepath.Join(winerun.Root(), ".local/bridge/theme-settings.exe")
@@ -102,7 +107,7 @@ func Create(assets, dest, home, wine string) error {
 	if !ok {
 		panic(fmt.Errorf("KeyError: %s", pystr.Repr(language)))
 	}
-	env := winerun.Env(nil, "WINEPREFIX="+dest, "WINEARCH=win64", "LANG="+locale, "LC_ALL="+locale,
+	env := winerun.Env(nil, "WINEPREFIX="+dest, "WINEARCH="+wineArch, "LANG="+locale, "LC_ALL="+locale,
 		"WINEDLLOVERRIDES=mscoree,mshtml=;uxtheme=b", "WINEDEBUG="+getenv("WINEDEBUG", "-all"))
 	run := func(args ...string) error {
 		xputil.Run(env, true, 0, append([]string{wine}, registry.ShellView(args)...)...)
@@ -119,8 +124,8 @@ func Create(assets, dest, home, wine string) error {
 	// writing the 32-bit system directory; wait until every process ends.
 	xputil.Run(env, true, 0, server, "-w")
 	system := stage.ShellSystem(dest)
-	if filepath.Base(system) != "syswow64" {
-		return exit.Fail("Expected a 64-bit prefix: use the WoW64 build of the patched Wine")
+	if winerun.Is32(dest) != (wineArch == "win32") {
+		return exit.Fail("The new prefix has not the architecture of its Wine: use a build of the patched Wine")
 	}
 	xp := filepath.Join(dest, "drive_c/xp")
 	must(os.Mkdir(xp, 0o777))

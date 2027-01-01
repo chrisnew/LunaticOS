@@ -128,7 +128,11 @@ func Regedit(wine string, env []string, name string, programs []string, texts ..
 	if len(texts) > 1 {
 		text = JoinReg(texts...)
 	}
-	Must(textenc.WriteUTF16(reg, text))
+	prefix := winerun.EnvPrefix(env)
+	if winerun.Is32(prefix) {
+		programs = programs[:1] // one registry view
+	}
+	Must(textenc.WriteUTF16(reg, winerun.View(prefix, text)))
 	for _, program := range programs {
 		Run(env, true, 0, wine, program, "/S", winerun.WindowsPath(reg))
 	}

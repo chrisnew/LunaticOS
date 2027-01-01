@@ -196,6 +196,12 @@ func runOnce(o Opts, cmd ...string) (int, error) {
 		ctx, cancel = context.WithTimeout(ctx, o.Timeout)
 		defer cancel()
 	}
+	if prefix := EnvPrefix(o.Env); Is32(prefix) {
+		cmd = append([]string(nil), cmd...)
+		for i := range cmd[1:] {
+			cmd[i+1] = View(prefix, cmd[i+1])
+		}
+	}
 	c := exec.CommandContext(ctx, cmd[0], cmd[1:]...)
 	c.Env = o.Env
 	c.Dir = o.Dir
@@ -322,6 +328,11 @@ func WindowsPath(path string) string {
 func (w *Wine) Regedit(text string, programs ...string) error {
 	if len(programs) == 0 {
 		programs = []string{`C:\windows\syswow64\regedit.exe`}
+	}
+	prefix := EnvPrefix(w.Env)
+	text = View(prefix, text)
+	if Is32(prefix) {
+		programs = programs[:1] // one registry view
 	}
 	temp, err := os.MkdirTemp("", "tmp")
 	if err != nil {

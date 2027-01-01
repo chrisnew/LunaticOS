@@ -381,6 +381,15 @@ func patched(wine string) bool {
 	return pyshutil.IsFile(filepath.Join(wineLib(wine), "i386-windows/win4wine-controls.dll"))
 }
 
+// WineArch is the WINEARCH of a new prefix for WINE: win64, or win32 for a Wine
+// built for 32-bit machines only (wine/build.sh on i386).
+func WineArch(wine string) string {
+	if lib := wineLib(wine); pyshutil.IsDir(filepath.Join(lib, "i386-unix")) && !pyshutil.IsDir(filepath.Join(lib, "x86_64-unix")) {
+		return "win32"
+	}
+	return "win64"
+}
+
 // Classes taken from XP's own self-registration (`w4w xpreg`): the Start
 // menu's Internet and E-mail items (shdocvw) and their icon extractor.
 var xpClasses = []struct {
@@ -454,7 +463,7 @@ func replaceVia(source, temp, target string) {
 // there when it updates the prefix; run this with the wineserver stopped,
 // since the next wineserver maps these files as KnownDlls.
 func Stage(prefix string) {
-	system := filepath.Join(prefix, "drive_c/windows/syswow64")
+	system := winerun.System(prefix)
 	for _, name := range Native {
 		source := filepath.Join(prefix, "drive_c/xp/native", name+".dll")
 		target := filepath.Join(system, name+".dll")
@@ -477,8 +486,8 @@ func Stage(prefix string) {
 	} else if p := filepath.Join(prefix, "drive_c/xp/bin/iexplore.exe"); pyshutil.IsFile(p) {
 		sources = []string{p}
 	}
-	for _, folder := range []string{"Program Files", "Program Files (x86)"} {
-		target := filepath.Join(prefix, "drive_c", folder, "Internet Explorer")
+	for _, folder := range winerun.ProgramFiles(prefix) {
+		target := filepath.Join(folder, "Internet Explorer")
 		if !pyshutil.IsDir(target) {
 			continue
 		}
@@ -695,7 +704,7 @@ func XPDefaults(assets, prefix, wine string, folders bool) {
 			r.Add(`HKCU\Software\Wine\AppDefaults\`+program+`\DllOverrides`, "shimgvw", "native,builtin")
 		}
 		texts = append(texts, r.Text())
-		must(pyshutil.CopyFile(shimgvw, filepath.Join(prefix, "drive_c/windows/syswow64/shimgvw.dll")))
+		must(pyshutil.CopyFile(shimgvw, filepath.Join(winerun.System(prefix), "shimgvw.dll")))
 	}
 	// Wine's Unix root folder is not one of XP's desktop items; XP's Explorer
 	// reads these keys for its two Start menu styles (as win4wine's prefix).
@@ -884,8 +893,8 @@ func installWMP(assets, prefix, wine string, env []string) {
 	}
 	entries, err := pyshutil.ScanDir(source)
 	must(err)
-	for _, folder := range []string{"Program Files", "Program Files (x86)"} {
-		target := filepath.Join(prefix, "drive_c", folder, "Windows Media Player")
+	for _, folder := range winerun.ProgramFiles(prefix) {
+		target := filepath.Join(folder, "Windows Media Player")
 		must(os.MkdirAll(target, 0o777))
 		for _, e := range entries {
 			must(pyshutil.CopyFile(filepath.Join(source, e.Name()), filepath.Join(target, e.Name())))
@@ -894,7 +903,7 @@ func installWMP(assets, prefix, wine string, env []string) {
 	// wmplayer.exe looks for setup_wm.exe in the current directory and the system
 	// directories (XP's setup puts it in system32), not beside itself, and quits
 	// silently when it is not there. The 32-bit player's system directory is syswow64.
-	must(pyshutil.CopyFile(filepath.Join(source, "setup_wm.exe"), filepath.Join(prefix, "drive_c/windows/syswow64/setup_wm.exe")))
+	must(pyshutil.CopyFile(filepath.Join(source, "setup_wm.exe"), filepath.Join(winerun.System(prefix), "setup_wm.exe")))
 	r := NewReg()
 	var natives []string
 	for _, p := range pyshutil.Glob(source, "*.dll") {
@@ -1050,7 +1059,7 @@ func create(assets, prefix, wine string) error {
 		panic(fmt.Errorf("KeyError: %q", lang))
 	}
 	wineserver := filepath.Join(filepath.Dir(xputil.Which(wine)), "wineserver")
-	env := winerun.Env(nil, "WINEPREFIX="+prefix, "WINEARCH=win64", "LANG="+locale, "LC_ALL="+locale,
+	env := winerun.Env(nil, "WINEPREFIX="+prefix, "WINEARCH="+WineArch(wine), "LANG="+locale, "LC_ALL="+locale,
 		"WINEDLLOVERRIDES=mscoree,mshtml=;winemenubuilder.exe=d", "WINEDEBUG=-all")
 	wineRun := func(extra []string, args ...string) {
 		xputil.Run(winerun.Env(env, extra...), true, 0, append([]string{wine}, args...)...)
@@ -1060,9 +1069,9 @@ func create(assets, prefix, wine string) error {
 	wineRun(nil, "wineboot", "-u")
 	xputil.Run(env, true, 0, wineserver, "-w")
 	windows := filepath.Join(prefix, "drive_c/windows")
-	system := filepath.Join(windows, "syswow64")
-	if !pyshutil.IsDir(system) {
-		return exit.Fail("Expected a 64-bit (WoW64) prefix")
+	system := winerun.System(prefix)
+	if !pyshutil.IsDir(system) || winerun.Is32(prefix) != (WineArch(wine) == "win32") {
+		return exit.Fail("The prefix has not the architecture of its Wine")
 	}
 
 	fmt.Println("* Copying the XP shell files...")
@@ -1125,7 +1134,9 @@ func create(assets, prefix, wine string) error {
 	if win4wine {
 		must(xputil.WriteText(filepath.Join(prefix, ".patched-wine"), "1\n"))
 		lib := wineLib(wine)
-		must(pyshutil.CopyFile(filepath.Join(lib, "x86_64-windows/win4wine-controls.dll"), filepath.Join(windows, "system32/win4wine-controls.dll")))
+		if !winerun.Is32(prefix) {
+			must(pyshutil.CopyFile(filepath.Join(lib, "x86_64-windows/win4wine-controls.dll"), filepath.Join(windows, "system32/win4wine-controls.dll")))
+		}
 		must(pyshutil.CopyFile(filepath.Join(lib, "i386-windows/win4wine-controls.dll"), filepath.Join(system, "win4wine-controls.dll")))
 	}
 	home := filepath.Join(prefix, "dosdevices/h:")
@@ -1152,7 +1163,7 @@ func create(assets, prefix, wine string) error {
 		defer os.RemoveAll(temp)
 		// The 32-bit regedit writes the view that the 32-bit XP shell reads.
 		for _, text := range texts {
-			must(writeUTF16(reg, text))
+			must(writeUTF16(reg, winerun.View(prefix, text)))
 			wineRun(nil, `C:\windows\syswow64\regedit.exe`, "/S", windowsReg)
 		}
 		if lang != "ja" {

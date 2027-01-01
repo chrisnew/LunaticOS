@@ -72,12 +72,12 @@ func outlookKeys(prefix string) []string {
 		return nil
 	}
 	exe := string(found[1]) // escaped already
-	mapi, _ := filepath.Glob(filepath.Join(prefix, "drive_c/Program Files (x86)/Common Files/System/M[Aa][Pp][Ii]/*/MSMAPI32.DLL"))
+	mapi, _ := filepath.Glob(filepath.Join(winerun.ProgramFiles(prefix)[0], "Common Files/System/M[Aa][Pp][Ii]/*/MSMAPI32.DLL"))
 	key := clientsKey + `\Mail\` + outlook
 	lines := []string{"[" + key + "]", `@="` + outlook + `"`, `"DLLPath"="mapi32.dll"`,
 		`"MSIComponentID"="{FF1D0740-D227-11D1-A4B0-006008AF820E}"`}
 	if len(mapi) > 0 {
-		folder := `C:\Program Files (x86)\Common Files\System\MAPI\` + filepath.Base(filepath.Dir(mapi[0]))
+		folder := winerun.View(prefix, `C:\Program Files (x86)\Common Files\System\MAPI\`) + filepath.Base(filepath.Dir(mapi[0]))
 		lines = append(lines, `"DLLPathEx"="`+regString(folder+`\msmapi32.dll`)+`"`)
 	}
 	return append(lines, "",

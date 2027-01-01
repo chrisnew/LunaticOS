@@ -29,6 +29,7 @@ import (
 	"win4wine/w4w/internal/pypath"
 	"win4wine/w4w/internal/pystr"
 	"win4wine/w4w/internal/textenc"
+	"win4wine/w4w/internal/winerun"
 	"win4wine/w4w/internal/xpreg"
 )
 
@@ -471,15 +472,16 @@ type Folder struct {
 // both of Wine's, as for Windows Media Player.
 func Folders(prefix, user string) map[string]Folder {
 	c := pypath.Join(prefix, "drive_c")
+	programs := winerun.ProgramFiles(prefix)
 	return map[string]Folder{
 		"xp":    {[]string{pypath.Join(c, "xp/native")}, `C:\xp\native`},
 		"10":    {[]string{pypath.Join(c, "windows")}, `C:\windows`},
-		"11":    {[]string{pypath.Join(c, "windows/syswow64")}, `C:\windows\system32`},
+		"11":    {[]string{winerun.System(prefix)}, `C:\windows\system32`},
 		"18":    {[]string{pypath.Join(c, "windows/help")}, `C:\windows\help`},
 		"53":    {[]string{pypath.Join(c, "users", user)}, `C:\users\` + user},
-		"16422": {[]string{pypath.Join(c, "Program Files"), pypath.Join(c, "Program Files (x86)")}, `C:\Program Files`},
-		"16426": {[]string{pypath.Join(c, "Program Files (x86)")}, `C:\Program Files (x86)`},
-		"16428": {[]string{pypath.Join(c, "Program Files (x86)/Common Files")}, `C:\Program Files (x86)\Common Files`},
+		"16422": {programs, `C:\Program Files`},
+		"16426": {programs[:1], winerun.View(prefix, `C:\Program Files (x86)`)},
+		"16428": {[]string{pypath.Join(programs[0], "Common Files")}, winerun.View(prefix, `C:\Program Files (x86)\Common Files`)},
 	}
 }
 
@@ -548,7 +550,7 @@ func Plan(assets, prefix, user string) ([]CopyPlan, map[string]*Inf, []*Item, er
 		if directory == "53" { // only the templates (ACCESSOR.INF's Templates)
 			targets = []string{pypath.Join(userTemplates, target)}
 		}
-		if directory == "11" && strings.HasSuffix(pystr.Lower(target), ".exe") {
+		if directory == "11" && strings.HasSuffix(pystr.Lower(target), ".exe") && !winerun.Is32(prefix) {
 			targets = append(targets, pypath.Join(prefix, "drive_c/windows/system32", target))
 		}
 		copies = append(copies, CopyPlan{path, targets})
@@ -575,15 +577,18 @@ func Plan(assets, prefix, user string) ([]CopyPlan, map[string]*Inf, []*Item, er
 	}
 	if gm := pypath.Join(assets, GM); isFile(gm) {
 		var targets []string
-		for _, system := range []string{"syswow64", "system32"} {
-			targets = append(targets, pypath.Join(prefix, "drive_c/windows", system, "drivers/gm.dls"))
+		for _, system := range winerun.Systems(prefix) {
+			targets = append(targets, pypath.Join(system, "drivers/gm.dls"))
 		}
 		copies = append(copies, CopyPlan{gm, targets})
 	}
 	hasTour := isFile(pypath.Join(assets, tour, tourStart))
 	if hasTour {
-		copies = append(copies, CopyPlan{pypath.Join(assets, tour, tourStart), []string{
-			pypath.Join(prefix, "drive_c/windows/syswow64", tourStart), pypath.Join(prefix, "drive_c/windows/system32", tourStart)}})
+		var targets []string
+		for _, system := range winerun.Systems(prefix) {
+			targets = append(targets, pypath.Join(system, tourStart))
+		}
+		copies = append(copies, CopyPlan{pypath.Join(assets, tour, tourStart), targets})
 		for _, folder := range tourFolders {
 			entries, _ := os.ReadDir(pypath.Join(assets, tour, folder))
 			for _, e := range entries {

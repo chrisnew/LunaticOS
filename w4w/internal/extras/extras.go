@@ -997,8 +997,8 @@ func installConsole(assets, prefix, wine string) {
 			dlls = append(dlls, dll)
 		}
 		// Where XP has them, so that Run finds them by name.
-		for _, system := range []string{"syswow64", "system32"} {
-			must(xputil.WriteText(filepath.Join(prefix, "drive_c/windows", system, c.file),
+		for _, system := range winerun.Systems(prefix) {
+			must(xputil.WriteText(filepath.Join(system, c.file),
 				consoleFile(string(text), title, c.snapin, c.id, c.state)))
 		}
 		if c.description == "" {
@@ -1142,7 +1142,7 @@ func cameraRegistry() *xpprefix.Reg {
 }
 
 func stageCamera(prefix string) {
-	system := filepath.Join(prefix, "drive_c/windows/syswow64")
+	system := winerun.System(prefix)
 	for _, name := range cameraFiles {
 		source, target := filepath.Join(prefix, "drive_c/xp/camera", name), filepath.Join(system, name)
 		if pyshutil.IsFile(source) && !samefile.Same(source, target) {
@@ -1237,8 +1237,8 @@ func installBackup(assets, prefix, wine string) {
 // if that was extracted, and links it in System Tools as XP does.
 func installRestore(assets, prefix, wine string) {
 	source, icon := filepath.Join(bridge(), "rstrui.exe"), filepath.Join(assets, "restore/rstrui.exe")
-	for _, system := range []string{"system32", "syswow64"} {
-		folder := filepath.Join(prefix, "drive_c/windows", system, "restore")
+	for _, system := range winerun.Systems(prefix) {
+		folder := filepath.Join(system, "restore")
 		must(os.MkdirAll(folder, 0o777))
 		target := filepath.Join(folder, "rstrui.exe")
 		must(pyshutil.CopyFile(source, target))
@@ -1295,8 +1295,7 @@ type dataTarget struct{ source, target string }
 
 // dataTargets are (file of the data group, where it goes in the prefix).
 func dataTargets(prefix string) []dataTarget {
-	drive := filepath.Join(prefix, "drive_c")
-	common := filepath.Join(drive, "Program Files (x86)/Common Files")
+	common := filepath.Join(winerun.ProgramFiles(prefix)[0], "Common Files")
 	folder := func(path string) string {
 		// Wine's folders may differ in case from XP's; Linux tells them apart.
 		target := common
@@ -1318,7 +1317,7 @@ func dataTargets(prefix string) []dataTarget {
 			placed[name] = folder(f.path)
 		}
 	}
-	system := filepath.Join(drive, "windows/syswow64")
+	system := winerun.System(prefix)
 	var out []dataTarget
 	for _, source := range pyshutil.Sorted(pyshutil.Glob(filepath.Join(prefix, "drive_c/xp/data"), "*")) {
 		dir, ok := placed[filepath.Base(source)]
@@ -1999,7 +1998,7 @@ func installMail(assets, prefix, wine string) {
 	// XP's common controls 6 beside the programs, as for iexplore.exe (Wine patch 0022): with
 	// Wine's, Outlook Express's toolbar stays empty in the Inbox.
 	if controls := filepath.Join(prefix, "drive_c/xp/comctl32.dll"); pyshutil.IsFile(controls) {
-		must(pyshutil.CopyFile(controls, filepath.Join(prefix, "drive_c/Program Files (x86)/Outlook Express/comctl32.dll")))
+		must(pyshutil.CopyFile(controls, filepath.Join(winerun.ProgramFiles(prefix)[0], "Outlook Express/comctl32.dll")))
 	}
 	texts := []string{mailRegistry(inf.Strings["version_oe"]).Text()}
 	if editor := outlookEditor(userReg); editor != "" {
@@ -2260,7 +2259,7 @@ func copyFiles(assets, prefix string) {
 			must(pyshutil.CopyFile(path, filepath.Join(native, filepath.Base(path))))
 		}
 	}
-	system := filepath.Join(prefix, "drive_c/windows/syswow64")
+	system := winerun.System(prefix)
 	// An extraction of versions 70 and 71 still has XP's Compatibility tab.
 	for _, dir := range []string{native, system} {
 		must(pyshutil.Unlink(filepath.Join(dir, compatibility)))
@@ -2463,7 +2462,7 @@ func Stage(prefix string) {
 	xpExplorer()
 	xpprefix.Stage(prefix)
 	// The helpers as bridge-wm/build.sh last built them.
-	system := filepath.Join(prefix, "drive_c/windows/syswow64")
+	system := winerun.System(prefix)
 	type pair struct{ helper, folder string }
 	var pairs []pair
 	for _, h := range helpers {
@@ -2580,7 +2579,11 @@ func installMono(prefix, wine string) bool {
 	e := env(prefix, "WINEDLLOVERRIDES=mscoree=b;mshtml=")
 	done := true
 	// The 64-bit one installs the package; each registers its own classes.
-	for _, regsvr32 := range []string{`C:\windows\system32\regsvr32.exe`, `C:\windows\syswow64\regsvr32.exe`} {
+	programs := []string{`C:\windows\system32\regsvr32.exe`, `C:\windows\syswow64\regsvr32.exe`}
+	if winerun.Is32(prefix) {
+		programs = programs[:1]
+	}
+	for _, regsvr32 := range programs {
 		if code := xputil.Run(e, false, 10*time.Minute, wine, regsvr32, "/s", "mscoree.dll"); code != 0 {
 			fmt.Printf("* mscoree did not register (regsvr32 returned %d)\n", code)
 			done = false
