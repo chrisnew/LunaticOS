@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 424 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 425 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -596,6 +596,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0081 | win32u: a maximized window with `WS_POPUP` and a menu, as XP's Task Manager, has its title bar on the screen, as measured on Windows; it was moved up by the menu's height. From upstream | yes | good |
 | U0082 | ntdll, wow64: the Linux processes that are not Wine's can be listed (name, user, times, memory) and ended, those that the session needs excepted. What was read of a process is remembered and read again only when its `/proc/PID/stat` changed. From upstream, whose version read each process's files five times for a list | yes | no |
 | U0083 | ntdll: a `taskmgr.exe` that is not Wine's gets the Linux processes (U0082) among the others, can open and end them, and sees the whole computer's memory and up time; the list ends with Windows' idle process, which the CPU column is worked out from (`tests/task-manager-windows.c`). From upstream, with the idle process and with less work for each list | yes | no |
+| U0084 | winsta, utildll, wtsapi32: the user of a process and the name of a user, which were empty in XP's Task Manager; with the opt-in, disconnecting a session locks it and logging it off ends it. From upstream | partly | maybe |
 
 ## Order
 
@@ -854,7 +855,8 @@ The sorting so far:
     U0062 (right for every program, but a cache in the prefix whose invalidation must cover each way that fonts change),
     U0068 (the same answers; the X resources are read once, so a change while a program runs is not seen),
     U0078 (less work for each request with Wine's tests unchanged, but signal handling that upstream may want done another
-    way).
+    way),
+    U0084 (the user of a process, undocumented functions; the Linux processes and the session's lock and end would stay here).
 - **Not for upstream:** what exists for XP's shell or for LunaticOS's own mechanisms: 0012, 0013, 0014 (XP's explorer and its
   waits), 0015 and 0016 (XP's Display Properties), 0019 (the opt-in itself), 0024, 0025, 0026, 0159, L0031 and L0080 (the session, the WM
   and the proxy), 0107 (prefixes that hold Windows 7's shell registrations), 0144 (allows every program: a workaround), 0145 (XP's
