@@ -176,6 +176,8 @@ struct client
     int decorated; /* the application wants a title bar and border (_MOTIF_WM_HINTS) */
     int fixed;     /* its size does not change: neither resized nor maximized (_MOTIF_WM_HINTS) */
     int disabled;  /* its program takes no input there, as behind a message box (_MOTIF_WM_HINTS) */
+    int pid_asked;
+    uint32_t pid;  /* its process (window_pid()), 0: not known */
 };
 
 /* Atoms the WM uses, interned at once at startup. */
@@ -215,7 +217,7 @@ static int area[4];
 #define MONITORS 16
 static int area_monitors[MONITORS][4], area_of[MONITORS][4], area_count, area_primary;
 static int area_known;
-static char *previous_snapshot, *previous_geometry, *previous_owners, *previous_programs, *previous_hung;
+static char *previous_snapshot, *previous_geometry, *previous_owners, *previous_programs, *previous_hung, *previous_pids;
 
 /* self.frames: frame (proxy) window -> native client, in insertion order */
 static struct { xcb_window_t frame, native; } *frames;
@@ -3785,9 +3787,61 @@ static void update_icons(struct client *c)
     }
 }
 
+/* The process of a Linux window, for Task Manager's "Go To Process" (pids.tsv,
+ * proxy). First as the X server knows it: the process at the other end of the
+ * client's connection (X-Resource 1.2, QueryClientIds), which is right for a
+ * sandboxed application too, whose own number is that of its sandbox. Else as
+ * the application says (_NET_WM_PID), if it runs on this host
+ * (WM_CLIENT_MACHINE). 0: not known. libxcb-res is not linked for one request. */
+static uint32_t window_pid(xcb_window_t w)
+{
+    static xcb_extension_t xres_id = {"X-Resource", 0};
+    static const xcb_protocol_request_t request = {1, &xres_id, 4 /* QueryClientIds */, 0};
+    const xcb_query_extension_reply_t *xres = xcb_get_extension_data(conn, &xres_id);
+    xcb_get_property_reply_t *r;
+    uint32_t pid = 0;
+
+    if (xres && xres->present)
+    {
+        /* one spec: any resource of the client, LocalClientPID (2) */
+        struct { uint8_t major, minor; uint16_t length; uint32_t count, client, mask; } out = {0, 0, 0, 1, w, 2};
+        struct iovec parts[3];
+        xcb_generic_error_t *error = NULL;
+        uint32_t *reply;
+        parts[2].iov_base = &out;
+        parts[2].iov_len = sizeof(out);
+        reply = xcb_wait_for_reply(conn, xcb_send_request(conn, XCB_REQUEST_CHECKED, parts + 2, &request), &error);
+        /* the reply's header (its length at 1, the count of ids at 2), then for
+         * each id its spec (client, mask), the length of its value in bytes, the value */
+        if (reply && reply[2] >= 1 && reply[1] >= 4 && (reply[9] & 2) && reply[10] >= 4) pid = reply[11];
+        free(reply);
+        free(error);
+        if (pid) return pid;
+    }
+    r = get_property(w, A._NET_WM_PID, XCB_ATOM_CARDINAL, 1);
+    if (r && r->type == XCB_ATOM_CARDINAL && r->format == 32 && xcb_get_property_value_length(r) == 4)
+        pid = *(uint32_t *)xcb_get_property_value(r);
+    free(r);
+    if (pid)
+    {
+        char host[256] = "";
+        int same = 0;
+        gethostname(host, sizeof(host) - 1);
+        r = get_property(w, XCB_ATOM_WM_CLIENT_MACHINE, XCB_ATOM_STRING, 64);
+        if (r && r->type == XCB_ATOM_STRING && r->format == 8)
+        {
+            int length = xcb_get_property_value_length(r);
+            same = length && (size_t)length == strlen(host) && !memcmp(xcb_get_property_value(r), host, length);
+        }
+        free(r);
+        if (!same) pid = 0;
+    }
+    return pid;
+}
+
 static void snapshot(void)
 {
-    struct text lines = {0}, owners = {0}, programs = {0};
+    struct text lines = {0}, owners = {0}, programs = {0}, pids = {0};
     xcb_window_t focused = input_focus(), focused_id;
     /* An XP menu can take focus without changing the EWMH active client.
      * Do not keep stealing Win32 foreground from that menu back to a proxy. */
@@ -3796,6 +3850,7 @@ static void snapshot(void)
     focused_id = focused > XCB_INPUT_FOCUS_POINTER_ROOT ? focused : 0;
     text_add(&lines, "", 0);
     text_add(&owners, "", 0);
+    text_add(&pids, "", 0);
     text_add(&programs, "", 0);
     for (int i = 0; i < client_count; i++)
     {
@@ -3805,6 +3860,12 @@ static void snapshot(void)
          * frame as in XP, so without a taskbar button. */
         if (c->owner) text_printf(&owners, "%x\t%x\n", c->id, c->owner);
         if (c->program && *c->program) text_printf(&programs, "%x\t%s\n", c->id, c->program);
+        if (!c->pid_asked)
+        {
+            c->pid = window_pid(c->id);
+            c->pid_asked = 1;
+        }
+        text_printf(&pids, "%x\t%u\n", c->id, c->pid);
         if (c->icon_dirty)
         {
             update_icons(c);
@@ -3816,6 +3877,11 @@ static void snapshot(void)
                     c->decorated ? 1 | c->fixed << 1 : 0, c->title);
     }
     /* Before windows.tsv, which the proxy reads it with. */
+    if (!same_text(pids.data, previous_pids))
+    {
+        write_ipc("pids.tmp", "pids.tsv", pids.data, pids.length);
+        replace_text(&previous_pids, pids.data);
+    }
     if (!same_text(owners.data, previous_owners))
     {
         write_ipc("owners.tmp", "owners.tsv", owners.data, owners.length);
@@ -3833,6 +3899,7 @@ static void snapshot(void)
     }
     free(lines.data);
     free(owners.data);
+    free(pids.data);
     free(programs.data);
 }
 
