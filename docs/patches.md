@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 448 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 449 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023, L0044) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0078, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0100, L0101, L0113, L0114, L0110, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, U0042, L0115, L0058, L0061, U0011, U0012, U0013, U0045, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075, L0076, L0079, L0085, L0086, L0087, L0081, L0083, L0089, L0094, L0095, L0097, L0084, L0090, L0070, L0071, L0072, L0073, L0074, L0077, U0048, U0049, U0052, U0053, U0054, U0055, U0056, U0058, U0059, U0060, U0061, U0062, U0065, U0068, U0072, U0073, U0074, U0075, U0078, U0085, L0117, L0118, L0119, L0120, L0121, L0122, L0124, L0125, U0089, U0090, U0091, U0092, U0095), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0078, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0100, L0101, L0113, L0114, L0110, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, U0042, L0115, L0058, L0061, U0011, U0012, U0013, U0045, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075, L0076, L0079, L0085, L0086, L0087, L0081, L0083, L0089, L0094, L0095, L0097, L0084, L0090, L0070, L0071, L0072, L0073, L0074, L0077, U0048, U0049, U0052, U0053, U0054, U0055, U0056, U0058, U0059, U0060, U0061, U0062, U0065, U0068, U0072, U0073, U0074, U0075, U0078, U0085, L0117, L0118, L0119, L0120, L0121, L0122, L0124, L0125, U0089, U0090, U0091, U0092, U0095, U0096), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024, U0087 and L0123 only take effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -620,6 +620,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0093 | comctl32: the version 6 static control leaves the pixels in the 3D face colour out of its picture, as on XP: the monitors in System Properties and on Display Properties' Screen Saver tab stood in a beige box (`tests/static-face-colour.c`). From upstream | XP session | maybe |
 | U0094 | comctl32: the classic status bar's size grip, text and raised parts as Windows draws them. From upstream | yes | no |
 | U0095 | comctl32: a status bar that moves with its window has its old place painted again: a larger window kept its traces (`tests/menu-owner-draw.c`). From upstream | no | good |
+| U0096 | user32: the title of an MDI child that is created maximized is in the frame's title from the start. From upstream | no | good |
 
 ## Order
 
@@ -803,7 +804,8 @@ The sorting so far:
     U0090 (a documented status, small; the probe can become a test),
     U0091 (a leak; the probe can become a test),
     U0092 (small, measured on XP; the probe can become a test),
-    U0095 (one flag, measured on 2000 and XP; the probe can become a test).
+    U0095 (one flag, measured on 2000 and XP; the probe can become a test),
+    U0096 (small, measured on 2000, XP and 7; it needs a test).
 - **Maybe:**
   - Wine's scanner source, general but a matter of taste: L0071 (Wine chose the document feeder on purpose), L0073 (the look and
     layout of the scanner's window), L0074 (scanners under another name, so that a remembered one is selected once more).

@@ -446,3 +446,4 @@ U0092-ole32-drag-scroll-effect.patch
 U0093-comctl32-external-xp-static-face-colour.patch
 U0094-comctl32-external-status-bar-details.patch
 U0095-comctl32-status-bar-move-repaint.patch
+U0096-user32-mdi-title-created-maximized.patch
