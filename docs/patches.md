@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 426 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 427 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -598,6 +598,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0083 | ntdll: a `taskmgr.exe` that is not Wine's gets the Linux processes (U0082) among the others, can open and end them, and sees the whole computer's memory and up time; the list ends with Windows' idle process, which the CPU column is worked out from (`tests/task-manager-windows.c`). From upstream, with the idle process and with less work for each list | yes | no |
 | U0084 | winsta, utildll, wtsapi32: the user of a process and the name of a user, which were empty in XP's Task Manager; with the opt-in, disconnecting a session locks it and logging it off ends it. From upstream | partly | maybe |
 | U0085 | iphlpapi, nsiproxy.sys: `NhGetInterfaceNameFromDeviceGuid`, without which XP's Task Manager crashed, and the real speed of a network interface, also of a wireless one; each had 1 Mbit/s. From upstream | no | maybe |
+| U0086 | win32u, ntdll: "Go To Process" in XP's Task Manager selects the Linux program of a Linux window, and not `proxy.exe`, whose end would take the frames of all of them away. The proxy keeps the program's process in the property `Win4WineUnixPid`. From upstream | yes | no |
 
 ## Order
 
