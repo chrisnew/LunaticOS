@@ -1,7 +1,7 @@
 # Plan: finished builds as GitHub releases, for 64-bit and 32-bit machines
 
 Status (2027-01-01): **decided, nothing built.** The user wants finished builds on GitHub for both architectures (answer to D2 of [no-sse2.md](no-sse2.md)). The 64-bit one
-needs nothing from that plan and comes first. **Open: R1 (the first release's branch). Next: task 1**, which does not depend on the answer.
+needs nothing from that plan and comes first. R1 is answered: **tags steer the releases**. **Next: task 1.**
 
 Goal: `scripts/setup.sh` downloads Wine, the bridge and `w4w` instead of compiling them, which takes hours on the machines LunaticOS is for. Without a fitting
 release, or when a download fails, it builds as today.
@@ -12,15 +12,23 @@ release, or when a download fails, it builds as today.
 |---|---|---|---|
 | 1 | Packaging and the GitHub workflow for amd64, taken from upstream | open | vibestation, GitHub |
 | 2 | `setup.sh` takes the release's builds | open | VM |
-| 3 | The first release, a prerelease | open, waits for R1 and the user's yes to publish | GitHub |
+| 3 | The first release, a prerelease | open, after 1 and 2; the user's yes to push the tag | GitHub |
 | 4 | i386: built on Debian 12 without SSE2 | open, waits for tasks 1, 2 and 4 of [no-sse2.md](no-sse2.md) | vibestation, GitHub |
 | 5 | INSTALL.md, README, docs/development.md (how to make a release) | open, with task 3 | |
 
-## Questions for the user
+## Tags steer the releases
 
-- **R1: from which branch is the first release?** Recommended: a **prerelease from `next`**, as that is what the EeePC runs and what is tested most, and the first full
-  release from `master` once Wine 12.0 is final and has arrived there. The other way, `master` now, would offer Wine 11.0 and none of the newer features.
-- **Publishing needs a yes each time**: the tag and the release are public. The workflow makes drafts, so there is something to look at first.
+The user's decision of 2027-01-01 (R1, which had asked for a branch):
+
+- **A pushed tag makes the release, and nothing else does.** The tagged commit is what gets built, whatever branch it is on. No branch is named in the workflow or in setup.
+- **The name is `lunaticos-X.Y.Z`**, and `lunaticos-X.Y.Z-rc.N` makes a prerelease (proposed; the user can still change it until the first tag). Not `vX.Y.Z`: upstream has `v0.3.0` to `v0.22.0`, and `git fetch upstream` can bring those
+  tags into our checkouts. Setup looks only for its own (`git describe --tags --exact-match --match 'lunaticos-*'`), and so does the workflow (`on: push: tags: ['lunaticos-*']`).
+- **The workflow publishes by itself when every build and check has passed.** Upstream's leaves a draft, whose files cannot be downloaded: setup from that tag would compile.
+  When something fails there is no release. A published tag is never moved; a fix gets the next number.
+- **The notes come from the tag's own message** (an annotated tag), so they are written and read before the push.
+- **To look at a build first**, the workflow is run by hand on the commit: the same files, as an artifact of the run and not public as a release.
+- **Pushing a tag is publishing, so each one needs the user's yes**: to the commit, the name and the message.
+- A checkout that is not on a tag builds as today. INSTALL.md names the newest full release's tag.
 
 ## What upstream has
 
@@ -29,8 +37,9 @@ machinery can be taken: `ac09c13` `9bfcf97` `b201083` `bde010b` `ca60307`, read 
 
 | Part | What it does | For us |
 |---|---|---|
-| `.github/workflows/wine.yml` | a tag `vX.Y.Z` builds on Debian 13 and attaches the files to a draft release; a tag with a hyphen makes a prerelease; by hand it keeps an artifact | take; our package list, and the bridge as well |
+| `.github/workflows/wine.yml` | a tag `vX.Y.Z` builds on Debian 13 and attaches the files to a draft release; a tag with a hyphen makes a prerelease; by hand it keeps an artifact | take; our package list, our tag names, and it publishes instead of leaving a draft |
 | `scripts/wine-package.sh`, `wine-label.sh` | Wine with its licenses, **and the patched source, which the LGPL asks for** | take |
+| `scripts/bridge-package.sh` | the bridge, built for the release as well | compare with our `bridge-wm/container-build.sh` and `prebuilt.sh`, keep one way |
 | `setup.sh`: `release_asset` | downloads from the tag's release and checks it against its `SHA256SUMS`; uses Wine only when its `win4wine-patches` is the checkout's; `--build-wine` builds anyway | take, with our repository's address |
 | `tests/release_tag.py` | the install documents name the newest tag | take, or do it in Go or shell |
 | `wine/build.sh` on i386 | `--enable-archs=i386` | take |
@@ -43,7 +52,7 @@ machinery can be taken: `ac09c13` `9bfcf97` `b201083` `bde010b` `ca60307`, read 
 
 - The files of a release: `win4wine-wine-TAG-linux-ARCH.tar.xz`, `win4wine-wine-TAG-source.tar.xz`, the bridge and `w4w` in the form of `.local/prebuilt`, and one `SHA256SUMS`. For size: the 32-bit
   Wine is 334 MB installed and 54 MB with `xz -3`.
-- The bridge is new compared with upstream, which compiles it on the machine. `bridge-wm/container-build.sh` makes it and `prebuilt.sh` checks it: system, sources and digests.
+- The bridge: `bridge-wm/container-build.sh` makes it and `prebuilt.sh` checks it: system, sources and digests.
 - **No Microsoft files**: list what is in each archive and run the names and contents past the rules of `w4w check-staged`. The build machine on GitHub never has XP media, which helps.
 - The package list exists three times then (`setup.sh`, `wine/container-build.sh`, the workflow). A check that compares them, or one file for all.
 - **Done when** a run by hand gives the archives, and that Wine, installed on the bench with `--wine-install`, runs the session.
@@ -57,7 +66,9 @@ machinery can be taken: `ac09c13` `9bfcf97` `b201083` `bde010b` `ca60307`, read 
 
 ### Task 3: the first release
 
-- Show the user the draft: notes, files, sizes, tag. Publish after the yes. Then an install from it in a fresh VM, following INSTALL.md word for word.
+- Run the workflow by hand on the chosen commit, and install from its files in a fresh VM. Then show the user the commit, the tag's name and message, the files and their sizes.
+- After the yes: push the tag, wait for the release, and install from it in a fresh VM, following INSTALL.md word for word.
+- Recommended as the first: a prerelease of a commit on `next` that runs on the EeePC; a full one once Wine 12.0 is final. The tag decides, so this needs no setting.
 
 ### Task 4: i386
 
