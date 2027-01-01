@@ -1,6 +1,6 @@
 # Taking upstream win4wine's work of 2026-12-29 to 2027-01-02 into LunaticOS
 
-Status (2027-01-02): **tasks 1 to 6 are built, tested on the bench and in `next`; task 7 (the EeePC) is being done.** Open for the user: [decisions](#open-for-the-user) D1 to D3.
+Status (2027-01-02): **all tasks are done: built, in `next`, and on the EeePC since 00:12 and checked there.** Open for the user: [decisions](#open-for-the-user) D1 to D3.
 
 Asked by the user on 2027-01-02 ("Please do an upstream sync, what's new and useful to us?"), with the go to build all of it, deploy it on the EeePC and log off and on there.
 How: skill `upstream-sync`. Previous: [upstream-sync-2026-12-31.md](upstream-sync-2026-12-31.md), whose tasks 5 (rest), 7 and 8 are still open, so there is **no merge mark yet** here either.
@@ -17,7 +17,7 @@ Read: the messages of all 67 commits without merges in `51d62191..4046453f`, and
 | 4 | Display Properties no longer crashes when a JPEG is picked | 3e5f37a1 | done 2027-01-02 (Wine U0089) |
 | 5 | XP's look: System Properties, status bars, menus, title bars, rich text, taskbar buttons, no update window over Welcome | 2a958ce9, a751a3bc, 51ace214, 81189f59, e739c372, 0dca5860 | done 2027-01-02 (Wine U0093 to U0103) |
 | 6 | Tests: eight probes of upstream's, and Wine's own tests of urlmon, riched20 and ole32 | with the above | done 2027-01-02 |
-| 7 | The EeePC: deploy, check, `LOG.md`, `NEXT.md` | | in progress |
+| 7 | The EeePC: deploy, check, `LOG.md`, `NEXT.md` | | done 2027-01-02 ([LOG.md](../tools/eeepc/LOG.md)) |
 
 Each commit's message names upstream's commit and what differs from it.
 
@@ -27,7 +27,15 @@ Each commit's message names upstream's commit and what differs from it.
 - Wine's own tests of user32, comctl32, riched20, ole32 and urlmon, old against new, 32 and 64 bit: no regressions. Not run again after a link fix: `urlmon:url`. `urlmon:protocol` fails 84 times with both (no network there).
 - The WM's steps, its integration and monitor tests, the account and Samba setup tests, and the Go tests pass. The WM's record changed only in `shellkeys.tsv`, as meant.
 - Seen in the session, old against new: System Properties without the box; 19 more wallpapers listed, previewed and applied; 120 quick selections without a crash; the desktop's icons hidden and back; the Recycle Bin dragged; the Printers icon; Restore bold in a minimized window's menu.
-- **Not seen on the bench:** the ISO in place with a real mount, the Welcome screen while the prefix is updated, a document that opens maximized, the highlight of taskbar buttons by hand. They are for the EeePC.
+- The Welcome screen with a prefix that needs its update (`.update-timestamp` changed by hand): Wine's window lies over it with the old Wine, and is not there with the new one.
+
+## On the EeePC
+
+Everything above that shows in the session passes there as well, and the ISO is read in place; the numbers are in [LOG.md](../tools/eeepc/LOG.md). Nothing got slower or larger.
+
+**Not tried in a session:** a document that opens maximized (U0096, only its probe) and, on the EeePC, moving the Recycle Bin (not to disturb the user's desktop).
+
+Found on the way, with the old Wine too (BUGS.md): the only open window minimized with Alt+Space, N, its button's menu opened and closed with Escape: the next click on the button does nothing.
 
 ## Already here
 

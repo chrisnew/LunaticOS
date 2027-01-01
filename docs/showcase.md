@@ -971,7 +971,7 @@ Properties, with the CPU, memory and the account's name under "Registered to"
 
 <img src="images/showcase/system-properties.png" alt="System Properties, General tab: Microsoft Windows XP Professional, Service Pack 3, registered to the account, with CPU and memory" width="420" />
 
-*Bench, 2026-12-06.*
+*EeePC, 2027-01-02.*
 
 ## Network connections
 

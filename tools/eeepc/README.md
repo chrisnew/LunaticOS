@@ -201,6 +201,7 @@ On 2026-11-23, a 60 Hz drag of an xterm by its XP caption cost about 40% of a co
 |---|---|---|---|---|---|
 | e01394ee, up to U0045 and L0115, 2026-12-31 | 1.06 s, 2.29 s | 1.19 s, 3.56 s | 8.66 s, 16.4 s | 65 % (54 to 76) | 6.5 % |
 | dd32fe24, up to U0080 and L0115 (upstream's speed patches), 2026-12-31 | 0.90 s, 2.06 s | 1.05 s, 3.11 s | 7.37 s, 14.0 s | 58 % (57 to 60) | 6.5 % |
+| 988ceebc, up to U0103 and L0128, 2027-01-02 | 0.85 s, 1.98 s | 0.97 s, 3.03 s | not run | 59 % (52 to 62) | 5.6 % |
 
 The animation of a Linux window (Wine U0080), CPU of the whole machine in the 1.6 s after the click, medians of 8, on and off alternating: minimize 0.75 s (0.57 without), maximize 0.70 (0.50), back 0.71 (0.42);
 restoring from the taskbar has none (0.54, 0.52). Nothing clicked: 0.06 s.
