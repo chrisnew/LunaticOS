@@ -423,3 +423,4 @@ U0081-win32u-external-maximized-popup-menu.patch
 U0082-ntdll-external-linux-processes.patch
 U0083-ntdll-external-windows-task-manager.patch
 U0084-winsta-utildll-wtsapi32-users.patch
+U0085-iphlpapi-nsiproxy-connection-names.patch
