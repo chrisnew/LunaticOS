@@ -46,6 +46,8 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "glib-compat.h"
+
 #define SETTLE_MS 3000        /* changes are collected: each write starts Wine */
 #define LONGEST_WAIT_US (10 * G_USEC_PER_SEC)
 #define SEARCH_INTERVAL 600   /* s between M-SEARCHes; devices announce themselves in between */

@@ -4,13 +4,15 @@
 # them to that machine: what takes 9 minutes on an Atom N550 takes less than
 # one here.
 #
-#   bridge-wm/container-build.sh [--deploy HOST[:CHECKOUT]] [COMMIT]
+#   bridge-wm/container-build.sh [--arch i386] [--deploy HOST[:CHECKOUT]] [COMMIT]
 #
 # It builds COMMIT (default HEAD), never uncommitted changes, into
 # .local/prebuilt. A part whose sources are the same as at the last build is
 # not built again. The bridge needs this checkout's .local/wine-install
 # (wine/container-build.sh), for its widl and the interfaces that come with it.
 #
+#   --arch i386    for the 32-bit edition on Debian 12 (plans/no-sse2.md), in
+#                  .local/prebuilt-i386; with .local/wine-install-i386
 #   --deploy HOST[:CHECKOUT]
 #                  copy .local/prebuilt over ssh to HOST's checkout (default
 #                  ~/win4wine). Nothing there changes until bridge-wm/build.sh
@@ -22,11 +24,12 @@
 # Wine has its own: wine/container-build.sh.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
-image=${W4W_BENCH_IMAGE:-w4w-bench:trixie}
+arch=amd64
 deploy=
 commit=HEAD
 while (($#)); do
     case $1 in
+        --arch) arch=${2:?--arch needs amd64 or i386}; shift 2 ;;
         --deploy) deploy=${2:?--deploy needs a host}; shift 2 ;;
         -h|--help) sed -n '2,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
         -*) printf 'Unknown argument: %s\n' "$1" >&2; exit 2 ;;
@@ -34,7 +37,16 @@ while (($#)); do
     esac
 done
 commit=$(git -C "$root" rev-parse --verify --quiet "$commit^{commit}") || { echo 'No such commit' >&2; exit 2; }
-prebuilt=$root/.local/prebuilt
+prebuilt=$root/.local/prebuilt wine=$root/.local/wine-install
+image=${W4W_BENCH_IMAGE:-w4w-bench:trixie}
+as=() # the container's kernel says x86_64, which is part of the system's key
+case $arch in
+    amd64) ;;
+    i386)
+        prebuilt+=-i386 wine+=-i386 as=(setarch i686)
+        image=${W4W_BENCH_IMAGE:-w4w-bench:bookworm-i386} ;;
+    *) printf -- '--arch is amd64 or i386, not %s\n' "$arch" >&2; exit 2 ;;
+esac
 mkdir -p "$prebuilt"
 
 parts=()
@@ -50,7 +62,7 @@ done
 if ((${#parts[@]})); then
     # The bench builds the bridge and w4w too, so its image has what they need
     # (tools/bench/Dockerfile), in the versions of Debian 13.
-    docker image inspect "$image" >/dev/null 2>&1 || "$root/tools/bench/bench.sh" image
+    docker image inspect "$image" >/dev/null 2>&1 || W4W_BENCH_ARCH=$arch "$root/tools/bench/bench.sh" image
     stage=$(mktemp -d "$root/.local/prebuilt-build.XXXXXX")
     trap 'rm -rf -- "$stage"' EXIT
     # Files it writes belong to this user: rootless Docker maps the container's
@@ -66,12 +78,23 @@ if ((${#parts[@]})); then
         cp "$root/bridge-wm/prebuilt.sh" "$stage/$part/system.sh"
         tools=()
         if [[ $part == bridge ]]; then
-            [[ -x $root/.local/wine-install/bin/widl ]] ||
-                { echo "No Wine in $root/.local/wine-install: run wine/container-build.sh first" >&2; exit 1; }
-            tools=(-v "$(realpath "$root/.local/wine-install"):/opt/wine:ro" -e WIN4WINE_WINE_INSTALL=/opt/wine)
+            [[ -x $wine/bin/widl ]] ||
+                { echo "No Wine in $wine: run wine/container-build.sh first" >&2; exit 1; }
+            tools=(-v "$(realpath "$wine"):/opt/wine:ro" -e WIN4WINE_WINE_INSTALL=/opt/wine)
+        fi
+        if [[ $part == w4w && $arch == i386 ]]; then
+            # Debian 12 has no Go for it: here, for that system
+            {
+                docker run --rm "${user[@]}" -v "$stage/$part:/win4wine" -w /win4wine "$image" \
+                    setarch i686 sh system.sh system >"$stage/$part/system" &&
+                W4W_ARCH=i386 "$stage/$part/w4w/build.sh" &&
+                mv "$stage/$part/.local/bin-i386" "$stage/$part/.local/bin"
+            } >"$stage/$part.log" 2>&1 &
+            pids+=($!)
+            continue
         fi
         docker run --rm --init "${user[@]}" "${tools[@]}" -e HOME=/tmp -v "$stage/$part:/win4wine" -w /win4wine "$image" \
-            sh -ec 'sh system.sh system > system; '"$([[ $part == w4w ]] && echo w4w || echo bridge-wm)/build.sh" \
+            "${as[@]}" sh -ec 'sh system.sh system > system; '"$([[ $part == w4w ]] && echo w4w || echo bridge-wm)/build.sh" \
             >"$stage/$part.log" 2>&1 &
         pids+=($!)
     done

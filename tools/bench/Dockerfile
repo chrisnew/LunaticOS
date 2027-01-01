@@ -7,7 +7,8 @@
 # path (Ubuntu's) would apply in here too, and refuse gvfs's folder.
 ARG BUILD_IMAGE=win4wine-wine-build:trixie
 FROM $BUILD_IMAGE
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+# (an image needs no fsync after each file: minutes less)
+RUN echo force-unsafe-io > /etc/dpkg/dpkg.cfg.d/unsafe-io && apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         xvfb xauth xdotool x11-utils x11-apps x11-xserver-utils x11-xkb-utils xinput xterm \
         python3-xlib python3-gi python3-gi-cairo python3-cairo \
         gir1.2-glib-2.0 gir1.2-gtk-3.0 gir1.2-pango-1.0 gir1.2-gdkpixbuf-2.0 librsvg2-common \
@@ -21,3 +22,10 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     && useradd -m -s /bin/bash tester && echo 'tester:Secret ^1' | chpasswd \
     && mv /usr/bin/fusermount3 /usr/local/bin/ && ln -s /usr/local/bin/fusermount3 /usr/bin/fusermount3 \
     && rm -rf /var/lib/apt/lists/*
+# The 32-bit edition's Debian 12: the bridge's Windows parts need newer MinGW headers than it has
+# (Bluetooth, MIDI, COM proxies). Debian 13's package of them fits any architecture and compiler.
+RUN . /etc/os-release; [ "$VERSION_CODENAME" = bookworm ] || exit 0; set -e; \
+    echo 'deb http://deb.debian.org/debian trixie main' > /etc/apt/sources.list.d/trixie.list; \
+    apt-get update -qq; cd /tmp; apt-get download mingw-w64-common/trixie mingw-w64-i686-dev/trixie; \
+    dpkg -i mingw-w64-common_*.deb mingw-w64-i686-dev_*.deb; \
+    rm -rf mingw-w64-*.deb /etc/apt/sources.list.d/trixie.list /var/lib/apt/lists/*

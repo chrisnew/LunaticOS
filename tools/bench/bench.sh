@@ -50,12 +50,19 @@
 #                                           network with NAME; before "start", as smb
 #   tools/bench/bench.sh rm NAME            remove the container (and its laptop and nas)
 #
+# W4W_BENCH_ARCH=i386 before each command makes it the 32-bit edition's bench (plans/no-sse2.md):
+# Debian 12 i386 with .local/wine-install-i386 (wine/container-build.sh --arch i386). Whether a
+# program keeps to the instructions of a processor without SSE2 it does not show.
+#
 # Inside: user tester (password "Secret ^1", for the lock screen), checkout
 # /home/tester/win4wine, display :5, logs in ~/.local/state/win4wine/.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/../.." && pwd)
-image=${W4W_BENCH_IMAGE:-w4w-bench:trixie}
-build_image=${WIN4WINE_BUILD_IMAGE:-win4wine-wine-build:trixie}
+arch=${W4W_BENCH_ARCH:-amd64}
+system=trixie default_wine=$root/.local/wine-install
+[[ $arch != i386 ]] || { system=bookworm-i386 default_wine+=-i386; }
+image=${W4W_BENCH_IMAGE:-w4w-bench:$system}
+build_image=${WIN4WINE_BUILD_IMAGE:-win4wine-wine-build:$system}
 home=/home/tester
 checkout=$home/win4wine
 # Where logind puts it, as on the EeePC (tester is user 1000): xptray.exe and
@@ -179,6 +186,11 @@ journal() {
 copy_checkout() {
     tar -C "$root" --exclude=./.local --exclude=./localres --exclude=./.git -cf - . |
         docker exec -i "$name" tar -C "$checkout" -xf -
+    if [[ $arch == i386 ]]; then # its Debian has no Go for w4w
+        W4W_ARCH=i386 "$root/w4w/build.sh" --path >/dev/null
+        docker exec "$name" mkdir -p "$checkout/.local/bin"
+        docker cp -q "$root/.local/bin-i386/w4w" "$name:$checkout/.local/bin/w4w"
+    fi
     docker exec "$name" chown -R tester:tester "$checkout"
 }
 
@@ -190,7 +202,7 @@ image)
     echo "built $image"
     ;;
 up)
-    wine_install=$(realpath -m -- "${W4W_BENCH_WINE:-$root/.local/wine-install}")
+    wine_install=$(realpath -m -- "${W4W_BENCH_WINE:-$default_wine}")
     [[ -x $wine_install/bin/wine && -d $root/.local/assets ]] ||
         { echo "Needs $wine_install (wine/container-build.sh) and .local/assets (w4w extract)" >&2; exit 1; }
     docker image inspect "$image" >/dev/null 2>&1 || "$0" image
@@ -219,7 +231,7 @@ up)
     docker exec "$name" install -m 644 "$checkout/greeter/win4wine-lock.pam" /etc/pam.d/win4wine-lock
     as_user <<'EOF'
 bridge-wm/build.sh > ~/bridge-build.log 2>&1 || { tail -20 ~/bridge-build.log; exit 1; }
-w4w/build.sh > ~/w4w-build.log 2>&1 || { tail -20 ~/w4w-build.log; exit 1; }
+w4w/build.sh --path > ~/w4w-build.log 2>&1 || { tail -20 ~/w4w-build.log; exit 1; }
 # XP's cursors as an X cursor theme, as setup.sh installs them (here in ~/.icons, which libXcursor searches).
 rm -rf ~/.icons/win4wine-xp && mkdir -p ~/.icons &&
     .local/bridge/cursor-theme .local/assets/resources/user32.dll ~/.icons/win4wine-xp > /dev/null
@@ -243,7 +255,7 @@ sync)
     copy_checkout
     as_user <<'EOF'
 bridge-wm/build.sh > ~/bridge-build.log 2>&1 || { tail -20 ~/bridge-build.log; exit 1; }
-w4w/build.sh > ~/w4w-build.log 2>&1 || { tail -20 ~/w4w-build.log; exit 1; }
+w4w/build.sh --path > ~/w4w-build.log 2>&1 || { tail -20 ~/w4w-build.log; exit 1; }
 echo synced
 EOF
     ;;

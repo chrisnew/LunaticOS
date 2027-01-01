@@ -60,6 +60,8 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "glib-compat.h"
+
 #define UDISKS "org.freedesktop.UDisks2"
 #define BLOCKS "/org/freedesktop/UDisks2/block_devices/"
 #define BLOCK UDISKS ".Block"

@@ -20,6 +20,7 @@
  */
 #define _GNU_SOURCE
 #include "w4w.h"
+#include "glib-compat.h"
 
 #include <errno.h>
 #include <signal.h>
