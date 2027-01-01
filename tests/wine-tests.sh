@@ -14,7 +14,7 @@
 # Needs the build of wine/container-build.sh --release (its headers and import
 # libraries) and the images of Wine's build and of the bench. Useful ones:
 # user32: win msg dialog edit dce menu listbox; gdi32: font; usp10: usp10;
-# comctl32: listview. usp10 takes seconds, msg and win about a minute each.
+# comctl32: listview; urlmon: misc protocol; riched20: editor; ole32: dragdrop. usp10 takes seconds, msg and win about a minute each.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
 base=
@@ -30,8 +30,9 @@ sed "0,/#include <winbase.h>/s//#include <winbase.h>\n#include <wincon.h>/" incl
 build() { # ARCH DLL TEST
     local cc=$1-w64-mingw32-gcc libs= l
     [[ $1 == i386 ]] && cc=i686-w64-mingw32-gcc
-    for l in $2 imm32 hid ws2_32 user32 gdi32 advapi32; do libs+=" $b/dlls/$l/$1-windows/lib$l.a"; done
-    $cc -O1 -w -fpermissive -DSTANDALONE -DTEST_$3 -I/tmp/inc -I$b/dlls/$2/tests -Idlls/$2/tests -I$b/include -Iinclude \
+    for l in $2 imm32 hid ws2_32 user32 gdi32 advapi32 wininet ole32 oleaut32; do libs+=" $b/dlls/$l/$1-windows/lib$l.a"; done
+    libs+=" $b/libs/uuid/$1-windows/libuuid.a"
+    $cc -O1 -w -fpermissive -DSTANDALONE -DTEST_$3 "-DTESTED_DLL=\"$2.dll\"" -I/tmp/inc -I$b/dlls/$2/tests -Idlls/$2/tests -I$b/include -Iinclude \
         dlls/$2/tests/$3.c /r/tests/lib/wine-tests-shim.c -o /o/$1-$2-$3.exe -mconsole $libs -lntdll > /o/$1-$2-$3.log 2>&1 ||
         { echo "not built: $1 $2:$3"; grep -E "error|undefined" /o/$1-$2-$3.log | head -5; }
 }

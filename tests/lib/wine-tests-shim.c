@@ -6,6 +6,8 @@
 #include <windef.h>
 #include <winbase.h>
 #include <wingdi.h>
+/* A test that only asks for its DLL's functions by name does not import it (urlmon:protocol). */
+static void __attribute__((constructor)) load_tested_dll(void) { LoadLibraryA( TESTED_DLL ); }
 const char * __cdecl __wine_dbg_strdup( const char *str )
 {
     static char *list[64]; static LONG pos; unsigned int i = InterlockedIncrement( &pos ) % 64;
