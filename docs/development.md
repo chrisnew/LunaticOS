@@ -291,6 +291,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/drop-effects.c` | What `DoDragDrop` makes of a target's answer that the source did not offer (Wine U0092): one line per drag, to compare with XP's. Moves the pointer by itself |
 | `tests/static-face-colour.c` | Which pixels of a picture a static control leaves out, in common controls 5 and 6 (Wine U0093); with `WIN4WINE_EXTERNAL_SHELL=1`; PASS on XP too |
 | `tests/menu-owner-draw.c` | The room an owner-drawn menu item gets next to ordinary ones, and what a status bar repaints when it moves (Wine U0095, U0098); with `WIN4WINE_EXTERNAL_SHELL=1`; PASS on Windows 2000, XP and 7 |
+| `tests/minimized-menu.c` | The items that can be chosen and the default one in a window's menu: normal, maximized, minimized (Wine U0099); with `WIN4WINE_EXTERNAL_SHELL=1`; PASS on Windows 2000, XP and 7 |
 | `tests/*.c` | Probes of public APIs. The same program runs on Wine and on a real XP and the numbers are compared (DPI: `dpi-metrics.c`, `char-widths-dpi.c`, `caption-glyph-dpi.c`, `text-bits-dpi.c`) |
 
 ## Installing by hand

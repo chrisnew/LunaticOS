@@ -256,5 +256,6 @@ compile "$out/mime-filter-test.exe" "$root/tests/mime-filter.c" -lurlmon -lole32
 compile "$out/drop-effects-test.exe" "$root/tests/drop-effects.c" -lole32 -luuid
 compile "$out/static-face-colour-test.exe" "$root/tests/static-face-colour.c" -lcomctl32 -lgdi32 -luser32
 compile "$out/menu-owner-draw-test.exe" -Wno-unused-parameter -Wno-missing-field-initializers "$root/tests/menu-owner-draw.c" -lcomctl32 -lgdi32 -luser32
+compile "$out/minimized-menu-test.exe" -Wno-unused-parameter -Wno-missing-field-initializers "$root/tests/minimized-menu.c" -luser32
 
 for pid in "${started[@]}"; do wait "$pid"; done

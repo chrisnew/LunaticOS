@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 451 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 452 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -623,6 +623,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0096 | user32: the title of an MDI child that is created maximized is in the frame's title from the start. From upstream | no | good |
 | U0097 | win32u, user32: the classic menus' check marks, bullets, arrows and disabled items and a maximized document's buttons as Windows draws them (Marlett's shapes, the shadow and highlight colours). From upstream, without its parts for the Windows 2000 shell | yes | no |
 | U0098 | win32u: an owner-drawn menu item next to ordinary ones gets the room for the check mark and the shortcuts, as on Windows: such a menu was 18 pixels too narrow (`tests/menu-owner-draw.c`). From upstream | yes | no |
+| U0099 | win32u: Restore is the bold item of a minimized window's menu, and Move is grey, as on Windows (`tests/minimized-menu.c`). From upstream | yes | no |
 
 ## Order
 
