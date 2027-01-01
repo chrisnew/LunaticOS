@@ -62,6 +62,9 @@ wine/patch-edit.py sync                      # checks that the series gives the 
 
 ## Testing
 
+- A change in win32u, user32, gdi32 or the server's windows and messages: `tests/wine-tests.sh --base OTHER-INSTALL user32:win user32:msg ...`
+  runs Wine's own tests on both and lists the failures that differ (its head names the useful ones). It found two wrong patches that our own
+  probes did not.
 - A probe in `tests/` (a small Win32 program that prints PASS, 32-bit and 64-bit) is the evidence a patch cites. Write it
   so it also runs on a real XP. Build and run it in the bench (`bench` skill, "Win32 probes").
 - What a processor like the EeePC's does differently (no SSE4.1, SSE4.2, `POPCNT`) does not show here: `tools/bench/old-cpu/old-cpu.sh`
