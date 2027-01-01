@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 454 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 455 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -627,6 +627,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0099 | win32u: Restore is the bold item of a minimized window's menu, and Move is grey, as on Windows (`tests/minimized-menu.c`). From upstream | yes | no |
 | U0100 | win32u: a window that has only a big icon shows the icon's small picture in its title bar, and the pushed button that `DrawCaptionTemp` draws is checkered in the scheme's own colours. From upstream, adapted | no | maybe |
 | U0101 | wineboot: no window "The Wine configuration is being updated" over the Welcome screen at the first logon after an update; the session asks for it with the variable. From upstream | `WIN4WINE_NO_UPDATE_WINDOW` | no |
+| U0102 | riched20: `EM_SETRECT` repaints all of the control, and a control with a border has its parent repaint around it when it moves, as on Windows (`tests/richedit-repaint.c`). From upstream | yes | no |
 
 ## Order
 
