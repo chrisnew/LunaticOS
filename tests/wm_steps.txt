@@ -1173,7 +1173,7 @@ root active ['native-b'] workarea [0, 0, 1024, 560]
 root clients ['desktop', 'dock', 'native-a', 'native-b', 'owned-c', 'popup']
 root stacking ['desktop', 'native-a', 'owned-c', 'native-b', 'dock', 'popup']
 stack ['desktop', 'frame-a', 'native-a', 'owned-c', 'native-b', 'dock', 'popup', 'start-button', 'menu-over-lock', 'menu', 'lock']
-focus popup
+focus native-b
 desktop viewable (0, 0, 1024, 600, 0) WM_STATE [1, 0] state [] extents []
 dock viewable (0, 570, 1024, 30, 0) WM_STATE [1, 0] state [] extents []
 frame-a viewable (30, 40, 600, 400, 0) WM_STATE [1, 0] state [] extents []
@@ -1186,7 +1186,7 @@ native-f gone
 owned-c viewable (0, 0, 900, 570, 0) WM_STATE [1, 0] state [] extents []
 popup viewable (200, 200, 100, 100, 0) WM_STATE [1, 0] state [] extents []
 start-button viewable (0, 570, 50, 30, 0) WM_STATE [] state [] extents []
-windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t0\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
+windows.tsv 'native-a\t0\t0\t1\tNew title\nnative-b\t0\t1\t1\tLatin é name\nowned-c\t0\t0\t1\t\n'
 owners.tsv 'owned-c\tnative-a\n'
 programs.tsv 'native-a\txterm\n'
 pids.tsv 'native-a\tPID\nnative-b\tPID\nowned-c\tPID\n'

@@ -2,7 +2,8 @@
 # What an open menu does to the screen saver and the lock screen: it opens a
 # menu, lets the session's own idle time start the saver (or presses Win+L),
 # and prints what is above the saver or the lock, whether mouse or keyboard
-# end the saver, and whether the menu is left afterwards.
+# end the saver, and whether the menu is left afterwards ("Start menu: OPEN" for
+# the Start menu, which is no unmanaged window).
 #
 #   tools/bench/saver-menu.sh NAME setup [SECURE]     a saver after 5 s without input (SECURE 1: with the
 #                                            lock screen); before "bench.sh start". SECURE 0 by default.
@@ -44,12 +45,14 @@ state() {
 python3 - <<'PY'
 from Xlib import X, display
 d = display.Display(); root = d.screen().root
-rows = []
+rows, start_menu = [], False
 for w in root.query_tree().children:
     try:
         a = w.get_attributes(); g = w.get_geometry()
         if a.map_state != X.IsViewable or a.win_class == X.InputOnly or g.width < 3 or g.x < -1000: continue
         c = w.get_wm_class()
+        kind = w.get_full_property(d.intern_atom('_WIN4WINE_CLASS'), X.AnyPropertyType)
+        start_menu |= bool(kind) and bytes(kind.value).startswith(b'DV2ControlHost')
         lock = w.get_full_property(d.intern_atom('_WIN4WINE_LOCK'), X.AnyPropertyType)
         rows.append((w.id, 'LOCK' if lock else c[1] if c else '-', g, a.override_redirect))
     except Exception: pass
@@ -57,6 +60,7 @@ cover = [i for i, r in enumerate(rows) if r[1] == 'LOCK' or r[1].lower().endswit
 show = rows[min(cover):] if cover else [r for r in rows if r[3]]
 print('  ' + ('from the saver or lock up: ' if cover else 'no saver or lock; unmanaged: ') +
       ('; '.join(f'{r[1]} {r[2].width}x{r[2].height}+{r[2].x}+{r[2].y}' for r in show) or 'nothing'))
+print('  Start menu:', 'OPEN' if start_menu else 'closed')
 def name_of(s): return {0: 'free', 1: 'GRABBED', 3: 'not viewable', 4: 'frozen'}.get(s, s)
 p = root.grab_pointer(True, 0, X.GrabModeAsync, X.GrabModeAsync, 0, 0, X.CurrentTime); d.ungrab_pointer(X.CurrentTime)
 k = root.grab_keyboard(True, X.GrabModeAsync, X.GrabModeAsync, X.CurrentTime); d.ungrab_keyboard(X.CurrentTime); d.sync()

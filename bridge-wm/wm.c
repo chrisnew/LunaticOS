@@ -1425,6 +1425,21 @@ static xcb_window_t covering_saver(void)
 }
 
 static void focus_visible(void);
+static int64_t now_ms(void);
+
+/* See check_start_menu. */
+#define START_MENU_WAIT 100
+#define START_MENU_TRIES 20
+static int start_menu_tries;
+static int64_t start_menu_next;
+
+/* Whether the Start menu (or its All Programs) is on the screen. */
+static int start_menu_open(void)
+{
+    for (int i = 0; i < client_count; i++)
+        if (clients[i]->kind == KIND_POPUP && !clients[i]->hidden) return 1;
+    return 0;
+}
 
 /* End the menus that Wine's programs have open. A menu holds the pointer: the
  * mouse did not reach a screen saver that started meanwhile, and the lock
@@ -1437,7 +1452,6 @@ static void focus_visible(void);
  * and the Start menu was still open after unlocking. */
 static void end_menus(void)
 {
-    int start_menu = 0;
     for (int i = 0; i < client_count; i++)
         if (clients[i]->hwnd && !clients[i]->hidden)
             send_client_message(clients[i]->id, A._WIN4WINE_END_MENU, 0, 0, 0, 0, 0);
@@ -1448,9 +1462,34 @@ static void end_menus(void)
             send_client_message(unmanaged[i], A._WIN4WINE_END_MENU, 0, 0, 0, 0, 0);
         free(r);
     }
-    for (int i = 0; i < client_count; i++)
-        if (clients[i]->kind == KIND_POPUP && !clients[i]->hidden) start_menu = 1;
-    if (lock_window && start_menu) focus_visible();
+    if (!lock_window || !start_menu_open()) return;
+    focus_visible();
+    start_menu_tries = START_MENU_TRIES;
+    start_menu_next = now_ms() + START_MENU_WAIT;
+}
+
+/* The Start menu goes when Wine's foreground follows _NET_ACTIVE_WINDOW to the
+ * window that focus_visible names. Explorer activates the taskbar at the same
+ * moment, and one time in two or three Wine dropped the change over that: the
+ * menu stayed open below the lock screen, and sometimes after unlocking. Named
+ * again, the window gets the foreground. Returns the milliseconds until the
+ * next try, or -1. */
+static int check_start_menu(void)
+{
+    if (!start_menu_tries) return -1;
+    if (!lock_window || !start_menu_open())
+    {
+        start_menu_tries = 0;
+        return -1;
+    }
+    int64_t now = now_ms();
+    if (now >= start_menu_next)
+    {
+        focus_visible();
+        start_menu_next = now + START_MENU_WAIT;
+        if (!--start_menu_tries) return -1;
+    }
+    return start_menu_next - now;
 }
 
 /* Keep the lock screen and a screen saver that covers the screen above every
@@ -5370,8 +5409,9 @@ static void run(void)
             }
             dirty = 0;
         }
-        int wait = check_pings(), held = check_held();
+        int wait = check_pings(), held = check_held(), menu = check_start_menu();
         if (held >= 0 && (wait < 0 || held < wait)) wait = held;
+        if (menu >= 0 && (wait < 0 || menu < wait)) wait = menu;
         xcb_flush(conn);
         if ((next = xcb_poll_for_event(conn))) continue; /* Replies to this pass queued more events. */
         if (xcb_connection_has_error(conn)) fail("X connection lost");
