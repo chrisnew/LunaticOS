@@ -9,6 +9,10 @@ there from here (the shared Wine repository has rules of its own, `CLAUDE.md`), 
 Each sync ends with a merge commit of `upstream/master` (`git merge -s ours`: the tree stays as ported), so that the next
 `tools/upstream-sync.py list` starts after it. Newest first.
 
+Read and ported up to `4046453f` on 2027-01-02, **without a merge commit yet**, as parts of the sync before are still open:
+[plans/upstream-sync-2026-12-31.md](../plans/upstream-sync-2026-12-31.md) (up to `51d62191`) and [plans/upstream-sync-2027-01-02.md](../plans/upstream-sync-2027-01-02.md). `list` still
+starts at `8936c41c`; the next sync begins with `git log --no-merges 4046453f..upstream/master`.
+
 Taken by itself, outside a sync: 0dce7650 of [win4wine/wine](https://github.com/win4wine/wine)'s `win4wine-12.0` (the taskbar's restore plays XP's
 animation) as Wine U0088, 2027-01-01. In the next sync it is already here.
 
@@ -48,4 +52,4 @@ numbers here, in the order they came, and their commit messages, headers and com
 0208 → 0210, 0209 → 0211, 0212 → 0212; their 0196 is our 0194. On 2026-12-08: their 0213–0218 → 0220–0225, 0237 → 0226,
 0245 → 0227, 0292 → 0228. On 2026-12-13: their 0293 → 0229, 0320 → 0230, 0201 (part) → 0231, 0366 → 0232, 0368 → 0233,
 0369 → 0234, 0372 → 0235, 0375 → 0236, 0376 → 0237, 0377 → 0238, 0378 → 0239, 0340 → 0240, 0333 and 0343 → 0241, and in the follow-up 0296 (with the parts of 0211 and 0274 it needs) → 0242. Since then as U IDs: on 2026-12-17 their 0381–0390 → U0001–U0010, 0391 → U0011, 0223 (of 2026-12-17) → U0012. On 2026-12-20: their 0225 → U0013, 0246 → U0014, 0224 → U0015, 0374 → U0016, 0227 → U0017, 0343 → U0018, 0209 → U0019, 0398 → U0020. On 2026-12-23: their 0411 → U0021, 0412 → U0022, 0406 → U0023, 0243 → U0024, 0408 → U0025, 0410 → U0026, 0232 → U0027, 0233 → U0028, 0401 → U0029, 0228 → U0030, 0231 → U0031. Upstream gave its numbers up on 2026-12-27 (`FOLDER/NAME.patch`): since then a patch is found by its name, which is the same here (U0046–U0080 on 2026-12-31).
-**U0047 is not used**: their `winex11-wm-state-deleted` was ported and left out again, as its fault did not show here (plans/upstream-sync-2026-12-31.md, 2.5). U0081–U0086 (Task Manager) and U0087 (their `user32-wineboot-external-ask-before-session-end`, `f15f1380`, after the sync of 2026-12-31 had been read) were taken on 2027-01-01.
+**U0047 is not used**: their `winex11-wm-state-deleted` was ported and left out again, as its fault did not show here (plans/upstream-sync-2026-12-31.md, 2.5). U0081–U0086 (Task Manager) and U0087 (their `user32-wineboot-external-ask-before-session-end`, `f15f1380`, after the sync of 2026-12-31 had been read) were taken on 2027-01-01. U0089–U0103 were taken on 2027-01-02 under upstream's names; U0097 and U0100 are adapted to our patches (their commits say how).
