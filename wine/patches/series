@@ -425,3 +425,4 @@ U0083-ntdll-external-windows-task-manager.patch
 U0084-winsta-utildll-wtsapi32-users.patch
 U0085-iphlpapi-nsiproxy-connection-names.patch
 U0086-taskmgr-linux-window-process.patch
+L0117-ntdll-memory-counters-one-read.patch

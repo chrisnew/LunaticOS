@@ -1,0 +1,88 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] ntdll: Read a process's memory counters with one read
+
+Purpose: a list of processes has the memory counters of each of them, and Task
+Manager asks for one again and again.
+Wine before: fill_vm_counters() read the about 60 lines of /proc/PID/status
+one by one and tried six sscanf() formats on each.
+Change: one read, and only the lines that matter are looked at.
+Evidence: the same figures. Measured together with U0082, U0083 and L0118 to
+L0120 on the bench: Task Manager and the wineserver need about half the CPU
+time that they did.
+Scope: every session (Linux).
+Upstream: good: the same values with less work.
+---
+ dlls/ntdll/unix/process.c | 52 +++++++++++++++++++++++++++------------------
+ 1 file changed, 31 insertions(+), 21 deletions(-)
+
+diff --git a/dlls/ntdll/unix/process.c b/dlls/ntdll/unix/process.c
+index 1320013..9a87e9d 100644
+--- a/dlls/ntdll/unix/process.c
++++ b/dlls/ntdll/unix/process.c
+@@ -1013,35 +1013,45 @@ void fill_vm_counters( VM_COUNTERS_EX *pvmi, int unix_pid )
+ 
+ void fill_vm_counters( VM_COUNTERS_EX *pvmi, int unix_pid )
+ {
+-    FILE *f;
+-    char line[256], path[26];
+-    unsigned long value;
++    char buffer[4096], path[26], *line;
++    ULONG64 value;
++    int fd, len;
+ 
+     if (unix_pid == -1)
+         strcpy( path, "/proc/self/status" );
+     else
+         snprintf( path, sizeof(path), "/proc/%u/status", unix_pid);
+-    f = fopen( path, "r" );
+-    if (!f) return;
+-
+-    while (fgets(line, sizeof(line), f))
++    if ((fd = open( path, O_RDONLY | O_CLOEXEC )) == -1) return;
++    len = read( fd, buffer, sizeof(buffer) - 1 );
++    close( fd );
++    if (len <= 0) return;
++    buffer[len] = 0;
++
++    /* win4wine: a list of processes reads this for each of them, and only these
++     * few of its lines (Vm*, RssAnon) matter */
++    for (line = buffer; line; line = strchr( line, '\n' ))
+     {
+-        if (sscanf(line, "VmPeak: %lu", &value))
+-            pvmi->PeakVirtualSize = (ULONG64)value * 1024;
+-        else if (sscanf(line, "VmSize: %lu", &value))
+-            pvmi->VirtualSize = (ULONG64)value * 1024;
+-        else if (sscanf(line, "VmHWM: %lu", &value))
+-            pvmi->PeakWorkingSetSize = (ULONG64)value * 1024;
+-        else if (sscanf(line, "VmRSS: %lu", &value))
+-            pvmi->WorkingSetSize = (ULONG64)value * 1024;
+-        else if (sscanf(line, "RssAnon: %lu", &value))
+-            pvmi->PagefileUsage += (ULONG64)value * 1024;
+-        else if (sscanf(line, "VmSwap: %lu", &value))
+-            pvmi->PagefileUsage += (ULONG64)value * 1024;
++        if (*line == '\n') line++;
++        if (line[0] == 'R')
++        {
++            if (!strncmp( line, "RssAnon:", 8 ))
++                pvmi->PagefileUsage += (ULONG64)strtoul( line + 8, NULL, 10 ) * 1024;
++            continue;
++        }
++        if (line[0] != 'V' || line[1] != 'm') continue;
++        if (!(line = strchr( line, ':' ))) break;
++        value = (ULONG64)strtoul( line + 1, NULL, 10 ) * 1024;
++        if (!strncmp( line - 6, "VmPeak", 6 )) pvmi->PeakVirtualSize = value;
++        else if (!strncmp( line - 6, "VmSize", 6 )) pvmi->VirtualSize = value;
++        else if (!strncmp( line - 5, "VmHWM", 5 )) pvmi->PeakWorkingSetSize = value;
++        else if (!strncmp( line - 5, "VmRSS", 5 )) pvmi->WorkingSetSize = value;
++        else if (!strncmp( line - 6, "VmSwap", 6 ))
++        {
++            pvmi->PagefileUsage += value;
++            break;  /* the last of them */
++        }
+     }
+     pvmi->PeakPagefileUsage = pvmi->PagefileUsage;
+-
+-    fclose(f);
+ }
+ 
+ #elif defined(HAVE_LIBPROCSTAT)
