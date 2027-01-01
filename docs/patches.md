@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 423 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 424 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -595,6 +595,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0080 | user32, win32u: the title bar that flies when a window is minimized, maximized or restored (0052) shows itself in every frame. Each frame was drawn and then slept over, which sends nothing to the screen: it showed a strip of the desktop. Each is now sent when it is drawn, in a window of the size of the largest. From upstream | yes | no |
 | U0081 | win32u: a maximized window with `WS_POPUP` and a menu, as XP's Task Manager, has its title bar on the screen, as measured on Windows; it was moved up by the menu's height. From upstream | yes | good |
 | U0082 | ntdll, wow64: the Linux processes that are not Wine's can be listed (name, user, times, memory) and ended, those that the session needs excepted. What was read of a process is remembered and read again only when its `/proc/PID/stat` changed. From upstream, whose version read each process's files five times for a list | yes | no |
+| U0083 | ntdll: a `taskmgr.exe` that is not Wine's gets the Linux processes (U0082) among the others, can open and end them, and sees the whole computer's memory and up time; the list ends with Windows' idle process, which the CPU column is worked out from (`tests/task-manager-windows.c`). From upstream, with the idle process and with less work for each list | yes | no |
 
 ## Order
 
