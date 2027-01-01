@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 446 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 447 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -618,6 +618,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0091 | urlmon: a MIME filter is freed when the download is done. The file of XP's desktop page stayed open, so the shell could not write it again and the old wallpaper stayed (`tests/mime-filter.c`). From upstream | no | good |
 | U0092 | ole32: `DROPEFFECT_SCROLL` stays in the effect of a drag, as in XP, where it is not one of those that the source allows. The Recycle Bin could not be moved on the desktop (`tests/drop-effects.c`). From upstream | no | good |
 | U0093 | comctl32: the version 6 static control leaves the pixels in the 3D face colour out of its picture, as on XP: the monitors in System Properties and on Display Properties' Screen Saver tab stood in a beige box (`tests/static-face-colour.c`). From upstream | XP session | maybe |
+| U0094 | comctl32: the classic status bar's size grip, text and raised parts as Windows draws them. From upstream | yes | no |
 
 ## Order
 

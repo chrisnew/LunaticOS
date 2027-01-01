@@ -444,3 +444,4 @@ U0090-urlmon-filter-mime-type.patch
 U0091-urlmon-filter-release.patch
 U0092-ole32-drag-scroll-effect.patch
 U0093-comctl32-external-xp-static-face-colour.patch
+U0094-comctl32-external-status-bar-details.patch
