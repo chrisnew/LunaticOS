@@ -98,7 +98,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "122"
+const Version = "123"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -187,6 +187,9 @@ const (
 	// it: folders, drives and the background of a folder window or the desktop.
 	linuxTerminal = "{8524E83F-A4B4-4B25-8120-520029CC6172}"
 	comProxy      = "{B8DA6310-E19B-11D0-933C-00A0C90DCAA9}"
+	// The filter for the desktop's page (XP's shell32) and the HTML engine (mshtml).
+	webViewFilter = "{733AC4CB-F1A4-11D0-B951-00A0C90312E1}"
+	htmlDocument  = "{25336920-03F9-11CF-8FD0-00AA00686F13}"
 	// The class of .iso files, whose "Mount" starts linux-launch.exe --mount-iso.
 	isoClass = "win4wine.isoimage"
 	// The class of .desktop files, which linux-launch.exe --desktop starts.
@@ -390,6 +393,7 @@ func registeredOwner() string {
 var words = map[string]map[string]string{
 	"ja": {"Open in Linux Terminal": "Linux の端末で開く", "Disc Image File": "ディスク イメージ ファイル",
 		"Floppy Disk Image File": "フロッピー ディスク イメージ ファイル",
+		"HyperText Template":     "HyperText テンプレート",
 		"&Mount":                 "マウント(&M)"},
 }
 
@@ -539,6 +543,20 @@ func registry(language string) *xpprefix.Reg {
 	r.Add(columns+`\InprocServer32`, def, `C:\xp\bin\linuxcols.dll`)
 	r.Add(columns+`\InprocServer32`, "ThreadingModel", "Apartment")
 	r.Add(`HKCR\Folder\shellex\ColumnHandlers\`+linuxColumns, def, "Linux columns")
+	// The page that the desktop shows while its icons are hidden (Active Desktop's
+	// Desktop.htt), as XP's shell32 and mshtml register it: the filter that fills in a
+	// template, and the engine for its result. Without them the shell said that Internet
+	// Explorer cannot find the file.
+	r.Add(`HKCR\.htt`, def, "HTTfile")
+	r.Add(`HKCR\.htt`, "Content Type", "text/webviewhtml")
+	r.Add(`HKCR\HTTfile`, def, word("HyperText Template"))
+	r.Add(`HKCR\HTTfile`, "EditFlags", "65536", "REG_DWORD")
+	r.Add(`HKCR\PROTOCOLS\Filter\text/webviewhtml`, def, "WebView MIME Filter")
+	r.Add(`HKCR\PROTOCOLS\Filter\text/webviewhtml`, "CLSID", webViewFilter)
+	for _, t := range [][2]string{{"text/webviewhtml", ".htt"}, {"text/html", ".htm"}} {
+		r.Add(`HKCR\MIME\Database\Content Type\`+t[0], "CLSID", htmlDocument)
+		r.Add(`HKCR\MIME\Database\Content Type\`+t[0], "Extension", t[1])
+	}
 	// Where XP lists its own extensions (checked with EnforceShellExtensionSecurity).
 	r.Add(`HKLM\Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved`, linuxColumns, "Linux columns")
 	// XP's setup gives these keys no Details list in this prefix, and a file
