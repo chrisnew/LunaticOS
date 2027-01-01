@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 439 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 440 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -583,6 +583,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0068 | winex11, win32u: Xft's `antialias` and `rgba` are read once for each display, and a font keeps the glyph numbers of the last 128 characters. From upstream | no | maybe |
 | U0069 | win32u: 48 unused fonts are kept, not about 10, with at most 2 MB of glyphs beyond 5 sets, and a font added or removed is noticed at once. Beside L0004, which keeps the metrics of the non-client fonts (`tests/font-cache.c`). From upstream | yes | no |
 | U0070 | winex11: up to three segments of shared memory of released window surfaces, 20 MB in all, are kept for 30 seconds and used again when a window changes its size. From upstream | yes | no |
+| L0127 | winex11, win32u: a menu whose thread has Win32's foreground grabs the keyboard while the X focus is with another client: the menu of a taskbar button (its window active already, or minimized) and the title bar menu of a Linux window took no keys. Afterwards the keyboard goes to the window, not to the taskbar; the window manager's own keys (Print, volume, Win+L) are passed on to it (`tools/bench/menu-keys.py`, `tests/no-active-window.c`) | yes | no |
 | U0079 | kernelbase, mountmgr.sys: the mount manager counts the changes of the drives in a named section; a drive's type stands while that count does, its root is there, and for one second. XP's Explorer asks for every type more than a hundred times for each folder window, and each answer opened the root and asked the mount manager (`tests/remembered-answers.c`). U0071 builds on it. From upstream | yes | no |
 | U0071 | kernelbase: the answer of `GetVolumeInformation` for an optical drive stands for half a second or until the drives change. A folder window asked twice, 30 to 55 ms each, and the server answered nobody meanwhile. From upstream | yes | no |
 | U0072 | kernelbase: `GetLogicalDrives` gets the devices in one reply and not one by one, about 45 requests; XP's Explorer calls it six times when it starts. From upstream | no | good |
@@ -880,7 +881,7 @@ The sorting so far:
     U0084 (the user of a process, undocumented functions; the Linux processes and the session's lock and end would stay here),
     U0085 (an interface's speed is right for every program; the name function is undocumented, and the wireless rate uses an old ioctl),
     L0118 (kept font caches: right for every program, but the 10 seconds are a guess, and another process's change of a font is noticed only after them).
-- **Not for upstream:** what exists for XP's shell or for LunaticOS's own mechanisms: L0126 (a registry key of LunaticOS; upstream may rather ask in a process of its own), 0012, 0013, 0014 (XP's explorer and its
+- **Not for upstream:** what exists for XP's shell or for LunaticOS's own mechanisms: L0127 (our window manager and the proxy's frames split the X focus from Win32's foreground), L0126 (a registry key of LunaticOS; upstream may rather ask in a process of its own), 0012, 0013, 0014 (XP's explorer and its
   waits), 0015 and 0016 (XP's Display Properties), 0019 (the opt-in itself), 0024, U0087, L0123, U0088 (the taskbar's restore, in what 0200 made of it), 0025, 0026, 0159, L0031 and L0080 (the session, the WM
   and the proxy), 0107 (prefixes that hold Windows 7's shell registrations), 0144 (allows every program: a workaround), 0145 (XP's
   ordinals), 0157 (a batching hack for the Atom), 0177 (greys the sharing tab's firewall answer), 0164 and 0169 and 0170 and L0028

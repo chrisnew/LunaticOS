@@ -83,6 +83,9 @@ WIN4WINE_PROBES=/tmp/probes tests/build.sh
 EOF
 ```
 
+`tools/bench/menu-keys.py` (in the container, as `tester`; an xterm and then Notepad open, nothing else) presses letter keys in the
+menus of taskbar buttons and title bars and checks where the keyboard is afterwards: PASS or FAIL for each, 45 s.
+
 A probe that needs no session can run headless: `WINEPREFIX=/tmp/pfx $W x.exe` in `bench.sh sh`. Name it `startmenu.exe` to
 get XP's native shell32 (AppDefaults) and call XP's shell APIs directly.
 

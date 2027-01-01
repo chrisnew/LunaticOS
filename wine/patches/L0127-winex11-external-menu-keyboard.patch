@@ -1,0 +1,173 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] winex11: a menu has the keyboard when the X focus is elsewhere
+
+Purpose: letter keys, the arrows, Return and Escape work in the menu of a
+taskbar button, and in the title bar menu of a Linux window.
+XP behavior: the taskbar makes the button's window the foreground window
+(SetForegroundWindow) before it asks it for its menu, so the menu has the
+keyboard; afterwards the window has it.
+Wine before: the menu's thread had Win32's foreground, but X sends the keys
+to the window with the X focus. That was the taskbar when the window was
+active already (the click gave the taskbar the X focus and left Win32's
+foreground alone, so SetForegroundWindow changed nothing) or minimized
+(U0001 does not activate it in X), and the Linux window itself when the menu
+was that of its frame, which is the proxy's. The keys did nothing, and
+after the menu the keyboard stayed with the taskbar.
+Change: when a menu takes the mouse, its thread has the foreground and none
+of its windows has the X focus, the keyboard is grabbed as well, as X
+programs do for their menus. The grab ends with the menu, or when another
+thread gets the foreground (the Windows key opens the Start menu). If no
+window is active for the window manager then, the foreground window is
+activated. Key grabs of the window manager do not work meanwhile, so Print,
+the volume and laptop keys and Win+L are passed on to it.
+Evidence: tools/bench/menu-keys.py on the bench, Notepad and an xterm:
+12 of 12 checks, 5 of 12 without the patch. N (Minimize) minimized the
+window 18 of 18 times. Wine's user32 win and msg tests give the same
+numbers with and without it (32 and 64 bits). tests/no-active-window.c: a
+thread without an X connection that gives up the active window does not
+reach the rest of the driver's ActivateWindow, which faulted there.
+Scope: external shells. The lock screen and the screen saver need the menu
+to end when they start: with the keyboard grabbed, what is typed at the lock
+screen reaches the menu until a click ends it.
+Upstream: no: behind the opt-in; it makes up for how our window manager, the proxy's frames and U0001 split the X focus from Win32's foreground
+---
+ dlls/win32u/input.c         |  2 ++
+ dlls/winex11.drv/event.c    |  6 ++++++
+ dlls/winex11.drv/keyboard.c |  7 +++++++
+ dlls/winex11.drv/window.c   | 41 +++++++++++++++++++++++++++++++++++++++++
+ dlls/winex11.drv/x11drv.h   |  2 ++
+ 5 files changed, 58 insertions(+)
+
+diff --git a/dlls/win32u/input.c b/dlls/win32u/input.c
+index 93d0d4e..60271f7 100644
+--- a/dlls/win32u/input.c
++++ b/dlls/win32u/input.c
+@@ -2367,6 +2367,8 @@ done:
+         if (hwnd == NtUserGetForegroundWindow()) user_driver->pActivateWindow( hwnd, previous );
+         clip_fullscreen_window( hwnd, FALSE );
+     }
++    /* win4wine: another thread has the foreground: a menu lets go of the keyboard */
++    else if (win4wine_external_shell()) user_driver->pActivateWindow( 0, previous );
+     return TRUE;
+ }
+ 
+diff --git a/dlls/winex11.drv/event.c b/dlls/winex11.drv/event.c
+index 91d5a54..a023913 100644
+--- a/dlls/winex11.drv/event.c
++++ b/dlls/winex11.drv/event.c
+@@ -1385,6 +1385,12 @@ void X11DRV_ActivateWindow( HWND hwnd, HWND previous )
+     struct x11drv_win_data *data;
+     BOOL flush = FALSE;
+ 
++    if (!hwnd)  /* win4wine: the foreground left this thread, which may have no X connection */
++    {
++        ungrab_menu_keyboard();
++        return;
++    }
++
+     if (!is_virtual_desktop())
+     {
+         set_net_active_window( hwnd, previous );
+diff --git a/dlls/winex11.drv/keyboard.c b/dlls/winex11.drv/keyboard.c
+index 9fc137f..baaed20 100644
+--- a/dlls/winex11.drv/keyboard.c
++++ b/dlls/winex11.drv/keyboard.c
+@@ -1593,6 +1593,13 @@ BOOL X11DRV_KeyEvent( HWND hwnd, XEvent *xev )
+     if (buf != Str)
+         free( Str );
+ 
++    /* win4wine: the window manager's own keys (Print, a laptop's and the volume keys,
++     * Win+L) do not reach it while the keyboard is grabbed for a menu: pass them on */
++    if (event->type == KeyPress && x11drv_thread_data()->menu_keyboard &&
++        (keysym == XK_Print || (keysym & ~0xffful) == 0x1008f000 ||
++         ((event->state & Mod4Mask) && (keysym == XK_l || keysym == XK_L))))
++        XSendEvent( event->display, root_window, False, SubstructureRedirectMask, xev );
++
+     scan = keyc2scan( event->keycode, event->state );
+     vkey = EVENT_event_to_vkey(xic,event);
+     /* X returns keycode 0 for composed characters */
+diff --git a/dlls/winex11.drv/window.c b/dlls/winex11.drv/window.c
+index 9e607b3..b3c098e 100644
+--- a/dlls/winex11.drv/window.c
++++ b/dlls/winex11.drv/window.c
+@@ -3609,6 +3609,45 @@ BOOL X11DRV_ScrollDC( HDC hdc, INT dx, INT dy, HRGN update )
+ }
+ 
+ 
++/* win4wine: a menu gets the keys when its thread has the Win32 foreground. In X
++ * they go to the window with the focus, which may be another client's: the
++ * taskbar's, whose button opened the menu (its window has the foreground already,
++ * or is minimized and not activated in X), or a Linux window's, whose frame is
++ * ours. Grab the keyboard then, as X programs do for their menus. */
++static void grab_menu_keyboard( Display *display, Window window )
++{
++    struct x11drv_thread_data *thread_data = x11drv_thread_data();
++    XPointer ours;
++    Window focus;
++    int revert;
++
++    if (!win4wine_external_shell() || is_virtual_desktop()) return;
++    if (NtUserGetWindowThread( NtUserGetForegroundWindow(), NULL ) != GetCurrentThreadId()) return;
++    XGetInputFocus( display, &focus, &revert );
++    if (focus > PointerRoot && !XFindContext( display, focus, winContext, &ours )) return;
++    thread_data->menu_keyboard = !XGrabKeyboard( display, window, False, GrabModeAsync, GrabModeAsync, CurrentTime );
++    TRACE( "focus %lx, grabbed %u\n", focus, thread_data->menu_keyboard );
++}
++
++/* The keyboard goes back to where it was. If that is the taskbar, which is no
++ * active window for the window manager, it goes to the foreground window. Also
++ * when another thread gets the foreground and the menu stays open. */
++void ungrab_menu_keyboard(void)
++{
++    struct x11drv_thread_data *thread_data = x11drv_thread_data();
++    HWND foreground = NtUserGetForegroundWindow();
++    Display *display;
++
++    if (!thread_data || !thread_data->menu_keyboard) return;
++    display = thread_data->display;
++    thread_data->menu_keyboard = FALSE;
++    XUngrabKeyboard( display, CurrentTime );
++    if (NtUserGetWindowThread( foreground, NULL ) == GetCurrentThreadId() && !get_net_active_window( display ))
++        set_net_active_window( foreground, 0 );
++    /* before what the menu's command asks for (minimizing the window) */
++    XSync( display, False );
++}
++
+ /***********************************************************************
+  *		SetCapture  (X11DRV.@)
+  */
+@@ -3628,12 +3667,14 @@ void X11DRV_SetCapture( HWND hwnd, UINT flags, HWND previous )
+             XGrabPointer( data->display, data->whole_window, False,
+                           PointerMotionMask | ButtonPressMask | ButtonReleaseMask,
+                           GrabModeAsync, GrabModeAsync, None, None, CurrentTime );
++            if (flags & GUI_INMENUMODE) grab_menu_keyboard( data->display, data->whole_window );
+             XFlush( data->display );
+         }
+         release_win_data( data );
+     }
+     else if (previous)  /* release capture */
+     {
++        ungrab_menu_keyboard();
+         if (!(data = get_win_data( previous ))) return;
+         XUngrabPointer( data->display, CurrentTime );
+         XFlush( data->display );
+diff --git a/dlls/winex11.drv/x11drv.h b/dlls/winex11.drv/x11drv.h
+index a10074f..8abf6d0 100644
+--- a/dlls/winex11.drv/x11drv.h
++++ b/dlls/winex11.drv/x11drv.h
+@@ -234,6 +234,7 @@ extern void X11DRV_GetDC( HDC hdc, HWND hwnd, HWND top, const RECT *win_rect,
+ extern void X11DRV_ReleaseDC( HWND hwnd, HDC hdc );
+ extern BOOL X11DRV_ScrollDC( HDC hdc, INT dx, INT dy, HRGN update );
+ extern void X11DRV_SetCapture( HWND hwnd, UINT flags, HWND previous );
++extern void ungrab_menu_keyboard(void);
+ extern void X11DRV_SetDesktopWindow( HWND hwnd );
+ extern void X11DRV_SetLayeredWindowAttributes( HWND hwnd, COLORREF key, BYTE alpha,
+                                                DWORD flags );
+@@ -442,6 +443,7 @@ struct x11drv_thread_data
+     struct display_state current_state;       /* display state tracking the current X11 state */
+     unsigned long net_active_window_serial;   /* serial of last pending _NET_ACTIVE_WINDOW request */
+     Window foreign_active_window;             /* win4wine: active window that is no Wine window */
++    BOOL menu_keyboard;                       /* win4wine: the keyboard is grabbed for a menu */
+ };
+ 
+ extern struct x11drv_thread_data *x11drv_init_thread_data(void);

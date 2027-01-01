@@ -38,6 +38,7 @@ done
 # 32-bit only: it reads 32-bit loader data (Wine L0080)
 [[ ${MINGW_CC:-i686} != *i686* ]] || compile "$out/window-program-test.exe" -municode "$root/tests/window-program.c" -luser32 -lntdll
 compile "$out/size-move-snap-test.exe" "$root/tests/size-move-snap.c" -luser32
+compile "$out/no-active-window-test.exe" "$root/tests/no-active-window.c" -luser32
 compile "$out/file-acl-test.exe" -municode "$root/tests/file-acl.c" -ladvapi32
 compile "$out/twain-probe.exe" -municode "$root/tests/twain-probe.c" -luser32
 compile "$out/accounts-test.exe" -municode "$root/tests/accounts.c" -ladvapi32 -lnetapi32
