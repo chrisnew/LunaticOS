@@ -286,6 +286,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/screen-saver.c` | The screen saver setting, its `system.ini` mapping and `LockWorkStation`, in the session's prefix |
 | `tests/saver-preview.c` | A screen saver's preview ends when it is closed (Wine patch L0092): `saver-preview-test.exe C:\windows\syswow64\sspipes.scr next 200` starts it as Display Properties does, closes it 200 ms after it was idle and prints PASS |
 | `tests/midi-synth.c` | MIDI through a software synth (Wine patch 0207 and `lunaticsynth.dll`): lists the MIDI output devices, opens the software synth (prints how long it took) and plays a chord, a GS variation, a drum and a SysEx, then the same through the MIDI Mapper; PASS or FAIL. `--hold N` plays the chord for N seconds. The bench has no sound card: to see that sound comes out, write `pcm.!default { type file; slave.pcm "null"; file "/tmp/midi.raw"; format "raw" }` to the container's `~/.asoundrc` before `start`; the file grows while music plays |
+| `tests/read-terminate.c` | Whether urlmon keeps count of a download that ends while it is read (Wine U0089): prints the references before and after, 4 and 3 in both cases |
 | `tests/*.c` | Probes of public APIs. The same program runs on Wine and on a real XP and the numbers are compared (DPI: `dpi-metrics.c`, `char-widths-dpi.c`, `caption-glyph-dpi.c`, `text-bits-dpi.c`) |
 
 ## Installing by hand

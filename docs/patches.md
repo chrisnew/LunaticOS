@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 441 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 442 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -17,7 +17,7 @@ Changes for the XP shell only take effect in processes that have the environment
 
 - The check is gathered in one place, `win4wine_external_shell()` in `include/wine/win4wine.h`, added by 0019.
   ntdll reads the same variable with Rtl functions, and wow64.dll (0023, L0044) with ntdll functions.
-- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0078, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0100, L0101, L0113, L0114, L0110, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, U0042, L0115, L0058, L0061, U0011, U0012, U0013, U0045, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075, L0076, L0079, L0085, L0086, L0087, L0081, L0083, L0089, L0094, L0095, L0097, L0084, L0090, L0070, L0071, L0072, L0073, L0074, L0077, U0048, U0049, U0052, U0053, U0054, U0055, U0056, U0058, U0059, U0060, U0061, U0062, U0065, U0068, U0072, U0073, U0074, U0075, U0078, U0085, L0117, L0118, L0119, L0120, L0121, L0122, L0124, L0125), 0025 and 0026,
+- Without the opt-in, these take effect: fixes of documented Win32 behaviour (0001–0018, 0084, 0085, 0086, 0091, 0144–0146, 0155–0157, 0160, 0162–0171, 0173–0175, 0177, 0178, 0180, 0183, 0186, 0188, 0191–0197, 0201, 0204, 0206, 0207, 0211–0214, 0216–0219, 0228, 0229, 0231, 0232, 0234, 0235, 0236, 0237, 0238, 0239, L0001, L0002, L0003, L0004, L0005, L0013, L0078, L0015, L0016, L0017, L0018, L0019, L0020, L0021, L0022, L0023, L0024, L0025, L0026, L0027, L0028, L0100, L0101, L0113, L0114, L0110, L0032, L0033, L0036, L0029, L0030, L0040, L0041, L0043, L0045, L0046, L0048, L0049, L0050, L0051, L0052, L0053, L0059, L0054, L0055, U0042, L0115, L0058, L0061, U0011, U0012, U0013, U0045, U0019, U0027, U0028, U0030, U0031, U0032, U0033, U0034, U0035, U0037, U0038, U0040, the window station of U0022, the `EndTask` of 0200, the `SPI_SETMOUSESPEED` of 0221 and the device manager functions of 0242, 0243, 0245, L0060, L0062, L0063, L0064, L0065, L0066, L0067, L0069, L0075, L0076, L0079, L0085, L0086, L0087, L0081, L0083, L0089, L0094, L0095, L0097, L0084, L0090, L0070, L0071, L0072, L0073, L0074, L0077, U0048, U0049, U0052, U0053, U0054, U0055, U0056, U0058, U0059, U0060, U0061, U0062, U0065, U0068, U0072, U0073, U0074, U0075, U0078, U0085, L0117, L0118, L0119, L0120, L0121, L0122, L0124, L0125, U0089), 0025 and 0026,
   which do not change the look or behaviour of ordinary apps, most of the APIs and Wine fixes for the Windows 7 shell (0094–0112), and the
   theme fixes that only apply to version 4 styles (0113–0119).
 - 0024, U0087 and L0123 only take effect with `WIN4WINE_SESSION_REQUEST`, and 0159's `LockWorkStation` only with `WIN4WINE_LOCK_REQUEST`.
@@ -613,6 +613,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | L0125 | server: a registry key starts with room for 2 values and 2 subkeys, and not for 8. Most keys have one or two, and XP's registry has some 60,000 keys with a value: 16 MB of the wineserver's 46 MB on the EeePC were these arrays | no | good |
 | L0126 | win32u: what OpenGL says about the graphics cards is remembered for each X display (`HKLM\Software\win4wine\OpenGL`) while the cards, their drivers, the installed libraries and the variables that choose a driver stay the same. The desktop's process asked at each logon and kept Mesa and LLVM for the whole session, without ever drawing with OpenGL | yes | no |
 | U0088 | user32: a window that its taskbar button restores gets a posted `WM_SYSCOMMAND` with `SC_RESTORE`, as on XP, and with it the title bar's animation (0052); it came back at once before. Linux windows too, whose frames answer the same message. It is also active before it is restored, so Office XP's toolbars paint at their full size. Changes 0200's `SwitchToThisWindow`, for XP's shell only. Upstream's 0dce7650 in win4wine/wine | yes | no |
+| U0089 | urlmon: a download that one thread ends while another one reads it keeps its references. XP's Display Properties crashed now and then when a JPEG was picked as the background (`tests/read-terminate.c`). From upstream | no | good |
 
 ## Order
 
@@ -791,7 +792,8 @@ The sorting so far:
     L0121 (a NULL name converted as NULL; it shows once Wine lists the idle process),
     L0122 (an interface without a carrier is disconnected, as documented; needs a test),
     L0124 (the same memory with less of it resident; needs no new test),
-    L0125 (the same registry in less memory; Wine's own registry tests cover it).
+    L0125 (the same registry in less memory; Wine's own registry tests cover it),
+    U0089 (a small fix; the probe can become a test).
 - **Maybe:**
   - Wine's scanner source, general but a matter of taste: L0071 (Wine chose the document feeder on purpose), L0073 (the look and
     layout of the scanner's window), L0074 (scanners under another name, so that a remembered one is selected once more).
