@@ -1,0 +1,16 @@
+# The Athlon XP's stalls (tools/athlonxp/LOG.md): the idle state C2 stays off while it is
+# under suspicion, and stallwatch.sh records the stalls. To try with C2 on, comment out the
+# first ExecStartPre.
+#   sudo install -m 755 tools/athlonxp/stallwatch.sh /usr/local/sbin/stallwatch
+#   sudo install -m 644 tools/athlonxp/stallwatch.service /etc/systemd/system/
+#   sudo systemctl enable --now stallwatch
+[Unit]
+Description=Record the stalls of this computer
+
+[Service]
+ExecStartPre=/bin/sh -c 'for s in /sys/devices/system/cpu/cpu0/cpuidle/state*; do [ "$(cat $s/name)" != C2 ] || echo 1 > $s/disable; done'
+ExecStart=/usr/local/sbin/stallwatch
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

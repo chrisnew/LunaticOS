@@ -30,4 +30,4 @@ Nothing is compiled there: `wine/container-build.sh --arch i386` and `bridge-wm/
 | | |
 |---|---|
 | [ax.sh](ax.sh) | runs a command there and shows it with its output on the machine's own screen (tty1) |
-| [stallwatch.sh](stallwatch.sh) | records the stalls |
+| [stallwatch.sh](stallwatch.sh), [stallwatch.service](stallwatch.service) | records the stalls; the service also keeps the idle state C2 off |

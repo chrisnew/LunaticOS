@@ -186,6 +186,18 @@ class Greeter(unittest.TestCase):
         # The same shell's Wayland session, as the user last chose.
         self.assertEqual(self.log(), ['session anna xp-shell-wayland'])
 
+    def test_fast_typing(self):
+        """Keys that arrive while the screen is drawn: none may wait for a later one to come."""
+        self.start()
+        self.xdo('mousemove', *self.account(1))
+        self.xdo('click', 1)
+        for _ in range(8):
+            self.xdo('key', '--delay', 2, *'wrongwrongwrong', 'Return')
+            self.check('burst', selected=1, hover=1, error=True)
+        self.xdo('key', '--delay', 2, 'b', 'space', 'p', 'w', 'Return')
+        self.assertEqual(self.greeter.wait(timeout=3), 0)
+        self.assertEqual(self.log(), ['session ben xp-shell'])
+
     def test_turn_off_computer(self):
         self.start()
         power = self.geometry()['power']

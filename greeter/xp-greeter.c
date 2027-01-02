@@ -19,7 +19,6 @@
  *
  * bridge-wm/build.sh builds it into .local/bridge/xp-greeter. */
 #define _GNU_SOURCE
-#include <glib-unix.h>
 #include <glib.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -441,10 +440,8 @@ static int ignore_errors(Display *display, XErrorEvent *event)
     return 0;
 }
 
-static gboolean on_x(gint fd, GIOCondition condition, gpointer unused)
+static gboolean on_x(GIOCondition condition)
 {
-    (void)fd;
-    (void)unused;
     if (condition & (G_IO_HUP | G_IO_ERR))
         exit(0);   /* the X server is gone */
     while (XPending(d)) {
@@ -477,6 +474,36 @@ static gboolean on_x(gint fd, GIOCondition condition, gpointer unused)
     XFlush(d);
     return G_SOURCE_CONTINUE;
 }
+
+/* The X connection in the main loop. Xlib also reads events while it sends, above all a picture of
+ * the whole screen (draw), and keeps them in its queue. The socket is silent then, so the
+ * queue is looked at before each sleep: else keys typed meanwhile wait for the next one. */
+typedef struct {
+    GSource source;
+    gpointer tag;
+} XSource;
+
+static gboolean x_queued(GSource *source, gint *timeout)
+{
+    (void)source;
+    *timeout = -1;
+    XFlush(d);
+    return XEventsQueued(d, QueuedAlready) > 0;
+}
+
+static gboolean x_ready(GSource *source)
+{
+    return g_source_query_unix_fd(source, ((XSource *)source)->tag) || XEventsQueued(d, QueuedAlready) > 0;
+}
+
+static gboolean x_dispatch(GSource *source, GSourceFunc callback, gpointer unused)
+{
+    (void)callback;
+    (void)unused;
+    return on_x(g_source_query_unix_fd(source, ((XSource *)source)->tag));
+}
+
+static GSourceFuncs x_functions = {.prepare = x_queued, .check = x_ready, .dispatch = x_dispatch};
 
 int main(int argc, char **argv)
 {
@@ -561,7 +588,9 @@ int main(int argc, char **argv)
     XSetInputFocus(d, window, RevertToPointerRoot, CurrentTime);
     XFlush(d);
 
-    g_unix_fd_add(ConnectionNumber(d), G_IO_IN | G_IO_HUP | G_IO_ERR, on_x, NULL);
+    GSource *x = g_source_new(&x_functions, sizeof(XSource));
+    ((XSource *)x)->tag = g_source_add_unix_fd(x, ConnectionNumber(d), G_IO_IN | G_IO_HUP | G_IO_ERR);
+    g_source_attach(x, NULL);
     g_timeout_add(CARET_BLINK, blink, NULL);
     g_main_loop_run(g_main_loop_new(NULL, FALSE));
     return 0;

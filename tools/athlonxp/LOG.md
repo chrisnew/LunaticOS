@@ -12,10 +12,10 @@ What was changed on the machine itself, outside the checkout, and why. The rules
 - **Undo:** `sudo passwd -l chrisnew` (`ssh` with a key goes on working).
 - **Setup:** not for setup.
 
-### 2027-01-01: the idle state C2 is off, until the next restart
+### 2027-01-01: the idle state C2 is off
 
 - **What:** `echo 1 | sudo tee /sys/devices/system/cpu/cpu0/cpuidle/state2/disable`, and [stallwatch.sh](stallwatch.sh) as
-  `/usr/local/sbin/stallwatch`, started with `systemd-run --unit=stallwatch`. Neither outlives a restart.
+  `/usr/local/sbin/stallwatch`. Since 2027-01-02 both are done at every start by [stallwatch.service](stallwatch.service) in `/etc/systemd/system`.
 - **Why:** the machine stands still for minutes now and then and goes on by itself, only under Linux (its owner). Seen at 23:39: no ping for
   about 5 minutes during a download, the system clock 5:10 behind the board's clock afterwards, nothing in the log. In C2 the processor waits
   until the south bridge (VT8235) releases it, and no interrupt gets through before that, which would look just like this. Not proven: C2 ended
@@ -28,7 +28,7 @@ What was changed on the machine itself, outside the checkout, and why. The rules
   board's clock after the system clock was put right. The tool tells these apart now.
 - **Next:** a day of work with C2 off. A real `STALL` line rules C2 out; then `nouveau.config=NvAGP=0` on the kernel's command line is the next try. No stall: C2 on again
   (`echo 0`) with the same work. If they return, C2 is it, and `processor.max_cstate=1` on the command line is the lasting fix.
-- **Undo:** `echo 0` to the same file; `sudo systemctl stop stallwatch`.
+- **Undo:** `sudo systemctl disable --now stallwatch`, remove the two files, and `echo 0` to C2's `disable` or restart.
 - **Setup:** not yet; it depends on the result.
 
 ### 2027-01-01: NetworkManager leaves eth0 alone
