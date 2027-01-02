@@ -682,9 +682,22 @@ static void wrap(GPtrArray *lines, const char *paragraph, PangoFontDescription *
             GString *longer = g_string_new(line->str);
             g_string_append_len(longer, p, n);
             if (line_width(longer->str, font, bold) > width) {
-                g_ptr_array_add(lines, g_strdup(line->str));
-                g_string_truncate(line, 0);
-                if (!g_unichar_isspace(g_utf8_get_char(p)))
+                gunichar c = g_utf8_get_char(p);
+                char *word = line->str + line->len;   /* where the word that C is in starts */
+                if (!g_unichar_isspace(c) && !g_unichar_iswide(c))
+                    while (word > line->str) {
+                        char *before = g_utf8_prev_char(word);
+                        if (g_unichar_isspace(g_utf8_get_char(before)) || g_unichar_iswide(g_utf8_get_char(before)))
+                            break;
+                        word = before;
+                    }
+                if (word == line->str)   /* longer than a line */
+                    word += line->len;
+                char *rest = g_strdup(word);
+                g_ptr_array_add(lines, g_strchomp(g_strndup(line->str, word - line->str)));
+                g_string_assign(line, rest);
+                g_free(rest);
+                if (!g_unichar_isspace(c))
                     g_string_append_len(line, p, n);
                 g_string_free(longer, TRUE);
                 continue;
