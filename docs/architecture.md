@@ -500,10 +500,22 @@ supervisor (session/screen.c) ─► the agent: "hide" before the lock screen or
   by `bridge-wm/build.sh`), because XP's page finds the current zone by its name. The map's regions (MapID) come from the
   user's HIVESFT.INF; a zone XP did not have takes the MapID of an XP zone with the same offset from UTC.
 - Mouse and Keyboard (XP's main.cpl, with devmgr.dll for the Hardware tabs): the pointer speed, "Enhance pointer precision",
-  the button swap and the key repeat's delay and rate go from Wine (0221) to the helper. On X it sets libinput's properties
+  the button swap and the key repeat's delay and rate go from Wine (0221) to the helper, only the value that changed (the key repeat's two together). On X it sets libinput's properties
   (xinput) and xset; on Wayland it rewrites labwc's rc.xml (the session's copy, `WIN4WINE_LABWC_RC`) and sends SIGHUP. Linux
   programs get the same settings. At each logon the supervisor applies the prefix's registry values the same way
   (`settings input-prefix`).
+  - **The Scrolling tab of Mouse Properties is an addition** (upstream win4wine's): "Tap to click" for touchpads and the scrolling direction, for touchpads and
+    mice apart. `linuxscroll.dll` (`xp-explorer/helpers/linuxscroll.c`) is registered under `Controls Folder\Mouse\shellex\PropertySheetHandlers` by
+    `w4w extras`, and XP's main.cpl loads the page. Its values are `TapToClick`, `NaturalScrollTouchpad` and `NaturalScrollMouse` (DWORD) in
+    `HKCU\Software\win4wine\Input`, only those that were changed; `settings scroll` sets libinput's properties. A device that can tap is a touchpad. Without a
+    value the scrolling direction stays as Linux has it (`xorg.conf.d`), but taps click: libinput has them off. Touchpads with the synaptics driver have
+    none of these properties.
+  - **Linux's own changes are read back**: before the pages read them, `linuxscroll.dll` gives Windows the speed, precision and button swap that X's devices
+    have now (`settings scroll-status`), not written to the registry. Devices that differ among themselves are left out. XP's slider has 11 steps; a speed
+    between two of them shows as the nearest and stays as it is.
+  - **A device connected later** gets what was applied last (`$XDG_RUNTIME_DIR/win4wine-input-UID.last`): the supervisor sees it (XInput 2,
+    HierarchyChanged) and runs `settings input-again`.
+
   The Hardware tabs list the Linux mice and keyboards (`/proc/bus/input/devices`) as devices with the hardware IDs Windows
   gives them (patch 0242: a PS/2 port is "PS/2 Compatible Mouse" or "Standard 101/102-Key or Microsoft Natural PS/2
   Keyboard", USB is "HID-compliant mouse" or "HID Keyboard Device"). Their driver's name, date and version come from XP's own

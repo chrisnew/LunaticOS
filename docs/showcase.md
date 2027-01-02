@@ -477,6 +477,16 @@ driver details; **Properties** opens XP's device pages. Taken from upstream win4
 
 *EeePC, 2026-12-13 (repo 12facd0, Wine up to 0244): the EeePC's keyboard and touchpad.*
 
+## Touchpads and the scrolling direction
+
+Control Panel » Mouse » **Scrolling** is a tab XP did not have: "Tap to click" for touchpads (on, unless turned off here) and the scrolling direction,
+for touchpads and mice apart, in Windows and Linux programs alike. The other tabs show what was changed in Linux meanwhile. Taken from upstream win4wine
+([plans/upstream-sync-2027-01-02.md](../plans/upstream-sync-2027-01-02.md)).
+
+<img src="images/showcase/mouse-scrolling.png" alt="Mouse Properties, Scrolling tab: a group Touchpad with Tap to click and Reverse the scrolling direction, a group Mouse with Reverse the scrolling direction, and the note that these settings apply to Linux applications too" width="404" />
+
+*Bench, 2027-01-02.*
+
 ## Mouse pointer schemes
 
 Control Panel » Mouse » **Pointers** offers XP's own pointer schemes from the CD (3D-Bronze, Conductor, Dinosaur, Hands,

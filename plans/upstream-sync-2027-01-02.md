@@ -18,10 +18,11 @@ Read: the messages of all 67 commits without merges in `51d62191..4046453f`, and
 | 5 | XP's look: System Properties, status bars, menus, title bars, rich text, taskbar buttons, no update window over Welcome | 2a958ce9, a751a3bc, 51ace214, 81189f59, e739c372, 0dca5860 | done 2027-01-02 (Wine U0093 to U0103) |
 | 6 | Tests: eight probes of upstream's, and Wine's own tests of urlmon, riched20 and ole32 | with the above | done 2027-01-02 |
 | 7 | The EeePC: deploy, check, `LOG.md`, `NEXT.md` | | done 2027-01-02 ([LOG.md](../tools/eeepc/LOG.md)) |
-| 8 | D1: the Scrolling page in Mouse Properties with "Tap to click", and Linux's pointer settings read back | f61a4e7c, 8d63ec56, b0c50b26, and the page itself | open |
+| 8 | D1: the Scrolling page in Mouse Properties with "Tap to click", and Linux's pointer settings read back | f61a4e7c, 8d63ec56, b0c50b26, and the page itself | done on the bench 2027-01-02 (Wine 0221, extras 124, help in `keys.htm`) |
 | 9 | D2: `w4w` on Go's standard library | 3b6cb068 | open |
 | 10 | D3: tasks 5 (rest), 7 and 8 of [the sync before](upstream-sync-2026-12-31.md) | see there | open |
 | 11 | The merge mark, and the EeePC again | | open |
+| 12 | Tell the session session_014XLsN8L7y1MK7RHB2vszYWv when the sync is ready, for the 32-bit Athlon XP machine (the user, 2027-01-02; [no-sse2.md](no-sse2.md)). Nothing taken in may need SSE2 without asking the processor | | open |
 
 Each commit's message names upstream's commit and what differs from it.
 

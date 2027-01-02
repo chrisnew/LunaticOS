@@ -275,6 +275,11 @@ compile "$root/.local/bridge/linuxcols.dll" -std=gnu11 -shared "$helpers/linuxco
 # Linux commands in Start, Run (a shell execute hook).
 compile "$root/.local/bridge/linuxrun.dll" -std=gnu11 -shared "$helpers/linuxrun.c" "$helpers/linuxrun.def" \
     -Wl,--kill-at -static-libgcc -lole32 -luser32 -ladvapi32 -luuid
+# The Scrolling page of Mouse Properties, which XP's main.cpl loads.
+i686-w64-mingw32-windres -I "$helpers" "$helpers/linuxscroll.rc" -O coff -o "$root/.local/bridge/linuxscroll.res"
+compile "$root/.local/bridge/linuxscroll.dll" -std=gnu11 -shared "$helpers/linuxscroll.c" "$root/.local/bridge/linuxscroll.res" \
+    "$helpers/linuxscroll.def" -Wl,--kill-at -static-libgcc -lcomctl32 -lole32 -luser32 -ladvapi32 -luuid
+rm -f "$root/.local/bridge/linuxscroll.res"
 # Our Compatibility tab in the Properties of programs, in place of XP's.
 i686-w64-mingw32-windres -I "$helpers" "$helpers/lunaticcompat.rc" -O coff -o "$root/.local/bridge/lunaticcompat.res"
 compile "$root/.local/bridge/lunaticcompat.dll" -std=gnu11 -shared "$helpers/lunaticcompat.c" \

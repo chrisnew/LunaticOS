@@ -98,7 +98,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "123"
+const Version = "124"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -116,7 +116,7 @@ const Marker = ".xp-extras"
 var (
 	// What goes from .local/bridge to C:\xp\bin.
 	helpers = []string{"xptray.exe", "autoplay.exe", "startmenu.exe", "iexplore.exe", "linux-links.exe", "linux-launch.exe",
-		"linuxcols.dll", "linuxrun.dll", "iso-mount", "iso-disc.ico", "floppy-image.ico", "lunaticnp.dll", "lunaticnp-web.dll",
+		"linuxcols.dll", "linuxrun.dll", "linuxscroll.dll", "iso-mount", "iso-disc.ico", "floppy-image.ico", "lunaticnp.dll", "lunaticnp-web.dll",
 		"lunaticnp-nfs.dll", "lunaticnp-sftp.dll", "lunaticnp-ftp.dll", "net-connect", "lunaticshare.dll",
 		"smb-share", "lunaticaccounts.dll", "account", "lunaticsynth.dll", "lunaticcompat.dll", "floppy-format",
 		"lunaticsvc.dll", "linux-services", "linux-services.msc", "linux-services.ico", "lunaticevents.dll", "linux-events", "firewall", "security",
@@ -186,7 +186,9 @@ const (
 	// Its context menu handler, "Open in Linux Terminal", and the classes that ask
 	// it: folders, drives and the background of a folder window or the desktop.
 	linuxTerminal = "{8524E83F-A4B4-4B25-8120-520029CC6172}"
-	comProxy      = "{B8DA6310-E19B-11D0-933C-00A0C90DCAA9}"
+	// linuxscroll.dll's page in Mouse Properties (xp-explorer/helpers/linuxscroll.c).
+	linuxScroll = "{7C2E5B90-1D4A-4F63-B807-5AE931C64D72}"
+	comProxy    = "{B8DA6310-E19B-11D0-933C-00A0C90DCAA9}"
 	// The filter for the desktop's page (XP's shell32) and the HTML engine (mshtml).
 	webViewFilter = "{733AC4CB-F1A4-11D0-B951-00A0C90312E1}"
 	htmlDocument  = "{25336920-03F9-11CF-8FD0-00AA00686F13}"
@@ -590,6 +592,14 @@ func registry(language string) *xpprefix.Reg {
 	r.Add(run+`\InprocServer32`, def, `C:\xp\bin\linuxrun.dll`)
 	r.Add(run+`\InprocServer32`, "ThreadingModel", "Apartment")
 	r.Add(`HKLM\Software\Microsoft\Windows\CurrentVersion\Explorer\ShellExecuteHooks`, linuxRun, "Linux commands")
+	// The Scrolling page, which main.cpl adds to Mouse Properties.
+	scroll := `HKCR\CLSID\` + linuxScroll
+	r.Add(scroll, def, "Mouse scrolling page")
+	r.Add(scroll+`\InprocServer32`, def, `C:\xp\bin\linuxscroll.dll`)
+	r.Add(scroll+`\InprocServer32`, "ThreadingModel", "Apartment")
+	r.Add(`HKLM\Software\Microsoft\Windows\CurrentVersion\Controls Folder\Mouse\shellex\PropertySheetHandlers\Win4WineScroll`,
+		def, linuxScroll)
+	r.Add(`HKLM\Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved`, linuxScroll, "Mouse scrolling page")
 	// linux-apps puts this launcher there, with desktop-entry beside it.
 	desktop := `HKCR\` + desktopClass
 	r.Add(desktop, def, word("Linux Application"))
