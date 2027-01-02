@@ -21,7 +21,7 @@ Read: the messages of all 67 commits without merges in `51d62191..4046453f`, and
 | 8 | D1: the Scrolling page in Mouse Properties with "Tap to click", and Linux's pointer settings read back | f61a4e7c, 8d63ec56, b0c50b26, and the page itself | done on the bench 2027-01-02 (Wine 0221, extras 124, help in `keys.htm`) |
 | 9 | D2: `w4w` on Go's standard library | 3b6cb068 | done on the bench 2027-01-02 ([below](#as-built-d2-w4w)) |
 | 10 | D3: tasks 5 (rest), 7 and 8 of [the sync before](upstream-sync-2026-12-31.md) | see there | done on the bench 2027-01-02 ([below](#as-built-d3-the-left-over-tasks)) |
-| 11 | The merge mark, and the EeePC again | | open |
+| 11 | The merge mark, and the EeePC again | | the mark is set (2027-01-02); the EeePC is open |
 | 12 | Tell the session session_014XLsN8L7y1MK7RHB2vszYWv when the sync is ready, for the 32-bit Athlon XP machine (the user, 2027-01-02; [no-sse2.md](no-sse2.md)). Nothing taken in may need SSE2 without asking the processor | | open |
 
 Each commit's message names upstream's commit and what differs from it.

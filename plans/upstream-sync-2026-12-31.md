@@ -66,7 +66,7 @@ Size: **S** applies as it is, or a few lines by hand; **M** by hand in one or tw
 | 7 | The rest of the Command Prompt | M | **done on the bench 2027-01-02** (Wine U0104–U0111; [as built](upstream-sync-2027-01-02.md#as-built-d3-the-left-over-tasks)) |
 | 8 | Speed, second part: patches that conflict | L | **done on the bench 2027-01-02** (Wine U0125–U0137, L0129; [as built](upstream-sync-2027-01-02.md#as-built-d3-the-left-over-tasks)) |
 | 10 | Linux windows fly when minimized and maximized (D4) | M | **built, bench passed 2026-12-31** (Wine U0080 and the proxy); on the EeePC and measured 2026-12-31 (0.2 s of CPU per click); **stays, the user's answer of 2026-12-31** |
-| 9 | The merge mark and the row in docs/upstream-sync.md | S | with that of the next sync (its task 11) |
+| 9 | The merge mark and the row in docs/upstream-sync.md | S | **done 2027-01-02**, with the next sync |
 
 ### 0: the tool
 
