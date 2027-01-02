@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 464 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 477 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -637,6 +637,19 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0109 | shell32: a saved shortcut keeps its data blocks and flags, and `IShellLinkDataList` works. Saving damaged shortcuts with a relative path (`tests/link-blocks.c`). From upstream | no | good |
 | U0110 | conhost: a console opened with a shortcut has the shortcut's font, colours and size, and its Properties change the shortcut. From upstream | yes | maybe |
 | U0111 | conhost: the width of the raster font chosen counts too: 5x12, 7x12 and 16x8 are drawn. From upstream | yes | maybe |
+| U0112 | riched20: lines break between Chinese and Japanese characters, by the rules measured on XP (`tests/richedit-lines.c`). From upstream | no | good |
+| U0113 | riched20: the line spacing of `\sl` is applied (help texts, RTF documents; `tests/richedit-lines.c`). From upstream | no | good |
+| U0114 | win32u, user32: the "?" button in the title bar of a dialog in the Windows Classic look, drawn and pushed as on XP. From upstream | yes | maybe |
+| U0115 | win32u: the system menu's texts keep clear of its marks, as measured on XP. From upstream | yes | no |
+| U0116 | shell32: `LinkWindow_RegisterClass` registers the class: XP's On-Screen Keyboard shows its introduction and its About box. From upstream | no | good |
+| U0117 | comctl32: a link of a SysLink control may have other attributes than `href` and `id`. From upstream | no | good |
+| U0118 | win32u, winex11: a surrogate pair is drawn as one character: rare kanji and emoji are one sign (or one box), not two boxes. From upstream | no | maybe |
+| U0119 | wineps: text in fonts with CFF outlines (Noto CJK) is printed: the pages were blank. Without upstream's part in winspool, which is for Box64. From upstream | no | maybe |
+| U0120 | kernelbase: `HKEY_CLASSES_ROOT` shows the user's classes on top of the computer's, as documented: file types and programs registered for one user alone are found (`tests/classes-root.c`). From upstream | no | maybe |
+| U0121 | combase, ole32: COM finds the classes registered for the user, through the same view. From upstream | no | maybe |
+| U0122 | kernelbase: `PathIsValidCharA/W` return TRUE for letters in every class (`tests/path-valid-char.c`). From upstream | no | good |
+| U0123 | gdi32: CR, LF and TAB have no width and no ink in outline fonts: text drawn in one piece has no boxes in it (`tests/control-chars.c`). From upstream | yes | maybe |
+| U0124 | user32, comctl32, shlwapi, winhlp32: "?", F1 and a right click in a dialog show what a control is for, from XP's help files (`tests/context-help.c`). Merged with Wine 12's own start of it. From upstream | no | maybe |
 
 ## Order
 
