@@ -1,6 +1,6 @@
 # The Wine fork shared with upstream win4wine
 
-Status: **three pull requests are open at win4wine/wine, waiting for upstream's review** (2027-01-01: [1](https://github.com/win4wine/wine/pull/1) (Eject), [2](https://github.com/win4wine/wine/pull/2) (pointer), [3](https://github.com/win4wine/wine/pull/3) (small icons); see "The pull requests"; three of our six fixes turned out not
+Status: **two more pull requests are prepared (2027-01-02, "Two more" below), not sent: they wait for the user's yes; three are open at win4wine/wine, waiting for upstream's review** (2027-01-01: [1](https://github.com/win4wine/wine/pull/1) (Eject), [2](https://github.com/win4wine/wine/pull/2) (pointer), [3](https://github.com/win4wine/wine/pull/3) (small icons); see "The pull requests"; three of our six fixes turned out not
 to be needed upstream). `lunaticos-12.0` is pushed to win4wine/wine. It lies on
 upstream's `win4wine-12.0` in the fork shared with upstream win4wine, [win4wine/wine](https://github.com/win4wine/wine)
 ([issue 50](https://github.com/win4wine/win4wine/issues/50#issuecomment-8226063088)); see "The shared fork" below. The generated fork that this
@@ -233,6 +233,21 @@ since 2027-01-01 (Wine U0087 and L0123).
 4. ~~The g++-mingw packages on `next`~~: in setup and the build image since f6e8f2fe, says the coordinating session.
 
 `.local/wine-fork-port-build` is compiled from `lunaticos-12.0` of 2027-01-01; its install is `.local/wine-fork-port2-install`.
+
+### Two more (2027-01-02, not sent)
+
+Two faults in commits of the common branch, found with Wine's own tests during the sync of 2027-01-02 (our fix there: dc5624d9, Wine U0120, U0121, U0123). The user first approved telling
+upstream, then, as issues are switched off at win4wine/wine, decided on pull requests with the fixes. Each fix is a local branch in `.local/wine-fork` on chrisnew-vibestation, from 2a6dcdfb:
+
+| Branch | Commits | Fixes |
+|---|---|---|
+| `pr/com-classes-mapped` | edec0d22 (kernelbase), 30267564 (combase, ole32) | `fixup!` for f78e51ec and f1bfb896: COM finds no class while a program has `HKEY_CLASSES_ROOT` mapped to another key |
+| `pr/text-extent-fit` | 4c078d91 (gdi32) | `fixup!` for cc77b4cd: `GetTextExtentExPointW` counts a control character behind the last one that fits |
+
+Each is built and tested alone against 2a6dcdfb there: `.local/pr-tests` (`variants.sh` builds, `all.sh` tests, results in `*.txt`), source `wine-fork-pr`, installs `wine-fork-pr-base`, `-com`, `-text`.
+Once sent, these and the build folder `wine-fork-pr-build` can go.
+
+**Results:** the builds are running (2027-01-02).
 
 ## The first approach
 
