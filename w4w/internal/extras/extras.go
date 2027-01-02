@@ -1427,10 +1427,18 @@ func lowerName(name string) string {
 	return strings.ToLower(name)
 }
 
+// wineNames are the names that Wine gives classes of files, in English in every
+// language: XP's own replace them.
+var wineNames = map[string]string{"chm.file": "Compiled HTML Help File", "cplfile": "Control Panel Item",
+	"exefile": "Application", "hlpfile": "Help File", "htmlfile": "HTML Document", "inffile": "Setup Information",
+	"inifile": "Configuration Settings", "lnkfile": "Shortcut", "rtffile": "Rich Text Document",
+	"txtfile": "Text Document"}
+
 // fileTypesText is file_types(hivecls, shell32, present): the .reg text
 // that gives FILE_TYPES what XP's setup registers for them (HIVECLS, its
 // INF's text): the extension's class, the class's name, AlwaysShowExt and
-// icon, and what runs a batch file; and the extensions of PERCEIVED_TYPES their kind (SHELL32, its
+// icon, and what runs a batch file; the names of the classes that Wine names
+// in English; and the extensions of PERCEIVED_TYPES their kind (SHELL32, its
 // REGINST's text). Only values missing from PRESENT (an export of HKCR)
 // are added, and an extension that has another class keeps it.
 func fileTypesText(hivecls, shell32, presentText string) string {
@@ -1454,6 +1462,22 @@ func fileTypesText(hivecls, shell32, presentText string) string {
 				added.Set(root+key, values)
 			}
 			values.Set(name, line)
+		}
+	}
+	// The names that Wine gives in English, where XP has its own.
+	var english []string
+	for class, name := range wineNames {
+		if defaultOf(present, class) == name {
+			english = append(english, class)
+		}
+	}
+	sort.Strings(english)
+	for _, class := range english {
+		own := regValues(xpreg.HiveEntries(hivecls, "HKCR", []string{class}, xpreg.Options{}))
+		if line, _ := lookup(own, root+class, noneName); line != "" {
+			values := omap.New[string, string]()
+			values.Set(noneName, line)
+			added.Set(root+class, values)
 		}
 	}
 	extensions := regValues(xpreg.HiveEntries(hivecls, "HKCR", fileTypes, xpreg.Options{}))
@@ -2367,9 +2391,22 @@ func copyFiles(assets, prefix string) {
 		copyIf(filepath.Join(assets, "tasks/mstask.dll"), filepath.Join(xp, "backup/mstask.dll"))
 		copyIf(filepath.Join(bridge(), "ntbackup.exe"), filepath.Join(prefix, "drive_c/windows/system32/ntbackup.exe"))
 	}
+	stageHelp(filepath.Join(assets, "help"), filepath.Join(prefix, "drive_c"))
 	// Ours, so that XP Explorer's stage() keeps the common controls 6 assembly
 	// in winsxs and puts XP's comctl32 beside rundll32 (Wine patch 0149).
 	must(xputil.WriteText(filepath.Join(prefix, ".patched-wine"), "1\n"))
+}
+
+// stageHelp puts the help files of FOLDER (`w4w extract`'s help group), if it is
+// there, into windows\help of the drive ROOT, where Wine's winhlp32 looks for
+// them: "What's This?" in the dialogs. A file that is there already in another
+// case keeps its name (the accessories bring some).
+func stageHelp(folder, root string) {
+	target := files.Find(root, "windows/help")
+	for _, file := range files.Glob(folder, "*") {
+		must(os.MkdirAll(target, 0o777))
+		files.Copy(file, files.Find(target, filepath.Base(file)))
+	}
 }
 
 func mkdirExistOK(path string) {

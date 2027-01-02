@@ -272,16 +272,27 @@ var languageFiles = map[string][]file{
 // them to an earlier extraction (--only).
 var AddedGroups = []string{"cpl", "tray", "ie", "wmp", "inf", "shell", "media", "duser", "intl", "themes",
 	"screensavers", "com", "network", "credui", "print", "data", "accessories", "midi", "settings", "fonts", "search", "agent",
-	"directplay", "mmc", "tasks", "security", "backup", "restore", "tour", "camera", "scan", wallpaperGroup}
+	"directplay", "mmc", "tasks", "security", "backup", "restore", "tour", "camera", "scan", wallpaperGroup, helpGroup}
 
 // wallpaperGroup holds XP's wallpapers. setup.sh leaves it out when the medium is gone.
 const wallpaperGroup = "web/wallpaper"
+
+// helpGroup holds the files of Windows Help (helpFiles).
+const helpGroup = "help"
 
 // mediaFiles are XP's sounds: what LAYOUT.INF installs into %windir%\Media
 // (directory 26).
 func mediaFiles(paths []string) *omap.Map[string, string] {
 	return layoutFiles(paths, func(name, directory string) bool {
 		return directory == "26" && strings.HasSuffix(name, ".wav")
+	})
+}
+
+// helpFiles are Windows Help's files, what LAYOUT.INF installs into
+// %windir%\Help (directory 21): "What's This?" in the dialogs shows their topics.
+func helpFiles(paths []string) *omap.Map[string, string] {
+	return layoutFiles(paths, func(name, directory string) bool {
+		return directory == "21" && strings.HasSuffix(name, ".hlp")
 	})
 }
 
@@ -423,6 +434,7 @@ func missingGroups(output string) []string {
 		"scan":         {"scan/twunk_16.exe", "scan/twunk_32.exe"},
 		"tour":         {"tour/tourstart.exe", "tour/mmTour/tour.exe", "tour/mmTour/intro.swf", "tour/htmlTour/default.htm"},
 		wallpaperGroup: {"web/wallpaper/shl_img.inf"},
+		helpGroup:      {"help/windows.hlp"},
 	}
 	var out []string
 	for _, g := range AddedGroups {
@@ -623,6 +635,10 @@ func run(source, output string, only []string) {
 	for k, v := range sounds.All() {
 		x.renamed.Set(k, v)
 	}
+	help := helpFiles(x.paths)
+	for k, v := range help.All() {
+		x.renamed.Set(k, v)
+	}
 	tour := tourFiles(x.paths)
 	for k, v := range tour.All() {
 		x.renamed.Set(k, v)
@@ -645,6 +661,11 @@ func run(source, output string, only []string) {
 		if groups["media"] {
 			for name := range sounds.All() {
 				groupFiles.Set(name, "media")
+			}
+		}
+		if groups[helpGroup] {
+			for name := range help.All() {
+				groupFiles.Set(name, helpGroup)
 			}
 		}
 		if groups["tour"] {
@@ -686,6 +707,9 @@ func run(source, output string, only []string) {
 	x.copyWallpapers()
 	for name := range sounds.All() {
 		x.copyOne(name, "media")
+	}
+	for name := range help.All() {
+		x.copyOne(name, helpGroup)
 	}
 	for name := range tour.All() {
 		x.copyOne(name, "tour")
