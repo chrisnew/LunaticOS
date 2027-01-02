@@ -110,6 +110,7 @@ Athlon XP 2600+ (1.9 GHz), 1 GB, TNT2 with X's `nouveau` driver, 1920x1080, the 
 - **Fixed, 32-bit only:** the Command Prompt's Properties were Wine's own pages (U0105 looked for SysWOW64). The other patches that name SysWOW64 were read for the same; none has it.
 - **Fixed, every edition:** Log Off only blinked on this machine, 9 times of 9 (U0046 went by the wrong window; the WM that came with the sync made it show). **`next` has this fault until `i386` is merged:**
   a computer that is fast enough does not show it.
+- **Both fixes in the 64-bit edition** (a new prefix on the bench): Log Off stays open 5 times of 5, the console's Properties are XP's as before. Not on the EeePC yet.
 
 ## The machine
 
