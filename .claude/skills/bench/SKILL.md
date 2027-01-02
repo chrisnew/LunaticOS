@@ -131,6 +131,8 @@ put XP's own DLL (here `I386/MSI.DL_` from the XP media, `cabextract`ed into `.l
 
 The bench counts calls, not speed, but it shows where the time and the wakeups go (plans/rover-idle-cpu.md):
 
+- `tools/bench/cputime.sh SECONDS [NAME...]` (in the container, as `tester`, or on the EeePC): the CPU time in ms per second of each
+  process called NAME, and of the children it started. For comparing two builds while the session is idle or a program runs.
 - `tools/bench/threadwake.sh NAME SECONDS xp-explorer wineserver`: context switches per second and CPU ticks of every thread
   of those processes. Wine threads are all named after their process; tell them apart by Wine thread id in a trace.
 - `bench.sh start NAME '+server'` traces the wineserver's requests to the stderr of the Wine process that started the

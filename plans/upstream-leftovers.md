@@ -45,9 +45,9 @@ What it is about: eleven rows of commits that were neither taken nor turned down
 | S5 | Programs find a newer Windows than the shell: read it and say whether it has a use here. Theirs is for the prefix that several shells share, which we do not have; we have the Compatibility tab ([compatibility-tab.md](compatibility-tab.md)). Expected: not taken, with the reason | `shell-base/ntdll-program-windows-version` | open |
 | U1 | `setup.sh` under a running session leaves it alone: a new Wine and the prefix steps wait, and the next logon (or the next setup) puts them in place. Mind what we have: `--deploy` waits in `wine-install.incoming`, the supervisor's Welcome screen, setup run again on an existing install. On the EeePC the prefix steps take minutes: nobody may look at a Welcome screen that long without being told why | `f38ff1d2` | open |
 | U2 | A new Wine updates the prefix once, again after an update that was cut off, and never asks about Mono on the hidden display. Ours has had its own way since (`44bd772d`, `dcb4161c`): count the updates first (`create`, `extras`, `stage`), and take only what is missing | `f73bfa5f`, `bd081144`, `6d8cea99` | open |
-| D1 | No half-painted window when the cursor is set again | `196ec984`; `window/win32u-external-no-half-painted-window-at-setcursor`, `tests/cursor-while-drawing.c` | open |
-| D2 | A new window title costs less, in the proxy and in Wine | `359c335e`, `tests/caption-change.c`, `tests/task-titles.c` | open |
-| D3 | The tray remembers for ten seconds which files `/sys` does not have; the volume helper without `pactl` | `9e2fdfbd` | open |
+| D1 | No half-painted window when the cursor is set again | `196ec984`; `window/win32u-external-no-half-painted-window-at-setcursor`, `tests/cursor-while-drawing.c` | done 2027-01-02 (bench): Wine U0146 |
+| D2 | A new window title costs less, in the proxy and in Wine | `359c335e`, `tests/caption-change.c`, `tests/task-titles.c` | done 2027-01-02 (bench): the proxy and Wine U0147 |
+| D3 | The tray remembers for ten seconds which files `/sys` does not have; the volume helper without `pactl` | `9e2fdfbd` | done 2027-01-02 (bench) |
 | D4 | A dragged border follows the pointer. **On a branch of its own, `leftovers-drag`, from the end of `leftovers-drawing`**: it is the biggest piece and meets our L0014, 0083 and 0203, and it stays only if the EeePC can afford it. So it needs an off switch or a clean way out, and a way to measure a resize there | `71b4943c`, `bf1ca1a7`, `0a505c52`; `window/win32u-winex11-external-live-border-drag` | open |
 | Z | Merge, build the sum, Wine's tests and the session on the bench, the EeePC with numbers before and after | coordinator | open. The user's yes of 2027-01-02: "Once everything is in and works, feel free to deploy stuff to the EeePC, including logging off and logging back on" (not a reboot) |
 
@@ -56,3 +56,28 @@ What it is about: eleven rows of commits that were neither taken nor turned down
 ## As built: setup and updates
 
 ## As built: drawing and speed
+
+Numbers are CPU time in ms a second from the bench, with the new `tools/bench/cputime.sh SECONDS NAME...`, which runs on the EeePC as well.
+
+- **D3, done.** Both halves taken, with upstream's later fix (`e150241a`: the helper went on for ever after a logout) and its test `tests/volume-helper.sh`.
+  The half for computers without `pactl` matters here: `setup.sh` installs PipeWire, but not `pulseaudio-utils`. `xptray.exe` 1.40 → 0.82; the
+  helper with `pactl` 0.74 → 0.08, without it (stand-ins that do nothing) 12.5 → 0.5.
+- **D1, done (Wine U0146).** `tests/cursor-while-drawing.c` saw the half-painted window on our build in 5 of 5 tries, and never with the patch.
+- **D2, done.** The proxy: a title set 20 times a second with six other windows open: proxy 30 → 5, wineserver 22 → 10, `xp-explorer` 3.5 → 1.3.
+  `tests/task-titles.c` passes before and after. Wine (U0147), in ms for each change: a title 2.2 → 0.75, an icon 1.8 → 0.9; the program that sets
+  20 titles a second 29 → 18 ms/s, and with both halves the wineserver about 5. `tests/caption-change.c` compares 363 changes with a frame
+  painted whole: no difference, and the same pictures as before the patch. Left out: upstream's part for `WM_NCACTIVATE`. It took a
+  little longer here instead of less (1.8 → 2.0 ms).
+- The taskbar's button does not follow a title that changes 20 times a second until that ends; once a second it does. It was so before, too.
+- Wine's own tests (`user32:win msg cursoricon dce dialog menu input`, `uxtheme:system`, 32 and 64 bit), old against new: no new failure,
+  one less in `msg` (`SetText on a simple window`). `dialog`, `menu` and the 64-bit `input` stop before their end on both, so they say
+  little. `paint-visible`, `visible-region-changes` and `tests/wm_steps.sh` pass. `wm.c` did not change, so `wm_random.py` was not run.
+
+**To measure on the EeePC**, before and after the deployment (the probes from `tests/build.sh`):
+
+| What | Command |
+|---|---|
+| D3, an idle session | `tools/bench/cputime.sh 20 xptray.exe bash proxy.exe wineserver`; note `command -v pactl` |
+| D2, one change | `caption-change-test.exe time`, three times |
+| D2, the whole session | `caption-change-test.exe clock 24`, and two seconds later `tools/bench/cputime.sh 20 proxy.exe xp-explorer.exe wineserver caption-change- Xorg wm` |
+| D1 | `cursor-while-drawing-test.exe` (PASS or FAIL) |
