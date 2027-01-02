@@ -5,6 +5,18 @@ What was changed on the machine itself, outside the checkout, and why. The rules
 
 ## Entries
 
+### 2027-01-02: the upstream sync of 2027-01-02
+
+- **What:** branch `i386` at 53559dda, with `next` (6ae62125) merged in: Wine up to U0137 and L0129 with two fixes of its own (below), the bridge and `w4w`, all built on vibestation,
+  then `scripts/setup.sh --media ~/Images/xp.iso --greeter`. It added the settings, fonts and help files to the extraction, brought the prefix to extras 125 and updated the
+  Welcome screen: 3 min 52 s. The registry from before is in `~/win4wine/.local/prefix-before-0102`, the Wine before the last one in `wine-install-old`.
+- **Result:** logon 7 s, the first Start menu 1.1 s, Notepad 1.7 s, My Computer 2.3 s, the session 174 MB: as before the sync. Checked: Mouse Properties' Scrolling page,
+  the Command Prompt's Properties, Paint, Calculator, Minesweeper, Registry Editor, Task Manager, Display Properties, Log Off, Turn Off Computer (cancelled). No illegal instruction.
+- **Found there and fixed:** Log Off only blinked (Wine U0046, a fault of every edition that shows on a slow computer), and the Command Prompt's Properties were Wine's own (U0105, 32-bit only).
+- **Mind:** after a new Wine the next logon takes more than 100 s if setup has not run in between, as Wine then updates the prefix. Run setup after `--deploy`.
+- **Undo:** the checkout back to 0c010b94, a Wine built from it, and setup.
+- **Setup:** this is it.
+
 ### 2027-01-02: LunaticOS set up
 
 - **What:** `scripts/setup.sh --media ~/Images/xp.iso --greeter` in `~/win4wine` (branch `i386`), with Wine and the bridge built on vibestation. It took 7.5 minutes, with

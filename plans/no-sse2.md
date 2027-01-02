@@ -3,6 +3,7 @@
 Status (2027-01-02): **LunaticOS runs on a processor without SSE2**: on an Athlon XP 2600+ with Debian 12 i386, set up by `scripts/setup.sh`, with the Welcome screen
 and the whole session ([tools/athlonxp](../tools/athlonxp/README.md), [what was checked](#on-the-athlon-xp-2027-01-02), [picture](../docs/showcase.md#on-an-athlon-xp-from-2003)).
 The work is on the branch `i386`, made from `next`; the 64-bit edition's prefix comes out of it unchanged.
+The sync of 2027-01-02 is in it since 2027-01-02 (`next` at 6ae62125 merged in) and on the machine ([what came of it](#the-sync-of-2027-01-02)).
 **Waits for the user:** merging `i386` into `next` and pushing it, and a restart of the machine (not done yet since the setup).
 **Open:** why the machine stood still for 5 minutes once ([its log](../tools/athlonxp/LOG.md)); a browser; task 7.
 
@@ -86,7 +87,7 @@ Athlon XP 2600+ (1.9 GHz), 1 GB, TNT2 with X's `nouveau` driver, 1920x1080, the 
 | | |
 |---|---|
 | `setup.sh`, the packages there already | 7.5 minutes; 20 s when run again |
-| Logon, from Enter to the desktop | 9.8 s (the second one) |
+| Logon, from Enter to the desktop | 9.8 s (the second one); 7 s with the sync of 2027-01-02, once the Welcome screen is quiet |
 | Notepad from Run | 1.8 s, and 1.9 s of CPU until quiet |
 | My Computer, its first window | 2.3 s |
 | A window dragged at 60 steps a second | 64 % of the CPU |
@@ -98,6 +99,17 @@ Athlon XP 2600+ (1.9 GHz), 1 GB, TNT2 with X's `nouveau` driver, 1920x1080, the 
 - **On the 32-bit bench, all of it as in the 64-bit edition:** My Computer, Display Properties, Control Panel, Paint, WordPad, Calculator, the games, Registry Editor, Task Manager, Services, Search, a Linux program.
 - **Found on the way:** keys typed fast at the Welcome screen waited for the next one (fixed for every edition, `greeter:`).
 - **Open:** XP offers Stand By although setup switches it off on a system disk on the network; choosing it should do nothing (not tried), as Wine's 0222 asks only the kernel, not systemd's `sleep.conf`.
+
+### The sync of 2027-01-02
+
+`next` at 6ae62125 merged into `i386` (43c55539). The paths of a 32-bit prefix stay in `winerun`, now with `next`'s package `files`. Both branches had fixed the Welcome screen's waiting keys;
+`next`'s fix stays, with this branch's test for it. Nothing that came in needs SSE2.
+
+- **Checked:** the Go tests; the greeter's eight tests; a new 64-bit prefix from `i386` against one from `next` (2989 files, 103510 lines of registry: only random IDs, names and times differ); a
+  new 32-bit prefix; an older one brought up to date, on the bench and on the machine ([its log](../tools/athlonxp/LOG.md)).
+- **Fixed, 32-bit only:** the Command Prompt's Properties were Wine's own pages (U0105 looked for SysWOW64). The other patches that name SysWOW64 were read for the same; none has it.
+- **Fixed, every edition:** Log Off only blinked on this machine, 9 times of 9 (U0046 went by the wrong window; the WM that came with the sync made it show). **`next` has this fault until `i386` is merged:**
+  a computer that is fast enough does not show it.
 
 ## The machine
 
