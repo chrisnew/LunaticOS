@@ -20,6 +20,7 @@ func TestView(t *testing.T) {
 	wow, plain := testPrefix(t, "system32", "syswow64"), testPrefix(t, "system32")
 	for _, c := range [][2]string{
 		{`C:\windows\syswow64\regsvr32.exe`, `C:\windows\system32\regsvr32.exe`},
+		{`C:\windows\syswow64\regedit.exe`, `C:\windows\regedit.exe`},
 		{`"ServiceDll"="C:\\windows\\SysWOW64\\wiaservc.dll"`, `"ServiceDll"="C:\\windows\\system32\\wiaservc.dll"`},
 		{`[HKEY_LOCAL_MACHINE\Software\Wow6432Node\Microsoft\WAB]`, `[HKEY_LOCAL_MACHINE\Software\Microsoft\WAB]`},
 		{`"C:\\Program Files (x86)\\Outlook Express"`, `"C:\\Program Files\\Outlook Express"`},

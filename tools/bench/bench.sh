@@ -144,7 +144,9 @@ cups() {
     docker exec "$name" test -x /usr/sbin/cupsd || return 0
     docker exec -i "$name" sh -e <<'CUPS'
 grep -qE '(none|hang)\.sock' /etc/cups/client.conf 2>/dev/null && exit 0   # a test without CUPS
-pgrep -x cupsd >/dev/null || cupsd
+# a 32-bit cupsd ends at once ("cupsdDoSelect() failed - Bad address") with Docker's limit of a
+# thousand million open files: its table for them does not fit into the address space
+pgrep -x cupsd >/dev/null || (ulimit -n 4096; cupsd)
 for i in $(seq 50); do LC_ALL=C lpstat -r 2>/dev/null | grep -q 'is running' && break; sleep 0.1; done
 LC_ALL=C lpstat -v 2>/dev/null | grep -q 'cups-pdf:/' && exit 0
 lpadmin -p PDF -E -v cups-pdf:/ -m lsb/usr/cups-pdf/CUPS-PDF_opt.ppd -o printer-is-shared=no -D 'PDF file' 2>/dev/null
@@ -244,9 +246,10 @@ xv() { xvfb-run -a -s '-screen 0 1024x600x24' "$@"; }
     WINEPREFIX=$P WINE=$W xv "$B" display --theme luna --menu xp
     WINEPREFIX=$P $S -w || true
     xv bash -ec '"$3" extras "$1" --wine "$2"; .local/bridge/linux-apps "$1" --wine "$2"
-        "$3" pins "$1" --wine "$2"' _ "$P" "$W" "$B"
+        "$3" pins "$1" --wine "$2"' _ "$P" "$W" "$B" || failed=1   # set -e does not hold in here
     WINEPREFIX=$P $S -k || true
     WINEPREFIX=$P $S -w || true
+    [ -z "${failed:-}" ]
 } > ~/prefix.log 2>&1 || { tail -30 ~/prefix.log; exit 1; }
 echo "prefix ready: $P"
 EOF

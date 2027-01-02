@@ -49,6 +49,8 @@ func ProgramFiles(prefix string) []string {
 }
 
 var (
+	// Registry Editor is the one program of Wine's that is only in C:\windows
+	wowRegedit = regexp.MustCompile(`(?i)(\\windows\\{1,2})syswow64\\{1,2}(regedit\.exe)\b`)
 	// One backslash, or two in a .reg file's strings
 	wowSystem   = regexp.MustCompile(`(?i)(\\windows\\{1,2})syswow64\b`)
 	wowPrograms = regexp.MustCompile(`(?i)(\\Program Files) \(x86\)`)
@@ -61,6 +63,7 @@ func View(prefix, text string) string {
 	if !Is32(prefix) {
 		return text
 	}
+	text = wowRegedit.ReplaceAllString(text, "${1}${2}")
 	text = wowSystem.ReplaceAllString(text, "${1}system32")
 	text = wowPrograms.ReplaceAllString(text, "$1")
 	return wowSoftware.ReplaceAllString(text, "$1")
