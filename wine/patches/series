@@ -362,6 +362,7 @@ L0043-netapi32-share-wizard.patch
 L0046-kernel32-backup-streams.patch
 L0048-kernelbase-drive-type-last-error.patch
 L0061-kernelbase-volume-of-device-path.patch
+U0140-kernelbase-replacefile-keep-attributes.patch
 L0049-dlls-no-short-names-or-quotas.patch
 L0050-vssapi-xp-ordinals.patch
 L0051-schedsvc-empty-strings.patch

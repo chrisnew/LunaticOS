@@ -1,0 +1,34 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] kernelbase: ReplaceFile keeps the attributes of the file
+
+Purpose: a file that a program saves through a hidden temporary file stays
+visible.
+Wine before: the file got the attributes of the replacement. Windows 7's shell32
+saves a shortcut that way, and the shortcut from its wizard was hidden.
+Change: the replacement gets the attributes of the file that it replaces, before
+the move: as documented, it has them also when that move fails.
+Evidence: on Windows 7 SP1 the file has the attributes of the replaced one with
+every pair tried (normal, hidden, system, temporary), with and without a backup
+(tests/replace-attributes.c, measured by upstream win4wine); hidden and system are
+the same with this, 32 and 64 bits. The creation time, which Windows keeps too,
+is still the replacement's.
+Scope: all programs. From upstream win4wine.
+Upstream: good: documented, measured on Windows 7, and three lines; the probe can become a test.
+---
+ dlls/kernelbase/file.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/dlls/kernelbase/file.c b/dlls/kernelbase/file.c
+index 7b0f0a6..49facb6 100644
+--- a/dlls/kernelbase/file.c
++++ b/dlls/kernelbase/file.c
+@@ -2832,6 +2832,9 @@ BOOL WINAPI DECLSPEC_HOTPATCH ReplaceFileW( const WCHAR *replaced, const WCHAR *
+      * Now that the backup has been performed (if requested), copy the replacement
+      * into place
+      */
++    /* the file keeps the attributes that it had, not those of the replacement:
++     * programs save to a hidden temporary file and replace the file with it */
++    SetFileAttributesW( replacement, info.FileAttributes );
+     if (!MoveFileExW( replacement, replaced, 0 ))
+     {
+         /* on failure we need to indicate whether a backup was made */
