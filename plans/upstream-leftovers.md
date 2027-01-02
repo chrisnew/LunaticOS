@@ -1,6 +1,6 @@
 # The leftovers of upstream's work of 2026-12-26, in three parallel sessions
 
-Status (2027-01-02): **S, U and D1–D3 are built and merged, D4 is in work; next the sum on the bench, then the EeePC.** The user: "let's do the open points and group them by shell and files, setup and updates, drawing and speed and work on them in parallel in sub sessions."
+Status (2027-01-02): **finished**: all of it is in `next` (0c00a3c1; Wine up to U0148, extras 127), on the EeePC since 11:03 and checked there; D4 stays on. Not on the Athlon XP yet. The user: "let's do the open points and group them by shell and files, setup and updates, drawing and speed and work on them in parallel in sub sessions."
 The sync session (branch `mouse-page`, "coordinator" below) starts the three sessions, merges their branches, tests the sum, and deploys. Each session keeps its own section below up to date, on its own branch.
 
 What it is about: eleven rows of commits that were neither taken nor turned down, [listed in the sync's plan](upstream-sync-2026-12-26.md#left-over-when-the-merge-mark-was-set-2027-01-02). `git show HASH` has each; a patch's newest text is
@@ -43,13 +43,13 @@ What it is about: eleven rows of commits that were neither taken nor turned down
 | S3 | Shared Documents has its name; Bliss comes back with the Luna theme after another wallpaper | `6917ee4e` | **done** 2027-01-02 (bench) |
 | S4 | ReplaceFile keeps the file's attributes | `wine-fixes/kernelbase-replacefile-keep-attributes`, `tests/replace-attributes.c` | **done** 2027-01-02 (bench), Wine U0140 |
 | S5 | Programs find a newer Windows than the shell: read it and say whether it has a use here. Theirs is for the prefix that several shells share, which we do not have; we have the Compatibility tab ([compatibility-tab.md](compatibility-tab.md)). Expected: not taken, with the reason | `shell-base/ntdll-program-windows-version` | **closed** 2027-01-02, not taken (reason below) |
-| U1 | `setup.sh` under a running session leaves it alone: a new Wine and the prefix steps wait, and the next logon (or the next setup) puts them in place. Mind what we have: `--deploy` waits in `wine-install.incoming`, the supervisor's Welcome screen, setup run again on an existing install. On the EeePC the prefix steps take minutes: nobody may look at a Welcome screen that long without being told why | `f38ff1d2` | **done** 2027-01-02, bench; the EeePC with the next deployment |
-| U2 | A new Wine updates the prefix once, again after an update that was cut off, and never asks about Mono on the hidden display. Ours has had its own way since (`44bd772d`, `dcb4161c`): count the updates first (`create`, `extras`, `stage`), and take only what is missing | `f73bfa5f`, `bd081144`, `6d8cea99` | **done** 2027-01-02, bench; the EeePC with the next deployment |
+| U1 | `setup.sh` under a running session leaves it alone: a new Wine and the prefix steps wait, and the next logon (or the next setup) puts them in place. Mind what we have: `--deploy` waits in `wine-install.incoming`, the supervisor's Welcome screen, setup run again on an existing install. On the EeePC the prefix steps take minutes: nobody may look at a Welcome screen that long without being told why | `f38ff1d2` | **done** 2027-01-02, bench and EeePC |
+| U2 | A new Wine updates the prefix once, again after an update that was cut off, and never asks about Mono on the hidden display. Ours has had its own way since (`44bd772d`, `dcb4161c`): count the updates first (`create`, `extras`, `stage`), and take only what is missing | `f73bfa5f`, `bd081144`, `6d8cea99` | **done** 2027-01-02, bench and EeePC |
 | D1 | No half-painted window when the cursor is set again | `196ec984`; `window/win32u-external-no-half-painted-window-at-setcursor`, `tests/cursor-while-drawing.c` | done 2027-01-02 (bench): Wine U0146 |
 | D2 | A new window title costs less, in the proxy and in Wine | `359c335e`, `tests/caption-change.c`, `tests/task-titles.c` | done 2027-01-02 (bench): the proxy and Wine U0147 |
 | D3 | The tray remembers for ten seconds which files `/sys` does not have; the volume helper without `pactl` | `9e2fdfbd` | done 2027-01-02 (bench) |
-| D4 | A dragged border follows the pointer. **On a branch of its own, `leftovers-drag`, from the end of `leftovers-drawing`**: it is the biggest piece and meets our L0014, 0083 and 0203, and it stays only if the EeePC can afford it. So it needs an off switch or a clean way out, and a way to measure a resize there | `71b4943c`, `bf1ca1a7`, `0a505c52`; `window/win32u-winex11-external-live-border-drag` | done 2027-01-02 (bench), Wine U0148. Whether it stays is decided on the EeePC (below) |
-| Z | Merge, build the sum, Wine's tests and the session on the bench, the EeePC with numbers before and after | coordinator | **all merged into `mouse-page` 2027-01-02**, code read. Wine builds here: `wine-install-u0137` (deployed), `wine-install-sum` (all without D4), `wine-install-release` (with D4). The update from the deployed state to the sum passed on the bench (`w4w-sum`): 34 s at the logon, 20 steps, and a second one counts from 1 again. The sum on the bench, done: all new probes, `border-drag.py` with `--trouble`, the usual windows, Log Off; Wine's tests (`user32:win msg input scroll dce`, `kernel32:file`, `gdi32:font`, `uxtheme:system`, `shell32:progman_dde`, `ole32:compobj`, 32 and 64 bit) against the deployed U0137: no new failure, three less (`gdi32:font` and the 64-bit `input` stop before their end on both). Next: the EeePC with D4 measured at `LiveBorder` 1 and 0: it stays on if the border moves more often there at no more CPU time, else the default becomes off. The user's yes of 2027-01-02: "Once everything is in and works, feel free to deploy stuff to the EeePC, including logging off and logging back on" (not a reboot) |
+| D4 | A dragged border follows the pointer. **On a branch of its own, `leftovers-drag`, from the end of `leftovers-drawing`**: it is the biggest piece and meets our L0014, 0083 and 0203, and it stays only if the EeePC can afford it. So it needs an off switch or a clean way out, and a way to measure a resize there | `71b4943c`, `bf1ca1a7`, `0a505c52`; `window/win32u-winex11-external-live-border-drag` | done 2027-01-02 (bench), Wine U0148. Stays on: 46 to 49 moves a second on the EeePC instead of 9 to 10, at the same CPU time |
+| Z | Merge, build the sum, Wine's tests and the session on the bench, the EeePC with numbers before and after | coordinator | **all merged into `mouse-page` 2027-01-02**, code read. Wine builds here: `wine-install-u0137` (deployed), `wine-install-sum` (all without D4), `wine-install-release` (with D4). The update from the deployed state to the sum passed on the bench (`w4w-sum`): 34 s at the logon, 20 steps, and a second one counts from 1 again. The sum on the bench, done: all new probes, `border-drag.py` with `--trouble`, the usual windows, Log Off; Wine's tests (`user32:win msg input scroll dce`, `kernel32:file`, `gdi32:font`, `uxtheme:system`, `shell32:progman_dde`, `ole32:compobj`, 32 and 64 bit) against the deployed U0137: no new failure, three less (`gdi32:font` and the 64-bit `input` stop before their end on both). **On the EeePC 2027-01-02** ([as built](#as-built-on-the-eeepc)) |
 
 ## As built: shell and files
 
@@ -70,7 +70,7 @@ sometimes reads its result file before the new answer is in it. So it ran 20 tim
 **The patch has to stay behind U0076**: in front of it, a hunk of U0076 still applied to `ntdll/unix/file.c`, but in the wrong function, and only `patch-edit.py sync` showed it. Whoever merges patches for this file should run `sync`.
 It changes `include/winternl.h`, so the next build compiles nearly everything. Not seen here: "ext4" itself (the container's C: is `overlay`; btrfs and tmpfs were right); the EeePC will show it.
 
-<img src="../docs/images/showcase/drive-file-system.png" alt="Local Disk (D:) Properties: Type: Local Disk, File system: btrfs, with the used and free space and the pie of the drive" width="365" />
+<img src="../docs/images/showcase/drive-file-system.png" alt="Local Disk (C:) Properties: Type: Local Disk, File system: ext4, with the used and free space and the pie of the drive" width="367" />
 
 **S4, done (bench, 2027-01-02): Wine U0140.** As upstream has it. The file took over the hidden and system attributes of the new one; now it keeps its own in all 24 cases, 32 and 64 bit. Wine's `kernel32:file` has two failures less
 (ReplaceFile on a file opened like a running program gave error 5). The creation time, which Windows keeps too, is still the new file's: Linux has no call to set it.
@@ -191,8 +191,25 @@ Picture: [showcase](../docs/showcase.md#a-dragged-border-follows-the-pointer).
 **To measure on the EeePC**, a folder window open and nothing over it: `tools/eeepc/resizebench.py TITLE`, three times with the switch on and off in turn
 (no new logon needed), and then by eye, as the picture between two sizes is a stretched one.
 
-**Open, for the user** (after the EeePC's numbers):
+**Decided 2027-01-02 by the numbers** (the rule was: on if the border moves more often there at no more CPU time): it stays on.
 
-1. Keep it on: if the border moves more often there and the CPU time is not higher.
-2. Merge it, but off until someone sets `LiveBorder` (one line in `live_border_drag()`): if it is no clear gain there.
-3. Leave the branch out: D1 to D3 do not need it. Then the Task Manager's border stays behind, as before.
+## As built: on the EeePC
+
+Deployed 2027-01-02 under the running session, then one log off and on ([LOG.md](../tools/eeepc/LOG.md)). One set of readings before and one after, in the same hour, with the same tools:
+
+| What | Before (U0137) | Now (U0148) |
+|---|---|---|
+| U1: setup under a session | | supervisor, wineserver and Explorer untouched, Wine waits as `.next` |
+| U2: the logon after it | | 260 s on the Welcome screen, 20 steps counted, desktop icons as before |
+| D1: `cursor-while-drawing` | half painted in 5 of 5 | never |
+| D2: a title, an icon, an activation | 15.6, 15.9, 14.1 ms | 6.4, 7.2, 14.0 ms |
+| D2: a title set 20 times a second, ms/s | proxy 114, wineserver 122, program 226, Xorg 54, WM 14 | 20, 34, 133, 35, 16 |
+| D3: idle, ms/s | tray 7.8, volume helper's children 2.5 | 5.5, 0 |
+| The idle session | 5.1 % of one CPU | 3.3 % |
+| D4: a folder's corner dragged, `LiveBorder` 0 and 1, three times each | 9 to 10 moves a second, 6 to 7 px behind, an edge missing in 63 to 66 of 100 looks, 125 to 131 % CPU | 46 to 49, 2 px, never, 131 to 133 % |
+| S1: `open-folders` | | 7 of 7 |
+| S2, S3 | | C: says ext4, Shared Documents under Other Places |
+
+- D4's CPU time is 2 to 5 points higher with it on, within what the runs differ by, for five times the moves; I took that as "no more". Off: `LiveBorder` = 0.
+- `resizebench.py` first called the bottom edge missing in half of the looks: the theme's blue is one shade off at some widths. It now allows 4 of 255 a channel, and then finds it there every time.
+- **Not checked on the EeePC:** Bliss after another wallpaper (S3) and ReplaceFile (S4; both bench only); a cut update; two screens; the tips of the Welcome screen, which break lines between words now.

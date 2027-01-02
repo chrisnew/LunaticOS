@@ -16,7 +16,7 @@ white or smeared until XP's Explorer has painted ([how it works](architecture.md
 
 <img src="images/showcase/border-drag.png" alt="The right part of a folder window in the middle of a drag, twice: before, with four scroll bars side by side, a white corner and half a Go button; now, with one scroll bar, the Windows flag and the whole button" width="700" />
 
-*Before and now, in the middle of the same drag. Bench, 2027-01-02.*
+*Before and now, in the middle of the same drag. Bench, 2027-01-02. On the EeePC the border moves 46 to 49 times a second now, instead of 9 to 10.*
 
 ## The Welcome screen says when LunaticOS is being updated
 
@@ -24,9 +24,9 @@ white or smeared until XP's Explorer has painted ([how it works](architecture.md
 minutes on an old computer, so the Welcome screen says why and counts the updates, with XP's own "Installing update 3 of 20..."
 ([plan](../plans/upstream-leftovers.md#as-built-setup-and-updates)).
 
-<img src="images/showcase/welcome-updating.png" alt="XP's Welcome screen with the Windows XP logo and the text: LunaticOS is being updated. This can take several minutes. Do not turn off the computer. Installing update 1 of 20..." width="800" />
+<img src="images/showcase/welcome-updating.png" alt="XP's Welcome screen with the Windows XP logo and the text: LunaticOS is being updated. This can take several minutes. Do not turn off the computer. Installing update 3 of 20..." width="800" />
 
-*Bench, 2027-01-02.*
+*EeePC, 2027-01-02.*
 
 ## On an Athlon XP from 2003
 
@@ -42,9 +42,9 @@ features beside it ends at `sse` and `3dnow` ([installation](../INSTALL.md#32-bi
 The Properties of a drive name what Linux has on it: ext4, btrfs, xfs. Programs are told NTFS as before, because many take
 that name for "this disk has access rights and large files" ([plan](../plans/upstream-leftovers.md), from upstream win4wine).
 
-<img src="images/showcase/drive-file-system.png" alt="Local Disk (D:) Properties: Type: Local Disk, File system: btrfs, with the used and free space and the pie of the drive" width="365" />
+<img src="images/showcase/drive-file-system.png" alt="Local Disk (C:) Properties: Type: Local Disk, File system: ext4, with the used and free space and the pie of the drive" width="367" />
 
-*Bench, 2027-01-02: a drive letter for a folder on a btrfs disk.*
+*EeePC, 2027-01-02.*
 
 ## Send To, and files by e-mail
 

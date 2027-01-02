@@ -109,7 +109,8 @@ def run(read_edges):
         if read_edges:
             looks += 1
             for i, colour in enumerate(edges()):
-                missing[i] += colour != drawn[i]
+                # the theme's blue is a shade off at other widths
+                missing[i] += max(abs(a - b) for a, b in zip(colour, drawn[i])) > 4
         else:
             right, bottom, width, height = place()
             samples.append(max(abs(at[0] + 3 - right), abs(at[1] + 3 - bottom)))

@@ -251,7 +251,7 @@ The user's answer (2026-12-31): the size stays ("I like the limit, it's like the
 
 ## Left over when the merge mark was set (2027-01-02)
 
-Commits for XP's session from groups B and C that the plan of 2026-12-31 did not take up, found when the mark was there already. **The user wants them all worked on (2027-01-02): [upstream-leftovers.md](upstream-leftovers.md).** They were read on 2027-01-02 only as far as their messages and files.
+Commits for XP's session from groups B and C that the plan of 2026-12-31 did not take up, found when the mark was there already. **All worked on and on the EeePC since 2027-01-02: [upstream-leftovers.md](upstream-leftovers.md).** They were read on 2027-01-02 only as far as their messages and files.
 They are upstream's: `git show HASH` has them, the patches are in `git show upstream/master:wine/patches/FOLDER/NAME.patch`.
 
 | From | Commits | What it would bring | Note |

@@ -205,11 +205,17 @@ On 2026-11-23, a 60 Hz drag of an xterm by its XP caption cost about 40% of a co
 | 988ceebc, up to U0103 and L0128, 2027-01-02 | 0.85 s, 1.98 s | 0.97 s, 3.03 s | not run | 59 % (52 to 62) | 5.6 % |
 | the same, again just before the next row | 0.83 s, 1.98 s | 1.04 s, 3.06 s | not run | 56 % (50 to 59) | 5.9 % |
 | e128d346, up to U0137 and L0129 (the rest of upstream's speed patches), 2027-01-02 | 0.71 s, 1.73 s | 0.89 s, 2.81 s | not run | 58 % (54 to 74) | 4.2 % |
+| the same, again just before the next row | 0.72 s, 1.75 s | 0.90 s, 2.86 s | not run | 49 % (49 to 56) | 5.1 % |
+| 0c00a3c1, up to U0148 (the leftovers of upstream's work), 2027-01-02 | 0.72 s, 1.70 s | 0.89 s, 2.64 s | not run | 47 % (43 to 54) | 3.3 % |
 
 The animation of a Linux window (Wine U0080), CPU of the whole machine in the 1.6 s after the click, medians of 8, on and off alternating: minimize 0.75 s (0.57 without), maximize 0.70 (0.50), back 0.71 (0.42);
 restoring from the taskbar has none (0.54, 0.52). Nothing clicked: 0.06 s.
 **Since Wine U0088 restoring from the taskbar is animated too** (2027-01-01, `action-cost.py taskbar` and `taskbar-linux`: clicks on the window's button, CPU in the 1.6 s after each, medians of 8; repo 93735b67 without, 7a5e5422
 with): Notepad 0.36 → 0.52 s, an xterm 0.40 → 0.61 s. Minimizing is unchanged (0.45 → 0.44, 0.55 → 0.54).
+
+**A title, an icon, a dragged border** (2027-01-02, those two rows; `caption-change-test.exe`, `cputime.sh`, `resizebench.py`): a new title 15.6 → 6.4 ms, a new icon 15.9 → 7.2, an activation 14.1 → 14.0. A title set 20 times a second, in ms of CPU a second:
+proxy 114 → 20, wineserver 122 → 34, the program itself 226 → 133, Xorg 54 → 35, WM 14 → 16. The idle tray 7.8 → 5.5, its volume helper's children 2.5 → 0. The corner of a folder window dragged, three times each with `LiveBorder` 0 and 1:
+the border moves 9 to 10 → 46 to 49 times a second, is 6 to 7 → 2 px behind the pointer, and an edge is missing in 63 to 66 → 0 of 100 looks, at 125 to 131 → 131 to 133 % of one CPU.
 
 ## The session's start and memory
 

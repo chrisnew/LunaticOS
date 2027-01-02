@@ -247,10 +247,10 @@ upstream, then, as issues are switched off at win4wine/wine, decided on pull req
 Each is built and tested alone against 2a6dcdfb there: `.local/pr-tests` (`variants.sh` builds, `all.sh` tests, results in `*.txt`), source `wine-fork-pr`, installs `wine-fork-pr-base`, `-com`, `-text`.
 Once sent, these and the build folder `wine-fork-pr-build` can go.
 
-**Results:** both fixes are built alone (2027-01-02); Wine's own tests and our probes run (`all.sh`, `all.log` ends with TESTSDONE). Next: read `*.txt`, write both texts here,
-show them to the user and ask for the yes; push and open the pull requests only after it.
+**Results (2027-01-02):** each fix removes its failures in Wine's own tests and changes nothing else that we test. `win4wine-12.0` is still at 2a6dcdfb. **Waiting for the user's yes** to both texts and commits; only then push the two branches
+and open the pull requests. Each text ends with the line "🤖 Generated with [Claude Code](https://claude.com/claude-code)".
 
-**Drafts** (RESULT: to be filled in from `com.txt`, `text.txt` and the two probes):
+**The texts:**
 
 **4. `combase, ole32, kernelbase: Find registered classes while HKEY_CLASSES_ROOT is mapped to another key`** (`pr/com-classes-mapped`, to `win4wine-12.0`)
 
@@ -261,7 +261,9 @@ show them to the user and ask for the yes; push and open the pull requests only 
 >
 > **What Windows does.** I have not measured this on a real Windows. The expected values are those of Wine's own ole32 tests.
 >
-> **Tested** on 2a6dcdfb, with and without the change: RESULT
+> **Tested** on 2a6dcdfb, with and without the change: Wine's own tests, 32 and 64 bit. `ole32:compobj` goes from 8 failures to 6. Gone are `CoGetClassObject should have returned S_OK instead of 0x80040154` (compobj.c:882) and
+> `CoGetPSClsid failed with error 0x80040155` (compobj.c:1463). `ole32:moniker`, `ole32:ole2`, `combase:roapi` and the 32-bit `advapi32:registry` give the same results with and without the change. `ole32:marshal` and the 64-bit `advapi32:registry` stop
+> before their end on both, so they say little. A program of ours that reads, writes and deletes keys through `HKEY_CLASSES_ROOT`, and looks up classes of the user and of the computer through COM, prints the same with and without it.
 >
 > These are `fixup!` commits for "kernelbase: Show the user's classes in HKEY_CLASSES_ROOT" and "combase, ole32: find the classes that are registered for the user".
 
@@ -272,7 +274,8 @@ show them to the user and ask for the yes; push and open the pull requests only 
 >
 > **What Windows does.** I have not measured this on a real Windows. The expected value is that of Wine's own gdi32 test.
 >
-> **Tested** on 2a6dcdfb, with and without the change: RESULT
+> **Tested** on 2a6dcdfb, with and without the change: Wine's own tests, 32 and 64 bit. In `gdi32:font`, `GetTextExtentExPointW extents isn't consistent with fit` (font.c:1468) is gone; that test stops before its end both with and without the change, and up to there nothing else
+> differs. `gdi32:dc`, `user32:text` and `user32:edit` give the same results. A program of ours that draws and measures strings with CR, LF and TAB in six fonts prints the same with and without it.
 >
 > It is a `fixup!` for "gdi32: Give CR, LF and TAB no width in outline fonts, and do not draw them".
 
