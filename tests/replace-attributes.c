@@ -44,7 +44,7 @@ int main(int argc, char **argv)
     GetTempPathW(MAX_PATH, dir);
     swprintf(a, MAX_PATH, L"%lsra.dat", dir); swprintf(b, MAX_PATH, L"%lsrb.dat", dir); swprintf(k, MAX_PATH, L"%lsrk.dat", dir);
     for (backup = 0; backup < 2; backup++)
-        for (i = 0; i < sizeof(t) / sizeof(t[0]); i++)
+        for (i = 0; i < (int)(sizeof(t) / sizeof(t[0])); i++)
         {
             BOOL ret;
             DWORD err;
