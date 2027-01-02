@@ -3,7 +3,7 @@
 What goes to the EeePC the next time the user is logged off there, so that one log-off covers all of it. When something is deployed,
 it leaves this file and gets its entry in [LOG.md](LOG.md).
 
-**On the EeePC now** (since 2027-01-02, 00:12): `next`, 988ceebc, Wine 12.0-rc3 with digest 9e1b5cb0… (up to U0103 and L0128), prefix at extras 123, Wi-Fi driver 20261231. The checks
+**On the EeePC now** (since 2027-01-02, 02:36): `next`, 165a922f, Wine 12.0-rc3 with digest 38c2a88a… (up to U0137 and L0129), prefix at extras 125, Wi-Fi driver 20261231. The checks
 in a session are still open for the scanners ([plan](../../plans/twain.md), task 5) and the webcams ([plan](../../plans/webcam.md), task 4).
 What was deployed since 2026-12-30 is checked there ([LOG.md](LOG.md)), except what needs hardware or a server: a CD burner
 ([plan](../../plans/disc-burning.md), task 7, which needs a yes of its own; **Explorer hung once in a virtual machine with an emulated burner**, not explained); Eject with a real stick and a real CD drive; the folders on servers

@@ -1,6 +1,6 @@
 # Taking upstream win4wine's work of 2026-12-27 to 12-31 into LunaticOS
 
-Status (2027-01-01): **tasks 0, 2, 3, 4, 10 and the first two rows of 5 are built, in `next`, and installed on the EeePC since 12:55** (repo dd32fe24, extras 120;
+Status (2027-01-02): **finished**; the left-over tasks 5, 7 and 8 and the merge mark came with [the next sync](upstream-sync-2027-01-02.md), on the EeePC since 2027-01-02. Before that: **tasks 0, 2, 3, 4, 10 and the first two rows of 5 are built, in `next`, and installed on the EeePC since 12:55** (repo dd32fe24, extras 120;
 the user's go: "do everything you need to do to deploy"). Checked there, all pass ("On the EeePC, 2026-12-31" below). **The user's answers, 2026-12-31:** the animation (task 10) stays, "rather keeping it consistent"; the battery icon follows the charger, but changed between a pre-XP and an XP look (fixed, 645c0155: XP's own batteries in the plug's style); yes to
 MinGW's g++ in setup and the build image, for `icu.dll` and `dmsynth.dll`, with a new Wine build and one more log-off (done, f6e8f2fe).
 Both are on the EeePC since 13:46 (repo dcb4161c); .NET 11 opens its window there. The battery icon with the charger pulled is right (the user).

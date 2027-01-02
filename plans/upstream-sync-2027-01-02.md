@@ -1,9 +1,9 @@
 # Taking upstream win4wine's work of 2026-12-29 to 2027-01-02 into LunaticOS
 
-Status (2027-01-02, later): tasks 1 to 7 are in `next` and on the EeePC since 00:12. **The user answered D1 to D3 with yes**: tasks 8, 9 and 10 are **built and pass on the bench**, in commits on top of f94a0d86 (Wine up to U0137 and L0129, 491 patches; extras 125). **Next:** push to `next`, the merge mark (11), the EeePC with measurements (11), then the message to the session for the Athlon XP (12).
+Status (2027-01-02): **finished**, tasks 1 to 11 are in `next` (165a922f: Wine up to U0137 and L0129, 491 patches; extras 125), on the EeePC and checked there, and the merge mark is set. **Open for the user:** whether upstream is told of the two faults found in its patches ([below](#as-built-d3-the-left-over-tasks)).
 
 Asked by the user on 2027-01-02 ("Please do an upstream sync, what's new and useful to us?"), with the go to build all of it, deploy it on the EeePC and log off and on there.
-How: skill `upstream-sync`. Previous: [upstream-sync-2026-12-31.md](upstream-sync-2026-12-31.md), whose tasks 5 (rest), 7 and 8 are still open, so there is **no merge mark yet** here either.
+How: skill `upstream-sync`. Previous: [upstream-sync-2026-12-31.md](upstream-sync-2026-12-31.md) (its left-over tasks are task 10 here; the merge mark covers both).
 
 Read: the messages of all 67 commits without merges in `51d62191..4046453f`, and the code of those taken or in doubt.
 
@@ -18,11 +18,11 @@ Read: the messages of all 67 commits without merges in `51d62191..4046453f`, and
 | 5 | XP's look: System Properties, status bars, menus, title bars, rich text, taskbar buttons, no update window over Welcome | 2a958ce9, a751a3bc, 51ace214, 81189f59, e739c372, 0dca5860 | done 2027-01-02 (Wine U0093 to U0103) |
 | 6 | Tests: eight probes of upstream's, and Wine's own tests of urlmon, riched20 and ole32 | with the above | done 2027-01-02 |
 | 7 | The EeePC: deploy, check, `LOG.md`, `NEXT.md` | | done 2027-01-02 ([LOG.md](../tools/eeepc/LOG.md)) |
-| 8 | D1: the Scrolling page in Mouse Properties with "Tap to click", and Linux's pointer settings read back | f61a4e7c, 8d63ec56, b0c50b26, and the page itself | done on the bench 2027-01-02 (Wine 0221, extras 124, help in `keys.htm`) |
-| 9 | D2: `w4w` on Go's standard library | 3b6cb068 | done on the bench 2027-01-02 ([below](#as-built-d2-w4w)) |
-| 10 | D3: tasks 5 (rest), 7 and 8 of [the sync before](upstream-sync-2026-12-31.md) | see there | done on the bench 2027-01-02 ([below](#as-built-d3-the-left-over-tasks)) |
-| 11 | The merge mark, and the EeePC again | | the mark is set (2027-01-02); the EeePC is open |
-| 12 | Tell the session session_014XLsN8L7y1MK7RHB2vszYWv when the sync is ready, for the 32-bit Athlon XP machine (the user, 2027-01-02; [no-sse2.md](no-sse2.md)). Nothing taken in may need SSE2 without asking the processor | | open |
+| 8 | D1: the Scrolling page in Mouse Properties with "Tap to click", and Linux's pointer settings read back | f61a4e7c, 8d63ec56, b0c50b26, and the page itself | done 2027-01-02, on the EeePC too (Wine 0221, extras 124, help in `keys.htm`) |
+| 9 | D2: `w4w` on Go's standard library | 3b6cb068 | done 2027-01-02, on the EeePC too ([below](#as-built-d2-w4w)) |
+| 10 | D3: tasks 5 (rest), 7 and 8 of [the sync before](upstream-sync-2026-12-31.md) | see there | done 2027-01-02, on the EeePC too ([below](#as-built-d3-the-left-over-tasks)) |
+| 11 | The merge mark, and the EeePC again | | done 2027-01-02 ([LOG.md](../tools/eeepc/LOG.md)) |
+| 12 | Tell the session session_014XLsN8L7y1MK7RHB2vszYWv when the sync is ready, for the 32-bit Athlon XP machine (the user, 2027-01-02; [no-sse2.md](no-sse2.md)). Nothing taken in may need SSE2 without asking the processor | | done 2027-01-02 |
 
 Each commit's message names upstream's commit and what differs from it.
 
@@ -105,4 +105,7 @@ Run, `.desktop` files and Task Manager's Linux programs were in `next` already (
 - The parts for Windows 7's console (U0106), for Box64 (U0119) and for shared window icons (U0130).
 - The dragged border that follows the pointer: "not now", as the plan of 2026-12-31 says.
 
-**Open questions for the EeePC:** whether the second look-up for classes (U0120, U0121) costs time there, and what the speed patches bring.
+**On the EeePC (2027-01-02, 02:09 to 02:45):** Notepad's window comes after 0.71 s instead of 0.83, a folder's after 0.89 instead of 1.04, with 8 to 13 % less CPU; so the second look-up for classes (U0120, U0121) costs nothing that shows. Drag, taskbar and memory are
+unchanged. The Scrolling page follows and sets the real touchpad; the Command Prompt's Properties, Find and Paste, "?" and Hibernate on the Welcome screen work. Found there: setup never replaced an installed Welcome screen's program (fixed, 165a922f).
+
+**Not tried:** hibernating itself, a real Whistler CD or Japanese media with the new `w4w`, a .NET program since this build.

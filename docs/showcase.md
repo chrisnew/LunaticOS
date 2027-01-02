@@ -485,7 +485,7 @@ for touchpads and mice apart, in Windows and Linux programs alike. The other tab
 
 <img src="images/showcase/mouse-scrolling.png" alt="Mouse Properties, Scrolling tab: a group Touchpad with Tap to click and Reverse the scrolling direction, a group Mouse with Reverse the scrolling direction, and the note that these settings apply to Linux applications too" width="404" />
 
-*Bench, 2027-01-02.*
+*EeePC, 2027-01-02 (repo e128d346, Wine up to U0137): the EeePC's touchpad.*
 
 ## Mouse pointer schemes
 
@@ -523,6 +523,13 @@ Maximized, it is as wide as its 80 columns and as high as the screen has room fo
 <img src="images/showcase/command-prompt-maximized.png" alt="The desktop with the maximized Command Prompt: at the top left, 80 columns wide and down to the taskbar, the desktop beside it, and its taskbar button with icon and name" width="800" />
 
 *EeePC, 2026-12-31 (repo e01394ee).*
+
+**Properties** in its menu opens XP's own pages, with the raster fonts from the CD, and **Edit** has Paste, Scroll and Find as well
+([plans/upstream-sync-2027-01-02.md](../plans/upstream-sync-2027-01-02.md)):
+
+<img src="images/showcase/command-prompt-properties.png" alt="Properties of the Command Prompt, Font page: Window Preview, the sizes 4 x 6 to 12 x 16 with 8 x 12 selected, Lucida Console and Raster Fonts, and the selected font Terminal with a listing of C:\WINDOWS" width="376" />
+
+*EeePC, 2027-01-02 (repo e128d346).*
 
 ## XP's own Task Manager
 
