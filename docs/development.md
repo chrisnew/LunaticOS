@@ -302,6 +302,12 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/control-chars.c` | The width, places and ink of text with CR, LF and TAB (Wine U0123), to compare with Windows |
 | `tests/classes-root.c` | Reading, listing, writing and deleting in `HKEY_CLASSES_ROOT` with keys of the user, the computer or both, and whether COM finds the user's class (Wine U0120, U0121) |
 | `tests/path-valid-char.c` | `PathIsValidCharA/W` for each character (Wine U0122), to compare with Windows 8.1 |
+| `tests/registry-values-list.sh` | Whether a key's values are the same when they come all at once: `sh tests/registry-values-list.sh .local/bridge/win4wine-wine PROGRAM` in the session's environment, with `registry-values-list-test.exe` (Wine U0125) and `registry-values-by-name-test.exe` (U0136) |
+| `tests/thread-token.c` | Whether a thread knows that it has no token, or one from itself, another thread, another process or a pipe (Wine U0137); PASS or FAIL |
+| `tests/window-order.c`, `tests/handle-groups.c` | A window's neighbours and the handles of menus against what the server says, while windows come, move and go (Wine U0132) |
+| `tests/paint-visible.c`, `tests/visible-region-changes.c` | Whether the kept visible regions are the server's, for random windows (Wine U0131, U0133) |
+| `tests/com-server-start.c` | How long a program waits for a COM server that it starts (Wine U0134) |
+| `tests/dll-overrides-change.c` | Whether a changed DLL override is seen by a running program (Wine U0125) |
 | `tests/*.c` | Probes of public APIs. The same program runs on Wine and on a real XP and the numbers are compared (DPI: `dpi-metrics.c`, `char-widths-dpi.c`, `caption-glyph-dpi.c`, `text-bits-dpi.c`) |
 
 ## Installing by hand

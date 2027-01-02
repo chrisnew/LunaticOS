@@ -1,0 +1,88 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] combase: Find a server that was started as soon as it is there
+
+Purpose: no needless second when a program needs a COM server that is not
+running.
+Wine before: it was started and then looked for once each second.
+Change: it is looked for after 20 ms, and then after an eighth of the time
+waited so far, at most a second. The whole wait stays 30 s, and a server that
+ends within the first second still counts as failed.
+Evidence: tests/com-server-start.c: a server that registers at once is
+used after 0.13 to 0.2 s rather than 1.03.
+Scope: every session.
+Upstream: good: small, for every program, with a probe
+---
+ dlls/combase/rpc.c | 32 ++++++++++++++++++++++----------
+ 1 file changed, 22 insertions(+), 10 deletions(-)
+
+diff --git a/dlls/combase/rpc.c b/dlls/combase/rpc.c
+index 90f3bed..e4613f0 100644
+--- a/dlls/combase/rpc.c
++++ b/dlls/combase/rpc.c
+@@ -642,44 +642,56 @@ HRESULT rpc_get_local_class_object(REFCLSID rclsid, REFIID riid, void **obj)
+     IStream *stream = NULL;
+     ULARGE_INTEGER newpos;
+     LARGE_INTEGER seekto;
+-    int tries = 0;
++    BOOL first = TRUE;
+     ULONG length;
+     HRESULT hr;
+-    static const int MAXTRIES = 30; /* 30 seconds */
++    static const DWORD MAXWAIT = 30000; /* 30 seconds */
++    DWORD first_ticks = 0, waited, delay;
++    HANDLE process = 0;
+ 
+     TRACE("clsid %s, riid %s\n", debugstr_guid(rclsid), debugstr_guid(riid));
+ 
+-    while (tries++ < MAXTRIES)
++    for (;;)
+     {
+         DWORD index, start_ticks;
+-        HANDLE process = 0;
+ 
+         if (SUCCEEDED(hr = rpcss_get_class_object(rclsid, &objref)))
+             break;
+ 
+-        if (tries == 1)
++        if (first)
+         {
+             if ((hr = create_local_service(rclsid)) && (hr = create_server(rclsid, &process)) &&
+                 (hr = create_surrogate_server(rclsid, &process)) )
+                 return hr;
++            first_ticks = GetTickCount();
++            first = FALSE;
+         }
++        if ((waited = GetTickCount() - first_ticks) >= MAXWAIT) break;
+ 
+-        /* Wait for one second, even if messages arrive. */
++        /* Ask often at first: most servers are there within a fraction of a
++         * second. Wait for the whole time, even if messages arrive. */
++        delay = min(max(waited / 8, 20), 1000);
+         start_ticks = GetTickCount();
+         do
+         {
+-            if (SUCCEEDED(CoWaitForMultipleHandles(0, 1000, (process != 0), &process, &index)) && process && !index)
++            if (SUCCEEDED(CoWaitForMultipleHandles(0, delay, (process != 0), &process, &index)) && process && !index)
+             {
+                 WARN("Server for %s failed to start.\n", debugstr_guid(rclsid));
+                 CloseHandle(process);
+                 return E_NOINTERFACE;
+             }
+-        } while (GetTickCount() - start_ticks < 1000);
++        } while (GetTickCount() - start_ticks < delay);
+ 
+-        if (process) CloseHandle(process);
++        /* One that ends later may have started another process. */
++        if (process && GetTickCount() - first_ticks >= 1000)
++        {
++            CloseHandle(process);
++            process = 0;
++        }
+     }
++    if (process) CloseHandle(process);
+ 
+-    if (!objref || tries >= MAXTRIES)
++    if (!objref)
+         return E_NOINTERFACE;
+ 
+     if (SUCCEEDED(hr = CreateStreamOnHGlobal(0, TRUE, &stream)))

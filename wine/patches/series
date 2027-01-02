@@ -475,3 +475,17 @@ U0121-combase-ole32-user-classes.patch
 U0122-kernelbase-pathisvalidchar-letters.patch
 U0123-gdi32-external-blank-controls.patch
 U0124-user32-winhlp32-context-popups.patch
+U0125-ntdll-external-registry-values-in-lists.patch
+U0126-uxtheme-external-open-theme-without-server.patch
+U0127-uxtheme-compare-names-without-locale.patch
+U0128-win32u-external-directuser-rests-between-steps.patch
+U0129-uxtheme-external-copy-rows.patch
+U0130-win32u-external-window-creation.patch
+U0131-server-win32u-external-fewer-resize-requests.patch
+U0132-win32u-external-window-order-shared.patch
+U0133-win32u-external-visible-with-update.patch
+L0129-win32u-halftone-lines-once.patch
+U0134-combase-find-a-started-server-sooner.patch
+U0135-win32u-winex11-external-maximize-in-one-step.patch
+U0136-ntdll-external-registry-values-by-name.patch
+U0137-ntdll-server-external-no-token-known.patch

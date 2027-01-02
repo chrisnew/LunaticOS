@@ -260,4 +260,24 @@ compile "$out/minimized-menu-test.exe" -Wno-unused-parameter -Wno-missing-field-
 compile "$out/richedit-repaint-test.exe" "$root/tests/richedit-repaint.c" -luser32 -lgdi32
 compile "$out/track-mouse-leave-test.exe" "$root/tests/track-mouse-leave.c" -luser32 -lgdi32
 
+# Upstream's probes of the second half of 2026-12: the console, context help, registry, COM and window data (Wine U0104 to U0137)
+compile "$out/console-clipboard-test.exe" -Wno-unused-parameter -Wno-missing-field-initializers "$root/tests/console-clipboard.c" -luser32
+compile "$out/console-find-scroll-test.exe" -Wno-unused-parameter -Wno-missing-field-initializers "$root/tests/console-find-scroll.c" -luser32
+compile "$out/link-blocks-test.exe" -Wno-unused-parameter -Wno-missing-field-initializers "$root/tests/link-blocks.c" -lole32 -luuid
+compile "$out/raster-charset-test.exe" -Wno-unused-parameter -Wno-missing-field-initializers "$root/tests/raster-charset.c" -lgdi32
+compile "$out/context-help-test.exe" -Wno-unused-parameter -Wno-missing-field-initializers -municode -mwindows "$root/tests/context-help.c" -luser32
+compile "$out/richedit-lines-test.exe" -Wno-unused-parameter -Wno-missing-field-initializers -municode -mwindows "$root/tests/richedit-lines.c" -luser32 -lgdi32
+compile "$out/control-chars-test.exe" -Wno-unused-parameter -Wno-missing-field-initializers "$root/tests/control-chars.c" -lgdi32
+compile "$out/classes-root-test.exe" -Wno-unused-parameter -Wno-missing-field-initializers "$root/tests/classes-root.c" -ladvapi32 -lole32 -luuid
+compile "$out/path-valid-char-test.exe" "$root/tests/path-valid-char.c"
+compile "$out/registry-values-list-test.exe" "$root/tests/registry-values-list.c" -ladvapi32
+compile "$out/registry-values-by-name-test.exe" -Wno-missing-field-initializers "$root/tests/registry-values-by-name.c" -ladvapi32 -lntdll
+compile "$out/thread-token-test.exe" -Wno-unused-parameter -Wno-missing-field-initializers "$root/tests/thread-token.c" -ladvapi32
+compile "$out/window-order-test.exe" -municode "$root/tests/window-order.c" -luser32
+compile "$out/handle-groups-test.exe" -municode "$root/tests/handle-groups.c" -luser32
+compile "$out/paint-visible-test.exe" "$root/tests/paint-visible.c" -lgdi32 -luser32
+compile "$out/visible-region-changes-test.exe" "$root/tests/visible-region-changes.c" -lgdi32 -luser32
+compile "$out/com-server-start-test.exe" "$root/tests/com-server-start.c" -lole32 -luuid -ladvapi32
+compile "$out/dll-overrides-change-test.exe" "$root/tests/dll-overrides-change.c"
+
 for pid in "${started[@]}"; do wait "$pid"; done

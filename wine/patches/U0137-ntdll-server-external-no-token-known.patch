@@ -1,0 +1,104 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] ntdll, server: A thread without a token knows it
+
+Purpose: fewer requests while programs start and folder windows open.
+Wine before: the registry's classes and COM look for the thread's token each time,
+and the server said that there is none: 2200 times while Windows 7's Explorer
+starts.
+Change: NtOpenThreadToken gives STATUS_NO_TOKEN itself for the calling thread
+while it has set none, no other thread of the process got one, and the server has
+counted none that a thread got from another (in the page of
+ntdll-external-registry-remembered).
+Evidence: tests/thread-token.c: tokens from the thread itself, by a real handle,
+from another thread, from another process and from a pipe's client.
+Scope: the external shells.
+Upstream: no: rests on the page of U0076
+---
+ dlls/ntdll/unix/registry.c     | 8 ++++++++
+ dlls/ntdll/unix/security.c     | 3 +++
+ dlls/ntdll/unix/unix_private.h | 1 +
+ include/wine/shared_changes.h  | 1 +
+ server/token.c                 | 6 ++++++
+ 5 files changed, 19 insertions(+)
+
+diff --git a/dlls/ntdll/unix/registry.c b/dlls/ntdll/unix/registry.c
+index 681f5cc..35cd03a 100644
+--- a/dlls/ntdll/unix/registry.c
++++ b/dlls/ntdll/unix/registry.c
+@@ -182,6 +182,14 @@ void set_impersonating( HANDLE thread, BOOL impersonating )
+     else if (impersonating) WriteNoFence( &other_impersonated, TRUE );
+ }
+ 
++/* whether the calling thread surely has no token of its own */
++BOOL is_not_impersonating(void)
++{
++    return win4wine_external_shell() && !get_thread_data()->impersonating &&
++           !ReadNoFence( &other_impersonated ) &&
++           !__atomic_load_n( &get_shared_changes( user_shared_data )->foreign_tokens, __ATOMIC_SEQ_CST );
++}
++
+ static struct missing_key *missing_key_entry( const struct missing_key *key )
+ {
+     unsigned int i, hash = HandleToULong( key->root ) ^ key->access;
+diff --git a/dlls/ntdll/unix/security.c b/dlls/ntdll/unix/security.c
+index c3ad605..cccc5ce 100644
+--- a/dlls/ntdll/unix/security.c
++++ b/dlls/ntdll/unix/security.c
+@@ -205,6 +205,9 @@ NTSTATUS WINAPI NtOpenThreadTokenEx( HANDLE thread, DWORD access, BOOLEAN self,
+ 
+     *handle = 0;
+ 
++    /* win4wine: COM and the registry's classes ask each time */
++    if (thread == GetCurrentThread() && is_not_impersonating()) return STATUS_NO_TOKEN;
++
+     SERVER_START_REQ( open_token )
+     {
+         req->handle     = wine_server_obj_handle( thread );
+diff --git a/dlls/ntdll/unix/unix_private.h b/dlls/ntdll/unix/unix_private.h
+index 77578ce..2cc56c0 100644
+--- a/dlls/ntdll/unix/unix_private.h
++++ b/dlls/ntdll/unix/unix_private.h
+@@ -343,6 +343,7 @@ extern void missing_keys_forget_root( HANDLE handle );
+ extern void forget_key_handle( HANDLE handle );
+ extern BOOL is_key_aside( HANDLE handle );
+ extern void set_impersonating( HANDLE thread, BOOL impersonating );
++extern BOOL is_not_impersonating(void);
+ extern BOOL set_key_aside( HANDLE *handle, NTSTATUS *status );
+ extern void virtual_init_user_shared_data(void);
+ extern NTSTATUS virtual_handle_fault( struct thread_data *data, EXCEPTION_RECORD *rec, void *stack );
+diff --git a/include/wine/shared_changes.h b/include/wine/shared_changes.h
+index 57a724d..372aba2 100644
+--- a/include/wine/shared_changes.h
++++ b/include/wine/shared_changes.h
+@@ -21,6 +21,7 @@ struct shared_changes
+     LONG winevents[2];    /* events some WinEvent hook was ever set for: see winevent_bit */
+     LONG child_winevents[2];  /* the same, without the hooks with WINEVENT_TOPLEVEL_ONLY */
+     LONG registry_values; /* counts registry values that were set or deleted */
++    LONG foreign_tokens;  /* counts tokens that a thread got from another one */
+ };
+ 
+ #define SHARED_CHANGES_OFFSET 0xf00
+diff --git a/server/token.c b/server/token.c
+index 1a3374e..4714fb5 100644
+--- a/server/token.c
++++ b/server/token.c
+@@ -38,6 +38,9 @@
+ #include "process.h"
+ #include "request.h"
+ #include "security.h"
++#include "file.h"
++#include "ddk/wdm.h"
++#include "wine/shared_changes.h"
+ 
+ #define MAX_SUBAUTH_COUNT 1
+ 
+@@ -187,6 +190,9 @@ void security_set_thread_token( struct thread *thread, obj_handle_t handle )
+             if (thread->token)
+                 release_object( thread->token );
+             thread->token = token;
++            /* win4wine: the thread does not know */
++            if (thread != current && user_shared_data)
++                __atomic_add_fetch( &get_shared_changes( user_shared_data )->foreign_tokens, 1, __ATOMIC_SEQ_CST );
+         }
+     }
+ }
