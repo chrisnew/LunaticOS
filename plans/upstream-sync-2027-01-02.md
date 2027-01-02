@@ -1,6 +1,6 @@
 # Taking upstream win4wine's work of 2026-12-29 to 2027-01-02 into LunaticOS
 
-Status (2027-01-02): **all tasks are done: built, in `next`, and on the EeePC since 00:12 and checked there.** Open for the user: [decisions](#open-for-the-user) D1 to D3.
+Status (2027-01-02): **all tasks are done: built, in `next`, and on the EeePC since 00:12 and checked there.** **D1 to D3 are answered (2027-01-02): yes to all three**, so tasks 8 to 11 are open.
 
 Asked by the user on 2027-01-02 ("Please do an upstream sync, what's new and useful to us?"), with the go to build all of it, deploy it on the EeePC and log off and on there.
 How: skill `upstream-sync`. Previous: [upstream-sync-2026-12-31.md](upstream-sync-2026-12-31.md), whose tasks 5 (rest), 7 and 8 are still open, so there is **no merge mark yet** here either.
@@ -18,6 +18,10 @@ Read: the messages of all 67 commits without merges in `51d62191..4046453f`, and
 | 5 | XP's look: System Properties, status bars, menus, title bars, rich text, taskbar buttons, no update window over Welcome | 2a958ce9, a751a3bc, 51ace214, 81189f59, e739c372, 0dca5860 | done 2027-01-02 (Wine U0093 to U0103) |
 | 6 | Tests: eight probes of upstream's, and Wine's own tests of urlmon, riched20 and ole32 | with the above | done 2027-01-02 |
 | 7 | The EeePC: deploy, check, `LOG.md`, `NEXT.md` | | done 2027-01-02 ([LOG.md](../tools/eeepc/LOG.md)) |
+| 8 | D1: the Scrolling page in Mouse Properties with "Tap to click", and Linux's pointer settings read back | f61a4e7c, 8d63ec56, b0c50b26, and the page itself | open |
+| 9 | D2: `w4w` on Go's standard library | 3b6cb068 | open |
+| 10 | D3: tasks 5 (rest), 7 and 8 of [the sync before](upstream-sync-2026-12-31.md) | see there | open |
+| 11 | The merge mark, and the EeePC again | | open |
 
 Each commit's message names upstream's commit and what differs from it.
 
@@ -51,7 +55,9 @@ f15f1380 (Log Off asks) is U0087, 0dce7650 (the restore animation) is U0088, e16
 - **Their patch for the screen saver's preview** (in 32055455): nothing is left over here, neither before nor after (our L0092).
 - **`tests/win2k-looks.c`**: needs reference pictures taken on Windows.
 
-## Open for the user
+## Decisions
+
+Answered by the user on 2027-01-02: D1 yes, D2 yes, D3 "please take them over" (do the left-over tasks).
 
 - **D1, the touchpad page** (f61a4e7c, 8d63ec56, b0c50b26): "Tap to click" in Mouse Properties, and its settings following Linux. It needs upstream's Scrolling page (`linuxscroll.dll`), which was never taken. Without it a fresh install leaves tapping off. Recommended for netbooks.
 - **D2, 3b6cb068**: their `w4w` uses Go's standard library in place of helpers that copied Python's. 77 files and nothing changes for users, but without it later changes to `w4w` are harder to take.
