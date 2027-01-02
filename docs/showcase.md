@@ -486,6 +486,16 @@ driver details; **Properties** opens XP's device pages. Taken from upstream win4
 
 *EeePC, 2026-12-13 (repo 12facd0, Wine up to 0244): the EeePC's keyboard and touchpad.*
 
+## Touchpads and the scrolling direction
+
+Control Panel » Mouse » **Scrolling** is a tab XP did not have: "Tap to click" for touchpads (on, unless turned off here) and the scrolling direction,
+for touchpads and mice apart, in Windows and Linux programs alike. The other tabs show what was changed in Linux meanwhile. Taken from upstream win4wine
+([plans/upstream-sync-2027-01-02.md](../plans/upstream-sync-2027-01-02.md)).
+
+<img src="images/showcase/mouse-scrolling.png" alt="Mouse Properties, Scrolling tab: a group Touchpad with Tap to click and Reverse the scrolling direction, a group Mouse with Reverse the scrolling direction, and the note that these settings apply to Linux applications too" width="404" />
+
+*EeePC, 2027-01-02 (repo e128d346, Wine up to U0137): the EeePC's touchpad.*
+
 ## Mouse pointer schemes
 
 Control Panel » Mouse » **Pointers** offers XP's own pointer schemes from the CD (3D-Bronze, Conductor, Dinosaur, Hands,
@@ -522,6 +532,13 @@ Maximized, it is as wide as its 80 columns and as high as the screen has room fo
 <img src="images/showcase/command-prompt-maximized.png" alt="The desktop with the maximized Command Prompt: at the top left, 80 columns wide and down to the taskbar, the desktop beside it, and its taskbar button with icon and name" width="800" />
 
 *EeePC, 2026-12-31 (repo e01394ee).*
+
+**Properties** in its menu opens XP's own pages, with the raster fonts from the CD, and **Edit** has Paste, Scroll and Find as well
+([plans/upstream-sync-2027-01-02.md](../plans/upstream-sync-2027-01-02.md)):
+
+<img src="images/showcase/command-prompt-properties.png" alt="Properties of the Command Prompt, Font page: Window Preview, the sizes 4 x 6 to 12 x 16 with 8 x 12 selected, Lucida Console and Raster Fonts, and the selected font Terminal with a listing of C:\WINDOWS" width="376" />
+
+*EeePC, 2027-01-02 (repo e128d346).*
 
 ## XP's own Task Manager
 
@@ -980,7 +997,7 @@ Properties, with the CPU, memory and the account's name under "Registered to"
 
 <img src="images/showcase/system-properties.png" alt="System Properties, General tab: Microsoft Windows XP Professional, Service Pack 3, registered to the account, with CPU and memory" width="420" />
 
-*Bench, 2026-12-06.*
+*EeePC, 2027-01-02.*
 
 ## Network connections
 

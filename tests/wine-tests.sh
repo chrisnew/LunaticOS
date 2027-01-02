@@ -26,11 +26,11 @@ trap 'rm -rf -- "$out"' EXIT
 docker run --rm -v "$root:/r:ro" -v "$out:/o" "${WIN4WINE_BUILD_IMAGE:-win4wine-wine-build:trixie}" bash -c '
 cd /r/.local/wine-upstream; b=/r/.local/wine-build-release
 mkdir -p /tmp/inc/wine
-sed "0,/#include <winbase.h>/s//#include <winbase.h>\n#include <wincon.h>/" include/wine/test.h > /tmp/inc/wine/test.h
+sed "0,/#include <winbase.h>/s//#include <winbase.h>\n#include <wincon.h>\n#ifndef WINE_NTSTATUS_DECLARED\n#define WINE_NTSTATUS_DECLARED\ntypedef LONG NTSTATUS;\n#endif/" include/wine/test.h > /tmp/inc/wine/test.h
 build() { # ARCH DLL TEST
     local cc=$1-w64-mingw32-gcc libs= l
     [[ $1 == i386 ]] && cc=i686-w64-mingw32-gcc
-    for l in $2 imm32 hid ws2_32 user32 gdi32 advapi32 wininet ole32 oleaut32; do libs+=" $b/dlls/$l/$1-windows/lib$l.a"; done
+    for l in $2 imm32 hid ws2_32 user32 gdi32 advapi32 wininet ole32 oleaut32 oleacc shlwapi; do libs+=" $b/dlls/$l/$1-windows/lib$l.a"; done
     libs+=" $b/libs/uuid/$1-windows/libuuid.a"
     $cc -O1 -w -fpermissive -DSTANDALONE -DTEST_$3 "-DTESTED_DLL=\"$2.dll\"" -I/tmp/inc -I$b/dlls/$2/tests -Idlls/$2/tests -I$b/include -Iinclude \
         dlls/$2/tests/$3.c /r/tests/lib/wine-tests-shim.c -o /o/$1-$2-$3.exe -mconsole $libs -lntdll > /o/$1-$2-$3.log 2>&1 ||

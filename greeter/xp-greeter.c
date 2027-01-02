@@ -19,6 +19,7 @@
  *
  * bridge-wm/build.sh builds it into .local/bridge/xp-greeter. */
 #define _GNU_SOURCE
+#include <glib-unix.h>
 #include <glib.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,6 +27,7 @@
 #include <unistd.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
+#include <X11/keysym.h>
 
 #include "ldm.h"
 #include "welcome.h"
@@ -76,6 +78,21 @@ static double fade(void)
     return CLAMP((g_get_monotonic_time() / 1e6 - fade_start - FADE_DELAY) / FADE_TIME, 0.0, 1.0);
 }
 
+static gboolean on_x(gint fd, GIOCondition condition, gpointer unused);
+
+/* Xlib reads the events that arrive while it sends a picture into its queue,
+ * where the connection's being readable no longer tells of them: they are
+ * taken from there when the loop is idle. */
+static guint drain_source;
+
+static gboolean drain(gpointer unused)
+{
+    (void)unused;
+    drain_source = 0;
+    on_x(-1, G_IO_IN, NULL);
+    return G_SOURCE_REMOVE;
+}
+
 static void draw(void)
 {
     if (!dirty)
@@ -84,6 +101,9 @@ static void draw(void)
     cairo_surface_t *surface = welcome_render(screen, width, height, fade());
     xwin_present(d, window, &frame, surface);
     cairo_surface_destroy(surface);
+    XFlush(d);
+    if (!drain_source && XEventsQueued(d, QueuedAlready))
+        drain_source = g_idle_add(drain, NULL);
 }
 
 static gboolean blink(gpointer unused)
@@ -121,6 +141,7 @@ static void select_user(int index)
     screen->caret = TRUE;
     if (index >= 0)
         ldm_authenticate(accounts[index].name);
+    welcome_show_user(screen, width, height, index);
     refresh();
 }
 
@@ -225,7 +246,7 @@ static Target target_at(int x, int y)
     if (screen->dialog) {
         for (WelcomeButton b = BUTTON_STANDBY; b <= BUTTON_CANCEL; b++)
             if (inside(welcome_dialog_rect(screen, width, height, b), x, y)) {
-                if (b == BUTTON_STANDBY && !screen->can_standby)
+                if (b == BUTTON_STANDBY && !screen->can_standby && !screen->can_hibernate)
                     return none;
                 return (Target){DIALOG, b};
             }
@@ -238,7 +259,8 @@ static Target target_at(int x, int y)
     if (screen->selected >= 0 && screen->prompt) {
         Rect edit, go;
         welcome_password_rects(screen, width, height, &edit, &go);
-        if (inside(go, x, y))
+        Rect view = welcome_scroll_area(screen, width, height).bar;
+        if (inside(go, x, y) && (!view.w || (y >= view.y && y < view.y + view.h)))
             return (Target){GO, 0};
     }
     int index = welcome_item_at(screen, width, height, x, y);
@@ -267,6 +289,16 @@ static gboolean motion(int x, int y)
     gboolean power = target.kind == POWER;
 
     pointer_x = x, pointer_y = y;
+    if (screen->mode == MODE_LIST && !screen->dialog) {
+        ScrollArea area = welcome_scroll_area(screen, width, height);
+        ScrollPart part = scroll_part_at(&screen->scroll, &area, x, y);
+        if (scroll_drag(&screen->scroll, &area, y) || part != screen->scroll.hover) {
+            screen->scroll.hover = part;
+            refresh();
+        }
+        if (screen->scroll.pressed != SCROLL_NONE)
+            return FALSE;
+    }
     if (dialog_hover != screen->dialog_hover) {
         /* The dialog's buttons explain themselves after the pointer rests on them. */
         if (tooltip_timer)
@@ -300,12 +332,29 @@ static void open_dialog(void)
     refresh();
 }
 
+static void hibernate(void)
+{
+    screen->tooltip = BUTTON_NONE;
+    screen->dialog = FALSE;
+    ldm_hibernate();
+}
+
+/* A Shift key went down or up. */
+static void shift(gboolean down)
+{
+    screen->shift = down;
+    if (screen->dialog)
+        refresh();
+}
+
 static void dialog_action(WelcomeButton name)
 {
     screen->tooltip = BUTTON_NONE;
     if (name == BUTTON_CANCEL) {
         screen->dialog = FALSE;
         fade_start = -1;
+    } else if (name == BUTTON_STANDBY && welcome_hibernates(screen)) {
+        hibernate();
     } else if (name == BUTTON_STANDBY && screen->can_standby) {
         screen->dialog = FALSE;
         ldm_suspend();
@@ -322,6 +371,13 @@ static Target pressed;
 /* The left button went down. */
 static void press(int x, int y)
 {
+    if (screen->mode == MODE_LIST && !screen->dialog) {
+        ScrollArea area = welcome_scroll_area(screen, width, height);
+        if (scroll_press(&screen->scroll, &area, x, y)) {
+            refresh();
+            return;
+        }
+    }
     pressed = target_at(x, y);
     if (pressed.kind == DIALOG) {
         screen->dialog_pressed = pressed.index;
@@ -334,6 +390,11 @@ static void release(int x, int y)
 {
     Target target = target_at(x, y), was = pressed;
 
+    if (screen->scroll.pressed != SCROLL_NONE) {
+        screen->scroll.pressed = SCROLL_NONE;
+        refresh();
+        return;
+    }
     screen->dialog_pressed = BUTTON_NONE;
     pressed = (Target){NOTHING, 0};
     if (!same(target, was)) {
@@ -353,6 +414,34 @@ static void release(int x, int y)
     } else {
         dialog_action(target.index);
     }
+    refresh();
+}
+
+/* The left button stays down on the scroll bar's arrow or page: again after a while, then quickly. */
+enum { HELD_FIRST = 400, HELD_NEXT = 50 };
+static guint held_timer;
+
+static gboolean held(gpointer first)
+{
+    ScrollArea area = welcome_scroll_area(screen, width, height);
+    if (scroll_repeat(&screen->scroll, &area, pointer_x, pointer_y))
+        refresh();
+    draw();
+    gboolean more = screen->scroll.pressed != SCROLL_NONE;
+    if (more && !first)
+        return G_SOURCE_CONTINUE;
+    held_timer = more ? g_timeout_add(HELD_NEXT, held, NULL) : 0;
+    return G_SOURCE_REMOVE;
+}
+
+/* The wheel: -1 up, 1 down. */
+static void wheel(int step)
+{
+    if (screen->mode != MODE_LIST || screen->dialog)
+        return;
+    ScrollArea area = welcome_scroll_area(screen, width, height);
+    scroll_to(&screen->scroll, &area, screen->scroll.offset + step * SCROLL_WHEEL);
+    motion(pointer_x, pointer_y);
     refresh();
 }
 
@@ -376,7 +465,7 @@ static void key(const char *name, gunichar character)
     if (screen->dialog) {
         WelcomeButton order[3];
         int count = 0, current = 0;
-        if (screen->can_standby)
+        if (screen->can_standby || screen->can_hibernate)
             order[count++] = BUTTON_STANDBY;
         order[count++] = BUTTON_OFF;
         order[count++] = BUTTON_RESTART;
@@ -392,9 +481,12 @@ static void key(const char *name, gunichar character)
             dialog_action(screen->dialog_focus);
         } else if (strlen(name) == 1) {
             char letter = g_ascii_tolower(name[0]);
-            WelcomeButton by_letter = letter == 's' ? BUTTON_STANDBY : letter == 'u' ? BUTTON_OFF
+            WelcomeButton by_letter = letter == 's' && !welcome_hibernates(screen) ? BUTTON_STANDBY
+                                      : letter == 'u' ? BUTTON_OFF
                                       : letter == 'r' ? BUTTON_RESTART : BUTTON_NONE;
-            if (by_letter != BUTTON_NONE && (by_letter != BUTTON_STANDBY || screen->can_standby))
+            if (letter == 'h' && screen->can_hibernate)   /* with Shift or without */
+                hibernate();
+            else if (by_letter != BUTTON_NONE && (by_letter != BUTTON_STANDBY || screen->can_standby))
                 dialog_action(by_letter);
         }
         refresh();
@@ -424,6 +516,7 @@ static void key(const char *name, gunichar character)
         gboolean down = !strcmp(name, "Down");
         int current = screen->hover >= 0 ? screen->hover : down ? -1 : screen->count;
         screen->hover = CLAMP(current + (down ? 1 : -1), 0, screen->count - 1);
+        welcome_show_user(screen, width, height, screen->hover);
         refresh();
     } else if (is(name, "Return", "KP_Enter", "space") && (screen->hover >= 0 || screen->count == 1)) {
         select_user(MAX(screen->hover, 0));
@@ -440,26 +533,41 @@ static int ignore_errors(Display *display, XErrorEvent *event)
     return 0;
 }
 
-static gboolean on_x(GIOCondition condition)
+static gboolean on_x(gint fd, GIOCondition condition, gpointer unused)
 {
+    (void)fd;
+    (void)unused;
     if (condition & (G_IO_HUP | G_IO_ERR))
         exit(0);   /* the X server is gone */
     while (XPending(d)) {
         XEvent e;
         XNextEvent(d, &e);
+        if (e.type == KeyPress || e.type == KeyRelease) {
+            KeySym symbol = XLookupKeysym(&e.xkey, 0);
+            if (symbol == XK_Shift_L || symbol == XK_Shift_R)
+                shift(e.type == KeyPress);
+        }
         if (e.type == KeyPress) {
             unsigned int character;
             const char *name = xwin_key(d, &e.xkey, &character);
             key(name, character);
         } else if (e.type == MotionNotify) {
-            /* Only the last of the motions that wait. */
-            while (XCheckTypedWindowEvent(d, window, MotionNotify, &e))
-                ;
+            /* Only the last of the motions that wait, up to a button's event. */
+            XEvent next;
+            while (XPending(d) && (XPeekEvent(d, &next), next.type == MotionNotify))
+                XNextEvent(d, &e);
             gboolean hand = motion(e.xmotion.x, e.xmotion.y);
             XDefineCursor(d, window, hand ? cursor_hand : cursor_arrow);
         } else if (e.type == ButtonPress && e.xbutton.button == 1) {
             press(e.xbutton.x, e.xbutton.y);
+            if (screen->scroll.pressed != SCROLL_NONE && !held_timer)
+                held_timer = g_timeout_add(HELD_FIRST, held, GINT_TO_POINTER(TRUE));
+        } else if (e.type == ButtonPress && (e.xbutton.button == 4 || e.xbutton.button == 5)) {
+            wheel(e.xbutton.button == 4 ? -1 : 1);
         } else if (e.type == ButtonRelease && e.xbutton.button == 1) {
+            if (held_timer)
+                g_source_remove(held_timer);
+            held_timer = 0;
             release(e.xbutton.x, e.xbutton.y);
         } else if (e.type == ConfigureNotify && e.xconfigure.window == DefaultRootWindow(d) &&
                    (e.xconfigure.width != width || e.xconfigure.height != height)) {
@@ -474,36 +582,6 @@ static gboolean on_x(GIOCondition condition)
     XFlush(d);
     return G_SOURCE_CONTINUE;
 }
-
-/* The X connection in the main loop. Xlib also reads events while it sends, above all a picture of
- * the whole screen (draw), and keeps them in its queue. The socket is silent then, so the
- * queue is looked at before each sleep: else keys typed meanwhile wait for the next one. */
-typedef struct {
-    GSource source;
-    gpointer tag;
-} XSource;
-
-static gboolean x_queued(GSource *source, gint *timeout)
-{
-    (void)source;
-    *timeout = -1;
-    XFlush(d);
-    return XEventsQueued(d, QueuedAlready) > 0;
-}
-
-static gboolean x_ready(GSource *source)
-{
-    return g_source_query_unix_fd(source, ((XSource *)source)->tag) || XEventsQueued(d, QueuedAlready) > 0;
-}
-
-static gboolean x_dispatch(GSource *source, GSourceFunc callback, gpointer unused)
-{
-    (void)callback;
-    (void)unused;
-    return on_x(g_source_query_unix_fd(source, ((XSource *)source)->tag));
-}
-
-static GSourceFuncs x_functions = {.prepare = x_queued, .check = x_ready, .dispatch = x_dispatch};
 
 int main(int argc, char **argv)
 {
@@ -576,8 +654,10 @@ int main(int argc, char **argv)
     }
     screen->prompt = FALSE;
     screen->can_standby = ldm_can_suspend();
+    screen->can_hibernate = ldm_can_hibernate();
 
-    window = xwin_cover(d, KeyPressMask | ButtonPressMask | ButtonReleaseMask | PointerMotionMask, &width, &height);
+    window = xwin_cover(d, KeyPressMask | KeyReleaseMask | ButtonPressMask | ButtonReleaseMask | PointerMotionMask,
+                        &width, &height);
     xwin_cursors(d, &cursor_arrow, &cursor_hand);
     XDefineCursor(d, window, cursor_arrow);
     XDefineCursor(d, DefaultRootWindow(d), cursor_arrow);
@@ -588,9 +668,7 @@ int main(int argc, char **argv)
     XSetInputFocus(d, window, RevertToPointerRoot, CurrentTime);
     XFlush(d);
 
-    GSource *x = g_source_new(&x_functions, sizeof(XSource));
-    ((XSource *)x)->tag = g_source_add_unix_fd(x, ConnectionNumber(d), G_IO_IN | G_IO_HUP | G_IO_ERR);
-    g_source_attach(x, NULL);
+    g_unix_fd_add(ConnectionNumber(d), G_IO_IN | G_IO_HUP | G_IO_ERR, on_x, NULL);
     g_timeout_add(CARET_BLINK, blink, NULL);
     g_main_loop_run(g_main_loop_new(NULL, FALSE));
     return 0;

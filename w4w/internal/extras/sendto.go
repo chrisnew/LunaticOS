@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"win4wine/w4w/internal/pyshutil"
+	"win4wine/w4w/internal/files"
 	"win4wine/w4w/internal/xpprefix"
 	"win4wine/w4w/internal/xpreg"
 	"win4wine/w4w/internal/xputil"
@@ -66,7 +66,7 @@ func fileNames(folder string) map[string]bool {
 func installSendTo(assets, prefix, wine, language string) {
 	folder, marker := sendToFolder(prefix), filepath.Join(prefix, sendToMarker)
 	must(os.MkdirAll(folder, 0o777))
-	before, again := fileNames(folder), pyshutil.Exists(marker)
+	before, again := fileNames(folder), files.Exists(marker)
 	xputil.RegisterDLLs(env(prefix), wine, notRegistered, `C:\windows\syswow64\`+sendMail)
 	if !again {
 		name, ok := documentsSendTo[language]
@@ -89,7 +89,7 @@ func installSendTo(assets, prefix, wine, language string) {
 
 // hasSendTo is whether XP's files for it were extracted.
 func hasSendTo(assets string) bool {
-	return pyshutil.IsFile(filepath.Join(assets, "shell", sendMail)) && pyshutil.IsFile(filepath.Join(assets, "system32/mydocs.dll"))
+	return files.IsFile(filepath.Join(assets, "shell", sendMail)) && files.IsFile(filepath.Join(assets, "system32/mydocs.dll"))
 }
 
 func sendTo(assets, prefix, wine, language string) {

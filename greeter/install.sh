@@ -5,8 +5,8 @@
 #                                (w4w extract's output), then make it LightDM's greeter;
 #                                SESSION is the default session (xp-shell, or xp-shell-wayland)
 #   greeter/install.sh --remove  go back to the greeter LightDM used before
-#   greeter/install.sh --update  replace the Python greeter an earlier version (before 2026-12-13)
-#                                installed with the C one, with the files it has already
+#   greeter/install.sh --update  where XP's greeter is installed, bring its program (and the Python one
+#                                of a version before 2026-12-13) to the one built here; its files stay
 # With XP's greeter the XP session can also lock the screen (/etc/pam.d/win4wine-lock).
 # Restart LightDM afterwards. Without the XP files the greeter starts lightdm-gtk-greeter.
 set -euo pipefail
@@ -20,21 +20,26 @@ if [[ ${1:-} == --remove ]]; then
     exit 0
 fi
 if [[ ${1:-} == --update ]]; then
-    # scripts/setup.sh runs this every time, also without --greeter. The C greeter
-    # reads the same copied files. (LunaticOS: XP's greeter only; upstream also
-    # updates ReactOS's and Windows 7's.)
-    [[ -d $share/code ]] || exit 0
-    desktop=/usr/share/xgreeters/xp-greeter.desktop
-    if grep -q "^Exec=$share/code/" "$desktop" 2>/dev/null; then
+    # scripts/setup.sh runs this every time, also without --greeter: a new build would
+    # else never reach a Welcome screen that is installed. (LunaticOS: XP's greeter
+    # only; upstream also updates ReactOS's and Windows 7's.)
+    program=/usr/local/libexec/win4wine-xp-greeter desktop=/usr/share/xgreeters/xp-greeter.desktop
+    [[ -d $share/code || -e $program ]] || exit 0
+    update() {  # MODE FROM TO
+        cmp -s "$2" "$3" && return
+        sudo install -Dm"$1" "$2" "$3"
+        printf 'Updated %s\n' "$3"
+    }
+    if [[ -e $program ]] || grep -q "^Exec=$share/code/" "$desktop" 2>/dev/null; then
         [[ -x $root/.local/bridge/xp-greeter ]] ||
             { printf '%s is not built: run bridge-wm/build.sh first\n' "$root/.local/bridge/xp-greeter" >&2; exit 1; }
-        sudo install -Dm755 "$root/.local/bridge/xp-greeter" /usr/local/libexec/win4wine-xp-greeter
-        sudo install -Dm644 "$root/greeter/xp-greeter.desktop" "$desktop"
-        printf 'Updated %s to the C greeter\n' "$desktop"
+        # install writes a new file, so a greeter that runs keeps its own until LightDM starts the next.
+        update 755 "$root/.local/bridge/xp-greeter" "$program"
+        update 644 "$root/greeter/xp-greeter.desktop" "$desktop"
     fi
     # The lock screen checks the password with it.
-    sudo install -Dm644 "$root/greeter/win4wine-lock.pam" /etc/pam.d/win4wine-lock
-    sudo rm -rf "$share/code"
+    update 644 "$root/greeter/win4wine-lock.pam" /etc/pam.d/win4wine-lock
+    [[ ! -d $share/code ]] || sudo rm -rf "$share/code"
     exit 0
 fi
 assets=${1:?Usage: greeter/install.sh ASSETS [SESSION] | --remove | --update}

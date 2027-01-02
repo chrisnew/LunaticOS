@@ -162,6 +162,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 |---|---|
 | `tests/wm_integration.py` | The WM alone (Alt+Tab, focus, minimizing, passing on the Windows key, a click out of the taskbar). Runs against either WM |
 | `tests/wm_steps.py` | Drives the WM through frames, commands, icons, maximizing and stacking and compares its state after each step with `tests/wm_steps.txt` (recorded when the Python WM, retired on 2026-12-06, and `wm.c` gave the same; run it on a fresh Xvfb, or on this machine with `tests/wm_steps.sh`, which builds `wm.c` and runs it in the bench image). After a deliberate change to the WM's behaviour, check it and write the record again with `--record`, and read the diff of the record: only the steps meant to change may differ |
+| `tests/wm_random.py` | Gives two WMs (`wm.c` before and after a change) the same random clicks, maps, minimizing, disabled and topmost windows, and compares the stacking, the active window and the focus after each step. Starts its own Xvfb; in the bench image on this machine: `tests/wm_random.py OLD-WM NEW-WM [SEED] [STEPS]`. Run several seeds: what is rare needs them |
 | `tests/wm_monitors.py` | Two monitors without Wine: a Linux window maximized on each covers that monitor's work area, and Win+Shift+arrows reach the proxy with their Shift. Needs an empty X display of 1600x600 (`Xvfb :9 -screen 0 1600x600x24`) and an IPC directory of mode 0700 |
 | `tests/owned-dialog.py [--nested]` | A GTK 3 window with dialogs transient for it (and a dialog's dialog): minimizing it hides them, restoring brings them back (plans/wm-owned-windows.md); in a session, on the bench or the EeePC |
 | `xvfb-run -a python3 tests/xsettings.py` | The session's XSETTINGS (the cursor theme). With GTK 3's Python bindings, also that XSETTINGS wins over settings.ini |
@@ -300,6 +301,20 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/minimized-menu.c` | The items that can be chosen and the default one in a window's menu: normal, maximized, minimized (Wine U0099); with `WIN4WINE_EXTERNAL_SHELL=1`; PASS on Windows 2000, XP and 7 |
 | `tests/richedit-repaint.c` | What is repainted around a rich edit control (Wine U0102); with `WIN4WINE_EXTERNAL_SHELL=1`; PASS on Windows 2000, XP and 7 |
 | `tests/track-mouse-leave.c` | `WM_MOUSELEAVE` for a child that is `HTTRANSPARENT` under the mouse (Wine U0103). Moves the pointer; PASS on Windows too |
+| `tests/console-clipboard.c`, `tests/console-find-scroll.c` | Which keys a console makes of pasted text and what it copies; where Scroll and Find move the window and the selection (Wine U0104). Run in a console window of its own (`cmd /c start "" PROGRAM FILE`); they write to FILE, to compare with Windows |
+| `tests/link-blocks.c` | Which data blocks of a shortcut survive adding, saving, loading and a new target (Wine U0109). Blocks 3, 5, 9 and b, which Windows adds itself, may differ |
+| `tests/raster-charset.c` | Which size and character set the font "Terminal" gets for each size asked for (Wine U0108): `raster-charset-test.exe [FILE [FONT.fon]]`. Without a font file it sees only the installed one |
+| `tests/context-help.c` | The pop-up with a control's help: F1, "?", right click, its place, Esc and a click elsewhere (Wine U0124). Needs `windows.hlp` in the prefix; moves the pointer and presses keys. The width it expects is that of the Japanese topic: with English XP it is 263, not 275, and that one line fails |
+| `tests/richedit-lines.c` | Line spacing and the breaks of Japanese lines in a rich edit control (Wine U0112, U0113), at 96 DPI, also to `richedit-lines.txt`. Without MS Gothic it says SKIP for the breaks; PASS on Japanese XP |
+| `tests/control-chars.c` | The width, places and ink of text with CR, LF and TAB (Wine U0123), to compare with Windows |
+| `tests/classes-root.c` | Reading, listing, writing and deleting in `HKEY_CLASSES_ROOT` with keys of the user, the computer or both, and whether COM finds the user's class (Wine U0120, U0121) |
+| `tests/path-valid-char.c` | `PathIsValidCharA/W` for each character (Wine U0122), to compare with Windows 8.1 |
+| `tests/registry-values-list.sh` | Whether a key's values are the same when they come all at once: `sh tests/registry-values-list.sh .local/bridge/win4wine-wine PROGRAM` in the session's environment, with `registry-values-list-test.exe` (Wine U0125) and `registry-values-by-name-test.exe` (U0136) |
+| `tests/thread-token.c` | Whether a thread knows that it has no token, or one from itself, another thread, another process or a pipe (Wine U0137); PASS or FAIL |
+| `tests/window-order.c`, `tests/handle-groups.c` | A window's neighbours and the handles of menus against what the server says, while windows come, move and go (Wine U0132) |
+| `tests/paint-visible.c`, `tests/visible-region-changes.c` | Whether the kept visible regions are the server's, for random windows (Wine U0131, U0133) |
+| `tests/com-server-start.c` | How long a program waits for a COM server that it starts (Wine U0134) |
+| `tests/dll-overrides-change.c` | Whether a changed DLL override is seen by a running program (Wine U0125) |
 | `tests/*.c` | Probes of public APIs. The same program runs on Wine and on a real XP and the numbers are compared (DPI: `dpi-metrics.c`, `char-widths-dpi.c`, `caption-glyph-dpi.c`, `text-bits-dpi.c`) |
 
 ## Installing by hand

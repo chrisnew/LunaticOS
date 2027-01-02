@@ -16,12 +16,11 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"unicode/utf8"
 
-	"win4wine/w4w/internal/pypath"
-	"win4wine/w4w/internal/pystr"
 	"win4wine/w4w/internal/textenc"
 	"win4wine/w4w/internal/winerun"
 )
@@ -41,20 +40,16 @@ func Main(args []string) int {
 		if len(raw) == 0 {
 			continue
 		}
-		// raw.decode(): a name that is not UTF-8 stops the script.
 		if !utf8.Valid(raw) {
-			panic(fmt.Errorf("'utf-8' codec can't decode %s", pystr.Repr(textenc.Latin1(raw))))
+			panic(fmt.Errorf("a name that is not UTF-8: %q", raw))
 		}
 		name := string(raw)
 		content := output("git", "show", ":"+name)
-		parent := pypath.Parent(name)
+		parent := filepath.Dir(name)
 		image := ((parent == "docs/images" || strings.HasPrefix(parent, "docs/images/")) && bytes.HasPrefix(content, []byte("\x89PNG\r\n\x1a\n"))) ||
-			(parent == "resources" && pypath.Suffix(name) == ".ico" && bytes.HasPrefix(content, []byte{0, 0, 1, 0}))
-		first := ""
-		if parts := pypath.Parts(name); len(parts) > 0 {
-			first = parts[0]
-		}
-		suffix := strings.ToLower(pypath.Suffix(name))
+			(parent == "resources" && filepath.Ext(name) == ".ico" && bytes.HasPrefix(content, []byte{0, 0, 1, 0}))
+		first, _, _ := strings.Cut(name, "/")
+		suffix := strings.ToLower(filepath.Ext(name))
 		refused := false
 		switch first {
 		case "localres", ".local", "runtime", "build", "vendor":
@@ -85,7 +80,7 @@ func Main(args []string) int {
 			continue
 		}
 		if !utf8.Valid(raw) {
-			panic(fmt.Errorf("'utf-8' codec can't decode %s", pystr.Repr(textenc.Latin1(raw))))
+			panic(fmt.Errorf("a name that is not UTF-8: %q", raw))
 		}
 		name := string(raw)
 		header, _, _ := strings.Cut(textenc.UTF8Replace(output("git", "show", ":"+name)), "\n---\n")
@@ -96,9 +91,9 @@ func Main(args []string) int {
 			out, _, _ := winerun.Output(winerun.Opts{Stderr: winerun.Discard}, "git", "show", ":docs/patches.md")
 			table, haveTable = textenc.UTF8Replace(out), true
 		}
-		number, _ := PatchID(pypath.Name(name))
+		number, _ := PatchID(filepath.Base(name))
 		row := regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(number) + ` \|.*\| ([^|]+) \|$`).FindStringSubmatch(table)
-		if row == nil || !contains([]string{"good", "maybe", "no"}, pystr.Strip(row[1])) {
+		if row == nil || !contains([]string{"good", "maybe", "no"}, strings.TrimSpace(row[1])) {
 			problems = append(problems, name+": its row in docs/patches.md has no Upstream verdict (good, maybe or no)")
 		}
 	}
@@ -134,7 +129,7 @@ func idProblems() []string {
 	ids := map[string][]string{} // name -> IDs among the staged patches
 	for _, raw := range bytes.Split(output("git", "ls-files", "-z", "--", "wine/patches/*.patch"), []byte{0}) {
 		if len(raw) > 0 {
-			id, name := PatchID(pypath.Name(string(raw)))
+			id, name := PatchID(filepath.Base(string(raw)))
 			ids[name] = append(ids[name], id)
 		}
 	}
@@ -142,7 +137,7 @@ func idProblems() []string {
 	if out, status, err := winerun.Output(winerun.Opts{Stderr: winerun.Discard}, "git", "ls-tree", "-z", "--name-only",
 		"upstream/master", "wine/patches/"); err == nil && status == 0 {
 		for _, raw := range bytes.Split(out, []byte{0}) {
-			if f := pypath.Name(string(raw)); strings.HasSuffix(f, ".patch") {
+			if f := filepath.Base(string(raw)); strings.HasSuffix(f, ".patch") {
 				id, name := PatchID(f)
 				theirs[name] = id
 			}
@@ -154,7 +149,7 @@ func idProblems() []string {
 		if len(raw) == 0 {
 			continue
 		}
-		file := pypath.Name(string(raw))
+		file := filepath.Base(string(raw))
 		id, name := PatchID(file)
 		if !NewNameOK(file) {
 			problems = append(problems, string(raw)+`: new patches are named L0000-name.patch (ours) or U0000-name.patch (from upstream), docs/patches.md "Patch IDs"`)

@@ -1,0 +1,159 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] win32u: Interpolate each line of a stretched picture once
+
+Purpose: a desktop with a stretched wallpaper is painted faster. XP's Explorer
+stretches the picture again whenever a window uncovers a part of the desktop.
+Wine before: for each pixel the two source columns and their weight were
+calculated anew, and nine interpolations made its color: two lines and one
+between them, for three colors. The line that is the lower one of a pixel is
+the upper one of the pixel below it, or the same again.
+Change: the columns are calculated once, the two source lines are kept as they
+are for these columns, and equal colors and whole positions are copied.
+Evidence: 20000 random stretches of 32 bits per pixel, with mirrored, clipped
+and shrunk pictures, give the same pixels as before. On an Atom N550: 800x600
+to 1024x600 in 34 instead of 88 ms, to 1024x768 in 67 instead of 109.
+Upstream win4wine has the same idea for Wine 11's code, with SSE2
+(win32u-faster-halftone-stretch); this one needs no SSE2.
+Scope: every program; pictures with 32 bits per pixel.
+Upstream: good: plain C, the same pixels, for every program
+---
+ dlls/win32u/dibdrv/primitives.c | 103 +++++++++++++++++++++++++---------------
+ 1 file changed, 66 insertions(+), 37 deletions(-)
+
+diff --git a/dlls/win32u/dibdrv/primitives.c b/dlls/win32u/dibdrv/primitives.c
+index e466b1d..3a44dd1 100644
+--- a/dlls/win32u/dibdrv/primitives.c
++++ b/dlls/win32u/dibdrv/primitives.c
+@@ -7513,22 +7513,61 @@ static void calc_halftone_params( const struct bitblt_coords *dst, const struct
+     }
+ }
+ 
++/* win4wine: where a pixel of each line comes from: two source pixels and the weight of the second */
++struct halftone_column
++{
++    int    x0, x1;
++    UINT32 dx;
++};
++
++/* a source line, interpolated between its pixels for each destination column */
++static void halftone_line_888( DWORD *line, const DWORD *src, const struct halftone_column *columns, int width )
++{
++    int x;
++
++    for (x = 0; x < width; x++)
++    {
++        DWORD c0 = src[columns[x].x0] & 0xffffff, c1 = src[columns[x].x1] & 0xffffff;
++        UINT32 dx = columns[x].dx;
++
++        if (!dx || c0 == c1) line[x] = c0;
++        else line[x] = linear_interpolate( c0 >> 16, c1 >> 16, dx ) << 16 |
++                       linear_interpolate( c0 >> 8, c1 >> 8, dx ) << 8 |
++                       linear_interpolate( c0, c1, dx );
++    }
++}
++
+ static void halftone_888( const dib_info *dst_dib, const struct bitblt_coords *dst,
+                           const dib_info *src_dib, const struct bitblt_coords *src )
+ {
+-    int src_ptr_dy, dst_x, dst_y, x0, x1, y0, y1;
+-    DWORD *dst_ptr, *src_ptr, *c00_ptr, *c01_ptr, *c10_ptr, *c11_ptr;
+     INT64 fixed_src_start_x, fixed_src_start_y, fixed_src_inc_x, fixed_src_inc_y, fixed_x, fixed_y;
+-    BYTE c00_r, c01_r, c10_r, c11_r;
+-    BYTE c00_g, c01_g, c10_g, c11_g;
+-    BYTE c00_b, c01_b, c10_b, c11_b;
++    int dst_x, dst_y, y0, y1, width, line_y[2];
++    struct halftone_column *columns;
+     RECT dst_rect, src_rect;
+-    UINT32 dx, dy;
+-    BYTE r, g, b;
++    DWORD *dst_ptr, *line[2], *tmp;
++    UINT32 dy;
+ 
+     calc_halftone_params( dst, src, &dst_rect, &src_rect, &fixed_src_start_x, &fixed_src_start_y,
+                           &fixed_src_inc_x, &fixed_src_inc_y );
+ 
++    /* The columns are the same in each line, and a source line is used by several lines of an
++     * enlarged picture, or as the lower one and then as the upper one. */
++    width = dst_rect.right - dst_rect.left;
++    if (width <= 0 || !(columns = malloc( width * (sizeof(*columns) + 2 * sizeof(DWORD)) ))) return;
++    line[0] = (DWORD *)(columns + width);
++    line[1] = line[0] + width;
++    line_y[0] = line_y[1] = src_rect.top - 1;
++
++    fixed_x = fixed_src_start_x;
++    for (dst_x = 0; dst_x < width; ++dst_x)
++    {
++        fixed_x = clamp64( fixed_x, (INT64)src_rect.left << 32, (INT64)(src_rect.right - 1) << 32 );
++        columns[dst_x].x0 = fixed_x >> 32;
++        columns[dst_x].x1 = clamp( columns[dst_x].x0 + 1, src_rect.left, src_rect.right - 1 );
++        columns[dst_x].dx = fixed_x;
++        fixed_x += fixed_src_inc_x;
++    }
++
+     fixed_y = fixed_src_start_y;
+     dst_ptr = get_pixel_ptr_32( dst_dib, dst_rect.left, dst_rect.top );
+     for (dst_y = 0; dst_y < dst_rect.bottom - dst_rect.top; ++dst_y)
+@@ -7538,43 +7577,33 @@ static void halftone_888( const dib_info *dst_dib, const struct bitblt_coords *d
+         y1 = clamp( y0 + 1, src_rect.top, src_rect.bottom - 1 );
+         dy = fixed_y;
+ 
+-        fixed_x = fixed_src_start_x;
+-        src_ptr = get_pixel_ptr_32( src_dib, 0, y0 );
+-        src_ptr_dy = (y1 - y0) * src_dib->stride / 4;
+-        for (dst_x = 0; dst_x < dst_rect.right - dst_rect.left; ++dst_x)
++        if (line_y[0] != y0)
+         {
+-            fixed_x = clamp64( fixed_x, (INT64)src_rect.left << 32, (INT64)(src_rect.right - 1) << 32 );
+-            x0 = fixed_x >> 32;
+-            x1 = clamp( x0 + 1, src_rect.left, src_rect.right - 1 );
+-            dx = fixed_x;
+-
+-            c00_ptr = src_ptr + x0;
+-            c01_ptr = src_ptr + x1;
+-            c10_ptr = c00_ptr + src_ptr_dy;
+-            c11_ptr = c01_ptr + src_ptr_dy;
+-            c00_r = (*c00_ptr >> 16) & 0xff;
+-            c01_r = (*c01_ptr >> 16) & 0xff;
+-            c10_r = (*c10_ptr >> 16) & 0xff;
+-            c11_r = (*c11_ptr >> 16) & 0xff;
+-            c00_g = (*c00_ptr >> 8) & 0xff;
+-            c01_g = (*c01_ptr >> 8) & 0xff;
+-            c10_g = (*c10_ptr >> 8) & 0xff;
+-            c11_g = (*c11_ptr >> 8) & 0xff;
+-            c00_b = *c00_ptr & 0xff;
+-            c01_b = *c01_ptr & 0xff;
+-            c10_b = *c10_ptr & 0xff;
+-            c11_b = *c11_ptr & 0xff;
+-            r = bilinear_interpolate( c00_r, c01_r, c10_r, c11_r, dx, dy );
+-            g = bilinear_interpolate( c00_g, c01_g, c10_g, c11_g, dx, dy );
+-            b = bilinear_interpolate( c00_b, c01_b, c10_b, c11_b, dx, dy );
+-            dst_ptr[dst_x] = ((r << 16) & 0xff0000) | ((g << 8) & 0x00ff00) | (b & 0x0000ff);
++            tmp = line[0]; line[0] = line[1]; line[1] = tmp;
++            dst_x = line_y[0]; line_y[0] = line_y[1]; line_y[1] = dst_x;
++            if (line_y[0] != y0) halftone_line_888( line[0], get_pixel_ptr_32( src_dib, 0, y0 ), columns, width );
++            line_y[0] = y0;
++        }
++        if (!dy || y0 == y1) memcpy( dst_ptr, line[0], width * sizeof(DWORD) );
++        else
++        {
++            if (line_y[1] != y1) halftone_line_888( line[1], get_pixel_ptr_32( src_dib, 0, y1 ), columns, width );
++            line_y[1] = y1;
++            for (dst_x = 0; dst_x < width; ++dst_x)
++            {
++                DWORD c0 = line[0][dst_x], c1 = line[1][dst_x];
+ 
+-            fixed_x += fixed_src_inc_x;
++                if (c0 == c1) dst_ptr[dst_x] = c0;
++                else dst_ptr[dst_x] = linear_interpolate( c0 >> 16, c1 >> 16, dy ) << 16 |
++                                      linear_interpolate( c0 >> 8, c1 >> 8, dy ) << 8 |
++                                      linear_interpolate( c0, c1, dy );
++            }
+         }
+ 
+         dst_ptr += dst_dib->stride / 4;
+         fixed_y += fixed_src_inc_y;
+     }
++    free( columns );
+ }
+ 
+ static void halftone_32( const dib_info *dst_dib, const struct bitblt_coords *dst,

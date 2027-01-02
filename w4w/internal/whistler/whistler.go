@@ -12,17 +12,19 @@ import (
 	"path/filepath"
 	"regexp"
 
-	"win4wine/w4w/internal/argparse"
+	"win4wine/w4w/internal/cli"
 	"win4wine/w4w/internal/exit"
 	"win4wine/w4w/internal/extract"
+	"win4wine/w4w/internal/files"
 	"win4wine/w4w/internal/winerun"
 )
 
 const description = `Convert the Professional visual style of Windows Whistler build 2296 for Display Properties.
 
 SOURCE is the Whistler CD's ISO, a folder with its files, or the style itself
-(I386/PRO.MS_, professional.mstheme). The converted copy goes to ASSETS/themes,
-from where new prefixes get it, and with --prefix into an existing one too.
+(I386/PRO.MS_, professional.mstheme). The converted copy goes to ASSETS/themes
+(w4w extract's output, default: .local/assets), from where new prefixes get it,
+and with --prefix into an existing one too.
 Choose it in Display Properties, on the Themes or the Appearance page.`
 
 // media is the style on the CD, which setup installs as professional.mstheme.
@@ -42,7 +44,7 @@ func isISO(file string) bool {
 
 // load is the visual style in SOURCE, unpacked; TEMPORARY is an empty folder.
 func load(source, temporary string) ([]byte, error) {
-	file, disc := source, extract.IsDir(source)
+	file, disc := source, files.IsDir(source)
 	if !disc && isISO(source) {
 		disc = true
 		// 7z makes no folder when the ISO lacks the file
@@ -103,22 +105,20 @@ func install(themes string, style, theme []byte) {
 
 // Main runs `w4w whistler-theme [--prefix PREFIX] SOURCE [ASSETS]`.
 func Main(args []string) int {
-	parser := argparse.New("w4w whistler-theme", description)
-	parser.Option(argparse.Arg{Help: "also install it into this prefix"}, "--prefix")
-	parser.Positional("source", argparse.Arg{})
-	parser.Positional("assets", argparse.Arg{Nargs: "?", Help: "w4w extract's output (default: .local/assets)"})
-	parsed, failure := parser.Parse(args)
-	if failure != nil {
-		return failure.Code
+	fs := cli.New("w4w whistler-theme", "SOURCE [ASSETS]", description)
+	prefixOption := fs.String("prefix", "", "also install it into this prefix")
+	others := cli.Parse(fs, args, 1, 2)
+	source, assets, prefix := others[0], "", *prefixOption
+	if len(others) > 1 {
+		assets = others[1]
 	}
-	source, assets, prefix := parsed.String("source"), parsed.String("assets"), parsed.String("prefix")
 	if assets == "" {
 		assets = filepath.Join(winerun.Root(), ".local/assets")
 	}
-	if !extract.Exists(source) {
+	if !files.Exists(source) {
 		return exit.Report("w4w whistler-theme", exit.Fail("%s does not exist", source))
 	}
-	if !extract.IsDir(filepath.Join(assets, "themes")) {
+	if !files.IsDir(filepath.Join(assets, "themes")) {
 		return exit.Report("w4w whistler-theme", exit.Fail("%s has no themes: run w4w extract with your XP media first", assets))
 	}
 	folders := []string{filepath.Join(assets, "themes")}
@@ -126,7 +126,7 @@ func Main(args []string) int {
 		// Wine's own folder and ours; on a file system without case both
 		// names are the same one, which is written twice.
 		for _, name := range []string{"Resources/Themes", "resources/themes"} {
-			if folder := filepath.Join(prefix, "drive_c/windows", name); extract.IsDir(folder) {
+			if folder := filepath.Join(prefix, "drive_c/windows", name); files.IsDir(folder) {
 				folders = append(folders, folder)
 			}
 		}
@@ -146,7 +146,7 @@ func Main(args []string) int {
 		return exit.Report("w4w whistler-theme", exit.Fail("%v", err))
 	}
 	var theme []byte
-	if luna := filepath.Join(assets, "themes/luna.theme"); extract.IsFile(luna) {
+	if luna := filepath.Join(assets, "themes/luna.theme"); files.IsFile(luna) {
 		text, err := os.ReadFile(luna)
 		extract.Must(err)
 		theme = themeFile(text)

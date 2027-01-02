@@ -1,6 +1,8 @@
 package extras
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -46,4 +48,41 @@ func TestMediaTypes(t *testing.T) {
 	if again := mediaTypesText(got); strings.Contains(again, "mp3") {
 		t.Errorf("again: %s", again)
 	}
+}
+
+// A class that Wine names in English gets XP's name; another name stays.
+func TestTypeNames(t *testing.T) {
+	const inf = "[AddReg]\r\nHKCR,\"exefile\",\"\",0x00000002,\"%A%\"\r\nHKCR,\"lnkfile\",\"\",0x00000002,\"%B%\"\r\n" +
+		"[Strings]\r\nA=\"Anwendung\"\r\nB=\"Verknüpfung\"\r\n"
+	got := fileTypesText(inf, "", "Windows Registry Editor Version 5.00\r\n\r\n[HKEY_CLASSES_ROOT\\exefile]\r\n@=\"Application\"\r\n\r\n"+
+		"[HKEY_CLASSES_ROOT\\lnkfile]\r\n@=\"mine\"\r\n")
+	if !strings.Contains(got, "[HKEY_CLASSES_ROOT\\exefile]\r\n@=\"Anwendung\"\r\n") || strings.Contains(got, "lnkfile") {
+		t.Error(got)
+	}
+}
+
+func TestStageHelp(t *testing.T) {
+	folder, root := t.TempDir(), t.TempDir()
+	write := func(path, text string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o777); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o666); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(folder, "windows.hlp"), "new")
+	write(filepath.Join(folder, "taskmgr.hlp"), "new")
+	write(filepath.Join(root, "windows/help/TASKMGR.HLP"), "old")
+	stageHelp(folder, root)
+	for _, name := range []string{"windows.hlp", "TASKMGR.HLP"} {
+		if data, err := os.ReadFile(filepath.Join(root, "windows/help", name)); err != nil || string(data) != "new" {
+			t.Errorf("%s: %q, %v", name, data, err)
+		}
+	}
+	if entries, err := os.ReadDir(filepath.Join(root, "windows/help")); err != nil || len(entries) != 2 {
+		t.Errorf("%d files, %v", len(entries), err)
+	}
+	stageHelp(filepath.Join(folder, "none"), root)
 }

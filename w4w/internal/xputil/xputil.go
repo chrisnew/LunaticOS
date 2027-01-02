@@ -13,7 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"win4wine/w4w/internal/pypath"
+	"win4wine/w4w/internal/files"
 	"win4wine/w4w/internal/textenc"
 	"win4wine/w4w/internal/winerun"
 )
@@ -169,7 +169,5 @@ func Which(name string) string {
 			path = found
 		}
 	}
-	resolved, err := pypath.Resolve(path)
-	Must(err)
-	return resolved
+	return files.Resolve(path)
 }

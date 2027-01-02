@@ -16,7 +16,6 @@ import (
 	"syscall"
 	"time"
 
-	"win4wine/w4w/internal/pystr"
 	"win4wine/w4w/internal/textenc"
 )
 
@@ -119,6 +118,14 @@ func Getenv(env []string, name string) (string, bool) {
 	return "", false
 }
 
+// EnvOr is this process's variable NAME, or FALLBACK when it is not set.
+func EnvOr(name, fallback string) string {
+	if value, ok := os.LookupEnv(name); ok {
+		return value
+	}
+	return fallback
+}
+
 // CalledProcessError is subprocess.CalledProcessError (check=True).
 type CalledProcessError struct {
 	Cmd    []string
@@ -127,9 +134,9 @@ type CalledProcessError struct {
 
 func (e *CalledProcessError) Error() string {
 	if e.Status < 0 {
-		return fmt.Sprintf("Command %s died with signal %d.", cmdRepr(e.Cmd), -e.Status)
+		return fmt.Sprintf("Command %s died with signal %d.", fmt.Sprintf("%q", e.Cmd), -e.Status)
 	}
-	return fmt.Sprintf("Command %s returned non-zero exit status %d.", cmdRepr(e.Cmd), e.Status)
+	return fmt.Sprintf("Command %s returned non-zero exit status %d.", fmt.Sprintf("%q", e.Cmd), e.Status)
 }
 
 // TimeoutError is subprocess.TimeoutExpired.
@@ -139,15 +146,7 @@ type TimeoutError struct {
 }
 
 func (e *TimeoutError) Error() string {
-	return fmt.Sprintf("Command %s timed out after %g seconds", cmdRepr(e.Cmd), e.Timeout.Seconds())
-}
-
-func cmdRepr(cmd []string) string {
-	items := make([]string, len(cmd))
-	for i, c := range cmd {
-		items[i] = pystr.Repr(c)
-	}
-	return "'[" + strings.Join(items, ", ") + "]'"
+	return fmt.Sprintf("Command %s timed out after %g seconds", fmt.Sprintf("%q", e.Cmd), e.Timeout.Seconds())
 }
 
 // Opts are subprocess.run's keywords.
@@ -185,7 +184,7 @@ func Run(o Opts, cmd ...string) (int, error) {
 		if !killed || kept || filepath.Base(cmd[0]) != "wine" || try == wineTries {
 			return status, err
 		}
-		fmt.Fprintf(os.Stderr, "Signal %d ended %s; running it again\n", -status, cmdRepr(cmd))
+		fmt.Fprintf(os.Stderr, "Signal %d ended %s; running it again\n", -status, fmt.Sprintf("%q", cmd))
 	}
 }
 

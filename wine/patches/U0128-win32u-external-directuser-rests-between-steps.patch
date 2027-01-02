@@ -1,0 +1,131 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] win32u, user32: Let DirectUser wait between the steps of its animations
+
+Purpose: a folder window of Windows XP opens with less work for the server.
+Wine before: DirectUser (duser.dll of XP, the tasks beside a folder) calls
+MsgWaitForMultipleObjectsEx with a timeout of 0 for as long as one of its
+animations runs, 4000 to 5400 times in the half second in which a window
+opens, and draws a step whenever GetTickCount has moved: once in 3 or 4 ms,
+where Windows' clock lets it do so once in 10 to 16 ms.
+Change: DirectUser has these calls from user32 (RegisterMessagePumpHook), so
+they are known. After four in a row with nothing there, the next ones wait up
+to 8 ms for the objects or a message; either ends the wait.
+Evidence: 130 instead of 5000 waits for each folder window; the animation is
+drawn in about 45 steps and ends as before. Folding and unfolding the tasks
+work, and nothing is asked once they have stopped.
+Scope: external shell; only calls that come through DirectUser's hook.
+Upstream: no: a brake for duser.dll of XP only
+---
+ dlls/user32/message.c        |  3 +++
+ dlls/win32u/message.c        | 34 +++++++++++++++++++++++++++++++---
+ dlls/win32u/ntuser_private.h |  2 ++
+ include/wine/win4wine.h      |  3 +++
+ 4 files changed, 39 insertions(+), 3 deletions(-)
+
+diff --git a/dlls/user32/message.c b/dlls/user32/message.c
+index 66f27b5..10a6c39 100644
+--- a/dlls/user32/message.c
++++ b/dlls/user32/message.c
+@@ -24,6 +24,7 @@
+ #include "controls.h"
+ #include "dde.h"
+ #include "wine/debug.h"
++#include "wine/win4wine.h"
+ #include "wine/exception.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(msg);
+@@ -739,6 +740,8 @@ static DWORD WINAPI real_get_queue_status( UINT flags )
+ static DWORD WINAPI real_msg_wait_for_multiple_objects_ex( DWORD count, const HANDLE *handles, DWORD timeout,
+                                                            DWORD mask, DWORD flags )
+ {
++    /* only DirectUser asks here */
++    if (!timeout && win4wine_external_shell()) flags |= WIN4WINE_MWMO_ANIMATION;
+     return NtUserMsgWaitForMultipleObjectsEx( count, handles, timeout, mask, flags );
+ }
+ 
+diff --git a/dlls/win32u/message.c b/dlls/win32u/message.c
+index 4c2f2ff..2c043ba 100644
+--- a/dlls/win32u/message.c
++++ b/dlls/win32u/message.c
+@@ -3713,6 +3713,31 @@ static HANDLE normalize_std_handle( HANDLE handle )
+     return handle;
+ }
+ 
++/* DirectUser (duser.dll, the tasks beside a folder of Windows XP) asks for
++ * messages without waiting for as long as one of its animations runs, and draws
++ * the next step as soon as the clock has moved: on Windows that is once in 10 to
++ * 16 ms, here once in 3 or 4 ms. Let it wait for its objects and messages
++ * between the steps instead, which the rest of the shell needs the time for. */
++static DWORD get_animation_rest(void)
++{
++    struct user_thread_info *data = get_user_thread_info();
++    LARGE_INTEGER now, frequency;
++
++    NtQueryPerformanceCounter( &now, &frequency );
++    if (now.QuadPart - data->last_idle_poll > frequency.QuadPart / 200) data->idle_polls = 0;
++    return data->idle_polls < 4 ? 0 : 8;
++}
++
++static void count_idle_poll( DWORD ret )
++{
++    struct user_thread_info *data = get_user_thread_info();
++    LARGE_INTEGER now;
++
++    if (ret == WAIT_TIMEOUT && data->idle_polls < 4) data->idle_polls++;
++    NtQueryPerformanceCounter( &now, NULL );
++    data->last_idle_poll = now.QuadPart;
++}
++
+ /***********************************************************************
+  *           NtUserMsgWaitForMultipleObjectsEx   (win32u.@)
+  */
+@@ -3720,7 +3745,7 @@ DWORD WINAPI NtUserMsgWaitForMultipleObjectsEx( DWORD count, const HANDLE *handl
+                                                 DWORD timeout, DWORD mask, DWORD flags )
+ {
+     HANDLE wait_handles[MAXIMUM_WAIT_OBJECTS];
+-    DWORD i;
++    DWORD i, ret;
+ 
+     if (count > MAXIMUM_WAIT_OBJECTS-1)
+     {
+@@ -3732,8 +3757,11 @@ DWORD WINAPI NtUserMsgWaitForMultipleObjectsEx( DWORD count, const HANDLE *handl
+     for (i = 0; i < count; i++) wait_handles[i] = normalize_std_handle( handles[i] );
+     wait_handles[count] = get_server_queue_handle();
+ 
+-    return wait_objects( count+1, wait_handles, timeout,
+-                         (flags & MWMO_INPUTAVAILABLE) ? mask : 0, mask, flags );
++    if (flags & WIN4WINE_MWMO_ANIMATION) timeout = get_animation_rest();
++    ret = wait_objects( count+1, wait_handles, timeout,
++                        (flags & MWMO_INPUTAVAILABLE) ? mask : 0, mask, flags );
++    if (flags & WIN4WINE_MWMO_ANIMATION) count_idle_poll( ret );
++    return ret;
+ }
+ 
+ /***********************************************************************
+diff --git a/dlls/win32u/ntuser_private.h b/dlls/win32u/ntuser_private.h
+index bb75229..89cc89f 100644
+--- a/dlls/win32u/ntuser_private.h
++++ b/dlls/win32u/ntuser_private.h
+@@ -134,6 +134,8 @@ struct user_thread_info
+     struct opengl_thread_data    *opengl_data;            /* OpenGL private thread data */
+     struct list                   known_pointers;         /* list of known pointers */
+     DWORD                         foreground_time;        /* win4wine: when the thread last made one of its windows the foreground window */
++    LONGLONG                      last_idle_poll;         /* win4wine: when DirectUser last asked for a message without waiting */
++    UINT                          idle_polls;             /* win4wine: how often it did in a row, with nothing there, up to 4 */
+ };
+ 
+ extern struct user_thread_info *get_user_thread_info(void);
+diff --git a/include/wine/win4wine.h b/include/wine/win4wine.h
+index b4c341a..395b856 100644
+--- a/include/wine/win4wine.h
++++ b/include/wine/win4wine.h
+@@ -26,6 +26,9 @@ enum win4wine_shell
+     WIN4WINE_SHELL_OTHER,
+ };
+ 
++/* NtUserMsgWaitForMultipleObjectsEx: DirectUser asks, between the steps of its animations */
++#define WIN4WINE_MWMO_ANIMATION 0x40000000
++
+ /* NAME is WIN4WINE_SHELL's value, LEN characters */
+ #define WIN4WINE_SHELL_KIND(name, len) \
+     (win4wine_shell_name_is( (name), (len), "win7" ) ? WIN4WINE_SHELL_WIN7 : \

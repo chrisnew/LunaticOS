@@ -18,20 +18,18 @@ import (
 	"strings"
 	"time"
 
-	"win4wine/w4w/internal/argparse"
-	"win4wine/w4w/internal/etree"
+	"win4wine/w4w/internal/cli"
 	"win4wine/w4w/internal/exit"
+	"win4wine/w4w/internal/files"
+	"win4wine/w4w/internal/jsonfile"
+	"win4wine/w4w/internal/number"
 	"win4wine/w4w/internal/pins"
 	"win4wine/w4w/internal/pixbuf"
-	"win4wine/w4w/internal/pyint"
-	"win4wine/w4w/internal/pyjson"
-	"win4wine/w4w/internal/pypath"
-	"win4wine/w4w/internal/pyshutil"
-	"win4wine/w4w/internal/pystr"
 	"win4wine/w4w/internal/samefile"
 	"win4wine/w4w/internal/textenc"
 	"win4wine/w4w/internal/winerun"
 	"win4wine/w4w/internal/xattr"
+	"win4wine/w4w/internal/xmltree"
 	"win4wine/w4w/internal/xpmedia"
 	"win4wine/w4w/internal/xpreg"
 	"win4wine/w4w/internal/xputil"
@@ -173,7 +171,7 @@ func AccessoryLink(assets, prefix, kind, name string) string {
 		for _, old := range oldAccessoryLinks {
 			if strings.HasSuffix(old, "/"+name) {
 				path := filepath.Join(progs, old)
-				must(pyshutil.Unlink(path))
+				files.Remove(path)
 				for _, parent := range []string{filepath.Dir(path), filepath.Dir(filepath.Dir(path))} {
 					_ = os.Remove(parent) // rmdir; an OSError is ignored
 				}
@@ -224,7 +222,7 @@ func saveShortcuts(wine, prefix string, env []string, lines string) {
 	linkEnv := winerun.Env(env, "WINEDLLOVERRIDES="+overrides+"winemenubuilder.exe=d", "WINEPREFIX="+prefix)
 	out, errOut, status := xputil.Capture(linkEnv, 120*time.Second, &lines, false, wine, helper)
 	failed := false
-	for _, item := range pystr.SplitLines(out) {
+	for _, item := range textenc.Lines(out) {
 		if strings.HasPrefix(item, "fail ") {
 			failed = true
 		}
@@ -234,7 +232,7 @@ func saveShortcuts(wine, prefix string, env []string, lines string) {
 		if strings.Count(lines, "\n") > 1 {
 			link += " and others"
 		}
-		panic(fmt.Errorf("Could not create %s: %s %s", link, pystr.Strip(out), pystr.Strip(errOut)))
+		panic(fmt.Errorf("Could not create %s: %s %s", link, strings.TrimSpace(out), strings.TrimSpace(errOut)))
 	}
 }
 
@@ -378,13 +376,13 @@ func wineLib(wine string) string {
 // patched is whether WINE was built with win4wine's patches (wine/build.sh):
 // it brings its themed controls module.
 func patched(wine string) bool {
-	return pyshutil.IsFile(filepath.Join(wineLib(wine), "i386-windows/win4wine-controls.dll"))
+	return files.IsFile(filepath.Join(wineLib(wine), "i386-windows/win4wine-controls.dll"))
 }
 
 // WineArch is the WINEARCH of a new prefix for WINE: win64, or win32 for a Wine
 // built for 32-bit machines only (wine/build.sh on i386).
 func WineArch(wine string) string {
-	if lib := wineLib(wine); pyshutil.IsDir(filepath.Join(lib, "i386-unix")) && !pyshutil.IsDir(filepath.Join(lib, "x86_64-unix")) {
+	if lib := wineLib(wine); files.IsDir(filepath.Join(lib, "i386-unix")) && !files.IsDir(filepath.Join(lib, "x86_64-unix")) {
 		return "win32"
 	}
 	return "win64"
@@ -455,7 +453,7 @@ func same(source, target string) bool { return samefile.Same(source, target) }
 
 // replace copies SOURCE to TARGET through TEMP, renamed over TARGET.
 func replaceVia(source, temp, target string) {
-	must(pyshutil.CopyFile(source, temp))
+	files.Copy(source, temp)
 	must(os.Rename(temp, target))
 }
 
@@ -467,7 +465,7 @@ func Stage(prefix string) {
 	for _, name := range Native {
 		source := filepath.Join(prefix, "drive_c/xp/native", name+".dll")
 		target := filepath.Join(system, name+".dll")
-		if pyshutil.IsFile(source) && !same(source, target) {
+		if files.IsFile(source) && !same(source, target) {
 			replaceVia(source, filepath.Join(system, "."+name+".xp"), target)
 		}
 	}
@@ -476,56 +474,51 @@ func Stage(prefix string) {
 	// (helpers/iexplore.c), which opens the Linux browser.
 	ie := filepath.Join(prefix, "drive_c/xp/ie")
 	var sources []string
-	if pyshutil.IsFile(filepath.Join(ie, "iexplore.exe")) {
-		entries, err := pyshutil.ScanDir(ie)
-		must(err)
-		for _, e := range entries {
-			sources = append(sources, filepath.Join(ie, e.Name()))
-		}
-		sources = pyshutil.Sorted(sources)
-	} else if p := filepath.Join(prefix, "drive_c/xp/bin/iexplore.exe"); pyshutil.IsFile(p) {
+	if files.IsFile(filepath.Join(ie, "iexplore.exe")) {
+		sources = files.List(ie)
+	} else if p := filepath.Join(prefix, "drive_c/xp/bin/iexplore.exe"); files.IsFile(p) {
 		sources = []string{p}
 	}
 	for _, folder := range winerun.ProgramFiles(prefix) {
 		target := filepath.Join(folder, "Internet Explorer")
-		if !pyshutil.IsDir(target) {
+		if !files.IsDir(target) {
 			continue
 		}
 		for _, source := range sources {
 			if !same(source, filepath.Join(target, filepath.Base(source))) {
-				must(pyshutil.CopyFile(source, filepath.Join(target, filepath.Base(source))))
+				files.Copy(source, filepath.Join(target, filepath.Base(source)))
 			}
 		}
 	}
 	// XP has imgutil.dll in system32. mshtml.dll loads it by its name alone to
 	// decode PNG pictures, so outside iexplore.exe's folder it was not found:
 	// Display Properties' Desktop tab did not show a PNG wallpaper.
-	if source := filepath.Join(ie, "imgutil.dll"); pyshutil.IsFile(source) && !same(source, filepath.Join(system, "imgutil.dll")) {
+	if source := filepath.Join(ie, "imgutil.dll"); files.IsFile(source) && !same(source, filepath.Join(system, "imgutil.dll")) {
 		replaceVia(source, filepath.Join(system, ".imgutil.xp"), filepath.Join(system, "imgutil.dll"))
 	}
 	// XP's shell32 runs Control Panel items with C:\windows\rundll32.exe.
 	windows := filepath.Join(prefix, "drive_c/windows")
-	if pyshutil.IsFile(filepath.Join(system, "rundll32.exe")) && !pyshutil.IsFile(filepath.Join(windows, "rundll32.exe")) {
-		must(pyshutil.CopyFile(filepath.Join(system, "rundll32.exe"), filepath.Join(windows, "rundll32.exe")))
+	if files.IsFile(filepath.Join(system, "rundll32.exe")) && !files.IsFile(filepath.Join(windows, "rundll32.exe")) {
+		files.Copy(filepath.Join(system, "rundll32.exe"), filepath.Join(windows, "rundll32.exe"))
 	}
 	// ... and with XP's common controls 6 beside it, which Wine patch 0149 lets
 	// shell processes load from their own folder: Luna tabs and buttons.
 	xpControls := filepath.Join(prefix, "drive_c/xp/comctl32.dll")
-	if pyshutil.IsFile(xpControls) && pyshutil.IsFile(filepath.Join(prefix, ".patched-wine")) {
+	if files.IsFile(xpControls) && files.IsFile(filepath.Join(prefix, ".patched-wine")) {
 		target := filepath.Join(windows, "comctl32.dll")
 		if !same(xpControls, target) {
-			must(pyshutil.CopyFile(xpControls, target))
+			files.Copy(xpControls, target)
 		}
 	}
 	// XP's Display Properties and the shell style of the task pane (classic theme).
 	for _, name := range append(append([]string(nil), CPL...), "shellstyle.dll") {
 		source := filepath.Join(prefix, "drive_c/xp/native", name)
 		target := filepath.Join(system, name)
-		if pyshutil.IsFile(source) && !same(source, target) {
+		if files.IsFile(source) && !same(source, target) {
 			replaceVia(source, filepath.Join(system, "."+name+".xp"), target)
 		}
 	}
-	if pyshutil.IsFile(filepath.Join(prefix, ".patched-wine")) {
+	if files.IsFile(filepath.Join(prefix, ".patched-wine")) {
 		return
 	}
 	// Wine's x86 common controls 6 assembly can be loaded only as native in
@@ -533,10 +526,10 @@ func Stage(prefix string) {
 	// shell's modules fall back to XP's v6 in syswow64. 32-bit Wine programs
 	// still get Wine's builtin comctl32 (load order "b").
 	winsxs := filepath.Join(prefix, "drive_c/windows/winsxs")
-	paths := append(pyshutil.Glob(winsxs, "x86_microsoft.windows.common-controls_*_6.0.*"),
-		pyshutil.Glob(filepath.Join(winsxs, "manifests"), "x86_microsoft.windows.common-controls_*_6.0.*")...)
+	paths := append(files.Glob(winsxs, "x86_microsoft.windows.common-controls_*_6.0.*"),
+		files.Glob(filepath.Join(winsxs, "manifests"), "x86_microsoft.windows.common-controls_*_6.0.*")...)
 	for _, path := range paths {
-		if pyshutil.IsDir(path) {
+		if files.IsDir(path) {
 			must(os.RemoveAll(path))
 		} else {
 			must(os.Remove(path))
@@ -631,15 +624,13 @@ func wineEnv(prefix string, more ...string) []string {
 // session marks its own folders, never the user's Linux ones).
 func XPDefaults(assets, prefix, wine string, folders bool) {
 	media := filepath.Join(assets, "media")
-	if pyshutil.IsDir(media) {
+	if files.IsDir(media) {
 		target := filepath.Join(prefix, "drive_c/windows/Media")
-		if err := os.Mkdir(target, 0o777); err != nil && !pyshutil.IsDir(target) {
+		if err := os.Mkdir(target, 0o777); err != nil && !files.IsDir(target) {
 			panic(err)
 		}
-		entries, err := pyshutil.ScanDir(media)
-		must(err)
-		for _, wav := range entries {
-			must(pyshutil.CopyFile(filepath.Join(media, wav.Name()), filepath.Join(target, wav.Name())))
+		for _, wav := range files.List(media) {
+			files.Copy(wav, filepath.Join(target, filepath.Base(wav)))
 		}
 	}
 	// Every class XP's shell32 registers itself (its REGINST: Namespace Walker for
@@ -652,7 +643,7 @@ func XPDefaults(assets, prefix, wine string, folders bool) {
 		XPRegistrations(assets)}
 	inf := filepath.Join(assets, "inf")
 	userExplorer := strings.ReplaceAll(explorerKey, "SOFTWARE", "Software")
-	if pyshutil.IsFile(filepath.Join(inf, "hivedef.inf")) {
+	if files.IsFile(filepath.Join(inf, "hivedef.inf")) {
 		hivedef := readINF(filepath.Join(inf, "hivedef.inf"))
 		// Not "User Shell Folders": the user's folders are their Linux ones.
 		texts = append(texts, xpreg.HiveEntries(hivedef, "HKCU", []string{"AppEvents", `Control Panel\Sound`, userExplorer},
@@ -672,7 +663,7 @@ func XPDefaults(assets, prefix, wine string, folders bool) {
 		keys = append(keys, explorerKey+`\`+key)
 	}
 	texts = append(texts, xpreg.HiveEntries(reginst(shell32, encoding), "HKLM", keys, xpreg.Options{Extra: module("shell32.dll")}))
-	if pyshutil.IsFile(filepath.Join(inf, "hivesft.inf")) {
+	if files.IsFile(filepath.Join(inf, "hivesft.inf")) {
 		hivesft := readINF(filepath.Join(inf, "hivesft.inf"))
 		// Controls Folder\Desk: with its page handler, XP's Display Properties
 		// applies visual styles and color schemes (themeui's ApplyPressed).
@@ -688,9 +679,9 @@ func XPDefaults(assets, prefix, wine string, folders bool) {
 	// without it, clicking Run... tries to create a shortcut instead.
 	texts = append(texts, XPRegistrations(assets))
 	shimgvw := filepath.Join(assets, "shell/shimgvw.dll")
-	if pyshutil.IsFile(shimgvw) {
+	if files.IsFile(shimgvw) {
 		native := filepath.Join(prefix, "drive_c/xp/native")
-		must(pyshutil.CopyFile(shimgvw, filepath.Join(native, "shimgvw.dll")))
+		files.Copy(shimgvw, filepath.Join(native, "shimgvw.dll"))
 		text := reginst(shimgvw, "")
 		for _, root := range []string{"HKCR", "HKLM"} {
 			texts = append(texts, xpreg.HiveEntries(text, root, []string{""}, xpreg.Options{Extra: module("shimgvw.dll")}))
@@ -704,7 +695,7 @@ func XPDefaults(assets, prefix, wine string, folders bool) {
 			r.Add(`HKCU\Software\Wine\AppDefaults\`+program+`\DllOverrides`, "shimgvw", "native,builtin")
 		}
 		texts = append(texts, r.Text())
-		must(pyshutil.CopyFile(shimgvw, filepath.Join(winerun.System(prefix), "shimgvw.dll")))
+		files.Copy(shimgvw, filepath.Join(winerun.System(prefix), "shimgvw.dll"))
 	}
 	// Wine's Unix root folder is not one of XP's desktop items; XP's Explorer
 	// reads these keys for its two Start menu styles (as win4wine's prefix).
@@ -717,15 +708,15 @@ func XPDefaults(assets, prefix, wine string, folders bool) {
 	// from XP's user32.dll as data (win4wine patch 0141), under a name that is
 	// not taken for the loaded user32.
 	user32 := filepath.Join(assets, "resources/user32.dll")
-	if pyshutil.IsFile(user32) {
+	if files.IsFile(user32) {
 		must(os.MkdirAll(filepath.Join(prefix, "drive_c/xp/res"), 0o777))
-		must(pyshutil.CopyFile(user32, filepath.Join(prefix, "drive_c/xp/res/user32-xp.dll")))
+		files.Copy(user32, filepath.Join(prefix, "drive_c/xp/res/user32-xp.dll"))
 	}
 	env := wineEnv(prefix)
 	xputil.Regedit(wine, env, "defaults.reg", nil, texts...)
 	// shimgvw's image preview control ("Preview Class") is in its ATL registry
 	// script, which only its DllRegisterServer applies, as XP's setup ran it.
-	if pyshutil.IsFile(shimgvw) {
+	if files.IsFile(shimgvw) {
 		// It writes a printto command only where there is none, and Wine before
 		// patch 0167 stored half of it: those go first.
 		var b strings.Builder
@@ -742,9 +733,8 @@ func XPDefaults(assets, prefix, wine string, folders bool) {
 	home := filepath.Join(prefix, "drive_c/users", User())
 	if folders {
 		for _, f := range folderInis {
-			path, err := pypath.Resolve(filepath.Join(home, f.folder))
-			must(err)
-			if !pyshutil.IsDir(path) {
+			path := files.Resolve(filepath.Join(home, f.folder))
+			if !files.IsDir(path) {
 				continue
 			}
 			ini := filepath.Join(path, "desktop.ini")
@@ -752,7 +742,8 @@ func XPDefaults(assets, prefix, wine string, folders bool) {
 			text := folderIni(f.name, f.iconFile, index)
 			// Ours from an earlier version is updated; the user's own is left alone.
 			var old []byte
-			if pyshutil.Exists(ini) {
+			if files.Exists(ini) {
+				var err error
 				old, err = os.ReadFile(ini)
 				must(err)
 			}
@@ -765,7 +756,7 @@ func XPDefaults(assets, prefix, wine string, folders bool) {
 		}
 	}
 	// XP's icon cache keeps the folders' old icons: it is rebuilt.
-	must(pyshutil.Unlink(filepath.Join(home, "AppData/Local/IconCache.db")))
+	files.Remove(filepath.Join(home, "AppData/Local/IconCache.db"))
 	SaveShortcut(wine, prefix, env, AccessoryLink(assets, prefix, "communications", "Network Connections.lnk"),
 		`C:\xp\bin\xptray.exe`, "connections", `C:\xp\bin`, `C:\xp\tray\netshell.dll`,
 		"View and manage network connections")
@@ -796,13 +787,13 @@ func writeLatin1(path, text string) error {
 func UpdatePrefix(prefix, wine string) bool {
 	env := wineEnv(prefix, "WINEDLLOVERRIDES=mscoree=")
 	stamp, _ := os.ReadFile(filepath.Join(prefix, ".update-timestamp"))
-	last := pystr.Strip(string(stamp))
+	last := strings.TrimSpace(string(stamp))
 	inf, err := os.Stat(filepath.Join(filepath.Dir(filepath.Dir(xputil.Which(wine))), "share/wine/wine.inf"))
 	if err == nil && !strings.HasPrefix(last, "disable") && last != fmt.Sprint(inf.ModTime().Unix()) {
 		xputil.Run(env, false, 0, wine, "wineboot", "--init")
 		return true
 	}
-	if build, err := os.ReadFile(filepath.Join(prefix, ieMarker)); err != nil || pystr.Strip(string(build)) != WineBuild(wine) {
+	if build, err := os.ReadFile(filepath.Join(prefix, ieMarker)); err != nil || strings.TrimSpace(string(build)) != WineBuild(wine) {
 		xputil.Run(env, false, 0, wine, "wineboot", "-u")
 		return true
 	}
@@ -825,19 +816,17 @@ func MarkBuild(prefix, wine string) {
 // beside the shell's iexplore.exe.
 func IEFiles(assets, prefix string) {
 	source := filepath.Join(assets, "ie")
-	if !pyshutil.IsFile(filepath.Join(source, "iexplore.exe")) {
+	if !files.IsFile(filepath.Join(source, "iexplore.exe")) {
 		return
 	}
 	ie := filepath.Join(prefix, "drive_c/xp/ie")
 	must(os.MkdirAll(ie, 0o777))
-	entries, err := pyshutil.ScanDir(source)
-	must(err)
-	for _, e := range entries {
-		must(pyshutil.CopyFile(filepath.Join(source, e.Name()), filepath.Join(ie, e.Name())))
+	for _, path := range files.List(source) {
+		files.Copy(path, filepath.Join(ie, filepath.Base(path)))
 	}
 	controls := filepath.Join(prefix, "drive_c/xp/comctl32.dll")
-	if pyshutil.IsFile(controls) {
-		must(pyshutil.CopyFile(controls, filepath.Join(ie, "comctl32.dll")))
+	if files.IsFile(controls) {
+		files.Copy(controls, filepath.Join(ie, "comctl32.dll"))
 	}
 }
 
@@ -845,7 +834,7 @@ func IEFiles(assets, prefix string) {
 // engine registers itself, as XP's setup does (regsvr32). After UpdatePrefix,
 // which registers Wine's own mshtml and wmp, and after IEFiles and Stage.
 func InstallIE(assets, prefix, wine string) {
-	if !pyshutil.IsFile(filepath.Join(assets, "ie/iexplore.exe")) {
+	if !files.IsFile(filepath.Join(assets, "ie/iexplore.exe")) {
 		return
 	}
 	env := wineEnv(prefix, "WINEDLLOVERRIDES=mscoree=")
@@ -888,26 +877,24 @@ var wmpRegister = []string{"wmp.dll", "wmpdxm.dll", "wmpshell.dll", "wmpasf.dll"
 // through XP's wmvcore.dll and its decoder DMOs (wmadmod.dll, wmvdmod.dll).
 func installWMP(assets, prefix, wine string, env []string) {
 	source := filepath.Join(assets, "wmp")
-	if !pyshutil.IsFile(filepath.Join(source, "wmplayer.exe")) {
+	if !files.IsFile(filepath.Join(source, "wmplayer.exe")) {
 		return
 	}
-	entries, err := pyshutil.ScanDir(source)
-	must(err)
 	for _, folder := range winerun.ProgramFiles(prefix) {
 		target := filepath.Join(folder, "Windows Media Player")
 		must(os.MkdirAll(target, 0o777))
-		for _, e := range entries {
-			must(pyshutil.CopyFile(filepath.Join(source, e.Name()), filepath.Join(target, e.Name())))
+		for _, path := range files.List(source) {
+			files.Copy(path, filepath.Join(target, filepath.Base(path)))
 		}
 	}
 	// wmplayer.exe looks for setup_wm.exe in the current directory and the system
 	// directories (XP's setup puts it in system32), not beside itself, and quits
 	// silently when it is not there. The 32-bit player's system directory is syswow64.
-	must(pyshutil.CopyFile(filepath.Join(source, "setup_wm.exe"), filepath.Join(winerun.System(prefix), "setup_wm.exe")))
+	files.Copy(filepath.Join(source, "setup_wm.exe"), filepath.Join(winerun.System(prefix), "setup_wm.exe"))
 	r := NewReg()
 	var natives []string
-	for _, p := range pyshutil.Glob(source, "*.dll") {
-		natives = append(natives, strings.TrimSuffix(filepath.Base(p), pypath.Suffix(p)))
+	for _, p := range files.Glob(source, "*.dll") {
+		natives = append(natives, strings.TrimSuffix(filepath.Base(p), filepath.Ext(p)))
 	}
 	r.Add(`HKCU\Software\Wine\DllOverrides`, "wmplayer.exe", "native")
 	for _, program := range []string{"wmplayer.exe", "setup_wm.exe", "unregmp2.exe", "mplayer2.exe", "regsvr32.exe"} {
@@ -994,13 +981,13 @@ func WineBuild(wine string) string {
 	}
 	// "+media4": IE6, Windows Media Player 9 and its Start menu integration,
 	// and (4) XP's decoder DMOs registered for the player.
-	if patches := filepath.Join(install, "win4wine-patches"); pyshutil.IsFile(patches) {
+	if patches := filepath.Join(install, "win4wine-patches"); files.IsFile(patches) {
 		text, err := xputil.ReadText(patches)
 		must(err)
-		return pystr.Strip(text) + "+media4" + inf
+		return strings.TrimSpace(text) + "+media4" + inf
 	}
 	out, _, _ := xputil.Capture(nil, 0, nil, false, wine, "--version")
-	return pystr.Strip(out) + "+media4" + inf
+	return strings.TrimSpace(out) + "+media4" + inf
 }
 
 // wallpaper is wallpaper(assets, prefix, size): XP converts its JPEG
@@ -1009,7 +996,7 @@ func WineBuild(wine string) string {
 func wallpaper(assets, prefix string, size []int) {
 	source := filepath.Join(assets, "web/wallpaper/bliss.jpg")
 	target := filepath.Join(prefix, "drive_c/users", User(), "AppData/Local/Microsoft/Wallpaper1.bmp")
-	if !pyshutil.IsFile(source) {
+	if !files.IsFile(source) {
 		return
 	}
 	must(os.MkdirAll(filepath.Dir(target), 0o777))
@@ -1024,10 +1011,10 @@ func wallpaper(assets, prefix string, size []int) {
 	must(image.SaveBMP(target))
 	bliss := filepath.Join(prefix, "drive_c/windows/Web/Wallpaper/Bliss.jpg")
 	must(os.MkdirAll(filepath.Dir(bliss), 0o777))
-	must(pyshutil.CopyFile(source, bliss))
+	files.Copy(source, bliss)
 	// XP's "Windows XP" theme (Luna.theme) names %WinDir%web\wallpaper\Bliss.bmp.
 	bmp := strings.TrimSuffix(bliss, ".jpg") + ".bmp"
-	if !pyshutil.IsFile(bmp) {
+	if !files.IsFile(bmp) {
 		image, err := pixbuf.LoadJPEG(source)
 		must(err)
 		must(image.SaveBMP(bmp))
@@ -1035,20 +1022,15 @@ func wallpaper(assets, prefix string, size []int) {
 }
 
 func create(assets, prefix, wine string) error {
-	assets, err := pypath.ResolveStrict(assets)
-	if err != nil {
-		return err
-	}
-	prefix, err = pypath.Resolve(prefix)
-	must(err)
-	if pyshutil.Exists(prefix) {
+	assets, prefix = files.ResolveExisting(assets), files.Resolve(prefix)
+	if files.Exists(prefix) {
 		return exit.Fail("Refusing existing prefix: %s (./xp.sh reset to start over)", prefix)
 	}
-	if !pyshutil.IsFile(filepath.Join(assets, "windows/explorer.exe")) {
+	if !files.IsFile(filepath.Join(assets, "windows/explorer.exe")) {
 		return exit.Fail("Incomplete XP assets: run the extraction first")
 	}
 	for _, helper := range []string{"theme-settings.exe", "startmenu.exe", "xptray.exe", "linux-launch.exe", "linux-links.exe"} {
-		if !pyshutil.IsFile(filepath.Join(bin(), helper)) {
+		if !files.IsFile(filepath.Join(bin(), helper)) {
 			return exit.Fail("Missing %s: run helpers/build.sh first", helper)
 		}
 	}
@@ -1070,86 +1052,84 @@ func create(assets, prefix, wine string) error {
 	xputil.Run(env, true, 0, wineserver, "-w")
 	windows := filepath.Join(prefix, "drive_c/windows")
 	system := winerun.System(prefix)
-	if !pyshutil.IsDir(system) || winerun.Is32(prefix) != (WineArch(wine) == "win32") {
+	if !files.IsDir(system) || winerun.Is32(prefix) != (WineArch(wine) == "win32") {
 		return exit.Fail("The prefix has not the architecture of its Wine")
 	}
 
 	fmt.Println("* Copying the XP shell files...")
 	xp := filepath.Join(prefix, "drive_c/xp")
 	must(os.MkdirAll(filepath.Join(xp, "native"), 0o777))
-	must(pyshutil.CopyTree(bin(), filepath.Join(xp, "bin"), false))
-	must(pyshutil.CopyFile(filepath.Join(assets, "windows/explorer.exe"), filepath.Join(xp, "xp-explorer.exe")))
-	if pyshutil.IsDir(filepath.Join(assets, "tray")) {
-		must(pyshutil.CopyTree(filepath.Join(assets, "tray"), filepath.Join(xp, "tray"), false))
+	files.CopyTree(bin(), filepath.Join(xp, "bin"))
+	files.Copy(filepath.Join(assets, "windows/explorer.exe"), filepath.Join(xp, "xp-explorer.exe"))
+	if files.IsDir(filepath.Join(assets, "tray")) {
+		files.CopyTree(filepath.Join(assets, "tray"), filepath.Join(xp, "tray"))
 	}
-	dlls := append(append(pyshutil.Glob(filepath.Join(assets, "system32"), "*.dll"),
-		pyshutil.Glob(filepath.Join(assets, "cpl"), "*")...), pyshutil.Glob(filepath.Join(assets, "shell"), "*")...)
+	dlls := append(append(files.Glob(filepath.Join(assets, "system32"), "*.dll"),
+		files.Glob(filepath.Join(assets, "cpl"), "*")...), files.Glob(filepath.Join(assets, "shell"), "*")...)
 	for _, dll := range dlls {
-		must(pyshutil.CopyFile(dll, filepath.Join(xp, "native", filepath.Base(dll))))
+		files.Copy(dll, filepath.Join(xp, "native", filepath.Base(dll)))
 	}
-	for _, font := range pyshutil.Glob(filepath.Join(assets, "fonts"), "*") {
-		must(pyshutil.CopyFile(font, filepath.Join(windows, "Fonts", filepath.Base(font))))
+	for _, font := range files.Glob(filepath.Join(assets, "fonts"), "*") {
+		files.Copy(font, filepath.Join(windows, "Fonts", filepath.Base(font)))
 	}
-	if pyshutil.Exists(filepath.Join(assets, "themes")) {
+	if files.Exists(filepath.Join(assets, "themes")) {
 		// Into Wine's own folder (windows/resources/themes, lower case): on Linux
 		// a second "Resources/Themes" folder would hide one of the two from
 		// XP's Display Properties, which list the folder.
 		themes := filepath.Join(windows, "resources/themes")
-		if !pyshutil.IsDir(themes) && pyshutil.IsDir(filepath.Join(windows, "Resources/Themes")) {
+		if !files.IsDir(themes) && files.IsDir(filepath.Join(windows, "Resources/Themes")) {
 			themes = filepath.Join(windows, "Resources/Themes")
 		}
-		must(pyshutil.CopyTree(filepath.Join(assets, "themes"), themes, true))
+		files.CopyTree(filepath.Join(assets, "themes"), themes)
 	}
 	// XP's common controls 6 (SP3's 6.0.2600.5512): XP's taskbar and toolbars need it.
 	// With win4wine's Wine (patch 0149) XP Explorer takes it from beside itself and
 	// the assembly goes in winsxs as win4wine does; with a stock Wine, XP's v6
 	// replaces comctl32 in syswow64 for XP Explorer (stage() drops Wine's x86 v6).
-	for _, manifest := range pyshutil.Rglob(filepath.Join(assets, "sxs"), "controls.man") {
-		root, err := etree.Parse(manifest)
+	for _, manifest := range files.RGlob(filepath.Join(assets, "sxs"), "controls.man") {
+		root, err := xmltree.Read(manifest)
 		must(err)
 		identity := root.Find("{urn:schemas-microsoft-com:asm.v1}assemblyIdentity")
 		dll := filepath.Join(filepath.Dir(manifest), "comctl32.dll")
-		if identity == nil || !pyshutil.IsFile(dll) {
+		if identity == nil || !files.IsFile(dll) {
 			continue
 		}
-		arch, _ := identity.Get("processorArchitecture")
-		version, _ := identity.Get("version")
-		name, _ := identity.Get("name")
-		if arch != "x86" || version != "6.0.2600.5512" || name != "Microsoft.Windows.Common-Controls" {
+		if identity.Get("processorArchitecture") != "x86" || identity.Get("version") != "6.0.2600.5512" ||
+			identity.Get("name") != "Microsoft.Windows.Common-Controls" {
 			continue
 		}
-		must(pyshutil.CopyFile(dll, filepath.Join(xp, "comctl32.dll")))
+		files.Copy(dll, filepath.Join(xp, "comctl32.dll"))
 		if win4wine {
 			name := "x86_microsoft.windows.common-controls_6595b64144ccf1df_6.0.2600.5512_none_deadbeef"
 			must(os.MkdirAll(filepath.Join(windows, "winsxs", name), 0o777))
-			must(pyshutil.CopyFile(dll, filepath.Join(windows, "winsxs", name, "comctl32.dll")))
-			if err := os.Mkdir(filepath.Join(windows, "winsxs/manifests"), 0o777); err != nil && !pyshutil.IsDir(filepath.Join(windows, "winsxs/manifests")) {
+			files.Copy(dll, filepath.Join(windows, "winsxs", name, "comctl32.dll"))
+			if err := os.Mkdir(filepath.Join(windows, "winsxs/manifests"), 0o777); err != nil && !files.IsDir(filepath.Join(windows, "winsxs/manifests")) {
 				panic(err)
 			}
-			must(pyshutil.CopyFile(manifest, filepath.Join(windows, "winsxs/manifests", name+".manifest")))
+			files.Copy(manifest, filepath.Join(windows, "winsxs/manifests", name+".manifest"))
 		} else {
-			must(pyshutil.CopyFile(dll, filepath.Join(xp, "native/comctl32.dll")))
+			files.Copy(dll, filepath.Join(xp, "native/comctl32.dll"))
 		}
 	}
 	if win4wine {
 		must(xputil.WriteText(filepath.Join(prefix, ".patched-wine"), "1\n"))
 		lib := wineLib(wine)
 		if !winerun.Is32(prefix) {
-			must(pyshutil.CopyFile(filepath.Join(lib, "x86_64-windows/win4wine-controls.dll"), filepath.Join(windows, "system32/win4wine-controls.dll")))
+			files.Copy(filepath.Join(lib, "x86_64-windows/win4wine-controls.dll"), filepath.Join(windows, "system32/win4wine-controls.dll"))
 		}
-		must(pyshutil.CopyFile(filepath.Join(lib, "i386-windows/win4wine-controls.dll"), filepath.Join(system, "win4wine-controls.dll")))
+		files.Copy(filepath.Join(lib, "i386-windows/win4wine-controls.dll"), filepath.Join(system, "win4wine-controls.dll"))
 	}
 	home := filepath.Join(prefix, "dosdevices/h:")
-	if !pyshutil.Exists(home) {
+	if !files.Exists(home) {
 		userHome, err := os.UserHomeDir()
 		must(err)
 		must(os.Symlink(userHome, home))
 	}
 	pictures := filepath.Join(prefix, "drive_c/ProgramData/Microsoft/User Account Pictures")
 	picture := filepath.Join(assets, "pictures/chess.bmp")
-	if pyshutil.IsFile(picture) {
+	if files.IsFile(picture) {
 		must(os.MkdirAll(pictures, 0o777))
-		must(pyshutil.CopyFile(picture, filepath.Join(pictures, User()+".bmp")))
+		files.Copy(picture, filepath.Join(pictures, User()+".bmp"))
 	}
 	wallpaper(assets, prefix, nil)
 
@@ -1186,8 +1166,8 @@ func create(assets, prefix, wine string) error {
 	Stage(prefix)
 	wineRun(nil, `C:\xp\bin\startmenu.exe`, "panel")
 	wineRun(nil, `C:\xp\bin\startmenu.exe`, "webview")
-	config := pyjson.NewObject("assets", assets, "wine", wine, "language", lang)
-	must(xputil.WriteText(filepath.Join(prefix, "xp-shell.json"), pyjson.DumpsIndent(config, 2)+"\n"))
+	config := jsonfile.Object{"assets": assets, "wine": wine, "language": lang}
+	must(xputil.WriteText(filepath.Join(prefix, "xp-shell.json"), jsonfile.Text(config)))
 
 	fmt.Println("* XP's sounds, Explorer settings and image previews...")
 	XPDefaults(assets, prefix, wine, true)
@@ -1215,27 +1195,9 @@ func writeUTF16(path, text string) error {
 	return textenc.WriteUTF16(path, text)
 }
 
-func loadConfig(prefix string) *pyjson.Object {
-	o, err := pyjson.LoadObject(filepath.Join(prefix, "xp-shell.json"))
-	must(err)
-	return o
-}
-
-func configString(o *pyjson.Object, key string) string {
-	v, ok := o.Get(key)
-	if !ok {
-		panic(fmt.Errorf("KeyError: %s", pystr.Repr(key)))
-	}
-	s, ok := v.(string)
-	if !ok {
-		panic(fmt.Errorf("TypeError: %s is not a string", key))
-	}
-	return s
-}
-
 func arg(args []string, i int) string {
 	if i >= len(args) {
-		panic(fmt.Errorf("IndexError: list index out of range"))
+		panic(fmt.Errorf("an argument is missing after %s", args[0]))
 	}
 	return args[i]
 }
@@ -1253,59 +1215,47 @@ func Main(args []string) int {
 		return 0
 	case "--defaults":
 		// --defaults PREFIX [--wine WINE]: XP's shell defaults on an existing prefix
-		prefix, err := pypath.ResolveStrict(arg(args, 1))
-		must(err)
-		info := loadConfig(prefix)
+		prefix := files.ResolveExisting(arg(args, 1))
+		info := jsonfile.Read(filepath.Join(prefix, "xp-shell.json"))
 		wine := ""
 		if len(args) > 2 && args[2] == "--wine" {
 			wine = arg(args, 3)
 		} else {
-			wine = configString(info, "wine")
+			wine = jsonfile.String(info, "wine")
 		}
-		XPDefaults(configString(info, "assets"), prefix, wine, true)
+		XPDefaults(jsonfile.String(info, "assets"), prefix, wine, true)
 		return 0
 	case "--wine-build":
 		fmt.Println(WineBuild(arg(args, 1)))
 		return 0
 	case "--ie":
 		// --ie PREFIX [--wine WINE]: add Internet Explorer 6 to an existing prefix
-		prefix, err := pypath.ResolveStrict(arg(args, 1))
-		must(err)
-		info := loadConfig(prefix)
+		prefix := files.ResolveExisting(arg(args, 1))
+		info := jsonfile.Read(filepath.Join(prefix, "xp-shell.json"))
 		wine := ""
 		if len(args) > 2 && args[2] == "--wine" {
 			wine = arg(args, 3)
 		} else {
-			wine = configString(info, "wine")
+			wine = jsonfile.String(info, "wine")
 		}
-		addIE(configString(info, "assets"), prefix, wine)
+		addIE(jsonfile.String(info, "assets"), prefix, wine)
 		return 0
 	case "--stage":
 		// --stage PREFIX [WxH]: before each start of the desktop
-		prefix, err := pypath.ResolveStrict(arg(args, 1))
-		must(err)
+		prefix := files.ResolveExisting(arg(args, 1))
 		Stage(prefix)
 		if len(args) > 2 {
-			info := loadConfig(prefix)
+			info := jsonfile.Read(filepath.Join(prefix, "xp-shell.json"))
 			var size []int
 			for _, v := range strings.Split(args[2], "x") {
-				size = append(size, int(pyint.Must(v, 10)))
+				size = append(size, int(number.Must(v, 10)))
 			}
-			wallpaper(configString(info, "assets"), prefix, size)
+			wallpaper(jsonfile.String(info, "assets"), prefix, size)
 		}
 		return 0
 	}
-	parser := argparse.New("w4w xp-prefix", description)
-	parser.Positional("assets", argparse.Arg{})
-	parser.Positional("prefix", argparse.Arg{})
-	wineDefault := "wine"
-	if w, ok := os.LookupEnv("WINE"); ok {
-		wineDefault = w
-	}
-	parser.Option(argparse.Arg{Default: wineDefault}, "--wine")
-	ns, failure := parser.Parse(args)
-	if failure != nil {
-		return failure.Code
-	}
-	return exit.Report("w4w xp-prefix", create(ns.String("assets"), ns.String("prefix"), ns.String("wine")))
+	fs := cli.New("w4w xp-prefix", "ASSETS PREFIX", description)
+	wine := fs.String("wine", winerun.EnvOr("WINE", "wine"), "the Wine to use")
+	given := cli.Parse(fs, args, 2, 2)
+	return exit.Report("w4w xp-prefix", create(given[0], given[1], *wine))
 }

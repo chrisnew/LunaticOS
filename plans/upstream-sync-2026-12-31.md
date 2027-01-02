@@ -1,6 +1,6 @@
 # Taking upstream win4wine's work of 2026-12-27 to 12-31 into LunaticOS
 
-Status (2027-01-01): **tasks 0, 2, 3, 4, 10 and the first two rows of 5 are built, in `next`, and installed on the EeePC since 12:55** (repo dd32fe24, extras 120;
+Status (2027-01-02): **finished**; the left-over tasks 5, 7 and 8 and the merge mark came with [the next sync](upstream-sync-2027-01-02.md), on the EeePC since 2027-01-02. Before that: **tasks 0, 2, 3, 4, 10 and the first two rows of 5 are built, in `next`, and installed on the EeePC since 12:55** (repo dd32fe24, extras 120;
 the user's go: "do everything you need to do to deploy"). Checked there, all pass ("On the EeePC, 2026-12-31" below). **The user's answers, 2026-12-31:** the animation (task 10) stays, "rather keeping it consistent"; the battery icon follows the charger, but changed between a pre-XP and an XP look (fixed, 645c0155: XP's own batteries in the plug's style); yes to
 MinGW's g++ in setup and the build image, for `icu.dll` and `dmsynth.dll`, with a new Wine build and one more log-off (done, f6e8f2fe).
 Both are on the EeePC since 13:46 (repo dcb4161c); .NET 11 opens its window there. The battery icon with the charger pulled is right (the user).
@@ -61,12 +61,12 @@ Size: **S** applies as it is, or a few lines by hand; **M** by hand in one or tw
 | 2 | Fixes for the shell and the session | S to M | **done on the bench 2026-12-31** (Wine U0046–U0052, 0164), on the EeePC 2026-12-31, the charger too (the user, 2026-12-31) |
 | 3 | Speed, first part: patches that apply | M (the testing) | **built 2026-12-31** (Wine U0058–U0079), **on the EeePC and measured 2026-12-31**: 12 to 15 % less for a window, all kept |
 | 4 | Sound and video files | M | **done on the bench 2026-12-31** (Wine U0053–U0057, extras), on the EeePC 2026-12-31 |
-| 5 | Things to use: Linux programs in Run and `.desktop` files (chosen, D3); "?" help, logon list, scrolling (not asked) | L | first two rows **done on the bench 2026-12-31** (extras 120, help page `linux.htm`), on the EeePC 2026-12-31; the rest not asked |
+| 5 | Things to use: Linux programs in Run and `.desktop` files (chosen, D3); "?" help, logon list, scrolling (not asked) | L | first two rows **done on the bench 2026-12-31** (extras 120, help page `linux.htm`), on the EeePC 2026-12-31; **the rest done on the bench 2027-01-02** (the user: "Please take them over"; [as built](upstream-sync-2027-01-02.md#as-built-d3-the-left-over-tasks)) |
 | 6 | XP's own Task Manager (D2) | L | a trial on the EeePC 2026-12-31; chosen 2027-01-01; **done 2027-01-01**: made cheaper, in `next`, on the EeePC and checked there |
-| 7 | The rest of the Command Prompt | M | open |
-| 8 | Speed, second part: patches that conflict | L | open; only after 3 is measured |
+| 7 | The rest of the Command Prompt | M | **done on the bench 2027-01-02** (Wine U0104–U0111; [as built](upstream-sync-2027-01-02.md#as-built-d3-the-left-over-tasks)) |
+| 8 | Speed, second part: patches that conflict | L | **done on the bench 2027-01-02** (Wine U0125–U0137, L0129; [as built](upstream-sync-2027-01-02.md#as-built-d3-the-left-over-tasks)) |
 | 10 | Linux windows fly when minimized and maximized (D4) | M | **built, bench passed 2026-12-31** (Wine U0080 and the proxy); on the EeePC and measured 2026-12-31 (0.2 s of CPU per click); **stays, the user's answer of 2026-12-31** |
-| 9 | The merge mark and the row in docs/upstream-sync.md | S | when the rest is done or declined |
+| 9 | The merge mark and the row in docs/upstream-sync.md | S | **done 2027-01-02**, with the next sync |
 
 ### 0: the tool
 

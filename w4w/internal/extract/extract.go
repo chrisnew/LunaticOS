@@ -7,19 +7,19 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
-	"win4wine/w4w/internal/argparse"
-	"win4wine/w4w/internal/etree"
+	"win4wine/w4w/internal/cli"
 	"win4wine/w4w/internal/exit"
+	"win4wine/w4w/internal/files"
+	"win4wine/w4w/internal/jsonfile"
 	"win4wine/w4w/internal/media"
 	"win4wine/w4w/internal/omap"
 	"win4wine/w4w/internal/pe"
-	"win4wine/w4w/internal/pyjson"
-	"win4wine/w4w/internal/pypath"
-	"win4wine/w4w/internal/pystr"
 	"win4wine/w4w/internal/textenc"
+	"win4wine/w4w/internal/xmltree"
 	"win4wine/w4w/internal/xpcomponents"
 )
 
@@ -55,8 +55,8 @@ func accessories() []string {
 	return append(out, xpcomponents.Syssetup)
 }
 
-// files is FILES: the file names and the group (folder) each goes to, in order.
-var files = concat(
+// shellFiles are the file names and the group (folder) each goes to, in order.
+var shellFiles = concat(
 	group("windows", "explorer.exe"),
 	fromKeys(keys("shell32.dll", "browseui.dll", "shdocvw.dll", "shlwapi.dll",
 		"browselc.dll", "shdoclc.dll", "msgina.dll", "comctl32.dll", "linkinfo.dll", "uxtheme.dll", "shellstyle.dll", "explorer.exe.manifest",
@@ -120,9 +120,10 @@ var files = concat(
 	// setupapi.dll's, which the prefix keeps apart from Wine's); Sounds and Audio
 	// Devices, which reads its devices' list from mmdriver.inf (and opens Volume
 	// Control, sndvol32.exe of the tray group); System Properties' Computer Name
-	// tab, netid.dll (sysdm.cpl itself is in 'cpl').
+	// tab, netid.dll (sysdm.cpl itself is in 'cpl'); and the Command Prompt's
+	// Properties and Defaults, console.dll, which Wine's conhost opens (patch U0105).
 	fromKeys(keys("timedate.cpl", "main.cpl", "devmgr.dll", "mmsys.cpl", "mmdriver.inf", "netid.dll",
-		"msmouse.inf", "keyboard.inf", "input.inf", "setupapi.dll"), "settings"),
+		"msmouse.inf", "keyboard.inf", "input.inf", "setupapi.dll", "console.dll"), "settings"),
 	// XP's "Enter Network Password" dialog, whose banner of keys the permission
 	// prompt draws (greeter/permission.c).
 	group("credui", "credui.dll"),
@@ -236,7 +237,7 @@ var files = concat(
 // filesMap is FILES as the dict: a later name replaces an earlier one's group in its place.
 func filesMap() *omap.Map[string, string] {
 	m := omap.New[string, string]()
-	for _, f := range files {
+	for _, f := range shellFiles {
 		m.Set(f.name, f.group)
 	}
 	return m
@@ -245,16 +246,25 @@ func filesMap() *omap.Map[string, string] {
 // westernFonts: Western XP fonts where Japanese XP uses MS UI Gothic: the
 // Luna theme's Franklin Gothic Medium (Start panel), the Welcome screen's
 // Arial with its bold and italic faces, Microsoft Sans Serif behind MS Shell
-// Dlg, and the console's raster Terminal fonts, which Wine does not have.
+// Dlg, and the console's Lucida Console.
 var westernFonts = group("fonts", "framd.ttf", "framdit.ttf", "arialbd.ttf", "arialbi.ttf", "ariali.ttf",
-	"micross.ttf", "vgaoem.fon")
+	"micross.ttf", "lucon.ttf", "vgaoem.fon")
+
+// The console's raster Terminal fonts of the OEM code page, which Wine does not
+// have: font.inf's Font.CP437.Files and Font.CP850.Files, all sizes that the
+// Font page of a Command Prompt's Properties lists.
+var (
+	fonts437 = group("fonts", "dosapp.fon", "cga40woa.fon", "cga80woa.fon", "ega40woa.fon", "ega80woa.fon")
+	fonts850 = group("fonts", "vga850.fon", "app850.fon", "cga40850.fon", "cga80850.fon", "ega40850.fon",
+		"ega80850.fon")
+)
 
 // languageFiles is LANGUAGE_FILES. Japanese XP's MS Mincho (MS 明朝), which
 // Japanese programs and documents ask for; without it Wine gave them a font
 // without Japanese.
 var languageFiles = map[string][]file{
-	"en": westernFonts,
-	"de": concat(westernFonts, group("fonts", "vga850.fon")),
+	"en": concat(westernFonts, fonts437),
+	"de": concat(westernFonts, fonts850),
 	"ja": group("fonts", "msmincho.ttc"),
 }
 
@@ -262,16 +272,27 @@ var languageFiles = map[string][]file{
 // them to an earlier extraction (--only).
 var AddedGroups = []string{"cpl", "tray", "ie", "wmp", "inf", "shell", "media", "duser", "intl", "themes",
 	"screensavers", "com", "network", "credui", "print", "data", "accessories", "midi", "settings", "fonts", "search", "agent",
-	"directplay", "mmc", "tasks", "security", "backup", "restore", "tour", "camera", "scan", wallpaperGroup}
+	"directplay", "mmc", "tasks", "security", "backup", "restore", "tour", "camera", "scan", wallpaperGroup, helpGroup}
 
 // wallpaperGroup holds XP's wallpapers. setup.sh leaves it out when the medium is gone.
 const wallpaperGroup = "web/wallpaper"
+
+// helpGroup holds the files of Windows Help (helpFiles).
+const helpGroup = "help"
 
 // mediaFiles are XP's sounds: what LAYOUT.INF installs into %windir%\Media
 // (directory 26).
 func mediaFiles(paths []string) *omap.Map[string, string] {
 	return layoutFiles(paths, func(name, directory string) bool {
 		return directory == "26" && strings.HasSuffix(name, ".wav")
+	})
+}
+
+// helpFiles are Windows Help's files, what LAYOUT.INF installs into
+// %windir%\Help (directory 21): "What's This?" in the dialogs shows their topics.
+func helpFiles(paths []string) *omap.Map[string, string] {
+	return layoutFiles(paths, func(name, directory string) bool {
+		return directory == "21" && strings.HasSuffix(name, ".hlp")
 	})
 }
 
@@ -302,7 +323,7 @@ func layoutFiles(paths []string, wanted func(name, directory string) bool) *omap
 	renamed := omap.New[string, string]()
 	var layout string
 	for _, p := range paths {
-		if pystr.Lower(Name(p)) == "layout.inf" {
+		if strings.ToLower(Name(p)) == "layout.inf" {
 			layout = p
 			break
 		}
@@ -315,31 +336,31 @@ func layoutFiles(paths []string, wanted func(name, directory string) bool) *omap
 	strs := map[string]string{}
 	found := omap.New[string, string]()
 	section := ""
-	for _, raw := range pystr.SplitLines(textenc.Latin1(data)) {
-		line := pystr.Strip(strings.SplitN(raw, ";", 2)[0])
+	for _, raw := range textenc.Lines(textenc.Latin1(data)) {
+		line := strings.TrimSpace(strings.SplitN(raw, ";", 2)[0])
 		if strings.HasPrefix(line, "[") {
-			section = pystr.Lower(pystr.StripChars(line, "[]"))
+			section = strings.ToLower(strings.Trim(line, "[]"))
 		} else if section == "strings" && strings.Contains(line, "=") {
 			kv := strings.SplitN(line, "=", 2)
-			strs[pystr.Lower(pystr.Strip(kv[0]))] = pystr.StripChars(pystr.Strip(kv[1]), `"`)
+			strs[strings.ToLower(strings.TrimSpace(kv[0]))] = strings.Trim(strings.TrimSpace(kv[1]), `"`)
 		} else if strings.HasPrefix(section, "sourcedisksfiles") && strings.Contains(line, "=") {
 			kv := strings.SplitN(line, "=", 2)
-			name, value := pystr.Strip(kv[0]), pystr.Strip(kv[1])
+			name, value := strings.TrimSpace(kv[0]), strings.TrimSpace(kv[1])
 			fields := strings.Split(value, ",")
 			for i := range fields {
-				fields[i] = pystr.Strip(fields[i])
+				fields[i] = strings.TrimSpace(fields[i])
 			}
-			if len(fields) > 7 && wanted(pystr.Lower(name), fields[7]) {
+			if len(fields) > 7 && wanted(strings.ToLower(name), fields[7]) {
 				v := ""
 				if len(fields) > 10 {
 					v = fields[10]
 				}
-				found.Set(pystr.Lower(name), v)
+				found.Set(strings.ToLower(name), v)
 			}
 		}
 	}
 	for name, rename := range found.All() {
-		key := pystr.Lower(pystr.StripChars(rename, "%"))
+		key := strings.ToLower(strings.Trim(rename, "%"))
 		switch {
 		case strings.HasPrefix(rename, "%"):
 			if s, ok := strs[key]; ok {
@@ -389,7 +410,8 @@ func missingGroups(output string) []string {
 		"print": {"print/printui.dll", "print/compstui.dll"},
 		"settings": {"settings/timedate.cpl", "settings/main.cpl", "settings/devmgr.dll",
 			"settings/mmsys.cpl", "settings/mmdriver.inf", "settings/netid.dll",
-			"settings/msmouse.inf", "settings/keyboard.inf", "settings/input.inf", "settings/setupapi.dll"},
+			"settings/msmouse.inf", "settings/keyboard.inf", "settings/input.inf", "settings/setupapi.dll",
+			"settings/console.dll"},
 		"fonts": fonts,
 		"data":  {"data/msado15.dll", "data/msjet40.dll", "data/msjetoledb40.dll"},
 		"search": {"search/srchasst.inf", "search/srchui.dll", "search/rover.acs", "search/intro.xml",
@@ -412,12 +434,13 @@ func missingGroups(output string) []string {
 		"scan":         {"scan/twunk_16.exe", "scan/twunk_32.exe"},
 		"tour":         {"tour/tourstart.exe", "tour/mmTour/tour.exe", "tour/mmTour/intro.swf", "tour/htmlTour/default.htm"},
 		wallpaperGroup: {"web/wallpaper/shl_img.inf"},
+		helpGroup:      {"help/windows.hlp"},
 	}
 	var out []string
 	for _, g := range AddedGroups {
 		ok := true
 		for _, p := range checks[g] {
-			if !Exists(pypath.Join(output, p)) {
+			if !files.Exists(filepath.Join(output, p)) {
 				ok = false
 				break
 			}
@@ -430,8 +453,8 @@ func missingGroups(output string) []string {
 }
 
 func hasSxSPart(p string) bool {
-	for _, s := range pypath.Parts(p) {
-		if l := pystr.Lower(s); l == "winsxs" || l == "asms" {
+	for _, s := range strings.Split(p, "/") {
+		if l := strings.ToLower(s); l == "winsxs" || l == "asms" {
 			return true
 		}
 	}
@@ -441,7 +464,7 @@ func hasSxSPart(p string) bool {
 type extractor struct {
 	root, media, output string
 	paths, lower        []string
-	manifest            []*pyjson.Object
+	manifest            []jsonfile.Object
 	sources             map[string]string
 	renamed             *omap.Map[string, string] // RENAMED
 }
@@ -480,7 +503,7 @@ func (x *extractor) copyOne(name, group string) {
 		if si != sj {
 			return !si
 		}
-		return len(pypath.Parts(matches[i])) < len(pypath.Parts(matches[j]))
+		return len(strings.Split(matches[i], "/")) < len(strings.Split(matches[j], "/"))
 	})
 	if len(matches) == 0 {
 		return
@@ -496,22 +519,22 @@ func (x *extractor) copyOne(name, group string) {
 	if strings.HasSuffix(name, "_ss.dll") {
 		renamed = "shellstyle.dll"
 	}
-	target := pypath.Join(x.output, group, renamed)
+	target := filepath.Join(x.output, group, renamed)
 	MkdirAll(filepath.Dir(target))
-	if pystr.Lower(Name(original)) == compressed {
+	if strings.ToLower(Name(original)) == compressed {
 		stage := filepath.Join(x.root, "expanded")
-		if Exists(stage) {
+		if files.Exists(stage) {
 			Must(os.RemoveAll(stage))
 		}
 		Must(os.Mkdir(stage, 0o777))
 		Run("cabextract", "-q", "-d", stage, original)
-		expanded := IterDir(stage)
+		expanded := files.List(stage)
 		if len(expanded) != 1 {
 			panic(fmt.Sprintf("Expected one expanded file: %s", original))
 		}
-		CopyFile(expanded[0], target)
+		files.Copy(expanded[0], target)
 	} else {
-		CopyFile(original, target)
+		files.Copy(original, target)
 	}
 	x.manifest = append(x.manifest, Entry(Rel(target, x.output), Rel(original, x.media), FileSHA256(target)))
 }
@@ -521,7 +544,7 @@ func (x *extractor) copyAccessories() {
 	infs := map[string]*xpcomponents.Inf{}
 	for _, name := range accessories() {
 		p := filepath.Join(folder, name)
-		if IsFile(p) {
+		if files.IsFile(p) {
 			inf, err := xpcomponents.Read(p)
 			Must(err)
 			infs[name] = inf
@@ -539,7 +562,7 @@ func (x *extractor) copyAccessories() {
 func wallpapers(inf *xpcomponents.Inf) *omap.Map[string, string] {
 	out := omap.New[string, string]()
 	for _, c := range inf.Copies("DefaultInstall") {
-		if c.Directory == "10" && pystr.Lower(c.Subfolder) == `web\wallpaper` && c.Source != "bliss.jpg" {
+		if c.Directory == "10" && strings.ToLower(c.Subfolder) == `web\wallpaper` && c.Source != "bliss.jpg" {
 			out.Set(c.Source, c.Target)
 		}
 	}
@@ -548,7 +571,7 @@ func wallpapers(inf *xpcomponents.Inf) *omap.Map[string, string] {
 
 func (x *extractor) copyWallpapers() {
 	p := filepath.Join(x.output, wallpaperGroup, "shl_img.inf")
-	if !IsFile(p) {
+	if !files.IsFile(p) {
 		return
 	}
 	inf, err := xpcomponents.Read(p)
@@ -572,11 +595,9 @@ func (x *extractor) checkMedia(source string) {
 }
 
 func run(source, output string, only []string) {
-	source, err := pypath.ResolveStrict(source)
-	Must(err)
-	output, err = pypath.Resolve(output)
-	Must(err)
-	if Exists(output) && len(only) == 0 {
+	source = files.ResolveExisting(source)
+	output = files.Resolve(output)
+	if files.Exists(output) && len(only) == 0 {
 		panic(exit.Fail("Refusing existing destination: %s", output))
 	}
 	root, err := os.MkdirTemp("", "xp-extract-")
@@ -586,7 +607,7 @@ func run(source, output string, only []string) {
 	// RENAMED: files that XP's setup installs under another name (LAYOUT.INF).
 	x.renamed.Set("classic.the", "Windows Classic.theme")
 	x.renamed.Set("tourstrt.exe", "tourstart.exe")
-	if IsFile(source) {
+	if files.IsFile(source) {
 		x.media = filepath.Join(root, "media")
 		ExtractISO(x.media, source, "i386")
 	} else {
@@ -595,7 +616,7 @@ func run(source, output string, only []string) {
 	x.paths = Files(x.media)
 	x.lower = make([]string, len(x.paths))
 	for i, p := range x.paths {
-		x.lower[i] = pystr.Lower(Name(p))
+		x.lower[i] = strings.ToLower(Name(p))
 	}
 	x.sources = SetupSources(x.paths)
 	x.checkMedia(source)
@@ -612,6 +633,10 @@ func run(source, output string, only []string) {
 	}
 	sounds := mediaFiles(x.paths)
 	for k, v := range sounds.All() {
+		x.renamed.Set(k, v)
+	}
+	help := helpFiles(x.paths)
+	for k, v := range help.All() {
 		x.renamed.Set(k, v)
 	}
 	tour := tourFiles(x.paths)
@@ -638,6 +663,11 @@ func run(source, output string, only []string) {
 				groupFiles.Set(name, "media")
 			}
 		}
+		if groups[helpGroup] {
+			for name := range help.All() {
+				groupFiles.Set(name, helpGroup)
+			}
+		}
 		if groups["tour"] {
 			for name := range tour.All() {
 				groupFiles.Set(name, "tour")
@@ -656,29 +686,19 @@ func run(source, output string, only []string) {
 			x.copyWallpapers()
 		}
 		listed := filepath.Join(output, "manifest.json")
-		var old []any
-		if IsFile(listed) {
-			v, err := pyjson.Load(listed)
-			Must(err)
-			old = v.([]any)
-		}
 		names := map[string]bool{}
 		for _, e := range x.manifest {
-			names[e.String("name")] = true
+			names[jsonfile.String(e, "name")] = true
 		}
-		var list []any
-		for _, e := range old {
-			if !names[e.(*pyjson.Object).String("name")] {
-				list = append(list, e)
-			}
+		var list []jsonfile.Object
+		if files.IsFile(listed) {
+			var err error
+			list, err = jsonfile.Load[[]jsonfile.Object](listed)
+			Must(err)
 		}
-		for _, e := range x.manifest {
-			list = append(list, e)
-		}
-		if list == nil {
-			list = []any{}
-		}
-		WriteText(listed, pyjson.DumpsIndent(list, 2)+"\n")
+		list = slices.DeleteFunc(list, func(e jsonfile.Object) bool { return names[jsonfile.String(e, "name")] })
+		list = append(list, x.manifest...)
+		WriteText(listed, Manifest(list))
 		fmt.Printf("Extracted %d files (%s) to %s\n", len(x.manifest), strings.Join(only, ", "), output)
 		return
 	}
@@ -688,6 +708,9 @@ func run(source, output string, only []string) {
 	for name := range sounds.All() {
 		x.copyOne(name, "media")
 	}
+	for name := range help.All() {
+		x.copyOne(name, helpGroup)
+	}
 	for name := range tour.All() {
 		x.copyOne(name, "tour")
 	}
@@ -695,13 +718,13 @@ func run(source, output string, only []string) {
 		if x.lower[i] != "shellstyle.dll" {
 			continue
 		}
-		parent := pystr.Lower(Name(filepath.Dir(original)))
+		parent := strings.ToLower(Name(filepath.Dir(original)))
 		if parent != "normalcolor" && parent != "homestead" && parent != "metallic" {
 			continue
 		}
 		target := filepath.Join(output, "themes/Luna/Shell", parent, "shellstyle.dll")
 		MkdirAll(filepath.Dir(target))
-		CopyFile(original, target)
+		files.Copy(original, target)
 		x.manifest = append(x.manifest, Entry(Rel(target, output), Rel(original, x.media), FileSHA256(target)))
 	}
 	// Keep SxS material separate, including its assembly identity manifest.
@@ -712,43 +735,43 @@ func run(source, output string, only []string) {
 		if !hasSxSPart(p) {
 			continue
 		}
-		dest := pypath.Join(output, "sxs", pystr.Lower(Rel(p, x.media)))
+		dest := filepath.Join(output, "sxs", strings.ToLower(Rel(p, x.media)))
 		var sourceFile string
 		if x.lower[i] == "comctl32.dl_" {
 			dest = filepath.Join(filepath.Dir(dest), "comctl32.dll")
 			stage := filepath.Join(root, "sxs-expanded")
-			if Exists(stage) {
+			if files.Exists(stage) {
 				Must(os.RemoveAll(stage))
 			}
 			Must(os.Mkdir(stage, 0o777))
 			Run("cabextract", "-q", "-d", stage, p)
-			entries := IterDir(stage)
+			entries := files.List(stage)
 			if len(entries) == 0 {
-				panic("StopIteration")
+				panic("cabextract gave no file from " + p)
 			}
 			sourceFile = entries[0]
 		} else {
 			sourceFile = p
 		}
 		MkdirAll(filepath.Dir(dest))
-		CopyFile(sourceFile, dest)
+		files.Copy(sourceFile, dest)
 		x.manifest = append(x.manifest, Entry(Rel(dest, output), Rel(p, x.media), FileSHA256(dest)))
 	}
 	// Installed XP keeps manifests in WinSxS/Manifests, separate from DLLs.
 	for _, original := range x.paths {
-		if pystr.Lower(pypath.Suffix(original)) != ".manifest" || pystr.Lower(Name(filepath.Dir(original))) != "manifests" {
+		if strings.ToLower(filepath.Ext(original)) != ".manifest" || strings.ToLower(Name(filepath.Dir(original))) != "manifests" {
 			continue
 		}
 		winsxs := false
-		for _, part := range pypath.Parts(original) {
-			if pystr.Lower(part) == "winsxs" {
+		for _, part := range strings.Split(original, "/") {
+			if strings.ToLower(part) == "winsxs" {
 				winsxs = true
 			}
 		}
 		if !winsxs {
 			continue
 		}
-		root, err := etree.Parse(original)
+		root, err := xmltree.Read(original)
 		if err != nil {
 			// Only ET.ParseError is caught; OSError goes on.
 			var pathErr *os.PathError
@@ -758,30 +781,30 @@ func run(source, output string, only []string) {
 			continue
 		}
 		identity := root.Find("{urn:schemas-microsoft-com:asm.v1}assemblyIdentity")
-		if identity == nil || pystr.Lower(identity.GetDefault("name", "")) != "microsoft.windows.common-controls" {
+		if identity == nil || strings.ToLower(identity.Get("name")) != "microsoft.windows.common-controls" {
 			continue
 		}
 		// Match the actual sibling assembly folder without inferring its hash.
 		name := Name(original)
-		assembly := pystr.Lower(strings.TrimSuffix(name, pypath.Suffix(name)))
+		assembly := strings.ToLower(strings.TrimSuffix(name, filepath.Ext(name)))
 		var siblings []string
-		for _, folder := range IterDir(filepath.Dir(filepath.Dir(original))) {
-			if IsDir(folder) && pystr.Lower(Name(folder)) == assembly {
+		for _, folder := range files.List(filepath.Dir(filepath.Dir(original))) {
+			if files.IsDir(folder) && strings.ToLower(Name(folder)) == assembly {
 				siblings = append(siblings, folder)
 			}
 		}
 		if len(siblings) == 0 {
 			continue
 		}
-		target := filepath.Join(output, "sxs", pystr.Lower(Rel(siblings[0], x.media)), "controls.man")
+		target := filepath.Join(output, "sxs", strings.ToLower(Rel(siblings[0], x.media)), "controls.man")
 		MkdirAll(filepath.Dir(target))
-		CopyFile(original, target)
+		files.Copy(original, target)
 		x.manifest = append(x.manifest, Entry(Rel(target, output), Rel(original, x.media), FileSHA256(target)))
 	}
 	var missing []string
 	for _, n := range []string{"windows/explorer.exe", "system32/shell32.dll", "system32/browseui.dll",
 		"system32/shdocvw.dll", "system32/shlwapi.dll"} {
-		if !IsFile(filepath.Join(output, n)) {
+		if !files.IsFile(filepath.Join(output, n)) {
 			missing = append(missing, n)
 		}
 	}
@@ -823,25 +846,25 @@ func IsX86(data []byte) bool {
 
 // Main runs `w4w extract [SOURCE] OUTPUT [--only GROUP]... [--missing]`.
 func Main(args []string) int {
-	p := argparse.New("w4w extract", description)
-	p.Positional("source", argparse.Arg{Nargs: "?", Help: "the XP ISO or Windows directory"})
-	p.Positional("output", argparse.Arg{})
-	p.Option(argparse.Arg{Metavar: "GROUP", Action: argparse.Append, Choices: AddedGroups,
-		Help: "add only this group of files to an existing extraction (repeatable)"}, "--only")
-	p.Option(argparse.Arg{Action: argparse.StoreTrue, Help: "print the groups an existing extraction lacks"}, "--missing")
-	ns, failure := p.Parse(args)
-	if failure != nil {
-		return exit.Report("w4w extract", failure)
-	}
-	if ns.Bool("missing") {
-		output, err := pypath.Resolve(ns.String("output"))
-		Must(err)
-		fmt.Println(strings.Join(missingGroups(output), " "))
+	fs := cli.New("w4w extract", "SOURCE OUTPUT", description)
+	var only []string
+	fs.Func("only", "add only this `GROUP` of files to an existing extraction (repeatable): "+strings.Join(AddedGroups, ", "),
+		func(group string) error {
+			if !slices.Contains(AddedGroups, group) {
+				return errors.New("no such group")
+			}
+			only = append(only, group)
+			return nil
+		})
+	missing := fs.Bool("missing", false, "print the groups that the extraction OUTPUT lacks; without SOURCE")
+	given := cli.Parse(fs, args, 1, 2)
+	if *missing {
+		fmt.Println(strings.Join(missingGroups(files.Resolve(given[len(given)-1])), " "))
 		return 0
 	}
-	if !ns.IsSet("source") {
-		return exit.Report("w4w extract", p.Error("the XP media is needed"))
+	if len(given) < 2 {
+		cli.Fail(fs, "the XP media is needed")
 	}
-	run(ns.String("source"), ns.String("output"), ns.Strings("only"))
+	run(given[0], given[1], only)
 	return 0
 }
