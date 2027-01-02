@@ -42,7 +42,7 @@ What it is about: eleven rows of commits that were neither taken nor turned down
 | S2 | A drive's Properties name its real file system (ext4), other programs are told NTFS as before | `cc7ff9e3`; `storage/kernelbase-ntdll-external-shown-file-system`, `tests/shown-file-system.c` | open |
 | S3 | Shared Documents has its name; Bliss comes back with the Luna theme after another wallpaper | `6917ee4e` | **done** 2027-01-02 (bench) |
 | S4 | ReplaceFile keeps the file's attributes | `wine-fixes/kernelbase-replacefile-keep-attributes`, `tests/replace-attributes.c` | open |
-| S5 | Programs find a newer Windows than the shell: read it and say whether it has a use here. Theirs is for the prefix that several shells share, which we do not have; we have the Compatibility tab ([compatibility-tab.md](compatibility-tab.md)). Expected: not taken, with the reason | `shell-base/ntdll-program-windows-version` | open |
+| S5 | Programs find a newer Windows than the shell: read it and say whether it has a use here. Theirs is for the prefix that several shells share, which we do not have; we have the Compatibility tab ([compatibility-tab.md](compatibility-tab.md)). Expected: not taken, with the reason | `shell-base/ntdll-program-windows-version` | **closed** 2027-01-02, not taken (reason below) |
 | U1 | `setup.sh` under a running session leaves it alone: a new Wine and the prefix steps wait, and the next logon (or the next setup) puts them in place. Mind what we have: `--deploy` waits in `wine-install.incoming`, the supervisor's Welcome screen, setup run again on an existing install. On the EeePC the prefix steps take minutes: nobody may look at a Welcome screen that long without being told why | `f38ff1d2` | open |
 | U2 | A new Wine updates the prefix once, again after an update that was cut off, and never asks about Mono on the hidden display. Ours has had its own way since (`44bd772d`, `dcb4161c`): count the updates first (`create`, `extras`, `stage`), and take only what is missing | `f73bfa5f`, `bd081144`, `6d8cea99` | open |
 | D1 | No half-painted window when the cursor is set again | `196ec984`; `window/win32u-external-no-half-painted-window-at-setcursor`, `tests/cursor-while-drawing.c` | open |
@@ -59,6 +59,14 @@ All "before" checks ran in `w4w-shell2` on the coordinator's install, which has 
 their own: `w4w extras` calls `XPDefaults` with `folders` false, which leaves out the shared folders as well. Now `w4w stage` writes their `desktop.ini` (Documents, Pictures, Music, Videos), so an existing prefix gets them
 at its next logon and needs no extras step. Ascent.jpg set as background and then `w4w display --theme luna` gave the mountain: XP writes its bitmap of any JPEG over `Wallpaper1.bmp`. The theme names `Web\Wallpaper\Bliss.bmp`
 now, and `Wallpaper1.bmp` only where that file is missing. Ported to our `files` and `jsonfile` packages; a unit test for the wallpaper's path is new. No showcase entry and no help: it is what XP does anyway.
+
+**S5, closed, not taken (read, 2027-01-02).** The patch lets a program that is not in one of the folders in `ShellPaths` read `ProgramVersion` (theirs: `win10`) where the shell's own programs read `Version`. Upstream needs it
+because one prefix serves four shells with four versions of Windows: a program installed in one of them found another Windows in the next. LunaticOS has one shell and one version, `winxp`, and only upstream's `w4w shared`
+writes the two values: without them the patch changes nothing. Writing them here would tell **every** installed program that it runs on Windows 10, and the programs LunaticOS is for are those that want the Windows of that time.
+A program that does need a newer one gets it by itself, on the Compatibility tab (Wine L0017 and L0018, which also pass it on to the programs it starts).
+What theirs has beyond that: `msiexec` counts as an installed program, so an `.msi` package that asks for a newer Windows installs. Our tab is there for `.exe` files and their shortcuts only. No such package was tried and nobody
+asked for one; if one turns up, the tab could be offered for `.msi` files as well. Their other user of `ShellPaths`, the stretching
+of programs that know no DPI, is not in our series either.
 
 ## As built: setup and updates
 
