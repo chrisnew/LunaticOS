@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"win4wine/w4w/internal/exit"
@@ -108,5 +109,24 @@ func TestWPFRendering(t *testing.T) {
 	}
 	if status, values, _ := run(t, "xp-shell.json", "--wpf-rendering", "gpu"); status == 0 || len(values) != 0 {
 		t.Errorf("gpu: status %d, %v", status, values)
+	}
+}
+
+// --theme luna names the theme's own Bliss.bmp: XP overwrites Wallpaper1.bmp with any JPEG chosen later.
+func TestLunaWallpaper(t *testing.T) {
+	t.Setenv("LC_ALL", "C.UTF-8")
+	prefix := t.TempDir()
+	web := filepath.Join(prefix, "drive_c/windows/Web/Wallpaper")
+	if got := blissPath(prefix); !strings.HasSuffix(got, `\Microsoft\Wallpaper1.bmp`) {
+		t.Errorf("without Bliss.bmp: %s", got)
+	}
+	if err := os.MkdirAll(web, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(web, "Bliss.bmp"), nil, 0o666); err != nil {
+		t.Fatal(err)
+	}
+	if got := blissPath(prefix); got != `C:\windows\Web\Wallpaper\Bliss.bmp` {
+		t.Errorf("with Bliss.bmp: %s", got)
 	}
 }

@@ -40,7 +40,7 @@ What it is about: eleven rows of commits that were neither taken nor turned down
 |---|---|---|---|
 | S1 | A program that opens a folder (ShellExecute of a directory, of its item list, of `::{…}`) gets XP's Explorer. Theirs needs Folder's DDE topic in the registry too | `536655a1`, the topic in `91c80d68`; `win7-control-panel/shell32-external-open-folders-dde`, `tests/open-folders.c` | open |
 | S2 | A drive's Properties name its real file system (ext4), other programs are told NTFS as before | `cc7ff9e3`; `storage/kernelbase-ntdll-external-shown-file-system`, `tests/shown-file-system.c` | open |
-| S3 | Shared Documents has its name; Bliss comes back with the Luna theme after another wallpaper | `6917ee4e` | open |
+| S3 | Shared Documents has its name; Bliss comes back with the Luna theme after another wallpaper | `6917ee4e` | **done** 2027-01-02 (bench) |
 | S4 | ReplaceFile keeps the file's attributes | `wine-fixes/kernelbase-replacefile-keep-attributes`, `tests/replace-attributes.c` | open |
 | S5 | Programs find a newer Windows than the shell: read it and say whether it has a use here. Theirs is for the prefix that several shells share, which we do not have; we have the Compatibility tab ([compatibility-tab.md](compatibility-tab.md)). Expected: not taken, with the reason | `shell-base/ntdll-program-windows-version` | open |
 | U1 | `setup.sh` under a running session leaves it alone: a new Wine and the prefix steps wait, and the next logon (or the next setup) puts them in place. Mind what we have: `--deploy` waits in `wine-install.incoming`, the supervisor's Welcome screen, setup run again on an existing install. On the EeePC the prefix steps take minutes: nobody may look at a Welcome screen that long without being told why | `f38ff1d2` | open |
@@ -52,6 +52,13 @@ What it is about: eleven rows of commits that were neither taken nor turned down
 | Z | Merge, build the sum, Wine's tests and the session on the bench, the EeePC with numbers before and after | coordinator | open |
 
 ## As built: shell and files
+
+All "before" checks ran in `w4w-shell2` on the coordinator's install, which has the same patches as `origin/next`.
+
+**S3, done (bench, 2027-01-02).** Both faults were there. Every folder window's "Other Places" said "Documents" below "My Documents", where XP says "Shared Documents", and the four shared folders had no icons of
+their own: `w4w extras` calls `XPDefaults` with `folders` false, which leaves out the shared folders as well. Now `w4w stage` writes their `desktop.ini` (Documents, Pictures, Music, Videos), so an existing prefix gets them
+at its next logon and needs no extras step. Ascent.jpg set as background and then `w4w display --theme luna` gave the mountain: XP writes its bitmap of any JPEG over `Wallpaper1.bmp`. The theme names `Web\Wallpaper\Bliss.bmp`
+now, and `Wallpaper1.bmp` only where that file is missing. Ported to our `files` and `jsonfile` packages; a unit test for the wallpaper's path is new. No showcase entry and no help: it is what XP does anyway.
 
 ## As built: setup and updates
 
