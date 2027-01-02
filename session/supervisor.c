@@ -63,6 +63,11 @@
 /* An X11 WM that ends is started again this many times within this many seconds */
 #define WM_RESTARTS 3
 #define WM_RESTART_WINDOW 60
+/* An update of the prefix at the logon: the number of steps shown, the time
+ * that a hanging one gets (seconds), and the logons that try it */
+#define UPDATE_STEPS 20
+#define UPDATE_LIMIT "2700"
+#define UPDATE_TRIES 3
 /* The lock screen checks the password with this PAM service (greeter/install.sh) */
 #define LOCK_PAM "/etc/pam.d/win4wine-lock"
 /* polkit's setuid helper checks the password for the permission prompt (package polkitd) */
@@ -986,17 +991,15 @@ static void hide_welcome(void)
     }
 }
 
-static void show_welcome(const char *mode)
+static void show_screen(const char *name, const char *mode)
 {
-    if (!S.welcome_screen)
-        return;
     hide_welcome();
     char *log = path(S.state, "welcome.log", NULL);
     /* A program of .local/bridge (greeter/'s Python screens are gone). */
-    char *script = bridge(S.welcome_screen);
+    char *script = bridge(name);
     char *dpi = g_strdup_printf("%d", S.dpi);
     char **command = strv_new(script, mode, "--dpi", dpi, NULL);
-    if (!strcmp(S.welcome_screen, "xp-splash")) {
+    if (!strcmp(name, "xp-splash")) {
         char *assets = xp_assets();
         strv_append(&command, "--assets");
         strv_append(&command, assets);
@@ -1011,6 +1014,12 @@ static void show_welcome(const char *mode)
     g_free(dpi);
     g_free(script);
     g_free(log);
+}
+
+static void show_welcome(const char *mode)
+{
+    if (S.welcome_screen)
+        show_screen(S.welcome_screen, mode);
 }
 
 static void sleep_seconds(double seconds)
@@ -1044,7 +1053,7 @@ static void wait_welcome(double timeout)
     }
 }
 
-/* Change the line of the log-off screen ('saving', 'shutdown'). */
+/* Change the line of the log-off screen ('saving', 'shutdown') or of an update ('updating', '3/20'). */
 static void tell_welcome(const char *word)
 {
     if (S.welcome && !proc_poll(S.welcome) && S.welcome->in >= 0) {
@@ -1719,6 +1728,94 @@ static void fallback(void)
     }
 }
 
+/* A Wine that scripts/setup.sh built or took while a session ran waits beside
+ * the one in use; now it takes its place, unless something still runs from
+ * that one. The prefix is outdated then, and update_prefix() goes on. */
+static void take_wine(void)
+{
+    char *install = path(S.root, ".local/wine-install", NULL), *next = g_strconcat(install, ".next", NULL);
+    if (g_file_test(next, G_FILE_TEST_IS_DIR)) {
+        char *w4w = path(S.root, W4W, NULL);
+        char **command = strv_new(w4w, "wine-install", "--take", install, NULL);
+        int status = run_command(command, NULL, NULL, false, -1);
+        say(status ? "the new Wine still waits (%d)" : "took the new Wine", status);
+        g_strfreev(command);
+        g_free(w4w);
+    }
+    g_free(next);
+    g_free(install);
+}
+
+/* The steps of an update, for the Welcome screen: the lines that start with "* "
+ * in the log of scripts/prefix-steps.sh, which `w4w extras` writes. */
+static int update_step(const char *log)
+{
+    char *text = NULL;
+    int count = 0;
+    if (g_file_get_contents(log, &text, NULL, NULL))
+        for (const char *line = text; line; line = strchr(line, '\n')) {
+            line += *line == '\n';
+            count += g_str_has_prefix(line, "* ");
+        }
+    g_free(text);
+    return CLAMP(count, 1, UPDATE_STEPS);
+}
+
+/* Bring the prefix up to date with the checkout and its Wine before the shell
+ * starts, where scripts/setup.sh could not do it (a session was running) or did
+ * not get to its end. It takes minutes on a slow machine, so the Welcome screen
+ * says what goes on, also where it is turned off. What is cut off here, the next logon
+ * does again, but one that always fails must not hold up every logon. */
+static void update_prefix(void)
+{
+    char *pending = path(S.prefix, ".steps-pending", NULL), *tries_file = path(S.prefix, ".steps-tries", NULL);
+    if (S.xp && (is_file(pending) || prefix_state(S.wine, S.prefix) != PREFIX_CURRENT)) {
+        char *text = NULL;
+        int tries = g_file_get_contents(tries_file, &text, NULL, NULL) ? atoi(text) : 0;
+        g_free(text);
+        if (!S.welcome)
+            show_screen("xp-splash", "logon");
+        tell_welcome("updating");
+        if (tries >= UPDATE_TRIES)
+            say("The prefix was not brought up to date in %d logons: run scripts/setup.sh again", tries);
+        else {
+            text = g_strdup_printf("%d\n", tries + 1);
+            g_file_set_contents(tries_file, text, -1, NULL);
+            g_free(text);
+            char *script = path(S.root, "scripts/prefix-steps.sh", NULL), *log = path(S.state, "update.log", NULL);
+            char **command = strv_new("timeout", "-k", "10", UPDATE_LIMIT, script, S.prefix, S.wine, NULL);
+            SpawnOptions o = { .log = log };
+            double started = monotonic();
+            Proc *p = proc_spawn(command, &o);
+            int shown = 0;
+            while (p && !proc_wait(p, 1) && !S.stopping) {
+                int now = update_step(log);
+                if (now > shown) {
+                    char *word = g_strdup_printf("%d/%d", shown = now, UPDATE_STEPS);
+                    tell_welcome(word);
+                    g_free(word);
+                }
+            }
+            if (p && !proc_poll(p)) {
+                halt1(p); /* the session ends; the next logon goes on with it */
+                text = g_strdup_printf("%d\n", tries); /* it did not fail */
+                g_file_set_contents(tries_file, text, -1, NULL);
+                g_free(text);
+            } else if (!p || p->status)
+                say("The prefix was not brought up to date (%d): see %s", p ? p->status : -1000, log);
+            else
+                say("Brought the prefix up to date in %.0f s", monotonic() - started);
+            if (p)
+                proc_free(p);
+            g_strfreev(command);
+            g_free(log);
+            g_free(script);
+        }
+    }
+    g_free(tries_file);
+    g_free(pending);
+}
+
 static void run(void)
 {
     if (S.compositor) {
@@ -1786,6 +1883,9 @@ static void run(void)
     spawn(input, "input");
     g_strfreev(input);
     g_free(settings);
+    update_prefix();
+    if (S.stopping)
+        return;
     /* Install only the shell family in this dedicated prefix. Runtime overrides select them. */
     char *w4w = path(S.root, W4W, NULL);
     char **command = strv_new(w4w, S.shell->stage[0], NULL);
@@ -1799,6 +1899,10 @@ static void run(void)
     g_free(w4w);
     if (staged != 0)
         fatal("w4w %s failed (%d)", S.shell->stage[0], staged);
+    if (S.welcome_screen)
+        tell_welcome("logon"); /* after an update */
+    else
+        hide_welcome();
     if (layout && !proc_wait(layout, 30))
         halt1(layout);
     /* Wine's desktop process keeps the environment of the program that started
@@ -1984,6 +2088,7 @@ static void setup(const char *config_path)
         fatal("%s: %s", config_path, error ? error : "not an object");
     huge_pages();
     S.root = g_strdup(checkout_root());
+    take_wine();
     S.wine = resolve("wine", json_str(S.config, "wine", NULL));
     S.prefix = resolve("prefix", json_str(S.config, "prefix", NULL));
     /* The shell: XP's explorer from the user's media, or ReactOS's or Windows 7's explorer in a prefix made for it. */

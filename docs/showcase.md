@@ -9,6 +9,16 @@ Each picture says where it was taken: the **Athlon XP** of the 32-bit edition, *
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## The Welcome screen says when LunaticOS is being updated
+
+`scripts/setup.sh` leaves a running session alone: a new Wine and the changes to the XP prefix wait for the next logon. That logon takes
+minutes on an old computer, so the Welcome screen says why and counts the updates, with XP's own "Installing update 3 of 20..."
+([plan](../plans/upstream-leftovers.md#as-built-setup-and-updates)).
+
+<img src="images/showcase/welcome-updating.png" alt="XP's Welcome screen with the Windows XP logo and the text: LunaticOS is being updated. This can take several minutes. Do not turn off the computer. Installing update 1 of 20..." width="800" />
+
+*Bench, 2027-01-02.*
+
 ## On an Athlon XP from 2003
 
 The same session on a 32-bit processor without SSE2, with Debian 12 and 1 GB of memory: XP's System Properties names the processor, and the list of its

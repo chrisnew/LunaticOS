@@ -91,7 +91,7 @@ class Splash(unittest.TestCase):
         return path
 
     def rendered(self, mode, word=None):
-        path = self.dir / f'render-{mode}-{word}.png'
+        path = self.dir / f'render-{mode}-{word}.png'.replace('/', '-')
         subprocess.run([SPLASH, mode, '--assets', str(ASSETS), '--render', str(path), '--size', '%dx%d' % SIZE,
                         *(['--word', word] if word else [])], env=self.env, check=True)
         return path
@@ -120,6 +120,23 @@ class Splash(unittest.TestCase):
         self.assertNotEqual(pixels(self.shown('after')), pixels(self.rendered('logon')))
         self.assertNotIn('ESETROOT_PMAP_ID(PIXMAP)', self.run_tool('xprop', '-root'))
         d.close()
+
+    def test_logon_that_updates(self):
+        splash = self.start('logon')
+        self.wait_for(self.window, 'the window')
+        welcome = self.rendered('logon')
+        updating = self.rendered('logon', 'updating')
+        self.assertNotEqual(pixels(welcome), pixels(updating))
+        self.assertNotEqual(pixels(updating), pixels(self.rendered('logon', 'updating 3/20')))
+        # A step says nothing before "updating", and one out of range or a log-off's word never does.
+        for words, expected in (('2/20', welcome), ('updating', updating), ('saving', updating), ('21/20', updating),
+                                ('3/20', self.rendered('logon', 'updating 3/20')),
+                                ('4/20', self.rendered('logon', 'updating 4/20')),
+                                ('logon', welcome), ('5/20', welcome)):
+            splash.stdin.write(f'{words}\n'.encode())
+            splash.stdin.flush()
+            time.sleep(0.4)
+            self.assertEqual(pixels(self.shown('word')), pixels(expected), words)
 
     def test_logoff_and_its_words(self):
         splash = self.start('logoff')

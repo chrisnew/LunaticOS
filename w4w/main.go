@@ -24,6 +24,7 @@ import (
 	"win4wine/w4w/internal/showrights"
 	"win4wine/w4w/internal/stage"
 	"win4wine/w4w/internal/whistler"
+	"win4wine/w4w/internal/wineinstall"
 	"win4wine/w4w/internal/xpcomponents"
 	"win4wine/w4w/internal/xpmedia"
 	"win4wine/w4w/internal/xpprefix"
@@ -65,6 +66,7 @@ var commands = []command{
 	{"xp-session-config", "a nested XP session's settings (xp.sh upstream)", scripttools.XPSessionConfig},
 	{"greeter-dpi", "scripts/setup.sh's greeter DPI", scripttools.GreeterDPI},
 	{"xattr-probe", "scripts/setup.sh's ea_inode check", scripttools.XattrProbe},
+	{"wine-install", "replace .local/wine-install once nothing runs from it", wineinstall.Main},
 }
 
 func usage() {

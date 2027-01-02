@@ -264,15 +264,8 @@ EOF
     ;;
 prefix)
     as_user <<'EOF'
-WINEPREFIX=$P $S -k 2>/dev/null || true
-B=$PWD/.local/bin/w4w
-xvfb-run -a -s '-screen 0 1024x600x24' bash -ec "$B extras $P --wine $W; .local/bridge/linux-apps $P --wine $W;
-    $B pins $P --wine $W" > ~/prefix.log 2>&1 || { tail -30 ~/prefix.log; exit 1; }
-WINEPREFIX=$P $S -k 2>/dev/null || true
-WINEPREFIX=$P $S -w || true
-# XP's registry profile after a Wine update, which the additions have just made
-xvfb-run -a -s '-screen 0 1024x600x24' $B stage $P --wine $W >> ~/prefix.log 2>&1 ||
-    { tail -30 ~/prefix.log; exit 1; }
+echo additions >> "$P/.steps-pending"
+scripts/prefix-steps.sh "$P" "$W" > ~/prefix.log 2>&1 || { tail -30 ~/prefix.log; exit 1; }
 echo 'prefix additions done'
 EOF
     ;;

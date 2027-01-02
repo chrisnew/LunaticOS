@@ -1817,7 +1817,9 @@ Start » Search, F3 and a folder's Search button show XP's Search Companion with
   and the logon and log-off screens; nothing in `greeter/` is Python any more.
 - If needed files are missing, it switches to the ordinary greeter (lightdm-gtk-greeter) before connecting to LightDM.
 - XP's screens while logging on and logging off are shown inside the session by `.local/bridge/xp-splash` (`greeter/xp-splash.c`). Until the shell has started it is
-  the screen with just the large "welcome" that XP shows while starting. Without the greeter installed, it draws from this checkout's
+  the screen with just the large "welcome" that XP shows while starting. When the logon first has to bring the prefix up to date (`update_prefix()`;
+  [development.md](development.md), "Updating an existing setup"), it says that LunaticOS is being updated, with XP's own "Installing update 3 of 20..."
+  (`xpsp2res.dll`) below, also where `welcome_screen` is off. Without the greeter installed, it draws from this checkout's
   `.local/assets`.
 - `greeter/cursors.c` (`.local/bridge/cursor-theme`) makes XP's cursors into an X cursor theme (`win4wine-xp`) from the
   user's user32.dll. The session hands it to Linux programs in `XCURSOR_THEME`, and to GTK also through XSETTINGS (`session/xsettings.c`,
