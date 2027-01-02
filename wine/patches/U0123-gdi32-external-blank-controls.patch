@@ -11,6 +11,8 @@ Wine before: the font's glyph for a missing character was drawn and measured.
 Change: such characters are left out before drawing and measuring, or drawn
 as a space when the caller gives distances. The ANSI measuring functions are
 as before.
+In a width limit, those right behind the last character that fits do not count
+(LunaticOS; gdi32's font test, which Windows passes).
 Evidence: tests/control-chars.c on Windows XP SP3 and Windows 7 SP1; the
 Unicode widths, the positions of each character and what is drawn are the same
 now.
@@ -19,11 +21,11 @@ measures these and draws nothing.
 Scope: the external shells.
 Upstream: maybe: measured on XP and 7, but Wine would want it for every program and in its own layout code
 ---
- dlls/gdi32/text.c | 85 +++++++++++++++++++++++++++++++++++++++++++++++++++----
- 1 file changed, 79 insertions(+), 6 deletions(-)
+ dlls/gdi32/text.c | 86 +++++++++++++++++++++++++++++++++++++++++++++++++++----
+ 1 file changed, 80 insertions(+), 6 deletions(-)
 
 diff --git a/dlls/gdi32/text.c b/dlls/gdi32/text.c
-index 5d3699d..c227fbd 100644
+index 5d3699d..3c1d7d7 100644
 --- a/dlls/gdi32/text.c
 +++ b/dlls/gdi32/text.c
 @@ -53,6 +53,7 @@
@@ -114,7 +116,7 @@ index 5d3699d..c227fbd 100644
  {
      WORD *glyphs = NULL, *cluster_map = NULL;
      unsigned int i, j;
-@@ -1446,6 +1482,43 @@ BOOL WINAPI GetTextExtentExPointW( HDC hdc, const WCHAR *str, INT count, INT max
+@@ -1446,6 +1482,44 @@ BOOL WINAPI GetTextExtentExPointW( HDC hdc, const WCHAR *str, INT count, INT max
      return ret;
  }
  
@@ -138,7 +140,8 @@ index 5d3699d..c227fbd 100644
 +
 +    if (ret && nfit)
 +    {
-+        for (i = j = 0; i < count && (is_blank_control( str[i] ) || j < fit); i++)
++        /* those right behind the last character that fits do not count, unless all of it fits */
++        for (i = j = 0; i < count && (j < fit || fit == len); i++)
 +            if (!is_blank_control( str[i] )) j++;
 +        *nfit = i;
 +    }
@@ -158,7 +161,7 @@ index 5d3699d..c227fbd 100644
  /***********************************************************************
   *           GetTextExtentExPointI    (GDI32.@)
   */
-@@ -1475,7 +1548,7 @@ BOOL WINAPI GetTextExtentExPointA( HDC hdc, const char *str, INT count, INT max_
+@@ -1475,7 +1549,7 @@ BOOL WINAPI GetTextExtentExPointA( HDC hdc, const char *str, INT count, INT max_
      }
  
      p = text_mbtowc( hdc, str, count, &wlen, NULL );

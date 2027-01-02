@@ -16,14 +16,17 @@ Change: handles from HKEY_CLASSES_ROOT get the mark, which wineserver
 ignores, and the registry functions look into the other key too. Only the
 view of the process's own word size is merged. COM reads its classes without
 these functions and still sees the computer's alone.
+RegOpenUserClassesRoot, which gave HKEY_CLASSES_ROOT back, opens this view, also
+while RegOverridePredefKey maps HKEY_CLASSES_ROOT to another key. It takes every
+token for the process's user. (LunaticOS)
 Evidence: tests/classes-root.c prints the same as on Windows 7 SP1, in 32 and
 64 bits. Wine's own tests had these points as todo_wine.
 Scope: every program.
 Upstream: maybe: documented, and Wine's own tests have it as todo_wine; large, and the COM side has to come with it
 ---
  dlls/advapi32/tests/registry.c |  18 +-
- dlls/kernelbase/registry.c     | 597 +++++++++++++++++++++++++++++++++++++++--
- 2 files changed, 584 insertions(+), 31 deletions(-)
+ dlls/kernelbase/registry.c     | 612 +++++++++++++++++++++++++++++++++++++++--
+ 2 files changed, 596 insertions(+), 34 deletions(-)
 
 diff --git a/dlls/advapi32/tests/registry.c b/dlls/advapi32/tests/registry.c
 index cc9c0bf..cda5f13 100644
@@ -76,7 +79,7 @@ index cc9c0bf..cda5f13 100644
  
      res = RegOpenKeyA( HKEY_CURRENT_USER, "Software", &hkey );
 diff --git a/dlls/kernelbase/registry.c b/dlls/kernelbase/registry.c
-index 7eb4928..5ce938c 100644
+index 7eb4928..ed3352b 100644
 --- a/dlls/kernelbase/registry.c
 +++ b/dlls/kernelbase/registry.c
 @@ -444,6 +444,62 @@ static NTSTATUS create_key( HKEY *retkey, HKEY root, UNICODE_STRING name, ULONG
@@ -864,4 +867,30 @@ index 7eb4928..5ce938c 100644
 +        status = delete_value( hkey, &nameW );
          RtlFreeUnicodeString( &nameW );
      }
+ 
+@@ -2746,13 +3299,22 @@ LSTATUS WINAPI RegNotifyChangeKeyValue( HKEY hkey, BOOL fWatchSubTree,
+  *  On Windows 2000 and upwards the HKEY_CLASSES_ROOT key is a view of the
+  *  "HKEY_LOCAL_MACHINE\Software\Classes" and the
+  *  "HKEY_CURRENT_USER\Software\Classes" keys merged together.
++ *  This handle shows it also while RegOverridePredefKey maps HKEY_CLASSES_ROOT to another key.
+  */
+ LSTATUS WINAPI RegOpenUserClassesRoot( HANDLE hToken, DWORD dwOptions, REGSAM samDesired, PHKEY phkResult )
+ {
+-    FIXME("(%p, 0x%lx, 0x%lx, %p) semi-stub\n", hToken, dwOptions, samDesired, phkResult);
++    UNICODE_STRING name;
++    NTSTATUS status;
++    HKEY hkey;
+ 
+-    *phkResult = HKEY_CLASSES_ROOT;
+-    return ERROR_SUCCESS;
++    /* hToken is taken for the process's user */
++    TRACE( "(%p, 0x%lx, 0x%lx, %p)\n", hToken, dwOptions, samDesired, phkResult );
++
++    if (dwOptions || !phkResult) return ERROR_INVALID_PARAMETER;
++    *phkResult = NULL;
++    RtlInitUnicodeString( &name, root_key_names[0] );
++    if (!(status = create_key( &hkey, 0, name, 0, samDesired, NULL, NULL ))) *phkResult = hkcr_mark( hkey );
++    return RtlNtStatusToDosError( status );
+ }
+ 
  

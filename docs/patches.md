@@ -645,8 +645,8 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0117 | comctl32: a link of a SysLink control may have other attributes than `href` and `id`. From upstream | no | good |
 | U0118 | win32u, winex11: a surrogate pair is drawn as one character: rare kanji and emoji are one sign (or one box), not two boxes. From upstream | no | maybe |
 | U0119 | wineps: text in fonts with CFF outlines (Noto CJK) is printed: the pages were blank. Without upstream's part in winspool, which is for Box64. From upstream | no | maybe |
-| U0120 | kernelbase: `HKEY_CLASSES_ROOT` shows the user's classes on top of the computer's, as documented: file types and programs registered for one user alone are found (`tests/classes-root.c`). From upstream | no | maybe |
-| U0121 | combase, ole32: COM finds the classes registered for the user, through the same view. From upstream | no | maybe |
+| U0120 | kernelbase: `HKEY_CLASSES_ROOT` shows the user's classes on top of the computer's, as documented: file types and programs registered for one user alone are found (`tests/classes-root.c`). Ours adds `RegOpenUserClassesRoot`. From upstream | no | maybe |
+| U0121 | combase, ole32: COM finds the classes registered for the user, through the same view; ours does so also while a program has `HKEY_CLASSES_ROOT` mapped to another key. From upstream | no | maybe |
 | U0122 | kernelbase: `PathIsValidCharA/W` return TRUE for letters in every class (`tests/path-valid-char.c`). From upstream | no | good |
 | U0123 | gdi32: CR, LF and TAB have no width and no ink in outline fonts: text drawn in one piece has no boxes in it (`tests/control-chars.c`). From upstream | yes | maybe |
 | U0124 | user32, comctl32, shlwapi, winhlp32: "?", F1 and a right click in a dialog show what a control is for, from XP's help files (`tests/context-help.c`). Merged with Wine 12's own start of it. From upstream | no | maybe |
