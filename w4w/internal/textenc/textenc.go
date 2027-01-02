@@ -339,3 +339,32 @@ func CP1252Strict(data []byte) string {
 	}
 	return b.String()
 }
+
+// Lines are the lines of TEXT without their ends. Besides newlines, a form
+// feed and Unicode's separators end a line. (A loop, not a regular expression:
+// registry exports and INF files have megabytes, and the EeePC's CPU is slow.)
+func Lines(text string) []string {
+	var lines []string
+	start := 0
+	for i, r := range text {
+		if i < start {
+			continue // the \n of a \r\n
+		}
+		end := i + utf8.RuneLen(r)
+		switch r {
+		case '\r':
+			if end < len(text) && text[end] == '\n' {
+				end++
+			}
+		case '\n', '\v', '\f', 0x1c, 0x1d, 0x1e, 0x85, 0x2028, 0x2029:
+		default:
+			continue
+		}
+		lines = append(lines, text[start:i])
+		start = end
+	}
+	if start < len(text) {
+		lines = append(lines, text[start:])
+	}
+	return lines
+}

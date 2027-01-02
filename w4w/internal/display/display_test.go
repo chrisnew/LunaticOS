@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"win4wine/w4w/internal/exit"
 	"win4wine/w4w/internal/testkit"
 )
 
@@ -20,7 +21,7 @@ func run(t *testing.T, marker string, args ...string) (int, map[string]string, [
 	wine := testkit.Install(t, t.TempDir())
 	t.Setenv("WINEPREFIX", prefix)
 	t.Setenv("WINE", wine.Path)
-	status := Main(args)
+	status := exit.Run("w4w display", func() int { return Main(args) })
 	values := map[string]string{}
 	var order []string
 	for _, call := range wine.Calls(t) {

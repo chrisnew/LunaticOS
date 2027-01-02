@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"win4wine/w4w/internal/pyshutil"
+	"win4wine/w4w/internal/files"
 	"win4wine/w4w/internal/textenc"
 	"win4wine/w4w/internal/winerun"
 	"win4wine/w4w/internal/xputil"
@@ -106,7 +106,7 @@ func xdgTarget(prefix, text, name string) (string, bool) {
 	}
 	value = filepath.Clean(value)
 	resolved, err := filepath.EvalSymlinks(value)
-	if err != nil || !pyshutil.IsDir(resolved) {
+	if err != nil || !files.IsDir(resolved) {
 		return "", false
 	}
 	home, err := filepath.EvalSymlinks(os.Getenv("HOME"))
@@ -125,7 +125,7 @@ func xdgTarget(prefix, text, name string) (string, bool) {
 // writes it and makes the folders; without that command it does nothing.
 func StageUserDirs(prefix string) {
 	config := userDirsConfig()
-	if !pyshutil.Exists(config) {
+	if !files.Exists(config) {
 		command, err := exec.LookPath("xdg-user-dirs-update")
 		if err != nil {
 			return
@@ -141,7 +141,7 @@ func StageUserDirs(prefix string) {
 	}
 	user := winerun.LoginName()
 	profile := filepath.Join(prefix, "drive_c/users", user)
-	if !pyshutil.IsDir(profile) {
+	if !files.IsDir(profile) {
 		return
 	}
 	for _, d := range userDirs {
@@ -277,7 +277,7 @@ func ShellFolders(prefix string) []shellFolder {
 		expand := `%USERPROFILE%\` + f.name
 		plain := `C:\users\` + user + `\` + f.name
 		folder := filepath.Join(profile, f.name)
-		if target, ok := xdgTarget(prefix, string(text), f.name); ok && home != "" && pyshutil.IsSymlink(folder) {
+		if target, ok := xdgTarget(prefix, string(text), f.name); ok && home != "" && files.IsSymlink(folder) {
 			want, err1 := filepath.EvalSymlinks(target)
 			got, err2 := filepath.EvalSymlinks(folder)
 			if err1 == nil && err2 == nil && want == got && within(want, home) {

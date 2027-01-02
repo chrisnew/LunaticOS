@@ -10,10 +10,10 @@ package xpmedia
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"win4wine/w4w/internal/pe"
-	"win4wine/w4w/internal/pypath"
 )
 
 const usage = `w4w xp-media [--warn] ASSETS    prints the language of w4w extract's output;
@@ -60,7 +60,7 @@ func ResourceLanguages(path string, rtype uint32) ([]uint32, error) {
 
 // Tested is the tested language (ja or en) of the extracted XP files in ASSETS, or "".
 func Tested(assets string) (string, error) {
-	langs, err := ResourceLanguages(pypath.Join(assets, "system32/shell32.dll"), RTVersion)
+	langs, err := ResourceLanguages(filepath.Join(assets, "system32/shell32.dll"), RTVersion)
 	if err != nil {
 		return "", err
 	}
@@ -86,7 +86,7 @@ func Warning(assets string) (string, error) {
 	if l, err := Tested(assets); l != "" || err != nil {
 		return "", err
 	}
-	shell32 := pypath.Join(assets, "system32/shell32.dll")
+	shell32 := filepath.Join(assets, "system32/shell32.dll")
 	langs, err := ResourceLanguages(shell32, RTVersion)
 	if err != nil {
 		return "", err

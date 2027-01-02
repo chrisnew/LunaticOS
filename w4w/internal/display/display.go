@@ -4,14 +4,15 @@
 package display
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 
-	"win4wine/w4w/internal/argparse"
+	"win4wine/w4w/internal/cli"
 	"win4wine/w4w/internal/exit"
-	"win4wine/w4w/internal/pyint"
-	"win4wine/w4w/internal/pypath"
+	"win4wine/w4w/internal/files"
 	"win4wine/w4w/internal/winerun"
 )
 
@@ -19,62 +20,43 @@ const description = `Set classic/Luna, the Start menu, the DPI, the font smoothi
 
 Restart the session afterwards.`
 
-func isFile(path string) bool {
-	info, err := os.Stat(path)
-	return err == nil && info.Mode().IsRegular()
-}
-
 // Main runs `w4w display [--theme ...] [--menu ...] [--dpi N] [--font-rendering ...] [--font-smoothing ...] [--wpf-rendering ...]`.
 func Main(args []string) int {
-	parser := argparse.New("w4w display", description)
-	parser.Option(argparse.Arg{Choices: []string{"classic", "luna"}}, "--theme")
-	parser.Option(argparse.Arg{Choices: []string{"classic", "xp"}, Help: "Start menu layout, independent of theme"}, "--menu")
-	parser.Option(argparse.Arg{
-		Help:     "96, 120, 144, 192 or any value from 19 to 480",
-		TypeName: "dpi",
+	fs := cli.New("w4w display", "", description)
+	themeOption := cli.Choice(fs, "theme", "", "the desktop's look", "classic", "luna")
+	menuOption := cli.Choice(fs, "menu", "", "Start menu layout, independent of theme", "classic", "xp")
+	dpi := ""
+	fs.Func("dpi", "96, 120, 144, 192 or any value from 19 to 480", func(s string) error {
 		// XP offers 96 (normal) and 120 (large); its custom setting takes 20% to 500% of 96.
-		Type: func(s string) (any, error) {
-			n, err := pyint.Parse(s, 10)
-			if err != nil {
-				return nil, err
-			}
-			if n < 19 || n > 480 {
-				return nil, &argparse.TypeError{Msg: "DPI must be between 19 and 480, as XP allows"}
-			}
-			return strconv.FormatInt(n, 10), nil
-		}}, "--dpi")
-	parser.Option(argparse.Arg{Choices: []string{"xp", "wine"},
-		Help: "Prefix-wide Wine synthetic bold/italic antialiasing policy"}, "--font-rendering")
-	parser.Option(argparse.Arg{Choices: []string{"standard", "cleartype"},
-		Help: "XP's screen font smoothing (Display Properties, Effects): standard, the default, or ClearType"}, "--font-smoothing")
-	parser.Option(argparse.Arg{Choices: []string{"hardware", "software"},
-		Help: "how .NET programs with WPF draw: with Direct3D, the default, or in software, for graphics chips on which they come out garbled"},
-		"--wpf-rendering")
-	args2, failure := parser.Parse(args)
-	if failure != nil {
-		return failure.Code
-	}
-	theme, menu, dpi := args2.String("theme"), args2.String("menu"), args2.String("dpi")
-	rendering, smoothing := args2.String("font_rendering"), args2.String("font_smoothing")
-	wpf := args2.String("wpf_rendering")
+		n, err := strconv.Atoi(s)
+		if err != nil || n < 19 || n > 480 {
+			return errors.New("DPI must be between 19 and 480, as XP allows")
+		}
+		dpi = strconv.Itoa(n)
+		return nil
+	})
+	renderingOption := cli.Choice(fs, "font-rendering", "", "prefix-wide Wine synthetic bold/italic antialiasing policy", "xp", "wine")
+	smoothingOption := cli.Choice(fs, "font-smoothing", "",
+		"XP's screen font smoothing (Display Properties, Effects): standard, the default, or ClearType", "standard", "cleartype")
+	wpfOption := cli.Choice(fs, "wpf-rendering", "",
+		"how .NET programs with WPF draw: with Direct3D, the default, or in software, for graphics chips on which they come out garbled",
+		"hardware", "software")
+	cli.Parse(fs, args, 0, 0)
+	theme, menu, rendering, smoothing, wpf := *themeOption, *menuOption, *renderingOption, *smoothingOption, *wpfOption
 
-	winePrefix, ok := os.LookupEnv("WINEPREFIX")
-	if !ok {
-		panic(fmt.Errorf("KeyError: 'WINEPREFIX'"))
+	if os.Getenv("WINEPREFIX") == "" {
+		return exit.Report("", exit.Fail("WINEPREFIX is not set"))
 	}
-	prefix, err := pypath.ResolveStrict(winePrefix)
-	if err != nil {
-		panic(err)
-	}
-	if !isFile(pypath.Join(prefix, "xp-shell.json")) {
+	prefix := files.ResolveExisting(os.Getenv("WINEPREFIX"))
+	if !files.IsFile(filepath.Join(prefix, "xp-shell.json")) {
 		return exit.Report("", exit.Fail("Not a dedicated XP prefix"))
 	}
-	if theme == "luna" && !isFile(pypath.Join(prefix, "drive_c/windows/Resources/Themes/Luna/luna.msstyles")) {
+	if theme == "luna" && !files.IsFile(filepath.Join(prefix, "drive_c/windows/Resources/Themes/Luna/luna.msstyles")) {
 		return exit.Report("", exit.Fail("Luna must be extracted from your local XP media first"))
 	}
 	root := winerun.Root()
-	themeHelper := pypath.Join(root, ".local/bridge/theme-settings.exe")
-	if theme != "" && !isFile(themeHelper) {
+	themeHelper := filepath.Join(root, ".local/bridge/theme-settings.exe")
+	if theme != "" && !files.IsFile(themeHelper) {
 		return exit.Report("", exit.Fail("Build bridge-wm before selecting a theme"))
 	}
 	wine := os.Getenv("WINE")
@@ -98,8 +80,8 @@ func Main(args []string) int {
 		reg(`HKCU\Software\Wine\Fonts`, "AntialiasFakeBoldOrItalic", value, "REG_SZ")
 	}
 	if menu != "" {
-		helper := pypath.Join(root, ".local/bridge/menu-settings.exe")
-		if !isFile(helper) {
+		helper := filepath.Join(root, ".local/bridge/menu-settings.exe")
+		if !files.IsFile(helper) {
 			return exit.Report("", exit.Fail("Build bridge-wm before selecting a Start menu"))
 		}
 		classic := "0"

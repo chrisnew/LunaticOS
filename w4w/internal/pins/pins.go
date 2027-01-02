@@ -12,12 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"win4wine/w4w/internal/argparse"
+	"win4wine/w4w/internal/cli"
 	"win4wine/w4w/internal/exit"
-	"win4wine/w4w/internal/pyjson"
-	"win4wine/w4w/internal/pypath"
-	"win4wine/w4w/internal/pyshutil"
-	"win4wine/w4w/internal/pystr"
+	"win4wine/w4w/internal/files"
+	"win4wine/w4w/internal/jsonfile"
 	"win4wine/w4w/internal/textenc"
 	"win4wine/w4w/internal/winerun"
 	"win4wine/w4w/internal/xputil"
@@ -68,49 +66,29 @@ var (
 
 func must(err error) { xputil.Must(err) }
 
-func contains(links *pyjson.Object, id string) bool {
-	_, ok := links.Get(id)
+func contains(links jsonfile.Object, id string) bool {
+	_, ok := links[id]
 	return ok
 }
 
 func pinned() []string {
 	path := filepath.Join(root(), "pins.txt")
-	if !pyshutil.IsFile(path) {
+	if !files.IsFile(path) {
 		return nil
 	}
 	text, err := xputil.ReadText(path)
 	must(err)
 	var out []string
-	for _, line := range pystr.SplitLines(text) {
-		if pystr.Strip(line) != "" && !strings.HasPrefix(line, "#") {
-			out = append(out, pystr.Strip(line))
+	for _, line := range textenc.Lines(text) {
+		if strings.TrimSpace(line) != "" && !strings.HasPrefix(line, "#") {
+			out = append(out, strings.TrimSpace(line))
 		}
 	}
 	return out
 }
 
-func entry(links *pyjson.Object, id string) *pyjson.Object {
-	v, ok := links.Get(id)
-	if !ok {
-		panic(fmt.Errorf("KeyError: %s", pystr.Repr(id)))
-	}
-	o, ok := v.(*pyjson.Object)
-	if !ok {
-		panic(fmt.Errorf("TypeError: the entry of %s is not an object", pystr.Repr(id)))
-	}
-	return o
-}
-
-func field(o *pyjson.Object, key string) string {
-	v, ok := o.Get(key)
-	if !ok {
-		panic(fmt.Errorf("KeyError: %s", pystr.Repr(key)))
-	}
-	s, ok := v.(string)
-	if !ok {
-		panic(fmt.Errorf("TypeError: %s is not a string", pystr.Repr(key)))
-	}
-	return s
+func entry(links jsonfile.Object, id string) jsonfile.Object {
+	return links[id].(jsonfile.Object)
 }
 
 // registerClients prepares Software\Clients and has the session's helper enter
@@ -145,38 +123,24 @@ func Run(args []string, base []string) int {
 	if base == nil {
 		base = os.Environ()
 	}
-	parser := argparse.New("w4w pins", description)
-	parser.Positional("prefix", argparse.Arg{})
 	wineDefault := "wine"
 	if w, ok := winerun.Getenv(base, "WINE"); ok {
 		wineDefault = w
 	}
-	parser.Option(argparse.Arg{Default: wineDefault}, "--wine")
-	ns, failure := parser.Parse(args)
-	if failure != nil {
-		return failure.Code
-	}
-	wine := ns.String("wine")
-	prefix, err := pypath.ResolveStrict(ns.String("prefix"))
-	if err != nil {
-		return exit.Report("w4w pins", err)
-	}
-	var links *pyjson.Object
-	if o, err := pyjson.LoadObject(filepath.Join(prefix, "drive_c/xp/linux-apps/state.json")); err == nil {
-		if v, ok := o.Get("links"); ok {
-			links, _ = v.(*pyjson.Object)
-			if links == nil {
-				panic(fmt.Errorf("TypeError: links is not an object"))
-			}
-		}
-	}
+	fs := cli.New("w4w pins", "PREFIX", description)
+	wineOption := fs.String("wine", wineDefault, "the prefix's Wine")
+	given := cli.Parse(fs, args, 1, 1)
+	wine := *wineOption
+	prefix := files.ResolveExisting(given[0])
+	state, _ := jsonfile.Load[struct{ Links jsonfile.Object }](filepath.Join(prefix, "drive_c/xp/linux-apps/state.json"))
+	links := state.Links
 	if links == nil {
 		return exit.Report("", exit.Fail("Run .local/bridge/linux-apps first"))
 	}
 	registerClients(base, prefix, wine)
 	env := winerun.Env(base, "WINEPREFIX="+prefix, "WINEDEBUG=-all")
 	out, _, _ := xputil.Capture(env, 0, nil, false, wine, `C:\xp\bin\startmenu.exe`, "list")
-	current := pystr.Lower(out)
+	current := strings.ToLower(out)
 	var seeds []string
 	for _, choices := range defaults {
 		i := ""
@@ -187,20 +151,20 @@ func Run(args []string, base []string) int {
 			}
 		}
 		if i != "" {
-			seeds = append(seeds, programs+`\`+field(entry(links, i), "link"))
+			seeds = append(seeds, programs+`\`+jsonfile.String(entry(links, i), "link"))
 		}
 	}
 	var own []string
 	for _, i := range pinned() {
 		if contains(links, i) {
-			own = append(own, programs+`\`+field(entry(links, i), "link"))
+			own = append(own, programs+`\`+jsonfile.String(entry(links, i), "link"))
 		}
 	}
 	// What startmenu.exe recent pinned goes, unless pins.txt lists it.
 	old, stood := recentPins(env, wine)
 	var stale []string
 	for _, p := range old {
-		if strings.Contains(current, pystr.Lower(p)) && !containsFold(own, p) && !containsFold(stale, p) {
+		if strings.Contains(current, strings.ToLower(p)) && !containsFold(own, p) && !containsFold(stale, p) {
 			stale = append(stale, p)
 		}
 	}
@@ -210,7 +174,7 @@ func Run(args []string, base []string) int {
 	// XP's own Internet and E-mail items stay first; the others follow them.
 	var missing []string
 	for _, p := range own {
-		if !strings.Contains(current, pystr.Lower(p)) {
+		if !strings.Contains(current, strings.ToLower(p)) {
 			missing = append(missing, p)
 		}
 	}
@@ -260,8 +224,8 @@ func recentPins(env []string, wine string) ([]string, bool) {
 	var pins []string
 	if _, after, ok := strings.Cut(text, `"Pins"=hex(7):`); ok {
 		var hex strings.Builder
-		for _, line := range pystr.SplitLines(after) {
-			line = pystr.Strip(line)
+		for _, line := range textenc.Lines(after) {
+			line = strings.TrimSpace(line)
 			hex.WriteString(strings.TrimSuffix(line, `\`))
 			if !strings.HasSuffix(line, `\`) {
 				break

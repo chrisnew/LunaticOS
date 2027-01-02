@@ -3,8 +3,11 @@ package samefile
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -99,4 +102,31 @@ func TestSame(t *testing.T) {
 	}
 	var stored map[string]any
 	check("the store is valid JSON again", json.Unmarshal(data, &stored) == nil)
+}
+
+// The prefixes' stores from before this package used encoding/json are still good.
+func TestEarlierStore(t *testing.T) {
+	prefix := t.TempDir()
+	a, b := filepath.Join(prefix, "a.dll"), filepath.Join(prefix, "b.dll")
+	var stamps []string
+	for _, path := range []string{a, b} {
+		if err := os.WriteFile(path, []byte("one"), 0o666); err != nil {
+			t.Fatal(err)
+		}
+		s, err := stampOf(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stamps = append(stamps, fmt.Sprintf("[\n%d,\n%d,\n%d,\n%d\n]", s[0], s[1], s[2], s[3]))
+	}
+	text := fmt.Sprintf("{\n\"%s\\n%s\": [\n%s\n]\n}", a, b, strings.Join(stamps, ",\n"))
+	if err := os.WriteFile(filepath.Join(prefix, Name), []byte(text), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	compare = func(string, string) (bool, error) { return false, errors.New("compared") }
+	t.Cleanup(func() { compare, store, changed = Equal, "", false })
+	Use(prefix)
+	if !Same(a, b) {
+		t.Error("not remembered")
+	}
 }

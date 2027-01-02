@@ -18,16 +18,14 @@ package xpcomponents
 
 import (
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 
-	"win4wine/w4w/internal/pyint"
-	"win4wine/w4w/internal/pypath"
-	"win4wine/w4w/internal/pystr"
+	"win4wine/w4w/internal/files"
+	"win4wine/w4w/internal/number"
 	"win4wine/w4w/internal/textenc"
 	"win4wine/w4w/internal/xpreg"
 )
@@ -197,13 +195,13 @@ func Fields(value string) []string {
 				quoted = !quoted
 			}
 		case c == ',' && !quoted:
-			out = append(out, pystr.Strip(current.String()))
+			out = append(out, strings.TrimSpace(current.String()))
 			current.Reset()
 		default:
 			current.WriteRune(c)
 		}
 	}
-	return append(out, pystr.Strip(current.String()))
+	return append(out, strings.TrimSpace(current.String()))
 }
 
 // Inf is an INF's sections ({name in lower case: [lines]}) and [Strings].
@@ -217,8 +215,8 @@ type Inf struct {
 func NewInf(text string) *Inf {
 	inf := &Inf{Text: text, Sections: map[string][]string{}, Strings: map[string]string{}}
 	section, inSection, pending := "", false, ""
-	for _, raw := range pystr.SplitLines(text) {
-		line := pystr.Strip(Strip(raw))
+	for _, raw := range textenc.Lines(text) {
+		line := strings.TrimSpace(Strip(raw))
 		if strings.HasSuffix(line, `\`) {
 			pending += line[:len(line)-1]
 			continue
@@ -229,7 +227,7 @@ func NewInf(text string) *Inf {
 			if end < 0 {
 				panic(fmt.Errorf("substring not found"))
 			}
-			section, inSection = pystr.Lower(pystr.Strip(line[1:end])), true
+			section, inSection = strings.ToLower(strings.TrimSpace(line[1:end])), true
 			if _, ok := inf.Sections[section]; !ok {
 				inf.Sections[section] = []string{}
 			}
@@ -240,7 +238,7 @@ func NewInf(text string) *Inf {
 	for _, line := range inf.Sections["strings"] {
 		if strings.Contains(line, "=") {
 			key, value, _ := strings.Cut(line, "=")
-			inf.Strings[pystr.Lower(pystr.Strip(key))] = Fields(value)[0]
+			inf.Strings[strings.ToLower(strings.TrimSpace(key))] = Fields(value)[0]
 		}
 	}
 	return inf
@@ -251,7 +249,7 @@ var percent = regexp.MustCompile(`%([^%]+)%`)
 // Expand replaces %STRING% with the INF's strings.
 func (inf *Inf) Expand(value string) string {
 	return percent.ReplaceAllStringFunc(value, func(m string) string {
-		if v, ok := inf.Strings[pystr.Lower(m[1:len(m)-1])]; ok {
+		if v, ok := inf.Strings[strings.ToLower(m[1:len(m)-1])]; ok {
 			return v
 		}
 		return m
@@ -264,10 +262,10 @@ type Entry struct{ Key, Value string }
 // Entries are SECTION's KEY = VALUE lines.
 func (inf *Inf) Entries(section string) []Entry {
 	var out []Entry
-	for _, line := range inf.Sections[pystr.Lower(section)] {
+	for _, line := range inf.Sections[strings.ToLower(section)] {
 		if strings.Contains(line, "=") {
 			key, value, _ := strings.Cut(line, "=")
-			out = append(out, Entry{pystr.Strip(key), pystr.Strip(value)})
+			out = append(out, Entry{strings.TrimSpace(key), strings.TrimSpace(value)})
 		}
 	}
 	return out
@@ -277,11 +275,11 @@ func (inf *Inf) Entries(section string) []Entry {
 func (inf *Inf) Directive(section, name string) []string {
 	var out []string
 	for _, e := range inf.Entries(section) {
-		if pystr.Lower(e.Key) != pystr.Lower(name) {
+		if strings.ToLower(e.Key) != strings.ToLower(name) {
 			continue
 		}
 		for _, part := range strings.Split(e.Value, ",") {
-			if p := pystr.Strip(part); p != "" {
+			if p := strings.TrimSpace(part); p != "" {
 				out = append(out, p)
 			}
 		}
@@ -299,11 +297,11 @@ type Copy struct {
 func (inf *Inf) Copies(component string) []Copy {
 	dirs := map[string][]string{}
 	for _, e := range inf.Entries("DestinationDirs") {
-		dirs[pystr.Lower(e.Key)] = Fields(e.Value)
+		dirs[strings.ToLower(e.Key)] = Fields(e.Value)
 	}
 	var out []Copy
 	for _, name := range inf.Directive(component, "CopyFiles") {
-		destination := dirs[pystr.Lower(name)]
+		destination := dirs[strings.ToLower(name)]
 		if len(destination) == 0 {
 			destination = dirs["defaultdestdir"]
 		}
@@ -314,14 +312,14 @@ func (inf *Inf) Copies(component string) []Copy {
 		if len(destination) > 1 {
 			subfolder = inf.Expand(destination[1])
 		}
-		for _, line := range inf.Sections[pystr.Lower(name)] {
+		for _, line := range inf.Sections[strings.ToLower(name)] {
 			parts := Fields(line)
 			target := inf.Expand(parts[0])
 			source := target
 			if len(parts) > 1 && parts[1] != "" {
 				source = inf.Expand(parts[1])
 			}
-			out = append(out, Copy{directory, subfolder, target, pystr.Lower(source)})
+			out = append(out, Copy{directory, subfolder, target, strings.ToLower(source)})
 		}
 	}
 	return out
@@ -345,7 +343,7 @@ func (inf *Inf) ProfileItems(component string) []*Item {
 	for _, section := range inf.Directive(component, "ProfileItems") {
 		values := map[string][]string{}
 		for _, e := range inf.Entries(section) {
-			values[pystr.Lower(e.Key)] = Fields(inf.Expand(e.Value))
+			values[strings.ToLower(e.Key)] = Fields(inf.Expand(e.Value))
 		}
 		name, ok := values["name"]
 		if !ok {
@@ -353,7 +351,7 @@ func (inf *Inf) ProfileItems(component string) []*Item {
 		}
 		var flags int64
 		if len(name) > 1 && name[1] != "" {
-			flags = pyint.Must(name[1], 0)
+			flags = number.Must(name[1], 0)
 		}
 		if flags&flagDelete != 0 || name[0] == "" {
 			continue
@@ -406,7 +404,7 @@ func Read(path string) (*Inf, error) {
 func SyssetupItemsOf(inf *Inf) []*Item {
 	groups := map[string]string{}
 	for _, e := range inf.Entries("StartMenuGroups") {
-		groups[pystr.Lower(e.Key)] = inf.Expand(Fields(e.Value)[0])
+		groups[strings.ToLower(e.Key)] = inf.Expand(Fields(e.Value)[0])
 	}
 	var out []*Item
 	for _, s := range SyssetupItems {
@@ -414,14 +412,14 @@ func SyssetupItemsOf(inf *Inf) []*Item {
 			parts := append(Fields(e.Value), "", "", "", "", "")
 			found := false
 			for _, f := range s.Files {
-				if f == pystr.Lower(parts[0]) {
+				if f == strings.ToLower(parts[0]) {
 					found = true
 				}
 			}
 			if !found {
 				continue
 			}
-			folder, ok := groups[pystr.Lower(s.Section)]
+			folder, ok := groups[strings.ToLower(s.Section)]
 			if !ok {
 				folder = s.Section
 			}
@@ -470,16 +468,16 @@ type Folder struct {
 // system32, so that 64-bit Wine programs start them too. Program Files is
 // both of Wine's, as for Windows Media Player.
 func Folders(prefix, user string) map[string]Folder {
-	c := pypath.Join(prefix, "drive_c")
+	c := filepath.Join(prefix, "drive_c")
 	return map[string]Folder{
-		"xp":    {[]string{pypath.Join(c, "xp/native")}, `C:\xp\native`},
-		"10":    {[]string{pypath.Join(c, "windows")}, `C:\windows`},
-		"11":    {[]string{pypath.Join(c, "windows/syswow64")}, `C:\windows\system32`},
-		"18":    {[]string{pypath.Join(c, "windows/help")}, `C:\windows\help`},
-		"53":    {[]string{pypath.Join(c, "users", user)}, `C:\users\` + user},
-		"16422": {[]string{pypath.Join(c, "Program Files"), pypath.Join(c, "Program Files (x86)")}, `C:\Program Files`},
-		"16426": {[]string{pypath.Join(c, "Program Files (x86)")}, `C:\Program Files (x86)`},
-		"16428": {[]string{pypath.Join(c, "Program Files (x86)/Common Files")}, `C:\Program Files (x86)\Common Files`},
+		"xp":    {[]string{filepath.Join(c, "xp/native")}, `C:\xp\native`},
+		"10":    {[]string{filepath.Join(c, "windows")}, `C:\windows`},
+		"11":    {[]string{filepath.Join(c, "windows/syswow64")}, `C:\windows\system32`},
+		"18":    {[]string{filepath.Join(c, "windows/help")}, `C:\windows\help`},
+		"53":    {[]string{filepath.Join(c, "users", user)}, `C:\users\` + user},
+		"16422": {[]string{filepath.Join(c, "Program Files"), filepath.Join(c, "Program Files (x86)")}, `C:\Program Files`},
+		"16426": {[]string{filepath.Join(c, "Program Files (x86)")}, `C:\Program Files (x86)`},
+		"16428": {[]string{filepath.Join(c, "Program Files (x86)/Common Files")}, `C:\Program Files (x86)\Common Files`},
 	}
 }
 
@@ -490,15 +488,15 @@ var templatesValue = regexp.MustCompile(`(?m)^"Templates"="([A-Za-z]):((?:[^"\\]
 // template files (Shell Folders), not in the profile as XP's ACCESSOR.INF
 // has it.
 func Templates(prefix, user string) string {
-	text, err := textenc.ReadUTF8Replace(pypath.Join(prefix, "user.reg"))
+	text, err := textenc.ReadUTF8Replace(filepath.Join(prefix, "user.reg"))
 	if err != nil {
 		text = ""
 	}
 	m := templatesValue.FindStringSubmatch(text)
 	if m == nil {
-		return pypath.Join(prefix, "drive_c/users", user, "Templates")
+		return filepath.Join(prefix, "drive_c/users", user, "Templates")
 	}
-	return pypath.Join(prefix, "dosdevices/"+pystr.Lower(m[1])+":",
+	return filepath.Join(prefix, "dosdevices/"+strings.ToLower(m[1])+":",
 		strings.TrimLeft(strings.ReplaceAll(m[2], `\\`, "/"), "/"))
 }
 
@@ -508,15 +506,10 @@ type CopyPlan struct {
 	Targets []string
 }
 
-func isFile(path string) bool {
-	info, err := os.Stat(path)
-	return err == nil && info.Mode().IsRegular()
-}
-
 // Plan is what Install does: the copies, the INFs read ({INF name: Inf}),
 // and the profile items with their Windows paths.
 func Plan(assets, prefix, user string) ([]CopyPlan, map[string]*Inf, []*Item, error) {
-	source := pypath.Join(assets, "accessories")
+	source := filepath.Join(assets, "accessories")
 	dirs := Folders(prefix, user)
 	userTemplates := Templates(prefix, user)
 	infs := map[string]*Inf{}
@@ -526,7 +519,7 @@ func Plan(assets, prefix, user string) ([]CopyPlan, map[string]*Inf, []*Item, er
 	}
 	names = append(names, Syssetup)
 	for _, name := range names {
-		if path := pypath.Join(source, name); isFile(path) {
+		if path := filepath.Join(source, name); files.IsFile(path) {
 			inf, err := Read(path)
 			if err != nil {
 				return nil, nil, nil, err
@@ -536,20 +529,20 @@ func Plan(assets, prefix, user string) ([]CopyPlan, map[string]*Inf, []*Item, er
 	}
 	var copies []CopyPlan
 	add := func(name, directory, subfolder, target string) {
-		path := pypath.Join(source, name)
+		path := filepath.Join(source, name)
 		folder, ok := dirs[directory]
-		if !isFile(path) || !ok {
+		if !files.IsFile(path) || !ok {
 			return
 		}
 		var targets []string
 		for _, f := range folder.Paths {
-			targets = append(targets, pypath.Join(f, strings.ReplaceAll(subfolder, `\`, "/"), target))
+			targets = append(targets, filepath.Join(f, strings.ReplaceAll(subfolder, `\`, "/"), target))
 		}
 		if directory == "53" { // only the templates (ACCESSOR.INF's Templates)
-			targets = []string{pypath.Join(userTemplates, target)}
+			targets = []string{filepath.Join(userTemplates, target)}
 		}
-		if directory == "11" && strings.HasSuffix(pystr.Lower(target), ".exe") {
-			targets = append(targets, pypath.Join(prefix, "drive_c/windows/system32", target))
+		if directory == "11" && strings.HasSuffix(strings.ToLower(target), ".exe") {
+			targets = append(targets, filepath.Join(prefix, "drive_c/windows/system32", target))
 		}
 		copies = append(copies, CopyPlan{path, targets})
 	}
@@ -573,22 +566,22 @@ func Plan(assets, prefix, user string) ([]CopyPlan, map[string]*Inf, []*Item, er
 			add(f.Name, directory, "", target)
 		}
 	}
-	if gm := pypath.Join(assets, GM); isFile(gm) {
+	if gm := filepath.Join(assets, GM); files.IsFile(gm) {
 		var targets []string
 		for _, system := range []string{"syswow64", "system32"} {
-			targets = append(targets, pypath.Join(prefix, "drive_c/windows", system, "drivers/gm.dls"))
+			targets = append(targets, filepath.Join(prefix, "drive_c/windows", system, "drivers/gm.dls"))
 		}
 		copies = append(copies, CopyPlan{gm, targets})
 	}
-	hasTour := isFile(pypath.Join(assets, tour, tourStart))
+	hasTour := files.IsFile(filepath.Join(assets, tour, tourStart))
 	if hasTour {
-		copies = append(copies, CopyPlan{pypath.Join(assets, tour, tourStart), []string{
-			pypath.Join(prefix, "drive_c/windows/syswow64", tourStart), pypath.Join(prefix, "drive_c/windows/system32", tourStart)}})
+		copies = append(copies, CopyPlan{filepath.Join(assets, tour, tourStart), []string{
+			filepath.Join(prefix, "drive_c/windows/syswow64", tourStart), filepath.Join(prefix, "drive_c/windows/system32", tourStart)}})
 		for _, folder := range tourFolders {
-			entries, _ := os.ReadDir(pypath.Join(assets, tour, folder))
+			entries, _ := os.ReadDir(filepath.Join(assets, tour, folder))
 			for _, e := range entries {
-				copies = append(copies, CopyPlan{pypath.Join(assets, tour, folder, e.Name()),
-					[]string{pypath.Join(dirs["18"].Paths[0], "Tours", folder, e.Name())}})
+				copies = append(copies, CopyPlan{filepath.Join(assets, tour, folder, e.Name()),
+					[]string{filepath.Join(dirs["18"].Paths[0], "Tours", folder, e.Name())}})
 			}
 		}
 	}
@@ -702,23 +695,6 @@ func MidiRegistry() string {
 		`"CurrentInstrument"=` + quoted(SynthName), `"UseScheme"=dword:00000000`, "", ""}, "\r\n")
 }
 
-func copyFile(source, target string) error {
-	in, err := os.Open(source)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.Create(target)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		return err
-	}
-	return out.Close()
-}
-
 // Install copies the files, writes the registry, makes the Start menu
 // items. REGEDIT(text) imports a .reg text, RUNLINKS(text) runs
 // linux-links.exe, REGISTER(windows path) runs regsvr32.
@@ -732,9 +708,7 @@ func Install(assets, prefix, user string, regedit, runLinks, register func(strin
 			if err := os.MkdirAll(filepath.Dir(target), 0o777); err != nil {
 				return nil, nil, err
 			}
-			if err := copyFile(c.Source, target); err != nil {
-				return nil, nil, err
-			}
+			files.Copy(c.Source, target)
 		}
 	}
 	for _, text := range Registry(infs, user) {
@@ -745,13 +719,13 @@ func Install(assets, prefix, user string, regedit, runLinks, register func(strin
 	if err := regedit(Overrides()); err != nil {
 		return nil, nil, err
 	}
-	if isFile(pypath.Join(assets, GM)) {
+	if files.IsFile(filepath.Join(assets, GM)) {
 		if err := regedit(MidiRegistry()); err != nil {
 			return nil, nil, err
 		}
 	}
 	for _, name := range Register {
-		if isFile(pypath.Join(assets, "accessories", name)) {
+		if files.IsFile(filepath.Join(assets, "accessories", name)) {
 			if err := register(`C:\windows\system32\` + name); err != nil {
 				return nil, nil, err
 			}
@@ -759,8 +733,8 @@ func Install(assets, prefix, user string, regedit, runLinks, register func(strin
 	}
 	for _, item := range items {
 		if item.File == "" {
-			programs := pypath.Join(prefix, "drive_c/ProgramData/Microsoft/Windows/Start Menu/Programs")
-			folder := pypath.Join(programs, strings.ReplaceAll(item.Folder, `\`, "/"))
+			programs := filepath.Join(prefix, "drive_c/ProgramData/Microsoft/Windows/Start Menu/Programs")
+			folder := filepath.Join(programs, strings.ReplaceAll(item.Folder, `\`, "/"))
 			if err := os.MkdirAll(folder, 0o777); err != nil {
 				return nil, nil, err
 			}
@@ -787,7 +761,7 @@ func Main(args []string) int {
 		panic(err)
 	}
 	for _, c := range copies {
-		fmt.Println(pypath.Name(c.Source), "->", strings.Join(c.Targets, ", "))
+		fmt.Println(filepath.Base(c.Source), "->", strings.Join(c.Targets, ", "))
 	}
 	fmt.Println()
 	fmt.Print(LinksInput(items))

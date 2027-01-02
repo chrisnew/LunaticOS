@@ -6,7 +6,6 @@ import (
 	"regexp"
 	"strings"
 
-	"win4wine/w4w/internal/pystr"
 	"win4wine/w4w/internal/textenc"
 	"win4wine/w4w/internal/winerun"
 	"win4wine/w4w/internal/xputil"
@@ -45,7 +44,7 @@ func repairMail(base []string, prefix, wine string) []string {
 func outlookOpens(export string) bool {
 	command := "[" + clientsKey + `\Mail\` + outlook + `\shell\open\command]`
 	inside := false
-	for _, line := range pystr.SplitLines(export) {
+	for _, line := range textenc.Lines(export) {
 		if strings.HasPrefix(line, "[") {
 			inside = strings.EqualFold(line, command)
 		} else if inside && strings.HasPrefix(line, "@=") {
