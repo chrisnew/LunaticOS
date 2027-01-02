@@ -45,16 +45,21 @@ func LoginName() string {
 	return os.Getenv("USER")
 }
 
-// ServerRunning is whether a wineserver serves PREFIX (Wine's socket for
-// its directory).
-func ServerRunning(prefix string) bool {
+// ServerDir is the directory of PREFIX's wineserver, named after the prefix's
+// device and inode.
+func ServerDir(prefix string) string {
 	info, err := os.Stat(prefix)
 	if err != nil {
 		panic(err)
 	}
 	st := info.Sys().(*syscall.Stat_t)
-	_, err = os.Stat(filepath.Join(fmt.Sprintf("/tmp/.wine-%d", os.Getuid()),
-		fmt.Sprintf("server-%x-%x", uint64(st.Dev), uint64(st.Ino)), "socket"))
+	return filepath.Join(fmt.Sprintf("/tmp/.wine-%d", os.Getuid()), fmt.Sprintf("server-%x-%x", uint64(st.Dev), uint64(st.Ino)))
+}
+
+// ServerRunning is whether a wineserver serves PREFIX (Wine's socket for
+// its directory).
+func ServerRunning(prefix string) bool {
+	_, err := os.Stat(filepath.Join(ServerDir(prefix), "socket"))
 	return err == nil
 }
 

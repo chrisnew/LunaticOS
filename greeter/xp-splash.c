@@ -5,15 +5,17 @@
  *
  * The session supervisor runs this. 'logon' shows XP's big "welcome" until it
  * is terminated; 'logoff' shows "Logging off..." and changes its line for each
- * word read from stdin ('logoff', 'saving', 'shutdown'). It exits with status 2
+ * word read from stdin ('logoff', 'saving', 'shutdown'). A logon that brings the
+ * prefix up to date first takes minutes: the word 'updating' says so instead of
+ * "welcome", 'N/M' which step it is at, and 'logon' goes back to "welcome". It exits with status 2
  * when the Welcome screen's files are not set up (greeter/install.sh), so the
  * session goes on without it. The window stays above the windows mapped after
  * it.
  *
  * --assets is w4w extract's output, without the greeter's configuration.
  *
- * For tests: --render FILE.png --size WxH [--word WORD] draws the screen (for
- * 'logoff' with WORD's line) into a PNG file and ends, without a display;
+ * For tests: --render FILE.png --size WxH [--word 'WORD...'] draws the screen
+ * (as it is after these words) into a PNG file and ends, without a display;
  * --print-string N prints winlogon's string N.
  *
  * bridge-wm/build.sh builds it into .local/bridge/xp-splash. */
@@ -41,12 +43,87 @@ static int status_number(const char *word)
 }
 
 static WelcomeScreen *screen;
+static gboolean logoff;
+static const char *xp_files;    /* --assets, which has more of XP's files than the greeter's copy */
+static gboolean updating;
+static int step, steps;         /* of the update; 0: not known yet */
 
 static void set_status(const char *word)
 {
     char *line = assets_string(screen->assets, MODULE_WINLOGON, status_number(word));
     welcome_set_status(screen, line);
     g_free(line);
+}
+
+/* XP's "Installing update 3 of 20...", in its language. */
+static char *step_line(void)
+{
+    char *path = xp_files ? g_build_filename(xp_files, "tray/xpsp2res.dll", NULL) : NULL;
+    Resources *r = path && g_file_test(path, G_FILE_TEST_IS_REGULAR) ? res_open(path) : NULL;
+    char *text = r ? res_string(r, 13701) : g_strdup("");
+    char **parts = g_strsplit(text, "%lu", -1), *line;
+    if (g_strv_length(parts) == 3)
+        line = g_strdup_printf("%s%d%s%d%s", parts[0], step, parts[1], steps, parts[2]);
+    else
+        line = g_strdup_printf("%d / %d", step, steps);
+    g_strfreev(parts);
+    g_free(text);
+    g_free(path);
+    return line;   /* (R stays open: a few pages, for some minutes) */
+}
+
+/* Our own words, as XP has none for this; in the language of the XP files. */
+static void set_updating(void)
+{
+    const char *text = "LunaticOS is being updated. This can take several minutes. Do not turn off the computer.";
+    GArray *languages = res_languages(screen->assets->logonui, RT_STRING);
+    guint32 language = languages->len ? g_array_index(languages, guint32, 0) : 0;
+    g_array_unref(languages);
+    if (language == 0x411)
+        text = "LunaticOS を更新しています。数分かかることがあります。コンピュータの電源を切らないでください。";
+    else if (language == 0x407)
+        text = "LunaticOS wird aktualisiert. Das kann einige Minuten dauern. Schalten Sie den Computer nicht aus.";
+    char *at = steps ? step_line() : g_strdup("");
+    char *all = g_strconcat(text, *at ? "\n\n" : "", at, NULL);
+    screen->mode = MODE_STATUS;
+    welcome_set_status(screen, all);
+    g_free(all);
+    g_free(at);
+}
+
+/* A word from the supervisor; whether it changes the screen. */
+static gboolean take_word(const char *word)
+{
+    int n, of;
+    if (logoff) {
+        if (!status_number(word))
+            return FALSE;
+        set_status(word);
+    } else if (!strcmp(word, "updating")) {
+        updating = TRUE;
+        step = steps = 0;
+        set_updating();
+    } else if (updating && sscanf(word, "%d/%d", &n, &of) == 2 && n > 0 && n <= of) {
+        step = n;
+        steps = of;
+        set_updating();
+    } else if (!strcmp(word, "logon")) {
+        updating = FALSE;
+        screen->mode = MODE_WELCOME;
+        set_status(word);
+    } else
+        return FALSE;
+    return TRUE;
+}
+
+static gboolean take_words(const char *text)
+{
+    char **given = g_strsplit_set(text, " \t\r\n", -1);
+    gboolean changed = FALSE;
+    for (char **word = given; *word; word++)
+        changed |= take_word(*word);
+    g_strfreev(given);
+    return changed;
 }
 
 static volatile sig_atomic_t terminated;
@@ -81,7 +158,8 @@ int main(int argc, char **argv)
         fprintf(stderr, "%s\nusage: xp-splash logon|logoff [--dpi N] [--assets DIR]\n", error ? error->message : "");
         return 2;
     }
-    gboolean logoff = !strcmp(argv[1], "logoff");
+    logoff = !strcmp(argv[1], "logoff");
+    xp_files = assets_option;
 
     /* The greeter's configuration; without it ASSETS stands for it. */
     char *config = NULL, *root = NULL, *picture_name = NULL, *problem = NULL;
@@ -118,8 +196,8 @@ int main(int argc, char **argv)
     if (render_file) {
         if (!render_size || sscanf(render_size, "%dx%d", &width, &height) != 2)
             return 2;
-        if (render_word && status_number(render_word))
-            set_status(render_word);
+        if (render_word)
+            take_words(render_word);
         cairo_surface_t *surface = welcome_render(screen, width, height, 1.0);
         return cairo_surface_write_to_png(surface, render_file) == CAIRO_STATUS_SUCCESS ? 0 : 1;
     }
@@ -140,7 +218,7 @@ int main(int argc, char **argv)
 
     struct sigaction action = {.sa_handler = on_terminate};
     sigaction(SIGTERM, &action, NULL);
-    int words = logoff ? STDIN_FILENO : -1;
+    int words = STDIN_FILENO;
     while (!terminated) {
         while (XPending(d)) {
             XEvent event;
@@ -167,15 +245,14 @@ int main(int argc, char **argv)
                 continue;
             }
             text[n] = 0;
-            char **given = g_strsplit_set(text, " \t\r\n", -1);
-            for (char **word = given; *word; word++)
-                if (status_number(*word)) {
-                    set_status(*word);
-                    cairo_surface_destroy(surface);
-                    surface = welcome_render(screen, width, height, 1.0);
-                    xwin_show(d, window, surface);
-                }
-            g_strfreev(given);
+            if (take_words(text)) {
+                cairo_surface_destroy(surface);
+                surface = welcome_render(screen, width, height, 1.0);
+                xwin_show(d, window, surface);
+                /* The monitor stays on while there is something to read. */
+                XResetScreenSaver(d);
+                XFlush(d);
+            }
         }
     }
     if (logoff)

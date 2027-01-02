@@ -29,8 +29,10 @@
 #                  session find it. The old install is kept as
 #                  .local/wine-install-old. While HOST runs a session from that
 #                  install the copy waits in .local/wine-install.incoming; run
-#                  --deploy again after logging out there to swap it in. With
-#                  --release it copies the release, to the same place.
+#                  --deploy again after logging out there to swap it in, or
+#                  scripts/setup.sh there, from this commit, at any time: the next
+#                  logon then takes it. With --release it copies the release, to
+#                  the same place.
 #
 # WIN4WINE_BUILD_IMAGE=NAME names the build image (default win4wine-wine-build:trixie):
 # for a worktree that needs other packages than the checkouts that build beside it.
@@ -167,17 +169,20 @@ status=0
 ssh "$host" sh -s -- "$checkout" "$patches" "$kind" <<<"$swap" || status=$?
 if ((status == 3)); then
     echo ">>> Copying the install to $host:$checkout/.local/wine-install.incoming"
-    ssh "$host" "rm -rf $checkout/.local/wine-install.incoming && mkdir -p $checkout/.local/wine-install.incoming"
+    # It gets that name when it is complete: setup.sh there takes it by its name and patches.
+    part=$checkout/.local/wine-install.incoming.part
+    ssh "$host" "rm -rf $part && mkdir -p $part"
     # A machine before its first setup has no zstd
     pack=(zstd -q -T0 -3) unpack='zstd -q -d'
     ssh "$host" 'command -v zstd' >/dev/null || { pack=(gzip -6) unpack='gzip -d'; }
     tar -C "$install" -cf - . | "${pack[@]}" |
-        ssh "$host" "$unpack | tar -C $checkout/.local/wine-install.incoming -xf -"
+        ssh "$host" "$unpack | tar -C $part -xf - && test -x $part/bin/wine && sync -f $part &&
+            rm -rf $checkout/.local/wine-install.incoming && mv $part $checkout/.local/wine-install.incoming"
     status=0
     ssh "$host" sh -s -- "$checkout" "$patches" "$kind" <<<"$swap" || status=$?
 fi
 case $status in
     0) echo ">>> $host now has this Wine ($kind) in $checkout/.local/wine-install (the previous one: wine-install-old)" ;;
-    4) echo ">>> $host runs a session with its current Wine; log out there, then run --deploy again to swap it in" ;;
+    4) echo ">>> $host runs a session with its current Wine; log out there, then run --deploy again to swap it in, or run scripts/setup.sh there" ;;
     *) exit "$status" ;;
 esac

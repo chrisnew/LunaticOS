@@ -186,6 +186,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/tray_host.py` | The tray broker (StatusNotifierItem and XEmbed; libappindicator's registration by object path; `tray-ids.tsv`), in `dbus-run-session` |
 | `tests/tray_takeover.py` | A tray host takes the watcher name and the items over from one whose session ended, and leaves a live session's alone, in `dbus-run-session` |
 | `tests/notifications.py` | The notification broker (`session/notify.c`, [plans/notifications.md](../plans/notifications.md)) on a private bus: markup, icons and images, the sender's process, actions, timeouts, `CloseNotification`, the proxy's answers |
+| `tools/bench/prefix-cut.py PREFIX WINE DIR SECONDS...` | Updates of the prefix cut off after so many seconds and made again, in copies of it: each must end up as one that was never cut. Run it after a change to `scripts/prefix-steps.sh`, `xpprefix/update.go` or the order in `w4w extras` |
 | `tests/screen_guard.py` | When the supervisor starts the screen saver and the lock screen (`session/screen.c`), and how the polkit agent gives way to them, with stand-ins; no X, no Wine. In the bench, `tools/bench/agent-mock.py` stands in for polkitd (skill `bench`) |
 | `tests/idle_watch.py IDLE_WATCH` | `session/idle-watch.c` on an Xvfb: idle and active, `XResetScreenSaver`, DPMS, no wakeups while idle |
 | `tests/logind_watch.py` | `session/logind-watch.c` with a stand-in for logind on a private bus: `Lock` and the delayed sleep |
@@ -337,7 +338,22 @@ The launcher scripts that `session/install.sh` installs point at this checkout, 
 Running `scripts/setup.sh` again with the same options is the general way to update: it adds missing packages, the files
 that `w4w extract` gained, the prefix additions of a raised `Version`, changed help pages and the system settings, and skips everything else.
 So everything a fix needs on the machine, including what a third-party program needs, goes into it, never only into one
-machine ("Every fix reaches a fresh install" in [CLAUDE.md](../CLAUDE.md)). By hand, step by step:
+machine ("Every fix reaches a fresh install" in [CLAUDE.md](../CLAUDE.md)).
+
+**While a session runs**, setup leaves it alone. A Wine it has built (or that `--deploy` left in `wine-install.incoming`, when its patches are the
+checkout's) waits as `.local/wine-install.next`, and the prefix's steps as lines in `PREFIX/.steps-pending`. The next logon does both
+before the shell starts (`take_wine()` and `update_prefix()` in `session/supervisor.c`), or the next setup without a session:
+
+- `w4w wine-install --take DIR` puts `DIR.next` in `DIR`'s place, and keeps the one before it as `DIR-old`. It waits while a wineserver of `DIR` runs.
+- `scripts/prefix-steps.sh PREFIX WINE` does the steps and removes `.steps-pending` at its very end, so whatever is cut off is done again. Its log
+  at a logon is `~/.local/state/win4wine/update.log`; `w4w extras` writes a line with `* ` for each step there, which the Welcome screen counts
+  (`UPDATE_STEPS`: change it with their number).
+- A logon that fails to do it three times goes on without it (`.steps-tries`); setup starts the count again.
+
+**Wine updates a prefix once** (`w4w/internal/xpprefix/update.go`), whoever comes first: `w4w display`, `extras` or `stage`. Meanwhile
+`.update-timestamp` says `disable:w4w-update`, which keeps Wine from updating it by itself and shows the next one that an update was cut off.
+
+By hand, step by step:
 
 1. Stop the session and make sure wineserver has exited.
 2. Replace the Wine install.

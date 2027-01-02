@@ -58,6 +58,22 @@ func Copy(source, target string) {
 	must(os.WriteFile(target, data, 0o666))
 }
 
+// CopyNew is Copy for a TARGET that is only copied while it is missing: it is
+// there completely or not at all, whenever the copying is cut off.
+func CopyNew(source, target string) {
+	data, err := os.ReadFile(source)
+	must(err)
+	temp, err := os.CreateTemp(filepath.Dir(target), ".w4w-copy-")
+	must(err)
+	defer os.Remove(temp.Name())
+	_, err = temp.Write(data)
+	must(err)
+	must(temp.Chmod(0o644))
+	must(temp.Sync())
+	must(temp.Close())
+	must(os.Rename(temp.Name(), target))
+}
+
 // CopyAttributes copies the mode, the times and the extended attributes that
 // TARGET's file system takes.
 func CopyAttributes(source, target string) {

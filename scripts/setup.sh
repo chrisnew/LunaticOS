@@ -495,6 +495,19 @@ step 'Wine'
 wine=$local/wine-install/bin/wine
 # The patches of this checkout; a build records those it was made with.
 patches=$("$w4w" patch-state --digest "$root/wine/patches")
+# A new Wine never goes straight to .local/wine-install: a session may run from that one, and a
+# cut would leave half of each. It waits as wine-install.next, complete, and takes its place in
+# one step (w4w wine-install), now or, while a session runs, at the next logon.
+wine_next=$local/wine-install.next
+wine_waits=no
+# wine_current DIR: DIR is a Wine built from this checkout's patches, with all it should have
+wine_current() {
+    [[ -x $1/bin/wine && -f $1/lib/wine/$wine_arch-windows/win4wine-controls.dll &&
+        -f $1/lib/wine/$wine_arch-unix/sane.so && # built before setup had libsane-dev: no scanners
+        -f $1/lib/wine/$wine_arch-windows/icu.dll && # built before setup had g++-mingw: no .NET 5
+        $(cat "$1/win4wine-patches" 2>/dev/null) == "$patches" ]]
+}
+take_wine() { "$w4w" wine-install --take "$local/wine-install" || wine_waits=yes; }
 if [[ -n $prebuilt ]]; then
     [[ -f $prebuilt/lib/wine/$wine_arch-windows/win4wine-controls.dll && -x $prebuilt/bin/wine ]] ||
         { printf '%s is not a Wine install built by wine/build.sh\n' "$prebuilt" >&2; exit 1; }
@@ -502,28 +515,39 @@ if [[ -n $prebuilt ]]; then
     printf 'Using %s: %s\n' "$prebuilt" "$("$wine" --version)"
     [[ $(cat "$prebuilt/win4wine-patches" 2>/dev/null) == "$patches" ]] ||
         printf 'Warning: %s was not built with the patches of this checkout\n' "$prebuilt" >&2
-elif [[ -x $wine && -f $local/wine-install/lib/wine/$wine_arch-windows/win4wine-controls.dll &&
-        -f $local/wine-install/lib/wine/$wine_arch-unix/sane.so && # built before setup had libsane-dev: no scanners
-        -f $local/wine-install/lib/wine/$wine_arch-windows/icu.dll && # built before setup had g++-mingw: no .NET 5
-        $(cat "$local/wine-install/win4wine-patches" 2>/dev/null) == "$patches" ]]; then
+else
+    if wine_current "$local/wine-install"; then
+        rm -rf "$wine_next" # of a commit that the checkout has left again
+    elif wine_current "$wine_next"; then
+        take_wine
+    elif wine_current "$local/wine-install.incoming"; then
+        # From another computer (wine/container-build.sh --deploy), while a session ran
+        rm -rf "$wine_next"
+        mv "$local/wine-install.incoming" "$wine_next"
+        take_wine
+    elif [[ $machine == i386 ]]; then
+        printf 'Wine is not built on a 32-bit machine. Build it on another one, from this commit:\n' >&2
+        printf '    wine/container-build.sh --arch i386 --deploy %s:%s\n' "$(hostname)" "$root" >&2
+        exit 1
+    else
+        if [[ -x $wine ]]; then
+            printf 'The patches or the libraries Wine is built with changed; rebuilding what they touch\n'
+        fi
+        printf 'Building Wine with %s jobs (log: .local/wine-build.log); this takes a long time\n' "$jobs"
+        # Optimised, without debug symbols, installed as wine-install.next (wine/build.sh)
+        JOBS=$jobs WIN4WINE_RELEASE=1 WIN4WINE_INSTALL_NEXT=1 \
+            "$w4w" progress "$local/wine-build.log" Wine -- "$root/wine/build.sh" ||
+            { tail -20 "$local/wine-build.log" >&2; printf 'Wine build failed; see .local/wine-build.log\n' >&2; exit 1; }
+        take_wine
+    fi
+    new=$local/wine-install
+    [[ $wine_waits == no ]] || new=$wine_next
     # Kept whatever its kind: a rebuild takes hours on a slow machine.
-    kind=$(cat "$local/wine-install/win4wine-build" 2>/dev/null || echo debug)
-    printf 'Built: %s (%s build)\n' "$("$wine" --version)" "$kind"
+    kind=$(cat "$new/win4wine-build" 2>/dev/null || echo debug)
+    printf 'Built: %s (%s build)\n' "$("$new/bin/wine" --version)" "$kind"
     [[ $kind == release ]] ||
         printf 'For a release, smaller and faster to start, delete .local/wine-install and run this again\n'
-elif [[ $machine == i386 ]]; then
-    printf 'Wine is not built on a 32-bit machine. Build it on another one, from this commit:\n' >&2
-    printf '    wine/container-build.sh --arch i386 --deploy %s:%s\n' "$(hostname)" "$root" >&2
-    exit 1
-else
-    if [[ -x $wine ]]; then
-        printf 'The patches or the libraries Wine is built with changed; rebuilding what they touch\n'
-    fi
-    printf 'Building Wine with %s jobs (log: .local/wine-build.log); this takes a long time\n' "$jobs"
-    # Optimised, without debug symbols (wine/build.sh)
-    JOBS=$jobs WIN4WINE_RELEASE=1 "$w4w" progress "$local/wine-build.log" Wine -- "$root/wine/build.sh" ||
-        { tail -20 "$local/wine-build.log" >&2; printf 'Wine build failed; see .local/wine-build.log\n' >&2; exit 1; }
-    "$wine" --version
+    [[ $wine_waits == no ]] || printf 'A session runs from the present Wine: the next logon takes the new one\n'
 fi
 
 # Programs for the .NET Framework (scripts/wine-mono.sh; "--undo" takes it back);
@@ -639,33 +663,31 @@ else
     touch "$prefix/.theme-pending"
 fi
 [[ ! -f $prefix/.theme-pending ]] || theme_given=yes
+# What the prefix still needs is written down first, in PREFIX/.steps-pending, and then done by
+# scripts/prefix-steps.sh, which removes the file at its end. Under a running session it waits:
+# the steps end every Windows program. The next logon does it then (session/supervisor.c), and
+# also what was cut off here.
+prefix_step() { # once each, the latest last
+    local others
+    others=$(grep -svxF -- "$*" "$prefix/.steps-pending" || true)
+    printf '%s\n' ${others:+"$others"} "$*" > "$prefix/.steps-pending.new"
+    mv "$prefix/.steps-pending.new" "$prefix/.steps-pending"
+}
 if [[ $theme_given == yes ]]; then
-    WINEPREFIX=$prefix WINE=$wine xvfb-run -a -s '-screen 0 1280x800x24' \
-        "$w4w" display --theme "$theme" --menu "$([[ $theme == luna ]] && echo xp || echo classic)" \
-        >> "$local/prefix.log" 2>&1 ||
-        { tail -20 "$local/prefix.log" >&2; printf 'Setting the theme failed; see .local/prefix.log\n' >&2; exit 1; }
-    WINEPREFIX=$prefix "$(dirname "$wine")/wineserver" -w 2>/dev/null || true
+    prefix_step display --theme "$theme" --menu "$([[ $theme == luna ]] && echo xp || echo classic)"
     rm -f "$prefix/.theme-pending"
     printf 'Theme: %s\n' "$theme"
 fi
 if [[ -n $dpi ]]; then
-    WINEPREFIX=$prefix WINE=$wine "$w4w" display --dpi "$dpi" >> "$local/prefix.log" 2>&1 ||
-        { tail -20 "$local/prefix.log" >&2; printf 'Setting the DPI failed; see .local/prefix.log\n' >&2; exit 1; }
-    WINEPREFIX=$prefix "$(dirname "$wine")/wineserver" -w 2>/dev/null || true
+    prefix_step display --dpi "$dpi"
     printf 'DPI: %s\n' "$dpi"
 fi
 if [[ -n $smoothing ]]; then
-    WINEPREFIX=$prefix WINE=$wine "$w4w" display --font-smoothing "$smoothing" \
-        >> "$local/prefix.log" 2>&1 ||
-        { tail -20 "$local/prefix.log" >&2; printf 'Setting the font smoothing failed; see .local/prefix.log\n' >&2; exit 1; }
-    WINEPREFIX=$prefix "$(dirname "$wine")/wineserver" -w 2>/dev/null || true
+    prefix_step display --font-smoothing "$smoothing"
     printf 'Font smoothing: %s\n' "$smoothing"
 fi
 if [[ -n $wpf ]]; then
-    WINEPREFIX=$prefix WINE=$wine "$w4w" display --wpf-rendering "$wpf" \
-        >> "$local/prefix.log" 2>&1 ||
-        { tail -20 "$local/prefix.log" >&2; printf 'Setting the WPF rendering failed; see .local/prefix.log\n' >&2; exit 1; }
-    WINEPREFIX=$prefix "$(dirname "$wine")/wineserver" -w 2>/dev/null || true
+    prefix_step display --wpf-rendering "$wpf"
     printf 'WPF rendering: %s\n' "$wpf"
 fi
 # Whistler's visual style, converted (w4w/internal/whistler). It also stays with the
@@ -684,28 +706,23 @@ fi
 # with an Access database), Wine Mono's registration and Regional and Language
 # Options, whose input languages start as the system's keyboard layout. Again when they change or after
 # a Wine build (--if-needed: after a change of our help pages alone it only copies files).
-if ! "$w4w" extras "$prefix" --check "$wine"; then
-    printf 'Adding the XP Explorer additions (log: .local/prefix.log)\n'
-    WINEPREFIX=$prefix "$(dirname "$wine")/wineserver" -k 2>/dev/null || true
-    xvfb-run -a -s '-screen 0 1280x800x24' bash -c '
-        "$1/.local/bin/w4w" extras "$2" --wine "$3" --if-needed &&
-        "$1/.local/bridge/linux-apps" "$2" --wine "$3" &&
-        "$1/.local/bin/w4w" pins "$2" --wine "$3"' _ "$root" "$prefix" "$wine" \
-        >> "$local/prefix.log" 2>&1 ||
-        { tail -20 "$local/prefix.log" >&2; printf 'The XP Explorer additions failed; see .local/prefix.log\n' >&2; exit 1; }
-    WINEPREFIX=$prefix "$(dirname "$wine")/wineserver" -k 2>/dev/null || true
-    WINEPREFIX=$prefix "$(dirname "$wine")/wineserver" -w 2>/dev/null || true
-    # The additions update the prefix after a Wine build, so XP's registry
-    # profile is outdated now. Write it here, as the login would (it takes
-    # minutes on a slow machine); their Wine has ended.
-    xvfb-run -a -s '-screen 0 1280x800x24' "$w4w" stage "$prefix" --wine "$wine" \
-        >> "$local/prefix.log" 2>&1 ||
-        { tail -20 "$local/prefix.log" >&2; printf 'The XP Explorer additions failed; see .local/prefix.log\n' >&2; exit 1; }
-    printf 'Added\n'
-    "$w4w" extras "$prefix" --check "$wine" ||
-        printf 'Warning: not all of them went in (see .local/prefix.log); run setup again to retry\n' >&2
-else
+steps_wait=no
+new=$wine
+[[ $wine_waits == no ]] || new=$wine_next/bin/wine
+"$w4w" extras "$prefix" --check "$new" || prefix_step additions
+if [[ ! -s $prefix/.steps-pending ]]; then
     printf 'XP Explorer additions: up to date\n'
+elif [[ $wine_waits == yes ]] || "$w4w" wine-install --session "$prefix"; then
+    steps_wait=yes
+    rm -f "$prefix/.steps-tries"
+    printf 'A session is running: the next logon does this\n'
+else
+    printf 'Bringing the prefix up to date (log: .local/prefix.log)\n'
+    "$root/scripts/prefix-steps.sh" "$prefix" "$wine" >> "$local/prefix.log" 2>&1 ||
+        { tail -20 "$local/prefix.log" >&2; printf 'The XP prefix could not be brought up to date; see .local/prefix.log\n' >&2; exit 1; }
+    printf 'Done\n'
+    "$w4w" extras "$prefix" --check "$wine" ||
+        printf 'Warning: not all of the XP Explorer additions went in (see .local/prefix.log); run setup again to retry\n' >&2
 fi
 
 step 'Session'
@@ -785,3 +802,9 @@ if [[ $wayland == yes ]]; then
     printf 'The Wayland session is "XP Shell (Wine, Wayland)"; outputs and scales: session.json "outputs".\n'
 fi
 printf 'Logs of the session: ~/.local/state/win4wine/\n'
+# Last, so that it is not missed
+if [[ $steps_wait == yes ]]; then
+    printf '\n*** The next logon finishes this update ***\n'
+    printf 'The running session stays as it is. When you log off and on again, the Welcome screen says that\n'
+    printf 'LunaticOS is being updated: about a minute, or several on an older computer. Do not turn it off then.\n'
+fi

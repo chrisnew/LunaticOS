@@ -65,6 +65,12 @@ screen, the lock screen and the password prompt are C programs, and their Python
 others) are gone. Pulling alone leaves the login screen's session pointing at a file that no longer exists, and it ends at
 once. Setup rewrites the session and replaces a Python Welcome screen with the C one, also without `--greeter`.
 
+You can stay logged on and keep working while setup runs. What would end your programs then waits, a new Wine and the changes to the XP
+prefix, and setup says so at its end. Log off and on when it suits you: the Welcome screen says that LunaticOS is being updated and
+counts the steps, about a minute, or several on an older computer. Do not turn the computer off meanwhile. If that happens all the same, the next
+logon or the next setup does the update again. When the update fails at three logons, LunaticOS starts without it: run setup again (the log is
+`~/.local/state/win4wine/update.log`).
+
 ## 2. What the script does
 
 1. Installs packages (Wine's build dependencies, Xorg, Go for building the `w4w` tools that create the prefix, fcitx5 + Mozc, UDisks2 for mounting disc images and USB sticks, gvfs and Samba for network drives and sharing, CUPS for printing, GStreamer for Wine's media playback, …), and LightDM if there is no display manager.
@@ -191,12 +197,9 @@ Restart the display manager (or reboot).
 
 ## Changing the look and the text size
 
-The theme (the look), the DPI (the size of text and screen elements) and the font smoothing (ClearType) are changed with `setup.sh`, while the
-session's Wine is not running: log off first.
+The theme (the look), the DPI (the size of text and screen elements) and the font smoothing (ClearType) are changed with `setup.sh`.
 
-1. Start → Log Off, back to the login screen.
-2. Press Ctrl+Alt+F2 for a text console and log in as the same user (or log in over SSH from another machine).
-3. Run one of these:
+1. Run one of these, in a terminal of the session, on a text console or over SSH:
 
    ```sh
    cd ~/lunaticos
@@ -205,7 +208,7 @@ session's Wine is not running: log off first.
    scripts/setup.sh --media /path/to/WindowsXPSP3.iso --font-smoothing cleartype   # ClearType; --font-smoothing standard goes back
    ```
 
-4. Log out of the console with `exit`, press Ctrl+Alt+F7 for the login screen and log in again.
+2. Log off and on again. In a running session the change waits for that, and the Welcome screen says that LunaticOS is being updated.
 
 - A theme brings its wallpaper, as choosing a theme on XP does (none for classic, Bliss for luna).
 - Steps already done are skipped, so later runs are quick (Wine is rebuilt only where its patches changed).

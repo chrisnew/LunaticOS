@@ -4,6 +4,7 @@
 #include "scanners.h"
 
 #include <string.h>
+#include <sys/stat.h>
 
 const Shell SHELLS[] = {
     { "xp", "xp-shell.json", "xp-explorer", "C:\\xp\\xp-explorer.exe", { "stage", NULL },
@@ -24,6 +25,27 @@ const Shell *shell_find(const char *key)
         if (!strcmp(SHELLS[i].key, key) && !strcmp(key, "xp"))
             return &SHELLS[i];
     return NULL;
+}
+
+PrefixState prefix_state(const char *wine, const char *prefix)
+{
+    char *bin = g_path_get_dirname(wine), *root = g_path_get_dirname(bin);
+    char *inf = g_build_filename(root, "share/wine/wine.inf", NULL);
+    char *file = g_build_filename(prefix, ".update-timestamp", NULL), *text = NULL;
+    struct stat info;
+    bool found = g_file_get_contents(file, &text, NULL, NULL);
+    PrefixState state = PREFIX_CURRENT;
+    if (found && g_str_has_prefix(text, "disable:w4w-update"))
+        state = PREFIX_CUT_OFF;
+    else if (!stat(inf, &info) && (!found || (!g_str_has_prefix(text, "disable") &&
+                                              g_ascii_strtoll(text, NULL, 10) != (gint64)info.st_mtime)))
+        state = PREFIX_OUTDATED;
+    g_free(text);
+    g_free(file);
+    g_free(inf);
+    g_free(root);
+    g_free(bin);
+    return state;
 }
 
 char **session_variables(char **env)

@@ -10,6 +10,10 @@
 # does not compile again when only the flags change. The file win4wine-build in
 # the install says which one it is.
 #
+# WIN4WINE_INSTALL_NEXT=1, which scripts/setup.sh sets too, leaves the install that
+# is there alone: the new one goes beside it, as WINE_INSTALL.next, which is there
+# only when it is complete. `w4w wine-install --take` puts it in its place.
+#
 # WIN4WINE_UNPATCHED=1 builds Wine as WineHQ made it, without wine/patches/, to
 # see what a Wine version does by itself (plans/wine-12.md): everything of its
 # own, in .local/wine-{upstream,build,install}-unpatched.
@@ -62,7 +66,7 @@ else
     "$w4w" patch-state "$src" "$root/wine/patches" --apply
     [[ -n ${WINE_SOURCE:-} ]] || echo "$patches" > "$src/.git/win4wine-patches"
 fi
-mkdir -p "$build" "$install"
+mkdir -p "$build"
 cd "$build"
 # DirectX helper version copies are outside the XP desktop milestones, except the two
 # that Wine's own DLLs import and do not load without: d3dcompiler_47 (d2d1, so
@@ -122,7 +126,18 @@ if [[ $(cat .win4wine-ntsync 2>/dev/null) != "$ntsync_stamp" ]]; then
 fi
 "${wrap[@]}" make -j"${JOBS:-6}"
 echo '>>> Installing'
-"${wrap[@]}" make install "${install_flags[@]}"
+next=
+if [[ ${WIN4WINE_INSTALL_NEXT:-} == 1 ]]; then
+    next=$install.next
+    rm -rf "$next.part" "$next.root"
+    "${wrap[@]}" make install DESTDIR="$next.root" "${install_flags[@]}"
+    mv "$next.root$install" "$next.part"
+    rm -rf "$next.root"
+    install=$next.part
+else
+    mkdir -p "$install"
+    "${wrap[@]}" make install "${install_flags[@]}"
+fi
 # Isolate Wine's themed controls from the XP common-control module. Since
 # Wine 11 they are in comctl32_v6; comctl32 is the version 5 module.
 # Both architectures: 64-bit applications in the session load it too.
@@ -147,3 +162,9 @@ done
 echo "$patches" > "$install/win4wine-patches"
 echo "$kind" > "$install/win4wine-build"  # no such file: made before releases, "debug"
 "$install/bin/wine" --version
+if [[ -n $next ]]; then
+    sync -f "$install"
+    rm -rf "$next"
+    mv "$install" "$next"
+    echo "Installed beside the present Wine: $next"
+fi
