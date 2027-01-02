@@ -71,6 +71,10 @@ static void notice_right_button(UINT owner_id);
 static BOOL geometry_dirty;
 /* geometry_dirty came from geometry.tsv's notification (see the main loop). */
 static BOOL geometry_noticed;
+/* Only the titles of these tasks changed: a program that shows its progress
+ * or the time in its title brought a whole pass with each change. */
+static HWND renamed[16];
+static unsigned renamed_count;
 /* A file other than geometry.tsv changed: switch.tsv, shellkeys.tsv and
  * snapping.tsv are read again (each read is wineserver requests). */
 static BOOL files_changed = TRUE;
@@ -778,19 +782,24 @@ static unsigned recent_rank(HWND hwnd)
     return ARRAYSIZE(recent);
 }
 
-static BOOL CALLBACK collect(HWND hwnd, LPARAM unused)
+static BOOL is_task(HWND hwnd)
 {
     WCHAR name[80];
     LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-    (void)unused;
-    if (hung_replaced(hwnd)) return TRUE;
+    if (hung_replaced(hwnd)) return FALSE;
     /* As Windows: tool windows and WS_EX_NOACTIVATE ones (such as Windows 7's
      * volume flyout) have no button unless WS_EX_APPWINDOW asks for one. */
-    if (!IsWindowVisible(hwnd) || ((ex & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) && !(ex & WS_EX_APPWINDOW))) return TRUE;
-    if (GetWindow(hwnd, GW_OWNER) && !(ex & WS_EX_APPWINDOW)) return TRUE;
+    if (!IsWindowVisible(hwnd) || ((ex & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) && !(ex & WS_EX_APPWINDOW))) return FALSE;
+    if (GetWindow(hwnd, GW_OWNER) && !(ex & WS_EX_APPWINDOW)) return FALSE;
     GetClassNameW(hwnd, name, 80);
-    if (!wcsicmp(name, L"Progman") || !wcsicmp(name, L"Shell_TrayWnd") || !wcsicmp(name, L"WorkerW") || !wcsicmp(name, L"DV2ControlHost")) return TRUE;
-    if (current_count < MAX_CLIENTS)
+    if (!wcsicmp(name, L"Progman") || !wcsicmp(name, L"Shell_TrayWnd") || !wcsicmp(name, L"WorkerW") || !wcsicmp(name, L"DV2ControlHost")) return FALSE;
+    return TRUE;
+}
+
+static BOOL CALLBACK collect(HWND hwnd, LPARAM unused)
+{
+    (void)unused;
+    if (current_count < MAX_CLIENTS && is_task(hwnd))
     {
         current[current_count] = hwnd;
         GetWindowTextW(hwnd, current_titles[current_count], 512);
@@ -922,6 +931,34 @@ static void watch_task_processes(void)
         used[j] = TRUE;
     }
     for (i = task_process_count; i--;) if (!used[i]) forget_task_process(i);
+}
+
+/* A window's title changed. The taskbar's list does not depend on titles, but a
+ * window whose styles changed before shows it here first: then a whole pass. */
+static void title_changed(HWND hwnd)
+{
+    if (dirty || contains(renamed, renamed_count, hwnd)) return;
+    if (is_task(hwnd) != contains(previous, previous_count, hwnd)) dirty = TRUE;
+    else if (!contains(previous, previous_count, hwnd)) return;
+    else if (renamed_count == ARRAYSIZE(renamed)) dirty = TRUE;
+    else renamed[renamed_count++] = hwnd;
+}
+
+static void title_events(void)
+{
+    static WCHAR title[ARRAYSIZE(previous_titles[0])];
+    unsigned i, j;
+    for (i = 0; i < renamed_count; ++i)
+    {
+        for (j = 0; j < previous_count && previous[j] != renamed[i]; ++j) {}
+        if (j == previous_count) continue;
+        title[0] = 0;
+        GetWindowTextW(renamed[i], title, ARRAYSIZE(title));
+        if (!wcscmp(previous_titles[j], title)) continue;
+        wcscpy(previous_titles[j], title);
+        notify(HSHELL_REDRAW, renamed[i]);
+    }
+    renamed_count = 0;
 }
 
 /* The WM exports bounded, little-endian ARGB pixels from public X11 icon
@@ -3755,7 +3792,9 @@ static void CALLBACK win_event(HWINEVENTHOOK hook, DWORD event, HWND hwnd, LONG 
     else if (event == EVENT_SYSTEM_MOVESIZESTART || event == EVENT_SYSTEM_MOVESIZEEND) snap_move_size(event, hwnd);
     else if (object != OBJID_WINDOW || child != CHILDID_SELF || !hwnd) return;
     else if (event == EVENT_OBJECT_DESTROY) dirty |= contains(previous, previous_count, hwnd);
-    else if (GetAncestor(hwnd, GA_PARENT) == GetDesktopWindow()) dirty = TRUE;
+    else if (GetAncestor(hwnd, GA_PARENT) != GetDesktopWindow()) return;
+    else if (event == EVENT_OBJECT_NAMECHANGE) title_changed(hwnd);
+    else dirty = TRUE;
 }
 
 /* The session's keyboard layout follows XP's input languages (session/keyboard.c).
@@ -3995,6 +4034,7 @@ int wmain(int argc, WCHAR **argv)
             whole = TRUE;
             dirty = FALSE;
             geometry_dirty = geometry_noticed = FALSE;
+            renamed_count = 0;
             snapshot();
             shell_events();
             watch_task_processes();
@@ -4019,6 +4059,7 @@ int wmain(int argc, WCHAR **argv)
             frame_geometry();
             syncing = 0;
         }
+        if (renamed_count) title_events();
         /* Asking costs three requests: only until shell_layout made its
          * attempt for the taskbar, and in whole passes, which a new taskbar
          * (the shell started again) or one shown again brings. */
@@ -4068,9 +4109,9 @@ int wmain(int argc, WCHAR **argv)
             HANDLE handles[2 + ARRAYSIZE(task_process)] = {changes, geometry_event};
             DWORD own = geometry_view ? 2 : 1, count = own + task_process_count, woke;
             memcpy(handles + own, task_process, task_process_count * sizeof(HANDLE));
-            if (dirty || geometry_dirty || notice_dirty)
+            if (dirty || geometry_dirty || notice_dirty || renamed_count)
             {
-                if (dirty || notice_dirty || geometry_noticed) continue;
+                if (dirty || notice_dirty || geometry_noticed || renamed_count) continue;
                 woke = WaitForMultipleObjects(count, handles, FALSE, 0);
             }
             else woke = MsgWaitForMultipleObjects(count, handles, FALSE, INFINITE, QS_ALLINPUT);
