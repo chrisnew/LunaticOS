@@ -59,6 +59,13 @@ func Run(env []string, check bool, timeout time.Duration, cmd ...string) int {
 	return status
 }
 
+// SyncFS writes out what the system still holds back for the file system of PATH,
+// so that what is done next cannot reach the disk before it (a power cut). Not
+// worth failing for.
+func SyncFS(path string) {
+	_, _ = winerun.Run(winerun.Opts{Quiet: true}, "sync", "-f", path)
+}
+
 // RunQuiet is Run with stdout and stderr to /dev/null.
 func RunQuiet(env []string, check bool, timeout time.Duration, cmd ...string) int {
 	status, err := winerun.Run(winerun.Opts{Env: env, Check: check, Timeout: timeout, Quiet: true}, cmd...)

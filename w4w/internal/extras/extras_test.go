@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+	"win4wine/w4w/internal/xpprefix"
 
 	"win4wine/w4w/internal/textenc"
 	"win4wine/w4w/internal/winerun"
@@ -359,5 +361,47 @@ func TestOutlookEditor(t *testing.T) {
 	}
 	if text := outlookEditor(options + "Mail] 1\n#time=1\n\"EditorPreference\"=dword:00020001\n"); text != "" {
 		t.Errorf("Word was chosen: %q", text)
+	}
+}
+
+// The additions count only while Wine has nothing left to update in the prefix.
+func TestCurrent(t *testing.T) {
+	checkout, err := filepath.Abs("../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("W4W_ROOT", checkout)
+	install, prefix := t.TempDir(), t.TempDir()
+	wine := filepath.Join(install, "bin/wine")
+	for path, text := range map[string]string{wine: "", filepath.Join(install, "share/wine/wine.inf"): "",
+		filepath.Join(install, "win4wine-patches"): "digest\n"} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chtimes(filepath.Join(install, "share/wine/wine.inf"), time.Unix(1000, 0), time.Unix(1000, 0)); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		marker, stamp string
+		want          bool
+	}{
+		{wanted(wine), "1000", true},
+		{wanted(wine), "999", false},
+		{wanted(wine), xpprefix.Updating, false},
+		{"unfinished", "1000", false},
+		{"", "1000", false},
+	} {
+		for name, text := range map[string]string{Marker: c.marker, ".update-timestamp": c.stamp} {
+			if err := os.WriteFile(filepath.Join(prefix, name), []byte(text+"\n"), 0o666); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := current(prefix, wine); got != c.want {
+			t.Errorf("marker %q, time %q: %v", c.marker, c.stamp, got)
+		}
 	}
 }

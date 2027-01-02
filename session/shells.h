@@ -32,6 +32,14 @@ const Shell *shell_find(const char *key);
 char **shell_environment(char **env, const Shell *shell, const char *wine, const char *prefix, const char *locale,
                          const char *settings);
 
+/* Whether PREFIX is up to date with WINE. Wine compares .update-timestamp, which
+ * has the time of the wine.inf of the last update (or "disable"), when its first
+ * program starts, and updates an outdated prefix by itself. While w4w updates it
+ * (w4w/internal/xpprefix/update.go) that file says "disable:w4w-update", and it
+ * still does after an update that was cut off. */
+typedef enum { PREFIX_CURRENT, PREFIX_OUTDATED, PREFIX_CUT_OFF } PrefixState;
+PrefixState prefix_state(const char *wine, const char *prefix);
+
 /* ENV (consumed) with the names of its variables in WIN4WINE_SESSION_VARIABLES:
  * the shell makes its environment anew from the registry when an installer
  * changes PATH, and Wine's ntdll keeps these (Wine patch U0029). For the

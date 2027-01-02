@@ -4,10 +4,12 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"win4wine/w4w/internal/exit"
 	"win4wine/w4w/internal/testkit"
+	"win4wine/w4w/internal/xpprefix"
 )
 
 // run is `w4w display ARGS` in a prefix with MARKER and a stand-in wine:
@@ -19,12 +21,17 @@ func run(t *testing.T, marker string, args ...string) (int, map[string]string, [
 		t.Fatal(err)
 	}
 	wine := testkit.Install(t, t.TempDir())
+	xpprefix.MarkBuild(prefix, wine.Path)
+	wine.Reset(t)
 	t.Setenv("WINEPREFIX", prefix)
 	t.Setenv("WINE", wine.Path)
 	status := exit.Run("w4w display", func() int { return Main(args) })
 	values := map[string]string{}
 	var order []string
 	for _, call := range wine.Calls(t) {
+		if testkit.Value(call.Args, "/v") == "" && len(call.Args) == 1 && call.Args[0] == "--version" {
+			continue // which build it is
+		}
 		name := testkit.Value(call.Args, "/v")
 		values[name] = testkit.Value(call.Args, "/d")
 		order = append(order, name)
@@ -108,5 +115,31 @@ func TestWPFRendering(t *testing.T) {
 	}
 	if status, values, _ := run(t, "xp-shell.json", "--wpf-rendering", "gpu"); status == 0 || len(values) != 0 {
 		t.Errorf("gpu: status %d, %v", status, values)
+	}
+}
+
+// A prefix of another Wine build is updated, once, before the first setting.
+func TestUpdatesFirst(t *testing.T) {
+	prefix := t.TempDir()
+	if err := os.WriteFile(filepath.Join(prefix, "xp-shell.json"), []byte("{}"), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	wine := testkit.Install(t, t.TempDir())
+	t.Setenv("WINEPREFIX", prefix)
+	t.Setenv("WINE", wine.Path)
+	for _, want := range []string{"wineboot reg reg reg", "reg reg reg"} {
+		if status := exit.Run("w4w display", func() int { return Main([]string{"--dpi", "96"}) }); status != 0 {
+			t.Fatalf("status %d", status)
+		}
+		var programs []string
+		for _, call := range wine.Calls(t) {
+			if call.Program == "wine" && call.Args[0] != "--version" {
+				programs = append(programs, call.Args[0])
+			}
+		}
+		if got := strings.Join(programs, " "); got != want {
+			t.Errorf("ran %q, want %q", got, want)
+		}
+		wine.Reset(t)
 	}
 }

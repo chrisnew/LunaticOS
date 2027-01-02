@@ -84,29 +84,6 @@ static char *resolve(const char *value)
     return result;
 }
 
-/* Whether Wine updates PREFIX when its next program starts: .update-timestamp
- * has the time of the wine.inf it was last updated from (or "disable"). */
-static bool prefix_outdated(const char *wine, const char *prefix)
-{
-    char *bin = g_path_get_dirname(wine), *root = g_path_get_dirname(bin);
-    char *inf = g_build_filename(root, "share/wine/wine.inf", NULL);
-    char *file = g_build_filename(prefix, ".update-timestamp", NULL), *text = NULL;
-    struct stat info;
-    bool outdated = false;
-    if (!stat(inf, &info)) {
-        if (!g_file_get_contents(file, &text, NULL, NULL))
-            outdated = true;
-        else if (!g_str_has_prefix(text, "disable"))
-            outdated = g_ascii_strtoll(text, NULL, 10) != (gint64)info.st_mtime;
-    }
-    g_free(text);
-    g_free(file);
-    g_free(inf);
-    g_free(root);
-    g_free(bin);
-    return outdated;
-}
-
 int main(int argc, char **argv)
 {
     char **args = argv + 1;
@@ -198,7 +175,10 @@ int main(int argc, char **argv)
     }
     char *settings = g_build_filename(checkout_root(), ".local/bridge/settings", NULL);
     base = shell_environment(base, shell, paths[0], paths[1], json_str(config, "locale", NULL), settings);
-    if (prefix_outdated(paths[0], paths[1])) {
+    PrefixState state = prefix_state(paths[0], paths[1]);
+    if (state == PREFIX_CUT_OFF)
+        fprintf(stderr, "win4wine-wine: the update of %s to this Wine is not finished; the next logon finishes it\n", paths[1]);
+    if (state == PREFIX_OUTDATED) {
         /* The update registers mscoree, which would offer to install Wine Mono. */
         char *overrides = g_strconcat("mscoree=;", g_environ_getenv(base, "WINEDLLOVERRIDES"), NULL);
         base = g_environ_setenv(base, "WINEDLLOVERRIDES", overrides, TRUE);

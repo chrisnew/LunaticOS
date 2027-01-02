@@ -16,7 +16,7 @@ import (
 )
 
 // script is wine and wineserver. FAKE_WINE_LOG is the folder of the notes;
-// `wineboot -u` makes what an updated prefix has; `reg query` ends with
+// `wineboot --init` makes what a new prefix has; `reg query` ends with
 // FAKE_WINE_QUERY (1, not found, by default).
 const script = `#!/bin/sh
 log=${FAKE_WINE_LOG:?}
@@ -31,7 +31,7 @@ for a; do
     esac
 done
 case "$(basename "$0") $1 $2" in
-"wine wineboot -u")
+"wine wineboot --init")
     for d in drive_c/windows/system32 drive_c/windows/syswow64 drive_c/windows/Fonts dosdevices; do
         mkdir -p "$WINEPREFIX/$d"
     done

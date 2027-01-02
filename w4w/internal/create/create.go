@@ -107,7 +107,7 @@ func Create(assets, dest, home, wine string) error {
 	}
 	server := filepath.Join(filepath.Dir(winePath), "wineserver")
 	// Disable optional runtime installers: never obtain Microsoft binaries.
-	must(run("wineboot", "-u"))
+	xpprefix.NewPrefix(env, wine)
 	// A new prefix also runs Wine's own initial wineboot, which may still be
 	// writing the 32-bit system directory; wait until every process ends.
 	xputil.Run(env, true, 0, server, "-w")

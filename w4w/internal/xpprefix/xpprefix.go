@@ -499,7 +499,7 @@ func Stage(prefix string) {
 	// XP's shell32 runs Control Panel items with C:\windows\rundll32.exe.
 	windows := filepath.Join(prefix, "drive_c/windows")
 	if files.IsFile(filepath.Join(system, "rundll32.exe")) && !files.IsFile(filepath.Join(windows, "rundll32.exe")) {
-		files.Copy(filepath.Join(system, "rundll32.exe"), filepath.Join(windows, "rundll32.exe"))
+		files.CopyNew(filepath.Join(system, "rundll32.exe"), filepath.Join(windows, "rundll32.exe"))
 	}
 	// ... and with XP's common controls 6 beside it, which Wine patch 0149 lets
 	// shell processes load from their own folder: Luna tabs and buttons.
@@ -778,40 +778,6 @@ func writeLatin1(path, text string) error {
 	return os.WriteFile(path, data, 0o666)
 }
 
-// UpdatePrefix brings PREFIX's Windows files and registry up to date with
-// WINE, if they are not, and tells whether it did. It registers Wine's own
-// classes again, so what replaces those comes after it, and it takes 85 s on
-// the EeePC, so not twice: Wine does it by itself with the first program when
-// its wine.inf is not the one that .update-timestamp names. It has to be asked
-// only for another build with the same wine.inf.
-func UpdatePrefix(prefix, wine string) bool {
-	env := wineEnv(prefix, "WINEDLLOVERRIDES=mscoree=")
-	stamp, _ := os.ReadFile(filepath.Join(prefix, ".update-timestamp"))
-	last := strings.TrimSpace(string(stamp))
-	inf, err := os.Stat(filepath.Join(filepath.Dir(filepath.Dir(xputil.Which(wine))), "share/wine/wine.inf"))
-	if err == nil && !strings.HasPrefix(last, "disable") && last != fmt.Sprint(inf.ModTime().Unix()) {
-		xputil.Run(env, false, 0, wine, "wineboot", "--init")
-		return true
-	}
-	if build, err := os.ReadFile(filepath.Join(prefix, ieMarker)); err != nil || strings.TrimSpace(string(build)) != WineBuild(wine) {
-		xputil.Run(env, false, 0, wine, "wineboot", "-u")
-		return true
-	}
-	return false
-}
-
-// ieMarker names the Wine build that the prefix was last brought up to date
-// with (it has its name from the Internet Explorer that goes in after that).
-const ieMarker = ".ie-installed"
-
-// MarkBuild says so in the marker: by InstallIE, after UpdatePrefix, and by
-// w4w create for a new prefix, which that Wine has just made. An update of a
-// new one, without XP's files of the additions in place, would leave some of
-// Wine's own classes.
-func MarkBuild(prefix, wine string) {
-	must(xputil.WriteText(filepath.Join(prefix, ieMarker), WineBuild(wine)+"\n"))
-}
-
 // IEFiles copies the files of InstallIE to C:\xp\ie; Stage puts them
 // beside the shell's iexplore.exe.
 func IEFiles(assets, prefix string) {
@@ -846,7 +812,6 @@ func InstallIE(assets, prefix, wine string) {
 	}
 	xputil.RegisterDLLs(env, wine, nil, dlls...)
 	installWMP(assets, prefix, wine, env)
-	MarkBuild(prefix, wine)
 }
 
 // addIE is InstallIE with all that has to come before it.
@@ -1048,7 +1013,7 @@ func create(assets, prefix, wine string) error {
 	}
 
 	fmt.Println("* Initialising the Wine prefix (a minute or two)...")
-	wineRun(nil, "wineboot", "-u")
+	wineRun(nil, "wineboot", "--init") // once: see NewPrefix
 	xputil.Run(env, true, 0, wineserver, "-w")
 	windows := filepath.Join(prefix, "drive_c/windows")
 	system := winerun.System(prefix)

@@ -14,6 +14,7 @@ import (
 	"win4wine/w4w/internal/exit"
 	"win4wine/w4w/internal/files"
 	"win4wine/w4w/internal/winerun"
+	"win4wine/w4w/internal/xpprefix"
 )
 
 const description = `Set classic/Luna, the Start menu, the DPI, the font smoothing and WPF's rendering of a dedicated prefix; only what is given changes.
@@ -72,6 +73,9 @@ func Main(args []string) int {
 	reg := func(key, name, value, kind string) {
 		run(env, wine, "reg", "add", key, "/v", name, "/t", kind, "/d", value, "/f")
 	}
+	// setup.sh may change the settings before the additions: in a prefix of
+	// another Wine build the first program would have Wine update it.
+	xpprefix.UpdatePrefix(prefix, wine)
 	if rendering != "" {
 		value := "Y"
 		if rendering == "xp" {

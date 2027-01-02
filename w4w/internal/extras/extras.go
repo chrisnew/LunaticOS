@@ -96,7 +96,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "125"
+const Version = "127"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -2578,6 +2578,12 @@ func wanted(wine string) string {
 	return state
 }
 
+// current tells whether the additions are in PREFIX as this w4w makes them, and
+// still are XP's: an update that Wine has yet to make registers its own classes again.
+func current(prefix, wine string) bool {
+	return State(prefix) == wanted(wine) && !xpprefix.Stale(prefix, wine)
+}
+
 func hasMono() bool {
 	return files.IsFile(filepath.Join(monoDir, "wine-mono-"+monoVersion, "support/winemono-support.msi"))
 }
@@ -2627,11 +2633,13 @@ func apply(prefix, wine string) error {
 	// one wineserver serves the steps after them, which import their .reg texts
 	// and register their DLLs with as few programs as they can.
 	stop(wine, prefix)
+	// Until the end: what is cut off from here on is done again, also when the same additions were in before.
+	if State(prefix) != "" {
+		must(os.WriteFile(filepath.Join(prefix, Marker), []byte("unfinished\n"), 0o666))
+	}
 	// Before everything else, as it registers Wine's own classes over XP's.
 	fmt.Println("* Wine's own files")
-	if xpprefix.UpdatePrefix(prefix, wine) {
-		stop(wine, prefix)
-	}
+	xpprefix.UpdatePrefix(prefix, wine)
 	fmt.Println("* XP Explorer additions: files")
 	copyFiles(assets, prefix)
 	xpprefix.IEFiles(assets, prefix)
@@ -2796,7 +2804,7 @@ func Main(args []string) int {
 		return exit.Report("", exit.Fail("Not a dedicated XP prefix"))
 	}
 	if *check != "" {
-		if State(prefix) != wanted(*check) || pages(prefix) != pagesState() {
+		if !current(prefix, *check) || pages(prefix) != pagesState() {
 			return 1
 		}
 		return 0
@@ -2813,7 +2821,7 @@ func Main(args []string) int {
 		must(err)
 		wine = jsonfile.String(config, "wine")
 	}
-	if *ifNeeded && State(prefix) == wanted(wine) {
+	if *ifNeeded && current(prefix, wine) {
 		return exit.Report("w4w extras", refresh(prefix, wine))
 	}
 	return exit.Report("w4w extras", apply(prefix, wine))

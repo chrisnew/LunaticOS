@@ -24,6 +24,7 @@ import (
 	"win4wine/w4w/internal/samefile"
 	"win4wine/w4w/internal/winerun"
 	"win4wine/w4w/internal/xattr"
+	"win4wine/w4w/internal/xpprefix"
 	"win4wine/w4w/internal/xpschemes"
 	"win4wine/w4w/internal/xputil"
 )
@@ -73,17 +74,13 @@ func readStrip(path string) string {
 // Prepare is prepare(prefix, wine): the Wine update and the registry
 // profile, when the prefix's Wine or the profile changed (WINE: resolved).
 func Prepare(prefix, wine string) {
-	inf := filepath.Join(filepath.Dir(filepath.Dir(wine)), "share/wine/wine.inf")
 	timestamp := filepath.Join(prefix, ".update-timestamp")
 	current := ""
 	if files.IsFile(timestamp) {
 		current = readStrip(timestamp)
 	}
 	version := filepath.Join(prefix, ".xp-registry-version")
-	wineCurrent := false
-	if info, err := os.Stat(inf); err == nil && info.Mode().IsRegular() {
-		wineCurrent = current == fmt.Sprint(info.ModTime().Unix())
-	}
+	wineCurrent := !xpprefix.Stale(prefix, wine)
 	// The profile is recorded with the Wine update it followed. Any Wine
 	// program, not only this script, updates an outdated prefix on start
 	// and rewrites the shell's registrations; the profile must follow again.
@@ -100,12 +97,11 @@ func Prepare(prefix, wine string) {
 		"WINEDLLOVERRIDES=explorer,shell32,shdocvw,browseui,shlwapi,comctl32,uxtheme=b;mscoree,mshtml=",
 		"WINEDEBUG="+winerun.EnvOr("WINEDEBUG", "-all"))
 	env = winerun.Unset(env, "WINEARCH") // The existing prefix decides.
-	runT := func(timeout time.Duration, args ...string) error {
-		_, err := winerun.Run(winerun.Opts{Env: env, Check: true, Timeout: timeout, Stdout: winerun.Discard},
+	run := func(args ...string) error {
+		_, err := winerun.Run(winerun.Opts{Env: env, Check: true, Timeout: 120 * time.Second, Stdout: winerun.Discard},
 			append([]string{wine}, registry.ShellView(args)...)...)
 		return err
 	}
-	run := func(args ...string) error { return runT(120*time.Second, args...) }
 	exists := func(key, name string) bool {
 		status, err := winerun.Run(winerun.Opts{Env: env, Timeout: 120 * time.Second, Quiet: true},
 			append([]string{wine}, registry.ShellView([]string{"reg", "query", key, "/v", name})...)...)
@@ -120,10 +116,10 @@ func Prepare(prefix, wine string) {
 		xputil.Run(env, true, 15*time.Second, server, "-k")
 		xputil.Run(env, true, 15*time.Second, server, "-w")
 	}()
+	// After a Wine install changes, the update installs every DLL
+	// again; on a slow or busy machine it takes minutes.
 	if !wineCurrent {
-		// After a Wine install changes, the update installs every DLL
-		// again; on a slow or busy machine it takes minutes.
-		must(runT(600*time.Second, "wineboot", "-u"))
+		xpprefix.UpdatePrefix(prefix, wine)
 	}
 	if disablesMscoree(prefix) {
 		must(run("reg", "delete", `HKCU\Software\Wine\DllOverrides`, "/v", "mscoree", "/f"))
@@ -278,7 +274,7 @@ func StageMedia(prefix, wine string) {
 		{filepath.Join(assets, "pictures/beach.bmp"), filepath.Join(pictures, user+".bmp")}} {
 		if files.IsFile(pair[0]) && !files.Exists(pair[1]) {
 			must(os.MkdirAll(filepath.Dir(pair[1]), 0o777))
-			files.Copy(pair[0], pair[1])
+			files.CopyNew(pair[0], pair[1])
 		}
 	}
 	// XP's other wallpapers, under the names XP's setup gives them.
@@ -286,7 +282,7 @@ func StageMedia(prefix, wine string) {
 		target := filepath.Join(prefix, "drive_c/windows/Web/Wallpaper", filepath.Base(source))
 		if filepath.Base(source) != "bliss.jpg" && !files.Exists(target) {
 			must(os.MkdirAll(filepath.Dir(target), 0o777))
-			files.Copy(source, target)
+			files.CopyNew(source, target)
 		}
 	}
 	// Fonts that a later extraction added (MS Mincho in Japanese XP's).
@@ -294,7 +290,7 @@ func StageMedia(prefix, wine string) {
 	if files.IsDir(fonts) {
 		for _, source := range files.Glob(filepath.Join(assets, "fonts"), "*") {
 			if !files.Exists(filepath.Join(fonts, filepath.Base(source))) {
-				files.Copy(source, filepath.Join(fonts, filepath.Base(source)))
+				files.CopyNew(source, filepath.Join(fonts, filepath.Base(source)))
 			}
 		}
 	}
