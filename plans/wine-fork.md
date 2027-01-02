@@ -250,6 +250,32 @@ Once sent, these and the build folder `wine-fork-pr-build` can go.
 **Results:** both fixes are built alone (2027-01-02); Wine's own tests and our probes run (`all.sh`, `all.log` ends with TESTSDONE). Next: read `*.txt`, write both texts here,
 show them to the user and ask for the yes; push and open the pull requests only after it.
 
+**Drafts** (RESULT: to be filled in from `com.txt`, `text.txt` and the two probes):
+
+**4. `combase, ole32, kernelbase: Find registered classes while HKEY_CLASSES_ROOT is mapped to another key`** (`pr/com-classes-mapped`, to `win4wine-12.0`)
+
+> **What was wrong.** COM now looks up its classes below `HKEY_CLASSES_ROOT` with `RegOpenKeyExW`, which follows `RegOverridePredefKey`. While a program has `HKEY_CLASSES_ROOT` mapped to another key, as installers do to see what a DLL
+> registers, `CoGetClassObject` and `CoGetPSClsid` find no class at all. Before f1bfb896, COM opened the key itself and found them.
+>
+> Now `RegOpenUserClassesRoot` opens the merged view itself instead of returning `HKEY_CLASSES_ROOT`, and COM looks up its classes there. It still finds the classes that are registered for the user only.
+>
+> **What Windows does.** I have not measured this on a real Windows. The expected values are those of Wine's own ole32 tests.
+>
+> **Tested** on 2a6dcdfb, with and without the change: RESULT
+>
+> These are `fixup!` commits for "kernelbase: Show the user's classes in HKEY_CLASSES_ROOT" and "combase, ole32: find the classes that are registered for the user".
+
+**5. `gdi32: Do not count a control character behind the last character that fits`** (`pr/text-extent-fit`, to `win4wine-12.0`)
+
+> **What was wrong.** `GetTextExtentExPointW` counts a CR, LF or TAB that follows the last character that fits. `"One\ntwo 3"` with the width of "One" as the limit gives 4 instead of 3. When all of the text fits, the control characters at its
+> end still count, as before.
+>
+> **What Windows does.** I have not measured this on a real Windows. The expected value is that of Wine's own gdi32 test.
+>
+> **Tested** on 2a6dcdfb, with and without the change: RESULT
+>
+> It is a `fixup!` for "gdi32: Give CR, LF and TAB no width in outline fonts, and do not draw them".
+
 ## The first approach
 
 On 2026-12-30 a script made a branch of Wine from `wine/patches/`, one commit per patch, to browse, blame and bisect, and published it after
