@@ -5,14 +5,29 @@ What was changed on the machine itself, outside the checkout, and why. The rules
 
 ## Entries
 
+### 2027-01-02: a password for the user `chrisnew`
+
+- **What:** set with `chpasswd`, as the user asked. Not written down here.
+- **Why:** for the screen and the Welcome screen. `sshd` takes keys only (`PasswordAuthentication no`), so it opens nothing from the network.
+- **Undo:** `sudo passwd -l chrisnew` (`ssh` with a key goes on working).
+- **Setup:** not for setup.
+
 ### 2027-01-01: the idle state C2 is off, until the next restart
 
 - **What:** `echo 1 | sudo tee /sys/devices/system/cpu/cpu0/cpuidle/state2/disable`, and [stallwatch.sh](stallwatch.sh) as
   `/usr/local/sbin/stallwatch`, started with `systemd-run --unit=stallwatch`. Neither outlives a restart.
 - **Why:** the machine stands still for minutes now and then and goes on by itself, only under Linux (its owner). Seen at 23:39: no ping for
-  about 5 minutes during a download, the system clock 5:10 behind the board's clock afterwards, nothing in the log. C2 takes an
-  Athlon XP off its bus, which VIA chipsets are said to lose at times. Not proven.
-- **Result:** open. `/var/log/stallwatch.log` has a line for each stall.
+  about 5 minutes during a download, the system clock 5:10 behind the board's clock afterwards, nothing in the log. In C2 the processor waits
+  until the south bridge (VT8235) releases it, and no interrupt gets through before that, which would look just like this. Not proven: C2 ended
+  normally 766,000 times before.
+- **What the registers say** (read only): the chipset's "disconnect the processor from its bus" is **off** (north bridge D2=0x69, D5=0x1c), so that, the usual
+  suspect on Athlon XP boards, is not it, and C2 saves next to nothing here. The processor's own counter and the board's timer ran on during the
+  stall, which took 309 to 314 s. Ruled out: a tickless kernel (it has a fixed tick), IRQ 7. Still open beside C2: a read from
+  the graphics card or another PCI device that never ends (AGP 4x with `nouveau`), and the BIOS (SMM).
+- **Result:** open. `/var/log/stallwatch.log` has a line for each stall. Its first one with C2 off, 2027-01-02 00:03:28, was a false alarm: the kernel had set the
+  board's clock after the system clock was put right. The tool tells these apart now.
+- **Next:** a day of work with C2 off. A real `STALL` line rules C2 out; then `nouveau.config=NvAGP=0` on the kernel's command line is the next try. No stall: C2 on again
+  (`echo 0`) with the same work. If they return, C2 is it, and `processor.max_cstate=1` on the command line is the lasting fix.
 - **Undo:** `echo 0` to the same file; `sudo systemctl stop stallwatch`.
 - **Setup:** not yet; it depends on the result.
 

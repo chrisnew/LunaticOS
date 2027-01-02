@@ -73,6 +73,12 @@ tools/bench/bench.sh sync NAME                  # after a change: copy the check
       DISPLAY=:7 XP_BRIDGE_DIR=/tmp/ipc python3 tests/wm_integration.py'
   ```
 
+- **The 32-bit edition** (processors without 64-bit mode or without SSE2, on Debian 12 i386; [plans/no-sse2.md](../plans/no-sse2.md)) has its own build and bench beside these:
+  `wine/container-build.sh --arch i386` (`.local/wine-install-i386`), `bridge-wm/container-build.sh --arch i386` (`.local/prebuilt-i386`), and `W4W_BENCH_ARCH=i386`
+  before each `bench.sh` command (`image` the first time). Its prefix is a plain 32-bit one: code in `w4w` keeps naming `syswow64`, `Program Files (x86)` and `Wow6432Node`, and
+  `w4w/internal/winerun/view.go` turns them into what that prefix has; for files there are `winerun.System`, `Systems` and `ProgramFiles`. A change to the prefix or
+  to the Linux programs is tried there too. The bench does not show whether a program keeps to the instructions of a processor without SSE2; the Athlon XP does
+  ([tools/athlonxp](../tools/athlonxp/README.md)).
 - Wine changes are made with `wine/patch-edit.py` ("Patches" below), which compiles single modules in the same container.
 
 ## Development environment in a chroot (upstream's way)

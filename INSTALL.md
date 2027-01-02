@@ -9,7 +9,8 @@
 ## Requirements
 
 - A **Debian 13 (trixie) amd64** machine (real or virtual). No desktop environment is needed, and no other distribution is
-  supported. The checkout path must not contain spaces.
+  supported. The checkout path must not contain spaces. A processor without 64-bit mode, such as a Pentium III or an Athlon XP, needs
+  **Debian 12** and a second computer: see [32-bit machines](#32-bit-machines).
 - A **Windows XP Professional SP3 (x86) ISO** (or an XP Windows directory), **Japanese or English**; which one is
   detected from the ISO. **It must have Service Pack 3**: setup reads the version of the ISO's `explorer.exe` and
   `shell32.dll`, and stops when they are from SP2 or older.
@@ -217,6 +218,28 @@ session's Wine is not running: log off first.
 
 In the Wayland session Linux applications draw at each output's scale (`scale` in `outputs`) and the XP shell at its DPI,
 crisp on every output; set the DPI to the scale of the output you mostly use (144 for 1.5). See [docs/wayland.md](docs/wayland.md).
+
+## 32-bit machines
+
+> [!WARNING]
+> New since January 2027, and tried on one computer, an Athlon XP with 1 GB of memory.
+
+Processors without 64-bit mode, also those **without SSE2** (Pentium III, Athlon XP), run LunaticOS on **Debian 12 (bookworm) i386**, the last Debian for them.
+Its long-term support ends on 2028-06-30. Everything works as above, with these differences:
+
+- **Nothing is compiled there**, as it would take days. Another computer with Docker builds Wine and our programs, from the same commit as the checkout on
+  the old machine, and copies them there over ssh (`OLD` is its name for ssh, and `lunaticos` the checkout's folder there):
+
+  ```sh
+  git clone https://github.com/chrisnew/LunaticOS.git ~/lunaticos && cd ~/lunaticos
+  wine/container-build.sh --arch i386 --deploy OLD:lunaticos          # about a quarter of an hour on 12 cores
+  bridge-wm/container-build.sh --arch i386 --deploy OLD:lunaticos     # a few minutes
+  ```
+
+  Then `scripts/setup.sh --media … --greeter` on the old machine. Without them setup stops and prints the command. After an update (`git pull` on both), do the same again.
+- **64-bit Windows programs do not run**, and `--wayland` is not there.
+- **Browsers are the weak point without SSE2**: Debian 12's Firefox and Chromium do not run.
+- If the system disk is on the network (iSCSI, NFS), setup keeps NetworkManager away from the network card that it comes through.
 
 ## Troubleshooting
 

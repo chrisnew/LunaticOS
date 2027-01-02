@@ -1,8 +1,8 @@
 # Plan: LunaticOS on 32-bit processors, also without SSE2 (Pentium III, Athlon XP)
 
-Status (2027-01-01): **researched, and the risky parts tried in emulation; nothing is built into the repo.** Our whole patch series runs as a plain
-32-bit Wine on an emulated processor without SSE2. XP's Explorer, the prefix and real hardware are untried. **D1 (the machine) is
-open: the user is asking around (2027-01-01). D2 is answered: GitHub releases. Next: tasks 1 and 2, which need no machine.**
+Status (2027-01-02): **XP's desktop runs in a plain 32-bit prefix on the bench (Debian 12 i386), and the machine is here**: an Athlon XP 2600+
+([tools/athlonxp](../tools/athlonxp/README.md)), which answers D1. The work is on the branch `i386`, made from `next`. Setup on the machine is in progress (task 5).
+**Open:** the machine stood still for 5 minutes once (its owner knows this from Linux); whether its idle state C2 is the cause is being tried ([its log](../tools/athlonxp/LOG.md)).
 
 Goal: a few people asked for LunaticOS on an Athlon XP and a Pentium III. The same work also brings it to 32-bit machines that do have SSE2 (Atom
 N270 netbooks, Pentium M, Core Duo). It is a second, smaller edition from the same sources, and never at the EeePC's expense.
@@ -12,18 +12,18 @@ N270 netbooks, Pentium M, Core Duo). It is a second, smaller edition from the sa
 | # | Task | Status | Where |
 |---|---|---|---|
 | 0 | What blocks these processors; try the parts that could end it | done 2027-01-01 ([results](#what-was-tried)) | Docker, QEMU |
-| 1 | The build and the strict test as tools in the repo ([steps](#task-1-the-tools)) | open | vibestation |
-| 2 | A 32-bit prefix, and XP's Explorer in it ([steps](#task-2-the-prefix-and-xps-explorer)). **Decides whether the rest is done** | open | bench |
-| 3 | The machine: choose, buy, Debian 12 on it ([what it needs](#the-machine)) | open, waits for D1 | hardware |
-| 4 | Our programs on Debian 12 ([steps](#task-4-debian-12)) | open | Docker |
-| 5 | `setup.sh` on Debian 12 i386 with a finished build ([steps](#task-5-setup)) | open, after [releases.md](releases.md), task 2 | VM, then the machine |
+| 1 | The build and the strict test as tools in the repo ([steps](#task-1-the-tools), [as built](#as-built)) | build done 2027-01-01; the strict test is not built, the Athlon XP shows the same | vibestation |
+| 2 | A 32-bit prefix, and XP's Explorer in it ([steps](#task-2-the-prefix-and-xps-explorer), [as built](#as-built)) | desktop, Start menu and tray work 2027-01-02; the other programs are being tried | bench |
+| 3 | The machine: choose, buy, Debian 12 on it | done 2027-01-01: [tools/athlonxp](../tools/athlonxp/README.md) | hardware |
+| 4 | Our programs on Debian 12 ([steps](#task-4-debian-12), [as built](#as-built)) | done 2027-01-01 | Docker |
+| 5 | `setup.sh` on Debian 12 i386 with a finished build ([steps](#task-5-setup)) | written 2027-01-01; first run on the machine in progress. Downloading the build waits for [releases.md](releases.md) | the machine |
 | 6 | The session on the machine: does it work, how fast, how much memory ([steps](#task-6-on-the-machine)) | open | the machine |
 | 7 | A build for others to download ([releases.md](releases.md), task 4), requirements in INSTALL.md, a tester's Athlon XP | open | |
 
 ## Questions for the user
 
-- **D1: which machine?** Open, the user is asking around (2027-01-01). Recommended: a **Pentium III-M laptop with a Radeon, such as the Dell Latitude C610**, as the staging machine, and an Athlon XP
-  desktop later or from one of the people who asked. The reasons are in [The machine](#the-machine).
+- **D1: which machine?** **Answered 2027-01-01: an Athlon XP 2600+ desktop** (FIC AM39L, 1 GB, TNT2) is there. It is faster than a Pentium III, so what is fast enough
+  on it says little about one; its graphics card has no 3D driver in Debian 12. A Pentium III-M laptop ([The machine](#the-machine)) stays an idea for later.
 - **D2: where does the finished build come from?** **Answered 2027-01-01: a GitHub release**, and for both architectures, as the 64-bit machines gain from it too. Nobody can compile
   Wine on a Pentium III, so setup has to fetch it. It has a plan of its own: [releases.md](releases.md).
 - **D3: what after 2028-06-30**, when Debian 12's long-term support ends? For processors with SSE2, Debian 13 i386 with a kernel of our own could follow. For
@@ -142,6 +142,18 @@ It goes into the repo as `wine/container-build.sh --arch i386` and `tools/bench/
 - **Done when** XP's desktop, Start menu, My Computer and Display Properties work in the i386 container, the shell starts in the strict test, and a prefix for the EeePC comes out of `w4w` the
   same as before (Go tests, and a bench prefix made before and after).
 - **Stop and ask** when XP's Explorer needs a change in Wine that the 64-bit build would feel, or when the work on `extras` turns out to be more than paths.
+
+### As built
+
+- **Task 1**: `wine/build.sh` sees from the compiler that it builds for i386 and then makes a plain 32-bit Wine without `-msse2` (it stops if the flag is in the Makefile after all);
+  `wine/container-build.sh --arch i386` does that in Debian 12 and copies it with `--deploy`. 12 minutes, 335 MB.
+- **Task 2**: instead of a helper at each place, `w4w/internal/winerun/view.go` translates the commands and `.reg` texts on their way to Wine (`syswow64`, `Program Files (x86)`,
+  `Wow6432Node`), so the rest of the code goes on naming the WoW64 places. Only code that handles files asks for `System`, `Systems` and `ProgramFiles`. Registry Editor is
+  the exception: Wine has it only in `C:\windows`. The bench for it is `W4W_BENCH_ARCH=i386 tools/bench/bench.sh`.
+- **Task 4**: `session/glib-compat.h` has the two functions that GLib 2.74 lacks. The Windows parts are built with Debian 13's MinGW **headers** (`mingw-w64-common`, packages without
+  a processor of their own) in the Debian 12 bench image, as Debian 12's lack more than `DriverCallback`. `bridge-wm/container-build.sh --arch i386` builds and copies.
+- **Task 5**: found on the machine: its system disk is iSCSI, and the NetworkManager that setup installs could have taken that card down. Setup now writes a rule against it
+  first, on every machine whose system disk is on the network.
 
 ### Task 4: Debian 12
 
