@@ -1834,6 +1834,8 @@ Start » Search, F3 and a folder's Search button show XP's Search Companion with
 - The XP shell and Wine apps draw at that DPI themselves (patch 0061 makes them system DPI aware).
 - The supervisor passes the same value to Linux apps (`session/dpi.c`): `Xft.dpi`, fontconfig's dpi, `XCURSOR_SIZE`, and at 192 and
   above GTK's `GDK_SCALE`.
+- The Welcome screen's accounts scroll when there are more than fit between its two bands (five or more at 1024x600): Luna's
+  scroll bar, the wheel and the arrow keys, as upstream measured them on XP SP3. A name that is too long ends in "...".
 - The Welcome screen's DPI is set by `dpi` in `/etc/win4wine/greeter.json` (in XP, too, it is a machine-wide setting).
 
 ## Font smoothing (ClearType)

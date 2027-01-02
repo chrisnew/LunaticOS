@@ -122,6 +122,7 @@ static void select_user(int index)
     screen->caret = TRUE;
     if (index >= 0)
         ldm_authenticate(accounts[index].name);
+    welcome_show_user(screen, width, height, index);
     refresh();
 }
 
@@ -239,7 +240,8 @@ static Target target_at(int x, int y)
     if (screen->selected >= 0 && screen->prompt) {
         Rect edit, go;
         welcome_password_rects(screen, width, height, &edit, &go);
-        if (inside(go, x, y))
+        Rect view = welcome_scroll_area(screen, width, height).bar;
+        if (inside(go, x, y) && (!view.w || (y >= view.y && y < view.y + view.h)))
             return (Target){GO, 0};
     }
     int index = welcome_item_at(screen, width, height, x, y);
@@ -268,6 +270,16 @@ static gboolean motion(int x, int y)
     gboolean power = target.kind == POWER;
 
     pointer_x = x, pointer_y = y;
+    if (screen->mode == MODE_LIST && !screen->dialog) {
+        ScrollArea area = welcome_scroll_area(screen, width, height);
+        ScrollPart part = scroll_part_at(&screen->scroll, &area, x, y);
+        if (scroll_drag(&screen->scroll, &area, y) || part != screen->scroll.hover) {
+            screen->scroll.hover = part;
+            refresh();
+        }
+        if (screen->scroll.pressed != SCROLL_NONE)
+            return FALSE;
+    }
     if (dialog_hover != screen->dialog_hover) {
         /* The dialog's buttons explain themselves after the pointer rests on them. */
         if (tooltip_timer)
@@ -323,6 +335,13 @@ static Target pressed;
 /* The left button went down. */
 static void press(int x, int y)
 {
+    if (screen->mode == MODE_LIST && !screen->dialog) {
+        ScrollArea area = welcome_scroll_area(screen, width, height);
+        if (scroll_press(&screen->scroll, &area, x, y)) {
+            refresh();
+            return;
+        }
+    }
     pressed = target_at(x, y);
     if (pressed.kind == DIALOG) {
         screen->dialog_pressed = pressed.index;
@@ -335,6 +354,11 @@ static void release(int x, int y)
 {
     Target target = target_at(x, y), was = pressed;
 
+    if (screen->scroll.pressed != SCROLL_NONE) {
+        screen->scroll.pressed = SCROLL_NONE;
+        refresh();
+        return;
+    }
     screen->dialog_pressed = BUTTON_NONE;
     pressed = (Target){NOTHING, 0};
     if (!same(target, was)) {
@@ -354,6 +378,34 @@ static void release(int x, int y)
     } else {
         dialog_action(target.index);
     }
+    refresh();
+}
+
+/* The left button stays down on the scroll bar's arrow or page: again after a while, then quickly. */
+enum { HELD_FIRST = 400, HELD_NEXT = 50 };
+static guint held_timer;
+
+static gboolean held(gpointer first)
+{
+    ScrollArea area = welcome_scroll_area(screen, width, height);
+    if (scroll_repeat(&screen->scroll, &area, pointer_x, pointer_y))
+        refresh();
+    draw();
+    gboolean more = screen->scroll.pressed != SCROLL_NONE;
+    if (more && !first)
+        return G_SOURCE_CONTINUE;
+    held_timer = more ? g_timeout_add(HELD_NEXT, held, NULL) : 0;
+    return G_SOURCE_REMOVE;
+}
+
+/* The wheel: -1 up, 1 down. */
+static void wheel(int step)
+{
+    if (screen->mode != MODE_LIST || screen->dialog)
+        return;
+    ScrollArea area = welcome_scroll_area(screen, width, height);
+    scroll_to(&screen->scroll, &area, screen->scroll.offset + step * SCROLL_WHEEL);
+    motion(pointer_x, pointer_y);
     refresh();
 }
 
@@ -425,6 +477,7 @@ static void key(const char *name, gunichar character)
         gboolean down = !strcmp(name, "Down");
         int current = screen->hover >= 0 ? screen->hover : down ? -1 : screen->count;
         screen->hover = CLAMP(current + (down ? 1 : -1), 0, screen->count - 1);
+        welcome_show_user(screen, width, height, screen->hover);
         refresh();
     } else if (is(name, "Return", "KP_Enter", "space") && (screen->hover >= 0 || screen->count == 1)) {
         select_user(MAX(screen->hover, 0));
@@ -455,14 +508,22 @@ static gboolean on_x(gint fd, GIOCondition condition, gpointer unused)
             const char *name = xwin_key(d, &e.xkey, &character);
             key(name, character);
         } else if (e.type == MotionNotify) {
-            /* Only the last of the motions that wait. */
-            while (XCheckTypedWindowEvent(d, window, MotionNotify, &e))
-                ;
+            /* Only the last of the motions that wait, up to a button's event. */
+            XEvent next;
+            while (XPending(d) && (XPeekEvent(d, &next), next.type == MotionNotify))
+                XNextEvent(d, &e);
             gboolean hand = motion(e.xmotion.x, e.xmotion.y);
             XDefineCursor(d, window, hand ? cursor_hand : cursor_arrow);
         } else if (e.type == ButtonPress && e.xbutton.button == 1) {
             press(e.xbutton.x, e.xbutton.y);
+            if (screen->scroll.pressed != SCROLL_NONE && !held_timer)
+                held_timer = g_timeout_add(HELD_FIRST, held, GINT_TO_POINTER(TRUE));
+        } else if (e.type == ButtonPress && (e.xbutton.button == 4 || e.xbutton.button == 5)) {
+            wheel(e.xbutton.button == 4 ? -1 : 1);
         } else if (e.type == ButtonRelease && e.xbutton.button == 1) {
+            if (held_timer)
+                g_source_remove(held_timer);
+            held_timer = 0;
             release(e.xbutton.x, e.xbutton.y);
         } else if (e.type == ConfigureNotify && e.xconfigure.window == DefaultRootWindow(d) &&
                    (e.xconfigure.width != width || e.xconfigure.height != height)) {
