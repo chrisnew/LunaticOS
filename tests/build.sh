@@ -209,6 +209,7 @@ compile "$out/print-jobs-test.exe" "$root/tests/print-jobs.c" -lwinspool
 compile "$out/print-changes-test.exe" "$root/tests/print-changes.c" -lwinspool
 compile "$out/print-list-test.exe" "$root/tests/print-list.c"
 compile "$out/cursor-while-drawing-test.exe" "$root/tests/cursor-while-drawing.c" -lgdi32 -luser32
+compile "$out/caption-change-test.exe" "$root/tests/caption-change.c" -lgdi32 -luser32
 compile "$out/task-titles-test.exe" "$root/tests/task-titles.c" -municode -luser32
 
 # Synthetic strings exercise the source parser without reading theme assets.

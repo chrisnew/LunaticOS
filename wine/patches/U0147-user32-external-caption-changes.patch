@@ -1,0 +1,239 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] user32, uxtheme, win32u: Paint only the caption for a new title or icon
+
+Purpose: programs that show their progress or the time in their title.
+Wine before: WM_SETTEXT and WM_SETICON painted the whole classic frame, with
+its menu bar and scroll bars, and then the whole Luna frame over it.
+Change: with a themed caption, win32u only stores the title or icon, and uxtheme
+draws the caption's band. Without upstream's part for WM_NCACTIVATE, which
+took a little longer here instead of less.
+Evidence: tests/caption-change.c: after 363 changes to 11 kinds of windows the
+frame is the same as after painting all of it, and the same as before this
+patch. Its "time" gives the milliseconds for each: a title 0.75 instead of 2.22,
+an icon 0.88 instead of 1.79, an activation as before (bench, medians of 9).
+Scope: external shell sessions, windows with a themed caption.
+Upstream: no: behind the opt-in, for the Luna frames that uxtheme draws over the classic ones (0069)
+---
+ dlls/user32/defwnd.c         | 64 +++++++++++++++++++++++++++++++++++++-------
+ dlls/uxtheme/window.c        | 14 ++++++----
+ dlls/win32u/defwnd.c         | 17 ++++++++++++
+ dlls/win32u/message.c        |  3 +++
+ dlls/win32u/win32u_private.h |  1 +
+ 5 files changed, 84 insertions(+), 15 deletions(-)
+
+diff --git a/dlls/user32/defwnd.c b/dlls/user32/defwnd.c
+index 21cf355..955136a 100644
+--- a/dlls/user32/defwnd.c
++++ b/dlls/user32/defwnd.c
+@@ -135,6 +135,18 @@ static void external_shell_paint_nonclient( HWND hwnd, HRGN update )
+     NtUserReleaseDC( hwnd, dc );
+ }
+ 
++/* The band at the top of the window that the Luna caption covers, in window
++ * coordinates; FALSE without a themed caption */
++static BOOL external_shell_caption_band( HWND hwnd, RECT *band )
++{
++    BOOL (WINAPI *caption_band)(HWND, RECT *);
++    HMODULE theme;
++
++    return win4wine_external_shell() && (theme = GetModuleHandleW( L"uxtheme.dll" )) &&
++           (caption_band = (void *)GetProcAddress( theme, "Win4WineCaptionBand" )) &&
++           caption_band( hwnd, band );
++}
++
+ /* The default WM_NCPAINT's update region without what the Luna frame covers
+  * right after: the caption's band (uxtheme's Win4WineCaptionBand) and the
+  * borders. The classic ones were drawn there only to be painted over, at each
+@@ -143,16 +155,11 @@ static void external_shell_paint_nonclient( HWND hwnd, HRGN update )
+  * menu bar and the scroll bars between them stay. */
+ static HRGN external_shell_classic_update( HWND hwnd, HRGN update )
+ {
+-    BOOL (WINAPI *caption_band)(HWND, RECT *);
+     BOOL sizable = GetWindowLongW( hwnd, GWL_STYLE ) & WS_THICKFRAME;
+-    HMODULE theme;
+     RECT band, window;
+     HRGN rest, inner;
+ 
+-    if (!win4wine_external_shell() || !(theme = GetModuleHandleW( L"uxtheme.dll" )) ||
+-        !(caption_band = (void *)GetProcAddress( theme, "Win4WineCaptionBand" )) ||
+-        !caption_band( hwnd, &band ))
+-        return update;
++    if (!external_shell_caption_band( hwnd, &band )) return update;
+     GetWindowRect( hwnd, &window );
+     if (!(rest = CreateRectRgnIndirect( &window ))) return update;
+     if ((UINT_PTR)update > 1) CombineRgn( rest, update, NULL, RGN_COPY );
+@@ -179,6 +186,31 @@ static LRESULT external_shell_classic_nc_paint( HWND hwnd, HRGN update, BOOL ans
+     return result;
+ }
+ 
++/* A new title or icon changes nothing outside the caption. The whole classic
++ * frame was drawn for it, and then the whole Luna frame over it. */
++static BOOL external_shell_set_caption( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam, BOOL ansi, LRESULT *result )
++{
++    RECT band, window;
++    HRGN update;
++
++    if (!external_shell_caption_band( hwnd, &band )) return FALSE;
++    *result = NtUserMessageCall( hwnd, msg, wparam, lparam, (void *)1, NtUserDefWindowProc, ansi );
++    if (msg == WM_SETTEXT && !*result) return TRUE;
++    GetWindowRect( hwnd, &window );
++    OffsetRect( &band, window.left, window.top );
++    if ((update = CreateRectRgnIndirect( &band )))
++    {
++        HDC dc = NtUserGetDCEx( hwnd, update, DCX_USESTYLE | DCX_WINDOW | DCX_INTERSECTRGN );
++        if (dc)
++        {
++            external_shell_draw_nonclient( hwnd, dc );
++            NtUserReleaseDC( hwnd, dc );
++        }
++        else DeleteObject( update );
++    }
++    return TRUE;
++}
++
+ static LRESULT external_shell_nonclient_hit( HWND hwnd, LPARAM point, LRESULT original )
+ {
+     HMODULE theme;
+@@ -453,7 +485,7 @@ LRESULT WINAPI DefWindowProcA( HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
+ {
+     LRESULT result = 0;
+     HWND full_handle;
+-    BOOL held;
++    BOOL held, painted = FALSE;
+ 
+     if (!(full_handle = WIN_IsCurrentProcess( hwnd )))
+     {
+@@ -479,6 +511,12 @@ LRESULT WINAPI DefWindowProcA( HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
+         result = external_shell_classic_nc_paint( hwnd, (HRGN)wParam, TRUE );
+         break;
+ 
++    case WM_SETTEXT:
++    case WM_SETICON:
++        if (!(painted = external_shell_set_caption( hwnd, msg, wParam, lParam, TRUE, &result )))
++            result = NtUserMessageCall( hwnd, msg, wParam, lParam, 0, NtUserDefWindowProc, TRUE );
++        break;
++
+     case WM_SYSCOMMAND:
+         result = NC_HandleSysCommand( hwnd, wParam, lParam );
+         break;
+@@ -510,7 +548,7 @@ LRESULT WINAPI DefWindowProcA( HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
+         break;
+     }
+ 
+-    result = external_shell_defwnd( hwnd, msg, wParam, lParam, result );
++    if (!painted) result = external_shell_defwnd( hwnd, msg, wParam, lParam, result );
+     if (held) NtUserCallHwndParam( hwnd, FALSE, NtUserCallHwndParam_HoldFrame );
+ 
+     SPY_ExitMessage( SPY_RESULT_DEFWND, hwnd, msg, result, wParam, lParam );
+@@ -535,7 +573,7 @@ LRESULT WINAPI DefWindowProcW(
+ {
+     LRESULT result = 0;
+     HWND full_handle;
+-    BOOL held;
++    BOOL held, painted = FALSE;
+ 
+     if (!(full_handle = WIN_IsCurrentProcess( hwnd )))
+     {
+@@ -560,6 +598,12 @@ LRESULT WINAPI DefWindowProcW(
+         result = external_shell_classic_nc_paint( hwnd, (HRGN)wParam, FALSE );
+         break;
+ 
++    case WM_SETTEXT:
++    case WM_SETICON:
++        if (!(painted = external_shell_set_caption( hwnd, msg, wParam, lParam, FALSE, &result )))
++            result = NtUserMessageCall( hwnd, msg, wParam, lParam, 0, NtUserDefWindowProc, FALSE );
++        break;
++
+     case WM_SYSCOMMAND:
+         result = NC_HandleSysCommand( hwnd, wParam, lParam );
+         break;
+@@ -589,7 +633,7 @@ LRESULT WINAPI DefWindowProcW(
+         result = NtUserMessageCall( hwnd, msg, wParam, lParam, 0, NtUserDefWindowProc, FALSE );
+         break;
+     }
+-    result = external_shell_defwnd( hwnd, msg, wParam, lParam, result );
++    if (!painted) result = external_shell_defwnd( hwnd, msg, wParam, lParam, result );
+     if (held) NtUserCallHwndParam( hwnd, FALSE, NtUserCallHwndParam_HoldFrame );
+ 
+     SPY_ExitMessage( SPY_RESULT_DEFWND, hwnd, msg, result, wParam, lParam );
+diff --git a/dlls/uxtheme/window.c b/dlls/uxtheme/window.c
+index 21eba1d..ca37f9d 100644
+--- a/dlls/uxtheme/window.c
++++ b/dlls/uxtheme/window.c
+@@ -797,13 +797,17 @@ static BOOL draw_non_client(HWND hwnd, HDC target, BOOL paint)
+         DrawThemeBackground(theme, dc, tool ? (maximized ? WP_SMALLMAXCAPTION : WP_SMALLCAPTION)
+                             : maximized ? WP_MAXCAPTION : WP_CAPTION, state, &background, NULL);
+     part = window; part.top = caption.bottom; part.right = border_x;
+-    DrawThemeBackground(theme, dc, tool ? WP_SMALLFRAMELEFT : WP_FRAMELEFT, active ? FS_ACTIVE : FS_INACTIVE, &part, NULL);
++    if (RectVisible(dc, &part))
++        DrawThemeBackground(theme, dc, tool ? WP_SMALLFRAMELEFT : WP_FRAMELEFT, active ? FS_ACTIVE : FS_INACTIVE, &part,
++                            NULL);
+     part = window; part.top = caption.bottom; part.left = window.right - border_x;
+-    DrawThemeBackground(theme, dc, tool ? WP_SMALLFRAMERIGHT : WP_FRAMERIGHT, active ? FS_ACTIVE : FS_INACTIVE, &part,
+-                        NULL);
++    if (RectVisible(dc, &part))
++        DrawThemeBackground(theme, dc, tool ? WP_SMALLFRAMERIGHT : WP_FRAMERIGHT, active ? FS_ACTIVE : FS_INACTIVE, &part,
++                            NULL);
+     part = window; part.top = window.bottom - border_y;
+-    DrawThemeBackground(theme, dc, tool ? WP_SMALLFRAMEBOTTOM : WP_FRAMEBOTTOM, active ? FS_ACTIVE : FS_INACTIVE, &part,
+-                        NULL);
++    if (RectVisible(dc, &part))
++        DrawThemeBackground(theme, dc, tool ? WP_SMALLFRAMEBOTTOM : WP_FRAMEBOTTOM, active ? FS_ACTIVE : FS_INACTIVE, &part,
++                            NULL);
+     if (!caption_visible) goto done;
+ 
+     text = caption;
+diff --git a/dlls/win32u/defwnd.c b/dlls/win32u/defwnd.c
+index b30a11e..04147d4 100644
+--- a/dlls/win32u/defwnd.c
++++ b/dlls/win32u/defwnd.c
+@@ -2812,6 +2812,23 @@ static void change_ui_state( HWND hwnd, WPARAM wparam, LPARAM lparam )
+         send_message( hwnd, WM_UPDATEUISTATE, wparam, 0 );
+ }
+ 
++/* win4wine: WM_SETTEXT and WM_SETICON as in default_window_proc, without painting */
++LRESULT set_caption_data( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam, BOOL ansi )
++{
++    LRESULT result;
++
++    if (msg == WM_SETICON) result = (LRESULT)set_window_icon( hwnd, wparam, (HICON)lparam );
++    else
++    {
++        if (!(result = set_window_text( hwnd, (void *)lparam, ansi ))) return result;
++        NtUserNotifyWinEvent( EVENT_OBJECT_NAMECHANGE, hwnd, OBJID_WINDOW, CHILDID_SELF );
++    }
++    if ((get_window_long( hwnd, GWL_STYLE ) & WS_VISIBLE) &&
++        NtUserGetAncestor( hwnd, GA_PARENT ) == get_desktop_window())
++        NtUserPostMessage( get_desktop_window(), WM_PARENTNOTIFY, WM_NCPAINT, (LPARAM)hwnd );
++    return result;
++}
++
+ LRESULT default_window_proc( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam, BOOL ansi )
+ {
+     LRESULT result = 0;
+diff --git a/dlls/win32u/message.c b/dlls/win32u/message.c
+index 6c2d48c..74efd8f 100644
+--- a/dlls/win32u/message.c
++++ b/dlls/win32u/message.c
+@@ -5100,6 +5100,9 @@ LRESULT WINAPI NtUserMessageCall( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpa
+         return desktop_window_proc( hwnd, msg, wparam, lparam, ansi );
+ 
+     case NtUserDefWindowProc:
++        /* win4wine: user32 draws the theme's caption itself */
++        if (result_info && (msg == WM_SETTEXT || msg == WM_SETICON))
++            return set_caption_data( hwnd, msg, wparam, lparam, ansi );
+         return default_window_proc( hwnd, msg, wparam, lparam, ansi );
+ 
+     case NtUserCallWindowProc:
+diff --git a/dlls/win32u/win32u_private.h b/dlls/win32u/win32u_private.h
+index c4ce9f8..dea3193 100644
+--- a/dlls/win32u/win32u_private.h
++++ b/dlls/win32u/win32u_private.h
+@@ -71,6 +71,7 @@ extern void window_surface_set_layered( struct window_surface *surface, COLORREF
+ extern BOOL adjust_window_rect( RECT *rect, DWORD style, BOOL menu, DWORD ex_style, UINT dpi );
+ extern LRESULT default_window_proc( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam,
+                                     BOOL ansi );
++extern LRESULT set_caption_data( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam, BOOL ansi );
+ extern LRESULT desktop_window_proc( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam, BOOL ansi );
+ extern void draw_menu_button( HWND hwnd, HDC dc, RECT *r, enum NONCLIENT_BUTTON_TYPE, BOOL down, BOOL grayed );
+ extern BOOL draw_frame_menu( HDC dc, RECT *r, UINT flags );
