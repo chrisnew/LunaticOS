@@ -822,6 +822,9 @@ try:
             w.destroy()
             del names[w.id]
         settle()
+        # Told of their place before or after they went: not recorded
+        while d.pending_events():
+            d.next_event()
     proxy_lock.close()
     print('== new windows placed in one pass')
     print('frames that moved before their client\'s place was known:', late)
