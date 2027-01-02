@@ -48,8 +48,8 @@ What it is about: eleven rows of commits that were neither taken nor turned down
 | D1 | No half-painted window when the cursor is set again | `196ec984`; `window/win32u-external-no-half-painted-window-at-setcursor`, `tests/cursor-while-drawing.c` | done 2027-01-02 (bench): Wine U0146 |
 | D2 | A new window title costs less, in the proxy and in Wine | `359c335e`, `tests/caption-change.c`, `tests/task-titles.c` | done 2027-01-02 (bench): the proxy and Wine U0147 |
 | D3 | The tray remembers for ten seconds which files `/sys` does not have; the volume helper without `pactl` | `9e2fdfbd` | done 2027-01-02 (bench) |
-| D4 | A dragged border follows the pointer. **On a branch of its own, `leftovers-drag`, from the end of `leftovers-drawing`**: it is the biggest piece and meets our L0014, 0083 and 0203, and it stays only if the EeePC can afford it. So it needs an off switch or a clean way out, and a way to measure a resize there | `71b4943c`, `bf1ca1a7`, `0a505c52`; `window/win32u-winex11-external-live-border-drag` | open |
-| Z | Merge, build the sum, Wine's tests and the session on the bench, the EeePC with numbers before and after | coordinator | **S1–S5, U1–U2 and D1–D3 merged into `mouse-page` 2027-01-02** (code read; the deployed U0137 is kept as `.local/wine-install-u0137` for the comparison; next: build the sum, tests, bench session). Fixed in the merge: the Welcome screen would have counted the steps of earlier updates too, 20 of 20 at once. **D4 (branch `leftovers-drag`, b8e6d591, Wine U0148) is finished on the bench, its code read; it is merged when the Wine build without it is done**, so that the EeePC gets one Wine, and is measured there with `LiveBorder` 1 and 0. It stays on if the border moves more often there at no more CPU time; else the default becomes off, or it is left out. The container `w4w-sum` has the deployed U0137 (`.local/bench-wine-sum`), for the update to the sum. The user's yes of 2027-01-02: "Once everything is in and works, feel free to deploy stuff to the EeePC, including logging off and logging back on" (not a reboot) |
+| D4 | A dragged border follows the pointer. **On a branch of its own, `leftovers-drag`, from the end of `leftovers-drawing`**: it is the biggest piece and meets our L0014, 0083 and 0203, and it stays only if the EeePC can afford it. So it needs an off switch or a clean way out, and a way to measure a resize there | `71b4943c`, `bf1ca1a7`, `0a505c52`; `window/win32u-winex11-external-live-border-drag` | done 2027-01-02 (bench), Wine U0148. Whether it stays is decided on the EeePC (below) |
+| Z | Merge, build the sum, Wine's tests and the session on the bench, the EeePC with numbers before and after | coordinator | **all merged into `mouse-page` 2027-01-02**, code read. Fixed in the merge: the Welcome screen would have counted the steps of earlier updates too, 20 of 20 at once. Wine builds here: `wine-install-u0137` (deployed), `wine-install-sum` (all without D4), `wine-install-release` (with D4). Next: Wine's tests, the update from the deployed state and a session on the bench (`w4w-sum`), push, the EeePC with D4 measured at `LiveBorder` 1 and 0: it stays on if the border moves more often there at no more CPU time, else the default becomes off. The user's yes of 2027-01-02: "Once everything is in and works, feel free to deploy stuff to the EeePC, including logging off and logging back on" (not a reboot) |
 
 ## As built: shell and files
 
@@ -164,3 +164,35 @@ Numbers are CPU time in ms a second from the bench, with the new `tools/bench/cp
 | D2, one change | `caption-change-test.exe time`, three times |
 | D2, the whole session | `caption-change-test.exe clock 24`, and two seconds later `tools/bench/cputime.sh 20 proxy.exe xp-explorer.exe wineserver caption-change- Xorg wm` |
 | D1 | `cursor-while-drawing-test.exe` (PASS or FAIL) |
+
+### D4: a dragged border follows the pointer (branch `leftovers-drag`, Wine U0148)
+
+How it works, and its off switch `LiveBorder` = 0: [architecture.md](../docs/architecture.md#a-dragged-border-wine-u0148).
+Picture: [showcase](../docs/showcase.md#a-dragged-border-follows-the-pointer).
+
+- **On the bench** (`tools/eeepc/resizebench.py usr`, a folder window, one build with the switch on and off, 5 and 6 runs while other sessions built;
+  medians): CPU time of all processes together 92 % of one → 44 %; an edge was missing in 18 to 62 of 100 looks → never. The border is as close to the pointer
+  as before (median 0 to 1 px). It moves *less* often there, 48–55 → 38–45 times a second: this computer paints a folder window so fast that the old way
+  kept up. Upstream's gain in smoothness was on a slow notebook (every 40 ms → 13 ms), so **only the EeePC can tell**.
+- **XP's Task Manager**: its border stayed behind (dragged by 120 px it moved 9), now it follows.
+- **Differs from upstream**: a window that its program hides during the drag never came back (found with `tests/drag-trouble.c hide`), fixed; only the first step
+  activates and raises the window, as in our own loop; the off switch.
+- **Checked**: `tests/border-drag.py` (folder window 41 checks, the same pixels as the old way), `--trouble` (10 kinds of difficult programs, 54 checks),
+  Notepad, `resize-flash.py`, `size-move-snap`, `cursor-while-drawing`, `caption-change`, `paint-visible`, `visible-region-changes`, `tests/wm_steps.sh`; Wine's own tests
+  (`user32:win msg input dce scroll`, `uxtheme:system`; the build before the last fix also `cursoricon menu dialog`) against the build without U0148: the
+  only difference, `msg.c:15284`, comes and goes on both.
+- **Not checked**: two screens, scaled windows, OpenGL and video windows, Wayland (the following is off on Xwayland). Sizing with the keyboard could not be tried:
+  it does not work, before and after (next point).
+- **Found on the way, older than all this**: Size and Move in a window's system menu do nothing with the arrow keys (folder window, Notepad). `sys_command_size_move`
+  takes any other message, such as the arrow key's own WM_KEYUP, for a missed button release when no mouse button is down, and ends. And the drag loop takes
+  a program's WM_QUIT for itself: a program that destroys its window in the middle of a drag goes on running. Neither is fixed here.
+- **`0a505c52` not taken**: it is for upstream's `bridge-wm/frames.c`, which we do not have.
+
+**To measure on the EeePC**, a folder window open and nothing over it: `tools/eeepc/resizebench.py TITLE`, three times with the switch on and off in turn
+(no new logon needed), and then by eye, as the picture between two sizes is a stretched one.
+
+**Open, for the user** (after the EeePC's numbers):
+
+1. Keep it on: if the border moves more often there and the CPU time is not higher.
+2. Merge it, but off until someone sets `LiveBorder` (one line in `live_border_drag()`): if it is no clear gain there.
+3. Leave the branch out: D1 to D3 do not need it. Then the Task Manager's border stays behind, as before.

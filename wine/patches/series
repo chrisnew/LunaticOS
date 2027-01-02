@@ -494,3 +494,4 @@ U0136-ntdll-external-registry-values-by-name.patch
 U0137-ntdll-server-external-no-token-known.patch
 U0146-win32u-external-no-half-painted-window-at-setcursor.patch
 U0147-user32-external-caption-changes.patch
+U0148-win32u-winex11-external-live-border-drag.patch
