@@ -1747,15 +1747,14 @@ static void take_wine(void)
 }
 
 /* The steps of an update, for the Welcome screen: the lines that start with "* "
- * in the log of scripts/prefix-steps.sh, which `w4w extras` writes. Earlier updates
- * are in the same log: this one's lines start at FROM. */
-static int update_step(const char *log, gsize from)
+ * in the log of scripts/prefix-steps.sh, which `w4w extras` writes.
+ * The log is this session's alone: setup() renames the last one. */
+static int update_step(const char *log)
 {
     char *text = NULL;
-    gsize size = 0;
     int count = 0;
-    if (g_file_get_contents(log, &text, &size, NULL) && size > from)
-        for (const char *line = text + from; line; line = strchr(line, '\n')) {
+    if (g_file_get_contents(log, &text, NULL, NULL))
+        for (const char *line = text; line; line = strchr(line, '\n')) {
             line += *line == '\n';
             count += g_str_has_prefix(line, "* ");
         }
@@ -1787,13 +1786,11 @@ static void update_prefix(void)
             char *script = path(S.root, "scripts/prefix-steps.sh", NULL), *log = path(S.state, "update.log", NULL);
             char **command = strv_new("timeout", "-k", "10", UPDATE_LIMIT, script, S.prefix, S.wine, NULL);
             SpawnOptions o = { .log = log };
-            struct stat before;
-            gsize from = stat(log, &before) ? 0 : before.st_size;
             double started = monotonic();
             Proc *p = proc_spawn(command, &o);
             int shown = 0;
             while (p && !proc_wait(p, 1) && !S.stopping) {
-                int now = update_step(log, from);
+                int now = update_step(log);
                 if (now > shown) {
                     char *word = g_strdup_printf("%d/%d", shown = now, UPDATE_STEPS);
                     tell_welcome(word);
