@@ -18,6 +18,7 @@ what is installed.
 | What | Needs | Check there |
 |---|---|---|
 | Log Off cannot blink and vanish (Wine U0046), XP's console Properties in a 32-bit prefix (U0105, no change on the EeePC); the 32-bit edition's work in setup, `w4w`, the bridge and the greeter's tests ([plans/no-sse2.md](../../plans/no-sse2.md)) | a new Wine, the bridge, setup, a log-off | Log Off and Turn Off Computer open and stay; setup changes nothing else |
+| The leftovers of upstream's work of 2026-12-26 ([plans/upstream-leftovers.md](../../plans/upstream-leftovers.md)): programs open folders in XP's Explorer (Wine U0138), a drive's Properties name its file system (U0139), ReplaceFile keeps attributes (U0140), Shared Documents, Bliss with the Luna theme, no half-painted window (U0146), cheaper titles (U0147, proxy) and idle tray, setup beside a running session, one prefix update; extras 127 | the same new Wine, bridge, setup and log-off | C: says ext4; "Shared Documents" under Other Places; "open folder" of a program; the numbers of the plan's table "To measure on the EeePC", before and after |
 
 **Before a deployment, see that names resolve there** (`getent hosts github.com`): after the Wi-Fi dropped there were no name servers (BUGS.md); `sudo dhcpcd -n enp1s0` brings them back.
 
