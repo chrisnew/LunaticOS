@@ -38,10 +38,10 @@ What it is about: eleven rows of commits that were neither taken nor turned down
 
 | # | Task | Upstream | Status |
 |---|---|---|---|
-| S1 | A program that opens a folder (ShellExecute of a directory, of its item list, of `::{…}`) gets XP's Explorer. Theirs needs Folder's DDE topic in the registry too | `536655a1`, the topic in `91c80d68`; `win7-control-panel/shell32-external-open-folders-dde`, `tests/open-folders.c` | open |
-| S2 | A drive's Properties name its real file system (ext4), other programs are told NTFS as before | `cc7ff9e3`; `storage/kernelbase-ntdll-external-shown-file-system`, `tests/shown-file-system.c` | open |
+| S1 | A program that opens a folder (ShellExecute of a directory, of its item list, of `::{…}`) gets XP's Explorer. Theirs needs Folder's DDE topic in the registry too | `536655a1`, the topic in `91c80d68`; `win7-control-panel/shell32-external-open-folders-dde`, `tests/open-folders.c` | patch written, build and tests running (2027-01-02) |
+| S2 | A drive's Properties name its real file system (ext4), other programs are told NTFS as before | `cc7ff9e3`; `storage/kernelbase-ntdll-external-shown-file-system`, `tests/shown-file-system.c` | **done** 2027-01-02 (bench), Wine U0139 |
 | S3 | Shared Documents has its name; Bliss comes back with the Luna theme after another wallpaper | `6917ee4e` | **done** 2027-01-02 (bench) |
-| S4 | ReplaceFile keeps the file's attributes | `wine-fixes/kernelbase-replacefile-keep-attributes`, `tests/replace-attributes.c` | open |
+| S4 | ReplaceFile keeps the file's attributes | `wine-fixes/kernelbase-replacefile-keep-attributes`, `tests/replace-attributes.c` | **done** 2027-01-02 (bench), Wine U0140 |
 | S5 | Programs find a newer Windows than the shell: read it and say whether it has a use here. Theirs is for the prefix that several shells share, which we do not have; we have the Compatibility tab ([compatibility-tab.md](compatibility-tab.md)). Expected: not taken, with the reason | `shell-base/ntdll-program-windows-version` | **closed** 2027-01-02, not taken (reason below) |
 | U1 | `setup.sh` under a running session leaves it alone: a new Wine and the prefix steps wait, and the next logon (or the next setup) puts them in place. Mind what we have: `--deploy` waits in `wine-install.incoming`, the supervisor's Welcome screen, setup run again on an existing install. On the EeePC the prefix steps take minutes: nobody may look at a Welcome screen that long without being told why | `f38ff1d2` | open |
 | U2 | A new Wine updates the prefix once, again after an update that was cut off, and never asks about Mono on the hidden display. Ours has had its own way since (`44bd772d`, `dcb4161c`): count the updates first (`create`, `extras`, `stage`), and take only what is missing | `f73bfa5f`, `bd081144`, `6d8cea99` | open |
@@ -54,6 +54,18 @@ What it is about: eleven rows of commits that were neither taken nor turned down
 ## As built: shell and files
 
 All "before" checks ran in `w4w-shell2` on the coordinator's install, which has the same patches as `origin/next`.
+
+**S2, done (bench, 2027-01-02): Wine U0139.** Every drive said NTFS. The Properties of C: now name what Linux has; programs still get NTFS, the Recycle Bin is still `RECYCLER\SID` and the Properties have the same tabs
+(the shell could have gone by the name, so both were compared before and after). Ours beside theirs: **network drives stay NTFS**, as gvfs would have shown them as "gvfsd-fuse" (checked with `\\laptop\Public` as N:).
+**The patch has to stay behind U0076**: in front of it, a hunk of U0076 still applied to `ntdll/unix/file.c`, but in the wrong function, and only `patch-edit.py sync` showed it. Whoever merges patches for this file should run `sync`.
+It changes `include/winternl.h`, so the next build compiles nearly everything. Not seen here: "ext4" itself (the container's C: is `overlay`; btrfs and tmpfs were right); the EeePC will show it.
+
+<img src="../docs/images/showcase/drive-file-system.png" alt="Local Disk (D:) Properties: Type: Local Disk, File system: btrfs, with the used and free space and the pie of the drive" width="365" />
+
+**S4, done (bench, 2027-01-02): Wine U0140.** As upstream has it. The file took over the hidden and system attributes of the new one; now it keeps its own in all 24 cases, 32 and 64 bit. Wine's `kernel32:file` has two failures less
+(ReplaceFile on a file opened like a running program gave error 5). The creation time, which Windows keeps too, is still the new file's: Linux has no call to set it.
+
+**Wine's own tests** (old against new, 32 and 64 bit): `kernel32:file` two failures less, `kernel32:volume` and `ntdll:file` the same. The 64-bit `volume` and `file` of ntdll stop before their end in both.
 
 **S3, done (bench, 2027-01-02).** Both faults were there. Every folder window's "Other Places" said "Documents" below "My Documents", where XP says "Shared Documents", and the four shared folders had no icons of
 their own: `w4w extras` calls `XPDefaults` with `folders` false, which leaves out the shared folders as well. Now `w4w stage` writes their `desktop.ini` (Documents, Pictures, Music, Videos), so an existing prefix gets them

@@ -18,6 +18,15 @@ features beside it ends at `sse` and `3dnow` ([installation](../INSTALL.md#32-bi
 
 *Athlon XP 2600+ with a TNT2 graphics card, cut from its 1920x1080 screen, 2027-01-02.*
 
+## A drive's real file system
+
+The Properties of a drive name what Linux has on it: ext4, btrfs, xfs. Programs are told NTFS as before, because many take
+that name for "this disk has access rights and large files" ([plan](../plans/upstream-leftovers.md), from upstream win4wine).
+
+<img src="images/showcase/drive-file-system.png" alt="Local Disk (D:) Properties: Type: Local Disk, File system: btrfs, with the used and free space and the pie of the drive" width="365" />
+
+*Bench, 2027-01-02: a drive letter for a folder on a btrfs disk.*
+
 ## Send To, and files by e-mail
 
 Send To has XP's entries again: a shortcut on the desktop, My Documents, and "Mail Recipient", which opens a new message in the default mail
