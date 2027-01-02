@@ -9,17 +9,20 @@ that the first owns, the second is the foreground window before it is mapped
 counts as the window manager's own choice: the first becomes the foreground
 window. XP's log off dialog, shown over its dimmed screen, closes when it
 loses the activation, 20 ms after it was made.
-Change: such a notice for an owner of the window that is to be active, while
-that window is not mapped yet, is ignored as an old one.
+Change: such a notice for an owner of the foreground window, while that
+window is not mapped yet, is ignored as an old one. The pending window does not
+tell which one that is: a skipped request leaves it as it was.
+Evidence: on an Athlon XP with a screen of 1920x1080 the log off dialog closed
+within 50 ms, 9 times of 9, with the check going by the pending window.
 Scope: external shell sessions.
 Upstream: no: only in external shell sessions, and it goes by what our window
 manager tells.
 ---
- dlls/winex11.drv/window.c | 30 ++++++++++++++++++++++++++++--
- 1 file changed, 28 insertions(+), 2 deletions(-)
+ dlls/winex11.drv/window.c | 32 +++++++++++++++++++++++++++++---
+ 1 file changed, 29 insertions(+), 3 deletions(-)
 
 diff --git a/dlls/winex11.drv/window.c b/dlls/winex11.drv/window.c
-index ced7acf..9e607b3 100644
+index ced7acf..993171d 100644
 --- a/dlls/winex11.drv/window.c
 +++ b/dlls/winex11.drv/window.c
 @@ -2419,22 +2419,48 @@ void window_configure_notify( struct x11drv_win_data *data, unsigned long serial
@@ -44,23 +47,24 @@ index ced7acf..9e607b3 100644
      Window *desired = &data->desired_state.net_active_window, *pending = &data->pending_state.net_active_window, *current = &data->current_state.net_active_window;
      unsigned long *expect_serial = &data->net_active_window_serial;
 -    const char *expected, *received;
+-    HWND current_hwnd, pending_hwnd;
 +    const char *expected, *received, *reason = NULL;
-     HWND current_hwnd, pending_hwnd;
++    HWND current_hwnd, pending_hwnd, foreground;
  
      data->foreign_active_window = 0;
      current_hwnd = hwnd_from_window( data->display, value );
      pending_hwnd = hwnd_from_window( data->display, *pending );
  
 +    /* win4wine: the window manager activates a window when it maps. When that
-+     * window owns the one that is to be active and is not mapped yet (its
-+     * request was skipped in set_net_active_window), this is not the answer
-+     * to it, however late it comes: the owned window stays the foreground
-+     * one. XP's log off dialog, shown over its dimmed screen, closes when it
-+     * loses the activation. */
-+    if (win4wine_external_shell() && *expect_serial && serial >= *expect_serial && current_hwnd && pending_hwnd &&
-+        current_hwnd != pending_hwnd && window_awaits_map( pending_hwnd ))
++     * window owns the foreground window, which is not mapped yet (its
++     * request was skipped in set_net_active_window, which leaves the pending
++     * state as it was), this is not the answer to it, however late it comes:
++     * the owned window stays the foreground one. XP's log off dialog, shown
++     * over its dimmed screen, closes when it loses the activation. */
++    if (win4wine_external_shell() && *expect_serial && serial >= *expect_serial && current_hwnd &&
++        (foreground = NtUserGetForegroundWindow()) && foreground != current_hwnd && window_awaits_map( foreground ))
 +    {
-+        HWND owner = pending_hwnd;
++        HWND owner = foreground;
 +        while ((owner = NtUserGetWindowRelative( owner, GW_OWNER )) && owner != current_hwnd) {}
 +        if (owner) reason = "the owner's ";
 +    }
