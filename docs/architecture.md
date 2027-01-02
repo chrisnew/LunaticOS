@@ -255,6 +255,22 @@ system" message answers instead, as the supervisor would start Wine anew without
 - The ghost's icon is the window's X icon, which the WM writes as for Linux windows: other processes cannot get a window's
   Win32 icon without asking it.
 
+## A dragged border (Wine U0148)
+
+While the mouse drags a border or corner of a Windows program's window, the screen shows the window in the size where the pointer is,
+at most every 12 ms, and the program gets a new size only when it is done with the last one. In between the window is its last painted picture: the
+frame, the caption's buttons and the scroll bars at the new edges, and in the middle the row and the column with the fewest changes repeated
+or left out. The program does not notice any of it.
+
+- During the drag the window is override-redirect, so the window manager is not asked. Place, size, shape and picture change under one grab of
+  the X server. The last rectangle goes through the window manager again.
+- A program that chooses its size itself (`WM_SIZING`, `WM_WINDOWPOSCHANGING`), or hides its window meanwhile, gets each step one by one, as before.
+- Linux windows are not concerned: their frames are the WM's and the proxy's. Nor are layered and scaled windows, and Xwayland.
+
+**Off switch:** the DWORD `LiveBorder` = 0 in `HKCU\Software\win4wine` brings back the old way from the next drag on, without a new
+logon: `win4wine-wine reg add 'HKCU\Software\win4wine' /v LiveBorder /t REG_DWORD /d 0 /f`, and `reg delete ... /v LiveBorder /f` to undo it.
+`tools/eeepc/resizebench.py TITLE` measures both.
+
 ## Icons
 
 - A Linux window's icon is read from `_NET_WM_ICON` (or, failing that, the pixmap in `WM_HINTS`) and written to `icon-XID.argb`.

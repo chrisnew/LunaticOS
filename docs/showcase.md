@@ -9,6 +9,15 @@ Each picture says where it was taken: the **Athlon XP** of the 32-bit edition, *
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
 
+## A dragged border follows the pointer
+
+A folder window that is made larger stays whole while it is dragged: the frame, the buttons and the scroll bar go along with the pointer, and nothing is
+white or smeared until XP's Explorer has painted ([how it works](architecture.md#a-dragged-border-wine-u0148), [plan](../plans/upstream-leftovers.md)).
+
+<img src="images/showcase/border-drag.png" alt="The right part of a folder window in the middle of a drag, twice: before, with four scroll bars side by side, a white corner and half a Go button; now, with one scroll bar, the Windows flag and the whole button" width="700" />
+
+*Before and now, in the middle of the same drag. Bench, 2027-01-02.*
+
 ## On an Athlon XP from 2003
 
 The same session on a 32-bit processor without SSE2, with Debian 12 and 1 GB of memory: XP's System Properties names the processor, and the list of its

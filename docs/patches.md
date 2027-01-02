@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 493 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 494 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -666,6 +666,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0137 | ntdll, server: a thread without a token knows it, without asking the server (`tests/thread-token.c`). From upstream | yes | no |
 | U0146 | win32u: a window resized or maximized under the pointer is not sent to the screen half painted: setting the cursor it has already shows only the windows that have nothing left to paint (`tests/cursor-while-drawing.c`). From upstream | yes | no |
 | U0147 | user32, uxtheme, win32u: a new title or small icon paints only the caption, not the whole classic frame and then all of Luna's: a third of the time (`tests/caption-change.c`). Without upstream's part for activations, which gained nothing here. From upstream | yes | no |
+| U0148 | win32u, winex11: a dragged border follows the pointer: until the program has painted, its last picture is shown in the new size, with the frame and the buttons at the new edges. Nothing white or smeared, and half the CPU time, as the program gets fewer sizes; XP's Task Manager no longer loses the mouse (`tests/border-drag.py`, `tools/eeepc/resizebench.py`). `LiveBorder` = 0 turns it off ([architecture.md](architecture.md#a-dragged-border-wine-u0148)). From upstream, with a fix for windows hidden meanwhile | yes | no |
 
 ## Order
 
@@ -965,7 +966,7 @@ The sorting so far:
     U0129 (the same pixels with less work, in our drawing path),
     U0130 (several independent savings, each its own patch),
     U0132 (Wine moves window data to shared memory too, in its own design).
-- **Not for upstream:** what exists for XP's shell or for LunaticOS's own mechanisms: U0104, U0105 and U0115 (XP's console and menus, behind the opt-in), U0125, U0126, U0136 and U0137 (they rest on U0076's page), U0128 (a brake for XP's duser.dll), U0131, U0133, U0135 and U0146 (kept regions, the held surface and our short cut for a cursor that stays the same, behind the opt-in), U0147 (Luna's caption over the classic frame), L0128 (a message of our window manager), L0127 (our window manager and the proxy's frames split the X focus from Win32's foreground), L0126 (a registry key of LunaticOS; upstream may rather ask in a process of its own), 0012, 0013, 0014 (XP's explorer and its
+- **Not for upstream:** what exists for XP's shell or for LunaticOS's own mechanisms: U0104, U0105 and U0115 (XP's console and menus, behind the opt-in), U0125, U0126, U0136 and U0137 (they rest on U0076's page), U0128 (a brake for XP's duser.dll), U0131, U0133, U0135 and U0146 (kept regions, the held surface and our short cut for a cursor that stays the same, behind the opt-in), U0147 (Luna's caption over the classic frame), U0148 (on top of the held surface, and it goes around the window manager while the mouse drags), L0128 (a message of our window manager), L0127 (our window manager and the proxy's frames split the X focus from Win32's foreground), L0126 (a registry key of LunaticOS; upstream may rather ask in a process of its own), 0012, 0013, 0014 (XP's explorer and its
   waits), 0015 and 0016 (XP's Display Properties), 0019 (the opt-in itself), 0024, U0087, L0123, U0101 (a variable of our session), U0088 (the taskbar's restore, in what 0200 made of it), 0025, 0026, 0159, L0031 and L0080 (the session, the WM
   and the proxy), 0107 (prefixes that hold Windows 7's shell registrations), 0144 (allows every program: a workaround), 0145 (XP's
   ordinals), 0157 (a batching hack for the Atom), 0177 (greys the sharing tab's firewall answer), 0164 and 0169 and 0170 and L0028
