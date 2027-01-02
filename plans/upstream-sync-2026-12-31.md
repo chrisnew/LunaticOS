@@ -61,12 +61,12 @@ Size: **S** applies as it is, or a few lines by hand; **M** by hand in one or tw
 | 2 | Fixes for the shell and the session | S to M | **done on the bench 2026-12-31** (Wine U0046–U0052, 0164), on the EeePC 2026-12-31, the charger too (the user, 2026-12-31) |
 | 3 | Speed, first part: patches that apply | M (the testing) | **built 2026-12-31** (Wine U0058–U0079), **on the EeePC and measured 2026-12-31**: 12 to 15 % less for a window, all kept |
 | 4 | Sound and video files | M | **done on the bench 2026-12-31** (Wine U0053–U0057, extras), on the EeePC 2026-12-31 |
-| 5 | Things to use: Linux programs in Run and `.desktop` files (chosen, D3); "?" help, logon list, scrolling (not asked) | L | first two rows **done on the bench 2026-12-31** (extras 120, help page `linux.htm`), on the EeePC 2026-12-31; the rest not asked |
+| 5 | Things to use: Linux programs in Run and `.desktop` files (chosen, D3); "?" help, logon list, scrolling (not asked) | L | first two rows **done on the bench 2026-12-31** (extras 120, help page `linux.htm`), on the EeePC 2026-12-31; **the rest done on the bench 2027-01-02** (the user: "Please take them over"; [as built](upstream-sync-2027-01-02.md#as-built-d3-the-left-over-tasks)) |
 | 6 | XP's own Task Manager (D2) | L | a trial on the EeePC 2026-12-31; chosen 2027-01-01; **done 2027-01-01**: made cheaper, in `next`, on the EeePC and checked there |
-| 7 | The rest of the Command Prompt | M | open |
-| 8 | Speed, second part: patches that conflict | L | open; only after 3 is measured |
+| 7 | The rest of the Command Prompt | M | **done on the bench 2027-01-02** (Wine U0104–U0111; [as built](upstream-sync-2027-01-02.md#as-built-d3-the-left-over-tasks)) |
+| 8 | Speed, second part: patches that conflict | L | **done on the bench 2027-01-02** (Wine U0125–U0137, L0129; [as built](upstream-sync-2027-01-02.md#as-built-d3-the-left-over-tasks)) |
 | 10 | Linux windows fly when minimized and maximized (D4) | M | **built, bench passed 2026-12-31** (Wine U0080 and the proxy); on the EeePC and measured 2026-12-31 (0.2 s of CPU per click); **stays, the user's answer of 2026-12-31** |
-| 9 | The merge mark and the row in docs/upstream-sync.md | S | when the rest is done or declined |
+| 9 | The merge mark and the row in docs/upstream-sync.md | S | with that of the next sync (its task 11) |
 
 ### 0: the tool
 
