@@ -9,6 +9,9 @@ there from here (the shared Wine repository has rules of its own, `CLAUDE.md`), 
 Each sync ends with a merge commit of `upstream/master` (`git merge -s ours`: the tree stays as ported), so that the next
 `tools/upstream-sync.py list` starts after it. Newest first.
 
+**Behind the mark of 2027-01-02, still open:** eleven rows of commits from the sync of 2026-12-26 that were neither taken nor turned down. `list` does not show them any more; they are in
+[that plan](../plans/upstream-sync-2026-12-26.md#left-over-when-the-merge-mark-was-set-2027-01-02).
+
 Taken by itself, outside a sync: 0dce7650 of [win4wine/wine](https://github.com/win4wine/wine)'s `win4wine-12.0` (the taskbar's restore plays XP's
 animation) as Wine U0088, 2027-01-01.
 

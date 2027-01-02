@@ -3,7 +3,7 @@
 Status (2026-12-26): **group A is finished on the bench** (steps 1 to 4, `6af6a005` to `f74ce31c`, pushed); B and C come after the event (D1).
 **On the EeePC since 2026-12-27, and checked in a session there the same day.** The bugs that the user wanted fixed first are done on the bench (2026-12-27, [bugs-2026-12-26.md](bugs-2026-12-26.md): three fixed, two not found). **Q1 answered on 2026-12-27: yes, deploy.** Installed the same day; the checks of step 5 passed (that plan's "Deployment"), only a wrong Wi-Fi key is left, for the user to try at the machine. The Status column of [group A](#a-fixes-for-what-a-visitor-or-the-user-can-run-into) and [As built](#as-built) have the details.
 **From C2 the Command Prompt's window (0426, 0468, 0469) is done and on the EeePC since 2026-12-31**, checked there ([C2](#c2-the-command-prompts-window)).
-The merge mark is not made, so `tools/upstream-sync.py list` still shows all of it.
+The merge mark is made since 2027-01-02, with the two syncs after this one, so `tools/upstream-sync.py list` does not show these commits any more: **what was neither taken nor turned down is [listed below](#left-over-when-the-merge-mark-was-set-2027-01-02)**.
 **What is open of B and C is sorted anew in [upstream-sync-2026-12-31.md](upstream-sync-2026-12-31.md)** (2026-12-31); C4 is being taken into the current deployment.
 
 Asked by the user on 2026-12-26 ("Can you do a sync with upstream? What's new? What's relevant for us?"). How: skill `upstream-sync`.
@@ -248,6 +248,25 @@ The user's answer (2026-12-31): the size stays ("I like the limit, it's like the
 - Not taken yet: 0477–0480 and `e950a5b6` (Paste, Scroll and Find, XP's own Properties), and what upstream built after them (console
   settings in the shortcut, more raster fonts). Scroll and Find stay grey until then, and the Properties are Wine's.
 - Next: the EeePC, with the next deployment ([NEXT.md](../tools/eeepc/NEXT.md)).
+
+## Left over when the merge mark was set (2027-01-02)
+
+Commits for XP's session from groups B and C that the plan of 2026-12-31 did not take up, found when the mark was there already. None is built here, and nobody has decided on them; read on 2027-01-02 only as far as their messages and files.
+They are upstream's: `git show HASH` has them, the patches are in `git show upstream/master:wine/patches/FOLDER/NAME.patch`.
+
+| From | Commits | What it would bring | Note |
+|---|---|---|---|
+| C3 | `536655a1` (`win7-control-panel/shell32-external-open-folders-dde`), with `91c80d68`'s DDE topic | Programs that open a folder (ShellExecute of a directory) get XP's Explorer; theirs says that it failed in XP's session | see first whether it fails here |
+| C3 | `cc7ff9e3` (`storage/kernelbase-ntdll-external-shown-file-system`) | A drive's Properties name its real file system (ext4); other programs are told NTFS as before | |
+| C3 | `6917ee4e` | Shared Documents has its name (`desktop.ini`), Bliss comes back with the Luna theme after another wallpaper | Go only |
+| C5 | `f38ff1d2` | `setup.sh` in a running session: the new Wine waits for the next logon, instead of ending all open programs | by hand; our `--deploy` already waits in `wine-install.incoming` |
+| C5 | `f73bfa5f`, `bd081144`, `6d8cea99` | A new Wine updates the prefix once and not two or three times, again after a power cut, and never asks about Mono on the hidden display | ours has had its own `update` in `w4w/internal/xpprefix` since; compare first |
+| C7 | `wine-fixes/kernelbase-replacefile-keep-attributes` | ReplaceFile keeps the file's attributes | one patch |
+| C7 | `shell-base/ntdll-program-windows-version` | Installed programs find a newer Windows | made for the shared prefix; we have the Compatibility tab |
+| B4 | `196ec984` (`window/win32u-external-no-half-painted-window-at-setcursor`) | No half-painted window when the cursor is set again | |
+| B4 | `359c335e` (0467 then) | A new window title costs less | proxy and Wine |
+| B5 | `71b4943c`, `bf1ca1a7`, `0a505c52` | A dragged border follows the pointer | "not now" since 2026-12-31 |
+| B6 | `9e2fdfbd`, its second half | Files that `/sys` lacks are remembered for ten seconds | the first half (polling) ours does not have |
 
 ## Not taken
 

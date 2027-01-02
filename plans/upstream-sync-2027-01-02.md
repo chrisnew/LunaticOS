@@ -1,6 +1,6 @@
 # Taking upstream win4wine's work of 2026-12-29 to 2027-01-02 into LunaticOS
 
-Status (2027-01-02): **finished**, tasks 1 to 11 are in `next` (165a922f: Wine up to U0137 and L0129, 491 patches; extras 125), on the EeePC and checked there, and the merge mark is set. **Open for the user:** whether upstream is told of the two faults found in its patches ([below](#as-built-d3-the-left-over-tasks)).
+Status (2027-01-02): **finished**, tasks 1 to 11 are in `next` (165a922f: Wine up to U0137 and L0129, 491 patches; extras 125), on the EeePC and checked there, and the merge mark is set. **Open for the user:** whether upstream is told of the two faults found in its patches ([below](#as-built-d3-the-left-over-tasks)), and which of the [eleven leftovers of 2026-12-26](upstream-sync-2026-12-26.md#left-over-when-the-merge-mark-was-set-2027-01-02) to take (found after the merge mark; nobody had decided on them).
 
 Asked by the user on 2027-01-02 ("Please do an upstream sync, what's new and useful to us?"), with the go to build all of it, deploy it on the EeePC and log off and on there.
 How: skill `upstream-sync`. Previous: [upstream-sync-2026-12-31.md](upstream-sync-2026-12-31.md) (its left-over tasks are task 10 here; the merge mark covers both).
