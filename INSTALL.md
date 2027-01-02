@@ -239,7 +239,8 @@ Its long-term support ends on 2028-06-30. Everything works as above, with these 
   Then `scripts/setup.sh --media … --greeter` on the old machine. Without them setup stops and prints the command. After an update (`git pull` on both), do the same again.
 - **64-bit Windows programs do not run**, and `--wayland` is not there.
 - **Browsers are the weak point without SSE2**: Debian 12's Firefox and Chromium do not run.
-- If the system disk is on the network (iSCSI, NFS), setup keeps NetworkManager away from the network card that it comes through.
+- If the system disk is on the network (iSCSI, NFS), setup keeps NetworkManager away from the network card that it comes through,
+  and switches standby off (the two files `10-lunaticos-network-root.conf` in `/etc/NetworkManager/conf.d` and `/etc/systemd/sleep.conf.d`).
 
 ## Troubleshooting
 

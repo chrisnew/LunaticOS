@@ -322,6 +322,16 @@ if [[ -n $root_server ]]; then
             "$root_card" | sudo tee "$keep" >/dev/null
         ! systemctl is-active -q NetworkManager || sudo systemctl reload NetworkManager
     fi
+    # Standby switches the card off too, and nothing can be read from the disk to wake up with.
+    # systemd-logind refuses it then, also from XP's Stand By, which is still offered (Wine 0222
+    # asks only the kernel).
+    awake=/etc/systemd/sleep.conf.d/10-lunaticos-network-root.conf
+    if [[ ! -e $awake ]]; then
+        printf 'The system disk is on the network: no standby\n'
+        sudo mkdir -p "${awake%/*}"
+        printf '# Written by LunaticOS (scripts/setup.sh): the system disk is on the network, which standby cuts off.\n[Sleep]\nAllowSuspend=no\nAllowHibernation=no\n' |
+            sudo tee "$awake" >/dev/null
+    fi
 fi
 missing=()
 for package in "${packages[@]}"; do

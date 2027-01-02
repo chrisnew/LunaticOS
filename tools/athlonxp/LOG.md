@@ -5,6 +5,20 @@ What was changed on the machine itself, outside the checkout, and why. The rules
 
 ## Entries
 
+### 2027-01-02: LunaticOS set up
+
+- **What:** `scripts/setup.sh --media ~/Images/xp.iso --greeter` in `~/win4wine` (branch `i386`), with Wine and the bridge built on vibestation. It took 7.5 minutes, with
+  the packages there already (they took 50 minutes: 650 packages to a disk on the network, while the ISO was copied too). LightDM starts at boot now and shows the Welcome screen on tty7.
+- **Result:** the first logon reached XP's desktop, at 1920x1080 on the TNT2 with X's `nouveau` driver. No illegal instruction in the kernel's log. Windows' sounds
+  play. NetworkManager leaves `eth0` alone ("unmanaged"), and nothing mounts `sdb`.
+- **Undo:** `scripts/setup.sh`'s parts each have theirs; `greeter/install.sh --remove` for the Welcome screen.
+- **Setup:** this is it.
+
+### 2027-01-02: python3-xlib
+
+- **What:** `apt-get install python3-xlib`, for `tools/eeepc/eee.sh` (`EEEPC=athlonxp`: screenshots, input, CPU samples).
+- **Undo:** `sudo apt-get remove python3-xlib`. **Setup:** no, a tool for working on the machine.
+
 ### 2027-01-02: a password for the user `chrisnew`
 
 - **What:** set with `chpasswd`, as the user asked. Not written down here.
