@@ -1,4 +1,6 @@
 #!/bin/bash
+# Build .local/bridge: the session's native programs, the logon screens and the
+# Win32 helpers. JOBS compilers run at once (default: one per processor).
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
 # Built from the same sources on another computer (bridge-wm/container-build.sh)?
@@ -7,21 +9,46 @@ if "$root/bridge-wm/prebuilt.sh" take bridge; then
     exit 0
 fi
 mkdir -p "$root/.local/bridge"
-# The same sources give the same file: without the time of the build, and linked
-# under its own name (in a folder of its own), as ld makes a DLL's base address
-# from the name of its output.
+# Objects, resources and unfinished programs. In .local/bridge, so that a finished
+# program is moved into place as a new inode.
+work=$(mktemp -d "$root/.local/bridge/build.XXXXXX")
+trap 'wait; rm -rf -- "$work"' EXIT
+jobs=${JOBS:-$(nproc)}
+running=0
+finish() {
+    wait
+    running=0
+    [ ! -e "$work/failed" ] || exit 1
+}
+# Run a command in the background, at most $jobs at once. After a failure,
+# nothing new starts and the build ends with status 1.
+job() {
+    if ((running >= jobs)); then
+        wait -n || true
+        running=$((running - 1))
+    fi
+    [ ! -e "$work/failed" ] || finish
+    { "$@" || : > "$work/failed"; } &
+    running=$((running + 1))
+}
+publish() {
+    chmod 755 "$work/$1" && mv -f -- "$work/$1" "$root/.local/bridge/$1"
+}
+# A Win32 program or DLL: compile NAME ARGUMENTS... The same sources give the same
+# file: without the time of the build, and linked under its own name, as ld makes a
+# DLL's base address from the name of its output.
 compile() {
-    local target=$1
+    local name=$1
     shift
-    local folder name=${target##*/}
-    folder=$(mktemp -d "$root/.local/bridge/.build.XXXXXX")
-    if (cd "$folder" && "${MINGW_CC:-i686-w64-mingw32-gcc}" -std=c11 -Wall -Wextra -Werror -O2 -municode \
-        "$@" -Wl,--no-insert-timestamp -o "$name"); then
-        chmod 755 "$folder/$name"
-        mv -f -- "$folder/$name" "$target"
-        rmdir -- "$folder"
-    else
-        rm -rf -- "$folder"
+    (cd "$work" && "${MINGW_CC:-i686-w64-mingw32-gcc}" -std=c11 -Wall -Wextra -Werror -O2 -municode \
+        "$@" -Wl,--no-insert-timestamp -o "$name") && publish "$name"
+}
+# A native program: native NAME SOURCE ARGUMENTS... (SOURCE is for the message)
+native() {
+    local name=$1 source=$2
+    shift 2
+    if ! gcc -std=gnu11 -O2 -Wall -Wextra -o "$work/$name" "$@" || ! publish "$name"; then
+        printf '%s did not build\n' "$source" >&2
         return 1
     fi
 }
@@ -32,15 +59,7 @@ if ! command -v gcc >/dev/null || [ ! -f /usr/include/xcb/xcb.h ] || [ ! -f /usr
     printf 'The WM (bridge-wm/wm.c) needs gcc and libxcb'"'"'s headers (libxcb1-dev and libxcb-randr0-dev, or libxcb)\n' >&2
     exit 1
 fi
-temporary=$(mktemp "$root/.local/bridge/wm.XXXXXX")
-if gcc -std=gnu11 -O2 -Wall -Wextra -o "$temporary" "$root/bridge-wm/wm.c" -lxcb -lxcb-randr -lm; then
-    chmod 755 "$temporary"
-    mv -f -- "$temporary" "$root/.local/bridge/wm"
-else
-    rm -f -- "$temporary"
-    printf 'The WM (bridge-wm/wm.c) did not build\n' >&2
-    exit 1
-fi
+job native wm bridge-wm/wm.c "$root/bridge-wm/wm.c" -lxcb -lxcb-randr -lm
 # The tray bridge (tray.c): Linux tray icons in the notification area. Also
 # needed by the session; not -Werror, as the WM.
 tray_libs="gio-2.0 gio-unix-2.0 gdk-pixbuf-2.0 xcb xcb-composite xcb-damage xcb-shape xcb-xtest"
@@ -48,33 +67,55 @@ if ! pkg-config --exists $tray_libs; then
     printf 'The tray bridge (bridge-wm/tray.c) needs the headers of: %s\n' "$tray_libs" >&2
     exit 1
 fi
-temporary=$(mktemp "$root/.local/bridge/tray.XXXXXX")
 # shellcheck disable=SC2046
-if gcc -std=gnu11 -O2 -Wall -Wextra -o "$temporary" "$root/bridge-wm/tray.c" $(pkg-config --cflags --libs $tray_libs) -lm; then
-    chmod 755 "$temporary"
-    mv -f -- "$temporary" "$root/.local/bridge/tray"
-else
-    rm -f -- "$temporary"
-    printf 'The tray bridge (bridge-wm/tray.c) did not build\n' >&2
-    exit 1
-fi
+job native tray bridge-wm/tray.c "$root/bridge-wm/tray.c" $(pkg-config --cflags --libs $tray_libs) -lm
 # The session's resident helpers in C (session/*.c, greeter/xp-lock.c), each a
 # small program that the supervisor runs; not -Werror, as the WM.
-helper() {
-    local name=$1 source=$2 libs=$3
-    shift 3
-    temporary=$(mktemp "$root/.local/bridge/$name.XXXXXX")
-    # shellcheck disable=SC2046
-    # The libraries after the other sources too, which may be the ones that use them.
-    if gcc -std=gnu11 -O2 -Wall -Wextra -Wno-unused-parameter -o "$temporary" "$root/$source" \
-        $(pkg-config --cflags $libs) "$@" $(pkg-config --libs $libs); then
-        chmod 755 "$temporary"
-        mv -f -- "$temporary" "$root/.local/bridge/$name"
-    else
-        rm -f -- "$temporary"
-        printf '%s did not build\n' "$source" >&2
-        exit 1
+# Several share sources (session/w4w.c is in 13 of them), so each source is compiled
+# once, with the options of the first program that has it, and the programs are
+# linked at the end (link_helpers). Only -D makes another object of a source.
+declare -A objects=()
+links=()
+object() {
+    local source=$1 out=$2
+    shift 2
+    if ! gcc -std=gnu11 -O2 -Wall -Wextra -Wno-unused-parameter "$@" -c -o "$out" "$source"; then
+        printf '%s did not build\n' "${source#"$root/"}" >&2
+        return 1
     fi
+}
+helper() {
+    local name=$1 source=$2 libs=$3 argument key
+    shift 3
+    local sources=("$root/$source") options=() defines=() rest=() linked=()
+    for argument in "$@"; do
+        case $argument in
+            *.c) sources+=("$argument") ;;
+            -l*) rest+=("$argument") ;;
+            -D*) options+=("$argument"); defines+=("$argument") ;;
+            *) options+=("$argument") ;;
+        esac
+    done
+    # shellcheck disable=SC2207
+    options=($(pkg-config --cflags $libs) "${options[@]}")
+    for argument in "${sources[@]}"; do
+        key="$argument ${defines[*]}"
+        if [[ -z ${objects[$key]:-} ]]; then
+            objects[$key]=$work/${#objects[@]}.o
+            job object "$argument" "${objects[$key]}" "${options[@]}"
+        fi
+        linked+=("${objects[$key]}")
+    done
+    # The libraries after all the objects, which may be the ones that use them.
+    # shellcheck disable=SC2046
+    links+=("$(printf '%q ' "$name" "$source" "${linked[@]}" "${options[@]}" "${rest[@]}" $(pkg-config --libs $libs))")
+}
+link_helpers() {
+    local link
+    finish
+    for link in "${links[@]}"; do
+        eval "job native $link"
+    done
 }
 # logind's Lock signal and sleep, for the lock screen.
 helper logind-watch session/logind-watch.c gio-unix-2.0
@@ -138,17 +179,8 @@ helper compose-mail session/compose-mail.c gio-unix-2.0 -I"$root/session" "$root
 # C library, and hardened. They are built here and installed by account-setup
 # (scripts/setup.sh runs it as root).
 root_helper() {
-    local name=$1 source=$2
-    temporary=$(mktemp "$root/.local/bridge/$name.XXXXXX")
-    if gcc -std=gnu11 -O2 -Wall -Wextra -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fPIE -pie \
-        -Wl,-z,relro,-z,now -o "$temporary" "$root/$source"; then
-        chmod 755 "$temporary"
-        mv -f -- "$temporary" "$root/.local/bridge/$name"
-    else
-        rm -f -- "$temporary"
-        printf '%s did not build\n' "$source" >&2
-        exit 1
-    fi
+    job native "$1" "$2" -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fPIE -pie \
+        -Wl,-z,relro,-z,now "$root/$2"
 }
 root_helper win4wine-account session/account-root.c
 root_helper win4wine-network session/network-root.c
@@ -218,121 +250,109 @@ helper win4wine-wine session/wine.c glib-2.0 -I"$root/session" "$root/session/sh
 # The screen savers' idle time (session/idle-watch.c), a native program too;
 # not -Werror, as the WM (GCC 15 with glibc 2.43's fortified read() warns).
 if command -v gcc >/dev/null && [ -f /usr/include/X11/extensions/sync.h ]; then
-    temporary=$(mktemp "$root/.local/bridge/idle-watch.XXXXXX")
-    if gcc -std=gnu11 -O2 -Wall -Wextra -o "$temporary" "$root/session/idle-watch.c" -lXext -lX11; then
-        chmod 755 "$temporary"
-        mv -f -- "$temporary" "$root/.local/bridge/idle-watch"
-    else
-        rm -f -- "$temporary"
-        exit 1
-    fi
+    job native idle-watch session/idle-watch.c "$root/session/idle-watch.c" -lXext -lX11
 else
     printf 'No gcc or libXext headers (libxext-dev): the session will have no screen saver\n' >&2
 fi
 # Sessions may still map these PE files. Publish new inodes without truncating
 # an executable that another Wine process is using.
-compile "$root/.local/bridge/proxy.exe" "$root/bridge-wm/proxy.c" "$root/bridge-wm/hung.c" -luser32 -lgdi32 -lshell32 -luxtheme -ladvapi32
-compile "$root/.local/bridge/inspect.exe" "$root/bridge-wm/inspect.c" -luser32 -lgdi32 -lole32 -lshell32 -luuid
-compile "$root/.local/bridge/menu-settings.exe" "$root/prefix/menu-settings.c" -lshell32
-compile "$root/.local/bridge/theme-settings.exe" "$root/prefix/theme-settings.c" -luxtheme
+job compile proxy.exe "$root/bridge-wm/proxy.c" "$root/bridge-wm/hung.c" -luser32 -lgdi32 -lshell32 -luxtheme -ladvapi32
+job compile inspect.exe "$root/bridge-wm/inspect.c" -luser32 -lgdi32 -lole32 -lshell32 -luuid
+job compile menu-settings.exe "$root/prefix/menu-settings.c" -lshell32
+job compile theme-settings.exe "$root/prefix/theme-settings.c" -luxtheme
 # The time zones' names in the prefix's language and XP's map regions (w4w extras).
-compile "$root/.local/bridge/tz-names.exe" "$root/prefix/tz-names.c" -ladvapi32
-compile "$root/.local/bridge/wallpaper-convert.exe" -municode "$root/prefix/wallpaper-convert.c" -lole32 -luuid -lwindowscodecs
+job compile tz-names.exe "$root/prefix/tz-names.c" -ladvapi32
+job compile wallpaper-convert.exe -municode "$root/prefix/wallpaper-convert.c" -lole32 -luuid -lwindowscodecs
 # Linux applications in the XP Start menu (session/linux-apps.c).
 # Its manifest asks for common controls 6: themed buttons in its message boxes.
-i686-w64-mingw32-windres -I "$root/session" "$root/session/linux-launch.rc" -O coff -o "$root/.local/bridge/linux-launch.res"
-compile "$root/.local/bridge/linux-launch.exe" "$root/session/linux-launch.c" "$root/.local/bridge/linux-launch.res" \
+i686-w64-mingw32-windres -I "$root/session" "$root/session/linux-launch.rc" -O coff -o "$work/linux-launch.res"
+job compile linux-launch.exe "$root/session/linux-launch.c" "$work/linux-launch.res" \
     -mwindows -luser32 -lshell32 -lmpr
-rm -f "$root/.local/bridge/linux-launch.res"
 # Its helper for "Mount" on disc images (--mount-iso) is iso-mount above.
 # Linux programs in the Command Prompt: lx.exe, and lx-run above beside it. plans/lx.md
-compile "$root/.local/bridge/lx.exe" "$root/session/lx.c" -lws2_32 -luser32
+job compile lx.exe "$root/session/lx.c" -lws2_32 -luser32
 # The icon of .iso files (w4w extras).
 install -m 644 "$root/resources/iso-disc.ico" "$root/.local/bridge/iso-disc.ico"
 install -m 644 "$root/resources/floppy-image.ico" "$root/.local/bridge/floppy-image.ico"
-compile "$root/.local/bridge/linux-links.exe" "$root/session/linux-links.c" -lole32 -lshell32 -luuid
-compile "$root/.local/bridge/linux-clients.exe" "$root/session/linux-clients.c" -ladvapi32 -luser32
+job compile linux-links.exe "$root/session/linux-links.c" -lole32 -lshell32 -luuid
+job compile linux-clients.exe "$root/session/linux-clients.c" -ladvapi32 -luser32
 # XP's logon and log off sounds (session/supervisor.c).
-compile "$root/.local/bridge/playsound.exe" "$root/session/playsound.c" -mwindows -lwinmm -lshell32
+job compile playsound.exe "$root/session/playsound.c" -mwindows -lwinmm -lshell32
 # XP Explorer's helpers (xp-explorer/helpers), for the session too: the
 # notification area's network, battery and volume icons, the Start menu's
 # most used programs, and the stand-in iexplore.exe that opens the Linux browser.
 helpers=$root/xp-explorer/helpers
-i686-w64-mingw32-windres -I "$helpers" "$helpers/xptray.rc" -O coff -o "$root/.local/bridge/xptray.res"
-compile "$root/.local/bridge/xptray.exe" -std=gnu11 "$helpers/xptray.c" "$root/.local/bridge/xptray.res" \
+i686-w64-mingw32-windres -I "$helpers" "$helpers/xptray.rc" -O coff -o "$work/xptray.res"
+job compile xptray.exe -std=gnu11 "$helpers/xptray.c" "$work/xptray.res" \
     -mwindows -lcomctl32 -lgdi32 -luser32 -lkernel32 -ladvapi32 -lwinmm -lshell32 -lshlwapi -lole32 -loleaut32 -luuid
-rm -f "$root/.local/bridge/xptray.res"
 # AutoPlay and AutoRun for sticks and disc images, which xptray.exe starts.
-i686-w64-mingw32-windres -I "$helpers" "$helpers/autoplay.rc" -O coff -o "$root/.local/bridge/autoplay.res"
-compile "$root/.local/bridge/autoplay.exe" -std=gnu11 "$helpers/autoplay.c" "$root/.local/bridge/autoplay.res" \
+i686-w64-mingw32-windres -I "$helpers" "$helpers/autoplay.rc" -O coff -o "$work/autoplay.res"
+job compile autoplay.exe -std=gnu11 "$helpers/autoplay.c" "$work/autoplay.res" \
     -mwindows -lcomctl32 -lgdi32 -luser32 -lshell32 -lshlwapi -ladvapi32 -lole32 -luuid
-rm -f "$root/.local/bridge/autoplay.res"
-compile "$root/.local/bridge/startmenu.exe" -std=gnu11 "$helpers/startmenu.c" -lshell32 -lole32 -luuid -ladvapi32 -luser32
-compile "$root/.local/bridge/iexplore.exe" -std=gnu11 "$helpers/iexplore.c" -mwindows -lshell32
+job compile startmenu.exe -std=gnu11 "$helpers/startmenu.c" -lshell32 -lole32 -luuid -ladvapi32 -luser32
+job compile iexplore.exe -std=gnu11 "$helpers/iexplore.c" -mwindows -lshell32
 # XP Explorer's Linux columns and "Open in Linux Terminal", in-process shell extensions.
-compile "$root/.local/bridge/linuxcols.dll" -std=gnu11 -shared "$helpers/linuxcols.c" "$helpers/linuxcols.def" \
+job compile linuxcols.dll -std=gnu11 -shared "$helpers/linuxcols.c" "$helpers/linuxcols.def" \
     -Wl,--kill-at -static-libgcc -lole32 -loleaut32 -ladvapi32 -lshell32 -luser32 -luuid
 # Linux commands in Start, Run (a shell execute hook).
-compile "$root/.local/bridge/linuxrun.dll" -std=gnu11 -shared "$helpers/linuxrun.c" "$helpers/linuxrun.def" \
+job compile linuxrun.dll -std=gnu11 -shared "$helpers/linuxrun.c" "$helpers/linuxrun.def" \
     -Wl,--kill-at -static-libgcc -lole32 -luser32 -ladvapi32 -luuid
 # The Scrolling page of Mouse Properties, which XP's main.cpl loads.
-i686-w64-mingw32-windres -I "$helpers" "$helpers/linuxscroll.rc" -O coff -o "$root/.local/bridge/linuxscroll.res"
-compile "$root/.local/bridge/linuxscroll.dll" -std=gnu11 -shared "$helpers/linuxscroll.c" "$root/.local/bridge/linuxscroll.res" \
+i686-w64-mingw32-windres -I "$helpers" "$helpers/linuxscroll.rc" -O coff -o "$work/linuxscroll.res"
+job compile linuxscroll.dll -std=gnu11 -shared "$helpers/linuxscroll.c" "$work/linuxscroll.res" \
     "$helpers/linuxscroll.def" -Wl,--kill-at -static-libgcc -lcomctl32 -lole32 -luser32 -ladvapi32 -luuid
-rm -f "$root/.local/bridge/linuxscroll.res"
 # Our Compatibility tab in the Properties of programs, in place of XP's.
-i686-w64-mingw32-windres -I "$helpers" "$helpers/lunaticcompat.rc" -O coff -o "$root/.local/bridge/lunaticcompat.res"
-compile "$root/.local/bridge/lunaticcompat.dll" -std=gnu11 -shared "$helpers/lunaticcompat.c" \
-    "$helpers/lunaticcompat.def" "$root/.local/bridge/lunaticcompat.res" -Wl,--kill-at -static-libgcc \
+i686-w64-mingw32-windres -I "$helpers" "$helpers/lunaticcompat.rc" -O coff -o "$work/lunaticcompat.res"
+job compile lunaticcompat.dll -std=gnu11 -shared "$helpers/lunaticcompat.c" \
+    "$helpers/lunaticcompat.def" "$work/lunaticcompat.res" -Wl,--kill-at -static-libgcc \
     -lcomctl32 -lole32 -lshell32 -lshlwapi -luser32 -ladvapi32 -luuid
-rm -f "$root/.local/bridge/lunaticcompat.res"
 # XP's network drives: the network providers, one DLL for each protocol, which
 # mount shares with gvfs, and their helper beside them (net-connect, above).
 for provider in SMB: WEB:-web NFS:-nfs SFTP:-sftp FTP:-ftp; do
-    compile "$root/.local/bridge/lunaticnp${provider#*:}.dll" -std=gnu11 -shared -DPROTOCOL="${provider%%:*}" \
+    job compile "lunaticnp${provider#*:}.dll" -std=gnu11 -shared -DPROTOCOL="${provider%%:*}" \
         "$helpers/lunaticnp.c" "$helpers/lunaticnp.def" -Wl,--kill-at -static-libgcc
 done
 # XP's folder sharing: the provider Wine's netapi32 passes shares to (patch
 # 0176), and its helper beside it (smb-share, above).
-compile "$root/.local/bridge/lunaticshare.dll" -std=gnu11 -shared "$helpers/lunaticshare.c" "$helpers/lunaticshare.def" \
+job compile lunaticshare.dll -std=gnu11 -shared "$helpers/lunaticshare.c" "$helpers/lunaticshare.def" \
     -Wl,--kill-at -static-libgcc -lnetapi32 -ladvapi32 \
     -loleaut32 -luuid
 # XP's Event Viewer: the provider Wine's advapi32 reads the logs of (patch L0035), with
 # the one text of its events, and its helper beside it (linux-events, above). plans/mmc.md
-messages=$(mktemp -d)
+messages=$work/messages
+mkdir "$messages"
 i686-w64-mingw32-windmc -h "$messages" -r "$messages" "$helpers/lunaticevents.mc"
 i686-w64-mingw32-windres -I "$messages" "$messages/lunaticevents.rc" -O coff -o "$messages/lunaticevents.res"
-compile "$root/.local/bridge/lunaticevents.dll" -std=gnu11 -shared "$helpers/lunaticevents.c" \
+job compile lunaticevents.dll -std=gnu11 -shared "$helpers/lunaticevents.c" \
     "$helpers/lunaticevents.def" "$messages/lunaticevents.res" -Wl,--kill-at -static-libgcc -ladvapi32
-rm -rf -- "$messages"
 # XP's Certificates console: the provider that Wine's crypt32 tells about changes of the computer's
 # trusted roots, and its helper beside it (certificates, above). plans/certificates.md
-compile "$root/.local/bridge/lunaticcerts.dll" -std=gnu11 -shared "$helpers/lunaticcerts.c" \
+job compile lunaticcerts.dll -std=gnu11 -shared "$helpers/lunaticcerts.c" \
     "$helpers/lunaticcerts.def" -Wl,--kill-at -static-libgcc -lcrypt32 -luser32
 # Send To's "Mail Recipient" and every other Windows program that sends mail: the MAPI provider of the
 # Linux mail programs, and its helper beside it (compose-mail, above). plans/send-to.md
-compile "$root/.local/bridge/lunaticmapi.dll" -std=gnu11 -shared "$helpers/lunaticmapi.c" \
+job compile lunaticmapi.dll -std=gnu11 -shared "$helpers/lunaticmapi.c" \
     "$helpers/lunaticmapi.def" -Wl,--kill-at -static-libgcc -luser32 -ladvapi32
 # A MIDI output device on DirectMusic's synth with XP's gm.dls, which winmm
 # loads from Drivers32 (Wine patch 0207, plans/accessories.md).
-compile "$root/.local/bridge/lunaticsynth.dll" -std=gnu11 -shared -D_WIN32_WINNT=0x0602 "$helpers/lunaticsynth.c" \
+job compile lunaticsynth.dll -std=gnu11 -shared -D_WIN32_WINNT=0x0602 "$helpers/lunaticsynth.c" \
     "$helpers/lunaticsynth.def" -Wl,--kill-at -static-libgcc -lwinmm -lole32 -luuid
 # Stand-ins for XP programs that LunaticOS lacks (plans/dead-ends.md): one
 # source under five names; w4w extras installs each only where XP has none.
 for name in hnetwiz.dll wzcdlg.dll netshell.dll ncpa.cpl telephon.cpl; do
-    compile "$root/.local/bridge/$name" -std=gnu11 -shared "$helpers/notimpl.c" "$helpers/notimpl.def" \
+    job compile "$name" -std=gnu11 -shared "$helpers/notimpl.c" "$helpers/notimpl.def" \
         -Wl,--kill-at -static-libgcc -luser32 -lshell32 -lole32 -luuid
 done
 # XP's User Accounts: the provider Wine's netapi32 passes accounts to (patch 0179), and
 # its helper beside it (account, above), which runs the root helper through pkexec.
-compile "$root/.local/bridge/lunaticaccounts.dll" -std=gnu11 -shared "$helpers/lunaticaccounts.c" \
+job compile lunaticaccounts.dll -std=gnu11 -shared "$helpers/lunaticaccounts.c" \
     "$helpers/lunaticaccounts.def" -Wl,--kill-at -static-libgcc -lnetapi32 -ladvapi32
 # Control Panel's User Accounts: a stand-in for XP's nusrmgr.cpl that opens the dialog
 # above (w4w extras puts it in the system directory).
-compile "$root/.local/bridge/nusrmgr.cpl" -std=gnu11 -shared "$helpers/lunaticusers.c" "$helpers/lunaticusers.def" \
+job compile nusrmgr.cpl -std=gnu11 -shared "$helpers/lunaticusers.c" "$helpers/lunaticusers.def" \
     -Wl,--kill-at -static-libgcc -luser32
 # XP's Format dialog: shell32 loads fmifs.dll by name, and Wine has none (plans/floppy.md).
-compile "$root/.local/bridge/fmifs.dll" -std=gnu11 -shared "$helpers/fmifs.c" "$helpers/fmifs.def" \
+job compile fmifs.dll -std=gnu11 -shared "$helpers/fmifs.c" "$helpers/fmifs.def" \
     -Wl,--kill-at -static-libgcc
 # XP's CD Writing Wizard: our IMAPI server and the proxies that carry its calls. The interfaces
 # (imapi.idl) become C with the widl of our Wine install, which also has propidl.idl; its helper is
@@ -342,7 +362,8 @@ if [ ! -x "$wine/bin/widl" ]; then
     printf 'imapi.exe needs the Wine install in %s (wine/build.sh or wine/container-build.sh)\n' "$wine" >&2
     exit 1
 fi
-interfaces=$(mktemp -d)
+interfaces=$work/interfaces
+mkdir "$interfaces"
 include=$wine/include/wine/windows
 widl() { (cd "$interfaces" && "$wine/bin/widl" -m32 --win32 -I"$include" "$@"); }
 widl -h -o imapi.h "$helpers/imapi.idl"
@@ -350,58 +371,54 @@ widl -u -o imapi_i.c "$helpers/imapi.idl"
 widl -p -o imapi_p.c "$helpers/imapi.idl"
 widl -p -o propidl_p.c "$include/propidl.idl"
 widl --dlldata-only -o dlldata.c imapi propidl
-compile "$root/.local/bridge/imapi.exe" -std=gnu11 -I"$interfaces" "$helpers/imapi.c" "$interfaces/imapi_i.c" \
+job compile imapi.exe -std=gnu11 -I"$interfaces" "$helpers/imapi.c" "$interfaces/imapi_i.c" \
     -mwindows -static-libgcc -lole32 -loleaut32 -lrpcrt4 -luuid
-compile "$root/.local/bridge/imapips.dll" -std=gnu11 -w -shared -I"$interfaces" -D_WIN32_WINNT=0x600 -DREGISTER_PROXY_DLL \
+job compile imapips.dll -std=gnu11 -w -shared -I"$interfaces" -D_WIN32_WINNT=0x600 -DREGISTER_PROXY_DLL \
     '-DPROXY_CLSID_IS={0x7a3f1c52,0x9d0e,0x4b61,{0xa7,0x1b,0x2c,0x5e,0x88,0x10,0x4d,0x33}}' \
     "$helpers/imapips.c" "$interfaces/imapi_p.c" "$interfaces/propidl_p.c" "$interfaces/dlldata.c" \
     "$interfaces/imapi_i.c" "$helpers/imapips.def" -Wl,--enable-stdcall-fixup -static-libgcc \
     -lrpcrt4 -lole32 -loleaut32 -luuid
-rm -rf -- "$interfaces"
 # Control Panel's Bluetooth Devices in XP's look, on Wine's Bluetooth API: our bthprops.cpl
 # (plans/bluetooth.md), which also forwards the API of Wine's own.
-i686-w64-mingw32-windres -I "$helpers" "$helpers/lunaticbt.rc" -O coff -o "$root/.local/bridge/lunaticbt.res"
-compile "$root/.local/bridge/bthprops.cpl" -std=gnu11 -shared "$helpers/lunaticbt.c" "$helpers/lunaticbt.def" \
-    "$root/.local/bridge/lunaticbt.res" -Wl,--kill-at -static-libgcc -lbluetoothapis -lcomctl32 -lgdi32 -luser32 \
+i686-w64-mingw32-windres -I "$helpers" "$helpers/lunaticbt.rc" -O coff -o "$work/lunaticbt.res"
+job compile bthprops.cpl -std=gnu11 -shared "$helpers/lunaticbt.c" "$helpers/lunaticbt.def" \
+    "$work/lunaticbt.res" -Wl,--kill-at -static-libgcc -lbluetoothapis -lcomctl32 -lgdi32 -luser32 \
     -ladvapi32
-rm -f "$root/.local/bridge/lunaticbt.res"
 # Control Panel's Windows Firewall in XP's look, on UFW: our firewall.cpl, also the provider
 # Wine's hnetcfg asks (patch 0177); its helper is firewall, above (plans/control-panel.md).
-i686-w64-mingw32-windres -I "$helpers" "$helpers/lunaticfw.rc" -O coff -o "$root/.local/bridge/lunaticfw.res"
-compile "$root/.local/bridge/firewall.cpl" -std=gnu11 -shared "$helpers/lunaticfw.c" "$helpers/lunaticfw.def" \
-    "$root/.local/bridge/lunaticfw.res" -Wl,--kill-at -static-libgcc -lcomctl32 -lgdi32 -luser32 -lshell32 \
+i686-w64-mingw32-windres -I "$helpers" "$helpers/lunaticfw.rc" -O coff -o "$work/lunaticfw.res"
+job compile firewall.cpl -std=gnu11 -shared "$helpers/lunaticfw.c" "$helpers/lunaticfw.def" \
+    "$work/lunaticfw.res" -Wl,--kill-at -static-libgcc -lcomctl32 -lgdi32 -luser32 -lshell32 \
     -ladvapi32 -liphlpapi
-rm -f "$root/.local/bridge/lunaticfw.res"
 # Control Panel's Security Center: our wscui.cpl, which opens XP's own window and answers
 # what it asks XP's service; its helper is security, above (plans/control-panel.md).
-i686-w64-mingw32-windres -I "$helpers" "$helpers/lunaticwsc.rc" -O coff -o "$root/.local/bridge/lunaticwsc.res"
-compile "$root/.local/bridge/wscui.cpl" -std=gnu11 -shared "$helpers/lunaticwsc.c" "$helpers/lunaticwsc.def" \
-    "$root/.local/bridge/lunaticwsc.res" -Wl,--kill-at -static-libgcc -lrpcrt4 -luser32 -ladvapi32
-rm -f "$root/.local/bridge/lunaticwsc.res"
+i686-w64-mingw32-windres -I "$helpers" "$helpers/lunaticwsc.rc" -O coff -o "$work/lunaticwsc.res"
+job compile wscui.cpl -std=gnu11 -shared "$helpers/lunaticwsc.c" "$helpers/lunaticwsc.def" \
+    "$work/lunaticwsc.res" -Wl,--kill-at -static-libgcc -lrpcrt4 -luser32 -ladvapi32
 # Its Automatic Updates, on unattended-upgrades: our wuaucpl.cpl with XP's page; the helper is
 # security too.
-i686-w64-mingw32-windres -I "$helpers" "$helpers/lunaticwu.rc" -O coff -o "$root/.local/bridge/lunaticwu.res"
-compile "$root/.local/bridge/wuaucpl.cpl" -std=gnu11 -shared "$helpers/lunaticwu.c" "$helpers/lunaticwu.def" \
-    "$root/.local/bridge/lunaticwu.res" -Wl,--kill-at -static-libgcc -lcomctl32 -lgdi32 -luser32 -lshell32 -ladvapi32
-rm -f "$root/.local/bridge/lunaticwu.res"
+i686-w64-mingw32-windres -I "$helpers" "$helpers/lunaticwu.rc" -O coff -o "$work/lunaticwu.res"
+job compile wuaucpl.cpl -std=gnu11 -shared "$helpers/lunaticwu.c" "$helpers/lunaticwu.def" \
+    "$work/lunaticwu.res" -Wl,--kill-at -static-libgcc -lcomctl32 -lgdi32 -luser32 -lshell32 -ladvapi32
 # Linux Services in XP's Management Console: the snap-in, its console file and its
 # icon, for the Start menu (plans/mmc.md).
-i686-w64-mingw32-windres -I "$helpers" -I "$root/resources" "$helpers/lunaticsvc.rc" -O coff -o "$root/.local/bridge/lunaticsvc.res"
-compile "$root/.local/bridge/lunaticsvc.dll" -std=gnu11 -shared "$helpers/lunaticsvc.c" "$helpers/lunaticsvc.def" \
-    "$root/.local/bridge/lunaticsvc.res" -Wl,--kill-at -static-libgcc -lole32 -luuid -lgdi32 -luser32 -lshell32 -lcomctl32 -ladvapi32
-rm -f "$root/.local/bridge/lunaticsvc.res"
+i686-w64-mingw32-windres -I "$helpers" -I "$root/resources" "$helpers/lunaticsvc.rc" -O coff -o "$work/lunaticsvc.res"
+job compile lunaticsvc.dll -std=gnu11 -shared "$helpers/lunaticsvc.c" "$helpers/lunaticsvc.def" \
+    "$work/lunaticsvc.res" -Wl,--kill-at -static-libgcc -lole32 -luuid -lgdi32 -luser32 -lshell32 -lcomctl32 -ladvapi32
 # What XP's Shared Folders starts for a new share (XP's wizard, beside MMC), and
 # what a drive's Properties and Control Panel start for a backup.
-compile "$root/.local/bridge/shrpubw.exe" -std=gnu11 -municode '-DPROGRAM=L"C:\\xp\\mmc\\shrpubw.exe"' "$helpers/beside.c" -mwindows
-compile "$root/.local/bridge/ntbackup.exe" -std=gnu11 -municode '-DPROGRAM=L"C:\\xp\\backup\\ntbackup.exe"' "$helpers/beside.c" -mwindows
+job compile shrpubw.exe -std=gnu11 -municode '-DPROGRAM=L"C:\\xp\\mmc\\shrpubw.exe"' "$helpers/beside.c" -mwindows
+job compile ntbackup.exe -std=gnu11 -municode '-DPROGRAM=L"C:\\xp\\backup\\ntbackup.exe"' "$helpers/beside.c" -mwindows
 # System Restore's rstrui.exe, which opens Timeshift. plans/control-panel.md
 # Stripped: w4w extras gives it XP's icon, and Wine's UpdateResource writes the new
 # section's header over the code when the debug sections have filled the header.
-compile "$root/.local/bridge/rstrui.exe" -s -std=gnu11 -municode "$helpers/restore.c" -mwindows -lshell32
+job compile rstrui.exe -s -std=gnu11 -municode "$helpers/restore.c" -mwindows -lshell32
 install -m 644 "$helpers/linux-services.msc" "$root/.local/bridge/linux-services.msc"
 install -m 644 "$root/resources/linux-services.ico" "$root/.local/bridge/linux-services.ico"
 # XP's systray.exe, which Sounds and Audio Devices runs to show the volume icon
 # (xptray.exe's); in the system directory too.
-compile "$root/.local/bridge/systray.exe" -std=gnu11 "$helpers/systray.c" -mwindows -luser32 -ladvapi32
+job compile systray.exe -std=gnu11 "$helpers/systray.c" -mwindows -luser32 -ladvapi32
 # Help and Support (Start menu, F1): opens our help pages (xp-explorer/help) in XP's mshta.exe.
-compile "$root/.local/bridge/helpctr.exe" -std=gnu11 "$helpers/helpctr.c" -mwindows -luser32 -lshell32 -lshlwapi
+job compile helpctr.exe -std=gnu11 "$helpers/helpctr.c" -mwindows -luser32 -lshell32 -lshlwapi
+link_helpers
+finish
