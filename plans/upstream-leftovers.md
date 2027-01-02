@@ -53,6 +53,9 @@ What it is about: eleven rows of commits that were neither taken nor turned down
 
 ## As built: shell and files
 
+**Finished 2027-01-02 and handed over**: S1 to S4 built, S5 closed, reported to the coordinator; no question is open. The session's containers are removed. Next, for the coordinator: merge `leftovers-shell`, run
+`patch-edit.py sync`, build, and add the row in `tools/eeepc/NEXT.md` (not written here). Not checked: anything on the EeePC or the Athlon XP, and the 32-bit edition's Wine build (`--arch i386`) with these patches.
+
 All "before" checks ran in `w4w-shell2` on the coordinator's install, which has the same patches as `origin/next`.
 
 **S1, done (bench, 2027-01-02): Wine U0138, extras 126.** A program that opened a folder got error 30 (by path), error 2 (by `::{…}` or a folder's item list), or success and no window (`explore`);
