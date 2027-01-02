@@ -4,10 +4,19 @@ A picture of each thing this fork added, newest first, so that you can see what 
 starting it. Every feature that changes what is on the screen adds its picture here in the commit that builds it
 (how: [`.claude/skills/screenshots`](../.claude/skills/screenshots/SKILL.md)).
 
-Each picture says where it was taken: **EeePC** (the real machine, 1024x600) or **bench** (the session in Docker on Xvfb at
+Each picture says where it was taken: the **Athlon XP** of the 32-bit edition, **EeePC** (the real machine, 1024x600) or **bench** (the session in Docker on Xvfb at
 1024x600, [`tools/bench`](../tools/bench/bench.sh); the same Wine and shell, but another user name, a sound card nobody hears, no network devices
 and few Linux apps). The pictures are in [images/showcase/](images/showcase/). The XP screens in them are copyrighted by
 Microsoft.
+
+## On an Athlon XP from 2003
+
+The same session on a 32-bit processor without SSE2, with Debian 12 and 1 GB of memory: XP's System Properties names the processor, and the list of its
+features beside it ends at `sse` and `3dnow` ([installation](../INSTALL.md#32-bit-machines), [plan](../plans/no-sse2.md)).
+
+<img src="images/showcase/athlon-xp-system-properties.png" alt="System Properties with AMD Athlon(tm) XP 2600+, 1.92 GHz, 996 MB of RAM, beside a Command Prompt in which lx shows Linux 6.1.0 i686 and the processor's flags, without sse2" width="800" />
+
+*Athlon XP 2600+ with a TNT2 graphics card, cut from its 1920x1080 screen, 2027-01-02.*
 
 ## Send To, and files by e-mail
 

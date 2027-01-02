@@ -1,8 +1,10 @@
 # Plan: LunaticOS on 32-bit processors, also without SSE2 (Pentium III, Athlon XP)
 
-Status (2027-01-02): **XP's desktop runs in a plain 32-bit prefix on the bench (Debian 12 i386), and the machine is here**: an Athlon XP 2600+
-([tools/athlonxp](../tools/athlonxp/README.md)), which answers D1. The work is on the branch `i386`, made from `next`. Setup on the machine is in progress (task 5).
-**Open:** the machine stood still for 5 minutes once (its owner knows this from Linux); whether its idle state C2 is the cause is being tried ([its log](../tools/athlonxp/LOG.md)).
+Status (2027-01-02): **LunaticOS runs on a processor without SSE2**: on an Athlon XP 2600+ with Debian 12 i386, set up by `scripts/setup.sh`, with the Welcome screen
+and the whole session ([tools/athlonxp](../tools/athlonxp/README.md), [what was checked](#on-the-athlon-xp-2027-01-02), [picture](../docs/showcase.md#on-an-athlon-xp-from-2003)).
+The work is on the branch `i386`, made from `next`; the 64-bit edition's prefix comes out of it unchanged.
+**Waits for the user:** merging `i386` into `next` and pushing it, and a restart of the machine (not done yet since the setup).
+**Open:** why the machine stood still for 5 minutes once ([its log](../tools/athlonxp/LOG.md)); a browser; task 7.
 
 Goal: a few people asked for LunaticOS on an Athlon XP and a Pentium III. The same work also brings it to 32-bit machines that do have SSE2 (Atom
 N270 netbooks, Pentium M, Core Duo). It is a second, smaller edition from the same sources, and never at the EeePC's expense.
@@ -13,11 +15,11 @@ N270 netbooks, Pentium M, Core Duo). It is a second, smaller edition from the sa
 |---|---|---|---|
 | 0 | What blocks these processors; try the parts that could end it | done 2027-01-01 ([results](#what-was-tried)) | Docker, QEMU |
 | 1 | The build and the strict test as tools in the repo ([steps](#task-1-the-tools), [as built](#as-built)) | build done 2027-01-01; the strict test is not built, the Athlon XP shows the same | vibestation |
-| 2 | A 32-bit prefix, and XP's Explorer in it ([steps](#task-2-the-prefix-and-xps-explorer), [as built](#as-built)) | desktop, Start menu and tray work 2027-01-02; the other programs are being tried | bench |
+| 2 | A 32-bit prefix, and XP's Explorer in it ([steps](#task-2-the-prefix-and-xps-explorer), [as built](#as-built)) | done 2027-01-02 | bench, Athlon XP |
 | 3 | The machine: choose, buy, Debian 12 on it | done 2027-01-01: [tools/athlonxp](../tools/athlonxp/README.md) | hardware |
 | 4 | Our programs on Debian 12 ([steps](#task-4-debian-12), [as built](#as-built)) | done 2027-01-01 | Docker |
-| 5 | `setup.sh` on Debian 12 i386 with a finished build ([steps](#task-5-setup)) | written 2027-01-01; first run on the machine in progress. Downloading the build waits for [releases.md](releases.md) | the machine |
-| 6 | The session on the machine: does it work, how fast, how much memory ([steps](#task-6-on-the-machine)) | open | the machine |
+| 5 | `setup.sh` on Debian 12 i386 with a finished build ([steps](#task-5-setup)) | done 2027-01-02, run three times on the machine. Not tried in a VM. Downloading the build waits for [releases.md](releases.md) | Athlon XP |
+| 6 | The session on the machine: does it work, how fast, how much memory ([steps](#task-6-on-the-machine)) | works and is fast enough, 2027-01-02 ([results](#on-the-athlon-xp-2027-01-02)); open: a restart, a browser, the stalls | Athlon XP |
 | 7 | A build for others to download ([releases.md](releases.md), task 4), requirements in INSTALL.md, a tester's Athlon XP | open | |
 
 ## Questions for the user
@@ -76,6 +78,26 @@ U0082, in part), 0206, L0021 (SSE4 for .NET, 64-bit programs only) and U0078 (ch
 **QEMU runs SSE2 even as `-cpu pentium3`** or with `-sse2`: it only hides the flag. A pass there proves nothing. `-cpu pentium2,-fxsr` does prove it: the kernel then leaves
 SSE off, and every SSE instruction faults. That is stricter than the real processors, which have SSE and `fxsave`, so the one `fxsave` in
 Wine's `ntdll.dll` has to be swapped in the test copy. Every run starts with a control program that must die with "Illegal instruction" (132).
+
+## On the Athlon XP, 2027-01-02
+
+Athlon XP 2600+ (1.9 GHz), 1 GB, TNT2 with X's `nouveau` driver, 1920x1080, the system disk on the network (11 MB/s).
+
+| | |
+|---|---|
+| `setup.sh`, the packages there already | 7.5 minutes; 20 s when run again |
+| Logon, from Enter to the desktop | 9.8 s (the second one) |
+| Notepad from Run | 1.8 s, and 1.9 s of CPU until quiet |
+| My Computer, its first window | 2.3 s |
+| A window dragged at 60 steps a second | 64 % of the CPU |
+| Nothing open | 5 % of the CPU |
+| Memory after 14 minutes | the session 172 MB (EeePC: 162 MB); 536 MB in use in all, 56 MB of it a VPN program |
+
+- **Works:** Welcome screen, logon and log off, lock screen, Start menu, Explorer, Notepad, Command Prompt with `lx`, Windows' sounds, Help and Support, System Properties, and a 3D screen saver in
+  software OpenGL (half of the CPU, 215 MB). Media Player opens; it has not played anything there. No illegal instruction in the kernel's log.
+- **On the 32-bit bench, all of it as in the 64-bit edition:** My Computer, Display Properties, Control Panel, Paint, WordPad, Calculator, the games, Registry Editor, Task Manager, Services, Search, a Linux program.
+- **Found on the way:** keys typed fast at the Welcome screen waited for the next one (fixed for every edition, `greeter:`).
+- **Open:** XP offers Stand By although setup switches it off on a system disk on the network; choosing it should do nothing (not tried), as Wine's 0222 asks only the kernel, not systemd's `sleep.conf`.
 
 ## The machine
 
