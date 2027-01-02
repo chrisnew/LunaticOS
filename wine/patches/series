@@ -489,3 +489,4 @@ U0134-combase-find-a-started-server-sooner.patch
 U0135-win32u-winex11-external-maximize-in-one-step.patch
 U0136-ntdll-external-registry-values-by-name.patch
 U0137-ntdll-server-external-no-token-known.patch
+U0146-win32u-external-no-half-painted-window-at-setcursor.patch

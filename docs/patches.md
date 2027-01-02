@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 491 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 492 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -664,6 +664,7 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0135 | win32u, winex11: a maximized or restored window is shown once it has painted, not white first. From upstream | yes | no |
 | U0136 | ntdll: the same for values that are asked for by name (`tests/registry-values-by-name.c`). From upstream | yes | no |
 | U0137 | ntdll, server: a thread without a token knows it, without asking the server (`tests/thread-token.c`). From upstream | yes | no |
+| U0146 | win32u: a window resized or maximized under the pointer is not sent to the screen half painted: setting the cursor it has already shows only the windows that have nothing left to paint (`tests/cursor-while-drawing.c`). From upstream | yes | no |
 
 ## Order
 
