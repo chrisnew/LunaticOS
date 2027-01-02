@@ -1836,6 +1836,9 @@ Start » Search, F3 and a folder's Search button show XP's Search Companion with
   above GTK's `GDK_SCALE`.
 - The Welcome screen's accounts scroll when there are more than fit between its two bands (five or more at 1024x600): Luna's
   scroll bar, the wheel and the arrow keys, as upstream measured them on XP SP3. A name that is too long ends in "...".
+- "Turn off computer" on the Welcome screen has Hibernate in place of Stand By while Shift is down, as XP's has, where LightDM says
+  that the computer can hibernate (`lightdm_get_can_hibernate`, which asks logind); H does it without Shift. Where it can hibernate
+  but not stand by, the button is always Hibernate.
 - The Welcome screen's DPI is set by `dpi` in `/etc/win4wine/greeter.json` (in XP, too, it is a machine-wide setting).
 
 ## Font smoothing (ClearType)

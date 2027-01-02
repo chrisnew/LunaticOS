@@ -27,6 +27,7 @@
 #include <unistd.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
+#include <X11/keysym.h>
 
 #include "ldm.h"
 #include "welcome.h"
@@ -245,7 +246,7 @@ static Target target_at(int x, int y)
     if (screen->dialog) {
         for (WelcomeButton b = BUTTON_STANDBY; b <= BUTTON_CANCEL; b++)
             if (inside(welcome_dialog_rect(screen, width, height, b), x, y)) {
-                if (b == BUTTON_STANDBY && !screen->can_standby)
+                if (b == BUTTON_STANDBY && !screen->can_standby && !screen->can_hibernate)
                     return none;
                 return (Target){DIALOG, b};
             }
@@ -331,12 +332,29 @@ static void open_dialog(void)
     refresh();
 }
 
+static void hibernate(void)
+{
+    screen->tooltip = BUTTON_NONE;
+    screen->dialog = FALSE;
+    ldm_hibernate();
+}
+
+/* A Shift key went down or up. */
+static void shift(gboolean down)
+{
+    screen->shift = down;
+    if (screen->dialog)
+        refresh();
+}
+
 static void dialog_action(WelcomeButton name)
 {
     screen->tooltip = BUTTON_NONE;
     if (name == BUTTON_CANCEL) {
         screen->dialog = FALSE;
         fade_start = -1;
+    } else if (name == BUTTON_STANDBY && welcome_hibernates(screen)) {
+        hibernate();
     } else if (name == BUTTON_STANDBY && screen->can_standby) {
         screen->dialog = FALSE;
         ldm_suspend();
@@ -447,7 +465,7 @@ static void key(const char *name, gunichar character)
     if (screen->dialog) {
         WelcomeButton order[3];
         int count = 0, current = 0;
-        if (screen->can_standby)
+        if (screen->can_standby || screen->can_hibernate)
             order[count++] = BUTTON_STANDBY;
         order[count++] = BUTTON_OFF;
         order[count++] = BUTTON_RESTART;
@@ -463,9 +481,12 @@ static void key(const char *name, gunichar character)
             dialog_action(screen->dialog_focus);
         } else if (strlen(name) == 1) {
             char letter = g_ascii_tolower(name[0]);
-            WelcomeButton by_letter = letter == 's' ? BUTTON_STANDBY : letter == 'u' ? BUTTON_OFF
+            WelcomeButton by_letter = letter == 's' && !welcome_hibernates(screen) ? BUTTON_STANDBY
+                                      : letter == 'u' ? BUTTON_OFF
                                       : letter == 'r' ? BUTTON_RESTART : BUTTON_NONE;
-            if (by_letter != BUTTON_NONE && (by_letter != BUTTON_STANDBY || screen->can_standby))
+            if (letter == 'h' && screen->can_hibernate)   /* with Shift or without */
+                hibernate();
+            else if (by_letter != BUTTON_NONE && (by_letter != BUTTON_STANDBY || screen->can_standby))
                 dialog_action(by_letter);
         }
         refresh();
@@ -521,6 +542,11 @@ static gboolean on_x(gint fd, GIOCondition condition, gpointer unused)
     while (XPending(d)) {
         XEvent e;
         XNextEvent(d, &e);
+        if (e.type == KeyPress || e.type == KeyRelease) {
+            KeySym symbol = XLookupKeysym(&e.xkey, 0);
+            if (symbol == XK_Shift_L || symbol == XK_Shift_R)
+                shift(e.type == KeyPress);
+        }
         if (e.type == KeyPress) {
             unsigned int character;
             const char *name = xwin_key(d, &e.xkey, &character);
@@ -628,8 +654,10 @@ int main(int argc, char **argv)
     }
     screen->prompt = FALSE;
     screen->can_standby = ldm_can_suspend();
+    screen->can_hibernate = ldm_can_hibernate();
 
-    window = xwin_cover(d, KeyPressMask | ButtonPressMask | ButtonReleaseMask | PointerMotionMask, &width, &height);
+    window = xwin_cover(d, KeyPressMask | KeyReleaseMask | ButtonPressMask | ButtonReleaseMask | PointerMotionMask,
+                        &width, &height);
     xwin_cursors(d, &cursor_arrow, &cursor_hand);
     XDefineCursor(d, window, cursor_arrow);
     XDefineCursor(d, DefaultRootWindow(d), cursor_arrow);

@@ -6,9 +6,9 @@
  *
  * For tests: with WIN4WINE_GREETER_FAKE=FILE no library is loaded. FILE is a
  * JSON object: "users" [{"name", "display", "image", "session", "password"}],
- * "sessions" [...], "default" (the default session), "can_suspend", and "log",
- * a file that gets a line for each session started and each power action; a
- * started session ends the program as LightDM would. */
+ * "sessions" [...], "default" (the default session), "can_suspend",
+ * "can_hibernate", and "log", a file that gets a line for each session started
+ * and each power action; a started session ends the program as LightDM would. */
 #define _GNU_SOURCE
 #include "ldm.h"
 
@@ -28,7 +28,7 @@ static int user_count;
 
 static gboolean fake;
 static char **fake_passwords, **fake_sessions, *fake_default, *fake_log, *fake_user;
-static gboolean fake_can_suspend, fake_authenticating, fake_authenticated;
+static gboolean fake_can_suspend, fake_can_hibernate, fake_authenticating, fake_authenticated;
 
 /* A string member of a small JSON object text, or NULL (flat objects only). */
 static char *member(const char *object, const char *key)
@@ -113,6 +113,7 @@ static gboolean fake_open(const char *file, char **problem)
     fake_default = member(text, "default");
     fake_log = member(text, "log");
     fake_can_suspend = g_regex_match_simple("\"can_suspend\"\\s*:\\s*true", text, 0, 0);
+    fake_can_hibernate = g_regex_match_simple("\"can_hibernate\"\\s*:\\s*true", text, 0, 0);
     g_free(text);
     fake = TRUE;
     return TRUE;
@@ -157,6 +158,8 @@ static struct {
     const char *(*session_get_key)(void *);
     gboolean (*get_can_suspend)(void);
     gboolean (*suspend)(GError **);
+    gboolean (*get_can_hibernate)(void);
+    gboolean (*hibernate)(GError **);
     gboolean (*shutdown)(GError **);
     gboolean (*restart)(GError **);
 } l;
@@ -223,6 +226,8 @@ gboolean ldm_open(const LdmCallbacks *given, void *data, char **problem)
         {&l.session_get_key, "lightdm_session_get_key"},
         {&l.get_can_suspend, "lightdm_get_can_suspend"},
         {&l.suspend, "lightdm_suspend"},
+        {&l.get_can_hibernate, "lightdm_get_can_hibernate"},
+        {&l.hibernate, "lightdm_hibernate"},
         {&l.shutdown, "lightdm_shutdown"},
         {&l.restart, "lightdm_restart"},
     };
@@ -384,6 +389,19 @@ void ldm_suspend(void)
         fake_note("suspend");
     else
         l.suspend(NULL);
+}
+
+gboolean ldm_can_hibernate(void)
+{
+    return fake ? fake_can_hibernate : l.get_can_hibernate();
+}
+
+void ldm_hibernate(void)
+{
+    if (fake)
+        fake_note("hibernate");
+    else
+        l.hibernate(NULL);
 }
 
 void ldm_shutdown(void)
