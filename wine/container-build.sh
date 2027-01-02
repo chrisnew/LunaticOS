@@ -168,8 +168,11 @@ ssh "$host" sh -s -- "$checkout" "$patches" "$kind" <<<"$swap" || status=$?
 if ((status == 3)); then
     echo ">>> Copying the install to $host:$checkout/.local/wine-install.incoming"
     ssh "$host" "rm -rf $checkout/.local/wine-install.incoming && mkdir -p $checkout/.local/wine-install.incoming"
-    tar -C "$install" -cf - . | zstd -q -T0 -3 |
-        ssh "$host" "zstd -q -d | tar -C $checkout/.local/wine-install.incoming -xf -"
+    # A machine before its first setup has no zstd
+    pack=(zstd -q -T0 -3) unpack='zstd -q -d'
+    ssh "$host" 'command -v zstd' >/dev/null || { pack=(gzip -6) unpack='gzip -d'; }
+    tar -C "$install" -cf - . | "${pack[@]}" |
+        ssh "$host" "$unpack | tar -C $checkout/.local/wine-install.incoming -xf -"
     status=0
     ssh "$host" sh -s -- "$checkout" "$patches" "$kind" <<<"$swap" || status=$?
 fi
