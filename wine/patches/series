@@ -454,3 +454,11 @@ U0100-win32u-caption-icon-and-pushed-colors.patch
 U0101-wineboot-no-update-window.patch
 U0102-riched20-external-repaint.patch
 U0103-win32u-track-mouse-leave-transparent-child.patch
+U0104-conhost-external-paste-scroll-find.patch
+U0105-conhost-rundll32-windows-property-sheet.patch
+U0106-gdi32-win32u-console-font-list.patch
+U0107-kernelbase-windows-codepage-names.patch
+U0108-win32u-external-oem-raster-fonts.patch
+U0109-shell32-shell-link-data-blocks.patch
+U0110-conhost-external-shortcut-settings.patch
+U0111-conhost-external-raster-font-width.patch

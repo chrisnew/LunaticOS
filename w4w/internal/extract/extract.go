@@ -120,9 +120,10 @@ var files = concat(
 	// setupapi.dll's, which the prefix keeps apart from Wine's); Sounds and Audio
 	// Devices, which reads its devices' list from mmdriver.inf (and opens Volume
 	// Control, sndvol32.exe of the tray group); System Properties' Computer Name
-	// tab, netid.dll (sysdm.cpl itself is in 'cpl').
+	// tab, netid.dll (sysdm.cpl itself is in 'cpl'); and the Command Prompt's
+	// Properties and Defaults, console.dll, which Wine's conhost opens (patch U0105).
 	fromKeys(keys("timedate.cpl", "main.cpl", "devmgr.dll", "mmsys.cpl", "mmdriver.inf", "netid.dll",
-		"msmouse.inf", "keyboard.inf", "input.inf", "setupapi.dll"), "settings"),
+		"msmouse.inf", "keyboard.inf", "input.inf", "setupapi.dll", "console.dll"), "settings"),
 	// XP's "Enter Network Password" dialog, whose banner of keys the permission
 	// prompt draws (greeter/permission.c).
 	group("credui", "credui.dll"),
@@ -245,16 +246,25 @@ func filesMap() *omap.Map[string, string] {
 // westernFonts: Western XP fonts where Japanese XP uses MS UI Gothic: the
 // Luna theme's Franklin Gothic Medium (Start panel), the Welcome screen's
 // Arial with its bold and italic faces, Microsoft Sans Serif behind MS Shell
-// Dlg, and the console's raster Terminal fonts, which Wine does not have.
+// Dlg, and the console's Lucida Console.
 var westernFonts = group("fonts", "framd.ttf", "framdit.ttf", "arialbd.ttf", "arialbi.ttf", "ariali.ttf",
-	"micross.ttf", "vgaoem.fon")
+	"micross.ttf", "lucon.ttf", "vgaoem.fon")
+
+// The console's raster Terminal fonts of the OEM code page, which Wine does not
+// have: font.inf's Font.CP437.Files and Font.CP850.Files, all sizes that the
+// Font page of a Command Prompt's Properties lists.
+var (
+	fonts437 = group("fonts", "dosapp.fon", "cga40woa.fon", "cga80woa.fon", "ega40woa.fon", "ega80woa.fon")
+	fonts850 = group("fonts", "vga850.fon", "app850.fon", "cga40850.fon", "cga80850.fon", "ega40850.fon",
+		"ega80850.fon")
+)
 
 // languageFiles is LANGUAGE_FILES. Japanese XP's MS Mincho (MS 明朝), which
 // Japanese programs and documents ask for; without it Wine gave them a font
 // without Japanese.
 var languageFiles = map[string][]file{
-	"en": westernFonts,
-	"de": concat(westernFonts, group("fonts", "vga850.fon")),
+	"en": concat(westernFonts, fonts437),
+	"de": concat(westernFonts, fonts850),
 	"ja": group("fonts", "msmincho.ttc"),
 }
 
@@ -389,7 +399,8 @@ func missingGroups(output string) []string {
 		"print": {"print/printui.dll", "print/compstui.dll"},
 		"settings": {"settings/timedate.cpl", "settings/main.cpl", "settings/devmgr.dll",
 			"settings/mmsys.cpl", "settings/mmdriver.inf", "settings/netid.dll",
-			"settings/msmouse.inf", "settings/keyboard.inf", "settings/input.inf", "settings/setupapi.dll"},
+			"settings/msmouse.inf", "settings/keyboard.inf", "settings/input.inf", "settings/setupapi.dll",
+			"settings/console.dll"},
 		"fonts": fonts,
 		"data":  {"data/msado15.dll", "data/msjet40.dll", "data/msjetoledb40.dll"},
 		"search": {"search/srchasst.inf", "search/srchui.dll", "search/rover.acs", "search/intro.xml",

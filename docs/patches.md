@@ -1,6 +1,6 @@
 # Wine patches
 
-`wine/patches/` holds 456 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
+`wine/patches/` holds 464 patches, applied in order to an unmodified Wine 12.0-rc3 (the commit in `wine/upstream.env`).
 `wine/build.sh` applies them, and the actual applying is done by `w4w patch-state` (on a partly patched source it applies only
 what is missing).
 
@@ -629,6 +629,14 @@ The changes that XP's own Control Panel items make go to the Linux system throug
 | U0101 | wineboot: no window "The Wine configuration is being updated" over the Welcome screen at the first logon after an update; the session asks for it with the variable. From upstream | `WIN4WINE_NO_UPDATE_WINDOW` | no |
 | U0102 | riched20: `EM_SETRECT` repaints all of the control, and a control with a border has its parent repaint around it when it moves, as on Windows (`tests/richedit-repaint.c`). From upstream | yes | no |
 | U0103 | win32u: a child window that answers `HTTRANSPARENT` under the mouse gets its `WM_MOUSELEAVE`, and another window's request does not end its tracking. XP's taskbar buttons stayed highlighted until the next logon after a quick move off them (`tests/track-mouse-leave.c`). From upstream | no | maybe |
+| U0104 | conhost: Paste, Copy, Select All, Scroll and Find as on Windows: each pasted line is entered once (a line feed came in as `^J` after it), copied lines end with CR LF, and the Edit menu's Scroll and Find work (`tests/console-clipboard.c`, `tests/console-find-scroll.c`). From upstream | yes | no |
+| U0105 | conhost, rundll32: Properties and Defaults of a console window open XP's own property sheet (`console.dll`, extracted from the media), and its settings take effect. Ours adds the raster fonts of code page 850 for German XP. From upstream | yes | no |
+| U0106 | gdi32, win32u: what the console's property sheet asks of the fonts: `SetFontEnumeration`, and the flag by which it finds the raster fonts. Without upstream's part for Windows 7. From upstream | yes (`SetFontEnumeration` no) | maybe |
+| U0107 | kernelbase: `GetCPInfoEx` names code pages as Windows does ("437 (OEM - United States)"), for the same sheet. From upstream | yes | maybe |
+| U0108 | win32u: a font asked for with `OEM_CHARSET` is a raster font of that character set, by height and then width: the console's list has XP's sizes (`tests/raster-charset.c`). From upstream | yes | maybe |
+| U0109 | shell32: a saved shortcut keeps its data blocks and flags, and `IShellLinkDataList` works. Saving damaged shortcuts with a relative path (`tests/link-blocks.c`). From upstream | no | good |
+| U0110 | conhost: a console opened with a shortcut has the shortcut's font, colours and size, and its Properties change the shortcut. From upstream | yes | maybe |
+| U0111 | conhost: the width of the raster font chosen counts too: 5x12, 7x12 and 16x8 are drawn. From upstream | yes | maybe |
 
 ## Order
 

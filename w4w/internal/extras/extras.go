@@ -98,7 +98,7 @@ func bridge() string { return filepath.Join(root(), ".local/bridge") }
 
 // Version is bumped when apply() changes; setup.sh applies it again on
 // existing prefixes.
-const Version = "124"
+const Version = "125"
 
 // monoVersion is the Wine Mono that this Wine's mscoree asks for
 // (WINE_MONO_VERSION); scripts/wine-mono.sh installs it.
@@ -282,7 +282,7 @@ var (
 	// SYSTEM_PROPERTIES), which Wine patch 0225 lets rename the Linux system. Wine
 	// has none of its own.
 	settings = []string{"timedate.cpl", "main.cpl", "devmgr.dll", "powercfg.cpl", "batmeter.dll", "mmsys.cpl", "mmdriver.inf",
-		"sndvol32.exe", "netid.dll"}
+		"sndvol32.exe", "netid.dll", "console.dll"}
 	// The INFs of the mouse and keyboard devices that Wine patch 0242 makes of the
 	// Linux ones, out of Wine's own driver search (input.inf is Wine's name too).
 	deviceInfs = []string{"msmouse.inf", "keyboard.inf", "input.inf"}

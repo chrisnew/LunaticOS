@@ -1,0 +1,69 @@
+From: Claude <noreply@anthropic.com>
+Subject: [PATCH] gdi32, win32u: what the console's property sheet asks of the fonts
+
+Purpose: the font page of Windows' console.dll
+(conhost-rundll32-windows-property-sheet) lists the raster fonts and all sizes.
+Windows behavior: gdi32 has SetFontEnumeration; EnumFontFamiliesEx gives the
+fixed-pitch raster fonts NTM_NONNEGATIVE_AC, and the DLLs list no others;
+OEM_FIXED_FONT is Terminal, whose face they take for "Raster Fonts".
+Wine before: no such function, no such flag for bitmap fonts.
+Change: SetFontEnumeration keeps its value and returns the last one; the flag is
+set for bitmap fonts.
+Evidence: tried with the four DLLs; the flag and the sizes compared with an
+EnumFontFamiliesEx program on Windows XP.
+Scope: the external shells; SetFontEnumeration everywhere.
+Upstream: maybe: SetFontEnumeration and NTM_NONNEGATIVE_AC would go on their own, with a test
+---
+ dlls/gdi32/gdi32.spec |  2 +-
+ dlls/gdi32/text.c     | 14 ++++++++++++++
+ dlls/win32u/font.c    |  2 ++
+ 3 files changed, 17 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/gdi32/gdi32.spec b/dlls/gdi32/gdi32.spec
+index f6e8b46..35ea046 100644
+--- a/dlls/gdi32/gdi32.spec
++++ b/dlls/gdi32/gdi32.spec
+@@ -598,7 +598,7 @@
+ @ stdcall SetDIBitsToDevice(long long long long long long long long long ptr ptr long)
+ @ stdcall SetDeviceGammaRamp(long ptr) NtGdiSetDeviceGammaRamp
+ @ stdcall SetEnhMetaFileBits(long ptr)
+-@ stub SetFontEnumeration
++@ stdcall SetFontEnumeration(long)
+ @ stdcall SetGraphicsMode(long long)
+ @ stdcall SetICMMode(long long)
+ @ stdcall SetICMProfileA(long str)
+diff --git a/dlls/gdi32/text.c b/dlls/gdi32/text.c
+index 27913f5..de99f6c 100644
+--- a/dlls/gdi32/text.c
++++ b/dlls/gdi32/text.c
+@@ -2920,3 +2920,17 @@ found:
+     *cs = charset_info[i];
+     return TRUE;
+ }
++
++/***********************************************************************
++ *           SetFontEnumeration    (GDI32.@)
++ *
++ * Undocumented; the console's property sheet (console.dll) calls it around
++ * its search for fonts and puts the former value back.
++ */
++DWORD WINAPI SetFontEnumeration( DWORD flags )
++{
++    static DWORD current;
++
++    TRACE( "%#lx\n", flags );
++    return InterlockedExchange( (LONG *)&current, flags );
++}
+diff --git a/dlls/win32u/font.c b/dlls/win32u/font.c
+index 125d6d4..fab6333 100644
+--- a/dlls/win32u/font.c
++++ b/dlls/win32u/font.c
+@@ -3531,6 +3531,8 @@ static BOOL get_face_enum_data( struct gdi_font_face *face, ENUMLOGFONTEXW *elf,
+         ntm->ntmTm.ntmSizeEM = ntm->ntmTm.tmHeight - ntm->ntmTm.tmInternalLeading;
+         ntm->ntmTm.ntmCellHeight = ntm->ntmTm.tmHeight;
+         ntm->ntmTm.ntmAvgWidth = ntm->ntmTm.tmAveCharWidth;
++        /* no character of a bitmap font leaves its cell; Windows' console looks for this */
++        if (win4wine_external_shell()) font->ntmFlags |= NTM_NONNEGATIVE_AC;
+     }
+     ntm->ntmTm.ntmFlags = font->ntmFlags;
+     ntm->ntmFontSig = font->fs;

@@ -294,6 +294,9 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/minimized-menu.c` | The items that can be chosen and the default one in a window's menu: normal, maximized, minimized (Wine U0099); with `WIN4WINE_EXTERNAL_SHELL=1`; PASS on Windows 2000, XP and 7 |
 | `tests/richedit-repaint.c` | What is repainted around a rich edit control (Wine U0102); with `WIN4WINE_EXTERNAL_SHELL=1`; PASS on Windows 2000, XP and 7 |
 | `tests/track-mouse-leave.c` | `WM_MOUSELEAVE` for a child that is `HTTRANSPARENT` under the mouse (Wine U0103). Moves the pointer; PASS on Windows too |
+| `tests/console-clipboard.c`, `tests/console-find-scroll.c` | Which keys a console makes of pasted text and what it copies; where Scroll and Find move the window and the selection (Wine U0104). Run in a console window of its own (`cmd /c start "" PROGRAM FILE`); they write to FILE, to compare with Windows |
+| `tests/link-blocks.c` | Which data blocks of a shortcut survive adding, saving, loading and a new target (Wine U0109). Blocks 3, 5, 9 and b, which Windows adds itself, may differ |
+| `tests/raster-charset.c` | Which size and character set the font "Terminal" gets for each size asked for (Wine U0108): `raster-charset-test.exe [FILE [FONT.fon]]`. Without a font file it sees only the installed one |
 | `tests/*.c` | Probes of public APIs. The same program runs on Wine and on a real XP and the numbers are compared (DPI: `dpi-metrics.c`, `char-widths-dpi.c`, `caption-glyph-dpi.c`, `text-bits-dpi.c`) |
 
 ## Installing by hand
