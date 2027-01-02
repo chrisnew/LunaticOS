@@ -121,6 +121,7 @@ compile "$out/gl-perf-test.exe" "$root/tests/gl-perf.c" -lopengl32 -lgdi32 -luse
 compile "$out/saver-preview-test.exe" "$root/tests/saver-preview.c" -luser32
 compile "$out/gl-child-test.exe" "$root/tests/gl-child.c" -lopengl32 -lgdi32 -luser32
 compile "$out/direct-drawing-test.exe" "$root/tests/direct-drawing.c" -lopengl32 -lgdi32 -luser32
+compile "$out/open-folders-test.exe" "$root/tests/open-folders.c" -lshell32 -lole32
 compile "$out/shown-file-system-test.exe" -municode "$root/tests/shown-file-system.c"
 compile "$out/replace-attributes-test.exe" "$root/tests/replace-attributes.c"
 compile "$out/hung-window-test.exe" -municode "$root/tests/hung-window.c" -luser32 -lgdi32

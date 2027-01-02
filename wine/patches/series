@@ -246,6 +246,7 @@ L0047-server-owner-from-groups.patch
 0207-winmm-drivers32-midi.patch
 0208-ntdll-external-xp-no-stream-files.patch
 0210-control-external-shell-folders.patch
+U0138-shell32-external-open-folders-dde.patch
 0211-mountmgr-disc-image-bus-type.patch
 L0026-mountmgr-floppy-drives.patch
 L0028-mountmgr-floppy-images.patch

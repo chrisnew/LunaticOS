@@ -289,6 +289,7 @@ from upstream again. `wine/patch-edit.py --help` has the details.
 | `tests/uniscribe-thread.c` | Threads making Uniscribe's font caches at the same time (Wine patch 0165): `uniscribe-thread-test.exe` prints PASS; 32-bit and 64-bit |
 | `tests/clip-exit.c` | The cursor clip after a program that held it was ended or exited (Wine patch 0166): `clip-exit-test.exe` prints PASS twice; 32-bit and 64-bit |
 | `tests/shreg-set-path.c` | `SHRegSetPathA` and `SHRegSetPathW` store the whole path (Wine patch 0167): `shreg-set-path-test.exe` prints PASS |
+| `tests/open-folders.c` | The folder windows that come when a program opens a folder with `ShellExecute`: by path, by name (`::{…}`), with `explore` and by item list (Wine U0138). In the session, with no folder window open; 32-bit and 64-bit, PASS or FAIL per case |
 | `tests/shown-file-system.c` | The file system's name that a program sees (NTFS) and the one that the shell shows (Wine U0139): `shown-file-system-test.exe 'C:\' ext4 'Z:\dev\shm' tmpfs`, with the names that `df -T` gives; 32-bit and 64-bit |
 | `tests/replace-attributes.c` | The attributes and times of a file after `ReplaceFile`, for twelve pairs, with and without a backup (Wine U0140); PASS when hidden and system are those of the replaced file |
 | `tests/file-icons.c` | In the session's prefix, run as `startmenu.exe` with an output file: the icon Explorer shows for each registered file type, and whether its `DefaultIcon` loads |

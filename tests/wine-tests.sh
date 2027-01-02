@@ -15,6 +15,7 @@
 # libraries) and the images of Wine's build and of the bench. Useful ones:
 # user32: win msg dialog edit dce menu listbox; gdi32: font; usp10: usp10;
 # comctl32: listview; urlmon: misc protocol; riched20: editor; ole32: dragdrop. usp10 takes seconds, msg and win about a minute each.
+# shell32:shlexec fails in other places at each run (15 to 50 failures): compare several runs of each install.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
 base=
@@ -32,6 +33,10 @@ build() { # ARCH DLL TEST
     [[ $1 == i386 ]] && cc=i686-w64-mingw32-gcc
     for l in $2 imm32 hid ws2_32 user32 gdi32 advapi32 wininet ole32 oleaut32 oleacc shlwapi; do libs+=" $b/dlls/$l/$1-windows/lib$l.a"; done
     libs+=" $b/libs/uuid/$1-windows/libuuid.a"
+    if [[ $2:$3 == shell32:shlexec ]]; then  # it makes its shortcuts with a function of another test
+        $cc -O1 -w -fpermissive -I/tmp/inc -I$b/dlls/$2/tests -Idlls/$2/tests -I$b/include -Iinclude \
+            -c dlls/$2/tests/shelllink.c -o /o/$1-shelllink.o && libs="/o/$1-shelllink.o $libs"
+    fi
     $cc -O1 -w -fpermissive -DSTANDALONE -DTEST_$3 "-DTESTED_DLL=\"$2.dll\"" -I/tmp/inc -I$b/dlls/$2/tests -Idlls/$2/tests -I$b/include -Iinclude \
         dlls/$2/tests/$3.c /r/tests/lib/wine-tests-shim.c -o /o/$1-$2-$3.exe -mconsole $libs -lntdll > /o/$1-$2-$3.log 2>&1 ||
         { echo "not built: $1 $2:$3"; grep -E "error|undefined" /o/$1-$2-$3.log | head -5; }
