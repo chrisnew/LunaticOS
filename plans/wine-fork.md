@@ -247,7 +247,8 @@ upstream, then, as issues are switched off at win4wine/wine, decided on pull req
 Each is built and tested alone against 2a6dcdfb there: `.local/pr-tests` (`variants.sh` builds, `all.sh` tests, results in `*.txt`), source `wine-fork-pr`, installs `wine-fork-pr-base`, `-com`, `-text`.
 Once sent, these and the build folder `wine-fork-pr-build` can go.
 
-**Results:** the builds are running (2027-01-02).
+**Results:** none yet (2027-01-02, 08:42 on vibestation: the unchanged Wine is still compiling, without errors so far; `variants.sh` and `all.sh` wait for it and go on by themselves,
+`all.log` ends with TESTSDONE). Next: read the results, write both texts here, show them to the user and ask for the yes; push and open the pull requests only after it.
 
 ## The first approach
 
