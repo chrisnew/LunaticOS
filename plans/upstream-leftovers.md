@@ -58,7 +58,7 @@ All "before" checks ran in `w4w-shell2` on the coordinator's install, which has 
 **S1, done (bench, 2027-01-02): Wine U0138, extras 126.** A program that opened a folder got error 30 (by path), error 2 (by `::{…}` or a folder's item list), or success and no window (`explore`);
 5 of 7 cases of `tests/open-folders.c` failed. Cause: Folder's DDE topic was missing in the registry, and Wine left the item list and the way to show out of the command. All 7 pass now, 32 and 64 bit, and so do names
 with a comma, an umlaut, `&` and `%I`, a path of 250 characters, `C:\`, `Z:\usr\share` and a `file:///` address. Run, a double click on My Documents and My Computer, and Win+E work as before. Our `::{…}` part is written anew:
-theirs changes a Windows 7 patch that we do not have. `tests/wine-tests.sh` builds `shell32:shlexec` now, which it could not. That test fails in other places at each run, with the old Wine too, as it
+theirs changes a Windows 7 patch that we do not have. An existing prefix set back to extras 125, without the topic, got it through `w4w extras`. `tests/wine-tests.sh` builds `shell32:shlexec` now, which it could not. That test fails in other places at each run, with the old Wine too, as it
 sometimes reads its result file before the new answer is in it. So it ran 20 times with each, in fresh prefixes: 25.4 failures a run before, 27.6 after, 14 to 49 in both, and no check that failed with the new Wine alone in more than
 4 of 20 runs. One place looked worse in the first ten runs (10 of 10 against 5 of 10) and better in the next ten (6 against 7). `shell32:progman_dde` passes with both.
 
