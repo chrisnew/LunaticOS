@@ -22,6 +22,7 @@ Change:
   a size.
 - rundll32 adds the values that Windows' setup gives the console (TrueTypeFont
   and Nls) where they are missing; XP's DLL crashes without them.
+- In a 32-bit prefix, without SysWOW64, both are in system32.
 - Without console.dll in the prefix, Wine's dialog opens as before.
 Notes: a console started from a shortcut saves to the registry, not to the
 shortcut. Full screen is not there. Of XP's raster sizes, 7x8 and 10x18 are
@@ -32,13 +33,13 @@ changed nothing; output went on under the open sheet.
 Scope: the external shells.
 Upstream: no: it opens the console.dll of a real Windows, from the user's media, in place of Wine's own dialog
 ---
- programs/conhost/window.c     | 468 +++++++++++++++++++++++++++++++++++++++++-
+ programs/conhost/window.c     | 469 +++++++++++++++++++++++++++++++++++++++++-
  programs/rundll32/Makefile.in |   2 +-
  programs/rundll32/rundll32.c  | 206 +++++++++++++++++++
- 3 files changed, 664 insertions(+), 12 deletions(-)
+ 3 files changed, 665 insertions(+), 12 deletions(-)
 
 diff --git a/programs/conhost/window.c b/programs/conhost/window.c
-index b8d3358..b939c4c 100644
+index b8d3358..0d7455a 100644
 --- a/programs/conhost/window.c
 +++ b/programs/conhost/window.c
 @@ -53,6 +53,14 @@ struct console_window
@@ -239,7 +240,7 @@ index b8d3358..b939c4c 100644
  
      prev_config = di.config;
  
-@@ -2352,6 +2457,315 @@ static BOOL config_dialog( struct console *console, BOOL current )
+@@ -2352,6 +2457,316 @@ static BOOL config_dialog( struct console *console, BOOL current )
      return TRUE;
  }
  
@@ -439,8 +440,9 @@ index b8d3358..b939c4c 100644
 +        window->properties = NULL;
 +    }
 +
-+    if (win4wine_shell() == WIN4WINE_SHELL_WIN7) GetSystemDirectoryW( dir, ARRAY_SIZE(dir) );
-+    else if (!GetSystemWow64DirectoryW( dir, ARRAY_SIZE(dir) )) return FALSE;
++    /* a 32-bit prefix has no SysWOW64 */
++    if (win4wine_shell() == WIN4WINE_SHELL_WIN7 || !GetSystemWow64DirectoryW( dir, ARRAY_SIZE(dir) ))
++        GetSystemDirectoryW( dir, ARRAY_SIZE(dir) );
 +    swprintf( path, ARRAY_SIZE(path), L"%s\\console.dll", dir );
 +    if (GetFileAttributesW( path ) == INVALID_FILE_ATTRIBUTES) return FALSE;
 +    swprintf( path, ARRAY_SIZE(path), L"%s\\rundll32.exe", dir );
@@ -555,7 +557,7 @@ index b8d3358..b939c4c 100644
  static void resize_window( struct console *console, int width, int height )
  {
      struct console_config config;
-@@ -2807,10 +3221,10 @@ static LRESULT handle_message( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
+@@ -2807,10 +3222,10 @@ static LRESULT handle_message( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
          switch (wparam)
          {
          case IDS_DEFAULT:
@@ -568,7 +570,7 @@ index b8d3358..b939c4c 100644
              break;
          default:
              return DefWindowProcW( hwnd, msg, wparam, lparam );
-@@ -2822,10 +3236,10 @@ static LRESULT handle_message( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
+@@ -2822,10 +3237,10 @@ static LRESULT handle_message( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
          switch (wparam)
          {
          case IDS_DEFAULT:
@@ -581,7 +583,7 @@ index b8d3358..b939c4c 100644
              break;
          case IDS_MARK:
              console->window->selection_start.X = console->window->selection_start.Y = 0;
-@@ -2869,6 +3283,18 @@ static LRESULT handle_message( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
+@@ -2869,6 +3284,18 @@ static LRESULT handle_message( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
          set_menu_details( console, GetSystemMenu(console->win, FALSE) );
          break;
  
@@ -600,7 +602,7 @@ index b8d3358..b939c4c 100644
      default:
          return DefWindowProcW( hwnd, msg, wparam, lparam );
      }
-@@ -3047,6 +3473,21 @@ void set_startup_icon( struct console *console, const STARTUPINFOW *si )
+@@ -3047,6 +3474,21 @@ void set_startup_icon( struct console *console, const STARTUPINFOW *si )
      CloseHandle( process );
  }
  
@@ -622,7 +624,7 @@ index b8d3358..b939c4c 100644
  BOOL init_window( struct console *console )
  {
      struct console_config config;
-@@ -3071,9 +3512,12 @@ BOOL init_window( struct console *console )
+@@ -3071,9 +3513,12 @@ BOOL init_window( struct console *console )
          for (i = 0; i < title_len; i++)
              console->window->config_key[i] = si.lpTitle[i] == '\\' ? '_' : si.lpTitle[i];
          console->window->config_key[title_len] = 0;
@@ -636,7 +638,7 @@ index b8d3358..b939c4c 100644
      if (si.dwFlags & STARTF_USECOUNTCHARS)
      {
          config.sb_width  = si.dwXCountChars;
-@@ -3097,7 +3541,9 @@ BOOL init_window( struct console *console )
+@@ -3097,7 +3542,9 @@ BOOL init_window( struct console *console )
      /* Windows' console has a sunken edge around its text */
      if (!CreateWindowExW( win4wine_external_shell() ? WS_EX_CLIENTEDGE : 0, wndclass.lpszClassName, NULL,
                          WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_THICKFRAME|WS_MINIMIZEBOX|
