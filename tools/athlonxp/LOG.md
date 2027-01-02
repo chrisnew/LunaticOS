@@ -5,6 +5,16 @@ What was changed on the machine itself, outside the checkout, and why. The rules
 
 ## Entries
 
+### 2027-01-02: a restart, from which it did not come back
+
+- **What:** `sudo systemctl reboot` over ssh, with nobody logged on, the first restart since LunaticOS was set up. The user had said yes.
+- **Result:** ssh went away and the machine has not answered since (looked for 10 minutes and more). From the EeePC, which is on the same network, it does not answer ARP either, so
+  `eth0` is not up: it hangs while it shuts down, or stands before Linux has started. Which one, its screen or the serial console (`ttyS0`, 115200) tells.
+- **Not known:** whether setup has to do with it. Before that it had been started at least once by its owner. To look at: the last lines on the screen; whether the shutdown takes the network card or `iscsid`
+  away before the disk is let go (the packages that setup installed, NetworkManager among them, came after the last start).
+- **Undo:** the reset button.
+- **Setup:** open, until the cause is known.
+
 ### 2027-01-02: the upstream sync of 2027-01-02
 
 - **What:** branch `i386` at 53559dda, with `next` (6ae62125) merged in: Wine up to U0137 and L0129 with two fixes of its own (below), the bridge and `w4w`, all built on vibestation,

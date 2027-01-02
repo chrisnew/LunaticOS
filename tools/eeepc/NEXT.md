@@ -17,7 +17,7 @@ what is installed.
 
 | What | Needs | Check there |
 |---|---|---|
-| (nothing) | | |
+| Log Off cannot blink and vanish (Wine U0046), XP's console Properties in a 32-bit prefix (U0105, no change on the EeePC); the 32-bit edition's work in setup, `w4w`, the bridge and the greeter's tests ([plans/no-sse2.md](../../plans/no-sse2.md)) | a new Wine, the bridge, setup, a log-off | Log Off and Turn Off Computer open and stay; setup changes nothing else |
 
 **Before a deployment, see that names resolve there** (`getent hosts github.com`): after the Wi-Fi dropped there were no name servers (BUGS.md); `sudo dhcpcd -n enp1s0` brings them back.
 
