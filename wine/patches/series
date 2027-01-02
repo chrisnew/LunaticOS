@@ -246,6 +246,7 @@ L0047-server-owner-from-groups.patch
 0207-winmm-drivers32-midi.patch
 0208-ntdll-external-xp-no-stream-files.patch
 0210-control-external-shell-folders.patch
+U0138-shell32-external-open-folders-dde.patch
 0211-mountmgr-disc-image-bus-type.patch
 L0026-mountmgr-floppy-drives.patch
 L0028-mountmgr-floppy-images.patch
@@ -362,6 +363,7 @@ L0043-netapi32-share-wizard.patch
 L0046-kernel32-backup-streams.patch
 L0048-kernelbase-drive-type-last-error.patch
 L0061-kernelbase-volume-of-device-path.patch
+U0140-kernelbase-replacefile-keep-attributes.patch
 L0049-dlls-no-short-names-or-quotas.patch
 L0050-vssapi-xp-ordinals.patch
 L0051-schedsvc-empty-strings.patch
@@ -418,6 +420,7 @@ U0073-gdiplus-blend-bitmap-rows.patch
 U0074-gdiplus-sample-fewer-rounding-switches.patch
 U0075-edit-wrap-long-paragraph-item-widths.patch
 U0076-ntdll-external-registry-remembered.patch
+U0139-kernelbase-ntdll-external-shown-file-system.patch
 U0077-uxtheme-external-profile-fonts-remembered.patch
 U0078-ntdll-server-calls-without-signal-masks.patch
 U0080-user32-external-caption-animation-frames.patch

@@ -534,6 +534,11 @@ func registry(language string) *xpprefix.Reg {
 	r.Add(columns+`\InprocServer32`, def, `C:\xp\bin\linuxcols.dll`)
 	r.Add(columns+`\InprocServer32`, "ThreadingModel", "Apartment")
 	r.Add(`HKCR\Folder\shellex\ColumnHandlers\`+linuxColumns, def, "Linux columns")
+	// Folder's open verb as XP has it. Wine's lacks the topic and the quotes, so
+	// that no folder opened which another program gave to ShellExecute.
+	open := `HKCR\Folder\shell\open\ddeexec`
+	r.Add(open, def, `[ViewFolder("%l", %I, %S)]`)
+	r.Add(open+`\topic`, def, "AppProperties")
 	// The page that the desktop shows while its icons are hidden (Active Desktop's
 	// Desktop.htt), as XP's shell32 and mshtml register it: the filter that fills in a
 	// template, and the engine for its result. Without them the shell said that Internet
